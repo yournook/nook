@@ -1,7 +1,7 @@
  nook app  ? help                                                           3 need you  3/4 running  1 queued  1 closed
                      │
   Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                      merging stays with you ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
 ▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
     ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  i Talk to the agent                                                                                         ┃   │
+    ┃  m Merge, not yet   i Talk to the agent                                                                      ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   D drop   tab next   O GitHub                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   X close PR   D drop   tab next   O GitHub     j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   D drop   n new   o task
+  space keys   enter open   i talk   X close PR   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -70,9 +70,10 @@
 3:26-26 dim
 3:28-30 dim
 3:32-32 dim
-3:92-98 dim
-3:100-104 dim
-3:106-109 dim
+3:91-92 dim
+3:94-99 dim
+3:101-102 dim
+3:104-109 dim
 3:111-113 dim
 3:115-115 bold
 3:116-117 dim
@@ -236,17 +237,21 @@
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-12 bold | reversed
-28:13-13 reversed
-28:14-15 bold | reversed
-28:16-16 reversed
-28:17-19 bold | reversed
-28:20-20 reversed
-28:21-25 bold | reversed
-28:26-26 reversed
+28:7-7 dim
+28:9-14 dim
+28:16-18 dim
+28:20-22 dim
+28:25-25 reversed
+28:26-26 bold | reversed
+28:27-27 reversed
+28:28-31 bold | reversed
+28:32-32 reversed
+28:33-34 bold | reversed
+28:35-35 reversed
+28:36-38 bold | reversed
+28:39-39 reversed
+28:40-44 bold | reversed
+28:45-45 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -257,8 +262,9 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
-30:39-41 bold
-30:50-50 bold
+30:43-43 bold
+30:52-54 bold
+30:63-63 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -283,8 +289,11 @@
 33:28-28 dim
 33:30-33 dim
 33:37-37 dim
-33:39-42 dim
-33:46-46 dim
-33:48-50 dim
-33:54-54 dim
-33:56-59 dim
+33:39-43 dim
+33:45-46 dim
+33:50-50 dim
+33:52-55 dim
+33:59-59 dim
+33:61-63 dim
+33:67-67 dim
+33:69-72 dim

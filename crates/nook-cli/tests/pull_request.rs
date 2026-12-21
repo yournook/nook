@@ -221,6 +221,170 @@ fn id() -> TaskId {
     TaskId::new(1).unwrap()
 }
 
+impl Fixture {
+    /// Lets task 1 pass and get pull request 1, whose only check has ended as `check`.
+    /// Nook has heard of that from GitHub.
+    fn with_checked_pull_request(&self, check: &str) -> StopDaemon<'_> {
+        let stop = self.passed();
+        self.nook(&["task", "pr", "1"]);
+        self.github.set_checks(1, &[("test", Some(check))]);
+        // It asks GitHub first, and is refused because it names no pull request.
+        self.refused(&["task", "merge", "1"]);
+        stop
+    }
+
+    /// Whether GitHub has merged nothing, and the task is still there.
+    #[track_caller]
+    fn assert_nothing_merged(&self) {
+        assert_eq!(self.github.merges(), Vec::<Value>::new());
+        assert_eq!(self.store().task(id()).unwrap().state, TaskState::Passed);
+    }
+
+    #[track_caller]
+    fn assert_merged(&self, commit: &str, method: &str) {
+        let merged = json!({ "sha": commit, "merge_method": method });
+        assert_eq!(self.github.merges(), [merged]);
+        assert_eq!(self.store().task(id()).unwrap().state, TaskState::Merged);
+    }
+}
+
+#[test]
+fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    let commit = fixture.checked();
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "ready to merge");
+
+    let question = "Merge pull request #1?";
+    terminal.send(b"m");
+    terminal.wait_for_text(LONG, "✓ 1 check passed");
+    terminal.wait_for_text(LONG, question);
+    terminal.esc_until_gone(LONG, question);
+    fixture.assert_nothing_merged();
+
+    terminal.send(b"m");
+    terminal.wait_for_text(LONG, "✓ 1 check passed");
+    fixture.assert_nothing_merged();
+    confirm(&terminal, "Merged and closed task 1.");
+    fixture.assert_merged(&commit, "merge");
+}
+
+#[test]
+fn a_pull_request_closed_with_a_reason_has_it_as_a_comment_and_the_task_needs_the_user() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "ready to merge");
+
+    terminal.send(b"X");
+    terminal.wait_for_text(LONG, "Close pull request #1");
+    terminal.send(b"Too big");
+    terminal.wait_for_text(LONG, "Too big");
+    confirm(&terminal, "Closed the pull request of task 1.");
+
+    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.wait_for_text(LONG, "1 need you");
+    assert_eq!(fixture.github.comments(1), ["Too big"]);
+    fixture.assert_nothing_merged();
+}
+
+#[test]
+fn the_merge_command_needs_no_terminal_and_has_to_name_the_pull_request() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    let commit = fixture.checked();
+    fixture.github.allow_merges([true, true, false], "SQUASH");
+
+    for (args, says) in [
+        (
+            &["task", "merge", "1"][..],
+            "nothing was merged: name the pull request with `--pr 1` to merge #1 \
+             \"Add the file\" into main",
+        ),
+        (
+            &["task", "merge", "1", "--pr", "2"],
+            "nothing was merged: the pull request of task 1 is #1 and not #2",
+        ),
+        (
+            &["task", "merge", "1", "--pr", "1", "--method", "rebase"],
+            "nothing was merged: the repository does not allow rebase, but squash, merge",
+        ),
+    ] {
+        let why = fixture.refused(args);
+        assert!(why.contains(says), "{why}");
+        fixture.assert_nothing_merged();
+    }
+
+    let printed = fixture.nook(&["task", "merge", "1", "--pr", "1"]);
+
+    let expected = format!(
+        "\
+repository    yournook/app
+pull request  #1 Add the file
+into          main
+commit        {commit}
+checks        ✓ 1 check passed
+review        none yet
+method        squash
+
+merged pull request #1 and closed task 1
+"
+    );
+    assert_eq!(printed, expected);
+    fixture.assert_merged(&commit, "squash");
+}
+
+#[test]
+fn the_merge_command_takes_another_way_that_the_repository_allows() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    let commit = fixture.checked();
+
+    let args = ["task", "merge", "1", "--pr", "1", "--method", "rebase"];
+    let printed = fixture.nook(&args);
+
+    assert!(printed.contains("\nmethod        rebase\n"), "{printed}");
+    fixture.assert_merged(&commit, "rebase");
+}
+
+#[test]
+fn a_failed_check_stops_the_merge_command_and_the_key() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("FAILURE");
+
+    let why = fixture.refused(&["task", "merge", "1", "--pr", "1"]);
+    let says = "pull request #1 cannot be merged now: CI failed: test";
+    assert!(why.contains(says), "{why}");
+
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "PR #1 CI failed: test");
+    terminal.send(b"m");
+    terminal.wait_for_text(
+        LONG,
+        "Pull request #1 cannot be merged now: CI failed: test",
+    );
+    fixture.assert_nothing_merged();
+}
+
+#[test]
+fn the_command_closes_the_pull_request_with_the_reason_as_a_comment() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    let args = ["task", "close-pr", "1", "--reason", "Too big"];
+    let why = fixture.refused(&args);
+    assert!(why.contains("task 1 has no open pull request"), "{why}");
+    fixture.nook(&["task", "pr", "1"]);
+
+    let printed = fixture.nook(&args);
+
+    assert_eq!(printed, "closed pull request #1 of task 1\n");
+    assert_eq!(fixture.github.comments(1), ["Too big"]);
+    fixture.assert_nothing_merged();
+    let status = fixture.nook(&["status", "1"]);
+    assert!(status.contains("was closed without a merge"), "{status}");
+}
+
 /// Opens the dialog and waits for what GitHub says.
 #[track_caller]
 fn open(terminal: &Terminal, says: &str) -> String {

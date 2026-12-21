@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   D drop   n new   o task
+  space keys   enter open   t fix   i talk   X close PR   D drop   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -170,5 +170,5 @@
 23:28-28 bold
 23:36-36 bold
 23:45-45 bold
-23:54-54 bold
-23:62-62 bold
+23:58-58 bold
+23:67-67 bold

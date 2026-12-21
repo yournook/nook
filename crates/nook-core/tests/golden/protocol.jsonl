@@ -1,5 +1,5 @@
 # requests
-{"type":"hello","protocol":40}
+{"type":"hello","protocol":42}
 {"type":"ping"}
 {"type":"run","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix \"it\"\nnow","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\""}
 {"type":"run_interactive","project":"app","branch":"feature/x","agent":"plain","scope":["src/**"],"prompt":"fix it","issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\""}
@@ -28,6 +28,9 @@
 {"type":"read_issue","project":"app","number":52}
 {"type":"plan_pull_request","project":"app","task":7}
 {"type":"open_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":null},"title":"Fix it","draft":true}
+{"type":"plan_merge","project":"app","task":7}
+{"type":"merge_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","number":40,"base":"main","commit":"c0ffee"},"method":"squash"}
+{"type":"close_pull_request","project":"app","task":7,"number":40,"reason":"Another way is better"}
 {"type":"draft_issue","project":"app","task":7}
 {"type":"draft_issue","project":"app","task":7,"run":2}
 {"type":"open_issue","project":"app","task":7,"run":1,"repository":"yournook/app","title":"the docs","body":"the docs\nare wrong\n\n---\nFrom a note.\n"}
@@ -43,7 +46,7 @@
 {"type":"input","bytes":"/wAN"}
 {"type":"resize","rows":24,"cols":80}
 # responses
-{"type":"welcome","protocol":40,"version":"0.1.0"}
+{"type":"welcome","protocol":42,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","waiting_check":null}
 {"type":"interrupt_requested"}
@@ -71,6 +74,7 @@
 {"type":"fix_plan","faults":[{"kind":"check_failed","name":"test","details":["test a ... FAILED"]}],"pull_request":40,"prompt":"Fix it.","ignored_comments":2}
 {"type":"pull_request_plan","target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":40},"branch":"nook/7","commits":3,"from_base":1,"title":"Fix it","body":"fix it\n"}
 {"type":"pull_request","task":{"id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","waiting_check":null},"pull_request":{"number":40,"url":"https://github.com/yournook/app/pull/40","title":"Fix it","commit":"c0ffee"}}
+{"type":"merge_plan","target":{"repository":"yournook/app","number":40,"base":"main","commit":"c0ffee"},"title":"Fix it","checks":3,"reviews":[{"id":"1","author":"mika","verdict":"approved","is_answered":false}],"methods":["squash","merge","rebase"]}
 {"type":"issue_draft","run":1,"repository":"yournook/app","title":"the docs","body":"the docs\nare wrong\n\n---\nFrom a note.\n"}
 {"type":"issue_opened","run":1,"number":61,"url":"https://github.com/yournook/app/issues/61"}
 {"type":"project_removed"}

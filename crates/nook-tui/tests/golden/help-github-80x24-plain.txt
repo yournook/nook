@@ -10,8 +10,8 @@
   │ Agents                 │ review      If it asks for changes, or a check  │s
   │ Keys                   │             fails, the task needs you. t lets   │m
   │                        │             the agent fix it, i talks to it.    │m
-  │                        │ merge       You do it on GitHub. Then nook      │m
- Q│                        │             closes the task.                    │
+  │                        │ m           Merges it, once you confirm.        │m
+ Q│                        │ X           Only closes it. The task stays.     │
   │                        │ #40         A number of GitHub. Task 18 is one  │m
  R│                        │             of nook.                            │
   │                        │                                                 │h
@@ -92,12 +92,13 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
-12:29-33 bold
+12:29-29 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
+13:29-29 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim

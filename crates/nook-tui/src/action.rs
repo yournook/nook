@@ -2,7 +2,8 @@
 //!
 //! Which action a state allows is not decided here. Each action names its rows of
 //! the transition table, and the table says in which states they are. Opening a pull
-//! request changes no state, so `nook-core` is asked whether there is something to push.
+//! request, merging it, and closing it are not in the table, so `nook-core` is asked whether
+//! there is something to push, to merge, or to close.
 
 use nook_core::subscription::TaskOverview;
 use nook_core::task::TaskState;
@@ -24,12 +25,16 @@ pub(crate) enum Action {
     Recheck,
     /// Push the branch and open a pull request, or push to the one that is open.
     PullRequest,
+    /// Merge the pull request on GitHub.
+    Merge,
+    /// Close the pull request on GitHub without a merge.
+    Close,
     Drop,
 }
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
@@ -37,6 +42,8 @@ impl Action {
         Self::Retry,
         Self::Recheck,
         Self::PullRequest,
+        Self::Merge,
+        Self::Close,
         Self::Drop,
     ];
 
@@ -49,7 +56,7 @@ impl Action {
             Self::Fix => &[Trigger::Fix],
             Self::Retry => &[Trigger::Retry],
             Self::Recheck => &[Trigger::Recheck],
-            Self::PullRequest => &[],
+            Self::PullRequest | Self::Merge | Self::Close => &[],
             Self::Drop => &[Trigger::Drop],
         }
     }
@@ -64,6 +71,8 @@ impl Action {
     pub(crate) fn is_possible(self, overview: &TaskOverview) -> bool {
         match self {
             Self::PullRequest => overview.commit_to_push().is_ok(),
+            Self::Merge => overview.pull_request_to_merge().is_ok(),
+            Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::Recheck if was_rejected(overview) => false,
             _ => self.is_allowed_in(overview.task.state),
@@ -100,6 +109,8 @@ impl Action {
             Self::Fix | Self::Retry => "t",
             Self::Recheck => "c",
             Self::PullRequest => "p",
+            Self::Merge => "m",
+            Self::Close => "X",
             Self::Drop => "D",
         }
     }
@@ -118,6 +129,9 @@ impl Action {
             Self::Retry => "retry",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
+            Self::Merge => "merge",
+            // Closing alone could mean the details.
+            Self::Close => "close-pr",
             Self::Drop => "drop",
         }
     }
@@ -126,12 +140,26 @@ impl Action {
     pub(crate) fn button(self) -> Button {
         let name = match self {
             Self::PullRequest => "pull request",
+            Self::Close => "close PR",
             _ => self.name(),
         };
         Button::new(KeyCode::Char(self.key()), self.label(), name)
     }
 
-    /// What is said of a task that it cannot be.
+    /// The button for a merge that is not possible now, if the task has an open pull
+    /// request. Its key says why. The small one has to fit beside the others in 80 columns.
+    pub(crate) fn merge_that_waits(overview: &TaskOverview, is_small: bool) -> Option<Button> {
+        let waits = Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview);
+        let name = if is_small {
+            "no merge"
+        } else {
+            "Merge, not yet"
+        };
+        let key = KeyCode::Char(Self::Merge.key());
+        waits.then(|| Button::new(key, Self::Merge.label(), name).dimmed())
+    }
+
+    /// What is said of a task that it cannot be, or of its pull request that it was not.
     pub(crate) fn done(self) -> &'static str {
         match self {
             Self::Approve => "approved",
@@ -141,6 +169,8 @@ impl Action {
             Self::Retry => "run again",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
+            Self::Merge => "merged",
+            Self::Close => "closed",
             Self::Drop => "dropped",
         }
     }
@@ -148,8 +178,8 @@ impl Action {
     /// The color of its dialog and of its large button.
     pub(crate) fn hue(self) -> Hue {
         match self {
-            Self::Approve | Self::PullRequest => Hue::Green,
-            Self::Reject | Self::Stop | Self::Drop => Hue::Red,
+            Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
+            Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
             Self::Fix | Self::Retry | Self::Recheck => Hue::Blue,
         }
     }
@@ -174,6 +204,7 @@ pub(crate) fn is_cancelled_by_dropping(overview: &TaskOverview) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState};
     use nook_core::task::TaskState;
     use nook_core::transition::{Trigger, transitions};
     use ratatui::crossterm::event::{Event, KeyCode};
@@ -181,7 +212,10 @@ mod tests {
     use super::Action;
     use crate::app::{App, Bottom};
     use crate::asker::Ask;
-    use crate::fixtures::{app, named, open, put, render, results, states, task};
+    use crate::fixtures::{
+        app, github, in_state, named, open, put, render, results, states, task, with_check,
+        with_status,
+    };
     use crate::form::Purpose;
     use crate::theme::Scheme;
 
@@ -195,9 +229,9 @@ mod tests {
         ('D', &[Trigger::Drop]),
     ];
 
-    /// The keys of `TRIGGERS`, and the one for a pull request, which is allowed where
-    /// there is something to push.
-    const KEYS: [char; 7] = ['a', 'r', 's', 't', 'c', 'p', 'D'];
+    /// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
+    /// something to push, and the others where one is open.
+    const KEYS: [char; 9] = ['a', 'r', 's', 't', 'c', 'p', 'm', 'X', 'D'];
 
     /// The details of a task in `state`, also of one that is not on the board.
     fn details_in(state: TaskState) -> App {
@@ -249,6 +283,24 @@ mod tests {
                 .collect();
             buttons.sort_by_key(|key| KEYS.iter().position(|known| known == key));
             assert_eq!(buttons, allowed, "the buttons in {state}");
+        }
+    }
+
+    #[test]
+    fn an_open_pull_request_can_be_closed_and_also_merged_once_it_is_ready() {
+        let running = with_check(github(), "lint", PullRequestCheckOutcome::Running);
+        let failed = with_check(github(), "lint", PullRequestCheckOutcome::Failed);
+        let closed = in_state(github(), PullRequestState::Closed);
+        for (status, keys) in [
+            (github(), "mXD"),
+            (running, "XD"),
+            (failed, "tXD"),
+            (closed, "tpD"),
+        ] {
+            let shown = format!("{status:?}");
+            let offered = Action::offered(&with_status(1, status, 1)).into_iter();
+            let offered: String = offered.map(Action::key).collect();
+            assert_eq!(offered, keys, "{shown}");
         }
     }
 

@@ -16,7 +16,7 @@ use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Readiness, Review, ReviewVerdict,
+    PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
 };
 use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
 use nook_core::subscription::TaskOverview;
@@ -734,7 +734,8 @@ fn next_for_pull_request(overview: &TaskOverview) -> String {
             _ if overview.push_failed.is_some() => "p tries again".to_owned(),
             Some(_) if can_push => "next: a push to the pull request".to_owned(),
             None if can_push => "next: a pull request".to_owned(),
-            Some(_) => "merging stays with you".to_owned(),
+            Some(_) if overview.pull_request_to_merge().is_ok() => "m merges it".to_owned(),
+            Some(_) => "it cannot be merged yet".to_owned(),
             None => String::new(),
         },
     }
@@ -1120,32 +1121,11 @@ fn check_text(check: &PullRequestCheck) -> String {
 
 /// What the reviews say, and whether a request for changes waits for an answer.
 fn review_text(status: &PullRequestStatus) -> (String, bool) {
-    let names = |keep: &dyn Fn(&Review) -> bool| {
-        let reviews = status.reviews.iter().filter(|review| keep(review));
-        let names: Vec<String> = reviews.map(|review| one_line(&review.author)).collect();
-        names.join(", ")
-    };
-    let requests = |review: &Review| review.verdict == ReviewVerdict::ChangesRequested;
-    let waits = names(&|review| requests(review) && !review.is_answered);
-    let answered = names(&|review| requests(review) && review.is_answered);
-    let approved = names(&|review| review.verdict == ReviewVerdict::Approved);
-    let mut parts = Vec::new();
-    if !waits.is_empty() {
-        parts.push(format!("changes requested by {waits}"));
-    }
-    if !answered.is_empty() {
-        parts.push(format!(
-            "changes requested by {answered}, before the last push"
-        ));
-    }
-    if !approved.is_empty() {
-        parts.push(format!("approved by {approved}"));
-    }
-    let is_waiting = !waits.is_empty();
-    if parts.is_empty() {
-        return ("none yet".to_owned(), false);
-    }
-    (parts.join("; "), is_waiting)
+    let is_waiting = status
+        .reviews
+        .iter()
+        .any(|review| review.verdict == ReviewVerdict::ChangesRequested && !review.is_answered);
+    (one_line(&reviews_said(&status.reviews)), is_waiting)
 }
 
 /// A comment: who wrote it, where, and its text indented.
@@ -2624,7 +2604,15 @@ mod tests {
             steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ▸ PR "),
             "{steps}"
         );
-        assert!(steps.ends_with("merging stays with you"), "{steps}");
+        assert!(steps.ends_with("  it cannot be merged yet"), "{steps}");
+
+        let mut app = of_pull_request(with_status(1, github(), 60));
+        let [steps, status] = header(&mut app);
+        assert!(
+            status.starts_with("✓ ready  PR #40 ✓ ready to merge"),
+            "{status}"
+        );
+        assert!(steps.ends_with("  m merges it"), "{steps}");
     }
 
     #[test]

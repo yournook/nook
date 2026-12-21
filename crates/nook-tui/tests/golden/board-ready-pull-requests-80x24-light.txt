@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   s stop   n new   o task
+  space keys   enter open   s stop   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -137,9 +137,13 @@
 23:35-35 on panel
 23:36-36 on surface
 23:37-37 yellow on surface bold
-23:38-42 on surface
-23:43-43 on panel
-23:44-44 on surface
-23:45-45 yellow on surface bold
-23:46-51 on surface
-23:52-79 on panel
+23:38-47 on surface
+23:48-48 on panel
+23:49-49 on surface
+23:50-50 yellow on surface bold
+23:51-55 on surface
+23:56-56 on panel
+23:57-57 on surface
+23:58-58 yellow on surface bold
+23:59-64 on surface
+23:65-79 on panel

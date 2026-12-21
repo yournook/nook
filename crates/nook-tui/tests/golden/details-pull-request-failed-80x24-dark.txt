@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t fix   i talk   D drop   tab next   O GitHub      ┃
+ ┃  space keys   q close   t fix   i talk   m no merge   X close PR   D drop  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   D drop   n new   o task
+  space keys   enter open   t fix   i talk   X close PR   D drop   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -228,17 +228,21 @@
 21:36-41 on surface
 21:42-42 on panel
 21:43-43 on surface
-21:44-44 yellow on surface bold
-21:45-50 on surface
-21:51-51 on panel
-21:52-52 on surface
-21:53-55 yellow on surface bold
-21:56-61 on surface
-21:62-62 on panel
-21:63-63 on surface
-21:64-64 yellow on surface bold
-21:65-72 on surface
-21:73-77 on panel
+21:44-44 dim on surface
+21:45-45 on surface
+21:46-47 dim on surface
+21:48-48 on surface
+21:49-53 dim on surface
+21:54-54 on surface
+21:55-55 on panel
+21:56-56 on surface
+21:57-57 yellow on surface bold
+21:58-67 on surface
+21:68-68 on panel
+21:69-69 on surface
+21:70-70 yellow on surface bold
+21:71-76 on surface
+21:77-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b
@@ -269,18 +273,20 @@
 23:44-44 on #252536
 23:45-45 #6b635b on #252536 bold
 23:46-46 on #252536
-23:47-50 #5b5e73 on #252536
-23:51-51 on #252536
-23:52-52 on #1c1c2b
-23:53-53 on #252536
-23:54-54 #6b635b on #252536 bold
+23:47-51 #5b5e73 on #252536
+23:52-52 on #252536
+23:53-54 #5b5e73 on #252536
 23:55-55 on #252536
-23:56-58 #5b5e73 on #252536
+23:56-56 on #1c1c2b
+23:57-57 on #252536
+23:58-58 #6b635b on #252536 bold
 23:59-59 on #252536
-23:60-60 on #1c1c2b
-23:61-61 on #252536
-23:62-62 #6b635b on #252536 bold
-23:63-63 on #252536
-23:64-67 #5b5e73 on #252536
+23:60-63 #5b5e73 on #252536
+23:64-64 on #252536
+23:65-65 on #1c1c2b
+23:66-66 on #252536
+23:67-67 #6b635b on #252536 bold
 23:68-68 on #252536
-23:69-79 on #1c1c2b
+23:69-71 #5b5e73 on #252536
+23:72-72 on #252536
+23:73-79 on #1c1c2b

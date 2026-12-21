@@ -97,4 +97,4 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
      nook task retry <task-id> --prompt "..."
      ```
 
-4. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
+4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.

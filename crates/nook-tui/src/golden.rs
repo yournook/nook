@@ -441,6 +441,10 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
         app
     };
     after_keys("fix-edit", &TWO, make, "e");
+    let ready = with_review(github(), "mika", ReviewVerdict::Approved, false);
+    let make = |size| review_details(Scheme::Dark, size, ready.clone());
+    after_keys("merge", &ALL, make, "m");
+    after_keys("close", &TWO, make, "X");
     for (name, status) in cases {
         for size in SIZES {
             golden_of(name, &TWO, size, || {

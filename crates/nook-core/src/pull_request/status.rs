@@ -158,6 +158,37 @@ pub struct Review {
     pub is_answered: bool,
 }
 
+/// What `reviews` say, in words: who asks for changes, who did so before the last push, and
+/// who approved.
+#[must_use]
+pub fn reviews_said(reviews: &[Review]) -> String {
+    let names = |keep: &dyn Fn(&Review) -> bool| {
+        let kept = reviews.iter().filter(|review| keep(review));
+        let names: Vec<&str> = kept.map(|review| review.author.as_str()).collect();
+        names.join(", ")
+    };
+    let requests = |review: &Review| review.verdict == ReviewVerdict::ChangesRequested;
+    let waits = names(&|review| requests(review) && !review.is_answered);
+    let answered = names(&|review| requests(review) && review.is_answered);
+    let approved = names(&|review| review.verdict == ReviewVerdict::Approved);
+    let mut parts = Vec::new();
+    if !waits.is_empty() {
+        parts.push(format!("changes requested by {waits}"));
+    }
+    if !answered.is_empty() {
+        parts.push(format!(
+            "changes requested by {answered}, before the last push"
+        ));
+    }
+    if !approved.is_empty() {
+        parts.push(format!("approved by {approved}"));
+    }
+    if parts.is_empty() {
+        return "none yet".to_owned();
+    }
+    parts.join("; ")
+}
+
 /// What a review says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

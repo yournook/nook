@@ -1,0 +1,326 @@
+//! Tests of merging and closing the pull request of a task once the user has confirmed it.
+
+use serde_json::json;
+
+use super::*;
+use crate::Error;
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, reviews_said};
+
+impl Fixture {
+    /// Task 1, whose pull request 1 can be merged. Nook has not heard of that yet.
+    async fn ready_to_merge() -> Self {
+        let fixture = Self::with_pull_request("echo mine > code").await;
+        fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+        fixture
+    }
+
+    async fn plan_merge(&self) -> Result<MergePlan, Error> {
+        self.scheduler.plan_merge(project(), id(1)).await
+    }
+
+    async fn confirm(&self, target: MergeTarget, method: MergeMethod) -> Result<Task, Error> {
+        let merged = self
+            .scheduler
+            .merge_pull_request(project(), id(1), target, method);
+        merged.await
+    }
+
+    async fn close(&self, number: u64) -> Result<Task, Error> {
+        self.close_because(number, None).await
+    }
+
+    async fn close_because(&self, number: u64, reason: Option<&str>) -> Result<Task, Error> {
+        let reason = reason.map(str::to_owned);
+        let scheduler = &self.scheduler;
+        let closed = scheduler.close_pull_request(project(), id(1), number, reason);
+        closed.await
+    }
+
+    /// What the file `code` is on the base branch of GitHub.
+    fn code_on_main(&self) -> String {
+        let remote = self.github.repository();
+        let remote = remote.to_str().unwrap();
+        self.repo.git(&["--git-dir", remote, "show", "main:code"])
+    }
+}
+
+/// Merges the pull request of a task with `method`, which GitHub has to know as `name`, and
+/// checks that the merge has so many `parents`.
+async fn merges(method: MergeMethod, name: &str, parents: usize) {
+    let fixture = Fixture::ready_to_merge().await;
+    let worktree = fixture.details().await.worktree;
+    let commit = fixture.github.branch("nook/1").unwrap();
+
+    // The plan asks GitHub itself, and does nothing there.
+    let plan = fixture.plan_merge().await.unwrap();
+    let expected = MergeTarget {
+        repository: "yournook/app".to_owned(),
+        number: 1,
+        base: "main".to_owned(),
+        commit: commit.clone(),
+    };
+    assert_eq!(plan.target, expected);
+    assert_eq!(plan.title, fixture.task().pull_request.unwrap().title);
+    assert_eq!(plan.methods, MergeMethod::ALL);
+    assert_eq!((plan.checks, plan.reviews.len()), (1, 0));
+    assert_eq!(fixture.code_on_main(), "base");
+
+    let task = fixture.confirm(plan.target.clone(), method).await.unwrap();
+
+    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
+    assert!(!worktree.exists());
+    assert_eq!(fixture.code_on_main(), "mine");
+    let remote = fixture.github.repository();
+    let remote = remote.to_str().unwrap();
+    let log = ["--git-dir", remote, "log", "-1", "--format=%P", "main"];
+    assert_eq!(fixture.repo.git(&log).split(' ').count(), parents);
+    let asked = json!({ "sha": commit, "merge_method": name });
+    assert_eq!(fixture.github.merges(), [asked]);
+
+    // An answer that got lost is asked for again, and nothing is merged twice.
+    let again = fixture.confirm(plan.target, method).await.unwrap();
+    assert_eq!(again.state, TaskState::Merged);
+    assert_eq!(fixture.github.merges().len(), 1);
+}
+
+#[tokio::test]
+async fn a_confirmed_merge_is_done_on_github_and_closes_the_task() {
+    merges(MergeMethod::Merge, "merge", 2).await;
+}
+
+#[tokio::test]
+async fn a_confirmed_squash_is_done_on_github_and_closes_the_task() {
+    merges(MergeMethod::Squash, "squash", 1).await;
+}
+
+#[tokio::test]
+async fn a_confirmed_rebase_is_done_on_github_and_closes_the_task() {
+    merges(MergeMethod::Rebase, "rebase", 1).await;
+}
+
+#[tokio::test]
+async fn the_plan_has_only_what_the_repository_allows() {
+    let fixture = Fixture::ready_to_merge().await;
+    fixture.github.allow_merges([true, true, false], "SQUASH");
+    let plan = fixture.plan_merge().await.unwrap();
+    assert_eq!(plan.methods, [MergeMethod::Squash, MergeMethod::Merge]);
+
+    fixture.github.allow_merges([false; 3], "MERGE");
+    let error = fixture.plan_merge().await.unwrap_err();
+    assert!(matches!(error, Error::GitHub { .. }), "{error}");
+}
+
+#[tokio::test]
+async fn only_what_the_user_confirmed_is_merged() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    let others = [
+        MergeTarget {
+            repository: "yournook/other".to_owned(),
+            ..target.clone()
+        },
+        MergeTarget {
+            number: 2,
+            ..target.clone()
+        },
+        MergeTarget {
+            base: "next".to_owned(),
+            ..target.clone()
+        },
+        MergeTarget {
+            commit: "c0ffee".to_owned(),
+            ..target
+        },
+    ];
+    for other in others {
+        let error = fixture
+            .confirm(other, MergeMethod::Merge)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::MergeTargetChanged { .. }), "{error}");
+    }
+    assert_eq!(fixture.code_on_main(), "base");
+    assert_eq!(fixture.task().task.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn what_happened_on_github_since_the_plan_stops_the_merge() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);
+
+    let refused = fixture.confirm(target, MergeMethod::Merge).await;
+    let error = refused.unwrap_err();
+
+    let expected = "pull request #1 cannot be merged now: CI failed: test";
+    assert_eq!(error.to_string(), expected);
+    assert_eq!(fixture.code_on_main(), "base");
+}
+
+#[tokio::test]
+async fn a_pull_request_with_a_conflict_is_not_merged() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    fixture.commit_on_github(|clone| {
+        clone.write("code", "theirs\n");
+    });
+
+    let refused = fixture.confirm(target, MergeMethod::Merge).await;
+
+    let expected = "pull request #1 cannot be merged now: conflicts with main";
+    assert_eq!(refused.unwrap_err().to_string(), expected);
+    let error = fixture.plan_merge().await.unwrap_err();
+    assert_eq!(error.to_string(), expected);
+    assert_eq!(fixture.code_on_main(), "theirs");
+    assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
+}
+
+#[tokio::test]
+async fn a_push_at_the_moment_of_the_merge_is_not_merged() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    // It arrives after Nook asked for the last time.
+    let other = fixture.github.push_before_merge("nook/1");
+
+    let refused = fixture.confirm(target, MergeMethod::Merge).await;
+
+    let expected = "pull request #1 was not merged: \
+                    Head branch was modified. Review and try the merge again. (HTTP 409)";
+    assert_eq!(refused.unwrap_err().to_string(), expected);
+    assert_eq!(fixture.github.branch("nook/1"), Some(other));
+    assert_eq!(fixture.code_on_main(), "base");
+    assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
+}
+
+#[tokio::test]
+async fn the_plan_has_what_the_reviews_say() {
+    let fixture = Fixture::ready_to_merge().await;
+    fixture.github.set_reviews(1, &[("r1", "mika", "APPROVED")]);
+    let plan = fixture.plan_merge().await.unwrap();
+    assert_eq!(reviews_said(&plan.reviews), "approved by mika");
+}
+
+#[tokio::test]
+async fn a_merge_that_github_refuses_says_why_and_changes_nothing() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    fixture
+        .github
+        .refuse_merges(Some("At least 1 approving review is required"));
+
+    let refused = fixture.confirm(target.clone(), MergeMethod::Merge).await;
+
+    let expected = "pull request #1 was not merged: \
+                    At least 1 approving review is required (HTTP 405)";
+    assert_eq!(refused.unwrap_err().to_string(), expected);
+    assert_eq!(fixture.task().task.state, TaskState::Passed);
+
+    // The refusal left nothing behind that would stop the next try.
+    fixture.github.refuse_merges(None);
+    let merged = fixture.confirm(target, MergeMethod::Merge).await.unwrap();
+    assert_eq!(merged.state, TaskState::Merged);
+}
+
+#[tokio::test]
+async fn a_task_without_a_pull_request_has_nothing_to_merge_or_to_close() {
+    let fixture = Fixture::new();
+    fixture.run("echo mine > code").await;
+    let expected = "task 1 has no open pull request";
+    let error = fixture.plan_merge().await.unwrap_err();
+    assert_eq!(error.to_string(), expected);
+    let error = fixture.close(1).await.unwrap_err();
+    assert_eq!(error.to_string(), expected);
+}
+
+#[tokio::test]
+async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    let commit = fixture.github.branch("nook/1");
+
+    // The user has seen another number.
+    let error = fixture.close(2).await.unwrap_err();
+    assert!(matches!(error, Error::NoOpenPullRequest { .. }), "{error}");
+    fixture.github.refuse_closes(Some("Must have write access"));
+    let error = fixture.close(1).await.unwrap_err();
+    let expected = "pull request #1 was not closed: Must have write access (HTTP 403)";
+    assert_eq!(error.to_string(), expected);
+    assert_eq!(fixture.status().state, PullRequestState::Open);
+    fixture.github.refuse_closes(None);
+
+    // Its checks still run, which does not matter.
+    let task = fixture.close(1).await.unwrap();
+
+    assert_eq!(fixture.github.comments(1), Vec::<String>::new());
+    assert_eq!(task.state, TaskState::Passed);
+    assert!(task.worktree.exists());
+    assert_eq!(fixture.problems(), ["was closed without a merge"]);
+    assert_eq!(fixture.github.branch("nook/1"), commit);
+    assert_eq!(fixture.code_on_main(), "base");
+
+    // Closing it again changes nothing, and there is nothing to merge any more.
+    let events = fixture.events();
+    fixture.close(1).await.unwrap();
+    assert_eq!(fixture.events(), events);
+    let error = fixture.plan_merge().await.unwrap_err();
+    let expected = "pull request #1 cannot be merged now: was closed without a merge";
+    assert_eq!(error.to_string(), expected);
+}
+
+#[tokio::test]
+async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    let reason = "Another way\nis \"better\".";
+
+    // Without the reason, it stays open.
+    let github = &fixture.github;
+    github.refuse_comments(Some("Resource not accessible"));
+    let error = fixture.close_because(1, Some(reason)).await.unwrap_err();
+    let expected = "pull request #1 was not closed: the reason could not be written there: \
+                    Resource not accessible (HTTP 403)";
+    assert_eq!(error.to_string(), expected);
+    assert_eq!(fixture.status().state, PullRequestState::Open);
+    github.refuse_comments(None);
+
+    // It is written once, also if only the next try closes the pull request.
+    github.refuse_closes(Some("Try again"));
+    fixture.close_because(1, Some(reason)).await.unwrap_err();
+    assert_eq!(github.comments(1), [reason]);
+    github.set_comments(1, &[("dev", "OWNER", reason)]);
+    github.refuse_closes(None);
+
+    let task = fixture.close_because(1, Some(reason)).await.unwrap();
+
+    assert_eq!(task.state, TaskState::Passed);
+    assert_eq!(github.comments(1), [reason]);
+    assert_eq!(fixture.problems(), ["was closed without a merge"]);
+    assert_eq!(github.merges(), Vec::<serde_json::Value>::new());
+}
+
+#[tokio::test]
+async fn another_comment_does_not_stand_for_the_reason() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    let on_a_line = [("mika", "code", 1, "No", false)];
+    fixture.github.set_line_comments(1, &on_a_line);
+    fixture.github.set_comments(1, &[("mika", "MEMBER", "Yes")]);
+
+    fixture.close_because(1, Some("No")).await.unwrap();
+
+    assert_eq!(fixture.github.comments(1), ["No"]);
+}
+
+#[tokio::test]
+async fn a_pull_request_is_not_ended_while_its_task_is_pushed() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    let pushing = Pushing::new(&fixture.scheduler, &project(), id(1)).unwrap();
+
+    let merged = fixture.confirm(target, MergeMethod::Merge).await;
+    let closed = fixture.close(1).await;
+    drop(pushing);
+
+    for refused in [merged, closed] {
+        let error = refused.unwrap_err();
+        assert!(matches!(error, Error::PushInProgress { .. }), "{error}");
+    }
+    assert_eq!(fixture.status().state, PullRequestState::Open);
+}

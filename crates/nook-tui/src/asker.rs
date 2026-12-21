@@ -20,7 +20,7 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::Plan;
+use nook_core::pull_request::{MergePlan, Plan};
 use nook_core::repositories;
 use nook_core::task::TaskId;
 
@@ -43,6 +43,12 @@ pub(crate) enum Ask {
     Agents { form: u64, project: ProjectName },
     /// Ask the daemon what a pull request of `task` would be.
     Plan {
+        form: u64,
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Ask the daemon what merging the pull request of `task` would do.
+    MergePlan {
         form: u64,
         project: ProjectName,
         task: TaskId,
@@ -128,6 +134,11 @@ pub(crate) enum Answer {
         form: u64,
         /// What would be done, or what is missing.
         plan: Result<Box<Plan>, String>,
+    },
+    MergePlan {
+        form: u64,
+        /// What would be merged, or why nothing can be.
+        plan: Result<Box<MergePlan>, String>,
     },
     FixPlan {
         form: u64,
@@ -222,6 +233,14 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
                         })
                         .map_err(|error| format!("{error:#}")),
                 },
+                Ask::MergePlan {
+                    form,
+                    project,
+                    task,
+                } => Answer::MergePlan {
+                    form,
+                    plan: plan_merge(&nook, project, task),
+                },
                 Ask::FixPlan {
                     form,
                     project,
@@ -307,6 +326,17 @@ fn draft_issue(
     let request = Request::DraftIssue { project, task, run };
     match send(nook, &request).map_err(said)? {
         Response::IssueDraft(draft) => Ok(draft),
+        other => Err(unexpected(other).to_string()),
+    }
+}
+
+fn plan_merge(
+    nook: &NookDir,
+    project: ProjectName,
+    task: TaskId,
+) -> Result<Box<MergePlan>, String> {
+    match send(nook, &Request::PlanMerge { project, task }).map_err(said)? {
+        Response::MergePlan(plan) => Ok(plan),
         other => Err(unexpected(other).to_string()),
     }
 }

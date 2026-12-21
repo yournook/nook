@@ -37,12 +37,14 @@
 //! scheduler keeps nothing for it.
 //!
 //! A task that has passed is pushed and gets its pull request, see `push.rs`. The pull
-//! requests of the tasks are followed on GitHub, see `follow.rs`.
+//! requests of the tasks are followed on GitHub, see `follow.rs`, and merged or closed there
+//! when the user says so, see `end.rs`.
 //!
 //! The event store can fail for a while, for example on a full disk. The end of
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
+mod end;
 mod fix;
 mod follow;
 mod push;

@@ -159,6 +159,16 @@ impl App {
                         Some(open) => format!("push to PR #{}", open.number),
                         None => "open a pull request".to_owned(),
                     },
+                    Action::Merge | Action::Close => {
+                        let open = overview.pull_request.as_ref();
+                        let number = open.map_or(0, |open| open.number);
+                        let verb = if action == Action::Merge {
+                            "merge"
+                        } else {
+                            "close"
+                        };
+                        format!("{verb} PR #{number}")
+                    }
                     Action::Drop if is_cancelled_by_dropping(overview) => "cancel".to_owned(),
                     Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
                 };

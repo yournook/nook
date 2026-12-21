@@ -107,7 +107,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](#talking-with-the-agent) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
-| `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
+| `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `o` | Shows [what was asked](#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `u` | Shows [how much of your plan is used](#the-usage-of-claude-code) |
@@ -198,7 +198,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](#talking-with-the-agent): goes on with the conversation, or starts one about a task that has stopped |
-| `a`, `r`, `s`, `t`, `c`, `p`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
+| `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
@@ -294,7 +294,7 @@ A click on the chosen task opens it, and one outside closes the list. A merged o
 
 ## What you can do with a task
 
-Each key but `i` opens a dialog, and nothing happens before you confirm it with `enter`. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
+Each key but `i` opens a dialog, and nothing happens before you press `enter` there. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
 
 | Key | What it does | When | The same as |
 |---|---|---|---|
@@ -307,6 +307,8 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `t` | Runs the agent again in the same worktree, with a prompt that you can change. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit, or gives those that [did not finish](#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `p` | Pushes the task and opens a [pull request](#pull-requests) | Passed, if it has commits that its pull request lacks | `nook task pr`, which does not ask |
+| `m` | [Merges the pull request](#merge-or-close-it) on GitHub | Passed, if its pull request can be merged now | `nook task merge <id> --pr <number>`, which does not ask |
+| `X` | [Closes the pull request](#merge-or-close-it) on GitHub without a merge, with a comment if you write a reason | If the task has an open pull request | `nook task close-pr`, which does not ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 | `I` | Opens [an issue from a note](#an-issue-from-a-note) of the agent | If the agent left a note | |
 
@@ -315,7 +317,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 - **Run again** starts with what you wrote for the task. After a rejection, your reason is added below it. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](#talking-with-the-agent), the name of the branch, and the scope. A branch that you do not name is called `nook/<id>`, or after the title of the [issue](#tasks-from-an-issue). Once the task is created, a message says the name that it got. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. To remove a merged branch too, use `nook task clean`.
-- After an action in the details, they stay open and show the new state. Only dropping goes back to the board. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
+- After an action in the details, they stay open and show the new state. Only dropping goes back to the board, and a merge that closed the task. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
 
 | Key in a dialog | What it does |
 |---|---|
@@ -324,7 +326,7 @@ Each key but `i` opens a dialog, and nothing happens before you confirm it with 
 | `tab` | Goes to the next row |
 | `shift+tab` | Goes to the previous row |
 | `ctrl+t` | For a new task, switches between writing it and the [open issues](#tasks-from-an-issue) |
-| `left`, `right` | Chooses another agent, in its row |
+| `left`, `right` | Chooses another agent, in its row, or another way of merging |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
 | `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
 
@@ -442,7 +444,7 @@ What the agent has changed since the conversation started is at the right of its
 
 ## Pull requests
 
-When a task passes, or you approve it, Nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, Nook pushes that to the same pull request. Nook never merges and never forces a push.
+When a task passes, or you approve it, Nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, Nook pushes that to the same pull request. Nook never merges on its own and never forces a push. [Merging and closing](#merge-or-close-it) are up to you.
 
 - If it fails, the task stays Passed and in Ready. The card says why, such as `no PR: nook/1 was not pushed`, the details have the whole reason, and Nook does not try again on its own. `p` does.
 - If the pull request was closed or merged, Nook does not open another one, unless you let the agent [do a closed one again](#fix-what-is-wrong). `p` does.
@@ -515,6 +517,21 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay. Changes that were not committed are committed to the branch first. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](#the-closed-tasks) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. A task that ended in an error after its last push stays, because it can hold work that was never checked.
 - **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
 - A pull request that was closed and opened again on GitHub is followed again after `p`.
+
+### Merge or close it
+
+`m` merges the pull request of the chosen task, on the board and in the details. The row of the state in the details says whether that is possible now, such as `✓ ready to merge`, or why not, such as `▸ checks run` or `CI failed: test`. At the top right is `m merges it` or `it cannot be merged yet`, or what a fix would do if something is wrong. The details also have a button. If the pull request cannot be merged now, the button is dim and says `Merge, not yet`, or `no merge` in a small window. Pressing it, or `m`, says why.
+
+`m` asks GitHub again and then shows what would be merged: the pull request, the branch that it goes into, the commit, its checks, its reviews, and the way of merging. Nothing happens on GitHub before you press `enter`, and `esc` leaves everything as it is. A merge cannot be undone.
+
+- **The way of merging.** The dialog has only those that the repository allows: a merge commit, a squash, or a rebase. It begins with the default that GitHub names, or else with a merge commit. If there are several, `left` and `right` choose another one.
+- **Exactly that commit.** GitHub gets the commit that the dialog showed, and refuses if the branch has another one by then. So a push in between is not merged unseen.
+- **What stops a merge.** Nook refuses while a check runs or after one failed, if there is a conflict, if a request for changes has no answer yet, for a draft, and if a rule of GitHub is not met. It says which of these it is, and it has no way around them. Because [every check counts](#after-the-pull-request-is-open), Nook also refuses after a failed check that GitHub does not require. You can still merge such a pull request on GitHub.
+- **After the merge,** the same happens as after one on GitHub: the task is closed as merged, and [its worktree and its local branch are removed](#after-the-pull-request-is-open). Whether the branch on GitHub is deleted is up to the settings of the repository.
+
+`X` closes the pull request without a merge. You can write a reason, which becomes a comment there, and `enter` closes it. Nook does not ask whether you are sure, because a closed pull request can be opened again on GitHub. The task keeps its worktree and its branch and moves to Needs you. If the comment cannot be written, the pull request stays open, and the dialog says why.
+
+`nook task merge <id> --pr <number>` and `nook task close-pr <id> --reason <text>` do the same without a terminal. Without `--pr`, or with the number of another pull request, nothing is merged. `--method` chooses the way of merging: `merge`, `squash`, or `rebase`.
 
 ## Gates
 
@@ -604,15 +621,15 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
-- `:reject <reason>` rejects the task at once. If another task was chosen while you typed, nothing happens.
+- `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.
 - `:q` or `:quit` leaves.
 
 ## Keys in a text field
 
-The fields for finding and for a command have one line, and so have the note of an approval or of a dropped task, the branch, and the scope. The prompt and the reason of a rejection have several.
+The fields for finding and for a command have one line, and so have the note of an approval or of a dropped task, the reason for closing a pull request, the branch, and the scope. The prompt and the reason of a rejection have several.
 
 | Key | What it does |
 |---|---|

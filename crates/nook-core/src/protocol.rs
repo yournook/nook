@@ -6,7 +6,7 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":40}` and the daemon answers with `welcome`. Any
+//! `{"type":"hello","protocol":42}` and the daemon answers with `welcome`. Any
 //! other command before that gets the `handshake_required` error. An error
 //! never closes the connection, except one that ends a subscription.
 //!
@@ -93,7 +93,7 @@ use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
-use crate::pull_request::{Plan, Target};
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::status::{TaskDetails, TaskReport};
 use crate::subscription::{Slots, Subscription, TaskOverview};
 use crate::task::{Task, TaskId, TaskTitle};
@@ -102,7 +102,7 @@ use crate::usage::{Usage, Watcher};
 use crate::worktree::{Cleaned, DropOutcome, Dropped, Outcome};
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 40;
+pub const PROTOCOL_VERSION: u32 = 42;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -383,6 +383,45 @@ pub enum Request {
         /// Whether a new pull request is a draft.
         draft: bool,
     },
+    /// Asks what [`Request::MergePullRequest`] would do for a task. Asks GitHub and
+    /// changes nothing there. It answers [`Response::MergePlan`], or with why the pull
+    /// request cannot be merged now.
+    PlanMerge {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+    },
+    /// Merges the pull request of a Passed task on GitHub. Sent only after the user has
+    /// confirmed `target` or asked for the merge with a command that prints it, and
+    /// refused if something else would be merged by now. It answers [`Response::Task`],
+    /// with the task closed as merged if GitHub said already that it is. After a failure
+    /// it can be sent again.
+    MergePullRequest {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// The target of the [`MergePlan`] that the user saw.
+        target: MergeTarget,
+        /// One of the methods of the [`MergePlan`].
+        method: MergeMethod,
+    },
+    /// Closes the pull request of a task on GitHub without a merge. The branch and the
+    /// task stay. Sent only when the user asks for it, and refused if `number` is not the
+    /// pull request of the task. It answers [`Response::Task`]. After a failure it can be
+    /// sent again.
+    ClosePullRequest {
+        /// The project of the task.
+        project: ProjectName,
+        /// The ID of the task.
+        task: TaskId,
+        /// The number of the pull request that the user saw.
+        number: u64,
+        /// Why, if the user said so. It becomes a comment on the pull request, which stays
+        /// open if that cannot be written.
+        reason: Option<String>,
+    },
     /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
     /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
     /// missing.
@@ -450,7 +489,7 @@ pub enum Request {
 impl Request {
     /// The `type` of every request, so an unknown `type` can be told apart
     /// from a known one with the wrong fields.
-    const TYPES: [&'static str; 31] = [
+    const TYPES: [&'static str; 34] = [
         "hello",
         "ping",
         "run",
@@ -474,6 +513,9 @@ impl Request {
         "read_issue",
         "plan_pull_request",
         "open_pull_request",
+        "plan_merge",
+        "merge_pull_request",
+        "close_pull_request",
         "draft_issue",
         "open_issue",
         "start_conversation",
@@ -533,8 +575,9 @@ pub enum Response {
     Pong,
     /// The task that [`Request::Run`] or [`Request::RunInteractive`] created,
     /// [`Request::Wait`] waited for, [`Request::StopTask`] stopped,
-    /// [`Request::DecideTask`] decided about, or [`Request::RecheckTask`] or
-    /// [`Request::RetryTask`] started again.
+    /// [`Request::DecideTask`] decided about, [`Request::RecheckTask`] or
+    /// [`Request::RetryTask`] started again, or whose pull request
+    /// [`Request::MergePullRequest`] merged or [`Request::ClosePullRequest`] closed.
     Task(TaskReport),
     /// The answer to [`Request::Interrupt`]. The task may still be stopping, or
     /// may have ended before the request.
@@ -588,6 +631,8 @@ pub enum Response {
         /// The pull request that has its changes now.
         pull_request: Box<PullRequest>,
     },
+    /// The answer to [`Request::PlanMerge`].
+    MergePlan(Box<MergePlan>),
     /// The answer to [`Request::DraftIssue`].
     IssueDraft(Box<IssueDraft>),
     /// The answer to [`Request::OpenIssue`]: the issue, which is recorded with the
@@ -957,6 +1002,29 @@ impl Session {
                 title,
                 draft,
             },
+            Request::PlanMerge { project, task } => Command::PlanMerge { project, task },
+            Request::MergePullRequest {
+                project,
+                task,
+                target,
+                method,
+            } => Command::MergePullRequest {
+                project,
+                task,
+                target,
+                method,
+            },
+            Request::ClosePullRequest {
+                project,
+                task,
+                number,
+                reason,
+            } => Command::ClosePullRequest {
+                project,
+                task,
+                number,
+                reason,
+            },
             Request::DraftIssue { project, task, run } => {
                 Command::DraftIssue { project, task, run }
             }
@@ -1075,9 +1143,9 @@ mod tests {
     use crate::note::LastMessage;
     use crate::note_issue::IssueDraft;
     use crate::pull_request::{
-        Comment, Conflict, Mergeability, Plan, PullRequestCheck, PullRequestCheckOutcome,
-        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-        Target,
+        Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan,
+        PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+        PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
     };
     use crate::status::{AgentReport, CheckReport, StepLog, UnfinishedCheck, UnfinishedState};
     use crate::subscription::{Slots, TaskOverview};
@@ -1237,6 +1305,22 @@ mod tests {
                 target: sample_target(None),
                 title: "Fix it".to_owned(),
                 draft: true,
+            },
+            Request::PlanMerge {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+            },
+            Request::MergePullRequest {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                target: sample_merge_target(),
+                method: MergeMethod::Squash,
+            },
+            Request::ClosePullRequest {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                number: 40,
+                reason: Some("Another way is better".to_owned()),
             },
             Request::DraftIssue {
                 project: "app".parse().unwrap(),
@@ -1901,6 +1985,15 @@ mod tests {
         }
     }
 
+    fn sample_merge_target() -> MergeTarget {
+        MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+        }
+    }
+
     fn sample_open_issues() -> OpenIssues {
         OpenIssues {
             issues: vec![OpenIssue {
@@ -2047,6 +2140,18 @@ mod tests {
                 task: sample_task(),
                 pull_request: Box::new(sample_pull_request()),
             },
+            Response::MergePlan(Box::new(MergePlan {
+                target: sample_merge_target(),
+                title: "Fix it".to_owned(),
+                checks: 3,
+                reviews: vec![Review {
+                    id: "1".to_owned(),
+                    author: "mika".to_owned(),
+                    verdict: ReviewVerdict::Approved,
+                    is_answered: false,
+                }],
+                methods: vec![MergeMethod::Squash, MergeMethod::Merge, MergeMethod::Rebase],
+            })),
             Response::IssueDraft(Box::new(sample_draft())),
             Response::IssueOpened(sample_issue_opened()),
             Response::ProjectRemoved,

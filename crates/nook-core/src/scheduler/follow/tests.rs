@@ -20,7 +20,7 @@ use crate::pull_request::{
     Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Readiness,
     ReviewVerdict,
 };
-use crate::scheduler::Scheduler;
+use crate::scheduler::{Pushing, Scheduler};
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::subscription::TaskOverview;
@@ -30,6 +30,7 @@ use crate::terminal::TerminalSize;
 
 mod asked;
 mod branch;
+mod end;
 mod fix;
 
 const LONG: Duration = Duration::from_secs(60);

@@ -232,7 +232,8 @@ const GITHUB: Page = Page {
             "If it asks for changes, or a check fails, the task needs you. \
                  t lets the agent fix it, i talks to it.",
         ),
-        says("merge", "You do it on GitHub. Then nook closes the task."),
+        says("m", "Merges it, once you confirm."),
+        says("X", "Only closes it. The task stays."),
         says("#40", "A number of GitHub. Task 18 is one of nook."),
     ]],
 };

@@ -91,6 +91,33 @@ impl TaskOverview {
         )
     }
 
+    /// The pull request of the task if it can be merged now.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NoOpenPullRequest`] if there is none, and [`Error::NotMergeable`]
+    /// with the reason if it cannot be merged now.
+    pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
+        pull_request::to_merge(
+            (self.task.id, self.task.state),
+            self.pull_request.as_ref(),
+            &self.pull_request_readiness(),
+        )
+    }
+
+    /// The pull request of the task if it can be closed without a merge.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NoOpenPullRequest`] if there is none.
+    pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
+        pull_request::to_close(
+            (self.task.id, self.task.state),
+            self.pull_request.as_ref(),
+            self.pull_request_status.as_ref(),
+        )
+    }
+
     /// Whether something is wrong with the task that its agent can fix: a gate, unless a
     /// person rejected the task, or its pull request. [`crate::fix`] says what.
     #[must_use]
@@ -218,6 +245,7 @@ impl LiveTasks {
             | Response::FixPlan(_)
             | Response::PullRequestPlan(_)
             | Response::PullRequest { .. }
+            | Response::MergePlan(_)
             | Response::IssueDraft(_)
             | Response::IssueOpened { .. }
             | Response::LogsDeleted { .. }

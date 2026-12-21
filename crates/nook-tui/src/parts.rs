@@ -38,6 +38,8 @@ pub(crate) struct Button {
     name: Cow<'static, str>,
     /// The color that fills it, if it is a main button.
     fill: Option<Hue>,
+    /// Whether its key only says why it cannot be done now. Its name says so too.
+    is_dim: bool,
 }
 
 impl Button {
@@ -52,6 +54,15 @@ impl Button {
             label,
             name,
             fill: None,
+            is_dim: false,
+        }
+    }
+
+    /// The same, for something that cannot be done now.
+    pub(crate) fn dimmed(self) -> Self {
+        Self {
+            is_dim: true,
+            ..self
         }
     }
 
@@ -108,6 +119,11 @@ pub(crate) fn buttons(
                 let filled = theme.filled(hue).add_modifier(Modifier::BOLD);
                 (theme.filled(hue), filled, filled)
             }
+            None if button.is_dim => (
+                theme.ground(Hue::Surface),
+                theme.fg(Hue::Dim),
+                theme.fg(Hue::Dim),
+            ),
             None if look.is_over(area) => (
                 theme.ground(Hue::Hover),
                 theme.bold(Hue::Yellow),

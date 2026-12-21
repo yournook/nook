@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                    merging stays with you ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
  ┃ ✓ ready  PR #40 ✓ ready to merge                            tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  none                                                   │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   D drop   tab next   O GitHub     j k move ┃
+ ┃  space keys   q close   m merge   i talk   X close PR   D drop   tab next  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   D drop   n new   o task
+  space keys   enter open   m merge   i talk   X close PR   D drop   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -58,10 +58,9 @@
 2:23-23 dim
 2:25-27 dim
 2:29-29 dim
-2:55-61 dim
-2:63-67 dim
-2:69-72 dim
-2:74-76 dim
+2:66-66 dim
+2:68-73 dim
+2:75-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -146,12 +145,10 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:36-36 bold
-21:45-47 bold
-21:56-56 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:37-37 bold
+21:46-46 bold
+21:59-59 bold
+21:68-70 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -159,10 +156,13 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-42 dim
-23:46-46 dim
-23:48-50 dim
-23:54-54 dim
-23:56-59 dim
+23:30-34 dim
+23:38-38 dim
+23:40-43 dim
+23:47-47 dim
+23:49-53 dim
+23:55-56 dim
+23:60-60 dim
+23:62-65 dim
+23:69-69 dim
+23:71-73 dim

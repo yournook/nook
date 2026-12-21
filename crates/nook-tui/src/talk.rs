@@ -167,7 +167,7 @@ pub(crate) fn place_among(actions: &[Action]) -> usize {
     let decides = |action: &&Action| {
         matches!(
             action,
-            Action::Approve | Action::Reject | Action::Fix | Action::PullRequest
+            Action::Approve | Action::Reject | Action::Fix | Action::PullRequest | Action::Merge
         )
     };
     actions.iter().take_while(decides).count()

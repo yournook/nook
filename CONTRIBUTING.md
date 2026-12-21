@@ -60,6 +60,10 @@ The first request or response of a feature needs its `protocol.rs`, `pub(crate) 
 
 The JSON of all samples of a feature is in `crates/nook-core/tests/golden/protocol/<feature>.jsonl`. `UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::` writes it. A test fails if a request, a response, or an event has no sample.
 
+## Measuring size and speed
+
+`scripts/measure.py` counts the lines of code and tests, and measures the builds, the tests, the commands, and the memory of the daemon and the terminal UI. Run it on the commit before a change and on the commit after it, on the same machine and with nothing else running, and compare the two. `scripts/measure.py --help` lists what it can measure, so that you can run only the part that the change is about.
+
 ## Code of Conduct
 
 Everyone who takes part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

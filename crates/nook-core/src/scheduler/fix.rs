@@ -4,7 +4,8 @@
 //! because the last answer can be a minute old. If GitHub does not answer, the last answer
 //! counts.
 
-use super::{Again, Scheduler};
+use super::Scheduler;
+use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::error::describe;
 use crate::event::Retry;
@@ -67,22 +68,22 @@ impl Scheduler {
         self.blocking(move |this| {
             this.ask_again(&project, id)?;
             let logs = this.0.nook.task_logs(&project, id);
-            this.run_again(&project, id, |store, history, config| {
+            this.run_again(&project, id, |_, history, store, config| {
                 fix::ensure_still(&status::details(store, &logs, id)?, &confirmed)?;
                 if prompt.trim().is_empty() {
                     return Err(Error::other("the prompt is empty"));
                 }
                 let agent = config.agent(agent.as_deref().or(history.agent()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();
+                let retry = Retry {
+                    prompt: Some(prompt.clone()),
+                    agent: agent.name.clone(),
+                    interactive: Some(false),
+                    fix: confirmed.clone(),
+                };
                 Ok(Again {
-                    triggers: (Trigger::Fix, Trigger::FixAtLimit),
                     reason: format!("the user asked for a fix: {}", what.join("; ")),
-                    retry: Retry {
-                        prompt: Some(prompt.clone()),
-                        agent: agent.name.clone(),
-                        interactive: Some(false),
-                        fix: confirmed.clone(),
-                    },
+                    runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit)),
                 })
             })
         })

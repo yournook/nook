@@ -3,24 +3,13 @@
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
 use super::Scheduler;
+use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::branch::base_branch;
-use crate::config::{Config, load_project};
-use crate::event::{Retry, StateChanged};
-use crate::project::{ProjectName, Registry};
+use crate::event::Retry;
+use crate::project::ProjectName;
 use crate::retry;
-use crate::store::EventStore;
-use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
-
-/// Another run of the agent of a task that has ended.
-pub(super) struct Again {
-    /// What starts the run, and what queues it.
-    pub(super) triggers: (Trigger, Trigger),
-    pub(super) reason: String,
-    pub(super) retry: Retry,
-}
 
 impl Scheduler {
     /// Runs the agent of a task that has ended again, in the worktree of the task and
@@ -59,88 +48,41 @@ impl Scheduler {
         prompt: Option<String>,
         agent: Option<String>,
     ) -> Result<Task, Error> {
-        self.blocking(move |this| this.retry_now(&project, id, prompt.as_deref(), agent.as_deref()))
-            .await
-    }
-
-    fn retry_now(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-        prompt: Option<&str>,
-        agent: Option<&str>,
-    ) -> Result<Task, Error> {
-        self.run_again(project, id, |store, history, config| {
-            retry::ensure_retryable(&store.task(id)?)?;
-            let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
-            if is_blank && !history.was_created_to_talk() {
-                return Err(Error::other("the prompt is empty"));
-            }
-            let prompt = prompt.or(history.first_prompt()).map(str::to_owned);
-            let agent = config.agent(agent.or(history.agent()))?;
-            if history.was_created_to_talk() {
-                agent.check_interactive(prompt.is_some())?;
-            } else if prompt.is_none() {
-                return Err(Error::other(format!("task {id} has no recorded prompt")));
-            }
-            Ok(Again {
-                triggers: (Trigger::Retry, Trigger::RetryAtLimit),
-                reason: "the user asked for a retry".to_owned(),
-                retry: Retry {
+        self.blocking(move |this| {
+            this.run_again(&project, id, |task, history, _, config| {
+                retry::ensure_retryable(task)?;
+                let prompt = prompt.as_deref();
+                let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
+                if is_blank && !history.was_created_to_talk() {
+                    return Err(Error::other("the prompt is empty"));
+                }
+                let prompt = prompt.or(history.first_prompt()).map(str::to_owned);
+                let agent = config.agent(agent.as_deref().or(history.agent()))?;
+                if history.was_created_to_talk() {
+                    agent.check_interactive(prompt.is_some())?;
+                } else if prompt.is_none() {
+                    return Err(Error::other(format!("task {id} has no recorded prompt")));
+                }
+                let retry = Retry {
                     prompt,
                     agent: agent.name.clone(),
                     interactive: Some(history.was_created_to_talk()),
                     fix: Vec::new(),
-                },
+                };
+                Ok(Again {
+                    reason: "the user asked for a retry".to_owned(),
+                    runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit)),
+                })
             })
         })
-    }
-
-    /// Starts or queues another run of the agent of a task that has ended, as `ask` says,
-    /// unless it refuses. `ask` is called again if it had to wait for the earlier run.
-    pub(super) fn run_again(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-        ask: impl Fn(&EventStore, &History, &Config) -> Result<Again, Error>,
-    ) -> Result<Task, Error> {
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let limit = loaded.config.max_parallel;
-        let mut store = self.open_store(project)?;
-        // The lock is held to the end. It is taken before `running`, and never the
-        // other way round.
-        let (_lock, (task, history, again)) = self.lock_when_over(project, id, || {
-            let task = store.task(id)?;
-            let history = store.history(id)?;
-            let again = ask(&store, &history, &loaded.config)?;
-            Ok((task, history, again))
-        })?;
-        // Found again when the run starts.
-        let repo = &registered.git_dir;
-        let index = self.0.nook.task_index(project, id);
-        let base = base_branch(repo, &loaded.config)?;
-        history.find_worktree(repo, &task, index, &base)?;
-
-        let mut running = self.running();
-        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
-        // The project may have been removed while the configuration was read.
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let task = store.request_retry(id, limit, |may_start| {
-            let (trigger, reason) = if may_start {
-                (again.triggers.0, again.reason)
-            } else {
-                let reason = format!("{}, which waits for one of {limit} slots", again.reason);
-                (again.triggers.1, reason)
-            };
-            let change = StateChanged::new(task.state, trigger, reason)?;
-            Ok(change.with_retry(again.retry))
-        })?;
-        Ok(self.start_requested(running, &mut store, project, limit, task))
+        .await
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use tokio::runtime::Handle;
+
     use crate::project::ProjectName;
     use crate::scheduler::Scheduler;
     use crate::scheduler::tests::run_again_while_the_earlier_run_ends;
@@ -149,7 +91,7 @@ mod tests {
     #[tokio::test]
     async fn a_retry_waits_for_a_run_that_has_yet_to_compare_the_refs() {
         let ask = |scheduler: &Scheduler, project: &ProjectName, id| {
-            scheduler.retry_now(project, id, None, None)
+            Handle::current().block_on(scheduler.retry(project.clone(), id, None, None))
         };
         run_again_while_the_earlier_run_ends(TaskState::Running, TaskState::Preparing, ask).await;
     }

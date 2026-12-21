@@ -40,6 +40,7 @@ mod push;
 mod recheck;
 mod request;
 mod retry;
+mod run_again;
 mod session;
 mod status;
 mod subscription;
@@ -75,7 +76,6 @@ use crate::transition::Trigger;
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 use pull_request::Pushing;
 pub(crate) use request::{NewTask, Work};
-use retry::Again;
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -192,8 +192,8 @@ impl Scheduler {
         }))
     }
 
-    /// Starts `task`, which was just recorded, if it is Preparing. Returns the task
-    /// as it is then.
+    /// Starts `task`, which was just recorded, unless it is Queued. Returns the task as
+    /// it is then.
     fn start_requested(
         &self,
         running: &mut Running,
@@ -202,7 +202,7 @@ impl Scheduler {
         limit: NonZeroUsize,
         task: Task,
     ) -> Task {
-        if task.state == TaskState::Preparing {
+        if task.state != TaskState::Queued {
             running.start(self, project, task.clone());
             return task;
         }

@@ -1,0 +1,33 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa........................................................aa
+aa........................................................aa
+aa..ccccccccccccccccccccc.dddddddddddd....................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: 
+b click: cursor (0, 0); row 18 │ [x] Open it as a draft                               │ [│[x] Open it as a draft│]; row 21 │  enter push and open   esc cancel   space changes i… │ [│ enter push and open esc│]
+  wheel: 
+c click: asks for ["Do"]; cursor (0, 0); row 21 │ Pushing…                                             │ [│Pushing…│]
+  wheel: 
+d click: form None
+  wheel: row 21 │  enter push and open   esc cancel   tab next         │ [│ enter push and open esccancel│]

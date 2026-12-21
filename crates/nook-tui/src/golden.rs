@@ -1118,3 +1118,26 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
         app
     });
 }
+
+/// The narrowest screens on which a dialog has all of its columns, and one that takes
+/// some of them.
+const DIALOG_SIZES: [(u16, u16); 2] = [(60, 24), (80, 24)];
+
+#[test]
+fn every_dialog_has_its_place_on_a_small_screen() {
+    for size in DIALOG_SIZES {
+        for (name, make) in dialogs() {
+            golden_of(&format!("dialog-{name}"), &["dark"], size, || make(size));
+        }
+    }
+}
+
+#[test]
+fn every_dialog_says_why_the_daemon_refused() {
+    for size in DIALOG_SIZES {
+        for (name, make) in refused_dialogs() {
+            let name = format!("dialog-refused-{name}");
+            golden_of(&name, &["dark"], size, || make(size));
+        }
+    }
+}

@@ -1,0 +1,207 @@
+ nook app       6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
+  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
+  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ╭─ Cancel task 23? ──────────────────────────────── ✕ ─╮m
+  │ Update the changelog for 0.4.0                       │h
+ W│                                                      │
+  │ It waits for a slot and has never run, so there is … │s
+  │                                                      │m
+  │ Why, if you want to keep a note                      │m
+  │                                                      │m
+ Q│                                                      │
+ ▌│                                                      │m
+ R│  enter cancel it   esc cancel                        │
+  ╰──────────────────────────────────────────────────────╯h
+  ✓ 10  Remove the unused feat… every check passed       1d
+
+
+
+
+
+  space keys   enter open   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-14 on panel
+0:15-15 on yellow
+0:16-16 ink on yellow bold
+0:17-17 on yellow
+0:18-21 ink on yellow bold
+0:22-22 on yellow
+0:23-25 ink on yellow bold
+0:26-26 on yellow
+0:27-27 on panel
+0:28-30 dim on panel
+0:31-31 on panel
+0:32-38 dim on panel
+0:39-40 on panel
+0:41-41 dim on panel
+0:42-42 on panel
+0:43-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:2-2 yellow bold
+2:4-5 dim
+2:7-7 line
+2:9-11 dim underlined
+2:13-15 bold
+2:17-20 bold
+2:22-30 bold
+2:32-36 yellow
+2:38-42 yellow
+2:44-50 yellow
+2:52-54 yellow
+2:56-58 dim
+3:2-2 yellow bold
+3:4-5 dim
+3:8-17 bold
+3:19-21 bold
+3:23-25 bold
+3:27-30 bold
+3:32-36 yellow
+3:38-42 yellow
+3:44-50 yellow
+3:52-54 yellow
+3:56-58 dim
+4:2-2 yellow bold
+4:4-5 dim
+4:7-7 line
+4:9-11 dim underlined
+4:13-15 bold
+4:17-19 bold
+4:21-25 bold
+4:27-30 bold
+4:32-34 yellow
+4:36-39 yellow
+4:41-47 yellow
+4:49-54 yellow
+4:57-58 dim
+5:2-2 yellow bold
+5:4-5 dim
+5:7-7 line
+5:9-11 dim underlined
+5:13-18 bold
+5:20-27 bold
+5:29-30 bold
+5:32-36 yellow
+5:38-42 yellow
+5:44-50 yellow
+5:52-54 yellow
+5:57-58 dim
+6:2-3 red on panel
+6:4-4 on panel
+6:5-10 red on panel bold
+6:11-11 on panel
+6:12-15 red on panel bold
+6:16-16 on panel
+6:17-19 red on panel bold
+6:20-20 on panel
+6:21-52 red on panel
+6:53-53 on surface
+6:54-54 on surface bold
+6:55-55 on surface
+6:56-57 red on panel
+6:58-58 dim
+7:2-2 red on panel
+7:3-3 on panel
+7:4-9 on panel bold
+7:10-10 on panel
+7:11-13 on panel bold
+7:14-14 on panel
+7:15-23 on panel bold
+7:24-24 on panel
+7:25-27 on panel bold
+7:28-28 on panel
+7:29-33 on panel bold
+7:34-56 on panel
+7:57-57 red on panel
+7:58-58 dim
+8:1-1 blue bold
+8:2-2 red on panel
+8:3-56 on panel
+8:57-57 red on panel
+9:2-2 red on panel
+9:3-56 on panel
+9:57-57 red on panel
+9:58-58 dim
+10:2-2 red on panel
+10:3-56 on panel
+10:57-57 red on panel
+10:58-58 dim
+11:2-2 red on panel
+11:3-56 on panel
+11:57-57 red on panel
+11:58-58 dim
+12:2-2 red on panel
+12:3-3 on panel
+12:4-55 on surface
+12:56-56 on panel
+12:57-57 red on panel
+12:58-58 dim
+13:1-1 dim bold
+13:2-2 red on panel
+13:3-56 on panel
+13:57-57 red on panel
+14:0-0 on surface
+14:1-1 dim on surface
+14:2-2 red on panel
+14:3-56 on panel
+14:57-57 red on panel
+14:58-58 dim on surface
+14:59-59 on surface
+15:1-1 green bold
+15:2-2 red on panel
+15:3-3 on panel
+15:4-4 on red
+15:5-9 ink on red bold
+15:10-10 on red
+15:11-16 ink on red bold
+15:17-17 on red
+15:18-19 ink on red bold
+15:20-20 on red
+15:21-21 on panel
+15:22-22 on surface
+15:23-25 yellow on surface bold
+15:26-33 on surface
+15:34-56 on panel
+15:57-57 red on panel
+16:2-57 red on panel
+16:58-58 dim
+17:2-2 green bold
+17:4-5 dim
+17:32-36 dim
+17:38-42 dim
+17:44-49 dim
+17:57-58 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-42 on surface
+23:43-43 on panel
+23:44-44 on surface
+23:45-45 yellow on surface bold
+23:46-51 on surface
+23:52-59 on panel

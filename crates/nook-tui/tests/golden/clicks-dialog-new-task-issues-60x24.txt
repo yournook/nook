@@ -1,0 +1,67 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaabbaa
+aabbccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabdeeeddddddddddddddddddddddddddddddddddddddddddddddddddbaa
+aabfgggffffffffffffffffffffffffffffffffffffffffffffffffffbaa
+aabhiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbaa
+aabjkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbaa
+aablmmmllllllllllllllllllllllllllllllllllllllllllllllllllbaa
+aabnooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbaa
+aabpqqqppppppppppppppppppppppppppppppppppppppppppppppppppbaa
+aabrsssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbaa
+aabtuuuttttttttttttttttttttttttttttttttttttttttttttttttttbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbddddddddddddbaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+b click: 
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+c click: cursor (5, 6); row 3 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]; row 5 ▌│ What should the agent do?                            │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+d click: cursor (52, 10); row 2 ╭─ New task for issue #63 ───────────────────────── ✕ ─╮m [╭─ New task for issue #63 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #63. Change the text as you like.         │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+e click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [│#63│]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+f click: cursor (43, 8); row 2 ╭─ New task for issue #61 ───────────────────────── ✕ ─╮m [╭─ New task for issue #61 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #61. Change the text as you like.         │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+g click: number Some(Listed(Issue { number: 61, url: "https://github.com/yournook/app/issues/61", title: "Search ignores accents", body: "Both spellings should find both names." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+h click: cursor (42, 8); row 2 ╭─ New task for issue #60 ───────────────────────── ✕ ─╮m [╭─ New task for issue #60 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #60. Change the text as you like.         │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+i click: number Some(Listed(Issue { number: 60, url: "https://github.com/yournook/app/issues/60", title: "Send a receipt after a payment", body: "Customers ask for a receipt by email." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+j click: cursor (33, 8); row 2 ╭─ New task for issue #58 ───────────────────────── ✕ ─╮m [╭─ New task for issue #58 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #58. Change the text as you like.         │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+k click: number Some(Listed(Issue { number: 58, url: "https://github.com/yournook/app/issues/58", title: "The sidebar jumps when a message arrives", body: "The list scrolls to the top." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+l click: cursor (35, 8); row 2 ╭─ New task for issue #57 ───────────────────────── ✕ ─╮m [╭─ New task for issue #57 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #57. Change the text as you like.         │h [││]
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+m click: number Some(Listed(Issue { number: 57, url: "https://github.com/yournook/app/issues/57", title: "Support login with a passkey", body: "Offer it next to the password." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+n click: chosen Some(TaskId(14)); form None; details of 14; pane List; item None; text from None
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+o click: number Some(Listed(Issue { number: 55, url: "https://github.com/yournook/app/issues/55", title: "Crash when the config file is empty", body: "The program stops at the start." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+p click: chosen Some(TaskId(18)); form None; details of 18; pane List; item None; text from None
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+q click: number Some(Listed(Issue { number: 52, url: "https://github.com/yournook/app/issues/52", title: "Login has no rate limit", body: "An attacker can try passwords as fast as the server answers.\n\nLimit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+r click: chosen Some(TaskId(17)); form None; details of 17; pane List; item None; text from None
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+s click: number Some(Listed(Issue { number: 49, url: "https://github.com/yournook/app/issues/49", title: "Export the customer list as CSV", body: "Names can contain commas." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+t click: form None; details of 12; pane List; item None; text from None
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
+u click: number Some(Listed(Issue { number: 47, url: "https://github.com/yournook/app/issues/47", title: "Delete accounts that were never confirmed", body: "After 30 days." }))
+  wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]

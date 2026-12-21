@@ -32,8 +32,10 @@ use crate::view::draw;
 
 // One line for each feature, sorted by name, and one in `features.rs`.
 mod activity;
+pub(crate) mod answers;
 mod asked;
 mod design;
+mod dialogs;
 mod fix;
 mod gate;
 mod issue;

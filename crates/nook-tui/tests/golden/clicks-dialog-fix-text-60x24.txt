@@ -1,0 +1,39 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa...................................................bbb..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..cccccccccccccccccdddddddceeeeeeecccccccccccccccccccc..aa
+aa........................................................aa
+aa........................................................aa
+aa..fffffffffff.gggggggggggg..............................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: row 17 ┃│ Still open, to keep what you wrote. esc closes it.   │┃ [┃│Still open, to keep what you wrote. esc closes it.│┃]
+  wheel: 
+b click: form None
+  wheel: 
+c click: cursor (0, 0); row 15 ┃│ agent    claude   codex   tests                      │┃ [┃│agent claude │┃]; row 18 ┃│  enter fix   esc cancel   ← → another agent  tab ne… │┃ [┃│ enter fix esc│┃]
+  wheel: 
+d click: cursor (0, 0); row 15 ┃│ agent    claude   codex   tests                      │┃ [┃│agent codex │┃]; row 18 ┃│  enter fix   esc cancel   ← → another agent  tab ne… │┃ [┃│ enter fix esc│┃]
+  wheel: row 15 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
+e click: cursor (0, 0); row 15 ┃│ agent    claude   codex   tests                      │┃ [┃│agent tests │┃]; row 18 ┃│  enter fix   esc cancel   ← → another agent  tab ne… │┃ [┃│ enter fix esc│┃]
+  wheel: row 15 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
+f click: asks for ["Do"]; cursor (0, 0); row 18 ┃│ Asking the daemon…                                   │┃ [┃│Asking the daemon…│┃]
+  wheel: 
+g click: form None; selects Some(Text)
+  wheel: row 18 ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃ [┃│ enter fix esccancel│┃]

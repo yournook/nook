@@ -1,0 +1,29 @@
+# Fix what is wrong
+
+If it is clear what is wrong with a task, `t` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook never starts a fix on its own.
+
+| What is wrong | What the agent gets |
+|---|---|
+| A gate did not pass | The end of its log |
+| A check of the pull request failed | The end of its log |
+| The pull request conflicts with its base branch | The commit to merge and the files in conflict |
+| A review requests changes | The comments of the pull request |
+| The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |
+
+The dialog lists everything that is wrong, and one fix is for all of it. The agent also gets what you asked for in the first place, and what you added in later retries. Nook writes the prompt from fixed texts, not with an AI.
+
+| Key in the dialog | What it does |
+|---|---|
+| `enter` | Starts the fix |
+| `e` | Shows the whole prompt, to change it or to choose another agent first |
+| `i` | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) instead |
+| `t` | Runs a Failed task again with what you asked for, and with what you add to it |
+| `D` | Drops the task, if its pull request was closed |
+| `esc` | Does nothing |
+
+- **All gates run again,** and the result is judged like any other change. An approval from before does not count for the new commit. If the task is Passed, Nook pushes the commit to the same pull request, unless you set `auto = false`. If that one was closed, a new one is opened. Nothing is pushed if the task is not Passed.
+- **The details show what the fix changed,** in a section of its own.
+- **If the agent changed nothing,** the card says so, nothing is pushed, and the task still needs you.
+- **Nook asks GitHub again** when you open the dialog and when you press `enter`. If nothing is wrong anymore, or something else is, no agent starts, and the dialog says why. If GitHub does not answer, what it said last counts.
+- **Of a long log,** the agent gets at most the last 16 KiB, and less if there are many logs. The prompt then says that the log was cut and where the file is.
+- **Only comments of people who belong to the repository** are in the prompt: its owner, members of its organization, and collaborators. Anyone can comment in a public repository, and nobody watches the agent while it works. The dialog says how many comments were left out. You can add one with `e`.

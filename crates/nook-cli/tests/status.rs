@@ -661,7 +661,13 @@ fn tasks_in_each_state_are_printed_as_text_and_json() {
     }
 }
 
-const JSON_DOCUMENT: &str = include_str!("../../../docs/status-json.md");
+const JSON_DOCUMENT: &str = concat!(
+    include_str!("../../../docs/status-json.md"),
+    include_str!("../../../docs/status-json/agent-runs.md"),
+    include_str!("../../../docs/status-json/checks.md"),
+    include_str!("../../../docs/status-json/judgment.md"),
+    include_str!("../../../docs/status-json/pull-request.md"),
+);
 
 #[test]
 fn the_documented_json_examples_are_the_real_output() {

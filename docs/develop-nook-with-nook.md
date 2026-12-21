@@ -32,9 +32,9 @@ A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject
 
 ### From the terminal UI
 
-Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui.md#tasks-from-an-issue). Its title and text become the prompt, and its title the [name of the branch](terminal-ui.md#tasks-from-an-issue). The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
+Press `n`, and then `ctrl+t` to [choose the issue](terminal-ui/issues.md). Its title and text become the prompt, and its title the [name of the branch](terminal-ui/issues.md). The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `tab` goes to the branch and the scope, and `enter` starts the task.
 
-To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui.md#talking-with-the-agent) in the same dialog.
+To talk to the agent instead, turn on [`Talk with the agent`](terminal-ui/talking.md) in the same dialog.
 
 ### From the commands
 
@@ -44,7 +44,7 @@ nook run --issue 123 \
     "Do not change the output without the flag."
 ```
 
-Read the issue on GitHub first. [Its title and text](terminal-ui.md#tasks-from-an-issue) become the prompt, followed by what you write in the command, which you can leave out. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `--branch` gives the branch another name.
+Read the issue on GitHub first. [Its title and text](terminal-ui/issues.md) become the prompt, followed by what you write in the command, which you can leave out. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `--branch` gives the branch another name.
 
 The title of the issue also becomes the title of the pull request and the subject of each commit that Nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. If the title of the issue does not say what changes for a user, give a better one with `--title`. Without `--issue` and `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
 
@@ -54,7 +54,7 @@ To talk to the agent instead, add `--interactive`.
 
 ## Decide
 
-Read the change, also if the task passed: in [the details of the task](terminal-ui.md#the-details-of-a-task), which `enter` opens on the board, or with `nook task diff <task-id>`.
+Read the change, also if the task passed: in [the details of the task](terminal-ui/details.md), which `enter` opens on the board, or with `nook task diff <task-id>`.
 
 | State | In the terminal UI | With commands |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Read the change, also if the task passed: in [the details of the task](terminal-
 | Failed | Read the output of the gate in the details. Then press `t` to let the agent fix it, or `t` twice to run the task again with a text that you add. | Read the output with `nook task log <task-id> <gate>`. Then run `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add. |
 | Error | Read the reason in the details. Repair the cause, and press `t`. | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
-[What you can do with a task](terminal-ui.md#what-you-can-do-with-a-task) lists the keys and the commands that do the same. In the terminal UI, you can also press `i` to [talk with the agent](terminal-ui.md#a-conversation-about-a-task-that-has-stopped) about a task in any of these states.
+[What you can do with a task](terminal-ui/actions.md) lists the keys and the commands that do the same. In the terminal UI, you can also press `i` to [talk with the agent](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) about a task in any of these states.
 
 If a task ran more than once, `nook task log <task-id> <gate>` prints the log of the latest run that has the gate. Add `--run 1` for the log of the first run. It works for `agent` and `setup` too.
 
@@ -77,7 +77,7 @@ In this gate, a single test fails after 5 minutes, so a change that makes a test
 
 ## Follow the pull request
 
-Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui.md#pull-requests) has the details, what this needs, and how to turn it off.
+Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui/pull-requests.md) has the details, what this needs, and how to turn it off.
 
 1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
 
@@ -89,7 +89,7 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
 
 2. Complete its description on GitHub. The text begins with `Closes #123.` if you started the task from the issue, in the terminal UI or with `nook run --issue`. Otherwise, add that yourself. Say what changed and why.
 3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
-   - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui.md#after-the-pull-request-is-open) what is wrong.
+   - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
    - With commands, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.
 
      ```sh

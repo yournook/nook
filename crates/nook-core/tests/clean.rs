@@ -642,7 +642,13 @@ fn prepared_files_are_put_back_when_git_refuses_to_remove_the_worktree() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(matches!(error, Error::Git { .. }), "got {error:?}");
+    let message = error.to_string();
+    let failed = format!("git worktree remove {worktree} failed: ");
+    assert!(message.starts_with(&failed), "{message}");
+    assert!(
+        message.contains("cannot remove a locked working tree"),
+        "{message}"
+    );
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
     assert_eq!(read(task.worktree.join(".env")), "SECRET=1");
     assert!(is_symlink(task.worktree.join("target")));

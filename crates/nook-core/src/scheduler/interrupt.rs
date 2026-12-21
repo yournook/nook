@@ -38,7 +38,7 @@ impl Scheduler {
         let mut store = self.open_store(&project)?;
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let task = store.task(id)?;
         if let Some(controls) = running.controls.get(&(project, id)) {
             controls.interrupt.send_replace(true);
@@ -82,7 +82,7 @@ impl Scheduler {
         let store = self.open_store(&project)?;
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let state = store.task(id)?.state;
         match running.controls.get(&(project, id)) {
             // A task that has just ended can still have its controls.

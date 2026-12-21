@@ -318,7 +318,7 @@ impl Scheduler {
     /// Whether no run of task `id` is on, not even one whose end is recorded.
     fn is_over(&self, project: &ProjectName, id: TaskId) -> Result<bool, Error> {
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         Ok(!running.controls.contains_key(&(project.clone(), id)))
     }
 

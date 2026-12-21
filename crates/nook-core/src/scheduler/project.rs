@@ -30,7 +30,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
         let running = self.running();
-        running.as_ref().ok_or(Error::DaemonStopping)?;
+        running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let tasks: Vec<_> = if self.0.nook.database(project).exists() {
             self.open_store(project)?
                 .tasks()?

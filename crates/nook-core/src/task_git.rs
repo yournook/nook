@@ -261,9 +261,7 @@ impl TaskGit {
     /// names an ignored file. It also covers a path that the agent has staged.
     pub(crate) fn leave_out(&self, prepared: &[PathBuf]) -> Result<(), Error> {
         for path in prepared {
-            let path = path
-                .to_str()
-                .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+            let path = path.to_str().ok_or_else(|| Error::non_utf8_path(path))?;
             let tracked = self.run(&["ls-tree", "HEAD", "--", path])?;
             if tracked.is_empty() {
                 self.run(&[
@@ -623,8 +621,5 @@ fn alternate(path: &Path) -> String {
 }
 
 pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
-    Error::GitFile {
-        path: path.to_path_buf(),
-        detail: error.to_string(),
-    }
+    Error::other(format!("could not use {}: {error}", path.display()))
 }

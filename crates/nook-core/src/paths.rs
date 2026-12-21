@@ -51,7 +51,9 @@ pub fn nook_dir() -> Result<PathBuf, Error> {
     std::env::home_dir()
         .filter(|home| home.is_absolute())
         .map(|home| home.join(".nook"))
-        .ok_or(Error::HomeDirNotFound)
+        .ok_or_else(|| {
+            Error::other("could not find the home directory; set HOME to an absolute path")
+        })
 }
 
 /// The nook data directory and the paths inside it.

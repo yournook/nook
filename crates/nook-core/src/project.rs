@@ -783,9 +783,7 @@ fn is_same_dir(a: &Path, b: &Path) -> bool {
 
 /// `path` as the registry stores it.
 fn utf8(path: &Path) -> Result<&str, Error> {
-    path.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: path.to_path_buf(),
-    })
+    path.to_str().ok_or_else(|| Error::non_utf8_path(path))
 }
 
 /// The folder of a repository whose Git directory is `<folder>/.git`.
@@ -886,10 +884,7 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         )));
     }
     let args = ["rev-parse", "--git-common-dir", "--is-bare-repository"];
-    let unexpected = |detail: String| Error::Git {
-        command: args.join(" "),
-        detail,
-    };
+    let unexpected = |detail: String| Error::git(&args.join(" "), detail);
     let output = git::run(dir, &args)?;
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
@@ -1349,7 +1344,14 @@ mod tests {
         std::fs::rename(&repo, temp.path().join("moved")).unwrap();
 
         let error = find_repository(&worktree).unwrap_err();
-        assert!(matches!(error, Error::Git { .. }), "{error:?}");
+        let message = error.to_string();
+        assert!(
+            message.starts_with(
+                "git rev-parse --git-common-dir --is-bare-repository failed: \
+                 fatal: not a git repository: "
+            ),
+            "{message}"
+        );
     }
 
     #[test]

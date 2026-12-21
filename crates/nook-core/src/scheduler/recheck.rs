@@ -97,7 +97,7 @@ impl Scheduler {
             .ensure_matches(&recheck.commit, &prepared)?;
 
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Queued tasks have waited longer, so they take free slots first.

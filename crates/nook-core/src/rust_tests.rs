@@ -116,10 +116,7 @@ pub(crate) fn read(
         }
         let entry: Vec<&str> = entry.trim_start_matches(':').split(' ').collect();
         let &[old_mode, new_mode, old_id, new_id, _] = entry.as_slice() else {
-            return Err(Error::Git {
-                command: "diff-tree".to_owned(),
-                detail: "unexpected output".to_owned(),
-            });
+            return Err(Error::git("diff-tree", "unexpected output"));
         };
         files.push(RustFile {
             path: path.to_owned(),

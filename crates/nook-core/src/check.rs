@@ -402,7 +402,7 @@ async fn run_one(
     )
     .await?;
     if ended.daemon_stopping {
-        return Err(Error::DaemonStopping);
+        return Err(Error::daemon_stopping());
     }
     ended.stopped?;
     let (outcome, exit_code, failure) = match ended.end? {
@@ -470,7 +470,7 @@ async fn wait_for_turn(
         }
         // The shutdown has stopped the check that had the turn.
         if supervisor.is_stopping() {
-            return Err(Error::DaemonStopping);
+            return Err(Error::daemon_stopping());
         }
     }
     Ok(place)

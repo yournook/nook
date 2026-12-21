@@ -189,10 +189,7 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         .split_terminator('\0')
         .map(parse_numstat)
         .collect::<Option<_>>()
-        .ok_or_else(|| Error::Git {
-            command: "diff-tree".to_owned(),
-            detail: "unexpected output".to_owned(),
-        })?;
+        .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
     Ok(DiffSummary { base_commit, files })
 }
 

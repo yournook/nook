@@ -408,10 +408,7 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
         commit,
     ];
     git.env("GIT_TERMINAL_PROMPT", "0").args(args);
-    let failed = |detail: String| Error::Git {
-        command: "fetch".to_owned(),
-        detail,
-    };
+    let failed = |detail: String| Error::git("fetch", detail);
     let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
     if output.status.success() {
         return Ok(());
@@ -422,19 +419,30 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
 
 /// The repository on GitHub that a push to [`REMOTE`] goes to.
 pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
+    let no_remote = || {
+        Error::other(
+            "the repository has no remote \"origin\" to push to; add one with `git remote add \
+             origin <url>`",
+        )
+    };
     if git_line(repo, &["config", "--get-regexp", r"^remote\.origin\."])?.is_none() {
-        return Err(Error::NoRemote);
+        return Err(no_remote());
     }
     let urls = run_git(repo, &["remote", "get-url", "--push", "--all", REMOTE])?;
     let mut repositories = urls.lines().map(|url| {
-        parse_url(url).ok_or_else(|| Error::NotOnGitHub {
-            url: without_logins(url),
+        parse_url(url).ok_or_else(|| {
+            Error::other(format!(
+                "the remote \"origin\" is not on github.com, so there is no pull request: {}",
+                without_logins(url)
+            ))
         })
     });
-    let first = repositories.next().ok_or(Error::NoRemote)??;
+    let first = repositories.next().ok_or_else(no_remote)??;
     // Git pushes to every one of them.
     if repositories.next().is_some() {
-        return Err(Error::SeveralPushUrls);
+        return Err(Error::other(
+            "the remote \"origin\" has several push URLs, and Nook pushes to one repository only",
+        ));
     }
     Ok(first)
 }
@@ -701,7 +709,10 @@ impl GitHub<'_> {
             .args(args);
         run(gh, input, ANSWER_TIMEOUT).map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
-                Error::GitHubCliMissing
+                Error::other(
+                    "the GitHub CLI `gh` was not found; install it from https://cli.github.com and \
+                     run `gh auth login`",
+                )
             } else {
                 Error::GitHub {
                     detail: error.to_string(),
@@ -718,7 +729,9 @@ impl GitHub<'_> {
         let said = String::from_utf8_lossy(&output.stderr);
         // `gh` ends with 4 if it has no login.
         if output.status.code() == Some(4) {
-            return Some(Error::GitHubLoginMissing);
+            return Some(Error::other(
+                "you are not logged in to GitHub; run `gh auth login`",
+            ));
         }
         if said.contains("(HTTP 404)") {
             return Some(Error::NoAccessToRepository {

@@ -455,7 +455,7 @@ impl Supervisor {
     pub fn spawn(&self, command: Command) -> Result<Spawned, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
-            return Err(Error::DaemonStopping);
+            return Err(Error::daemon_stopping());
         };
         let (group, spawned) = ProcessGroup::spawn(command)?;
         groups.push(group);
@@ -507,7 +507,7 @@ impl Supervisor {
         let (spawned, pty) = {
             let mut state = self.lock();
             let State::Accepting(groups) = &mut *state else {
-                return Err(Error::DaemonStopping);
+                return Err(Error::daemon_stopping());
             };
             let (group, spawned, pty) = ProcessGroup::spawn_on_terminal(command, size)?;
             groups.push(group);
@@ -587,7 +587,6 @@ mod tests {
     use tokio::process::Command;
 
     use super::{ProcessGroup, Supervisor, terminate};
-    use crate::Error;
 
     const LONG: Duration = Duration::from_secs(30);
 
@@ -615,10 +614,10 @@ mod tests {
         supervisor.shutdown().await.unwrap();
 
         assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
-        assert!(matches!(
-            supervisor.spawn(endless_command()),
-            Err(Error::DaemonStopping)
-        ));
+        assert_eq!(
+            supervisor.spawn(endless_command()).unwrap_err().to_string(),
+            "the daemon is stopping and accepts no new processes"
+        );
     }
 
     #[tokio::test]

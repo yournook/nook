@@ -355,9 +355,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         if !path.exists() {
             continue;
         }
-        let name = path
-            .to_str()
-            .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+        let name = path.to_str().ok_or_else(|| Error::non_utf8_path(&path))?;
         let args = ["config", "--file", name, "--includes", "--null", "--list"];
         let mut values: BTreeMap<String, String> = BTreeMap::new();
         for entry in run_git(common, &args)?.split_terminator('\0') {

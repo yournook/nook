@@ -139,9 +139,9 @@ fn add<'a>(
                 Error::failed(format!("could not create {}", parent.display()), source)
             })?;
     }
-    let worktree = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: worktree.to_path_buf(),
-    })?;
+    let worktree = worktree
+        .to_str()
+        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let mut all = vec!["worktree", "add", "--quiet"];
     all.extend(args(worktree));
     let mut git = Command::new("git");
@@ -158,8 +158,5 @@ pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
         .next()
         .and_then(|field| field.strip_prefix("worktree "))
         .map(PathBuf::from)
-        .ok_or_else(|| Error::Git {
-            command: "worktree list".to_owned(),
-            detail: "unexpected output".to_owned(),
-        })
+        .ok_or_else(|| Error::git("worktree list", "unexpected output"))
 }

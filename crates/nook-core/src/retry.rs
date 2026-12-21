@@ -243,9 +243,11 @@ impl History {
         let base_head = resolve_branch(repo, base)?;
         git_line(repo, &["merge-base", &head, &base_head])?
             .map(|base_commit| Found::Worktree { base_commit })
-            .ok_or_else(|| Error::Git {
-                command: format!("merge-base {head} {base_head}"),
-                detail: "the branches have no common commit".to_owned(),
+            .ok_or_else(|| {
+                Error::git(
+                    &format!("merge-base {head} {base_head}"),
+                    "the branches have no common commit",
+                )
             })
     }
 }

@@ -27,7 +27,7 @@ impl<'a> Pushing<'a> {
     ) -> Result<Self, Error> {
         let key = (project.clone(), id);
         let mut running = scheduler.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         if !running.pushing.insert(key.clone()) {
             return Err(Error::PushInProgress { id });
         }

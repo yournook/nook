@@ -346,9 +346,7 @@ impl EventStore {
             .in_db(path)?;
         let created = init(&tx, path, id)?;
         if created.worktree.to_str().is_none() {
-            return Err(Error::NonUtf8Path {
-                path: created.worktree,
-            });
+            return Err(Error::non_utf8_path(&created.worktree));
         }
         ensure_not_in_use(&tx, path, &created.branch, &created.worktree)?;
         append(&tx, id, &Event::TaskCreated(created)).in_db(path)?;
@@ -1022,7 +1020,7 @@ mod tests {
         let mut bad = created("nook/1");
         bad.worktree = PathBuf::from(OsStr::from_bytes(b"/n/\xff"));
         let error = store.create_task(|_| bad).unwrap_err();
-        assert!(matches!(error, Error::NonUtf8Path { .. }), "{error:?}");
+        assert_eq!(error.to_string(), "the path /n/\u{fffd} is not valid UTF-8");
         assert_eq!(store.tasks().unwrap(), []);
     }
 

@@ -90,8 +90,5 @@ fn open(path: &Path) -> Result<File, Error> {
 }
 
 fn lock_error(path: &Path) -> impl Fn(io::Error) -> Error {
-    move |source| Error::ProjectLock {
-        path: path.to_path_buf(),
-        source,
-    }
+    move |source| Error::failed(format!("could not lock {}", path.display()), source)
 }

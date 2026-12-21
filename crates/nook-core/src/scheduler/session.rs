@@ -50,7 +50,7 @@ impl Scheduler {
                     .controls
                     .get(&(project.clone(), id))
                     .map(|controls| controls.terminal.clone()),
-                None => return Err(Error::DaemonStopping),
+                None => return Err(Error::daemon_stopping()),
             };
             match terminal {
                 Some(terminal) => return Ok(terminal.attach(size)),
@@ -141,7 +141,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let store = self.open_store(project)?;
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let task = store.task(id)?;
         if !task.interactive {
             return Err(not_interactive(id));

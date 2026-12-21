@@ -125,7 +125,7 @@ impl Scheduler {
         history.find_worktree(repo, &task, index, &base)?;
 
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let task = store.request_retry(id, limit, |may_start| {

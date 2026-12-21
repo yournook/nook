@@ -211,9 +211,9 @@ pub(super) fn remove_worktree(
     worktree: &Path,
     untracked_prepared: Vec<PathBuf>,
 ) -> Result<(), Error> {
-    let name = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: worktree.to_path_buf(),
-    })?;
+    let name = worktree
+        .to_str()
+        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let aside = SetAside::new(worktree, untracked_prepared)?;
     if let Err(error) = run_git(repo, &["worktree", "remove", name]) {
         aside.restore();
@@ -330,7 +330,6 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{branch_commit, delete_branch};
-    use crate::Error;
 
     #[test]
     fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {
@@ -343,7 +342,10 @@ mod tests {
 
         let deleted = delete_branch(repo.path(), "task", &compared);
 
-        assert!(matches!(deleted, Err(Error::Git { .. })), "{deleted:?}");
+        let message = deleted.unwrap_err().to_string();
+        let failed = format!("git update-ref --no-deref -d refs/heads/task {compared} failed: ");
+        assert!(message.starts_with(&failed), "{message}");
+        assert!(message.contains("but expected"), "{message}");
         let commit = branch_commit(repo.path(), "task").unwrap();
         assert_eq!(commit, Some(moved.clone()));
         delete_branch(repo.path(), "task", &moved).unwrap();

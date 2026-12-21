@@ -267,8 +267,7 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ReadRegistry`] if the file cannot be read and
-    /// [`ProjectError::InvalidRegistry`] if it is not valid.
+    /// Fails if the file cannot be read or is not valid.
     pub fn load(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.projects_file();
         match fs::read_to_string(&path) {
@@ -315,8 +314,8 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if no project has that name, and
-    /// [`ProjectError::AmbiguousProject`] if several have it as their display name.
+    /// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails
+    /// if several have it as their display name.
     pub fn find(&self, name: &str) -> Result<Project, Error> {
         let mut projects = self.projects.values();
         if let Some(project) = projects.find(|project| project.name.as_str() == name) {
@@ -359,8 +358,8 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`find_repository`], and
-    /// [`ProjectError::ProjectNotRegistered`] if the repository is not registered.
+    /// Returns [`ProjectError::ProjectNotRegistered`] if the repository is not
+    /// registered. Also fails as [`find_repository`] does.
     pub fn resolve(&self, dir: &Path) -> Result<Project, Error> {
         let git_dir = find_repository(dir)?;
         self.find_by_git_dir(&git_dir).ok_or(
@@ -583,10 +582,8 @@ impl Registry {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`find_repository`] and [`worktree_root`],
-/// [`Error::NonUtf8Path`] if the Git directory path is not UTF-8, and
-/// [`ProjectError::ReadRegistry`], [`ProjectError::InvalidRegistry`] or
-/// [`ProjectError::WriteRegistry`] if the registry cannot be read or written.
+/// Fails as [`find_repository`] and [`worktree_root`] do, if the Git directory path is
+/// not UTF-8, and if the registry cannot be read or written.
 pub fn register(
     nook: &NookDir,
     dir: &Path,
@@ -663,9 +660,8 @@ fn register_with(
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::ProjectNotFound`] if no project has that name, and
-/// [`ProjectError::ReadRegistry`], [`ProjectError::InvalidRegistry`] or
-/// [`ProjectError::WriteRegistry`] if the registry cannot be read or written.
+/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails if
+/// the registry cannot be read or written.
 pub fn rename(
     nook: &NookDir,
     name: &ProjectName,
@@ -700,9 +696,8 @@ pub fn rename(
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::ProjectNotFound`] if no project has that name, and
-/// [`ProjectError::ReadRegistry`], [`ProjectError::InvalidRegistry`] or
-/// [`ProjectError::WriteRegistry`] if the registry cannot be read or written.
+/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails if
+/// the registry cannot be read or written.
 pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, Error> {
     let _lock = lock_registry(nook)?;
 
@@ -728,12 +723,10 @@ pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, 
 ///
 /// # Errors
 ///
-/// Returns the errors of [`find_repository`], [`ProjectError::ProjectNotFound`] if no
-/// project has that name, [`ProjectError::RepositoryInUse`] if another project has the
-/// repository, [`Error::NonUtf8Path`] if the Git directory path is not UTF-8,
-/// [`Error::ProjectLock`] if the project lock cannot be taken, and [`ProjectError::ReadRegistry`], [`ProjectError::InvalidRegistry`] or
-/// [`ProjectError::WriteRegistry`] if the registry cannot be read or written. The
-/// registry is unchanged then.
+/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails as
+/// [`find_repository`] does, if another project has the repository, if the Git directory
+/// path is not UTF-8, if the project lock cannot be taken, and if the registry cannot be
+/// read or written. The registry is unchanged then.
 pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
     let git_dir = find_repository(dir)?;
 
@@ -891,11 +884,9 @@ fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), Error> {
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::DirectoryNotFound`] if `dir` is not a directory,
-/// [`ProjectError::NotGitRepository`] if it is not in a Git repository,
-/// [`ProjectError::BareRepository`] if the repository has no worktree, and
-/// [`Error::Git`] if git fails otherwise, for example in a linked worktree
-/// whose repository was moved.
+/// Fails if `dir` is not a directory or not in a Git repository, if the repository has no
+/// worktree, and if git fails otherwise, for example in a linked worktree whose
+/// repository was moved.
 pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     if !dir.is_dir() {
         return Err(ProjectError::DirectoryNotFound {
@@ -940,8 +931,8 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`find_repository`], and [`Error::Git`] if `dir` is
-/// in a repository but not in a working tree, for example in `.git`.
+/// Fails as [`find_repository`] does, and if `dir` is in a repository but not in a
+/// working tree, for example in `.git`.
 pub fn worktree_root(dir: &Path) -> Result<PathBuf, Error> {
     find_repository(dir)?;
     let args = ["rev-parse", "--show-toplevel"];

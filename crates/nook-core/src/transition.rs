@@ -282,8 +282,7 @@ impl TaskCreated {
     ///
     /// # Errors
     ///
-    /// Returns [`TransitionError::InvalidTransition`] if `trigger` does not start a
-    /// task and [`TransitionError::MissingReason`] if `reason` is blank.
+    /// Fails if `trigger` does not start a task or `reason` is blank.
     pub fn new(
         trigger: Trigger,
         branch: String,
@@ -356,9 +355,7 @@ impl StateChanged {
     ///
     /// # Errors
     ///
-    /// Returns [`TransitionError::InvalidTransition`] if the table has no row for
-    /// `from` and `trigger`, and [`TransitionError::MissingReason`] if `reason` is
-    /// blank.
+    /// Fails if the table has no row for `from` and `trigger`, or `reason` is blank.
     pub fn new(from: TaskState, trigger: Trigger, reason: String) -> Result<Self, Error> {
         let to = next(Some(from), trigger)?;
         Ok(Self {
@@ -411,9 +408,7 @@ impl StateChanged {
     ///
     /// # Errors
     ///
-    /// Returns [`TransitionError::InvalidTransition`] if the table has no row for
-    /// `from` and the decision, and [`TransitionError::MissingReason`] if the reason is
-    /// blank.
+    /// Fails if the table has no row for `from` and the decision, or the reason is blank.
     pub fn decided(from: TaskState, decision: Decision) -> Result<Self, Error> {
         let (trigger, reason) = match &decision.verdict {
             Verdict::Approved { reason } => (

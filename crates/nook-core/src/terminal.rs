@@ -286,7 +286,7 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// Returns [`TerminalError::RecordSession`] if the recording cannot be written.
+    /// Fails if the recording cannot be written.
     pub(crate) fn prepare(&mut self, logs: &Path, log: File) -> Result<Prepared<'_>, Error> {
         let size = *self.size.borrow_and_update();
         let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
@@ -345,8 +345,7 @@ impl Screen<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`TerminalError::RecordSession`] and [`TerminalError::SessionTooLong`] if the
-    /// output cannot be recorded.
+    /// Fails if the output cannot be recorded, or is more than Nook records.
     pub(crate) async fn until_idle(&mut self, limit: Duration) -> Result<(), Error> {
         while let Ok(step) = timeout(limit, self.step()).await {
             step?;

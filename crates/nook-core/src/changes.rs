@@ -155,8 +155,8 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Git`] if git fails, but not if only the files that are not
-    /// committed cannot be kept. Those then count as changes of the agent.
+    /// Fails if git fails, but not if only the files that are not committed cannot be
+    /// kept. Those then count as changes of the agent.
     pub(crate) fn open(
         mut git: TaskGit,
         base_commit: String,
@@ -193,7 +193,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns [`ChangesError::ReadChanges`] if the last computation failed.
+    /// Fails if the last computation failed.
     pub(crate) fn since(
         &mut self,
         known: Option<u64>,
@@ -226,7 +226,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns the errors of git, and [`TaskGitError::NotOnTaskBranch`].
+    /// Fails if git fails or the worktree is not on the branch of the task.
     pub(crate) fn is_untouched(&self, branch: &str) -> Result<bool, Error> {
         self.git.ensure_on_branch(branch)?;
         if self.git.head()? != self.head_at_start {

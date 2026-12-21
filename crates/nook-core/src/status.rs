@@ -355,8 +355,8 @@ struct RunChecks {
 ///
 /// # Errors
 ///
-/// Returns [`TaskError::TaskNotFound`] if there is no such task, and the errors of
-/// [`EventStore::events`].
+/// Returns [`TaskError::TaskNotFound`] if there is no such task. Also fails as
+/// [`EventStore::events`] does.
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.

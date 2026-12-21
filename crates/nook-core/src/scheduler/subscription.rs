@@ -11,8 +11,6 @@ use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::subscription::{Subscription, SubscriptionError};
@@ -25,10 +23,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project,
-    /// [`SubscriptionError::EventNotFound`] if `after` is past the last event, which
-    /// means that the client followed another event store, and the errors of
-    /// reading the event store.
+    /// Fails if there is no such project, if `after` is past the last event, which means
+    /// that the client followed another event store, and if the event store cannot be
+    /// read.
     ///
     /// # Panics
     ///

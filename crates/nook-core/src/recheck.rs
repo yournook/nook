@@ -46,10 +46,9 @@ impl Recheck {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::CommitMissing`] if no commit or no summary of the
-    /// changes was recorded since the agent last started, which is so if it did not
-    /// end. The commit of an earlier run does not count then, because the agent may
-    /// have changed the worktree since.
+    /// Fails if no commit or no summary of the changes was recorded since the agent last
+    /// started, which is so if it did not end. The commit of an earlier run does not
+    /// count then, because the agent may have changed the worktree since.
     pub(crate) fn read(task: &Task, events: &[RecordedEvent]) -> Result<Self, Error> {
         let missing = || TaskError::CommitMissing { id: task.id };
         let agent_run = &events[last_agent_run(events)..];
@@ -191,7 +190,7 @@ pub(crate) fn limits(events: &[RecordedEvent]) -> Vec<GateLimit> {
 ///
 /// # Errors
 ///
-/// Returns [`RecheckError::NoMoreTime`].
+/// Fails if one of them is not such a gate or limit, and says why.
 pub(crate) fn ensure_more_time_fits(
     task: &Task,
     events: &[RecordedEvent],
@@ -237,7 +236,7 @@ pub(crate) fn ensure_more_time_fits(
 ///
 /// # Errors
 ///
-/// Returns [`RecheckError::NotRecheckable`] and [`RecheckError::RejectedTask`].
+/// Fails if the task is in another state, or a person rejected it.
 pub(crate) fn ensure_recheckable(task: &Task, events: &[RecordedEvent]) -> Result<(), Error> {
     if !matches!(
         task.state,

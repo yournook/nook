@@ -38,8 +38,6 @@ use crate::event::{
 use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::{Response, Snapshot, TaskActivity};
-#[cfg(doc)]
-use crate::pull_request::PullRequestError;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
@@ -147,9 +145,8 @@ impl TaskOverview {
     ///
     /// # Errors
     ///
-    /// Returns [`PullRequestError::NoOpenPullRequest`] if there is none, [`PullRequestError::OtherCommits`] if it
-    /// has commits that Nook did not push, and [`PullRequestError::NotMergeable`] with the reason if it
-    /// cannot be merged now.
+    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
+    /// be merged now, and says why.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         pull_request::to_merge(
             (self.task.id, self.task.state),
@@ -162,7 +159,7 @@ impl TaskOverview {
     ///
     /// # Errors
     ///
-    /// Returns [`PullRequestError::NoOpenPullRequest`] if there is none.
+    /// Fails if there is none.
     pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
         pull_request::to_close(
             (self.task.id, self.task.state),

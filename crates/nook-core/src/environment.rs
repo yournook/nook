@@ -145,8 +145,8 @@ impl Environment {
     ///
     /// # Errors
     ///
-    /// Returns [`EnvironmentError::LoginShell`] if the shell cannot be started, exits
-    /// with a failure, prints no environment, or does not finish in time.
+    /// Fails if the shell cannot be started, exits with a failure, prints no environment,
+    /// or does not finish in time.
     pub async fn from_shell(shell: &Path, timeout: Duration) -> Result<Self, Error> {
         let failed = |reason: String, stderr: &[u8]| {
             Error::from(EnvironmentError::LoginShell {

@@ -67,8 +67,7 @@ impl GitSettings {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Git`] if git cannot read the configuration, and
-    /// [`Error::GitFile`] if a file cannot be read.
+    /// Fails if git cannot read the configuration or a file cannot be read.
     pub fn read(git: &TaskGit) -> Result<Self, Error> {
         read_settings(git.common_dir(), git.git_dir()).map(Self)
     }

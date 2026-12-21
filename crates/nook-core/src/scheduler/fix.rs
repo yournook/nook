@@ -10,8 +10,6 @@ use super::{Again, Scheduler};
 use crate::Error;
 use crate::error::describe;
 use crate::event::Retry;
-#[cfg(doc)]
-use crate::fix::FixError;
 use crate::fix::{self, Fault, FixPlan};
 use crate::project::{ProjectError, ProjectName};
 use crate::status;
@@ -24,10 +22,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
-    /// project or task, [`FixError::NothingToFix`] if nothing is wrong with the task that its
-    /// agent could fix, [`FixError::BaseCommitMissing`] if there is a conflict and GitHub did
-    /// not give the commit to merge, and the errors of the event store.
+    /// Fails if there is no such project or task, if nothing is wrong with the task that
+    /// its agent could fix, if there is a conflict and GitHub did not give the commit to
+    /// merge, and as the event store does.
     ///
     /// # Panics
     ///
@@ -57,10 +54,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`FixError::NothingToFix`] if nothing is wrong anymore,
-    /// [`FixError::FaultsChanged`] if something else is wrong than `confirmed`,
-    /// [`TaskError::PromptEmpty`] if `prompt` is blank, and for everything else the errors of
-    /// [`Scheduler::retry`].
+    /// Fails if nothing is wrong anymore, if something else is wrong than `confirmed`, if
+    /// `prompt` is blank, and as [`Scheduler::retry`] does.
     ///
     /// # Panics
     ///

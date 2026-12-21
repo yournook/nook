@@ -7,13 +7,9 @@ use tokio::task::spawn_blocking;
 use super::Scheduler;
 use crate::Error;
 use crate::activity::Activity;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
 use crate::task_run::with_store;
 
@@ -23,8 +19,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project, and the
-    /// errors of reading the event store.
+    /// Fails if there is no such project or the event store cannot be read.
     ///
     /// # Panics
     ///
@@ -73,8 +68,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
-    /// is no such project or task, and the errors of reading the event store.
+    /// Fails if there is no such project or task, or the event store cannot be read.
     ///
     /// # Panics
     ///

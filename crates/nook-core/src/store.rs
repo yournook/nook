@@ -109,10 +109,9 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::CreateDatabase`] if the directory or file cannot be
-    /// created, [`StoreError::DatabaseTooNew`] if a newer nook has migrated the
-    /// database, [`StoreError::ForeignDatabase`] if another program made it, and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::CreateDatabase`] if the directory or file cannot be created,
+    /// and [`StoreError::Database`] if SQLite fails. Also fails if a newer nook has
+    /// migrated the database, or another program made it.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Self::open_signaling(nook, project, watch::Sender::new(()))
     }
@@ -256,10 +255,9 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
-    /// [`WorktreeError::BranchInUse`] or [`WorktreeError::WorktreeInUse`] if a task that has
-    /// not been closed already uses the branch or the worktree, and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails. Also fails if the worktree path
+    /// is not UTF-8, or a task that has not been closed already uses the branch or the
+    /// worktree.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
         self.create(|_, _, id| Ok(init(id)))
     }
@@ -363,11 +361,10 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task,
-    /// [`TaskError::TaskStateMismatch`] if the task is not in `change.from`,
-    /// [`WorktreeError::BranchInUse`] or [`WorktreeError::WorktreeInUse`] if a closed task
-    /// would become active while another active task uses its branch or
-    /// worktree, and [`StoreError::Database`] if SQLite fails.
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task, and
+    /// [`StoreError::Database`] if SQLite fails. Also fails if the task is not in
+    /// `change.from`, or if a closed task would become active while another active task
+    /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
         self.change_state_within(id, |_, _| Ok(change))
     }
@@ -377,8 +374,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`RecheckError::NoFreeSlot`] if `limit` tasks are active, and the errors
-    /// of [`EventStore::change_state`].
+    /// Fails if `limit` tasks are active, and as [`EventStore::change_state`] does.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
@@ -491,8 +487,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task, and the errors
-    /// of [`EventStore::events`].
+    /// Returns [`TaskError::TaskNotFound`] if there is no such task. Also fails as
+    /// [`EventStore::events`] does.
     pub fn created(&self, id: TaskId) -> Result<TaskCreated, Error> {
         self.events(id)?
             .into_iter()
@@ -526,8 +522,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails. Also fails if a stored event
+    /// cannot be read.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id])
     }
@@ -537,8 +533,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails. Also fails if a stored event
+    /// cannot be read.
     pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
     }
@@ -558,8 +554,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::InvalidEvent`] if a stored change of a state cannot be read
-    /// and [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails. Also fails if a stored change of
+    /// a state cannot be read.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let path = &self.path;
         let tx = self.conn.unchecked_transaction().in_db(path)?;
@@ -591,8 +587,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::InvalidEvent`] if a stored event cannot be read and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Returns [`StoreError::Database`] if SQLite fails. Also fails if a stored event
+    /// cannot be read.
     pub fn rebuild(&mut self) -> Result<(), Error> {
         let path = &self.path;
         let tx = self

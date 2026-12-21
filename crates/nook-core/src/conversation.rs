@@ -33,7 +33,7 @@ const MAX_SIGNALS: usize = 50;
 ///
 /// # Errors
 ///
-/// Returns [`ConversationError::NoConversation`].
+/// Fails if the task has not stopped or is closed.
 pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => Ok(()),

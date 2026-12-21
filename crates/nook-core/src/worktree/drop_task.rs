@@ -110,9 +110,9 @@ pub(crate) struct Place<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`WorktreeError::NotDroppable`] if the state of the task does not allow it,
-/// [`WorktreeError::CopiesEdited`], the errors of [`History::find_worktree`] and of
-/// committing, and [`Error::Git`] if the worktree cannot be removed.
+/// Fails if the state of the task does not allow it, if a file that nook copied into the
+/// worktree was edited, as [`History::find_worktree`] does, if the changes cannot be
+/// committed, and if git cannot remove the worktree.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -154,7 +154,7 @@ pub(crate) fn drop_task(
 ///
 /// # Errors
 ///
-/// Returns the errors of [`drop_task`], except for [`WorktreeError::NotDroppable`].
+/// Fails as [`drop_task`] does, except for the state of the task.
 pub(crate) fn close_merged(
     store: &mut EventStore,
     place: &Place<'_>,

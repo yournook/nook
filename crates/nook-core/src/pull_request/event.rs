@@ -7,12 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::event::Event;
 use crate::pull_request::PullRequestStatus;
-#[cfg(doc)]
-use crate::store::StoreError;
 use crate::store::{EventStore, set_column, to_json};
 use crate::subscription::TaskOverview;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{TaskId, TaskState};
 
 /// A pull request on GitHub that has the changes of a task.
@@ -84,8 +80,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Fails if there is no such task or SQLite fails.
     pub fn record_pull_request(
         &mut self,
         id: TaskId,
@@ -115,8 +110,7 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::TaskNotFound`] if there is no such task and
-    /// [`StoreError::Database`] if SQLite fails.
+    /// Fails if there is no such task or SQLite fails.
     pub fn record_about_pull_request(
         &mut self,
         id: TaskId,

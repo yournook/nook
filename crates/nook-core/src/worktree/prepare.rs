@@ -22,8 +22,6 @@ use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
-#[cfg(doc)]
-use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// One preparation of a worktree.
@@ -71,14 +69,11 @@ pub struct Preparation<'a> {
 ///
 /// # Errors
 ///
-/// Returns [`PrepareError::CopyFileMissing`] and [`PrepareError::SharedDirMissing`] for an
-/// entry that is not in the repository, [`PrepareError::PrepareWorktree`] if a file
-/// cannot be copied or a link cannot be made, [`TaskLogError::OpenTaskLog`] if a log
-/// cannot be opened, [`PrepareError::SetupFailed`] if setup does not exit with
-/// success, [`PrepareError::SetupTimedOut`] if it takes too long,
-/// [`Error::Interrupted`] if `cancel` stopped it, and the errors of starting,
-/// recording, and stopping the process. It also returns the errors of
-/// [`EventStore::change_state`].
+/// Returns [`Error::Interrupted`] if `cancel` stopped it. Also fails if an entry is not
+/// in the repository, if a file cannot be copied or a link cannot be made, if a log
+/// cannot be opened, if setup does not exit with success or takes too long, and if the
+/// process cannot be started, recorded, or stopped. Also fails as
+/// [`EventStore::change_state`] does.
 pub async fn prepare(
     supervisor: &Supervisor,
     store: &mut EventStore,

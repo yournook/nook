@@ -36,8 +36,6 @@ use crate::Error;
 use crate::connection::{Closed, serve};
 use crate::engine::Engine;
 use crate::environment::Environment;
-#[cfg(doc)]
-use crate::environment::EnvironmentError;
 use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
@@ -79,9 +77,8 @@ impl DaemonLock {
     ///
     /// # Errors
     ///
-    /// Returns [`DaemonError::DaemonAlreadyRunning`] if another process holds the
-    /// lock, and [`DaemonError::DaemonLock`] if the directory or the file cannot be
-    /// created or locked.
+    /// Returns [`DaemonError::DaemonAlreadyRunning`] if another process holds the lock.
+    /// Also fails if the directory or the file cannot be created or locked.
     pub fn acquire(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.daemon_lock();
         let lock_error = |source| {
@@ -135,7 +132,7 @@ impl LockHolder {
     ///
     /// # Errors
     ///
-    /// Returns [`DaemonError::DaemonLock`] if the lock file cannot be read or locked.
+    /// Fails if the lock file cannot be read or locked.
     pub fn find(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.daemon_lock();
         let lock_error = |source| {
@@ -257,12 +254,11 @@ impl Daemon {
     ///
     /// # Errors
     ///
-    /// Returns [`DaemonError::InstallSignalHandler`] if a handler cannot be
-    /// installed, the errors of [`DaemonLock::acquire`], among them
-    /// [`DaemonError::DaemonAlreadyRunning`], [`EnvironmentError::LoginShell`], the errors of
-    /// reading the project registry, [`DaemonError::SocketPathTooLong`] if the socket path is too long
-    /// to bind, and [`DaemonError::DaemonSocket`] if the directory or the socket
-    /// cannot be set up.
+    /// Returns [`DaemonError::DaemonAlreadyRunning`] if another daemon runs. Also fails
+    /// if a signal handler cannot be installed, if the lock file cannot be locked, if the
+    /// login shell gives no environment, if the project registry cannot be read, if the
+    /// socket path is too long to bind, and if the directory or the socket cannot be set
+    /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
         let install = |kind| signal(kind).map_err(DaemonError::InstallSignalHandler);
         let signals = (

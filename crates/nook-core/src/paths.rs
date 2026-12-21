@@ -44,9 +44,9 @@ use crate::task::TaskId;
 ///
 /// # Errors
 ///
-/// Returns [`Error::HomeDirNotFound`] if the home directory cannot be
-/// determined or is not an absolute path. A relative `HOME` would put the data
-/// directory under the current directory, possibly inside a repository.
+/// Fails if the home directory cannot be determined or is not an absolute path. A
+/// relative `HOME` would put the data directory under the current directory, possibly
+/// inside a repository.
 pub fn nook_dir() -> Result<PathBuf, Error> {
     std::env::home_dir()
         .filter(|home| home.is_absolute())
@@ -72,8 +72,7 @@ impl NookDir {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::HomeDirNotFound`] if the home directory cannot be
-    /// determined or is not an absolute path.
+    /// Fails if the home directory cannot be determined or is not an absolute path.
     pub fn from_home() -> Result<Self, Error> {
         nook_dir().map(Self::new)
     }

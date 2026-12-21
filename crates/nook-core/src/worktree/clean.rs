@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
-use super::PrepareError;
 use super::WorktreeError;
 use crate::Error;
 use crate::branch::{BranchError, resolve_branch};
@@ -18,8 +16,6 @@ use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -107,14 +103,11 @@ impl fmt::Display for Outcome {
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`TaskError::TaskNotFound`] if there is no such task,
-/// [`WorktreeError::NotCleanable`] if the task is Preparing, Running, Verifying,
-/// or already Cleaned, [`WorktreeError::WorktreeDirty`] if the worktree has
-/// uncommitted changes, [`PrepareError::RemovePrepared`] if a prepared file cannot be
-/// removed, [`BranchError::BranchNotFound`] if `base` is not a local branch, and
-/// [`Error::Git`] if git cannot be run or a git command fails. It also returns
-/// the errors of [`EventStore::change_state`].
+/// Fails if the project lock cannot be taken, if there is no such task, if it is
+/// Preparing, Running, Verifying, or already Cleaned, if the worktree has uncommitted
+/// changes, if a prepared file cannot be removed, if `base` is not a local branch, and if
+/// git cannot be run or a git command fails. Also fails as [`EventStore::change_state`]
+/// does.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,

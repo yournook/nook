@@ -26,8 +26,6 @@ use crate::recheck::earlier_checks;
 use crate::requests::Requests;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -207,10 +205,8 @@ impl History {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`TaskGit::reopen`], among them
-    /// [`TaskGitError::WorktreeGone`], [`TaskGitError::NotOnTaskBranch`] if another branch or
-    /// none is checked out, and [`BranchError::BranchNotFound`] or
-    /// [`RetryError::DroppedBranchGone`] if the task branch is gone.
+    /// Fails as [`TaskGit::reopen`] does, among other things if the worktree is gone, if
+    /// another branch or none is checked out, and if the task branch is gone.
     pub(crate) fn find_worktree(
         &self,
         repo: &Path,
@@ -274,7 +270,7 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
 ///
 /// # Errors
 ///
-/// Returns [`RetryError::NotRetryable`].
+/// Fails if the task is in another state.
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),

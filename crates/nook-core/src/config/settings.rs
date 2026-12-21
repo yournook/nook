@@ -56,8 +56,8 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::InvalidConfig`] if the text is not valid TOML or has a
-    /// setting that is not valid.
+    /// Fails if the text is not valid TOML or has a setting that is not valid. The error
+    /// names every problem.
     pub fn parse(file: ConfigFile, text: &str) -> Result<Self, Error> {
         let root: Table = text
             .parse()

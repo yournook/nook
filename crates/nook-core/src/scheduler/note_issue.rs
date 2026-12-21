@@ -8,16 +8,10 @@ use tokio::task::spawn_blocking;
 use super::Scheduler;
 use crate::Error;
 use crate::event::IssueOpened;
-#[cfg(doc)]
-use crate::note_issue::NoteIssueError;
 use crate::note_issue::{self, IssueDraft};
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
 
 impl Scheduler {
@@ -26,11 +20,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
-    /// such project or task, [`NoteIssueError::NoNote`] if there is no such note,
-    /// [`NoteIssueError::IssueOpenedAlready`] if it has an issue, [`Error::NoRemote`],
-    /// [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if the project has no
-    /// repository on GitHub, and the errors of the event store.
+    /// Fails if there is no such project or task, if there is no such note, if it has an
+    /// issue, if the project has no repository on GitHub, and as the event store does.
     ///
     /// # Panics
     ///
@@ -55,10 +46,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::draft_issue`] for the run of `confirmed`,
-    /// [`NoteIssueError::MissingIssueTitle`] if its title is blank,
-    /// [`NoteIssueError::IssueRepositoryChanged`] if the project pushes to another repository
-    /// by now, and [`NoteIssueError::IssueNotOpened`] if GitHub did not open it.
+    /// Fails as [`Scheduler::draft_issue`] does for the run of `confirmed`, if its title
+    /// is blank, if the project pushes to another repository by now, and if GitHub did
+    /// not open the issue.
     ///
     /// # Panics
     ///

@@ -41,8 +41,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::resolve_branch;
 use crate::git::{git_line, output_of, run_git, set_up_with_hooks};
 use crate::lock::ProjectLock;
@@ -74,13 +72,10 @@ pub use prepare::{Preparation, PrepareError, prepare};
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`BranchError::BranchNotFound`] if `base` is not a local branch,
-/// [`WorktreeError::WorktreeExists`] if anything exists at the worktree path,
-/// [`WorktreeError::BranchExists`] if the task's branch exists,
-/// [`Error::NonUtf8Path`] if the worktree path is not UTF-8,
-/// [`WorktreeError::CreateWorktreeDir`] if the parent directory cannot be created,
-/// and [`Error::Git`] if git cannot be run or `git worktree add` fails.
+/// Fails if the project lock cannot be taken, if `base` is not a local branch, if
+/// anything exists at the worktree path, if the task's branch exists, if the worktree
+/// path is not UTF-8, if the parent directory cannot be created, and if git cannot be run
+/// or `git worktree add` fails.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire(lock)?;
     let base_commit = resolve_branch(repo, base)?;
@@ -107,9 +102,8 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
 ///
 /// # Errors
 ///
-/// Returns the errors of [`create`] except for those about the base and about an
-/// existing branch. [`Error::Git`] is also the one if the branch is gone or checked
-/// out somewhere else.
+/// Fails as [`create`] does, except for the base and an existing branch. It also fails if
+/// the branch is gone or checked out somewhere else.
 pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error> {
     let _lock = ProjectLock::acquire(lock)?;
     ensure_free(&task.worktree)?;

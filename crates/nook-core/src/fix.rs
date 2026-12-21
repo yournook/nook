@@ -179,8 +179,7 @@ fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
 ///
 /// # Errors
 ///
-/// Returns [`FixError::NothingToFix`] if nothing is wrong anymore, and
-/// [`FixError::FaultsChanged`] if something else is.
+/// Fails if nothing is wrong anymore, or something else is.
 pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result<(), Error> {
     let id = details.task.id;
     let found = faults(details);
@@ -217,9 +216,8 @@ pub(crate) fn replaces_closed(events: &[RecordedEvent]) -> bool {
 ///
 /// # Errors
 ///
-/// Returns [`FixError::NothingToFix`] if nothing is wrong that an agent can fix, and
-/// [`FixError::BaseCommitMissing`] if there is a conflict and the repository does not have
-/// the commit to merge.
+/// Fails if nothing is wrong that an agent can fix, or if there is a conflict and the
+/// repository does not have the commit to merge.
 pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let task = &details.task;
     let found = faults(details);

@@ -117,9 +117,8 @@ pub struct Plan {
 ///
 /// # Errors
 ///
-/// Returns [`PullRequestError::NotPassed`] if the task is not Passed, [`PullRequestError::NothingToPush`] if
-/// it changed nothing, and [`PullRequestError::PullRequestUpToDate`] if its pull request has the
-/// commit.
+/// Fails if the task is not Passed, if it changed nothing, and if its pull request has
+/// the commit.
 pub fn commit_to_push<'a>(
     (id, state): (TaskId, TaskState),
     commit: Option<&'a str>,

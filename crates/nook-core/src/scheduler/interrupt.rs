@@ -5,13 +5,9 @@ use tokio::task::spawn_blocking;
 use super::{Scheduler, SchedulerError};
 use crate::Error;
 use crate::event::{StateChanged, current_run};
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 #[cfg(doc)]
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -24,10 +20,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
-    /// such project or task, [`SchedulerError::NotStoppable`] if the task is queued for a
-    /// retry, and the errors of [`EventStore::change_state`].
+    /// Fails once the scheduler is closed, if there is no such project or task, if the
+    /// task is queued for a retry, and as [`EventStore::change_state`] does.
     ///
     /// # Panics
     ///
@@ -73,9 +67,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`SchedulerError::NotStoppable`] if the task is queued or has ended,
-    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors
-    /// of [`Scheduler::wait`].
+    /// Fails if the task is queued or has ended, once the scheduler is closed, and as
+    /// [`Scheduler::wait`] does.
     ///
     /// # Panics
     ///

@@ -10,16 +10,12 @@ use tokio::task::spawn_blocking;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::ProjectName;
 use crate::pull_request::{
     GitHub, MergeMethod, MergePlan, MergeTarget, PullRequestError, PullRequestState,
     kept_of_comment, merge_target, repository_with,
 };
 use crate::subscription::TaskOverview;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
 
 impl Scheduler {
@@ -28,13 +24,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
-    /// project or task, [`PullRequestError::NoOpenPullRequest`],
-    /// [`PullRequestError::OtherCommits`], and
-    /// [`PullRequestError::NotMergeable`] if there is nothing that Nook merges now,
-    /// [`Error::GitHubCliMissing`], [`Error::GitHubLoginMissing`],
-    /// [`Error::NoAccessToRepository`], and [`Error::GitHub`] if GitHub cannot be asked, and
-    /// the errors of the event store.
+    /// Fails if there is no such project or task, if there is no pull request that Nook
+    /// merges now, if GitHub cannot be asked, and as the event store does.
     ///
     /// # Panics
     ///
@@ -69,9 +60,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::plan_merge`], [`PullRequestError::PushInProgress`] if the
-    /// task is being pushed, [`PullRequestError::MergeTargetChanged`] if something else than `target`
-    /// would be merged, and [`PullRequestError::PullRequestNotEnded`] if GitHub refuses.
+    /// Fails as [`Scheduler::plan_merge`] does, if the task is being pushed, if something
+    /// else than `target` would be merged, and if GitHub refuses.
     ///
     /// # Panics
     ///
@@ -106,10 +96,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`PullRequestError::NoOpenPullRequest`] if the task has none or `number` is not that
-    /// of the task, [`PullRequestError::PushInProgress`] if the task is being pushed,
-    /// [`PullRequestError::PullRequestNotEnded`] if GitHub refuses, and the errors of
-    /// [`Scheduler::plan_merge`] about asking GitHub.
+    /// Fails if the task has no open pull request or `number` is not that of the task, if
+    /// the task is being pushed, if GitHub refuses, and if GitHub cannot be asked.
     ///
     /// # Panics
     ///

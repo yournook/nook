@@ -12,10 +12,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] if there is no such project,
-    /// [`ProjectError::ProjectBusy`] if a task has not ended or is being pushed, and the
-    /// errors of reading the event store and of writing the registry.
+    /// Fails once the scheduler is closed, if there is no such project, if a task has not
+    /// ended or is being pushed, and if the event store cannot be read or the registry
+    /// not be written.
     ///
     /// # Panics
     ///

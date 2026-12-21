@@ -63,8 +63,7 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Git`] if `worktree` is in no repository or a file of it
-    /// cannot be read.
+    /// Fails if `worktree` is in no repository or a file of it cannot be read.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let dir = |which| {
             let args = ["rev-parse", "--path-format=absolute", which];
@@ -97,9 +96,8 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskGitError::WorktreeGone`] if the worktree is not one of the
-    /// repository in this sense, and [`Error::Git`] if git cannot be run or a
-    /// file of the Git directory cannot be read.
+    /// Fails if the worktree is not one of the repository in this sense, if git cannot be
+    /// run, and if a file of the Git directory cannot be read.
     pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let gone = || {
             Error::from(TaskGitError::WorktreeGone {

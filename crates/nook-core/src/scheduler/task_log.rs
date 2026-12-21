@@ -3,11 +3,7 @@
 use super::Scheduler;
 use crate::Error;
 use crate::lock::ProjectLock;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
 use crate::task_log::{self, TaskLogError};
 use crate::task_run::with_store;
@@ -19,10 +15,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
-    /// is no such project or task, [`TaskLogError::NotClosed`] if the task `id` is not
-    /// Cleaned or Dropped, [`TaskLogError::DeleteTaskLogs`] if a directory cannot be
-    /// deleted, and the errors of reading the event store.
+    /// Fails if there is no such project or task, if the task `id` is not Cleaned or
+    /// Dropped, if a directory cannot be deleted, and if the event store cannot be read.
     ///
     /// # Panics
     ///

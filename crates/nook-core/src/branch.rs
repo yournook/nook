@@ -36,8 +36,7 @@ impl BranchName {
     ///
     /// # Errors
     ///
-    /// Returns [`BranchError::InvalidBranchName`] if the name is not valid and
-    /// [`Error::Git`] if git cannot be run.
+    /// Fails if the name is not valid or git cannot be run.
     pub fn parse(repo: &Path, name: &str) -> Result<Self, Error> {
         let invalid = || {
             Error::from(BranchError::InvalidBranchName {
@@ -163,8 +162,8 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::DefaultBranchNotFound`] if no default branch can be
-/// determined, and [`Error::Git`] if git cannot be run.
+/// Returns [`BranchError::DefaultBranchNotFound`] if no default branch can be determined.
+/// Also fails if git cannot be run.
 pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
     match &config.worktree.base {
         Some(base) => Ok(base.clone()),
@@ -180,8 +179,8 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::DefaultBranchNotFound`] if none of them exists, and
-/// [`Error::Git`] if git cannot be run.
+/// Returns [`BranchError::DefaultBranchNotFound`] if none of them exists. Also fails if
+/// git cannot be run.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
     let origin_head = git_line(
         repo,
@@ -225,9 +224,8 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::BranchNotFound`] if the branch is gone,
-/// [`BranchError::BranchMoved`] if it points elsewhere, and [`Error::Git`] if git
-/// cannot be run.
+/// Returns [`BranchError::BranchNotFound`] if the branch is gone. Also fails if it points
+/// elsewhere or git cannot be run.
 pub(crate) fn ensure_at(
     repo: &Path,
     id: TaskId,

@@ -38,7 +38,7 @@ pub(crate) const PATCH_OPTIONS: [&str; 6] = [
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] only if git cannot be started.
+/// Fails only if git cannot be started.
 pub(crate) fn run(repo: &Path, args: &[&str]) -> Result<Output, Error> {
     let mut command = command(repo);
     command.args(args);

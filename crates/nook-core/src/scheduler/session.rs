@@ -4,14 +4,8 @@ use tokio::task::spawn_blocking;
 
 use super::{Controls, Scheduler};
 use crate::Error;
-#[cfg(doc)]
-use crate::changes::ChangesError;
 use crate::changes::ChangesSoFar;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{TaskId, TaskState};
 use crate::terminal::{Attachment, TerminalError, TerminalSize};
 
@@ -24,11 +18,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
-    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
-    /// interactive, [`TerminalError::SessionEnded`] if it has ended,
-    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
-    /// reading the event store.
+    /// Fails if there is no such project or task, if the task is not interactive, if it
+    /// has ended, once the scheduler is closed, and if the event store cannot be read.
     ///
     /// # Panics
     ///
@@ -79,11 +70,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
-    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
-    /// interactive, [`TerminalError::NoSession`] if its agent does not run,
-    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
-    /// reading the event store.
+    /// Fails if there is no such project or task, if the task is not interactive, if its
+    /// agent does not run, once the scheduler is closed, and if the event store cannot be
+    /// read.
     ///
     /// # Panics
     ///
@@ -108,8 +97,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`finish_session`](Self::finish_session), and
-    /// [`ChangesError::ReadChanges`] if the changes cannot be found out.
+    /// Fails as [`finish_session`](Self::finish_session) does, and if the changes cannot
+    /// be found out.
     ///
     /// # Panics
     ///

@@ -73,7 +73,7 @@ impl Spawned {
     ///
     /// # Errors
     ///
-    /// Returns [`SupervisorError::WaitProcess`] if the exit status cannot be read.
+    /// Fails if the exit status cannot be read.
     pub async fn wait(self) -> Result<ExitStatus, Error> {
         let pgid = self.pgid;
         let wait_error = |source| Error::from(SupervisorError::WaitProcess { pgid, source });
@@ -271,8 +271,7 @@ async fn terminate_groups(mut groups: Vec<ProcessGroup>, grace: Duration) -> Res
 ///
 /// # Errors
 ///
-/// Returns [`SupervisorError::ProcessGroupSurvived`] if a group still has a process after
-/// [`KILL_DEADLINE`].
+/// Fails if a group still has a process after [`KILL_DEADLINE`].
 pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
     let deadline = Instant::now() + KILL_DEADLINE;
     loop {
@@ -298,8 +297,7 @@ pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
 ///
 /// # Errors
 ///
-/// Returns [`SupervisorError::ListProcesses`] if the processes cannot be listed, and
-/// [`SupervisorError::ProcessGroupSurvived`] if a process is left after [`KILL_DEADLINE`].
+/// Fails if the processes cannot be listed, or a process is left after [`KILL_DEADLINE`].
 async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
     if sessions.is_empty() {
         return Ok(());
@@ -454,8 +452,7 @@ impl Supervisor {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once shutdown has begun, and
-    /// [`SupervisorError::SpawnProcess`] if the process cannot be started.
+    /// Fails once shutdown has begun, or if the process cannot be started.
     pub fn spawn(&self, command: Command) -> Result<Spawned, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
@@ -472,9 +469,8 @@ impl Supervisor {
     ///
     /// # Errors
     ///
-    /// Returns [`SupervisorError::ReadBootId`] if the boot ID cannot be read, and the
-    /// errors of [`Supervisor::spawn`] and
-    /// [`EventStore::record_process_group`].
+    /// Fails if the boot ID cannot be read, and as [`Supervisor::spawn`] and
+    /// [`EventStore::record_process_group`] do.
     pub(crate) async fn spawn_for_task(
         &self,
         store: &mut EventStore,
@@ -540,8 +536,7 @@ impl Supervisor {
     ///
     /// # Errors
     ///
-    /// Returns [`SupervisorError::ProcessGroupSurvived`] if the group still has a
-    /// process after `SIGKILL`, and [`SupervisorError::ListProcesses`] if the processes of a
+    /// Fails if the group still has a process after `SIGKILL`, or the processes of a
     /// session cannot be found. Shutdown then tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
         let group = match &*self.lock() {
@@ -570,8 +565,7 @@ impl Supervisor {
     ///
     /// # Errors
     ///
-    /// Returns [`SupervisorError::ProcessGroupSurvived`] if a group still has a process
-    /// after `SIGKILL`.
+    /// Fails if a group still has a process after `SIGKILL`.
     pub async fn shutdown(&self) -> Result<(), Error> {
         let groups = match std::mem::replace(&mut *self.lock(), State::Stopping) {
             State::Accepting(groups) => groups,

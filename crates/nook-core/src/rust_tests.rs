@@ -88,8 +88,8 @@ impl RustTest {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] if git cannot list the changed files. A file that
-/// cannot be read is not an error here: its [`RustFile`] says so.
+/// Fails if git cannot list the changed files. A file that cannot be read is not an error
+/// here: its [`RustFile`] says so.
 pub(crate) fn read(
     git: &TaskGit,
     changes: &DiffSummary,

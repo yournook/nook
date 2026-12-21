@@ -7,21 +7,13 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::ensure_at;
 use crate::config::load_project;
 use crate::event::StateChanged;
 use crate::limit::GateLimit;
 use crate::prepared;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::recheck::RecheckError;
 use crate::recheck::{self, Recheck};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
 use crate::task_git::{TaskGit, TaskGitError};
 use crate::transition::Trigger;
@@ -50,13 +42,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
-    /// such project or task, [`RecheckError::NotRecheckable`], [`RecheckError::RejectedTask`],
-    /// [`RecheckError::NoMoreTime`], [`TaskError::CommitMissing`], [`BranchError::BranchNotFound`],
-    /// [`BranchError::BranchMoved`], [`TaskGitError::WorktreeGone`],
-    /// [`TaskGitError::WorktreeChanged`], [`RecheckError::NoFreeSlot`], the errors of
-    /// [`config::load`](crate::config::load) and of the event store.
+    /// Fails once the scheduler is closed, if there is no such project or task, if a
+    /// check above refuses, and as [`config::load`](crate::config::load) and the event
+    /// store do.
     ///
     /// # Panics
     ///

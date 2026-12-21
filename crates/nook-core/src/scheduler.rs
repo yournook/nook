@@ -235,8 +235,8 @@ impl Scheduler {
     /// # Errors
     ///
     /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
-    /// is no such project or task, and [`StoreError::DatabaseTooNew`] if a newer
-    /// nook has migrated the event store.
+    /// is no such project or task. Also fails if a newer nook has migrated the event
+    /// store.
     ///
     /// # Panics
     ///

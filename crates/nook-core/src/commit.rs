@@ -36,8 +36,6 @@ use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, curren
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
 use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
@@ -62,11 +60,9 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 ///
 /// # Errors
 ///
-/// Returns [`TaskGitError::NotOnTaskBranch`] if the agent left another branch or no
-/// branch checked out, [`TaskGitError::NestedRepository`] if it left a new repository in
-/// the worktree, [`Error::Git`] if git cannot be run or a git command
-/// fails, [`TaskLogError::WriteTaskDiff`] if the diff cannot be written, and the errors
-/// of recording in the store.
+/// Fails if the agent left another branch or no branch checked out or a new repository in
+/// the worktree, if git cannot be run or a git command fails, if the diff cannot be
+/// written, and if the store cannot record it.
 ///
 /// # Panics
 ///

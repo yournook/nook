@@ -125,7 +125,7 @@ impl Agent {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::NoInteractiveArgs`] if the agent has none.
+    /// Fails if the agent has none.
     pub fn interactive_args(&self) -> Result<&[String], Error> {
         self.interactive_args.as_deref().ok_or_else(|| {
             ConfigError::NoInteractiveArgs {
@@ -141,7 +141,7 @@ impl Agent {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`].
+    /// Fails if the agent cannot run interactively, or would not get the prompt.
     pub(crate) fn check_interactive(&self, with_prompt: bool) -> Result<(), Error> {
         let args = self.interactive_args()?;
         if with_prompt && !args.iter().any(|arg| arg.contains(PROMPT)) {
@@ -334,10 +334,9 @@ impl fmt::Display for ConfigIssue {
 ///
 /// # Errors
 ///
-/// Returns [`BranchError::BranchNotFound`] if `branch` is not a local branch,
-/// [`ConfigError::InvalidConfig`] if a file is not valid or the one of the repository
-/// is not a regular file, [`ConfigError::ReadConfig`] if `~/.nook/nook.toml` cannot be
-/// read, and [`Error::Git`] if git cannot be run.
+/// Returns [`BranchError::BranchNotFound`] if `branch` is not a local branch. Also fails
+/// if a file is not valid, if the one of the repository is not a regular file, if
+/// `~/.nook/nook.toml` cannot be read, and if git cannot be run.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     let config_commit = resolve_branch(repo, branch)?;
     let project = project_settings(repo, &config_commit)?;
@@ -368,8 +367,8 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError::ReadConfig`] if the file cannot be read, also if it is a
-/// symbolic link to nothing, and [`ConfigError::InvalidConfig`] if it is not valid.
+/// Fails if the file cannot be read, also if it is a symbolic link to nothing, and if it
+/// is not valid.
 pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     let path = nook.config_file();
     let bytes = match fs::read(&path) {
@@ -416,7 +415,7 @@ fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError::CreateConfig`] if the file cannot be written.
+/// Fails if the file cannot be written.
 pub fn create_template(root: &Path) -> Result<bool, Error> {
     let path = root.join(CONFIG_FILE);
     // `create_new` never opens an existing file, not even one that appears
@@ -438,8 +437,7 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::NoAgent`] if there is no agent at all, and
-    /// [`ConfigError::AgentNotFound`] if none has that name.
+    /// Fails if there is no agent at all, or none has that name.
     pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
         let default = self.agents.first().ok_or(ConfigError::NoAgent)?;
         let Some(name) = name else {

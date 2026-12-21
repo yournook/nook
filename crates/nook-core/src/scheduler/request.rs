@@ -5,14 +5,10 @@ use tokio::task::spawn_blocking;
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
-#[cfg(doc)]
-use crate::config::ConfigError;
 use crate::config::load_project;
 use crate::event::TaskCreated;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::task::{Task, TaskError, TaskTitle};
@@ -52,12 +48,10 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::PromptEmpty`] if `prompt` is blank,
-    /// [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] if there is no such project, and the errors
-    /// of [`config::load`](crate::config::load),
-    /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`] and
-    /// [`EventStore::request_task`].
+    /// Fails if `prompt` is blank, once the scheduler is closed, if there is no such
+    /// project, and as [`config::load`](crate::config::load),
+    /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
+    /// [`EventStore::request_task`] do.
     ///
     /// # Panics
     ///
@@ -90,9 +84,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::request`] but the one about the prompt, [`ConfigError::NoInteractiveArgs`] if
-    /// the agent cannot run interactively, and [`ConfigError::PromptNotPassed`] if it
-    /// would not get the `prompt`.
+    /// Fails as [`Scheduler::request`] does, but not for a blank prompt. Also fails if
+    /// the agent cannot run interactively or would not get the `prompt`.
     ///
     /// # Panics
     ///

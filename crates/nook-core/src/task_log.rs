@@ -147,7 +147,7 @@ pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::DeleteTaskLogs`] if the directory cannot be deleted.
+/// Fails if the directory cannot be deleted.
 pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
     match fs::remove_dir_all(logs) {
         Ok(()) => Ok(true),
@@ -236,7 +236,7 @@ impl Trimmer {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::OpenTaskLog`] if the directory or a file cannot be created.
+/// Fails if the directory or a file cannot be created.
 pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result<Trimmer, Error> {
     let ([stdout, stderr], trimmer) = create(logs, name)?;
     command.stdout(stdout).stderr(stderr);
@@ -285,8 +285,7 @@ pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::CheckDirectory`] if the directory cannot be created, or the
-/// earlier one cannot be deleted.
+/// Fails if the directory cannot be created, or the earlier one cannot be deleted.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
     match fs::remove_dir_all(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),

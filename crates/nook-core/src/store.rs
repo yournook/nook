@@ -688,8 +688,8 @@ fn encode(event: &Event) -> serde_json::Result<(String, String)> {
 
 /// Joins a kind and its data back into an event.
 fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
-    let data: Value = serde_json::from_str(data)?;
-    serde_json::from_value(serde_json::json!({ "kind": kind, "data": data }))
+    let kind = Value::from(kind);
+    serde_json::from_str(&format!(r#"{{"kind":{kind},"data":{data}}}"#))
 }
 
 /// A row of the table of events, whose event may not be readable.

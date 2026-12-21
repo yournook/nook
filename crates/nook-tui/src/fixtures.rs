@@ -23,6 +23,7 @@ use nook_core::pull_request::{
     PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
 };
+use nook_core::requests::Requests;
 use nook_core::status::{
     AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
@@ -1166,12 +1167,18 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
     const RULES: &str = "You work in the repository of a shop.\n\
                          Read CONTRIBUTING.md before you change anything.\n\
                          Write a test for everything that you change.";
+    // The agent of the retry also gets what was asked first.
+    let asked = |prompt: &str| {
+        let mut requests = Requests::new(Some(ASKED.to_owned()));
+        requests.add(Some(prompt));
+        requests.text(prompt)
+    };
     let ruled = |run, prompt| {
-        let whole = format!("{RULES}\n\n{prompt}\n\n{FORM}");
+        let whole = format!("{RULES}\n\n{}\n\n{FORM}", asked(prompt));
         agent_run(run, "claude-rules", prompt, &whole)
     };
-    let skilled = |prompt| format!("/pstack:poteto-mode {prompt}\n\n{FORM}");
-    let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(prompt));
+    let skilled = |text: &str| format!("/pstack:poteto-mode {text}\n\n{FORM}");
+    let poteto = |run, prompt| agent_run(run, "claude-poteto", prompt, &skilled(&asked(prompt)));
     let shown = |runs| {
         let (tasks, _) = like_the_design();
         let mut app = app(scheme, tasks);

@@ -17,6 +17,7 @@ use crate::git::git_line;
 use crate::judgment::EarlierCheck;
 use crate::prepared;
 use crate::recheck::earlier_checks;
+use crate::requests::Requests;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
@@ -38,11 +39,12 @@ pub(crate) struct History {
     pub(crate) if_unchanged: Option<Trigger>,
     /// The change that ended the task last, without the runs in which nothing happened.
     pub(crate) stopped: Option<StateChanged>,
-    /// What the user wrote when they created the task.
-    pub(crate) first_prompt: Option<String>,
-    /// What the user wrote or confirmed for the last run of the agent.
+    /// What the user asked for in every run.
+    pub(crate) requests: Requests,
+    /// What the agent of the last run is asked: what the user confirmed for a fix, or else
+    /// what they wrote for the run, after what they had asked for before.
     pub(crate) prompt: Option<String>,
-    /// The last one of them that is not from a fix, most of which Nook writes.
+    /// What the user wrote for the last run that is no fix. Nook writes most of a fix.
     pub(crate) asked: Option<String>,
     /// The agent of the last run that has one.
     pub(crate) agent: Option<String>,
@@ -105,7 +107,7 @@ impl History {
                 Event::TaskCreated(created) => {
                     history.interactive = created.interactive;
                     history.created_interactive = created.interactive;
-                    history.first_prompt.clone_from(&created.prompt);
+                    history.requests = Requests::new(created.prompt.clone());
                     history.prompt.clone_from(&created.prompt);
                     history.asked.clone_from(&created.prompt);
                     history.agent.clone_from(&created.agent);
@@ -119,9 +121,13 @@ impl History {
                         history.stopped = Some(change.clone());
                     }
                     if let Some(retry) = &change.retry {
-                        history.prompt.clone_from(&retry.prompt);
                         if retry.fix.is_empty() {
+                            let asked = retry.prompt.as_deref();
+                            history.requests.add(asked);
+                            history.prompt = asked.map(|asked| history.requests.text(asked));
                             history.asked.clone_from(&retry.prompt);
+                        } else {
+                            history.prompt.clone_from(&retry.prompt);
                         }
                         history.agent = Some(retry.agent.clone());
                     }

@@ -527,9 +527,8 @@ struct Prompt {
 
 /// What a person asked for in the last run and in the first one, the last one first.
 ///
-/// Nobody can tell whether the last one replaces the first or only corrects the result, so
-/// both are there. The prompt of a fix is not: Nook wrote it, and it has logs and comments
-/// of others in it.
+/// The last one only adds to the first, so both are there. The prompt of a fix is not: Nook
+/// wrote it, and it has logs and comments of others in it.
 fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     let issue = details.issue.as_ref();
     let by_a_person = details.agent_runs.iter().filter(|run| run.fix.is_empty());

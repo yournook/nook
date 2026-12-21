@@ -5,12 +5,13 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Regenerate the API cli… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮
-                     ││ Export the customer list as CSV                                          │─────────────── 1d ─╮
-                     ││                                                                          │the unused feature… │
-                     ││ The prompt. The agent goes on from what is there.                        │heck passed         │
-                     ││  Export the customer list as CSV                                         │✓gates -you ·PR ────╯
+                     │╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
+                     ││ Export the customer list as CSV                                          │
+                     ││                                                                          │─────────────── 1d ─╮
+                     ││ The agent goes on from what is there.                                    │the unused feature… │
+                     ││ It gets what you asked for before, and then what you write here.         │heck passed         │
+                     ││ An empty field gives it only the first prompt again.                     │✓gates -you ·PR ────╯
+                     ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
@@ -23,7 +24,6 @@
                      ││                                                                          │
                      ││  enter run   esc cancel   ctrl+j new line  tab next                      │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │
                      │╭─ 17 Export the customer list as CSV ───────────────────────────────────────────────────────────╮
                      ││ test: exit code 101                                                                            │
                      ││                                                                                                │
@@ -154,51 +154,45 @@
 6:97-101 dim
 6:103-108 dim
 6:118-118 line
-7:21-39 line
-7:41-59 line
-7:61-61 line
-7:63-68 green
-7:70-75 green
-7:77-80 yellow bold
-7:82-84 dim
-7:86-87 line
-7:89-89 line
-7:91-96 green
+7:21-21 line
+7:22-23 blue on panel
+7:24-24 on panel
+7:25-27 blue on panel bold
+7:28-28 on panel
+7:29-32 blue on panel bold
+7:33-33 on panel
+7:34-35 blue on panel bold
+7:36-36 on panel
+7:37-41 blue on panel bold
+7:42-42 on panel
+7:43-92 blue on panel
+7:93-93 on surface
+7:94-94 on surface bold
+7:95-95 on surface
+7:96-97 blue on panel
 7:98-103 green
 7:105-108 dim
 7:110-112 dim
 7:114-118 line
 8:21-21 line
-8:22-23 blue on panel
-8:24-24 on panel
-8:25-27 blue on panel bold
-8:28-28 on panel
-8:29-32 blue on panel bold
-8:33-33 on panel
-8:34-35 blue on panel bold
-8:36-36 on panel
-8:37-41 blue on panel bold
-8:42-42 on panel
-8:43-92 blue on panel
-8:93-93 on surface
-8:94-94 on surface bold
-8:95-95 on surface
-8:96-97 blue on panel
+8:22-22 blue on panel
+8:23-23 on panel
+8:24-29 on panel bold
+8:30-30 on panel
+8:31-33 on panel bold
+8:34-34 on panel
+8:35-42 on panel bold
+8:43-43 on panel
+8:44-47 on panel bold
+8:48-48 on panel
+8:49-50 on panel bold
+8:51-51 on panel
+8:52-54 on panel bold
+8:55-96 on panel
+8:97-97 blue on panel
 9:21-21 line
 9:22-22 blue on panel
-9:23-23 on panel
-9:24-29 on panel bold
-9:30-30 on panel
-9:31-33 on panel bold
-9:34-34 on panel
-9:35-42 on panel bold
-9:43-43 on panel
-9:44-47 on panel bold
-9:48-48 on panel
-9:49-50 on panel bold
-9:51-51 on panel
-9:52-54 on panel bold
-9:55-96 on panel
+9:23-96 on panel
 9:97-97 blue on panel
 9:98-112 line
 9:114-115 dim
@@ -218,8 +212,26 @@
 12:21-21 line
 12:22-22 blue on panel
 12:23-23 on panel
-12:24-95 on surface
-12:96-96 on panel
+12:24-25 dim on panel
+12:26-26 on panel
+12:27-31 dim on panel
+12:32-32 on panel
+12:33-37 dim on panel
+12:38-38 on panel
+12:39-43 dim on panel
+12:44-44 on panel
+12:45-46 dim on panel
+12:47-47 on panel
+12:48-51 dim on panel
+12:52-52 on panel
+12:53-55 dim on panel
+12:56-56 on panel
+12:57-61 dim on panel
+12:62-62 on panel
+12:63-68 dim on panel
+12:69-69 on panel
+12:70-75 dim on panel
+12:76-96 on panel
 12:97-97 blue on panel
 12:98-103 green
 12:105-108 dim
@@ -263,21 +275,23 @@
 18:97-97 blue on panel
 19:21-21 line
 19:22-22 blue on panel
-19:23-96 on panel
+19:23-23 on panel
+19:24-95 on surface
+19:96-96 on panel
 19:97-97 blue on panel
 20:21-21 line
 20:22-22 blue on panel
-20:23-31 on panel
-20:32-39 on surface
-20:40-40 on panel
-20:41-47 on surface
-20:48-48 on panel
-20:49-55 on surface
-20:56-96 on panel
+20:23-96 on panel
 20:97-97 blue on panel
 21:21-21 line
 21:22-22 blue on panel
-21:23-96 on panel
+21:23-31 on panel
+21:32-39 on surface
+21:40-40 on panel
+21:41-47 on surface
+21:48-48 on panel
+21:49-55 on surface
+21:56-96 on panel
 21:97-97 blue on panel
 22:21-21 line
 22:22-22 blue on panel
@@ -285,31 +299,34 @@
 22:97-97 blue on panel
 23:21-21 line
 23:22-22 blue on panel
-23:23-23 on panel
-23:24-24 on blue
-23:25-29 ink on blue bold
-23:30-30 on blue
-23:31-33 ink on blue bold
-23:34-34 on blue
-23:35-35 on panel
-23:36-36 on surface
-23:37-39 yellow on surface bold
-23:40-47 on surface
-23:48-49 on panel
-23:50-55 dim on panel
-23:56-56 on panel
-23:57-59 dim on panel
-23:60-60 on panel
-23:61-64 dim on panel
-23:65-66 on panel
-23:67-69 dim on panel
-23:70-70 on panel
-23:71-74 dim on panel
-23:75-96 on panel
+23:23-96 on panel
 23:97-97 blue on panel
 24:21-21 line
-24:22-97 blue on panel
+24:22-22 blue on panel
+24:23-23 on panel
+24:24-24 on blue
+24:25-29 ink on blue bold
+24:30-30 on blue
+24:31-33 ink on blue bold
+24:34-34 on blue
+24:35-35 on panel
+24:36-36 on surface
+24:37-39 yellow on surface bold
+24:40-47 on surface
+24:48-49 on panel
+24:50-55 dim on panel
+24:56-56 on panel
+24:57-59 dim on panel
+24:60-60 on panel
+24:61-64 dim on panel
+24:65-66 on panel
+24:67-69 dim on panel
+24:70-70 on panel
+24:71-74 dim on panel
+24:75-96 on panel
+24:97-97 blue on panel
 25:21-21 line
+25:22-97 blue on panel
 26:21-21 line
 26:22-23 red on panel
 26:24-24 on panel

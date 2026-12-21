@@ -28,6 +28,7 @@ use crate::event::{CheckOutcome, Event, RecordedEvent, Verdict};
 use crate::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestStatus,
 };
+use crate::requests::Requests;
 use crate::status::{CheckReport, TaskDetails};
 use crate::task::TaskState;
 use crate::task_log::reports_failure;
@@ -231,9 +232,8 @@ pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let mut part = |heading: &str, body: &str| {
         let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
     };
-    let first = details.agent_runs.first();
-    if let Some(first) = first.and_then(|run| run.prompt.as_deref()) {
-        part("What the user asked for", first);
+    for (heading, asked) in Requests::of(&details.agent_runs).parts() {
+        part(heading, asked);
     }
     let evidence = Evidence::of(details, &found);
     let uses_comments = found

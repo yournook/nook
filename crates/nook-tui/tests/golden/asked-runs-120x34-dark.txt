@@ -6,16 +6,17 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
     ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃  ┃
     ┃│ ▸ Log the address of the r…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
-    ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃
-    ┃│ gates  run 1 of 2                          │ │                                                             │┃ ─╮
-    ┃│   ✓ test                              2.3s │ │ Log the address of the receiver too                         │┃… │
-    ┃│ commits  1                                 │ │                                                             │┃  │
-    ┃│   ccccccc Use the new logger               │ │ Support needs it to find a lost mail.                       │┃──╯
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │ Nook added after the prompt:                                │┃
-    ┃│ logs                                       │ │ Nook, which started you, adds this: nobody can answer you   │┃
-    ┃│   setup                                    │ │ while you work. If you found something outside this task    │┃
-    ┃│   agent                                    │ │ that a person has to deal with, or could not make a         │┃
+    ┃│   the whole text for the agent             │ │ Nook added before the prompt, see the whole text:           │┃
+    ┃│ gates  run 1 of 2                          │ │ /pstack:poteto-mode T…                                      │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │                                                             │┃… │
+    ┃│ commits  1                                 │ │ Log the address of the receiver too                         │┃  │
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
+    ┃│ changes  1 file                            │ │ Support needs it to find a lost mail.                       │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
+    ┃│ logs                                       │ │ Nook added after the prompt:                                │┃
+    ┃│   setup                                    │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│   agent                                    │ │ while you work. If you found something outside this task    │┃
+    ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
     ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃
     ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
     ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
@@ -23,9 +24,8 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ run 1  claude                                               │┃
     ┃│                                            │ │ Use the new logger in the mailer                            │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ The old one writes to a file that nobody reads.             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-15 of 18 ─╯┃   │
+    ┃│                                            │ │                                                             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-14 of 18 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
@@ -197,7 +197,10 @@
 8:65-70 dim
 8:72-74 dim
 8:76-82 dim
-8:84-102 dim
+8:84-86 dim
+8:88-90 dim
+8:92-96 dim
+8:98-102 dim
 8:114-114 line
 8:115-115 green
 9:4-5 green
@@ -208,6 +211,8 @@
 9:23-23 blue bold
 9:50-50 green
 9:52-52 line
+9:54-72 dim
+9:74-75 dim
 9:114-114 line
 9:115-115 green
 9:117-118 #323345
@@ -247,91 +252,80 @@
 14:47-48 dim
 14:50-50 green
 14:52-52 line
-14:54-57 dim
-14:59-63 dim
-14:65-69 dim
-14:71-73 dim
-14:75-81 dim
 14:114-114 line
 14:115-115 green
 15:4-5 green
 15:7-10 blue bold
 15:50-50 green
 15:52-52 line
-15:54-58 dim
-15:60-64 dim
-15:66-72 dim
-15:74-77 dim
-15:79-82 dim
-15:84-88 dim
-15:90-95 dim
-15:97-99 dim
-15:101-106 dim
-15:108-110 dim
+15:54-57 dim
+15:59-63 dim
+15:65-69 dim
+15:71-73 dim
+15:75-81 dim
 15:114-114 line
 15:115-115 green
 16:4-5 green
 16:50-50 green
 16:52-52 line
 16:54-58 dim
-16:60-62 dim
-16:64-68 dim
-16:70-71 dim
-16:73-75 dim
-16:77-81 dim
-16:83-91 dim
-16:93-99 dim
-16:101-104 dim
-16:106-109 dim
+16:60-64 dim
+16:66-72 dim
+16:74-77 dim
+16:79-82 dim
+16:84-88 dim
+16:90-95 dim
+16:97-99 dim
+16:101-106 dim
+16:108-110 dim
 16:114-114 line
 16:115-115 green
 17:4-5 green
 17:50-50 green
 17:52-52 line
-17:54-57 dim
-17:59-59 dim
-17:61-66 dim
-17:68-70 dim
-17:72-73 dim
-17:75-78 dim
-17:80-84 dim
-17:86-87 dim
-17:89-93 dim
-17:95-97 dim
-17:99-102 dim
-17:104-104 dim
+17:54-58 dim
+17:60-62 dim
+17:64-68 dim
+17:70-71 dim
+17:73-75 dim
+17:77-81 dim
+17:83-91 dim
+17:93-99 dim
+17:101-104 dim
+17:106-109 dim
 17:114-114 line
 17:115-115 green
 18:4-5 green
 18:50-50 green
 18:52-52 line
-18:54-61 dim
-18:63-66 dim
-18:68-69 dim
-18:71-77 dim
-18:79-81 dim
-18:83-86 dim
-18:88-91 dim
-18:93-99 dim
-18:101-104 dim
-18:106-106 dim
-18:108-112 dim
+18:54-57 dim
+18:59-59 dim
+18:61-66 dim
+18:68-70 dim
+18:72-73 dim
+18:75-78 dim
+18:80-84 dim
+18:86-87 dim
+18:89-93 dim
+18:95-97 dim
+18:99-102 dim
+18:104-104 dim
 18:114-114 line
 18:115-115 green
 19:4-5 green
 19:50-50 green
 19:52-52 line
-19:54-54 dim
-19:56-59 dim
-19:61-64 dim
-19:66-77 dim
-19:79-82 dim
-19:84-87 dim
-19:89-92 dim
-19:94-97 dim
-19:99-100 dim
-19:102-106 dim
-19:108-111 dim
+19:54-61 dim
+19:63-66 dim
+19:68-69 dim
+19:71-77 dim
+19:79-81 dim
+19:83-86 dim
+19:88-91 dim
+19:93-99 dim
+19:101-104 dim
+19:106-106 dim
+19:108-112 dim
 19:114-114 line
 19:115-115 green
 20:4-5 green
@@ -340,48 +334,59 @@
 20:54-54 dim
 20:56-59 dim
 20:61-64 dim
-20:66-78 dim
-20:80-80 dim
-20:82-87 dim
-20:89-90 dim
-20:92-95 dim
-20:97-99 dim
-20:101-103 dim
-20:105-106 dim
-20:108-109 dim
+20:66-77 dim
+20:79-82 dim
+20:84-87 dim
+20:89-92 dim
+20:94-97 dim
+20:99-100 dim
+20:102-106 dim
+20:108-111 dim
 20:114-114 line
 20:115-115 green
 21:4-5 green
 21:50-50 green
 21:52-52 line
-21:54-58 dim
-21:60-63 dim
-21:65-69 dim
-21:71-74 dim
-21:76-80 dim
-21:82-83 dim
-21:85-89 dim
-21:91-92 dim
-21:94-96 dim
-21:98-102 dim
+21:54-54 dim
+21:56-59 dim
+21:61-64 dim
+21:66-78 dim
+21:80-80 dim
+21:82-87 dim
+21:89-90 dim
+21:92-95 dim
+21:97-99 dim
+21:101-103 dim
+21:105-106 dim
+21:108-109 dim
 21:114-114 line
 21:115-115 green
 22:4-5 green
 22:50-50 green
 22:52-52 line
+22:54-58 dim
+22:60-63 dim
+22:65-69 dim
+22:71-74 dim
+22:76-80 dim
+22:82-83 dim
+22:85-89 dim
+22:91-92 dim
+22:94-96 dim
+22:98-102 dim
 22:114-114 line
 22:115-115 green
 23:4-5 green
 23:50-50 green
 23:52-52 line
-23:54-56 blue bold
-23:58-58 blue bold
-23:61-66 blue bold
 23:114-114 line
 23:115-115 green
 24:4-5 green
 24:50-50 green
 24:52-52 line
+24:54-56 blue bold
+24:58-58 blue bold
+24:61-66 blue bold
 24:114-114 line
 24:115-115 green
 25:4-5 green

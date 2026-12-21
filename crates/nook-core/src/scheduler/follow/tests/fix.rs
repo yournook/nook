@@ -250,6 +250,38 @@ async fn a_failed_gate_is_fixed_and_a_fix_that_changes_nothing_leaves_it_failed(
 }
 
 #[tokio::test]
+async fn a_fix_is_told_what_was_added_and_a_retry_is_not_told_about_the_fix() {
+    let fixture = Fixture::with_gate("grep good code");
+    fixture.run("echo bad > code").await;
+    let retry = async |script: &str| {
+        let script = Some(script.to_owned());
+        let retried = fixture.scheduler.retry(project(), id(1), script, None);
+        retried.await.unwrap();
+        fixture.scheduler.wait(&project(), id(1)).await.unwrap()
+    };
+    assert_eq!(retry("echo worse > code").await.state, TaskState::Failed);
+    let asked = "\n## What the user asked for\n\necho bad > code\n\
+                 \n## What the user asked for after that\n\necho worse > code\n\
+                 \n## ";
+
+    let plan = fixture.plan().await.unwrap();
+    assert!(plan.prompt.contains(asked), "{}", plan.prompt);
+    let task = fixture.fix(plan.faults(), "echo no > code").await.unwrap();
+    assert_eq!(task.state, TaskState::Failed);
+    let again = fixture.plan().await.unwrap().prompt;
+    assert!(again.contains(asked), "{again}");
+    let task = retry("echo good > code").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+
+    let runs = fixture.details().await.agent_runs;
+    let got = |at: usize| runs[at].agent_prompt.clone().unwrap();
+    // The user confirmed the text of the fix, so nothing is put before it.
+    assert!(got(2).starts_with("echo no > code\n"), "{}", got(2));
+    let now = format!("{asked}What the user asks for now\n\necho good > code\n");
+    assert!(got(3).contains(&now), "{}", got(3));
+}
+
+#[tokio::test]
 async fn a_task_that_the_user_rejected_has_nothing_to_fix() {
     let fixture = Fixture::new();
     let task = fixture.run("echo mine > guarded").await;

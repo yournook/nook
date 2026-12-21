@@ -261,7 +261,7 @@ Fix what is wrong. Each fault is in bold `text`, with up to three lines about it
 
 `e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
-Run a task again: like a new task, in `blue`, with the prompt and the agents. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
+Run a task again: like a new task, in `blue`, with a field for what to add and the agents. Above the field, it says in `text` what the agent gets, and in `dim` what an empty field does. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 
 The usage of Claude Code, at most 56 cells wide, in `blue`. It only shows something, so its last row has `r refresh` and `esc close`. Each limit has its name in `text`, a bar of 14 cells with `▓` in `text` and `░` in `line`, its share, and the time of its reset in `dim`. From 80% on, the bar is `yellow`, and the share is bold `yellow` with `!` in front. A limit whose reset has passed has no bar and no share. `usage unavailable` is bold `red`, with the reason below:
 

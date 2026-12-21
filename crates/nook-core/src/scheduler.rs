@@ -1325,9 +1325,10 @@ impl Scheduler {
     /// on top of what is there, as a new run of the task. Returns the task without
     /// waiting for the agent: Preparing if a slot is free, and Queued otherwise.
     ///
-    /// `prompt` defaults to what the user wrote when they created the task, and
-    /// `agent` to the agent of the last run. Both `nook.toml` files are read again
-    /// when the run starts. The worktree is not prepared again, and keeps the
+    /// The agent gets `prompt` after everything that the user asked for before
+    /// ([`crate::requests`]), and without it only what they wrote when they created the
+    /// task. `agent` defaults to the agent of the last run. Both `nook.toml` files are
+    /// read again when the run starts. The worktree is not prepared again, and keeps the
     /// settings that it was prepared with, unless no run has finished preparing it.
     /// A dropped task gets a new worktree from its branch.
     /// If the task was created interactive, the user talks to the agent again, and
@@ -1375,10 +1376,7 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.run_again(project, id, |store, history, config| {
             retry::ensure_retryable(&store.task(id)?)?;
-            let prompt = prompt.map_or_else(
-                || history.first_prompt.clone(),
-                |prompt| Some(prompt.to_owned()),
-            );
+            let prompt = prompt.or(history.requests.first()).map(str::to_owned);
             let agent = config.agent(agent.or(history.agent.as_deref()))?;
             if history.created_interactive {
                 agent.check_interactive(prompt.is_some())?;

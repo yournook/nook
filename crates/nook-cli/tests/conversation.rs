@@ -24,12 +24,16 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_while, write_executable};
 
-/// What the agent runs. Alone, it runs the first line of its prompt as a shell script,
-/// because nook adds more lines. In a conversation, it records what it was told and
-/// which commits it found, and runs the line that the user types. If there is a record
+/// What the agent runs. Alone, it runs the first line of what it is asked now as a shell
+/// script, because nook adds more lines. In a conversation, it records what it was told
+/// and which commits it found, and runs the line that the user types. If there is a record
 /// `works`, it first moves its screen for a few seconds.
 const AGENT: &str = r#"
-if [ "$1" = work ]; then eval "$(printf '%s\n' "$2" | head -n 1)"; exit; fi
+if [ "$1" = work ]; then
+    now="${2##*What the user asks for now}"
+    eval "$(printf '%s\n' "$now" | grep . | head -n 1)"
+    exit
+fi
 git log --format=%s > "$records/commits-$NOOK_TASK_ID"
 printf '%s' "$2" > "$records/part-$NOOK_TASK_ID"
 mv "$records/part-$NOOK_TASK_ID" "$records/told-$NOOK_TASK_ID"

@@ -166,6 +166,7 @@ fn draw_form(
     let buttons_at = frame.bottom().saturating_sub(2);
     let errors_at = buttons_at.saturating_sub(len(error.len()));
     let mut cursor = None;
+    let hidden = says.reasons.len().saturating_sub(usize::from(shown));
     {
         let mut canvas = canvas.within(Rect {
             y: frame.y + 1,
@@ -191,7 +192,6 @@ fn draw_form(
             cursor = title_row(form, &mut canvas, theme, row(y, 1), &mut hits);
             y += 2;
         }
-        let hidden = says.reasons.len().saturating_sub(usize::from(shown));
         form.scroll = form.scroll.min(hidden);
         let visible = says.reasons.iter().skip(form.scroll);
         let visible = visible.take(usize::from(shown));
@@ -212,9 +212,9 @@ fn draw_form(
             ..row(y, 1)
         };
         cursor = named_rows(app, form, &mut canvas, look, below, &mut hits).or(cursor);
-        if hidden > 0 {
-            scroll_hint(&mut canvas.within(frame), frame, form.scroll, hidden, theme);
-        }
+    }
+    if hidden > 0 {
+        scroll_hint(&mut canvas, frame, form.scroll, hidden, theme);
     }
     for (line, y) in error.iter().zip(errors_at..) {
         canvas.put(frame.x + 2, y, line, theme.bold(Hue::Red));

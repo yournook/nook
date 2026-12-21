@@ -9,6 +9,7 @@ use crate::canvas::{Canvas, THIN};
 use crate::form::{Form, Row};
 use crate::form_view::{FormHits, WIDTH, field};
 use crate::issues::Listing;
+use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, row_ground, titled};
 use crate::text::{fit, wrap};
 use crate::theme::Hue;
@@ -157,7 +158,7 @@ pub(crate) fn draw(
 
 /// Draws the issues that match, or why there are none.
 fn list(
-    app: &App,
+    app: &mut App,
     form: &mut Form,
     canvas: &mut Canvas<'_>,
     look: Look,
@@ -232,6 +233,9 @@ fn list(
         };
         let number = format!("#{}", open.issue.number);
         canvas.put(area.x, y, &number, style(Hue::Yellow));
+        let listed = Numbered::Listed(open.issue.clone());
+        let numbers = &mut app.hits.numbers;
+        link(&mut canvas, look, (area.x, y, &number), &listed, numbers);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         let title_room = right_at.saturating_sub(area.x + title_at + 1);
         let title = fit(&open.issue.title, usize::from(title_room));

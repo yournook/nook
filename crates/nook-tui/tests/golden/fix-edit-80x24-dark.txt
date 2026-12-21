@@ -100,9 +100,10 @@
 3:4-4 on panel
 3:5-7 blue on panel bold
 3:8-8 on panel
-3:9-10 blue on panel bold
+3:9-10 blue on panel bold | underlined
 3:11-11 on panel
-3:12-15 blue on panel bold
+3:12-14 blue on panel bold | underlined
+3:15-15 blue on panel bold
 3:16-16 on panel
 3:17-72 blue on panel
 3:73-73 on surface

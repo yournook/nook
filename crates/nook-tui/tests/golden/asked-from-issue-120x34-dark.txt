@@ -131,8 +131,8 @@
 5:8-11 yellow bold
 5:13-50 yellow
 5:52-53 line
-5:55-59 blue bold
-5:61-63 blue bold
+5:55-59 blue bold | underlined
+5:61-63 blue bold | underlined
 5:65-114 line
 5:115-115 yellow
 5:116-116 #5b5e73
@@ -143,6 +143,7 @@
 6:19-24 blue bold
 6:50-50 yellow
 6:52-52 line
+6:54-56 underlined
 6:114-114 line
 6:115-115 yellow
 6:118-118 #323345
@@ -150,7 +151,7 @@
 7:6-6 on surface
 7:7-7 blue on surface
 7:8-8 on surface
-7:9-11 on surface bold
+7:9-11 on surface bold | underlined
 7:12-12 on surface
 7:13-17 on surface bold
 7:18-18 on surface

@@ -135,13 +135,14 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](#what-you-can-do-with-a-task) |
 | `o` | Shows [what was asked](#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
+| `P` | Shows [what Nook knows about the pull request](#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |
 | `u` | Shows [how much of your plan is used](#the-usage-of-claude-code) |
 | `v` | Lists [the closed tasks](#the-closed-tasks), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](#help) |
 | `:` | Takes [a command](#commands) |
 
-A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
 
 ### Messages
 
@@ -226,6 +227,7 @@ The details open over the board. The list has everything there is to look at, an
 | `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](#what-you-can-do-with-a-task) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
+| `P` | Shows [the pull request or the issue](#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `?`, `:` | As on the board |
@@ -447,7 +449,7 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `q`, `esc` | Goes back to the details and ends nothing. The agent goes on, and `i` comes back to it |
 | `d` | Shows [the changes](#the-changes) in place of the screen of the agent, or goes back. In a window of 100 columns or more both are there, and `d` chooses the one that the next keys scroll |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g g`, `G` | Scrolls the changes, or what the agent printed before |
-| `s`, `n`, `o`, `O`, `space`, `?`, `:` | As in the details |
+| `s`, `n`, `o`, `O`, `P`, `space`, `?`, `:` | As in the details |
 
 The line above the screen of the agent says where the conversation stands:
 
@@ -548,6 +550,21 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay. Changes that were not committed are committed to the branch first. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](#the-closed-tasks) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. A task that ended in an error after its last push stays, because it can hold work that was never checked.
 - **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
 - A pull request that was closed and opened again on GitHub is followed again after `p`.
+
+### Look at a pull request or an issue
+
+A number that is underlined, such as `PR #40` or `issue #52`, can be clicked: on a card, in the lists, in the details, and in a dialog. A click opens a dialog with what Nook knows about it, and the screen behind stays as it is. `P` opens the same dialog for the chosen task.
+
+- **For a pull request,** it has the title, the state, the checks, the reviews, and the comments. They are from the last time that Nook asked GitHub, and the dialog says so if GitHub does not answer. It changes when Nook hears something new.
+- **For an issue,** it has the title and the text. If a task was started from the issue, this is the text that Nook recorded then, and the dialog says that it can be old. Of an issue that was opened [from a note](#an-issue-from-a-note), Nook knows only the number and the page.
+
+| Key | What it does |
+|---|---|
+| `enter`, `O` | Opens the page on GitHub in the browser, as a click on its address does. The dialog stays open |
+| `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g`, `G`, `home`, `end` | Scrolls a long text, as the wheel does |
+| `esc`, `q`, `P` | Closes the dialog, as a click on `✕` or outside does |
+
+A number in a text that you, an agent, or somebody on GitHub wrote is not underlined and cannot be clicked, because Nook does not know what it is about. `O` on the board and in the details goes straight to the browser.
 
 ### Merge or close it
 

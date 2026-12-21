@@ -146,7 +146,7 @@
 9:64-64 bold
 9:66-67 dim
 9:69-69 dim
-9:71-73 dim
+9:71-73 dim | underlined
 9:75-81 dim
 9:83-84 dim
 9:86-87 dim
@@ -261,6 +261,8 @@
 28:21-21 dim
 29:21-21 dim
 30:21-21 dim
+30:24-28 underlined
+30:30-32 underlined
 30:35-40 dim
 30:42-44 dim
 30:46-53 dim

@@ -92,11 +92,12 @@
 3:4-4 on 234
 3:5-9 151 on 234 bold
 3:10-10 on 234
-3:11-14 151 on 234 bold
+3:11-14 151 on 234 bold | underlined
 3:15-15 on 234
-3:16-22 151 on 234 bold
+3:16-22 151 on 234 bold | underlined
 3:23-23 on 234
-3:24-27 151 on 234 bold
+3:24-26 151 on 234 bold | underlined
+3:27-27 151 on 234 bold
 3:28-28 on 234
 3:29-72 151 on 234
 3:73-73 on 237

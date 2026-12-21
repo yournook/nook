@@ -368,9 +368,9 @@
 30:21-21 line
 30:22-22 red on panel
 30:23-23 on panel
-30:24-28 blue on panel
+30:24-28 blue on panel underlined
 30:29-29 on panel
-30:30-32 blue on panel
+30:30-32 blue on panel underlined
 30:33-34 on panel
 30:35-40 dim on panel
 30:41-41 on panel

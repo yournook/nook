@@ -123,7 +123,7 @@ fn quiet(text: impl Into<String>) -> Line {
     (LineKind::Quiet, text.into())
 }
 
-fn all_lines(kind: LineKind, text: &str) -> impl Iterator<Item = Line> {
+pub(crate) fn all_lines(kind: LineKind, text: &str) -> impl Iterator<Item = Line> {
     let lines = text.trim_end().split('\n');
     lines.map(move |line| (kind, line.to_owned()))
 }
@@ -214,11 +214,11 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
 }
 
 fn issue_lines(issue: &Issue) -> Vec<Line> {
-    let text = format!(
-        "#{} {}\n{}\n\n{}",
-        issue.number, issue.title, issue.url, issue.body
-    );
-    all_lines(LineKind::Plain, &text).collect()
+    let heading = format!("#{} {}", issue.number, issue.title);
+    let rest = format!("{}\n\n{}", issue.url, issue.body);
+    let mut lines = vec![(LineKind::Issue, heading)];
+    lines.extend(all_lines(LineKind::Plain, &rest));
+    lines
 }
 
 /// The prompt of `run`. A text that is above already, as that of one of the `later` runs

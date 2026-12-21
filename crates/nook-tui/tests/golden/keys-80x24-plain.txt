@@ -3,21 +3,21 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
-╭─ what you can do here ───────────────────────────────────────────────────╮25m
-│ task 18                             go                                   │ 1h
-│  enter     open                      tab       next that needs you       │
-│  a         approve all 5 reasons     shift+tab the one before            │ 0s
-│  r         reject                    n         new task                  │21m
-│  i         talk to the agent         /         find a task               │ 8m
-│  c         run the gates again       :         type a command            │ 1m
-│  D         drop                      ?         what it all means         │
-│  o         what was asked            v         closed tasks              │ 1m
-│  O         issue #52 on GitHub       w         projects                  │
-│ move                                 b         hide or show the list     │ 5h
-│  j k       card                      1-9       go to a project           │ 1d
-│  gg G      first, last card          u         usage of your plan        │
-│  ctrl+d/u  3 cards down, up          q q       leave nook                │
+╭─ what you can do here ───────────────────────────────────────────────────╮ 2h
+│ task 18                             go                                   │25m
+│  enter     open                      tab       next that needs you       │ 1h
+│  a         approve all 5 reasons     shift+tab the one before            │
+│  r         reject                    n         new task                  │ 0s
+│  i         talk to the agent         /         find a task               │21m
+│  c         run the gates again       :         type a command            │ 8m
+│  D         drop                      ?         what it all means         │ 1m
+│  o         what was asked            v         closed tasks              │
+│  O         issue #52 on GitHub       w         projects                  │ 1m
+│  P         show issue #52            b         hide or show the list     │
+│ move                                 1-9       go to a project           │ 5h
+│  j k       card                      u         usage of your plan        │ 1d
+│  gg G      first, last card          q q       leave nook                │
+│  ctrl+d/u  3 cards down, up                                              │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
@@ -45,7 +45,7 @@
 2:2-2 bold
 2:4-5 dim
 2:7-7 dim
-2:9-11 dim
+2:9-11 dim | underlined
 2:13-15 bold
 2:17-20 bold
 2:22-29 bold
@@ -65,7 +65,7 @@
 4:2-2 bold
 4:4-5 dim
 4:7-7 dim
-4:9-11 dim
+4:9-11 dim | underlined
 4:13-15 bold
 4:17-19 bold
 4:21-25 bold
@@ -73,37 +73,33 @@
 4:32-34 bold
 4:36-40 bold
 4:77-78 dim
-5:2-2 bold
-5:4-5 dim
-5:7-7 dim
-5:9-11 dim
-5:13-18 bold
-5:20-27 bold
-5:29-33 bold
-5:35-40 bold
+5:0-1 bold
+5:3-6 bold
+5:8-10 bold
+5:12-14 bold
+5:16-17 bold
+5:19-22 bold
+5:24-75 bold
 5:77-78 dim
-6:0-1 bold
-6:3-6 bold
-6:8-10 bold
-6:12-14 bold
-6:16-17 bold
-6:19-22 bold
-6:24-75 bold
+6:0-0 bold
+6:2-5 bold
+6:7-8 bold
+6:38-39 bold
+6:75-75 bold
 6:76-78 dim
 7:0-0 bold
-7:2-5 bold
-7:7-8 bold
-7:38-39 bold
+7:3-7 bold
+7:13-16 bold
+7:39-41 bold
 7:75-75 bold
 7:77-78 dim
 8:0-0 bold
-8:3-7 bold
-8:13-16 bold
-8:39-41 bold
+8:3-3 bold
+8:39-47 bold
 8:75-75 bold
 9:0-0 bold
 9:3-3 bold
-9:39-47 bold
+9:39-39 bold
 9:75-75 bold
 9:77-78 dim
 10:0-0 bold
@@ -136,18 +132,18 @@
 15:75-75 bold
 16:0-0 bold
 16:2-5 bold
-16:39-39 bold
+16:39-41 bold
+16:49-50 dim
+16:52-53 dim
+16:55-55 dim
+16:57-63 dim
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold
 17:3-3 bold
 17:5-5 bold
 17:13-16 dim
-17:39-41 bold
-17:49-50 dim
-17:52-53 dim
-17:55-55 dim
-17:57-63 dim
+17:39-39 bold
 17:75-75 bold
 17:77-78 dim
 18:0-0 bold
@@ -157,6 +153,7 @@
 18:20-23 dim
 18:25-28 dim
 18:39-39 bold
+18:41-41 bold
 18:75-75 bold
 19:0-0 bold
 19:3-10 bold
@@ -164,8 +161,6 @@
 19:15-19 dim
 19:21-25 dim
 19:27-28 dim
-19:39-39 bold
-19:41-41 bold
 19:75-75 bold
 20:0-0 bold
 20:75-75 bold

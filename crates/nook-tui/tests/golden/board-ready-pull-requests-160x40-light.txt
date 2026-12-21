@@ -152,17 +152,19 @@
 7:48-48 on surface
 7:49-52 dim on surface
 7:53-53 on surface
-7:54-56 dim on surface
+7:54-54 dim on surface
+7:55-56 dim on surface underlined
 7:57-57 on surface
-7:58-61 dim on surface
+7:58-61 dim on surface underlined
 7:62-62 on surface
 7:63-67 blue on surface
 7:126-126 line
 7:128-133 green
 7:135-140 green
 7:142-145 dim
-7:147-149 yellow
-7:151-154 yellow
+7:147-147 yellow
+7:148-149 yellow underlined
+7:151-154 yellow underlined
 7:156-158 line
 8:21-21 line
 9:21-21 line
@@ -187,8 +189,9 @@
 12:128-133 green
 12:135-140 green
 12:142-145 dim
-12:147-149 yellow
-12:151-154 yellow
+12:147-147 yellow
+12:148-149 yellow underlined
+12:151-154 yellow underlined
 12:156-158 line
 13:21-21 line
 14:21-21 line
@@ -213,8 +216,9 @@
 17:128-133 green
 17:135-140 green
 17:142-145 dim
-17:147-149 blue
-17:151-154 blue
+17:147-147 blue
+17:148-149 blue underlined
+17:151-154 blue underlined
 17:156-158 line
 18:21-21 line
 19:21-21 line
@@ -238,8 +242,9 @@
 22:128-133 green
 22:135-140 green
 22:142-145 dim
-22:147-149 blue
-22:151-154 blue
+22:147-147 blue
+22:148-149 blue underlined
+22:151-154 blue underlined
 22:156-158 line
 23:21-21 line
 24:21-21 line
@@ -264,8 +269,9 @@
 27:128-133 green
 27:135-140 green
 27:142-145 dim
-27:147-149 green
-27:151-154 green
+27:147-147 green
+27:148-149 green underlined
+27:151-154 green underlined
 27:156-158 line
 28:21-21 line
 28:128-128 dim

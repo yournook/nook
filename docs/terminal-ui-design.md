@@ -166,6 +166,7 @@ A chosen row of a list has the background `surface` over its whole width. In the
   ╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
   ```
 
+- **A number that can be clicked.** The number of a pull request or an issue that Nook writes is underlined, together with the word before it: `PR #213`, `issue #176`. It keeps the color of the text around it, and is bold under the pointer. The underline also shows without color. This is the same on every screen. A number in a text of an agent or a person is not underlined.
 - **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
 - **The box below.** Six rows with the background `panel` and a border in the color of the state. It has the signals, each with `●` or `○`, its kind in bold, and what it is about in `dim`. Then the gates, with the number of commits and files at the right, and then the issue and the prompt. The gate that runs has the mark that turns and how long it has been running: `✓ format  ✓ lint  ⠹ test 1m 20s  · mutants`. Without room for all gates, those that passed are left out first, then those that have not run, and `+2 more` counts them.
@@ -284,6 +285,23 @@ Open a pull request:
 ![The dialog that shows what is pushed and what Nook writes into the pull request](images/terminal-ui/pull-request.png)
 
 Merge a pull request: `green`. The title of the pull request is above rows for the branch, the commit, the checks, and the review. The ways of merging are in a row like the agents of a new task, only if the repository allows more than one. Close a pull request: `red`, with a field of one row for the reason.
+
+Show a pull request or an issue, in `blue`. It only shows something, so its last row has `enter open on GitHub` and `esc close`. It is as high as its text, leaves three rows of the screen free, and scrolls if the text is longer. The text of a pull request is that of the details. The address is `blue` and underlined, like a link:
+
+```text
+╭─ issue #52 ────────────────────────────────────────────────────────── ✕ ─╮
+│ Login has no rate limit                                                  │
+│ Nook recorded this text when the task started. It can be old.            │
+│                                                                          │
+│ An attacker can try passwords as fast as the server answers.             │
+│                                                                          │
+│ https://github.com/yournook/app/issues/52                                │
+│                                                                          │
+│  enter open on GitHub   esc close                                        │
+╰──────────────────────────────────────────────────────────────────────────╯
+```
+
+It can be over another dialog, which stays as it is behind it.
 
 Drop a task:
 

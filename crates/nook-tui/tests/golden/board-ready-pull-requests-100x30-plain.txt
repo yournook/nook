@@ -85,6 +85,8 @@
 7:11-34 bold
 7:67-67 dim
 7:83-86 dim
+7:89-90 underlined
+7:92-95 underlined
 7:97-98 dim
 9:67-68 dim
 9:70-70 bold
@@ -102,6 +104,8 @@
 11:98-98 dim
 12:67-67 dim
 12:83-86 dim
+12:89-90 underlined
+12:92-95 underlined
 12:97-98 dim
 14:67-68 dim
 14:70-70 bold
@@ -119,6 +123,8 @@
 16:98-98 dim
 17:67-67 dim
 17:83-86 dim
+17:89-90 underlined
+17:92-95 underlined
 17:97-98 dim
 18:69-69 dim
 18:71-71 dim

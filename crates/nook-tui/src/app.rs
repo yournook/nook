@@ -390,6 +390,16 @@ impl App {
         }
     }
 
+    /// Whether the open dialog has something that the user wrote.
+    #[cfg(test)]
+    pub(crate) fn has_dialog_text(&self) -> bool {
+        let task = self.form.as_ref().is_some_and(crate::form::Form::has_text);
+        task || self
+            .project_form
+            .as_ref()
+            .is_some_and(|form| form.has_text())
+    }
+
     /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
     /// They take the keys, and what is behind them cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {

@@ -8,7 +8,7 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergePlan, Plan};
-use nook_core::task::TaskId;
+use nook_core::task::{TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Answer, Ask, Work};
@@ -146,6 +146,39 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::Repositories => repositories(form, Err(why)),
         Asked::Do(project, purpose, _) => done(form, project, purpose, Err(why)),
         Asked::Project(work) => project_changed(form, change_of(&work), Err(why)),
+        Asked::Open(_) | Asked::Other => panic!("no dialog asked"),
+    }
+}
+
+/// That what the dialog `form` asked for is there, or was done, as in the pictures.
+pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
+    let agents = ["claude", "codex", "tests"].map(str::to_owned);
+    match asked {
+        Asked::Agents => self::agents(form, Ok(agents.to_vec())),
+        Asked::PullRequest(_, task) => plan(form, Ok(super::plan(task.get(), None))),
+        Asked::Merge(..) => merge_plan(form, Ok(super::merge_plan())),
+        Asked::Fix(..) => fix_plan(form, Ok(Box::new(super::fix_plan(app)))),
+        Asked::Issue(..) => {
+            let draft = super::note_draft(&super::with_a_note().1);
+            issue_draft(form, Ok(Box::new(draft)))
+        }
+        Asked::Issues => issues(form, Ok(super::issues())),
+        Asked::Repositories => repositories(form, Ok(super::repositories())),
+        Asked::Do(project, purpose, _) => {
+            let id = purpose.task().map_or(1, TaskId::get);
+            let task = super::task(id, TaskState::Running, "why", 1).task;
+            done(form, project, purpose, Ok(Box::new(Response::Task(task))))
+        }
+        Asked::Project(work) => {
+            let spaces = app.spaces.iter();
+            let projects =
+                spaces.map(|space| (super::project(space.project.as_str()), space.label.clone()));
+            let changed = Changed {
+                projects: projects.collect(),
+                added: None,
+            };
+            project_changed(form, change_of(&work), Ok(changed))
+        }
         Asked::Open(_) | Asked::Other => panic!("no dialog asked"),
     }
 }

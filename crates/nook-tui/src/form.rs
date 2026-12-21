@@ -1537,8 +1537,10 @@ mod tests {
     use ratatui::layout::Rect;
 
     use crate::action::Action;
+    use crate::app::Link;
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
+    use crate::fixtures::answers::{self, Asked};
     use crate::fixtures::*;
     use crate::parts::control;
     use crate::reader::{Read, Results};
@@ -4026,5 +4028,154 @@ mod tests {
                 render(&mut app, width, height);
             }
         }
+    }
+
+    /// The dialog of [`dialogs`] that has this name, on a screen of `size`, drawn.
+    fn dialog(name: &str, size: (u16, u16)) -> App {
+        let mut all = dialogs();
+        let at = all.iter().position(|(it, _)| *it == name);
+        let mut app = all.remove(at.expect("a dialog of that name")).1(size);
+        render(&mut app, size.0, size.1);
+        app
+    }
+
+    /// Where `text` is on the screen.
+    #[track_caller]
+    fn place_of(app: &mut App, size: (u16, u16), text: &str) -> (u16, u16) {
+        let shown = screen(app, size);
+        let rows = shown.lines().zip(0..);
+        let mut found = rows.filter_map(|(row, y)| Some((row.find(text)?, y)));
+        let (at, y) = found.next().unwrap_or_else(|| panic!("{text}: {shown}"));
+        let x = crate::text::width(&shown.lines().nth(usize::from(y)).unwrap()[..at]);
+        (u16::try_from(x).unwrap(), y)
+    }
+
+    /// What was asked, with the numbers of the dialogs that asked.
+    fn asked_all(app: &mut App) -> Vec<(u64, Asked)> {
+        app.asks.drain(..).map(answers::asked).collect()
+    }
+
+    #[test]
+    fn what_came_again_from_github_or_the_daemon_is_not_sent_before_it_was_drawn() {
+        let size = (120, 34);
+        for name in ["pull-request", "merge", "fix", "issue"] {
+            let mut app = dialog(name, size);
+            press(&mut app, KeyCode::Enter);
+            answers::refuse_last(&mut app, "it is not done");
+            // It asks again, and the answer comes before the dialog was drawn.
+            let (form, again) = asked_all(&mut app).pop().expect("it asks again");
+            app.answered(answers::granted(&app, form, again));
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(asked_all(&mut app), [], "{name}");
+            assert!(
+                app.form.as_ref().is_some_and(|form| !form.sending),
+                "{name}"
+            );
+
+            render(&mut app, size.0, size.1);
+            press(&mut app, KeyCode::Enter);
+            let sent = asked_all(&mut app);
+            assert!(matches!(sent[..], [(_, Asked::Do(..))]), "{name}: {sent:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_that_the_user_does_changes_a_dialog_while_the_daemon_has_not_answered() {
+        let size = (120, 34);
+        let rows = [
+            ("new-task-text", "Talk with the agent"),
+            ("pull-request", "Open it as a draft"),
+            ("merge", "rebase"),
+            ("add-project-path", "~/work/x"),
+            ("add-project", "~/blog/api"),
+        ];
+        for (name, row) in rows {
+            let mut app = dialog(name, size);
+            let row = place_of(&mut app, size, row);
+            press(&mut app, KeyCode::Enter);
+            let sent = asked_all(&mut app);
+            assert_eq!(sent.len(), 1, "{name}: {sent:?}");
+            let before = screen(&mut app, size);
+
+            app.event(Event::Paste("pasted".to_owned()));
+            type_keys(&mut app, "typed");
+            click(&mut app, row.0, row.1);
+            if app.has_dialog_text() {
+                // Beside it, which would close it without a text.
+                click(&mut app, 0, size.1 - 1);
+            }
+            press(&mut app, KeyCode::Enter);
+
+            assert_eq!(screen(&mut app, size), before, "{name}");
+            assert_eq!(asked_all(&mut app), [], "{name}");
+            if name.starts_with("add-project") {
+                // What is sent once the daemon has refused is still what was chosen.
+                let (form, asked) = sent.into_iter().next().unwrap();
+                let chosen = format!("{asked:?}");
+                app.answered(answers::refused(form, asked, "no"));
+                press(&mut app, KeyCode::Enter);
+                let again = asked_all(&mut app);
+                assert!(
+                    matches!(&again[..], [(_, it)] if format!("{it:?}") == chosen),
+                    "{name}: {again:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_for_a_dialog_that_was_closed_changes_nothing_in_the_one_that_is_open() {
+        let size = (120, 34);
+        for (name, key) in [
+            ("new-task-asking", "n"),
+            ("pull-request-asking", "p"),
+            ("merge-asking", "m"),
+            ("fix-asking", "t"),
+            ("issue-asking", "I"),
+            ("new-task-issues", "n\u{14}"),
+            ("add-project-asking", "n"),
+            ("stop", "s"),
+            ("rename-project", "e"),
+        ] {
+            let mut app = dialog(name, size);
+            if name == "new-task-issues" {
+                // It asks for the issues again.
+                app.form.as_mut().unwrap().picker.listing = None;
+                app.event(Event::Key(control('t')));
+                app.event(Event::Key(control('t')));
+            }
+            if matches!(name, "stop" | "rename-project") {
+                type_keys(&mut app, " 2");
+                press(&mut app, KeyCode::Enter);
+            }
+            let earlier = asked_all(&mut app);
+            assert!(!earlier.is_empty(), "{name}");
+            press(&mut app, KeyCode::Esc);
+            for key in key.chars() {
+                match key {
+                    '\u{14}' => app.event(Event::Key(control('t'))),
+                    key => press(&mut app, KeyCode::Char(key)),
+                }
+            }
+            app.asks.clear();
+            let before = screen(&mut app, size);
+            assert!(app.has_dialog(), "{name}");
+
+            for (form, asked) in earlier {
+                app.answered(answers::granted(&app, form, asked));
+            }
+            assert_eq!(screen(&mut app, size), before, "{name}");
+            assert!(app.has_dialog(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_project_is_not_removed_while_the_daemon_runs_another_version() {
+        let size = (120, 34);
+        let mut app = dialog("remove-project", size);
+        app.spaces.shown_mut().link = Link::OtherVersion;
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(asked_all(&mut app), []);
+        assert!(screen(&mut app, size).contains("The daemon runs another version"));
     }
 }

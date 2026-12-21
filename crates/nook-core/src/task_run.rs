@@ -36,7 +36,7 @@ use crate::project::{Project, ProjectName};
 use crate::recheck::{self, Recheck};
 use crate::refs;
 use crate::retry::{Found, History};
-use crate::store::EventStore;
+use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -51,6 +51,7 @@ use crate::worktree::{self, Preparation};
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     nook: &'a NookDir,
+    stores: &'a Stores,
     supervisor: &'a Supervisor,
     /// Where the exclusive checks of every project wait for their turn.
     line: &'a Line,
@@ -94,6 +95,7 @@ impl<'a> TaskRun<'a> {
     /// `environment` is the one of the daemon.
     pub(crate) async fn load(
         nook: &'a NookDir,
+        stores: &'a Stores,
         supervisor: &'a Supervisor,
         line: &'a Line,
         environment: &Environment,
@@ -108,6 +110,7 @@ impl<'a> TaskRun<'a> {
         };
         Ok(Self {
             nook,
+            stores,
             supervisor,
             line,
             interrupted,
@@ -306,7 +309,7 @@ impl<'a> TaskRun<'a> {
         let (id, worktree) = (task.id, task.worktree.clone());
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
-        with_store(self.nook, self.project, move |store| {
+        with_store(self.stores, self.project, move |store| {
             let mut git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
             git.remember_submodules()?;
             let refs = refs::Snapshot::take(store, &lock, &git_dir, &git)?;
@@ -451,7 +454,7 @@ impl<'a> TaskRun<'a> {
     async fn changed_refs(&self, task: &Task, before: &Before) -> Result<Vec<RefChange>, Error> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let (refs, git) = (before.refs.clone(), before.git.clone());
-        with_store(self.nook, self.project, move |store| {
+        with_store(self.stores, self.project, move |store| {
             refs.changes(store, &lock, &git_dir, &git)
         })
         .await
@@ -491,12 +494,12 @@ fn with_given_limits(loaded: &mut LoadedConfig, events: &[RecordedEvent]) {
 
 /// Runs `work` with the store of `project` where it may block.
 pub(crate) async fn with_store<T: Send + 'static>(
-    nook: &NookDir,
+    stores: &Stores,
     project: &ProjectName,
     work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
-    let (nook, project) = (nook.clone(), project.clone());
-    spawn_blocking(move || work(&EventStore::open(&nook, &project)?))
+    let (stores, project) = (stores.clone(), project.clone());
+    spawn_blocking(move || work(&stores.open(&project)?))
         .await
         .expect("reading the store and the refs does not panic")
 }

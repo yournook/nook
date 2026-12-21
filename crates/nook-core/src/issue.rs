@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn the_issue_of_a_task_is_kept_and_rebuilt() {
+    fn the_issue_of_a_task_is_kept() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let issue = Issue {
@@ -363,7 +363,6 @@ mod tests {
         assert_eq!(tasks[0].id, id);
         assert_eq!(tasks[0].issue, Some(issue));
         assert_eq!(tasks[1].issue, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
+        assert_eq!(fixture.open().tasks().unwrap(), tasks);
     }
 }

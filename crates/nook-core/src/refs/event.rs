@@ -60,7 +60,7 @@ impl EventStore {
         id: TaskId,
         changed: RefsChanged,
     ) -> Result<(), Error> {
-        self.record(id, &Event::RefsChanged(changed))
+        self.record(id, Event::RefsChanged(changed))
     }
 }
 

@@ -18,7 +18,7 @@ use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
-use crate::task::{Task, TaskState};
+use crate::task::Task;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -147,12 +147,7 @@ fn find_orphans(
 ) -> Result<(Orphans, Vec<u32>), Error> {
     let store = EventStore::open(nook, project)?;
     let mut tasks = store.tasks()?;
-    tasks.retain(|task| {
-        matches!(
-            task.state,
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying
-        )
-    });
+    tasks.retain(|task| task.state.is_active());
     let mut pgids = Vec::new();
     let mut with_runs = Vec::new();
     for task in tasks {

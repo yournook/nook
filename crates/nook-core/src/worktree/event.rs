@@ -27,7 +27,7 @@ impl EventStore {
         id: TaskId,
         created: WorktreeCreated,
     ) -> Result<(), Error> {
-        self.record(id, &Event::WorktreeCreated(created))
+        self.record(id, Event::WorktreeCreated(created))
     }
 }
 

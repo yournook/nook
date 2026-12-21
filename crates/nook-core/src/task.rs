@@ -1,6 +1,7 @@
 //! Tasks: one run of a coding agent on its own branch and worktree.
 
 pub(crate) mod event;
+pub(crate) mod fold;
 pub(crate) mod protocol;
 
 use std::fmt;
@@ -134,6 +135,12 @@ impl TaskState {
         }
     }
 
+    /// Whether something runs in the task, which then takes one of the slots.
+    #[must_use]
+    pub fn is_active(self) -> bool {
+        matches!(self, Self::Preparing | Self::Running | Self::Verifying)
+    }
+
     /// Whether the user is done with the task, so that it no longer holds its
     /// branch and its worktree.
     #[must_use]
@@ -163,37 +170,6 @@ impl TaskState {
 impl fmt::Display for TaskState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
-    }
-}
-
-/// The error returned when a string is not the name of a [`TaskState`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("unknown task state {0:?}")]
-pub struct UnknownTaskState(String);
-
-impl FromStr for TaskState {
-    type Err = UnknownTaskState;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|state| state.as_str() == name)
-            .ok_or_else(|| UnknownTaskState(name.to_owned()))
-    }
-}
-
-impl ToSql for TaskState {
-    fn to_sql(&self, assign: Assign) -> rusqlite::Result<()> {
-        self.as_str().to_sql(assign)
-    }
-}
-
-impl FromSql for TaskState {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        value
-            .as_str()?
-            .parse()
-            .map_err(|error| FromSqlError::Other(Box::new(error)))
     }
 }
 
@@ -262,8 +238,6 @@ pub struct Task {
     pub state: TaskState,
     /// Why the task entered its current state.
     pub reason: String,
-    /// When the task was created.
-    pub created_at: SystemTime,
     /// What the agent is asked to do. `None` for a task recorded without a
     /// prompt.
     pub prompt: Option<String>,
@@ -271,6 +245,10 @@ pub struct Task {
     pub interactive: bool,
     /// When the task entered its current state.
     pub state_since: SystemTime,
+    /// The sequence number of the event with which it did.
+    pub state_event: u64,
+    /// How many runs the task has had, as in [`crate::status::TaskDetails::runs`].
+    pub runs: u32,
     /// The state before the current one, or `None` for a task that has only
     /// been created.
     pub previous_state: Option<TaskState>,
@@ -279,6 +257,9 @@ pub struct Task {
     /// The check that waits for that of another task, if one does. A task has never
     /// both this and a `running_check`.
     pub waiting_check: Option<Box<CheckWaiting>>,
+    /// Whether every check that ended since the checks began last has passed, or `None` if
+    /// none has ended.
+    pub checks_passed: Option<bool>,
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
@@ -322,13 +303,11 @@ mod tests {
     #[test]
     fn state_names_round_trip() {
         for state in TaskState::ALL {
-            assert_eq!(state.as_str().parse::<TaskState>(), Ok(state));
-            assert_eq!(
-                serde_json::to_value(state).unwrap(),
-                serde_json::Value::from(state.as_str())
-            );
+            let name = serde_json::Value::from(state.as_str());
+            assert_eq!(serde_json::to_value(state).unwrap(), name);
+            assert_eq!(serde_json::from_value::<TaskState>(name).unwrap(), state);
         }
-        assert!("Running".parse::<TaskState>().is_err());
+        assert!(serde_json::from_str::<TaskState>("\"Running\"").is_err());
     }
 
     #[test]

@@ -149,7 +149,7 @@ impl Fixture {
 
     /// Waits until `last` is the last thing that was recorded about the checks of `key`.
     async fn until(&self, key: Key, last: &str) {
-        let mut recorded = self.scheduler.0.recorded.subscribe();
+        let mut recorded = self.scheduler.0.stores.subscribe();
         let reached = async {
             while self.checks(key).last().is_none_or(|is| is != last) {
                 recorded.changed().await.unwrap();

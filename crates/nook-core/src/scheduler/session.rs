@@ -32,7 +32,7 @@ impl Scheduler {
     ) -> Result<Attachment, Error> {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         // Subscribed before the state is read, so that no start is missed.
-        let mut recorded = self.0.recorded.subscribe();
+        let mut recorded = self.0.stores.subscribe();
         loop {
             let (state, interactive) = self
                 .with_store(&project, move |store| {

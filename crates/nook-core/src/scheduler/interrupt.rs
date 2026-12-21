@@ -145,7 +145,7 @@ mod tests {
         let store = EventStore::open(&nook, &project).unwrap();
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut recorded = scheduler.0.stores.subscribe();
         let mut reach = async |id, state| {
             let reached = async {
                 while store.task(id).unwrap().state != state {

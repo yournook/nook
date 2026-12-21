@@ -31,7 +31,7 @@ use crate::Error;
 use crate::activity::{Activity, INTERVAL};
 use crate::event::{
     CheckOutcome, CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent,
-    current_run, unix_millis,
+    unix_millis,
 };
 use crate::issue::Issue;
 use crate::project::ProjectName;
@@ -88,20 +88,16 @@ pub struct TaskOverview {
     pub note: Option<String>,
 }
 
-impl TaskOverview {
-    /// The overview of `task`, which has these `events`. Only the changes of its state and
-    /// the results of its checks count, so the others may be left out.
-    #[must_use]
-    pub fn new(task: Task, events: &[RecordedEvent]) -> Self {
-        let step = |passed, recorded: &RecordedEvent| checks_passed(passed, &recorded.event);
+impl From<Task> for TaskOverview {
+    fn from(task: Task) -> Self {
         Self {
             prompt: task.prompt.clone(),
             interactive: task.interactive,
             state_since: task.state_since,
-            runs: current_run(events),
+            runs: task.runs,
             previous_state: task.previous_state,
             running_check: task.running_check.clone(),
-            checks_passed: events.iter().fold(None, step),
+            checks_passed: task.checks_passed,
             commit: task.commit.clone(),
             pull_request: task.pull_request.clone(),
             pull_request_status: task.pull_request_status.clone(),
@@ -112,7 +108,9 @@ impl TaskOverview {
             task: task.into(),
         }
     }
+}
 
+impl TaskOverview {
     /// The commit that a pull request of the task lacks, as
     /// [`pull_request::commit_to_push`] decides it.
     ///

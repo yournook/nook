@@ -11,7 +11,6 @@ use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::task_run::with_store;
 
 impl Scheduler {
     /// The current state of every task of `project`, ordered by ID, and what its agent or
@@ -26,7 +25,7 @@ impl Scheduler {
     /// Panics if reading the event store panics.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let tasks = with_store(&self.0.nook, project, EventStore::tasks).await?;
+        let tasks = self.with_store(project, EventStore::tasks).await?;
         let activities = self.activities(project).await;
         let report = |task: Task| {
             let check_runs = task.running_check.is_some();
@@ -80,10 +79,9 @@ impl Scheduler {
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let logs = self.0.nook.task_logs(project, id);
-        let mut details = with_store(&self.0.nook, project, move |store| {
-            status::details(store, &logs, id)
-        })
-        .await?;
+        let mut details = self
+            .with_store(project, move |store| status::details(store, &logs, id))
+            .await?;
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);

@@ -170,9 +170,7 @@ impl Scheduler {
     }
 
     fn overview(&self, project: &ProjectName, id: TaskId) -> Result<TaskOverview, Error> {
-        let store = self.open_store(project)?;
-        let task = store.task(id)?;
-        Ok(TaskOverview::new(task, &store.events(id)?))
+        Ok(self.open_store(project)?.task(id)?.into())
     }
 
     fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {

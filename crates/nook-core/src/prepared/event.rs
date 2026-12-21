@@ -48,7 +48,7 @@ impl EventStore {
         id: TaskId,
         prepared: WorktreePrepared,
     ) -> Result<(), Error> {
-        self.record(id, &Event::WorktreePrepared(prepared))
+        self.record(id, Event::WorktreePrepared(prepared))
     }
 }
 

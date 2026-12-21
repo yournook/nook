@@ -38,7 +38,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         // Taken before anything is read, so that no event is missed between
         // what the subscription reads and the signal that wakes it.
-        let recorded = self.0.recorded.subscribe();
+        let recorded = self.0.stores.subscribe();
         if let Some(seq) = after {
             let last = self.with_store(&project, EventStore::last_seq).await?;
             if seq > last {

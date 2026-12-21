@@ -1,6 +1,5 @@
 //! What is recorded about the note of an agent.
 
-use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -33,15 +32,6 @@ impl AgentNote {
             overview.note = Some(self.first_line());
         }
     }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        conn.execute(
-            "UPDATE tasks SET note = ?2 WHERE id = ?1",
-            params![id, self.first_line()],
-        )?;
-        Ok(())
-    }
 }
 
 impl EventStore {
@@ -51,7 +41,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_note(&mut self, id: TaskId, note: AgentNote) -> Result<(), Error> {
-        self.record(id, &Event::NoteLeft(note))
+        self.record(id, Event::NoteLeft(note))
     }
 }
 
@@ -83,7 +73,7 @@ mod tests {
     use crate::task::TaskState;
 
     #[test]
-    fn the_last_note_of_a_task_is_kept_until_a_person_decides_and_is_rebuilt() {
+    fn the_last_note_of_a_task_is_kept_until_a_person_decides() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
@@ -105,8 +95,7 @@ mod tests {
         assert_eq!(task.note.as_deref(), Some("second"));
         let tasks = store.tasks().unwrap();
         assert_eq!(tasks[1].note, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), tasks);
+        assert_eq!(fixture.open().tasks().unwrap(), tasks);
 
         let approved = StateChanged {
             decision: Some(Decision {
@@ -117,7 +106,6 @@ mod tests {
             ..change(TaskState::NeedsReview, TaskState::Passed, "read")
         };
         assert_eq!(store.change_state(id, approved).unwrap().note, None);
-        store.rebuild().unwrap();
-        assert_eq!(store.task(id).unwrap().note, None);
+        assert_eq!(fixture.open().task(id).unwrap().note, None);
     }
 }

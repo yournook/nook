@@ -17,7 +17,6 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use error::ConfigError;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
@@ -29,7 +28,6 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
 
-mod error;
 pub(crate) mod event;
 mod reader;
 mod settings;
@@ -126,11 +124,15 @@ impl Agent {
     /// Fails if the agent has none.
     pub fn interactive_args(&self) -> Result<&[String], Error> {
         self.interactive_args.as_deref().ok_or_else(|| {
-            ConfigError::NoInteractiveArgs {
-                agent: self.name.clone(),
-                file: self.file,
-            }
-            .into()
+            let commit = match self.file {
+                ConfigFile::Home => "",
+                ConfigFile::Project => ", and commit it to the default branch",
+            };
+            Error::other(format!(
+                "the agent {:?} cannot run interactively: add `interactive_args` to its [[agent]] \
+                 in {}, such as interactive_args = [\"{{prompt}}\"]{commit}",
+                self.name, self.file
+            ))
         })
     }
 
@@ -143,11 +145,11 @@ impl Agent {
     pub(crate) fn check_interactive(&self, with_prompt: bool) -> Result<(), Error> {
         let args = self.interactive_args()?;
         if with_prompt && !args.iter().any(|arg| arg.contains(PROMPT)) {
-            return Err(ConfigError::PromptNotPassed {
-                agent: self.name.clone(),
-                file: self.file,
-            }
-            .into());
+            return Err(Error::other(format!(
+                "the agent {:?} does not get a prompt when it runs interactively: start it without \
+                 one, or add \"{{prompt}}\" to its `interactive_args` in {}",
+                self.name, self.file
+            )));
         }
         Ok(())
     }
@@ -305,21 +307,6 @@ pub struct LoadedConfig {
     pub config_commit: String,
 }
 
-/// One problem found in `nook.toml`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigIssue {
-    /// The key path of the problem, such as `gate[1].timeout`.
-    pub path: String,
-    /// What is wrong with it.
-    pub message: String,
-}
-
-impl fmt::Display for ConfigIssue {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.path, self.message)
-    }
-}
-
 /// Reads and validates both files and merges them: `~/.nook/nook.toml` as it is
 /// now, and the `nook.toml` of `repo` as committed on the local branch `branch`.
 /// A file that does not exist has no settings.
@@ -374,7 +361,12 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
             return Ok(Settings::default());
         }
-        Err(source) => return Err(ConfigError::ReadConfig { path, source }.into()),
+        Err(source) => {
+            return Err(Error::failed(
+                format!("could not read {}", path.display()),
+                source,
+            ));
+        }
     };
     parse_bytes(ConfigFile::Home, bytes)
 }
@@ -394,7 +386,7 @@ fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
             _ => format!("an entry of mode {mode}"),
         };
         let message = format!("must be a regular file, found {found}");
-        return Err(file_issue(ConfigFile::Project, message));
+        return Err(file_issue(ConfigFile::Project, &message));
     }
     let spec = format!("{commit}:{CONFIG_FILE}");
     let bytes = git(repo, &["cat-file", "blob", &spec])?.unwrap_or_default();
@@ -402,8 +394,8 @@ fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
 }
 
 fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
-    let text = String::from_utf8(bytes)
-        .map_err(|_| file_issue(file, "the file is not valid UTF-8".to_owned()))?;
+    let text =
+        String::from_utf8(bytes).map_err(|_| file_issue(file, "the file is not valid UTF-8"))?;
     Settings::parse(file, &text)
 }
 
@@ -426,7 +418,10 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
     match created {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(source) => Err(ConfigError::CreateConfig { path, source }.into()),
+        Err(source) => Err(Error::failed(
+            format!("could not create {}", path.display()),
+            source,
+        )),
     }
 }
 
@@ -437,7 +432,13 @@ impl Config {
     ///
     /// Fails if there is no agent at all, or none has that name.
     pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
-        let default = self.agents.first().ok_or(ConfigError::NoAgent)?;
+        let default = self.agents.first().ok_or_else(|| {
+            Error::other(
+                "no agent is configured; add an [[agent]] to ~/.nook/nook.toml for every project, \
+                 or to the nook.toml of this repository and commit that to the default branch \
+                 (nook reads it from there and never from a worktree)",
+            )
+        })?;
         let Some(name) = name else {
             return Ok(default);
         };
@@ -445,25 +446,26 @@ impl Config {
             .iter()
             .find(|agent| agent.name == name)
             .ok_or_else(|| {
-                ConfigError::AgentNotFound {
-                    name: name.to_owned(),
-                    known: self.agents.iter().map(|agent| agent.name.clone()).collect(),
-                }
-                .into()
+                let known: Vec<_> = self
+                    .agents
+                    .iter()
+                    .map(|agent| format!("{:?}", agent.name))
+                    .collect();
+                Error::other(format!(
+                    "no agent named {name:?}, only {}, in nook.toml and ~/.nook/nook.toml",
+                    known.join(", ")
+                ))
             })
     }
 }
 
 /// An error for a problem with the file as a whole rather than with one key.
-fn file_issue(file: ConfigFile, message: String) -> Error {
-    ConfigError::InvalidConfig {
-        file,
-        issues: vec![ConfigIssue {
-            path: CONFIG_FILE.to_owned(),
-            message,
-        }],
-    }
-    .into()
+fn file_issue(file: ConfigFile, message: &str) -> Error {
+    invalid(file, &[format!("{CONFIG_FILE}: {message}")])
+}
+
+fn invalid(file: ConfigFile, issues: &[String]) -> Error {
+    Error::other(format!("{file} is not valid:\n{}", issues.join("\n")))
 }
 
 #[cfg(test)]
@@ -474,10 +476,7 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo, git};
 
-    use super::{
-        Config, ConfigError, ConfigFile, ConfigIssue, LoadedConfig, Notify, OnFail, RiskLevel,
-        Settings,
-    };
+    use super::{Config, ConfigFile, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -536,11 +535,32 @@ mod tests {
         super::load(&NookDir::new(home.nook_dir()), repo, branch)
     }
 
-    fn issues(text: &str) -> Vec<ConfigIssue> {
-        match parse(text) {
-            Err(Error::Config(ConfigError::InvalidConfig { issues, .. })) => issues,
-            other => panic!("expected invalid config, got {other:?}"),
-        }
+    #[derive(Debug)]
+    struct Issue {
+        path: String,
+        message: String,
+    }
+
+    fn issues(text: &str) -> Vec<Issue> {
+        issues_in(&parse(text).unwrap_err())
+    }
+
+    /// The lines after the first one of the message.
+    fn issues_in(error: &Error) -> Vec<Issue> {
+        let message = error.to_string();
+        let lines = message
+            .strip_prefix("the nook.toml of the repository is not valid:\n")
+            .unwrap_or_else(|| panic!("expected invalid config, got {error:?}"));
+        lines
+            .lines()
+            .map(|line| {
+                let (path, message) = line.split_once(": ").expect(line);
+                Issue {
+                    path: path.to_owned(),
+                    message: message.to_owned(),
+                }
+            })
+            .collect()
     }
 
     fn issue_paths(text: &str) -> Vec<String> {
@@ -643,7 +663,7 @@ mod tests {
             .unwrap();
         assert!(
             zero_timeout.message.contains("greater than zero"),
-            "{zero_timeout}"
+            "{zero_timeout:?}"
         );
     }
 
@@ -710,9 +730,11 @@ mod tests {
             assert_eq!(config.gates, [], "{text:?}");
             for name in [None, Some("claude")] {
                 let error = config.agent(name).unwrap_err();
-                assert!(
-                    matches!(error, Error::Config(ConfigError::NoAgent)),
-                    "{error:?}"
+                assert_eq!(
+                    error.to_string(),
+                    "no agent is configured; add an [[agent]] to ~/.nook/nook.toml for every \
+                     project, or to the nook.toml of this repository and commit that to the \
+                     default branch (nook reads it from there and never from a worktree)"
                 );
             }
         }
@@ -1056,18 +1078,22 @@ mod tests {
         std::fs::remove_file(nook.config_file()).unwrap();
         std::os::unix::fs::symlink("nowhere", nook.config_file()).unwrap();
         let error = load();
-        assert!(
-            matches!(&error, Error::Config(ConfigError::ReadConfig { path, .. }) if *path == nook.config_file()),
-            "{error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!("could not read {}", nook.config_file().display())
         );
     }
 
     #[test]
     fn toml_syntax_errors_are_reported() {
-        let found = issues("max_parallel = ");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].path, "nook.toml");
-        assert_ne!(found[0].message, "");
+        let message = parse("max_parallel = ").unwrap_err().to_string();
+        assert!(
+            message.starts_with(
+                "the nook.toml of the repository is not valid:\n\
+                 nook.toml: TOML parse error at line 1"
+            ),
+            "{message}"
+        );
     }
 
     #[test]
@@ -1138,9 +1164,7 @@ mod tests {
         let dir = TempHome::new();
         init_repo(dir.path(), Some("max_parallel = 0\ngate = 1\n"));
         let error = load(dir.path(), "main").unwrap_err();
-        let Error::Config(ConfigError::InvalidConfig { issues: found, .. }) = error else {
-            panic!("expected invalid config");
-        };
+        let found = issues_in(&error);
         let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
         paths.sort_unstable();
         assert_eq!(paths, ["gate", "max_parallel"], "{found:?}");
@@ -1218,25 +1242,20 @@ mod tests {
         assert_eq!(found[0].path, "agent[0].timeout");
         assert!(
             found[0].message.contains("must not exceed 168h"),
-            "{}",
+            "{:?}",
             found[0]
         );
     }
 
     fn assert_not_a_regular_file(dir: &Path, found: &str) {
-        match load(dir, "main") {
-            Err(Error::Config(ConfigError::InvalidConfig { issues, .. })) => {
-                assert_eq!(issues.len(), 1, "{issues:?}");
-                assert_eq!(issues[0].path, "nook.toml");
-                assert!(
-                    issues[0].message.contains("must be a regular file")
-                        && issues[0].message.contains(found),
-                    "{}",
-                    issues[0]
-                );
-            }
-            other => panic!("expected invalid config for {found}, got {other:?}"),
-        }
+        let issues = issues_in(&load(dir, "main").unwrap_err());
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].path, "nook.toml");
+        assert!(
+            issues[0].message.contains("must be a regular file")
+                && issues[0].message.contains(found),
+            "{issues:?}"
+        );
     }
 
     #[test]
@@ -1286,7 +1305,10 @@ mod tests {
         let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
         assert_eq!(paths, ["gate[1].name", "gate[2].name"]);
         for issue in &found {
-            assert!(issue.message.contains("already used by gate[0]"), "{issue}");
+            assert!(
+                issue.message.contains("already used by gate[0]"),
+                "{issue:?}"
+            );
         }
     }
 
@@ -1308,7 +1330,7 @@ mod tests {
                 issue
                     .message
                     .contains("must name a file or directory inside the repository"),
-                "{issue}"
+                "{issue:?}"
             );
         }
         let text = format!("{MINIMAL}\n[worktree]\ncopy = [\"./.env\"]\n");
@@ -1337,7 +1359,7 @@ mod tests {
         assert_eq!(found[0].path, "gate[1].name");
         assert!(
             found[0].message.contains("already used by gate[0]"),
-            "{}",
+            "{:?}",
             found[0]
         );
 
@@ -1391,14 +1413,11 @@ mod tests {
         assert_eq!(config.agent(None).unwrap().name, "pstack");
         assert_eq!(config.agent(Some("plain")).unwrap().name, "plain");
         let error = config.agent(Some("other")).unwrap_err();
-        assert!(
-            matches!(error, Error::Config(ConfigError::AgentNotFound { .. })),
-            "{error:?}"
+        assert_eq!(
+            error.to_string(),
+            "no agent named \"other\", only \"pstack\", \"plain\", in nook.toml and \
+             ~/.nook/nook.toml"
         );
-        let message = error.to_string();
-        for name in ["\"other\"", "\"pstack\"", "\"plain\""] {
-            assert!(message.contains(name), "{message}");
-        }
     }
 
     #[test]
@@ -1569,14 +1588,26 @@ mod tests {
         let found = issues(text);
         let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
         assert_eq!(paths, ["agent", "gate"]);
-        assert!(found[0].message.contains("write [[agent]]"), "{}", found[0]);
-        assert!(found[0].message.contains("`name`"), "{}", found[0]);
-        assert!(found[1].message.contains("write [[gate]]"), "{}", found[1]);
+        assert!(
+            found[0].message.contains("write [[agent]]"),
+            "{:?}",
+            found[0]
+        );
+        assert!(found[0].message.contains("`name`"), "{:?}", found[0]);
+        assert!(
+            found[1].message.contains("write [[gate]]"),
+            "{:?}",
+            found[1]
+        );
 
         let text = format!("{MINIMAL}\n[[gate.check]]\nname = \"lint\"\ncommand = \"c\"\n");
         let found = issues(&text);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].path, "gate[0].check");
-        assert!(found[0].message.contains("write [[gate]]"), "{}", found[0]);
+        assert!(
+            found[0].message.contains("write [[gate]]"),
+            "{:?}",
+            found[0]
+        );
     }
 }

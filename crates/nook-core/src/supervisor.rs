@@ -9,14 +9,11 @@
 //! groups of their own, so after the group, every other group of the session is
 //! killed.
 
-mod error;
-
 use std::io;
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-pub use error::SupervisorError;
 use pty_process::Pty;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
@@ -76,7 +73,8 @@ impl Spawned {
     /// Fails if the exit status cannot be read.
     pub async fn wait(self) -> Result<ExitStatus, Error> {
         let pgid = self.pgid;
-        let wait_error = |source| Error::from(SupervisorError::WaitProcess { pgid, source });
+        let wait_error =
+            |source| Error::failed(format!("could not wait for the process {pgid}"), source);
         self.exit
             .await
             .map_err(|_| {
@@ -225,12 +223,7 @@ fn spawn_error(command: &Command) -> impl Fn(io::Error) -> Error + use<> {
         .get_program()
         .to_string_lossy()
         .into_owned();
-    move |source| {
-        Error::from(SupervisorError::SpawnProcess {
-            program: program.clone(),
-            source,
-        })
-    }
+    move |source| Error::failed(format!("could not start {program:?}"), source)
 }
 
 /// Stops `groups`: `SIGTERM` to every group, then [`kill`] for the groups still
@@ -283,10 +276,7 @@ pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
             return Ok(());
         }
         if Instant::now() >= deadline {
-            return Err(SupervisorError::ProcessGroupSurvived {
-                pgids: groups.iter().map(ProcessGroup::id).collect(),
-            }
-            .into());
+            return Err(survived(&groups));
         }
         sleep(POLL_INTERVAL).await;
     }
@@ -308,21 +298,30 @@ async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
         let groups = spawn_blocking(move || groups_in(&sessions))
             .await
             .expect("listing the processes does not panic")
-            .map_err(SupervisorError::ListProcesses)?;
+            .map_err(|error| Error::failed("could not list the processes", error))?;
         if groups.is_empty() {
             return Ok(());
         }
         if Instant::now() >= deadline {
-            return Err(SupervisorError::ProcessGroupSurvived {
-                pgids: groups.iter().map(ProcessGroup::id).collect(),
-            }
-            .into());
+            return Err(survived(&groups));
         }
         for group in &groups {
             group.send(Signal::KILL);
         }
         sleep(POLL_INTERVAL).await;
     }
+}
+
+fn no_boot_id(error: io::Error) -> Error {
+    Error::failed("could not read the boot ID", error)
+}
+
+fn survived(groups: &[ProcessGroup]) -> Error {
+    let pgids: Vec<_> = groups.iter().map(|group| group.id().to_string()).collect();
+    Error::other(format!(
+        "processes are still alive in the process groups {}",
+        pgids.join(", ")
+    ))
 }
 
 /// The process groups that have a process in one of `sessions`.
@@ -478,7 +477,7 @@ impl Supervisor {
         command: Command,
     ) -> Result<Spawned, Error> {
         // Read before the process starts, so that a failure leaves no process.
-        let boot_id = boot_id().map_err(SupervisorError::ReadBootId)?;
+        let boot_id = boot_id().map_err(no_boot_id)?;
         let spawned = self.spawn(command)?;
         if let Err(error) = record(store, task, boot_id, &spawned) {
             self.stop_unrecorded(&spawned).await;
@@ -504,7 +503,7 @@ impl Supervisor {
         command: Command,
         size: TerminalSize,
     ) -> Result<(Spawned, Pty), Error> {
-        let boot_id = boot_id().map_err(SupervisorError::ReadBootId)?;
+        let boot_id = boot_id().map_err(no_boot_id)?;
         let (spawned, pty) = {
             let mut state = self.lock();
             let State::Accepting(groups) = &mut *state else {

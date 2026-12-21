@@ -15,7 +15,7 @@ use nook_core::event::{
     StateChanged, TaskCreated,
 };
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectError, ProjectName};
+use nook_core::project::ProjectName;
 use nook_core::scheduler::Scheduler;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
@@ -493,10 +493,7 @@ async fn a_request_for_an_unknown_project_is_refused() {
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
 }
 
 #[tokio::test]
@@ -541,12 +538,12 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
 
     let error = remove().await.unwrap_err();
 
-    let Error::Project(ProjectError::ProjectBusy { tasks, pushing }) = &error else {
-        panic!("{error:?}");
-    };
-    let ids = tasks.iter().map(|(id, state)| (id.get(), *state));
-    assert_eq!(ids.collect::<Vec<_>>(), [(1, Running), (2, Queued)]);
-    assert_eq!(*pushing, []);
+    assert_eq!(
+        error.to_string(),
+        "the project was not removed, because task 1 is running, task 2 is queued; wait until \
+         every task has ended and every push is done, stop an active task with `nook task stop \
+         <task-id>`, or cancel a queued one with `nook task drop <task-id>`"
+    );
     assert_eq!(std::fs::read(&registry).unwrap(), before);
     assert_eq!(fixture.states(), [Running, Queued]);
 
@@ -555,15 +552,9 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
     remove().await.unwrap();
 
     let error = fixture.scheduler.tasks(&fixture.project).await.unwrap_err();
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
     let error = remove().await.unwrap_err();
-    assert!(
-        matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-        "{error:?}"
-    );
+    assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
     assert_eq!(fixture.states(), [Failed; 2]);
 }
 
@@ -591,8 +582,8 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
         let (requested, removed) = tokio::join!(request, remove);
 
         match (requested, removed) {
-            (Ok(_), Err(Error::Project(ProjectError::ProjectBusy { .. })))
-            | (Err(Error::Project(ProjectError::ProjectNotFound { .. })), Ok(())) => {}
+            (Ok(_), Err(error)) if error.to_string().contains("because task 1 is ") => {}
+            (Err(Error::ProjectNotFound { .. }), Ok(())) => {}
             both => panic!("{both:?}"),
         }
     }

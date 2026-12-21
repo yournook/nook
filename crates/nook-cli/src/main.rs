@@ -19,7 +19,6 @@ use clap::{CommandFactory, Parser};
 use nook_client::EXIT_ALREADY_RUNNING;
 use nook_client::text::lines;
 use nook_core::Error;
-use nook_core::daemon::DaemonError;
 use nook_core::project::{Project, Registry};
 
 use crate::cli::{Cli, Command, DaemonCommand, ProjectCommand, TaskCommand};
@@ -33,9 +32,7 @@ fn main() -> ExitCode {
     // closed, and `eprintln!` would panic on that.
     let _ = writeln!(io::stderr(), "Error: {}", lines(&format!("{error:?}")));
     match error.downcast_ref::<Error>() {
-        Some(Error::Daemon(DaemonError::DaemonAlreadyRunning { .. })) => {
-            ExitCode::from(EXIT_ALREADY_RUNNING)
-        }
+        Some(Error::DaemonAlreadyRunning { .. }) => ExitCode::from(EXIT_ALREADY_RUNNING),
         _ => ExitCode::FAILURE,
     }
 }

@@ -39,7 +39,6 @@
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
@@ -53,7 +52,6 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub use error::ProjectError;
 use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
@@ -95,12 +93,8 @@ impl FromStr for ProjectName {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self, Error> {
-        let invalid = |reason: &'static str| {
-            Error::from(ProjectError::InvalidProjectName {
-                name: name.to_owned(),
-                reason,
-            })
-        };
+        let invalid =
+            |reason: &'static str| Error::other(format!("invalid project name {name:?}: {reason}"));
         let Some(first) = name.bytes().next() else {
             return Err(invalid("it is empty"));
         };
@@ -177,12 +171,8 @@ impl FromStr for DisplayName {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self, Error> {
-        let invalid = |reason: &'static str| {
-            Error::from(ProjectError::InvalidDisplayName {
-                name: name.to_owned(),
-                reason,
-            })
-        };
+        let invalid =
+            |reason: &'static str| Error::other(format!("invalid project name {name:?}: {reason}"));
         if name.trim().is_empty() {
             return Err(invalid("it is blank"));
         }
@@ -272,9 +262,12 @@ impl Registry {
         let path = nook.projects_file();
         match fs::read_to_string(&path) {
             Ok(text) => Self::parse(&text)
-                .map_err(|reason| ProjectError::InvalidRegistry { path, reason }.into()),
+                .map_err(|reason| Error::other(format!("invalid {}: {reason}", path.display()))),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(source) => Err(ProjectError::ReadRegistry { path, source }.into()),
+            Err(source) => Err(Error::failed(
+                format!("could not read {}", path.display()),
+                source,
+            )),
         }
     }
 
@@ -299,14 +292,14 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if no project has that name.
+    /// Returns [`Error::ProjectNotFound`] if no project has that name.
     pub fn find_by_name(&self, name: &ProjectName) -> Result<Project, Error> {
-        self.projects.get(name).cloned().ok_or_else(|| {
-            ProjectError::ProjectNotFound {
+        self.projects
+            .get(name)
+            .cloned()
+            .ok_or_else(|| Error::ProjectNotFound {
                 name: name.to_string(),
-            }
-            .into()
-        })
+            })
     }
 
     /// The project that a person calls `name`: the one with that internal
@@ -314,7 +307,7 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails
+    /// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails
     /// if several have it as their display name.
     pub fn find(&self, name: &str) -> Result<Project, Error> {
         let mut projects = self.projects.values();
@@ -326,17 +319,18 @@ impl Registry {
             .filter(|project| project.display_name.as_str() == name)
             .collect();
         if shown.len() > 1 {
-            return Err(ProjectError::AmbiguousProject {
-                name: name.to_owned(),
-                projects: shown,
-            }
-            .into());
+            let known: Vec<_> = shown
+                .iter()
+                .map(|project| format!("{} ({})", project.name, project.git_dir.display()))
+                .collect();
+            return Err(Error::other(format!(
+                "{} projects are named {name:?}; use the internal name of one of them: {}",
+                known.len(),
+                known.join(", ")
+            )));
         }
-        shown.pop().ok_or_else(|| {
-            ProjectError::ProjectNotFound {
-                name: name.to_owned(),
-            }
-            .into()
+        shown.pop().ok_or_else(|| Error::ProjectNotFound {
+            name: name.to_owned(),
         })
     }
 
@@ -358,16 +352,14 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotRegistered`] if the repository is not
+    /// Returns [`Error::ProjectNotRegistered`] if the repository is not
     /// registered. Also fails as [`find_repository`] does.
     pub fn resolve(&self, dir: &Path) -> Result<Project, Error> {
         let git_dir = find_repository(dir)?;
-        self.find_by_git_dir(&git_dir).ok_or(
-            ProjectError::ProjectNotRegistered {
+        self.find_by_git_dir(&git_dir)
+            .ok_or(Error::ProjectNotRegistered {
                 repository: git_dir,
-            }
-            .into(),
-        )
+            })
     }
 
     /// How to name `project` to a person: its display name, followed by its
@@ -660,7 +652,7 @@ fn register_with(
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails if
+/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails if
 /// the registry cannot be read or written.
 pub fn rename(
     nook: &NookDir,
@@ -696,7 +688,7 @@ pub fn rename(
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails if
+/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails if
 /// the registry cannot be read or written.
 pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, Error> {
     let _lock = lock_registry(nook)?;
@@ -723,7 +715,7 @@ pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, 
 ///
 /// # Errors
 ///
-/// Returns [`ProjectError::ProjectNotFound`] if no project has that name. Also fails as
+/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails as
 /// [`find_repository`] does, if another project has the repository, if the Git directory
 /// path is not UTF-8, if the project lock cannot be taken, and if the registry cannot be
 /// read or written. The registry is unchanged then.
@@ -744,11 +736,13 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
     if let Some(other) = registry.find_by_git_dir(&git_dir)
         && other.name != project.name
     {
-        return Err(ProjectError::RepositoryInUse {
-            repository: git_dir,
-            project: other,
-        }
-        .into());
+        return Err(Error::other(format!(
+            "the repository {} is already registered as the project \"{}\"; to use it for this \
+             project, first run `nook project remove {}`",
+            git_dir.display(),
+            other.display_name,
+            other.name
+        )));
     }
     registry.set_git_dir(name, git_dir.clone())?;
     // Before the registry is written, so that a run that stops in between can be
@@ -835,7 +829,9 @@ fn random_suffix() -> String {
 /// Creates the data directory if needed and locks the registry until the
 /// returned file is dropped.
 fn lock_registry(nook: &NookDir) -> Result<File, Error> {
-    let write_error = |path: PathBuf| move |source| ProjectError::WriteRegistry { path, source };
+    let write_error = |path: PathBuf| {
+        move |source| Error::failed(format!("could not write {}", path.display()), source)
+    };
     nook.create()
         .map_err(write_error(nook.root().to_path_buf()))?;
     let lock_path = nook.projects_lock();
@@ -853,12 +849,7 @@ fn lock_registry(nook: &NookDir) -> Result<File, Error> {
 /// Replaces `path` with `contents` through a temporary file and a rename,
 /// then syncs the directory so that the rename survives a crash.
 fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), Error> {
-    let write_error = |source| {
-        Error::from(ProjectError::WriteRegistry {
-            path: path.to_path_buf(),
-            source,
-        })
-    };
+    let write_error = |source| Error::failed(format!("could not write {}", path.display()), source);
     let temp = path.with_extension("toml.tmp");
     let mut file = OpenOptions::new()
         .create(true)
@@ -889,10 +880,10 @@ fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), Error> {
 /// repository was moved.
 pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     if !dir.is_dir() {
-        return Err(ProjectError::DirectoryNotFound {
-            path: dir.to_path_buf(),
-        }
-        .into());
+        return Err(Error::other(format!(
+            "{} is not a directory",
+            dir.display()
+        )));
     }
     let args = ["rev-parse", "--git-common-dir", "--is-bare-repository"];
     let unexpected = |detail: String| Error::Git {
@@ -905,10 +896,10 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         // The message git prints when no repository is found while searching
         // up from `dir`. Other failures have causes that `git init` won't fix.
         if detail.starts_with("fatal: not a git repository (or any") {
-            return Err(ProjectError::NotGitRepository {
-                path: dir.to_path_buf(),
-            }
-            .into());
+            return Err(Error::other(format!(
+                "{} is not in a Git repository; nook needs Git, so run `git init` there first",
+                dir.display()
+            )));
         }
         return Err(unexpected(detail));
     }
@@ -921,7 +912,10 @@ pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     // A relative path is relative to `dir`; joining leaves an absolute one as it is.
     let git_dir = dir.join(OsStr::from_bytes(&stdout[..split]));
     if &stdout[split + 1..] == b"true" {
-        return Err(ProjectError::BareRepository { path: git_dir }.into());
+        return Err(Error::other(format!(
+            "{} is a bare repository; register a repository that has a worktree",
+            git_dir.display()
+        )));
     }
     fs::canonicalize(&git_dir)
         .map_err(|error| unexpected(format!("could not resolve {}: {error}", git_dir.display())))
@@ -953,7 +947,7 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::{
-        DisplayName, Project, ProjectError, ProjectName, Registration, Registry, find_repository,
+        DisplayName, Project, ProjectName, Registration, Registry, find_repository,
         internal_name_base, register, register_with, relocate, rename, unregister,
     };
     use crate::Error;
@@ -1028,12 +1022,10 @@ mod tests {
             "名前",
             &"a".repeat(65),
         ] {
+            let message = invalid.parse::<ProjectName>().unwrap_err().to_string();
             assert!(
-                matches!(
-                    invalid.parse::<ProjectName>(),
-                    Err(Error::Project(ProjectError::InvalidProjectName { .. }))
-                ),
-                "{invalid:?} should be rejected"
+                message.starts_with(&format!("invalid project name {invalid:?}: ")),
+                "{message}"
             );
         }
     }
@@ -1051,10 +1043,9 @@ mod tests {
             ("a\u{1b}[31m", "it contains a control character"),
             ("\u{7f}x", "it contains a control character"),
         ] {
-            let error = invalid.parse::<DisplayName>().unwrap_err();
-            assert!(
-                matches!(&error, Error::Project(ProjectError::InvalidDisplayName { reason: found, .. }) if *found == reason),
-                "{invalid:?}: {error:?}"
+            assert_eq!(
+                invalid.parse::<DisplayName>().unwrap_err().to_string(),
+                format!("invalid project name {invalid:?}: {reason}")
             );
         }
         assert_eq!(DisplayName::from(&name("app-k3x9")).as_str(), "app-k3x9");
@@ -1131,7 +1122,7 @@ mod tests {
         assert_eq!(registry.resolve(&repo.join(".git")).unwrap(), project);
         assert!(matches!(
             registry.find_by_name(&name("other")),
-            Err(Error::Project(ProjectError::ProjectNotFound { .. }))
+            Err(Error::ProjectNotFound { .. })
         ));
     }
 
@@ -1309,10 +1300,7 @@ mod tests {
 
         let error = Registry::load(&nook).unwrap().resolve(&repo).unwrap_err();
         assert!(
-            matches!(
-                error,
-                Error::Project(ProjectError::ProjectNotRegistered { .. })
-            ),
+            matches!(error, Error::ProjectNotRegistered { .. }),
             "{error:?}"
         );
         let message = error.to_string();
@@ -1331,21 +1319,24 @@ mod tests {
         std::fs::create_dir(&plain).unwrap();
 
         let error = register(&nook, &plain, None).unwrap_err();
-        assert!(
-            matches!(error, Error::Project(ProjectError::NotGitRepository { .. })),
-            "{error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "{} is not in a Git repository; nook needs Git, so run `git init` there first",
+                plain.display()
+            )
         );
-        assert!(error.to_string().contains("git init"), "{error}");
         assert!(!nook.projects_file().exists());
     }
 
     #[test]
     fn missing_directory_is_reported_as_such() {
         let temp = TempHome::new();
-        assert!(matches!(
-            find_repository(&temp.path().join("missing")),
-            Err(Error::Project(ProjectError::DirectoryNotFound { .. }))
-        ));
+        let missing = temp.path().join("missing");
+        assert_eq!(
+            find_repository(&missing).unwrap_err().to_string(),
+            format!("{} is not a directory", missing.display())
+        );
     }
 
     #[test]
@@ -1367,10 +1358,13 @@ mod tests {
         let bare = temp.path().join("bare.git");
         std::fs::create_dir(&bare).unwrap();
         git(&bare, &["init", "--bare"]);
-        assert!(matches!(
-            find_repository(&bare),
-            Err(Error::Project(ProjectError::BareRepository { .. }))
-        ));
+        assert_eq!(
+            find_repository(&bare).unwrap_err().to_string(),
+            format!(
+                "{} is a bare repository; register a repository that has a worktree",
+                bare.join(".").display()
+            )
+        );
     }
 
     #[test]
@@ -1495,10 +1489,7 @@ mod tests {
 
         let error = rename(&nook, &name("unknown"), display("Shop")).unwrap_err();
 
-        assert!(
-            matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-            "{error:?}"
-        );
+        assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
         assert_eq!(
             std::fs::read_to_string(nook.projects_file()).unwrap(),
             before
@@ -1631,15 +1622,17 @@ mod tests {
 
         let error = relocate(&nook, &first.name, &second).unwrap_err();
 
-        assert!(
-            matches!(&error, Error::Project(ProjectError::RepositoryInUse { project, .. }) if *project == other),
-            "{error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the repository {} is already registered as the project \"second\"; to use it for \
+                 this project, first run `nook project remove {}`",
+                other.git_dir.display(),
+                other.name
+            )
         );
         let error = relocate(&nook, &name("nope"), &second).unwrap_err();
-        assert!(
-            matches!(error, Error::Project(ProjectError::ProjectNotFound { .. })),
-            "{error:?}"
-        );
+        assert!(matches!(error, Error::ProjectNotFound { .. }), "{error:?}");
         assert_eq!(std::fs::read(nook.projects_file()).unwrap(), before);
     }
 
@@ -1663,16 +1656,13 @@ mod tests {
             unregister(&nook, &project.name),
         ] {
             assert!(
-                matches!(
-                    result,
-                    Err(Error::Project(ProjectError::ProjectNotFound { .. }))
-                ),
+                matches!(result, Err(Error::ProjectNotFound { .. })),
                 "{result:?}"
             );
         }
         assert!(matches!(
             registry.resolve(&repo),
-            Err(Error::Project(ProjectError::ProjectNotRegistered { .. }))
+            Err(Error::ProjectNotRegistered { .. })
         ));
         assert_eq!(registry.projects().collect::<Vec<_>>(), [other]);
 

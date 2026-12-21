@@ -63,8 +63,6 @@ use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -230,7 +228,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`Error::TaskNotFound`] if there
+    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
     /// is no such project or task. Also fails if a newer nook has migrated the event
     /// store.
     ///

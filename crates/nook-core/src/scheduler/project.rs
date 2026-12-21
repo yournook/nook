@@ -4,7 +4,7 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-use crate::project::{self, ProjectError, ProjectName, Registry};
+use crate::project::{self, ProjectName, Registry};
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
@@ -51,7 +51,21 @@ impl Scheduler {
             .collect();
         pushing.sort_unstable();
         if !tasks.is_empty() || !pushing.is_empty() {
-            return Err(ProjectError::ProjectBusy { tasks, pushing }.into());
+            let busy: Vec<_> = tasks
+                .iter()
+                .map(|(id, state)| format!("task {id} is {state}"))
+                .chain(
+                    pushing
+                        .iter()
+                        .map(|id| format!("task {id} is being pushed")),
+                )
+                .collect();
+            return Err(Error::other(format!(
+                "the project was not removed, because {}; wait until every task has ended and \
+                 every push is done, stop an active task with `nook task stop <task-id>`, or \
+                 cancel a queued one with `nook task drop <task-id>`",
+                busy.join(", ")
+            )));
         }
         project::unregister(&self.0.nook, project)?;
         Ok(())

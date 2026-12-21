@@ -11,7 +11,7 @@ use crate::Error;
 use crate::error::describe;
 use crate::event::Retry;
 use crate::fix::{self, Fault, FixPlan};
-use crate::project::{ProjectError, ProjectName};
+use crate::project::ProjectName;
 use crate::status;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -98,10 +98,7 @@ impl Scheduler {
     /// Asks GitHub about the pull request of the task, if it has one.
     fn ask_again(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         match self.ask_about(project, id) {
-            Err(
-                error @ (Error::Project(ProjectError::ProjectNotFound { .. })
-                | Error::TaskNotFound { .. }),
-            ) => Err(error),
+            Err(error @ (Error::ProjectNotFound { .. } | Error::TaskNotFound { .. })) => Err(error),
             Err(error) => {
                 tracing::warn!(
                     project = project.as_str(),

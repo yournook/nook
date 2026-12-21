@@ -10,7 +10,7 @@ use std::time::Duration;
 use nook_client::{Attempt, Connection, attempt};
 use nook_core::Error;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectError, ProjectName, Registry};
+use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::Response;
 
 use crate::Message;
@@ -152,10 +152,7 @@ fn try_the_daemon(nook: &NookDir, other_version: &OtherVersion) -> anyhow::Resul
 /// answer.
 fn is_removed(nook: &NookDir, project: &ProjectName) -> bool {
     let found = Registry::load(nook).and_then(|registry| registry.find_by_name(project));
-    matches!(
-        found,
-        Err(Error::Project(ProjectError::ProjectNotFound { .. }))
-    )
+    matches!(found, Err(Error::ProjectNotFound { .. }))
 }
 
 /// Passes on the messages of a subscription until it is lost. Returns why, or

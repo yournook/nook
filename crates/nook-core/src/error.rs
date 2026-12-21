@@ -16,14 +16,7 @@ use std::process::ExitStatus;
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub enum Error {
-    // One line for each feature, sorted by name.
-    Config(#[from] crate::config::ConfigError),
-    Daemon(#[from] crate::daemon::DaemonError),
-    Environment(#[from] crate::environment::EnvironmentError),
-    Logging(#[from] crate::logging::LoggingError),
-    Project(#[from] crate::project::ProjectError),
     PullRequest(#[from] crate::pull_request::PullRequestError),
-    Supervisor(#[from] crate::supervisor::SupervisorError),
 
     /// Anything that only people read: `text` says what did not work, or why a request
     /// was refused and what to do about it.
@@ -31,6 +24,22 @@ pub enum Error {
     Other {
         text: String,
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    },
+    #[error("no project named \"{name}\" is registered")]
+    ProjectNotFound {
+        name: String,
+    },
+    #[error(
+        "the repository {} is not registered with nook; run `nook init` in it, or \
+         `nook project relocate <project>` if it is the repository of a project and was moved",
+        repository.display()
+    )]
+    ProjectNotRegistered {
+        repository: PathBuf,
+    },
+    #[error("a nook daemon is already running for {}", dir.display())]
+    DaemonAlreadyRunning {
+        dir: PathBuf,
     },
     #[error("no task {id}")]
     TaskNotFound {
@@ -179,15 +188,14 @@ mod tests {
     use std::io;
 
     use super::{Error, describe};
-    use crate::daemon::DaemonError;
     use crate::pull_request::PullRequestError;
 
     #[test]
     fn the_error_of_a_feature_adds_nothing_to_the_message_or_the_chain() {
-        let error = Error::from(DaemonError::DaemonLock {
-            path: "/n/daemon.lock".into(),
-            source: io::Error::other("the disk is full"),
-        });
+        let error = Error::failed(
+            "could not lock /n/daemon.lock",
+            io::Error::other("the disk is full"),
+        );
         assert_eq!(error.to_string(), "could not lock /n/daemon.lock");
         let source = error.source().unwrap();
         assert!(source.is::<io::Error>(), "{source:?}");

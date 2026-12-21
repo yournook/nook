@@ -30,7 +30,7 @@ use crate::parts::{ButtonHits, Look};
 use crate::project_form::ProjectForm;
 use crate::project_form_view::ProjectFormHits;
 use crate::projects::{ProjectHits, ProjectList};
-use crate::reader::{Read, Results, Wanted};
+use crate::reader::{Read, Reading, Results, Wanted};
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::space::{Spaces, ToFollow};
@@ -297,21 +297,6 @@ pub(crate) struct Hits {
     pub(crate) projects: ProjectHits,
 }
 
-/// The results of the selected task, which the box under the board shows. They are
-/// read for this one task, so nothing has to be sent for all the others.
-#[derive(Debug)]
-struct Glance {
-    task: TaskId,
-    /// Another number when they have to be read again.
-    revision: u64,
-    /// What was read last, if anything was.
-    results: Option<Results>,
-    /// Why the results could not be read the last time.
-    failure: Option<String>,
-    /// Whether the last event of the task is in what was read last.
-    is_current: bool,
-}
-
 #[derive(Debug)]
 pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
@@ -322,7 +307,9 @@ pub(crate) struct App {
     pub(crate) choosing: Option<ProjectName>,
     /// How the list of projects is placed.
     pub(crate) projects: ProjectList,
-    glance: Option<Glance>,
+    /// The results of the selected task, which the box under the board shows. They are
+    /// read for this one task, so nothing has to be sent for all the others.
+    glance: Option<Reading>,
     /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
     /// The details that are open over the board, or over that list.
@@ -497,13 +484,12 @@ impl App {
             if let Some(details) = &mut self.details
                 && is_about(details.task)
             {
-                details.outdated(number);
+                details.reading.outdated(number);
             }
             if let Some(glance) = &mut self.glance
                 && is_about(glance.task)
             {
-                glance.revision = number;
-                glance.is_current = false;
+                glance.outdated(number);
             }
         }
         let Some(space) = self.spaces.by_number_mut(number) else {
@@ -568,14 +554,7 @@ impl App {
             && let Some(glance) = &mut self.glance
             && glance.task == *task
         {
-            match results {
-                Ok(results) => {
-                    glance.results = Some((**results).clone());
-                    glance.failure = None;
-                }
-                Err(failure) => glance.failure = Some(failure.clone()),
-            }
-            glance.is_current = *revision == glance.revision;
+            glance.take(*revision, results.clone());
         }
         if let Some(details) = &mut self.details {
             match read {
@@ -628,15 +607,11 @@ impl App {
             .and_then(|glance| glance.results.as_ref())
     }
 
-    /// The results of `task`, or why there are none, if they were read since its
-    /// last event.
-    pub(crate) fn known_at_a_glance(&self, task: TaskId) -> Option<Result<&Results, &str>> {
-        let glance = self.glance.as_ref();
-        let glance = glance.filter(|glance| glance.task == task && glance.is_current)?;
-        match (&glance.failure, &glance.results) {
-            (Some(failure), _) => Some(Err(failure)),
-            (None, results) => results.as_ref().map(Ok),
-        }
+    /// What is read of `task`, for the open details or at a glance.
+    pub(crate) fn reading_of(&self, task: TaskId) -> Option<&Reading> {
+        let details = self.details.as_ref().map(|details| &details.reading);
+        let mut all = details.into_iter().chain(&self.glance);
+        all.find(|reading| reading.task == task)
     }
 
     /// Makes the glance that of the task that a dialog is about, or else that of
@@ -646,21 +621,7 @@ impl App {
         let about = self.form.as_ref().and_then(Form::task).or(selected);
         if self.glance.as_ref().map(|glance| glance.task) != about {
             let revision = self.next_number();
-            self.glance = about.map(|task| Glance {
-                task,
-                revision,
-                results: None,
-                failure: None,
-                is_current: false,
-            });
-        }
-    }
-
-    /// Which results `known` gives for `task`.
-    pub(crate) fn known_revision(&self, task: TaskId) -> Option<u64> {
-        match &self.details {
-            Some(details) if details.task == task => Some(details.revision),
-            _ => self.glance.as_ref().map(|glance| glance.revision),
+            self.glance = about.map(|task| Reading::new(task, revision));
         }
     }
 
@@ -676,22 +637,12 @@ impl App {
         };
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
+            // Nothing that is there already is read again.
             let read = self.glance.as_ref().filter(|glance| glance.task == id);
-            self.details = Some(match read {
-                // Nothing that is there already is read again.
-                Some(Glance {
-                    revision,
-                    results: Some(results),
-                    failure: None,
-                    is_current: true,
-                    ..
-                }) => {
-                    let mut details = Details::new(id, *revision);
-                    details.take_results(*revision, Ok(Box::new(results.clone())));
-                    details
-                }
-                _ => Details::new(id, number),
-            });
+            let read = read.filter(|glance| matches!(glance.known(), Some(Ok(_))));
+            let read = read.cloned();
+            let reading = read.unwrap_or_else(|| Reading::new(id, number));
+            self.details = Some(Details::new(reading));
         }
     }
 
@@ -1057,20 +1008,20 @@ mod tests {
         app.settle_details();
         let overview = app.spaces.shown().selected_task().unwrap().clone();
         give_results(&mut app, results(&overview));
-        assert!(app.details.as_ref().unwrap().known().is_some());
+        assert!(app.details.as_ref().unwrap().reading.known().is_some());
         let revision = app.wanted().unwrap().revision;
 
         app.daemon(WEB, event(1, TaskState::Passed));
 
         assert!(
-            app.details.as_ref().unwrap().known().is_some(),
+            app.details.as_ref().unwrap().reading.known().is_some(),
             "the results are still up to date"
         );
         assert_eq!(app.wanted().unwrap().revision, revision);
 
         app.daemon(API, event(1, TaskState::Passed));
 
-        assert!(app.details.as_ref().unwrap().known().is_none());
+        assert!(app.details.as_ref().unwrap().reading.known().is_none());
         assert_ne!(app.wanted().unwrap().revision, revision);
     }
 
@@ -1123,7 +1074,7 @@ mod tests {
             results: Ok(Box::new(results.clone())),
         };
         app.read(from_web);
-        assert!(app.details.as_ref().unwrap().known().is_none());
+        assert!(app.details.as_ref().unwrap().reading.known().is_none());
 
         let from_api = Read::Results {
             project: name("api"),
@@ -1132,7 +1083,7 @@ mod tests {
             results: Ok(Box::new(results)),
         };
         app.read(from_api);
-        assert!(app.details.as_ref().unwrap().known().is_some());
+        assert!(app.details.as_ref().unwrap().reading.known().is_some());
     }
 
     #[test]

@@ -566,7 +566,7 @@ fn draw_list(
     };
     edge_hint(canvas, area, &hint, theme);
     if rows.is_empty() {
-        let text = details.failure.as_ref().map_or_else(
+        let text = details.reading.failure.as_ref().map_or_else(
             || "Reading the results…".to_owned(),
             |failure| format!("Could not read the results: {failure}"),
         );

@@ -29,7 +29,7 @@ use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::patch::counts_of;
-use crate::reader::{Piece, Results, Source, Wanted};
+use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
@@ -264,12 +264,7 @@ struct Text {
 #[derive(Debug)]
 pub(crate) struct Details {
     pub(crate) task: TaskId,
-    pub(crate) revision: u64,
-    /// Whether the last event of the task is in what was read last.
-    is_current: bool,
-    results: Option<Results>,
-    /// Why the results could not be read the last time.
-    pub(crate) failure: Option<String>,
+    pub(crate) reading: Reading,
     pub(crate) sections: Vec<Section>,
     /// What the user chose. Until then, the first thing to look at is chosen,
     /// which can be another one when the task goes on.
@@ -283,16 +278,11 @@ pub(crate) struct Details {
 }
 
 impl Details {
-    /// The details of `task`, which have to be read. `number` is used for nothing
-    /// else.
-    pub(crate) fn new(task: TaskId, number: u64) -> Self {
+    pub(crate) fn new(reading: Reading) -> Self {
         Self {
-            task,
-            revision: number,
-            is_current: false,
-            results: None,
-            failure: None,
-            sections: Vec::new(),
+            task: reading.task,
+            sections: reading.results.as_ref().map_or_else(Vec::new, sections),
+            reading,
             chosen: None,
             pane: Pane::List,
             text: None,
@@ -301,25 +291,9 @@ impl Details {
         }
     }
 
-    /// Something happened to the task, so its results have to be read again.
-    pub(crate) fn outdated(&mut self, number: u64) {
-        self.revision = number;
-        self.is_current = false;
-    }
-
-    /// The results, or why there are none, if they were read since the last event
-    /// of the task.
-    pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
-        match (&self.failure, &self.results) {
-            _ if !self.is_current => None,
-            (Some(failure), _) => Some(Err(failure)),
-            (None, results) => results.as_ref().map(Ok),
-        }
-    }
-
     /// The issue that the task is from, once the results were read.
     pub(crate) fn issue(&self) -> Option<Numbered> {
-        let issue = self.results.as_ref()?.details.issue.as_ref()?;
+        let issue = self.reading.results.as_ref()?.details.issue.as_ref()?;
         Some(Numbered::Asked(self.task, issue.number))
     }
 
@@ -331,7 +305,7 @@ impl Details {
         Wanted {
             project,
             task: self.task,
-            revision: self.revision,
+            revision: self.reading.revision,
             reading: self.text.as_ref().map_or(0, |text| text.id),
             grows: source.is_some() && self.current().is_some_and(Item::grows),
             source,
@@ -339,15 +313,10 @@ impl Details {
     }
 
     pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
-        self.is_current = revision == self.revision;
-        match results {
-            Ok(results) => {
-                self.failure = None;
-                self.sections = sections(&results);
-                self.results = Some(*results);
-            }
-            Err(error) => self.failure = Some(error),
+        if let Ok(results) = &results {
+            self.sections = sections(results);
         }
+        self.reading.take(revision, results);
     }
 
     pub(crate) fn take_text(&mut self, reading: u64, pieces: Result<[Piece; 2], String>) {
@@ -452,7 +421,7 @@ impl Details {
 
     /// What to look at first.
     fn first(&self) -> Option<usize> {
-        let details = &self.results.as_ref()?.details;
+        let details = &self.reading.results.as_ref()?.details;
         let failed_the_task = |step: &str| {
             let mut checks = details.checks.iter();
             checks.any(|check| {
@@ -463,7 +432,7 @@ impl Details {
             })
         };
         let needs_nothing = details.pull_request_problems().is_empty();
-        let fixed = fixed(self.results.as_ref()?);
+        let fixed = fixed(self.reading.results.as_ref()?);
         let is_of_fix = |hash: &str| fixed.iter().any(|commit| commit.hash == hash);
         let is_first = |item: &Item| match (details.task.state, &item.id) {
             (TaskState::Passed, ItemId::Commit(hash)) => needs_nothing && is_of_fix(hash),
@@ -608,7 +577,8 @@ impl Details {
             && let Some(signal) = self.current().and_then(Item::signal)
         {
             looked.extend(
-                self.results
+                self.reading
+                    .results
                     .as_ref()
                     .map(|results| looked_key(&results.details, signal)),
             );
@@ -616,7 +586,8 @@ impl Details {
     }
 
     pub(crate) fn was_looked_at(&self, signal: &Signal, looked: &Looked) -> bool {
-        self.results
+        self.reading
+            .results
             .as_ref()
             .is_some_and(|results| was_looked_at(&results.details, signal, looked))
     }
@@ -630,7 +601,7 @@ impl Details {
 
     /// What the user decided, if it is known and still counts.
     fn verdict(&self) -> Option<&Verdict> {
-        let results = self.results.as_ref()?;
+        let results = self.reading.results.as_ref()?;
         let decision = results.details.decision.as_ref()?;
         Some(&decision.verdict)
     }

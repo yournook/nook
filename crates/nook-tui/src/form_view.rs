@@ -93,7 +93,8 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
-        .and_then(|task| app.known_revision(task));
+        .and_then(|task| app.reading_of(task))
+        .map(|reading| reading.revision);
     app.form = Some(form);
     cursor
 }

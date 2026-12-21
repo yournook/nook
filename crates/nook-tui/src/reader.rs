@@ -86,6 +86,59 @@ pub(crate) struct Results {
     pub(crate) running_gate: Option<RunningGate>,
 }
 
+/// The results of a task that a part of the screen shows. They are read again after each
+/// event of the task, and meanwhile the ones from before stay.
+#[derive(Debug, Clone)]
+pub(crate) struct Reading {
+    pub(crate) task: TaskId,
+    /// Another number when they have to be read again.
+    pub(crate) revision: u64,
+    /// What was read last, if anything was.
+    pub(crate) results: Option<Results>,
+    /// Why the results could not be read the last time.
+    pub(crate) failure: Option<String>,
+    /// Whether the last event of the task is in what was read last.
+    is_current: bool,
+}
+
+impl Reading {
+    /// The results of `task`, which have to be read. `number` is used for nothing else.
+    pub(crate) fn new(task: TaskId, number: u64) -> Self {
+        Self {
+            task,
+            revision: number,
+            results: None,
+            failure: None,
+            is_current: false,
+        }
+    }
+
+    /// Something happened to the task, so its results have to be read again.
+    pub(crate) fn outdated(&mut self, number: u64) {
+        self.revision = number;
+        self.is_current = false;
+    }
+
+    /// Takes in what was read for `revision`.
+    pub(crate) fn take(&mut self, revision: u64, results: Result<Box<Results>, String>) {
+        self.is_current = revision == self.revision;
+        match results {
+            Ok(results) => (self.results, self.failure) = (Some(*results), None),
+            Err(failure) => self.failure = Some(failure),
+        }
+    }
+
+    /// The results, or why there are none, if they were read since the last event of the
+    /// task.
+    pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
+        match (&self.failure, &self.results) {
+            _ if !self.is_current => None,
+            (Some(failure), _) => Some(Err(failure)),
+            (None, results) => results.as_ref().map(Ok),
+        }
+    }
+}
+
 /// The gate that runs, if it is known when it began.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunningGate {

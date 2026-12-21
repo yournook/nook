@@ -29,6 +29,7 @@ use crate::asker::{Answer, Ask};
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
+use crate::reader::Reading;
 
 /// What a dialog says when a click beside it would close it and lose what the user
 /// wrote.
@@ -707,11 +708,7 @@ impl App {
 
     /// The results of `task`, up to its last event.
     pub(crate) fn known(&self, task: TaskId) -> Known<'_> {
-        let found = match &self.details {
-            Some(details) if details.task == task => details.known(),
-            _ => self.known_at_a_glance(task),
-        };
-        match found {
+        match self.reading_of(task).and_then(Reading::known) {
             Some(Ok(results)) => Known::Results(results),
             Some(Err(failure)) => Known::Failed(failure),
             None => Known::Reading,
@@ -957,9 +954,13 @@ impl App {
     fn ensure_seen(&self, form: &Form, task: TaskId, what: &str) -> Result<(), String> {
         match self.known(task) {
             Known::Reading => Err(format!("The {what} are still being read.")),
-            Known::Results(_) if form.shown != self.known_revision(task) => Err(format!(
-                "The {what} have just been read. Look at them first."
-            )),
+            Known::Results(_)
+                if form.shown != self.reading_of(task).map(|reading| reading.revision) =>
+            {
+                Err(format!(
+                    "The {what} have just been read. Look at them first."
+                ))
+            }
             Known::Results(_) | Known::Failed(_) => Ok(()),
         }
     }

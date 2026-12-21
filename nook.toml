@@ -12,6 +12,7 @@ args = [
     "--permission-mode", "acceptEdits",
     "--allowedTools",
     "Bash(cargo fmt *)", "Bash(cargo clippy *)", "Bash(cargo test *)",
+    "Bash(UPDATE_GOLDEN=1 cargo test *)",
     "Bash(scripts/test-with-unwritable-home.sh *)",
     "--", "{prompt}",
 ]

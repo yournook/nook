@@ -1,0 +1,43 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb.......................................................................ccc..ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb..ddddddddddddddddddddddddddddddddddddddddd.................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb..dddddddddddddddddddddd.bbbbbbbbbbb........................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbb............................................................................ccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaccccccccccccccccccccccccccccccccccccccccccccccccccaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: number None
+  wheel: 
+b click: number None; selects Some(Agent)
+  wheel: 
+c click: number None; selects Some(Changes)
+  wheel: 
+d click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+  wheel: 

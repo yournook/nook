@@ -15,6 +15,8 @@ mod asked;
 mod asker;
 mod canvas;
 mod card;
+#[cfg(test)]
+mod clicks;
 mod clipboard;
 mod closed;
 mod daemon;

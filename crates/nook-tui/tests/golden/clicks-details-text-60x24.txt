@@ -1,0 +1,51 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.................................................bbb.aaa..a
+a..........................................................a
+a..........................................................a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cdddeeeddddddddddddddddddddddddddddddddddddddddddddddddc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
+a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a..........................................................a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a..........................................................a
+a..........................................................a
+a..iiiiiiiiiiii.jjjjjjjj.kkkkkkkkkkk.llllllllll.mmmmmmmm...a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Decisions)
+  wheel: 
+c click: pane List
+  wheel: item Some(2); text from None
+d click: pane List; item Some(0); text from Some((0, 0))
+  wheel: item Some(2); text from None
+e click: number Some(Asked(TaskId(18), 52))
+  wheel: item Some(2); text from None
+f click: pane List; item Some(2); text from None
+  wheel: item Some(2); text from None
+g click: selects Some(Note)
+  wheel: 
+h click: selects Some(Text)
+  wheel: 
+i click: menu Some(0)
+  wheel: 
+j click: pane List
+  wheel: 
+k click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+l click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 

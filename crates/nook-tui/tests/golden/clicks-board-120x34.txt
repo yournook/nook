@@ -1,0 +1,101 @@
+......aaa.bbbbbbbb.............................................................................................cccccccc.
+dddddddddddddddddddddd..................................................................................................
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkklllkkkkkkkkkkkkkkgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmh
+ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmh
+ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmh
+ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeennnnnnnnnnnnnnnnnnnfooooooooooooooooooooooooooogpppppppppppppppppppppppppppppph
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeennnnnnnnnnnnnnnnnnnfooooooooooooooooooooooooooogpppppppppppppppppppppppppppppph
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeennnnnnnnnnnnnnnnnnnfooooooooooooooooooooooooooogpppppppppppppppppppppppppppppph
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeennnnnnnnnnnnnnnnnnnfooooooooooooooooooooooooooogpppppppppppppppppppppppppppppph
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeqqqqqqqqqqqqqqqqqqqfrrrrrrrrrrsssrrrrrrrrrrrrrrghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeqqqqqqqqqqqqqqqqqqqfrrrrrrrrrrrrrrrrrrrrrrrrrrrghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeqqqqqqqqqqqqqqqqqqqfrrrrrrrrrrrrrrrrrrrrrrrrrrrghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeqqqqqqqqqqqqqqqqqqqfrrrrrrrrrrrrrrrrrrrrrrrrrrrghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeetttttttttttttttttttfuuuuuuuuuuvvvuuuuuuuuuuuuuughhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuughhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuughhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuughhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+dddddddddddddddddddddd..................................................................................................
+dddddddddddddddddddddd..................................................................................................
+dddddddddddddddddddddd..................................................................................................
+dddddddddddddddddddddd..................................................................................................
+dddddddddddddddddddddd..wwwwwwwww.......................................................................................
+dddddddddddddddddddddd..................................................................................................
+xxxxxxxxxxxxxxxxxxxxxd..................................................................................................
+.yyyyyyyyyyyy.zzzzzzzzzzzz.AAAAAAAAAAA.BBBBBBBBBB.CCCCCCCC.DDDDDDDDDDD.EEEEEEEE.FFFFFFF...GGGGGGGGGGGGGGGGGGGGGGGGGGGGG.
+
+a click: projects have keys: true
+  wheel: 
+b click: help Some(Columns)
+  wheel: 
+c click: closed, chosen Some(TaskId(9))
+  wheel: 
+d click: 
+  wheel: projects have keys: true
+e click: 
+  wheel: chosen Some(TaskId(23))
+f click: 
+  wheel: chosen Some(TaskId(22))
+g click: 
+  wheel: chosen Some(TaskId(16))
+h click: 
+  wheel: chosen Some(TaskId(11))
+i click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(23))
+j click: chosen Some(TaskId(22))
+  wheel: chosen Some(TaskId(22))
+k click: details of 18; pane List; item Some(1); text from None
+  wheel: chosen Some(TaskId(16))
+l click: number Some(Asked(TaskId(18), 52))
+  wheel: chosen Some(TaskId(16))
+m click: chosen Some(TaskId(11))
+  wheel: chosen Some(TaskId(11))
+n click: chosen Some(TaskId(21))
+  wheel: chosen Some(TaskId(22))
+o click: chosen Some(TaskId(16))
+  wheel: chosen Some(TaskId(16))
+p click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(11))
+q click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(22))
+r click: chosen Some(TaskId(14))
+  wheel: chosen Some(TaskId(16))
+s click: number Some(Asked(TaskId(14), 55))
+  wheel: chosen Some(TaskId(16))
+t click: chosen Some(TaskId(19))
+  wheel: chosen Some(TaskId(22))
+u click: chosen Some(TaskId(12))
+  wheel: chosen Some(TaskId(16))
+v click: number Some(Asked(TaskId(12), 47))
+  wheel: chosen Some(TaskId(16))
+w click: number Some(Asked(TaskId(18), 52))
+  wheel: 
+x click: project form true; asks for ["Repositories"]
+  wheel: projects have keys: true
+y click: menu Some(0)
+  wheel: 
+z click: details of 18; pane List; item Some(1); text from None
+  wheel: 
+A click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+B click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+C click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+D click: form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+E click: form Some(Act(Drop, TaskId(18)))
+  wheel: 
+F click: form Some(New); asks for ["Agents"]
+  wheel: 
+G click: usage true
+  wheel: 

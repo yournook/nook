@@ -1,0 +1,63 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+............................................................
+............................................................
+..bbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccc...
+..ddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeee...
+..fffffffffffffffffffffffffff.ggggggggggggggggggggggggggg...
+..hhhhhhhhhhhhhhhhhhhhhhhhhhh.iiiiiiiiiiiiiiiiiiiiiiiiiii...
+..jjjjjjjjjjjjjjjjjjjjjjjjjjj.kkkkkkkkkkkkkkkkkkkkkkkkkkk...
+..lllllllllllllllllllllllllll.mmmmmmmmmmmmmmmmmmmmmmmmmmm...
+..bbbbbbbbbbbbbbbbbbbbbbbbbbb.nnnnnnnnnnnnnnnnnnnnnnnnnnn...
+..ooooooooooooooooooooooooooo.ppppppppppppppppppppppppppp...
+..qqqqqqqqqqqqqqqqqqqqqqqqqqq.ppppppppppppppppppppppppppp...
+..............................ppppppppppppppppppppppppppp...
+............................................................
+..............................rrrrrrrrrrrrrrrrrrrrrrrrrrr...
+..............................sssssssssssssssssssssssssss...
+............................................................
+............................................................
+............................................................
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: menu None
+  wheel: 
+b click: menu None; details of 18; pane List; item None; text from None
+  wheel: 
+c click: chosen Some(TaskId(16)); menu None
+  wheel: 
+d click: menu None; form Some(Act(Approve, TaskId(18)))
+  wheel: 
+e click: chosen Some(TaskId(15)); menu None
+  wheel: 
+f click: menu None; form Some(Act(Reject, TaskId(18)))
+  wheel: 
+g click: menu None; form Some(New); asks for ["Agents"]
+  wheel: 
+h click: bottom Message("Starting a conversation about task 18."); menu None; asks for ["Talk"]
+  wheel: 
+i click: bottom Find(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
+  wheel: 
+j click: menu None; form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+k click: bottom Command(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
+  wheel: 
+l click: menu None; form Some(Act(Drop, TaskId(18)))
+  wheel: 
+m click: menu None; help Some(Columns)
+  wheel: 
+n click: menu None; closed, chosen Some(TaskId(9))
+  wheel: 
+o click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
+  wheel: 
+p click: projects have keys: true; menu None
+  wheel: 
+q click: menu None; number Some(Asked(TaskId(18), 52))
+  wheel: 
+r click: menu None; usage true
+  wheel: 
+s click: bottom Leave(Q); menu None
+  wheel: 

@@ -812,11 +812,10 @@ fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Say
     let lines = wrap_words(&public, room, 2).into_iter();
     says.before.extend(lines.map(|line| (line, dim)));
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
-    let paths = app
-        .home
-        .as_deref()
-        .map(|home| nook_core::note_issue::home_paths(&sent, home))
-        .unwrap_or_default();
+    let paths = match app.home.as_deref() {
+        Some(home) => nook_core::note_issue::home_paths(&sent, home),
+        None => Vec::new(),
+    };
     if let Some(first) = paths.first() {
         let more = match paths.len() {
             1 => String::new(),

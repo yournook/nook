@@ -4,7 +4,7 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 21 ──── 21m ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 10m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸3  ·1  ✓2   ││ Update the ch… │ │ Rework the set… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ the… · quiet 4m │ ┃ waits for you           ┃ │ every check passed         │
+                     ││ waits for a s… │ │ quiet 4m        │ ┃ waits for you           ┃ │ every check passed         │
                      │╰────────────────╯ ╰─────────────────╯ ┗ ?agent ·gates ·you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
@@ -14,7 +14,7 @@
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Replace the ha… │ │ Fix the crash when the… │
-                     │                   │ gat… · quiet 1m │ │ the task changed nothi… │
+                     │                   │ quiet 1m        │ │ the task changed nothi… │
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                                       ╭─ ? 12 ─ #47 ─────── 2h ─╮
@@ -117,10 +117,8 @@
 6:36-37 dim
 6:39-39 dim
 6:41-41 dim
-6:43-46 dim
-6:48-48 dim
-6:50-54 dim
-6:56-57 dim
+6:43-47 dim
+6:49-50 dim
 6:59-59 dim
 6:61-61 bold
 6:87-87 bold
@@ -223,10 +221,8 @@
 15:87-87 dim
 16:21-21 dim
 16:41-41 dim
-16:43-46 dim
-16:48-48 dim
-16:50-54 dim
-16:56-57 dim
+16:43-47 dim
+16:49-50 dim
 16:59-59 dim
 16:61-61 dim
 16:87-87 dim

@@ -146,6 +146,10 @@ fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: b
     }
 }
 
+/// How many cells of a reason that is cut are worth to be shown before how long it has
+/// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
+const SHORTEST_BEFORE_QUIET: usize = 12;
+
 /// What follows the reason of a task that has printed nothing for a while, such as
 /// ` · quiet 4m`, and nothing for any other.
 fn quiet_end(overview: &TaskOverview, now: SystemTime) -> String {
@@ -171,8 +175,11 @@ pub(crate) fn fit_reason(
         let Some(text) = reason.strip_suffix(&quiet) else {
             return fit(&reason, room);
         };
-        let text = fit(text, room.saturating_sub(width(&quiet)));
-        return fit(format!("{text}{quiet}").trim_start(), room);
+        let before = room.saturating_sub(width(&quiet));
+        if !quiet.is_empty() && width(text) > before && before < SHORTEST_BEFORE_QUIET {
+            return fit(quiet.trim_start_matches(" · "), room);
+        }
+        return format!("{}{quiet}", fit(text, before));
     };
     let name = fit(name, room.saturating_sub(width(rest)));
     fit(format!("{name}{rest}").trim_start(), room)
@@ -473,14 +480,20 @@ mod tests {
         let fitted = |room| fit_reason(&gate, now(), room, true);
         assert_eq!(fitted(35), "gate 2 of 4: integration · quiet 4m");
         assert_eq!(fitted(34), "gate 2 of 4: integrati… · quiet 4m");
-        assert_eq!(fitted(11), "· quiet 4m");
+        assert_eq!(fitted(23), "gate 2 of 4… · quiet 4m");
+        assert_eq!(fitted(22), "quiet 4m");
+        let agent = quiet_for(task(1, TaskState::Running, "ready", 600), 240);
+        let fitted = |room| fit_reason(&agent, now(), room, true);
+        assert_eq!(fitted(26), "the agent works · quiet 4m");
+        assert_eq!(fitted(25), "the agent wor… · quiet 4m");
+        assert_eq!(fitted(16), "quiet 4m");
         for (language, name) in LANGUAGES {
             let gate = quiet_for(verifying(1, (2, 4, name), 600), 240);
             for room in 0..60 {
                 let text = fit_reason(&gate, now(), room, true);
                 assert!(width(&text) <= room, "{language}, {room}: {text}");
-                let is_whole = text.ends_with("· quiet 4m");
-                assert_eq!(is_whole, room >= 10, "{language}, {room}: {text}");
+                let is_whole = text.ends_with("quiet 4m");
+                assert_eq!(is_whole, room >= 8, "{language}, {room}: {text}");
             }
         }
     }

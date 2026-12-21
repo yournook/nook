@@ -265,7 +265,9 @@ impl StateChanged {
 
 /// The run that the last of `events` belongs to, counted from 1. A run starts
 /// with the task and with every change that makes a finished task active or queued
-/// again: a recheck, a retry, or a conversation.
+/// again: a recheck, a retry, or a conversation, also one in which nothing happened. It is
+/// how many runs the task has had, as the board and `nook status` show it. Only the
+/// changes of the state count, so the other events may be left out.
 #[must_use]
 pub fn current_run(events: &[RecordedEvent]) -> u32 {
     let starts = events.iter().filter(

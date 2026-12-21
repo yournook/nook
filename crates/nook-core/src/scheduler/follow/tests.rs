@@ -160,7 +160,9 @@ impl Fixture {
     }
 
     fn task(&self) -> TaskOverview {
-        self.store().task(id(1)).unwrap().into()
+        let mut tasks = self.store().snapshot().unwrap().tasks.into_iter();
+        let (task, runs) = tasks.find(|(task, _)| task.id == id(1)).unwrap();
+        TaskOverview::new(task, runs)
     }
 
     /// Why task 1 needs the user because of its pull request. Its verdict has to stay.

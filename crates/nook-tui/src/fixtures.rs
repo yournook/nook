@@ -97,6 +97,11 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         runs: 1,
         previous_state: None,
         running_check: None,
+        checks_passed: match state {
+            TaskState::NeedsReview | TaskState::Passed | TaskState::Merged => Some(true),
+            TaskState::Failed => Some(false),
+            _ => None,
+        },
         commit: match state {
             TaskState::NeedsReview | TaskState::Passed | TaskState::Failed => {
                 Some("c0de".to_owned())

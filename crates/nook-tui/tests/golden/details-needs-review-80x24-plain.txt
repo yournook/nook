@@ -1,6 +1,6 @@
  nook app  ? help                   4 need you  3/4 running  1 queued  1 closed
  ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  4 reasons, 3 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -55,6 +55,8 @@
 1:77-78 bold
 2:1-1 bold
 2:11-11 dim
+2:13-13 bold
+2:15-19 bold
 2:21-21 dim
 2:23-23 bold
 2:25-27 bold

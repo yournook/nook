@@ -5,12 +5,12 @@
 ▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ⠋ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoi… ┃ │ Use the new logger in the m… │
                      ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are app… ┃ │ every check passed           │
- ●2 api              │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✓gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+ ●2 api              │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✗gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
     ?2  ▸1  ✓1       │
                      │                           ╭─ ⠋ 21 ─────────────────── 21m ─╮ ╭─ ? 16 ─────────────────────────── 50m ─╮ ╭─ ✓ 10 ────────────────── 1d ─╮
   3 website          │                           │ Rework the settings page       │ │ Regenerate the API client from the sc… │ │ Remove the unused feature f… │
     ✓1               │                           │ the agent works                │ │ every check passed, but lint: passed … │ │ every check passed           │
-                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
+                     │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
   4 docs             │
     no open tasks    │                           ╭─ ⠋ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──────────────── 1h ─╮
                      │                           │ Sort the search results by ne… │ │ Fix the crash when the config file is… │
@@ -145,6 +145,7 @@
 7:70-72 dim
 7:74-82 dim
 7:84-84 bold
+7:93-98 bold
 7:100-103 bold
 7:105-107 dim
 7:109-125 bold
@@ -211,6 +212,7 @@
 12:70-72 dim
 12:74-82 dim
 12:84-84 dim
+12:93-98 bold
 12:100-103 bold
 12:105-107 dim
 12:109-125 dim

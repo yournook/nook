@@ -5,12 +5,12 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
                      │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │╭─ Stop task 20? ────────────────────────────────────────────────────── ✕ ─╮
                      ││ Sort the search results by newest first                                  │
                      ││                                                                          │
@@ -160,7 +160,7 @@
 7:41-59 line
 7:61-61 line
 7:63-68 green
-7:70-75 green
+7:70-75 red bold
 7:77-80 yellow bold
 7:82-84 dim
 7:86-87 line
@@ -222,7 +222,7 @@
 12:41-59 line
 12:61-61 line
 12:63-68 green
-12:70-75 green
+12:70-75 red bold
 12:77-80 yellow bold
 12:82-84 dim
 12:86-87 line

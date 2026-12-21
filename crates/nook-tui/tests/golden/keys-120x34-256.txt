@@ -5,12 +5,12 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
                      │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Sort the searc… │ │ Fix the crash when the… │
@@ -180,7 +180,7 @@
 7:62-62 on 237
 7:63-68 151 on 237
 7:69-69 on 237
-7:70-75 151 on 237
+7:70-75 211 on 237 bold
 7:76-76 on 237
 7:77-80 223 on 237 bold
 7:81-81 on 237
@@ -245,7 +245,7 @@
 12:41-59 241
 12:61-61 241
 12:63-68 151
-12:70-75 151
+12:70-75 211 bold
 12:77-80 223 bold
 12:82-84 103
 12:86-87 241

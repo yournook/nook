@@ -32,7 +32,8 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
 use crate::event::{
-    CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent, unix_millis,
+    CheckOutcome, CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent,
+    current_run, unix_millis,
 };
 use crate::issue::Issue;
 use crate::project::ProjectName;
@@ -70,6 +71,9 @@ pub struct TaskOverview {
     pub previous_state: Option<TaskState>,
     /// The check that runs now, if one does.
     pub running_check: Option<CheckStarted>,
+    /// Whether every check that ended since the checks began last has passed, or `None` if
+    /// none has ended.
+    pub checks_passed: Option<bool>,
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
@@ -89,16 +93,19 @@ pub struct TaskOverview {
 }
 
 impl TaskOverview {
-    /// The overview of `task`, whose [`current_run`](crate::event::current_run) is `runs`.
+    /// The overview of `task`, which has these `events`. Only the changes of its state and
+    /// the results of its checks count, so the others may be left out.
     #[must_use]
-    pub fn new(task: Task, runs: u32) -> Self {
+    pub fn new(task: Task, events: &[RecordedEvent]) -> Self {
+        let step = |passed, recorded: &RecordedEvent| checks_passed(passed, &recorded.event);
         Self {
             prompt: task.prompt.clone(),
             interactive: task.interactive,
             state_since: task.state_since,
-            runs,
+            runs: current_run(events),
             previous_state: task.previous_state,
             running_check: task.running_check.clone(),
+            checks_passed: events.iter().fold(None, step),
             commit: task.commit.clone(),
             pull_request: task.pull_request.clone(),
             pull_request_status: task.pull_request_status.clone(),
@@ -203,6 +210,17 @@ impl TaskOverview {
 
     fn tell(&mut self, activity: Option<Activity>) {
         self.task.tell(activity, self.running_check.is_some());
+    }
+}
+
+/// [`TaskOverview::checks_passed`] after `event`, if it was `passed` before.
+fn checks_passed(passed: Option<bool>, event: &Event) -> Option<bool> {
+    match event {
+        Event::StateChanged(change) if change.to == TaskState::Verifying => None,
+        Event::CheckResult(result) => {
+            Some(passed != Some(false) && result.outcome == CheckOutcome::Passed)
+        }
+        _ => passed,
     }
 }
 
@@ -319,7 +337,10 @@ impl LiveTasks {
             event,
             ..
         } = recorded;
-        let overview = self.tasks.get_mut(&id);
+        let mut overview = self.tasks.get_mut(&id);
+        if let Some(overview) = &mut overview {
+            overview.checks_passed = checks_passed(overview.checks_passed, &event);
+        }
         match event {
             Event::TaskCreated(created) => created.apply_to(&mut self.tasks, id, recorded_at),
             Event::StateChanged(change) => change.apply_to(overview, recorded_at),
@@ -396,21 +417,16 @@ impl Subscription {
             self.recorded.borrow_and_update();
             let mut messages = match self.after {
                 None => {
-                    let snapshot = self
+                    let mut snapshot = self
                         .scheduler
                         .with_store(&self.project, EventStore::snapshot)
                         .await?;
                     self.after = Some(snapshot.seq);
                     self.activities = self.scheduler.activities(&self.project).await;
-                    let overview = |(task, runs)| {
-                        let mut overview = TaskOverview::new(task, runs);
+                    for overview in &mut snapshot.tasks {
                         overview.tell(self.activities.get(&overview.task.id).copied());
-                        overview
-                    };
-                    vec![Response::Snapshot(Snapshot {
-                        seq: snapshot.seq,
-                        tasks: snapshot.tasks.into_iter().map(overview).collect(),
-                    })]
+                    }
+                    vec![Response::Snapshot(snapshot)]
                 }
                 Some(after) => {
                     let events = self
@@ -476,7 +492,7 @@ mod tests {
     use proptest::prelude::*;
     use proptest::sample::select;
 
-    use super::{LiveTasks, Slots, TaskOverview};
+    use super::{LiveTasks, Slots};
     use crate::activity::Activity;
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
@@ -523,6 +539,7 @@ mod tests {
         },
         EndCheck {
             task: usize,
+            passes: bool,
         },
         Commit {
             task: usize,
@@ -557,7 +574,8 @@ mod tests {
                 .prop_map(|(task, number)| Operation::StartCheck { task, number }),
             2 => (any::<usize>(), 1..4u32)
                 .prop_map(|(task, number)| Operation::WaitWithCheck { task, number }),
-            2 => any::<usize>().prop_map(|task| Operation::EndCheck { task }),
+            2 => (any::<usize>(), any::<bool>())
+                .prop_map(|(task, passes)| Operation::EndCheck { task, passes }),
             1 => any::<usize>().prop_map(|task| Operation::Commit { task }),
             1 => (any::<usize>(), 0..2usize)
                 .prop_map(|(task, files)| Operation::Diff { task, files }),
@@ -694,12 +712,16 @@ mod tests {
         }
     }
 
-    fn end_check(store: &mut EventStore, id: TaskId) {
+    fn end_check(store: &mut EventStore, id: TaskId, passes: bool) {
         let result = CheckResult {
             name: "check".to_owned(),
             on_fail: crate::config::OnFail::Fail,
-            outcome: CheckOutcome::Passed,
-            exit_code: Some(0),
+            outcome: if passes {
+                CheckOutcome::Passed
+            } else {
+                CheckOutcome::Failed
+            },
+            exit_code: Some(i32::from(!passes)),
             duration: Duration::from_millis(5),
             commit: "c0ffee".to_owned(),
             config_commit: "ba5e".to_owned(),
@@ -772,9 +794,9 @@ mod tests {
                         .unwrap();
                 }
             }
-            Operation::EndCheck { task } => {
+            Operation::EndCheck { task, passes } => {
                 if let Some(id) = pick(*task) {
-                    end_check(store, id);
+                    end_check(store, id, *passes);
                 }
             }
             Operation::Commit { task } => {
@@ -820,13 +842,7 @@ mod tests {
     }
 
     fn snapshot_message(store: &EventStore) -> Response {
-        let snapshot = store.snapshot().unwrap();
-        Response::Snapshot(Snapshot {
-            seq: snapshot.seq,
-            tasks: { snapshot.tasks.into_iter() }
-                .map(|(task, runs)| TaskOverview::new(task, runs))
-                .collect(),
-        })
+        Response::Snapshot(store.snapshot().unwrap())
     }
 
     proptest! {
@@ -926,6 +942,36 @@ mod tests {
     }
 
     #[test]
+    fn a_check_that_did_not_pass_counts_until_the_checks_begin_again() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut passed_after = |operation| {
+            run(&mut store, &operation);
+            store.snapshot().unwrap().tasks[0].checks_passed
+        };
+        let to = |to| Operation::Move {
+            task: 0,
+            to,
+            interactive: None,
+        };
+        let end = |passes| Operation::EndCheck { task: 0, passes };
+
+        assert_eq!(passed_after(Operation::Create(None)), None);
+        assert_eq!(passed_after(to(TaskState::Verifying)), None);
+        assert_eq!(passed_after(end(true)), Some(true));
+        assert_eq!(passed_after(end(false)), Some(false));
+        assert_eq!(passed_after(end(true)), Some(false));
+        assert_eq!(passed_after(to(TaskState::NeedsReview)), Some(false));
+        assert_eq!(passed_after(Operation::Decide { task: 0 }), Some(false));
+        // A conversation in which nothing happened has no checks of its own.
+        assert_eq!(passed_after(to(TaskState::Running)), Some(false));
+        assert_eq!(passed_after(Operation::GoBack { task: 0 }), Some(false));
+        assert_eq!(passed_after(to(TaskState::Verifying)), None);
+        assert_eq!(passed_after(end(true)), Some(true));
+    }
+
+    #[test]
     fn a_check_waits_until_it_starts_or_the_task_is_in_another_state() {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
@@ -943,7 +989,11 @@ mod tests {
         assert_eq!(checks_after(wait(1)), waits(1));
         let start = Operation::StartCheck { task: 0, number: 1 };
         assert_eq!(checks_after(start), (None, Some("check 1".to_owned())));
-        assert_eq!(checks_after(Operation::EndCheck { task: 0 }), (None, None));
+        let end = Operation::EndCheck {
+            task: 0,
+            passes: true,
+        };
+        assert_eq!(checks_after(end), (None, None));
         assert_eq!(checks_after(wait(2)), waits(2));
         let stop = Operation::Move {
             task: 0,
@@ -1002,7 +1052,11 @@ mod tests {
         assert_eq!(after(to(TaskState::Verifying)), (false, false));
         assert_eq!(after(start(1)), (false, true));
         assert_eq!(after(start(2)), (false, true));
-        assert_eq!(after(Operation::EndCheck { task: 0 }), (false, false));
+        let end = Operation::EndCheck {
+            task: 0,
+            passes: true,
+        };
+        assert_eq!(after(end), (false, false));
         assert_eq!(after(to(TaskState::Failed)), (false, false));
     }
 

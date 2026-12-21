@@ -5,7 +5,7 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
- ●2 api              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+ ●2 api              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
     ?2  ▸1  ✓1       │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
   3 website          │╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮the unused feature… │
@@ -178,7 +178,7 @@
 7:41-59 238
 7:61-61 238
 7:63-68 65
-7:70-75 65
+7:70-75 95 bold
 7:77-80 101 bold
 7:82-84 59
 7:86-87 238

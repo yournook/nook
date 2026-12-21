@@ -415,7 +415,7 @@ VALUES (1, 'b', '/w', 'passed', 'r', 1000, 2000, '{pull_request}', '{status}');
                 (status.is_draft, status.rules, status.checks_registered),
                 (false, Rules::Unknown, false)
             );
-            let overview = TaskOverview::new(store.task(id).unwrap(), 1);
+            let overview = TaskOverview::new(store.task(id).unwrap(), &[]);
             let Readiness::Open(open) = overview.pull_request_readiness() else {
                 panic!("the pull request should be open");
             };
@@ -702,7 +702,7 @@ VALUES (1, 'b1', '/w1', 'verifying', 'r', 1000, 1000, '{"name":"test","number":1
         let store = fixture.open();
 
         let on_the_board: Vec<(u64, u32)> = { store.snapshot().unwrap().tasks.into_iter() }
-            .map(|(task, runs)| (task.id.get(), TaskOverview::new(task, runs).runs))
+            .map(|overview| (overview.task.id.get(), overview.runs))
             .collect();
         assert_eq!(on_the_board, [(1, 5), (2, 1), (3, 1)]);
         for (id, runs) in on_the_board {

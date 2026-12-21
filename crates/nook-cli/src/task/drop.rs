@@ -22,7 +22,8 @@ use crate::current_project;
 ///
 /// It is refused, and the worktree stays, if a file that Nook copied into it
 /// was edited, because Nook does not commit those, or if another branch is
-/// checked out in it. Stop an active task first.
+/// checked out in it. Stop an active task first, and wait for one that is
+/// being pushed.
 ///
 /// `nook status --closed` lists the task, and `nook task retry` runs it again
 /// from its branch. Use `nook task clean` after you merged the branch.

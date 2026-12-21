@@ -439,3 +439,44 @@ async fn a_pull_request_is_not_ended_while_its_task_is_pushed() {
     }
     assert_eq!(fixture.status().state, PullRequestState::Open);
 }
+
+#[tokio::test]
+async fn a_push_that_soon_ends_without_a_pull_request_does_not_stop_a_drop() {
+    let fixture = Fixture::new();
+    fixture.run("echo mine > code").await;
+    let pushing = Pushing::new(&fixture.scheduler, &project(), id(1)).unwrap();
+    let scheduler = fixture.scheduler.clone();
+    let dropped = tokio::spawn(async move { scheduler.drop_task(project(), id(1), None).await });
+    sleep(Duration::from_millis(200)).await;
+    drop(pushing);
+
+    let dropped = dropped.await.unwrap().unwrap();
+
+    assert_eq!(dropped.task.state, TaskState::Dropped);
+}
+
+#[tokio::test]
+async fn a_task_that_got_a_pull_request_since_it_was_read_is_not_kept_from_pushing() {
+    let fixture = Fixture::new();
+    let seen = fixture.run("echo mine > code").await;
+    fixture.push(id(1)).await;
+    let store = fixture.store();
+    let keep = |task: &Task| {
+        let kept = fixture
+            .scheduler
+            .keep_from_pushing(&store, &project(), task);
+        kept.map(drop)
+    };
+
+    let error = keep(&seen).unwrap_err();
+
+    assert!(
+        matches!(
+            error,
+            Error::PullRequest(PullRequestError::PushInProgress { .. })
+        ),
+        "{error}"
+    );
+    // The next try has seen it.
+    keep(&store.task(id(1)).unwrap()).unwrap();
+}

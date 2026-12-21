@@ -1307,9 +1307,9 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::{
-        LANGUAGES, app, conflicting, fix_plan, github, give_draft, give_results, in_state, named,
-        note_draft, open, plan, pull_request, put, render, results, several_signals, task, text,
-        with_a_note, with_check, with_status,
+        LANGUAGES, LONG_PROMPT, app, conflicting, fix_plan, github, give_draft, give_results,
+        in_state, named, note_draft, open, plan, pull_request, put, render, results,
+        several_signals, task, text, with_a_note, with_check, with_status,
     };
     use crate::parts::control;
     use crate::reader::Results;
@@ -2182,9 +2182,23 @@ mod tests {
 
     #[test]
     fn the_text_of_an_issue_has_as_many_rows_as_it_needs() {
-        let (x69, x70) = ("x".repeat(69), "x".repeat(70));
-        for (body, rows) in [("a\nb", 2), ("a\nb\n", 3), (x69.as_str(), 1), (&x70, 2)] {
-            for size in SIZES {
+        // After 69 columns, the cursor is in a row of its own.
+        let (x68, x69) = ("x".repeat(68), "x".repeat(69));
+        let words = format!("{} yy zz", "x".repeat(67));
+        let wide = [
+            ("a\nb", 2),
+            ("a\nb\n", 3),
+            (&x68, 1),
+            (&x69, 2),
+            (&words, 2),
+        ];
+        let wide = wide.map(|(body, rows)| (body, rows, SIZES));
+        // A dialog on a narrow screen has fewer columns: 49 of 60.
+        let (x48, x49) = ("x".repeat(48), "x".repeat(49));
+        let narrow = [(&x48, 1), (&x49, 2)];
+        let narrow = narrow.map(|(body, rows)| (body.as_str(), rows, [(60, 24); 2]));
+        for (body, rows, sizes) in wide.into_iter().chain(narrow) {
+            for size in sizes {
                 let (mut app, results) = noting(size);
                 type_keys(&mut app, "I");
                 let draft = IssueDraft {
@@ -2494,6 +2508,28 @@ mod tests {
             app.bottom,
             Bottom::done("Created task 4 on nook/4. It waits for a slot.")
         );
+    }
+
+    #[test]
+    fn a_long_prompt_is_shown_between_words_and_sent_without_the_breaks() {
+        for size in SIZES {
+            let mut app = board(TaskState::Passed, size);
+            press(&mut app, KeyCode::Char('n'));
+            give_agents(&mut app, &["claude"]);
+            type_keys(&mut app, LONG_PROMPT);
+            let shown = screen(&mut app, size);
+            for row in [
+                "│  Show a warning on the billing page when the trial of a customer ends  ",
+                "│  in 3 days. Link to docs/billing.md from it.  ",
+            ] {
+                assert!(shown.contains(row), "{row}: {shown}");
+            }
+            press(&mut app, KeyCode::Enter);
+            let Request::Run { prompt, .. } = only_request(&mut app).2 else {
+                panic!("no task was started");
+            };
+            assert_eq!(prompt, LONG_PROMPT);
+        }
     }
 
     #[test]

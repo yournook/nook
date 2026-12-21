@@ -23,14 +23,14 @@ use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::{
-    LANGUAGES, app, asked_screens, changed, checked, failed_after, failed_and_in_conflict,
-    first_try, four_projects, github, give_results, in_state, last_gate_waits, like_the_design,
-    like_the_design_with_pull_requests, main_moved_on, managing, many_projects,
-    mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open, press_keys,
-    pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at, results,
-    review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design, task,
-    tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage, verifying,
-    with_check, with_review,
+    LANGUAGES, LONG_PROMPT, app, asked_screens, changed, checked, failed_after,
+    failed_and_in_conflict, first_try, four_projects, github, give_results, in_state,
+    last_gate_waits, like_the_design, like_the_design_with_pull_requests, main_moved_on, managing,
+    many_projects, mika_asks_for_changes, named, no_plan, no_project, note_screens, now, open,
+    press_keys, pull_request, pull_request_of_a_retry, put, ready_pull_requests, render, render_at,
+    results, review_details, second_gate_failed, several_signals, talk_to, talking_like_the_design,
+    task, tell, test_fails_on_github, text, text_like_the_design, third_gate_runs, usage,
+    verifying, with_check, with_review,
 };
 use crate::help::Topic;
 use crate::parts::control;
@@ -263,6 +263,8 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("approve", &ALL, open_task, "a");
     after_keys("reject", &TWO, open_task, "rKeep the limit");
     after_keys("new-task", &ALL, like_the_pictures, "nFix it");
+    let long = format!("n{LONG_PROMPT}");
+    after_keys("new-task-long", &ALL, like_the_pictures, &long);
     after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{14}");
     after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{14}");
     after_keys("asked-from-issue", &ALL, open_task, "o");
@@ -811,6 +813,13 @@ fn a_field_wraps_every_language_inside_its_border() {
     for (language, text) in LANGUAGES {
         for width in 6..40 {
             let buffer = field(text, width, 40);
+            // The same rows as in the details, beside the border and the last column.
+            let rows = crate::text::wrap_between_words(text, usize::from(width) - 3, 40);
+            let shown = crate::fixtures::text(&buffer);
+            for (line, row) in shown.lines().zip(&rows) {
+                let inside = line.trim_matches('│').trim_end();
+                assert_eq!(inside, row.trim_end(), "{language} in {width}");
+            }
             let mut drawn = String::new();
             for y in 0..39 {
                 for x in [0, width - 1] {

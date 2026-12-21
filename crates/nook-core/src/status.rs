@@ -673,8 +673,8 @@ mod tests {
         Verdict,
     };
     use crate::paths::NookDir;
-    use crate::retry::History;
     use crate::store::EventStore;
+    use crate::task::history::History;
     use crate::task::{Task, TaskId, TaskState};
     use crate::task_log;
     use crate::transition::Trigger;

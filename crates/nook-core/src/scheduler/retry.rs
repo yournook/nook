@@ -10,8 +10,9 @@ use crate::branch::base_branch;
 use crate::config::{Config, load_project};
 use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
-use crate::retry::{self, History};
+use crate::retry;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 

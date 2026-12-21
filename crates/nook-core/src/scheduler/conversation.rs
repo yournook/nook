@@ -12,7 +12,7 @@ use crate::config::load_project;
 use crate::conversation;
 use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
-use crate::retry::History;
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 

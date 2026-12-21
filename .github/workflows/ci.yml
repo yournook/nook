@@ -18,12 +18,32 @@ env:
 
 jobs:
   check:
-    name: Check (${{ matrix.os }})
+    name: Check (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # On macOS, the tests are split into the parts of
+        # scripts/test-with-unwritable-home.sh. There are only three, because GitHub
+        # runs few macOS jobs of an account at the same time. Linux takes about as long
+        # as one of them, so it runs every test in one job. `lint` and `mutants`
+        # are true in one job for each system.
+        include:
+          - name: ubuntu-latest
+            os: ubuntu-latest
+            lint: true
+            mutants: true
+          - name: macos-latest, libraries
+            os: macos-latest
+            part: libraries
+          - name: macos-latest, cli-slow
+            os: macos-latest
+            part: cli-slow
+            lint: true
+          - name: macos-latest, cli-rest
+            os: macos-latest
+            part: cli-rest
+            mutants: true
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -31,18 +51,27 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          # The cache also holds the installed cargo-mutants.
-          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
+          # The cache also holds the installed cargo-mutants. Each part has its own
+          # cache, because the parts build different things.
+          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ matrix.part }}
       - name: Format
+        if: matrix.lint
         run: cargo fmt --all --check
       - name: Clippy
+        if: matrix.lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
+        if: "!matrix.part"
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Test a part with an unwritable HOME
+        if: matrix.part
+        run: scripts/test-with-unwritable-home.sh --part ${{ matrix.part }}
       - name: Install cargo-mutants
+        if: matrix.mutants
         run: cargo install cargo-mutants --version "=$CARGO_MUTANTS_VERSION" --locked
       - name: Test the gate with the real cargo-mutants
+        if: matrix.mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   msrv:

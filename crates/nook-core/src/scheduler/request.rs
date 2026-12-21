@@ -1,7 +1,5 @@
 //! Creating a task, and the name of its branch.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
@@ -120,10 +118,8 @@ impl Scheduler {
         project: ProjectName,
         new: NewTask,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, new))
+        self.blocking(move |this| this.request_now(&project, new))
             .await
-            .expect("creating a task does not panic")
     }
 
     fn request_now(&self, project: &ProjectName, new: NewTask) -> Result<Task, Error> {

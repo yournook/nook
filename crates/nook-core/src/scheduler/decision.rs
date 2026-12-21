@@ -1,7 +1,5 @@
 //! The decision of a person about a task that needs review.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::decision;
@@ -30,10 +28,8 @@ impl Scheduler {
         shown: Option<u32>,
         verdict: Verdict,
     ) -> Result<TaskDecided, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.decide_now(&project, id, shown, verdict))
+        self.blocking(move |this| this.decide_now(&project, id, shown, verdict))
             .await
-            .expect("deciding about a task does not panic")
     }
 
     fn decide_now(

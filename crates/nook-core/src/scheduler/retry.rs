@@ -2,8 +2,6 @@
 //! the same worktree, as a new run of the task. A retry waits in Queued like a new
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::branch::base_branch;
@@ -61,10 +59,8 @@ impl Scheduler {
         prompt: Option<String>,
         agent: Option<String>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.retry_now(&project, id, prompt.as_deref(), agent.as_deref()))
+        self.blocking(move |this| this.retry_now(&project, id, prompt.as_deref(), agent.as_deref()))
             .await
-            .expect("retrying a task does not panic")
     }
 
     fn retry_now(

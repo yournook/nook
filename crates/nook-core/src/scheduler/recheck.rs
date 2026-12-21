@@ -3,8 +3,6 @@
 //! Preparing, which creates a worktree, and what was verified could change
 //! while it waited.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
@@ -55,10 +53,8 @@ impl Scheduler {
         id: TaskId,
         more_time: Vec<GateLimit>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.recheck_now(&project, id, more_time))
+        self.blocking(move |this| this.recheck_now(&project, id, more_time))
             .await
-            .expect("rechecking a task does not panic")
     }
 
     fn recheck_now(

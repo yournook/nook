@@ -5,8 +5,6 @@
 
 use std::num::NonZeroUsize;
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
@@ -53,10 +51,8 @@ impl Scheduler {
 
     /// The limit of active tasks of `project`, as configured now, or `None` if it cannot be read.
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
-        let (nook, name) = (self.0.nook.clone(), project.clone());
-        let loaded = spawn_blocking(move || load_project(&nook, &name))
-            .await
-            .expect("loading the configuration does not panic");
+        let name = project.clone();
+        let loaded = { self.blocking(move |this| load_project(&this.0.nook, &name)) }.await;
         match loaded {
             Ok((_, loaded)) => Some(loaded.config.max_parallel),
             Err(error) => {

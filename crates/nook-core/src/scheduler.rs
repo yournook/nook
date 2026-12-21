@@ -47,6 +47,7 @@ mod task_log;
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
+use std::panic::resume_unwind;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -481,6 +482,17 @@ impl Scheduler {
         with_store(&self.0.stores, project, work).await
     }
 
+    /// Does `work` on a thread where it may block, and returns what it returns. A request
+    /// leaves the async world here. A panic of `work` goes on in the caller.
+    pub(crate) async fn blocking<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Self) -> T + Send + 'static,
+    ) -> T {
+        let this = self.clone();
+        let done = spawn_blocking(move || work(&this)).await;
+        done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
+    }
+
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {
         self.0.stores.open(project)
     }
@@ -518,11 +530,7 @@ impl Scheduler {
     ) -> Result<T, Error> {
         let mut logged = false;
         loop {
-            let (this, work) = (self.clone(), work.clone());
-            let result = spawn_blocking(move || work(&this))
-                .await
-                .expect("using the event store does not panic");
-            let error = match result {
+            let error = match self.blocking(work.clone()).await {
                 Err(error @ Error::EventStore { .. }) => error,
                 result => return result,
             };

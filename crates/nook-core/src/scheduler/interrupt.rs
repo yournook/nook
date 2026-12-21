@@ -1,7 +1,5 @@
 //! Interrupting and stopping a task.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::event::StateChanged;
@@ -27,10 +25,8 @@ impl Scheduler {
     ///
     /// Panics if interrupting the task panics.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.interrupt_now(project, id))
+        self.blocking(move |this| this.interrupt_now(project, id))
             .await
-            .expect("interrupting a task does not panic")
     }
 
     fn interrupt_now(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
@@ -70,10 +66,9 @@ impl Scheduler {
     ///
     /// Panics if stopping the task panics.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
-        let (this, name) = (self.clone(), project.clone());
-        spawn_blocking(move || this.interrupt_active(name, id))
-            .await
-            .expect("stopping a task does not panic")?;
+        let name = project.clone();
+        self.blocking(move |this| this.interrupt_active(name, id))
+            .await?;
         self.wait(project, id).await
     }
 

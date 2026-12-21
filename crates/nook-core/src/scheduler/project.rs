@@ -1,7 +1,5 @@
 //! Removing a project.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::project::{self, ProjectName, Registry};
@@ -20,10 +18,8 @@ impl Scheduler {
     ///
     /// Panics if removing the project panics.
     pub async fn remove_project(&self, project: ProjectName) -> Result<(), Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.remove_project_now(&project))
+        self.blocking(move |this| this.remove_project_now(&project))
             .await
-            .expect("removing a project does not panic")
     }
 
     fn remove_project_now(&self, project: &ProjectName) -> Result<(), Error> {

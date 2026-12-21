@@ -4,8 +4,6 @@
 //! because the last answer can be a minute old. If GitHub does not answer, the last answer
 //! counts.
 
-use tokio::task::spawn_blocking;
-
 use super::{Again, Scheduler};
 use crate::Error;
 use crate::error::describe;
@@ -30,15 +28,13 @@ impl Scheduler {
     ///
     /// Panics if planning panics.
     pub async fn plan_fix(&self, project: ProjectName, id: TaskId) -> Result<FixPlan, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_again(&project, id)?;
             let store = this.open_store(&project)?;
             let logs = this.0.nook.task_logs(&project, id);
             fix::plan(&status::details(&store, &logs, id)?)
         })
         .await
-        .expect("planning a fix does not panic")
     }
 
     /// Runs the agent of a Passed or Failed task again to fix `confirmed`, which is what
@@ -68,8 +64,7 @@ impl Scheduler {
         prompt: String,
         agent: Option<String>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_again(&project, id)?;
             let logs = this.0.nook.task_logs(&project, id);
             this.run_again(&project, id, |store, history, config| {
@@ -92,7 +87,6 @@ impl Scheduler {
             })
         })
         .await
-        .expect("starting a fix does not panic")
     }
 
     /// Asks GitHub about the pull request of the task, if it has one.

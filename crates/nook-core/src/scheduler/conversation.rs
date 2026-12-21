@@ -3,8 +3,6 @@
 //! waiting, so it starts also if every slot is in use. The project then has more
 //! active tasks than its limit, and no other task starts until there are fewer again.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::branch::base_branch;
@@ -48,10 +46,8 @@ impl Scheduler {
         project: ProjectName,
         id: TaskId,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.start_conversation_now(&project, id))
+        self.blocking(move |this| this.start_conversation_now(&project, id))
             .await
-            .expect("starting a conversation does not panic")
     }
 
     fn start_conversation_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {

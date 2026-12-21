@@ -5,8 +5,6 @@
 //! pull request was closed, as if the user had done it on GitHub, see [`super::follow`].
 //! Something that was done already, for example before an answer got lost, is not done again.
 
-use tokio::task::spawn_blocking;
-
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::error::describe;
@@ -31,8 +29,7 @@ impl Scheduler {
     ///
     /// Panics if planning panics.
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
             let task = this.open_store(&project)?.task(id)?;
             let target = merge_target(&task)?;
@@ -51,7 +48,6 @@ impl Scheduler {
             })
         })
         .await
-        .expect("planning a merge does not panic")
     }
 
     /// Merges the pull request of a Passed task on GitHub. The user has confirmed `target`.
@@ -73,8 +69,7 @@ impl Scheduler {
         target: MergeTarget,
         method: MergeMethod,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
@@ -90,7 +85,6 @@ impl Scheduler {
             this.after_the_end(&project, id)
         })
         .await
-        .expect("merging a pull request does not panic")
     }
 
     /// Closes the pull request `number` of a task on GitHub without a merge, after `reason`
@@ -112,8 +106,7 @@ impl Scheduler {
         number: u64,
         reason: Option<String>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
                 let _pushing = Pushing::new(&this, &project, id)?;
@@ -138,7 +131,6 @@ impl Scheduler {
             this.after_the_end(&project, id)
         })
         .await
-        .expect("closing a pull request does not panic")
     }
 
     /// Asks GitHub what became of the pull request, and returns the task as it is then.

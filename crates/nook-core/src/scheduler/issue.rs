@@ -12,10 +12,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such project, if it has no repository on GitHub, and if
     /// GitHub cannot be asked.
-    ///
-    /// # Panics
-    ///
-    /// Panics if listing the issues panics.
     pub async fn open_issues(&self, project: ProjectName) -> Result<OpenIssues, Error> {
         self.blocking(move |this| {
             let registry = Registry::load(&this.0.nook)?;
@@ -32,10 +28,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such issue, if `number` is one of a pull request, if the
     /// issue was moved to another repository, and as [`Scheduler::open_issues`] does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the issue panics.
     pub async fn named_issue(
         &self,
         project: ProjectName,

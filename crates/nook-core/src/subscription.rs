@@ -166,10 +166,6 @@ impl Subscription {
     ///
     /// Returns the errors of reading the event store. The client can then
     /// resume after the last event it received.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub(crate) async fn next(&mut self) -> Result<Vec<Response>, Error> {
         loop {
             // Marked as seen before anything is read, so that a commit after

@@ -24,10 +24,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such project or task, if there is no pull request that Nook
     /// merges now, if GitHub cannot be asked, and as the event store does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if planning panics.
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
@@ -58,10 +54,6 @@ impl Scheduler {
     ///
     /// Fails as [`Scheduler::plan_merge`] does, if the task is being pushed, if something
     /// else than `target` would be merged, and if GitHub refuses.
-    ///
-    /// # Panics
-    ///
-    /// Panics if merging panics.
     pub async fn merge_pull_request(
         &self,
         project: ProjectName,
@@ -95,10 +87,6 @@ impl Scheduler {
     ///
     /// Fails if the task has no open pull request or `number` is not that of the task, if
     /// the task is being pushed, if GitHub refuses, and if GitHub cannot be asked.
-    ///
-    /// # Panics
-    ///
-    /// Panics if closing panics.
     pub async fn close_pull_request(
         &self,
         project: ProjectName,

@@ -17,10 +17,6 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project or the event store cannot be read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let tasks = self.with_store(project, EventStore::tasks).await?;
@@ -63,10 +59,6 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project or task, or the event store cannot be read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn task_details(
         &self,
         project: &ProjectName,

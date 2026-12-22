@@ -24,10 +24,6 @@ impl Scheduler {
     /// Fails if there is no such project or task, if nothing is wrong with the task that
     /// its agent could fix, if there is a conflict and GitHub did not give the commit to
     /// merge, and as the event store does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if planning panics.
     pub async fn plan_fix(&self, project: ProjectName, id: TaskId) -> Result<FixPlan, Error> {
         self.blocking(move |this| {
             this.ask_again(&project, id)?;
@@ -53,10 +49,6 @@ impl Scheduler {
     ///
     /// Fails if nothing is wrong anymore, if something else is wrong than `confirmed`, if
     /// `prompt` is blank, and as [`Scheduler::retry`] does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if starting the fix panics.
     pub async fn fix(
         &self,
         project: ProjectName,

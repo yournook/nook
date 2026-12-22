@@ -24,10 +24,6 @@ impl Scheduler {
     /// Fails if there is no such project, if `after` is past the last event, which means
     /// that the client followed another event store, and if the event store cannot be
     /// read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn subscribe(
         &self,
         project: ProjectName,

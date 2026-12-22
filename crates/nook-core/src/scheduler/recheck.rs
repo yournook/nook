@@ -37,10 +37,6 @@ impl Scheduler {
     /// Fails once the scheduler is closed, if there is no such project or task, if a
     /// check above refuses, and as [`config::load`](crate::config::load) and the event
     /// store do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if rechecking the task panics.
     pub async fn recheck(
         &self,
         project: ProjectName,

@@ -6,16 +6,13 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use clap::Args;
-use nook_client as client;
 use nook_client::text::one_line;
-use nook_core::paths::NookDir;
-use nook_core::project::Registry;
 use nook_core::status::StepLog;
 use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 
 use super::open;
-use crate::current_project;
+use crate::Here;
 use crate::terminal::{self, Copier};
 
 /// How often [`log`] looks for new output while it follows a step.
@@ -48,20 +45,8 @@ pub struct LogArgs {
     follow: bool,
 }
 
-/// Which log [`log`] prints, and how.
-struct LogChoice {
-    /// The name of the step, or its ID such as `check-1` or `run-2/check-1`.
-    step: String,
-    /// The number of the run, or `None` for the latest one that has the step.
-    run: Option<u32>,
-    stderr: bool,
-    /// Whether to go on until the step ends.
-    follow: bool,
-}
-
-/// Prints a log of the task `id` of the project of the current directory, or
-/// without `choice` the steps that have one.
-pub fn log(args: LogArgs) -> anyhow::Result<()> {
+/// Prints a log of the task, or without a step the steps that have one.
+pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     let LogArgs {
         task_id: id,
         step,
@@ -69,37 +54,24 @@ pub fn log(args: LogArgs) -> anyhow::Result<()> {
         stderr,
         follow,
     } = args;
-    let choice = step.map(|step| LogChoice {
-        step,
-        run,
-        stderr,
-        follow,
-    });
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?.name;
-    let mut connection = client::connect(&nook)?;
-    let details = connection.task_details(project.clone(), id)?;
+    let details = here.details(id)?;
     let logs = &details.logs;
-    let Some(choice) = choice else {
+    let Some(step) = step else {
         if logs.is_empty() {
             return terminal::print(&format!("task {id} has no logs\n"));
         }
         let lines: String = logs.iter().map(|log| label(log) + "\n").collect();
         return terminal::print(&lines);
     };
-    let log = choose(id, details.runs, logs, &choice.step, choice.run)?;
-    let path = if choice.stderr {
-        &log.stderr
-    } else {
-        &log.stdout
-    };
+    let log = choose(id, details.runs, logs, &step, run)?;
+    let path = if stderr { &log.stderr } else { &log.stdout };
     let mut file = open(path)?;
     let mut copier = Copier::new();
-    if choice.follow {
+    if follow {
         let mut settled = file.by_ref().take(SETTLED);
         // Asked before each copy, so that the last one gets everything.
-        while connection
-            .task_details(project.clone(), id)
+        while here
+            .details(id)
             .with_context(|| format!("lost track of task {id}"))?
             .logs
             .iter()

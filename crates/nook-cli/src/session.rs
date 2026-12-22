@@ -16,7 +16,6 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, ensure};
 use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, Connection, SessionWriter, unexpected};
-use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::task::TaskId;
@@ -25,6 +24,8 @@ use rustix::termios::{OptionalActions, Termios, tcgetattr, tcgetwinsize, tcsetat
 use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
 use signal_hook::iterator::Signals;
 use vt100::{Parser, Screen};
+
+use crate::Here;
 
 /// How long the screen may stay as it is while more output keeps arriving.
 const REDRAW: Duration = Duration::from_millis(50);
@@ -43,21 +44,17 @@ pub fn ensure_terminal() -> anyhow::Result<()> {
 
 /// Shows the session of the task `id` until it ends or the user leaves, and says
 /// how the task goes on.
-pub fn attach(
-    nook: &NookDir,
-    connection: Connection,
-    project: ProjectName,
-    id: TaskId,
-) -> anyhow::Result<()> {
+pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
+    let project = here.name();
     println!(
         "the agent of task {id} gets every key but ctrl+g: ctrl+g q leaves it running, and \
          ctrl+g ctrl+g sends ctrl+g\n\
          `nook task attach {id}` comes back to it"
     );
-    match show(connection, project.clone(), id)? {
+    match show(here.connection, project.clone(), id)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
-        Left::Ended => match client::attempt(nook)? {
+        Left::Ended => match client::attempt(&here.nook)? {
             Attempt::Ready(mut connection) => {
                 let task = connection.task_details(project, id)?.task;
                 println!(

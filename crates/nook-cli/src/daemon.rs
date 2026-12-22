@@ -4,13 +4,62 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
-use clap::Args;
+use clap::Subcommand;
 use nook_client as client;
 use nook_core::daemon::Daemon;
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
+
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum DaemonCommand {
+    /// Run the daemon in the foreground until it receives SIGTERM or SIGINT.
+    ///
+    /// Only one daemon runs per data directory. Commands that need the daemon
+    /// start it in the background when none runs.
+    ///
+    /// Exits with code 3 when another daemon already runs.
+    Run {
+        /// Leave the terminal: move to a session of its own.
+        #[arg(long, hide = true)]
+        new_session: bool,
+    },
+    /// Make sure a daemon of this version runs, and start one if none does.
+    Start,
+    /// Stop the daemon and wait until it has stopped.
+    ///
+    /// Active tasks are stopped and end in an error. Queued tasks stay queued
+    /// and start with the next daemon. Also stops a daemon of another version.
+    Stop,
+}
+
+pub fn run(command: DaemonCommand) -> anyhow::Result<()> {
+    match command {
+        DaemonCommand::Run { new_session } => run_daemon(new_session),
+        DaemonCommand::Start => {
+            let mut connection = client::connect(&NookDir::from_home()?)?;
+            let response = connection.request(&Request::Ping)?;
+            anyhow::ensure!(
+                response == Response::Pong,
+                "the daemon answered a ping with {response:?}"
+            );
+            println!(
+                "the nook daemon is running (version {}, protocol {})",
+                connection.version, connection.protocol
+            );
+            Ok(())
+        }
+        DaemonCommand::Stop => {
+            if client::stop_daemon(&NookDir::from_home()?)? {
+                println!("stopped the nook daemon");
+            } else {
+                println!("no nook daemon was running");
+            }
+            Ok(())
+        }
+    }
+}
 
 /// Names a process that the daemon does not outlive. Only tests set it, so that a
 /// test that is killed leaves no daemon behind.
@@ -22,19 +71,6 @@ const FOLLOW_EVERY: &str = "NOOK_FOLLOW_EVERY_MS";
 
 /// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
 const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
-
-/// Run the daemon in the foreground until it receives SIGTERM or SIGINT.
-///
-/// Only one daemon runs per data directory. Commands that need the daemon
-/// start it in the background when none runs.
-///
-/// Exits with code 3 when another daemon already runs.
-#[derive(Debug, Args)]
-pub struct RunArgs {
-    /// Leave the terminal: move to a session of its own.
-    #[arg(long, hide = true)]
-    new_session: bool,
-}
 
 /// Sends this process `SIGTERM` once the process that [`STOP_WITH_PID`] names is
 /// gone. Does nothing if the variable is not set.
@@ -76,7 +112,7 @@ fn follow_interval() -> anyhow::Result<Option<Duration>> {
 /// Runs the daemon in the foreground, logging to `daemon.log` in the data
 /// directory. With `new_session`, it first leaves the terminal it was started
 /// from, so that no login shell, agent, or check can read from it.
-pub fn run_daemon(RunArgs { new_session }: RunArgs) -> anyhow::Result<()> {
+fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     if new_session {
         setsid().context("could not start a new session")?;
     }
@@ -100,40 +136,4 @@ pub fn run_daemon(RunArgs { new_session }: RunArgs) -> anyhow::Result<()> {
     // Dropping the runtime would wait for a git command that hangs.
     runtime.shutdown_background();
     Ok(result?)
-}
-
-/// Make sure a daemon of this version runs, and start one if none does.
-#[derive(Debug, Args)]
-pub struct StartArgs;
-
-/// Makes sure a daemon of this protocol version runs, and says so.
-pub fn start_daemon() -> anyhow::Result<()> {
-    let mut connection = client::connect(&NookDir::from_home()?)?;
-    let response = connection.request(&Request::Ping)?;
-    anyhow::ensure!(
-        response == Response::Pong,
-        "the daemon answered a ping with {response:?}"
-    );
-    println!(
-        "the nook daemon is running (version {}, protocol {})",
-        connection.version, connection.protocol
-    );
-    Ok(())
-}
-
-/// Stop the daemon and wait until it has stopped.
-///
-/// Active tasks are stopped and end in an error. Queued tasks stay queued
-/// and start with the next daemon. Also stops a daemon of another version.
-#[derive(Debug, Args)]
-pub struct StopArgs;
-
-/// Stops the daemon if one runs, and says whether one did.
-pub fn stop_daemon() -> anyhow::Result<()> {
-    if client::stop_daemon(&NookDir::from_home()?)? {
-        println!("stopped the nook daemon");
-    } else {
-        println!("no nook daemon was running");
-    }
-    Ok(())
 }

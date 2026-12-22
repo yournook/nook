@@ -11,9 +11,8 @@ use nook_core::event::{
     Subject, Verdict,
 };
 use nook_core::limit;
-use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
-use nook_core::project::{DisplayName, Project, ProjectName, Registry};
+use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::status::{
     AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
@@ -21,10 +20,9 @@ use nook_core::status::{
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
-use nook_client as client;
 use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
 
-use crate::{current_project, terminal};
+use crate::{Here, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
@@ -91,32 +89,29 @@ pub fn status(
         json,
     }: StatusArgs,
 ) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
-    let registry = Registry::load(&nook)?;
-    let project = current_project(&registry)?;
-    let mut connection = client::connect(&nook)?;
+    let mut here = Here::open()?;
     let text = if let Some(id) = id {
-        let task = connection.task_details(project.name.clone(), id)?;
+        let task = here.details(id)?;
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
                 ..task
             };
-            to_json(&project, One { task })?
+            to_json(&here.project, One { task })?
         } else {
             details(&task, SystemTime::now())
         }
     } else {
-        let mut tasks = connection.tasks(project.name.clone())?;
+        let mut tasks = here.connection.tasks(here.name())?;
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
         if json {
-            to_json(&project, List { tasks })?
+            to_json(&here.project, List { tasks })?
         } else if closed {
-            closed_list(&registry.label(&project), &tasks)
+            closed_list(&here.registry.label(&here.project), &tasks)
         } else {
-            list(&registry.label(&project), &tasks)
+            list(&here.registry.label(&here.project), &tasks)
         }
     };
     terminal::print(&text)

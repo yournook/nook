@@ -70,6 +70,13 @@ impl Scheduler {
 
     /// The tasks of `project` that Nook has yet to push without being asked.
     pub(super) fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
+        // First, because without it every task that passed is read again each time, and
+        // they add up. Settings that cannot be read fail the push, which tells the user.
+        if let Ok((_, loaded)) = load_project(&self.0.nook, project)
+            && !loaded.config.auto_pull_request
+        {
+            return Ok(Vec::new());
+        }
         let store = self.open_store(project)?;
         let mut found = Vec::new();
         for task in store.tasks()?.iter().filter(|task| lacks_commit(task)) {
@@ -77,13 +84,6 @@ impl Scheduler {
             if is_left_to_nook(task, &history) && history.ran_with_auto() {
                 found.push(task.id);
             }
-        }
-        // Settings that cannot be read fail the push, which tells the user.
-        if !found.is_empty()
-            && let Ok((_, loaded)) = load_project(&self.0.nook, project)
-            && !loaded.config.auto_pull_request
-        {
-            found.clear();
         }
         Ok(found)
     }

@@ -46,7 +46,8 @@ impl Scheduler {
         id: TaskId,
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let read = load_project(&self.0.nook, project)?;
+        let (registered, loaded) = &read;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
         // The lock is held to the end. It is taken before `running`, and never the
@@ -98,11 +99,11 @@ impl Scheduler {
             }
             Runs::Checks(more_time) => {
                 // Queued tasks have waited longer, so they take free slots first.
-                self.fill(running, &mut store, project, limit)?;
+                self.fill(running, &mut store, project, &read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
                 store.change_state_in_slot(id, change, limit)?
             }
         };
-        Ok(self.start_requested(running, &mut store, project, limit, task))
+        Ok(self.start_requested(running, &mut store, project, &read, task))
     }
 }

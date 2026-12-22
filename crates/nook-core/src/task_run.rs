@@ -18,7 +18,7 @@ use crate::agent::{self, AgentRun};
 use crate::changes::{self, Changes};
 use crate::check::{self, CheckRun};
 use crate::commit;
-use crate::config::{self, LoadedConfig, load_project};
+use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
@@ -28,7 +28,7 @@ use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::prepared;
-use crate::project::{Project, ProjectName};
+use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
 use crate::retry::Found;
@@ -48,18 +48,19 @@ use crate::worktree::{self, Preparation};
 /// Verifying.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
-    nook: &'a NookDir,
-    stores: &'a Stores,
-    supervisor: &'a Supervisor,
+    pub(crate) nook: &'a NookDir,
+    pub(crate) stores: &'a Stores,
+    pub(crate) supervisor: &'a Supervisor,
     /// Where the exclusive checks of every project wait for their turn.
-    line: &'a Line,
+    pub(crate) line: &'a Line,
     /// Holds `true` once the user has interrupted the task.
-    interrupted: &'a watch::Receiver<bool>,
-    project: &'a ProjectName,
-    git_dir: PathBuf,
-    loaded: LoadedConfig,
-    /// The environment of the project, with its `[env]` applied.
-    environment: Environment,
+    pub(crate) interrupted: &'a watch::Receiver<bool>,
+    pub(crate) project: &'a ProjectName,
+    pub(crate) git_dir: PathBuf,
+    /// The configuration from the default branch and from `~/.nook/nook.toml`.
+    pub(crate) loaded: LoadedConfig,
+    /// The environment of the daemon, with the `[env]` of the project applied.
+    pub(crate) environment: Environment,
 }
 
 /// What a run of the checks verifies, and what it compares the results with.
@@ -85,38 +86,7 @@ struct Before {
     git: Arc<TaskGit>,
 }
 
-impl<'a> TaskRun<'a> {
-    /// Reads the configuration of `project` from its default branch and from
-    /// `~/.nook/nook.toml`.
-    /// `environment` is the one of the daemon.
-    pub(crate) async fn load(
-        nook: &'a NookDir,
-        stores: &'a Stores,
-        supervisor: &'a Supervisor,
-        line: &'a Line,
-        environment: &Environment,
-        interrupted: &'a watch::Receiver<bool>,
-        project: &'a ProjectName,
-    ) -> Result<Self, Error> {
-        let (Project { git_dir, .. }, loaded) = {
-            let (nook, name) = (nook.clone(), project.clone());
-            spawn_blocking(move || load_project(&nook, &name))
-                .await
-                .expect("reading the configuration does not panic")?
-        };
-        Ok(Self {
-            nook,
-            stores,
-            supervisor,
-            line,
-            interrupted,
-            project,
-            git_dir,
-            environment: environment.with_overrides(&loaded.config.env),
-            loaded,
-        })
-    }
-
+impl TaskRun<'_> {
     /// Runs `task` to its end: from its first step if it is Preparing, from the agent
     /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
     /// agent runs on the terminal of `host`, which is taken then, and `changes` gets

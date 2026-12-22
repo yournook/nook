@@ -1,23 +1,625 @@
 //! `nook task`: manage the tasks of a project.
 
-pub mod attach;
-pub mod clean;
-pub mod decide;
-pub mod delete_logs;
-pub mod diff;
-pub mod drop;
 pub mod log;
-pub mod message;
 pub mod pull_request;
-pub mod recheck;
-pub mod retry;
-pub mod stop;
 
 use std::fs::File;
 use std::path::Path;
 
-use anyhow::Context;
+use anyhow::{Context, bail};
+use clap::builder::NonEmptyStringValueParser;
+use clap::{ArgGroup, Args};
+use nook_client as client;
+use nook_client::text::{lines, one_line};
+use nook_core::event::Verdict;
+use nook_core::limit::{self, GateLimit};
+use nook_core::paths::NookDir;
+use nook_core::project::Registry;
+use nook_core::protocol::{Request, Response};
+use nook_core::status::TaskReport;
+use nook_core::task::{TaskId, TaskState};
+use nook_core::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
+
+use crate::terminal::{self, Copier};
+use crate::{current_project, session, status};
 
 fn open(path: &Path) -> anyhow::Result<File> {
     File::open(path).with_context(|| format!("could not open {}", path.display()))
+}
+
+/// Talk to the agent of a task that runs interactively.
+///
+/// `nook run --interactive` starts one, and so does a conversation in the
+/// terminal UI.
+///
+/// Shows the terminal of the agent as it is now. Several terminals can be
+/// attached to one task. All show the same, each can type, and the agent gets
+/// the window size of the one that was attached or resized last.
+///
+/// Every key goes to the agent, except ctrl+g: ctrl+g and then q leaves the
+/// agent running, and ctrl+g twice sends ctrl+g. If the
+/// agent has not started yet, waits until it does.
+#[derive(Debug, Args)]
+pub struct AttachArgs {
+    /// The ID of the task.
+    task_id: TaskId,
+}
+
+/// Lets the user talk to the agent of the task `id` of the project of the current
+/// directory.
+pub fn attach(AttachArgs { task_id: id }: AttachArgs) -> anyhow::Result<()> {
+    session::ensure_terminal()?;
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    session::attach(&nook, client::connect(&nook)?, project, id)
+}
+
+/// Approve a task that needs review, so that it passes.
+///
+/// One decision covers the whole task, with every signal it has. Nook
+/// records that you approved it, with your reason if you give one, and the
+/// commit that the checks ran against. If the agent left a note for you, this says
+/// that you have read it.
+///
+/// Approving merges nothing. It is refused if the task branch no longer
+/// points to the commit that was checked.
+#[derive(Debug, Args)]
+pub struct ApproveArgs {
+    /// The ID of the task to approve.
+    task_id: TaskId,
+    /// Why you approve the task.
+    #[arg(long, value_parser = NonEmptyStringValueParser::new())]
+    reason: Option<String>,
+}
+
+/// Reject a task that needs review, so that it fails.
+///
+/// One decision covers the whole task, with every signal it has. Nook
+/// records that you rejected it, with your reason, and the commit that the
+/// checks ran against.
+///
+/// A rejected task is Failed and keeps its worktree and branch, until you
+/// retry, drop, or clean it.
+#[derive(Debug, Args)]
+pub struct RejectArgs {
+    /// The ID of the task to reject.
+    task_id: TaskId,
+    /// Why you reject the task.
+    #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]
+    reason: String,
+}
+
+pub fn approve(ApproveArgs { task_id, reason }: ApproveArgs) -> anyhow::Result<()> {
+    decide(task_id, Verdict::Approved { reason })
+}
+
+pub fn reject(RejectArgs { task_id, reason }: RejectArgs) -> anyhow::Result<()> {
+    decide(task_id, Verdict::Rejected { reason })
+}
+
+/// Records the decision `verdict` about the task `id` of the project of the
+/// current directory and says which it was.
+fn decide(id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let word = match verdict {
+        Verdict::Approved { .. } => "approved",
+        Verdict::Rejected { .. } => "rejected",
+    };
+    let request = Request::DecideTask {
+        project,
+        task: id,
+        run: None,
+        verdict,
+    };
+    match client::connect(&nook)?.request(&request)? {
+        Response::TaskDecided { .. } => {
+            println!("{word} task {id}");
+            Ok(())
+        }
+        other => Err(client::unexpected(other)),
+    }
+}
+
+/// Print the last message of the agent of a task.
+///
+/// Nobody can answer an agent that runs without a conversation, so this is where it
+/// says what it found. If it left a note for you there, the task needs review, and
+/// `nook status` shows the note. `nook task approve` says that you have read it.
+///
+/// The last message is the end of what the agent printed, at most 16 KiB. Escape
+/// sequences are left out. `nook task log 1 agent` prints everything.
+#[derive(Debug, Args)]
+pub struct MessageArgs {
+    /// The ID of the task.
+    task_id: TaskId,
+    /// The number of the run [default: the latest run that has a last message].
+    #[arg(long, value_name = "N")]
+    run: Option<u32>,
+}
+
+/// Prints the last message of the agent of the task `id` of the project of the current
+/// directory: of `run`, or else of the latest run that has one.
+pub fn message(MessageArgs { task_id: id, run }: MessageArgs) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let details = client::connect(&nook)?.task_details(project, id)?;
+    let runs = &details.agent_runs;
+    if let Some(run) = run
+        && !runs.iter().any(|report| report.run == run)
+    {
+        let existing: Vec<_> = runs.iter().map(|report| report.run.to_string()).collect();
+        bail!(
+            "the agent of task {id} has no run {run}; its runs are: {}",
+            existing.join(", ")
+        );
+    }
+    let said = runs
+        .iter()
+        .filter(|report| run.is_none_or(|run| report.run == run))
+        .rev()
+        .find_map(|report| Some((report.run, report.last_message.as_ref()?)));
+    let Some((said_in, message)) = said else {
+        let of_run = run.map_or_else(String::new, |run| format!(" in run {run}"));
+        bail!(
+            "task {id} has no last message{of_run}: an agent has one once it has ended, if it \
+             printed something, you did not talk to it, and its log still exists"
+        );
+    };
+    // Beside the message, so that the output is only what the agent said.
+    if run.is_none()
+        && let Some(last) = runs.last()
+        && last.run != said_in
+    {
+        eprintln!(
+            "This is from run {said_in}. Run {} has no last message.",
+            last.run
+        );
+    }
+    if message.is_cut {
+        let log = details
+            .logs
+            .iter()
+            .find(|log| log.run == said_in && log.name == "agent");
+        let log = log.map_or_else(String::new, |log| log.stdout.display().to_string());
+        eprintln!("The agent printed more before this: {}", one_line(&log));
+    }
+    terminal::print(&(lines(&message.text) + "\n"))
+}
+
+/// Print what a task changed, as a patch against its base commit.
+///
+/// This is the diff that the checks get as `NOOK_DIFF`. It exists once the
+/// agent has exited with code 0 and its changes are committed.
+///
+/// If the output is a terminal, control characters are shown escaped.
+/// Otherwise `git apply` accepts it on the base commit.
+#[derive(Debug, Args)]
+pub struct DiffArgs {
+    /// The ID of the task.
+    task_id: TaskId,
+    /// Print the changed files with their line counts instead.
+    #[arg(long)]
+    stat: bool,
+}
+
+/// Prints the diff of the task `id` of the project of the current directory, or
+/// with `stat` its changed files.
+pub fn diff(DiffArgs { task_id: id, stat }: DiffArgs) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let details = client::connect(&nook)?.task_details(project.clone(), id)?;
+    let Some(summary) = details.diff else {
+        bail!(
+            "task {id} is {} and has no diff; Nook records it after the agent has exited with code 0",
+            details.task.state
+        );
+    };
+    if stat {
+        return terminal::print(&status::changes(&summary));
+    }
+    let file = open(&nook.task_diff(&project, id))?;
+    let mut copier = Copier::new();
+    if copier.copy(file)?.is_break() {
+        return Ok(());
+    }
+    copier.finish()
+}
+
+/// Stop an active task, so that it ends in an error.
+///
+/// Stops setup, the agent, or the check that runs, with every process in
+/// its process group, and waits until the task has ended. Processes that
+/// ignore SIGTERM are killed after 5 seconds. The next queued task then
+/// starts.
+///
+/// The task keeps its worktree and branch, until you drop or clean it. A
+/// queued task is cancelled with `nook task drop` instead.
+#[derive(Debug, Args)]
+pub struct StopArgs {
+    /// The ID of the task to stop.
+    task_id: TaskId,
+}
+
+/// Stops the active task `id` of the project of the current directory, waits
+/// until it has ended, and prints the recorded reason.
+pub fn stop(StopArgs { task_id: id }: StopArgs) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::StopTask {
+        project: project.clone(),
+        task: id,
+    };
+    let task = connection.request_task(&request)?;
+    if task.state != TaskState::Error {
+        if connection.task_details(project, id)?.back_in_run.is_some() {
+            println!(
+                "stopped the conversation about task {id}, in which nothing happened. It is {} as before: {}",
+                task.state,
+                one_line(&task.reason)
+            );
+            return Ok(());
+        }
+        bail!(
+            "task {id} ended before it could be stopped, and is {}: {}",
+            task.state,
+            task.reason
+        );
+    }
+    println!("stopped task {id}: {}", one_line(&task.reason));
+    Ok(())
+}
+
+/// Run the checks of a task again on the commit that was checked.
+///
+/// The agent does not run again. Nook reads `nook.toml` and
+/// `~/.nook/nook.toml` again, except for `[worktree]`, which the worktree
+/// was prepared with, so a fixed check command is used and a new `[[gate]]`
+/// runs. Every check runs, and the state of the task is decided as for a new
+/// task.
+///
+/// A task whose check has another result than in an earlier run on the same
+/// commit, command, and environment needs review and cannot pass without
+/// you: running checks until they pass would hide a flaky test. `nook status`
+/// shows the signal, and the logs of every run stay.
+///
+/// Only a task that needs review, failed, or ended in an error is rechecked,
+/// and not one that you rejected. It is refused, and nothing changes, if it
+/// has no recorded commit, if its branch is gone or points to another commit,
+/// if its worktree is gone or has changes, or if no slot is free. A recheck
+/// never waits in the queue.
+///
+/// A gate that reached its limit in the last run can get more time with
+/// `--more-time`. Then only the gates that did not finish run again, each with
+/// twice its last limit or the one given with `--limit`, and the others keep
+/// their results. The limits are for this task only, and `nook.toml` stays as it
+/// is. A gate that goes on gets the files of its stopped run in
+/// `NOOK_STOPPED_CHECK_DIR`, if the commit, the command and the environment are
+/// the same.
+///
+/// Returns at once. Follow the task with `nook status`.
+#[derive(Debug, Args)]
+pub struct RecheckArgs {
+    /// The ID of the task to check again.
+    task_id: TaskId,
+    /// Run again only the gates that did not finish, with twice their last limit.
+    #[arg(long)]
+    more_time: bool,
+    /// The limit of a gate that did not finish, such as `mutants=90m`, instead of
+    /// twice its last one. Implies `--more-time`. Can be given more than once.
+    #[arg(long = "limit", value_name = "GATE=LIMIT", value_parser = gate_limit)]
+    limits: Vec<GateLimit>,
+}
+
+/// Reads `--limit`: the name of a gate, `=`, and a limit such as `90m`.
+fn gate_limit(text: &str) -> Result<GateLimit, String> {
+    let Some((name, given)) = text.split_once('=') else {
+        return Err(format!(
+            "expected GATE=LIMIT, such as mutants=90m, not {text:?}"
+        ));
+    };
+    if name.is_empty() {
+        return Err(format!("the name of the gate is missing in {text:?}"));
+    }
+    Ok(GateLimit {
+        name: name.to_owned(),
+        timeout: limit::parse(given)?,
+    })
+}
+
+/// Runs the checks of the task `id` of the project of the current directory
+/// again and says so, without waiting for them.
+///
+/// With `more_time`, only the gates that did not finish run again, each with the
+/// limit in `limits` or else with twice its last one.
+pub fn recheck(args: RecheckArgs) -> anyhow::Result<()> {
+    let RecheckArgs {
+        task_id: id,
+        more_time,
+        limits,
+    } = args;
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let more_time = if more_time || !limits.is_empty() {
+        let details = connection.task_details(project.clone(), id)?;
+        let given = with_more_time(id, details.did_not_finish(), limits)?;
+        Some(given)
+    } else {
+        None
+    };
+    connection.request_task(&Request::RecheckTask {
+        project,
+        task: id,
+        more_time: more_time.clone().unwrap_or_default(),
+    })?;
+    match more_time {
+        Some(given) => {
+            let given: Vec<String> = given
+                .iter()
+                .map(|gate| format!("{} {}", one_line(&gate.name), limit::show(gate.timeout)))
+                .collect();
+            println!("rechecking task {id} with more time: {}", given.join(", "));
+        }
+        None => println!("rechecking task {id}"),
+    }
+    Ok(())
+}
+
+/// The limits that the gates of task `id` get that did not finish: `suggested`, with
+/// the ones that the user gave instead.
+fn with_more_time(
+    id: TaskId,
+    suggested: Vec<GateLimit>,
+    given: Vec<GateLimit>,
+) -> anyhow::Result<Vec<GateLimit>> {
+    if suggested.is_empty() {
+        bail!("every gate of task {id} finished in the last run, so none gets more time");
+    }
+    let mut limits = suggested;
+    for gate in given {
+        let Some(known) = limits.iter_mut().find(|known| known.name == gate.name) else {
+            let names: Vec<&str> = limits.iter().map(|known| known.name.as_str()).collect();
+            bail!(
+                "the gate {:?} of task {id} did not run out of time; these did: {}",
+                gate.name,
+                names.join(", ")
+            );
+        };
+        known.timeout = gate.timeout;
+    }
+    Ok(limits)
+}
+
+/// Run the agent of a task again, on top of what it already did.
+///
+/// The agent runs in the same worktree and on the same branch. Earlier
+/// commits stay, and so do changes that the agent or you left there: what is
+/// not committed is committed after the agent. Then every check runs as for a
+/// new task, and the whole change since the task began is judged.
+///
+/// Nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
+/// `[worktree]`, which the worktree was prepared with. If setup or another
+/// part of the preparation failed, `[worktree]` is read again too and the
+/// preparation runs again.
+///
+/// Only a task that failed, ended in an error, or was dropped is retried. A
+/// dropped one gets a new worktree from its branch, which is prepared like the
+/// first one. Reject a task that needs review first. It is refused, and
+/// nothing changes, if the branch is gone, if the worktree of a task that was
+/// not dropped is gone, or if another branch is checked out in it.
+///
+/// Returns at once. If no slot is free, the task waits in the queue, and
+/// `nook task drop` cancels it. Follow the task with `nook status`. A task
+/// that `nook run --interactive` started is interactive again: talk to the
+/// agent with `nook task attach`.
+#[derive(Debug, Args)]
+pub struct RetryArgs {
+    /// The ID of the task to run again.
+    task_id: TaskId,
+    /// What to add to what you asked for. The agent gets the first prompt, with the
+    /// text of the issue if there is one, then what you added in earlier retries,
+    /// and this last [default: only the first prompt again].
+    #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+    prompt: Option<String>,
+    /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
+    /// agent of the last run].
+    #[arg(long, value_name = "NAME")]
+    agent: Option<String>,
+}
+
+/// Runs the agent of the task `id` of the project of the current directory again
+/// and says whether it started or waits, without waiting for it.
+pub fn retry(args: RetryArgs) -> anyhow::Result<()> {
+    let RetryArgs {
+        task_id: id,
+        prompt,
+        agent,
+    } = args;
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let task = client::connect(&nook)?.request_task(&Request::RetryTask {
+        project,
+        task: id,
+        prompt,
+        agent,
+    })?;
+    match task.state {
+        TaskState::Queued => println!("queued task {id} for a retry"),
+        _ => println!("retrying task {id}"),
+    }
+    Ok(())
+}
+
+/// Give up a task that is queued or has ended.
+///
+/// Removes the worktree and keeps the branch and the logs. What is not
+/// committed in the worktree is committed to the branch first, and the command
+/// prints the commit. Ignored files, such as build output, are deleted.
+///
+/// It is refused, and the worktree stays, if a file that Nook copied into it
+/// was edited, because Nook does not commit those, or if another branch is
+/// checked out in it. Stop an active task first, and wait for one that is
+/// being pushed.
+///
+/// `nook status --closed` lists the task, and `nook task retry` runs it again
+/// from its branch. Use `nook task clean` after you merged the branch.
+#[derive(Debug, Args)]
+pub struct DropArgs {
+    /// The ID of the task to drop.
+    task_id: TaskId,
+    /// Why you drop it.
+    #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+    note: Option<String>,
+}
+
+/// Drops the task `id` of the project of the current directory, with the `note` of
+/// the user, and prints what that did.
+pub fn drop_task(DropArgs { task_id: id, note }: DropArgs) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let request = Request::DropTask {
+        project,
+        task: id,
+        note,
+    };
+    match connection.request(&request)? {
+        Response::TaskDropped(Ended {
+            task,
+            worktree,
+            outcome,
+        }) => print!("{}", drop_summary(&task, &worktree, &outcome)),
+        other => return Err(client::unexpected(other)),
+    }
+    Ok(())
+}
+
+fn drop_summary(task: &TaskReport, worktree: &Path, outcome: &DropOutcome) -> String {
+    let id = task.id;
+    let branch = one_line(&task.branch);
+    let removed = format!(
+        "dropped task {id}\nremoved the worktree {}\n",
+        one_line(&worktree.to_string_lossy())
+    );
+    match outcome {
+        DropOutcome::Cancelled => format!("dropped task {id}, which was queued\n"),
+        DropOutcome::WorktreeRemoved { saved: None } => {
+            format!("{removed}kept the branch {branch}\n")
+        }
+        DropOutcome::WorktreeRemoved {
+            saved: Some(commit),
+        } => format!(
+            "{removed}kept the branch {branch}, with the uncommitted changes in commit {commit}\n"
+        ),
+        DropOutcome::NoWorktree => format!("dropped task {id}\nfound no worktree to remove\n"),
+    }
+}
+
+/// Remove the worktree of a finished task, or cancel a queued task.
+///
+/// This is for a task that you are done with, for example after you merged its
+/// branch. `nook task drop` gives one up, and can be undone.
+///
+/// A task that is queued for a retry is cancelled, and its worktree is
+/// removed as for a finished one.
+///
+/// The branch is deleted only if it is merged into the base branch. A
+/// worktree with uncommitted changes is not removed, and a task that is
+/// active or being pushed cannot be cleaned. The logs of the task are kept until
+/// `nook task delete-logs` deletes them.
+#[derive(Debug, Args)]
+pub struct CleanArgs {
+    /// The ID of the task to clean.
+    task_id: TaskId,
+}
+
+/// Cleans the task `id` of the project of the current directory and prints
+/// what that did.
+pub fn clean(CleanArgs { task_id: id }: CleanArgs) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    match connection.request(&Request::CleanTask { project, task: id })? {
+        Response::TaskCleaned(Ended {
+            task,
+            worktree,
+            outcome,
+        }) => print!("{}", summary(&task, &worktree, &outcome)),
+        other => return Err(client::unexpected(other)),
+    }
+    Ok(())
+}
+
+fn summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> String {
+    let id = task.id;
+    let branch = one_line(&task.branch);
+    let worktree = one_line(&worktree.to_string_lossy());
+    match outcome {
+        Outcome::Cancelled => format!("cancelled task {id}, which was queued\n"),
+        Outcome::BranchDeleted => format!(
+            "cleaned task {id}\n\
+             removed the worktree {worktree}\n\
+             deleted the branch {branch}, which was merged\n"
+        ),
+        Outcome::BranchKept(KeptBecause::Unmerged { base }) => format!(
+            "cleaned task {id}\n\
+             removed the worktree {worktree}\n\
+             kept the branch {branch}, which has commits not merged into {}\n",
+            one_line(base)
+        ),
+        Outcome::BranchKept(KeptBecause::WorktreeNotFound) => format!(
+            "cleaned task {id}\n\
+             found no worktree of the task at {worktree}\n\
+             kept the branch {branch}, which may not be the task's own\n"
+        ),
+        Outcome::NothingFound => {
+            format!("cleaned task {id}\nfound no worktree or branch to remove\n")
+        }
+    }
+}
+
+/// Delete the logs of a closed task, or of every closed task.
+///
+/// A task is closed once its pull request is merged, or it is cleaned or dropped.
+///
+/// The logs hold the output of setup, the agent, and the checks. What
+/// `nook status` shows of the task besides them is kept.
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("target").required(true).args(["task_id", "all"]))]
+pub struct DeleteLogsArgs {
+    /// The ID of the closed task.
+    task_id: Option<TaskId>,
+    /// Delete the logs of every closed task of the current project.
+    #[arg(long)]
+    all: bool,
+}
+
+/// Deletes the logs of the closed task `id` of the project of the current
+/// directory, or of every closed task if `id` is `None`, and prints which.
+pub fn delete_logs(
+    // The parser makes sure that the ID is missing only with `--all`.
+    DeleteLogsArgs {
+        task_id: id,
+        all: _,
+    }: DeleteLogsArgs,
+) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = current_project(&Registry::load(&nook)?)?.name;
+    let mut connection = client::connect(&nook)?;
+    let deleted = match connection.request(&Request::DeleteLogs { project, task: id })? {
+        Response::LogsDeleted { tasks } => tasks,
+        other => return Err(client::unexpected(other)),
+    };
+    match id {
+        Some(id) if deleted.is_empty() => println!("task {id} has no logs"),
+        None if deleted.is_empty() => println!("no closed task has logs"),
+        _ => {
+            for id in deleted {
+                println!("deleted the logs of task {id}");
+            }
+        }
+    }
+    Ok(())
 }

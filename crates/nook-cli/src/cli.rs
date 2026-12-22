@@ -42,33 +42,33 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum ProjectCommand {
-    Rename(crate::project::rename::RenameArgs),
-    Remove(crate::project::remove::RemoveArgs),
-    Relocate(crate::project::relocate::RelocateArgs),
+    Rename(crate::project::RenameArgs),
+    Remove(crate::project::RemoveArgs),
+    Relocate(crate::project::RelocateArgs),
 }
 
 #[derive(Debug, Subcommand)]
 pub enum TaskCommand {
-    Attach(crate::task::attach::AttachArgs),
+    Attach(crate::task::AttachArgs),
     Log(crate::task::log::LogArgs),
-    Message(crate::task::message::MessageArgs),
-    Diff(crate::task::diff::DiffArgs),
-    Approve(crate::task::decide::ApproveArgs),
-    Reject(crate::task::decide::RejectArgs),
-    Stop(crate::task::stop::StopArgs),
-    Recheck(crate::task::recheck::RecheckArgs),
-    Retry(crate::task::retry::RetryArgs),
+    Message(crate::task::MessageArgs),
+    Diff(crate::task::DiffArgs),
+    Approve(crate::task::ApproveArgs),
+    Reject(crate::task::RejectArgs),
+    Stop(crate::task::StopArgs),
+    Recheck(crate::task::RecheckArgs),
+    Retry(crate::task::RetryArgs),
     Pr(crate::task::pull_request::PrArgs),
     Merge(crate::task::pull_request::MergeArgs),
     ClosePr(crate::task::pull_request::ClosePrArgs),
-    Drop(crate::task::drop::DropArgs),
-    Clean(crate::task::clean::CleanArgs),
-    DeleteLogs(crate::task::delete_logs::DeleteLogsArgs),
+    Drop(crate::task::DropArgs),
+    Clean(crate::task::CleanArgs),
+    DeleteLogs(crate::task::DeleteLogsArgs),
 }
 
 #[derive(Debug, Subcommand)]
 pub enum DaemonCommand {
-    Run(crate::daemon::run::RunArgs),
-    Start(crate::daemon::start::StartArgs),
-    Stop(crate::daemon::stop::StopArgs),
+    Run(crate::daemon::RunArgs),
+    Start(crate::daemon::StartArgs),
+    Stop(crate::daemon::StopArgs),
 }

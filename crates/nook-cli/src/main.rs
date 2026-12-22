@@ -52,37 +52,37 @@ fn run() -> anyhow::Result<ExitCode> {
 
 fn run_project_command(action: ProjectCommand) -> anyhow::Result<()> {
     match action {
-        ProjectCommand::Rename(args) => project::rename::rename(args),
-        ProjectCommand::Remove(args) => project::remove::remove(args),
-        ProjectCommand::Relocate(args) => project::relocate::relocate(args),
+        ProjectCommand::Rename(args) => project::rename(args),
+        ProjectCommand::Remove(args) => project::remove(args),
+        ProjectCommand::Relocate(args) => project::relocate(args),
     }
 }
 
 fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
     match action {
-        TaskCommand::Attach(args) => task::attach::attach(args),
+        TaskCommand::Attach(args) => task::attach(args),
         TaskCommand::Log(args) => task::log::log(args),
-        TaskCommand::Message(args) => task::message::message(args),
-        TaskCommand::Diff(args) => task::diff::diff(args),
-        TaskCommand::Approve(args) => task::decide::approve(args),
-        TaskCommand::Reject(args) => task::decide::reject(args),
-        TaskCommand::Stop(args) => task::stop::stop(args),
-        TaskCommand::Recheck(args) => task::recheck::recheck(args),
-        TaskCommand::Retry(args) => task::retry::retry(args),
+        TaskCommand::Message(args) => task::message(args),
+        TaskCommand::Diff(args) => task::diff(args),
+        TaskCommand::Approve(args) => task::approve(args),
+        TaskCommand::Reject(args) => task::reject(args),
+        TaskCommand::Stop(args) => task::stop(args),
+        TaskCommand::Recheck(args) => task::recheck(args),
+        TaskCommand::Retry(args) => task::retry(args),
         TaskCommand::Pr(args) => task::pull_request::open_pull_request(args),
         TaskCommand::Merge(args) => task::pull_request::merge(args),
         TaskCommand::ClosePr(args) => task::pull_request::close_pull_request(args),
-        TaskCommand::Drop(args) => task::drop::drop_task(args),
-        TaskCommand::Clean(args) => task::clean::clean(args),
-        TaskCommand::DeleteLogs(args) => task::delete_logs::delete_logs(args),
+        TaskCommand::Drop(args) => task::drop_task(args),
+        TaskCommand::Clean(args) => task::clean(args),
+        TaskCommand::DeleteLogs(args) => task::delete_logs(args),
     }
 }
 
 fn run_daemon_command(action: DaemonCommand) -> anyhow::Result<()> {
     match action {
-        DaemonCommand::Run(args) => daemon::run::run_daemon(args),
-        DaemonCommand::Start(_) => daemon::start::start_daemon(),
-        DaemonCommand::Stop(_) => daemon::stop::stop_daemon(),
+        DaemonCommand::Run(args) => daemon::run_daemon(args),
+        DaemonCommand::Start(_) => daemon::start_daemon(),
+        DaemonCommand::Stop(_) => daemon::stop_daemon(),
     }
 }
 

@@ -165,6 +165,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/9/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
@@ -188,6 +190,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/10/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
@@ -216,6 +220,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/11/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 

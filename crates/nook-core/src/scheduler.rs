@@ -585,6 +585,9 @@ impl Scheduler {
 mod exclusive_tests;
 
 #[cfg(test)]
+mod rules;
+
+#[cfg(test)]
 mod tests {
     use std::fs;
     use std::num::NonZeroUsize;

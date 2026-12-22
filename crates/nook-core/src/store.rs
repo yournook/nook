@@ -1,10 +1,10 @@
 //! The event store of a project, `~/.nook/projects/<project>/nook.db`.
 //!
 //! Everything that happens to a task is appended to the `events` table, which is never
-//! updated or deleted from; triggers reject both. The database holds nothing else. What the
-//! tasks are now comes out when the events are taken in one after the other, which
-//! [`crate::task::fold`] does. The stores that are opened from the same [`Stores`] keep the
-//! result together, so that each event is read once.
+//! updated or deleted from; triggers reject both. What the tasks are now comes out when the
+//! events are taken in one after the other, which [`crate::task::fold`] does. The stores
+//! that are opened from the same [`Stores`] keep the result together, so that each event is
+//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub.
 //!
 //! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
 //! store refuses a database with another one.
@@ -14,6 +14,7 @@
 
 #[cfg(test)]
 pub(crate) mod fixture;
+mod issues;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
@@ -48,9 +49,14 @@ const WAL_RETRY: Duration = Duration::from_millis(5);
 
 const SCHEMA: &str = include_str!("store/schema.sql");
 
-/// The version of [`SCHEMA`] and of the events in it. 34 added
+/// The tables of the issues, which a database from before version 34 does not have.
+const ISSUES: &str = include_str!("store/issues.sql");
+
+/// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
+/// [`Event::RefsRead`], 34 added [`ISSUES`], 35
+/// [`Subject::MovedTests`](crate::event::Subject::MovedTests), and 36
 /// [`Event::ProcessesLeft`].
-const VERSION: u32 = 34;
+const VERSION: u32 = 36;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -325,6 +331,7 @@ impl EventStore {
             Some(_) => {}
             None => tx.execute_batch(SCHEMA).in_db(path)?,
         }
+        tx.execute_batch(ISSUES).in_db(path)?;
         tx.pragma_update(None, "user_version", VERSION)
             .in_db(path)?;
         tx.commit().in_db(path)
@@ -1562,11 +1569,18 @@ mod tests {
             .conn
             .pragma_update(None, "user_version", OLDEST)
             .unwrap();
+        // It is from before there were issues in it.
+        store
+            .conn
+            .execute_batch("DROP TABLE issues; DROP TABLE issue_sync;")
+            .unwrap();
         drop(store);
 
         let store = fixture.open();
 
         assert_eq!(store.task(id).unwrap().branch, "nook/1");
+        assert_eq!(store.issues().unwrap(), []);
+        assert_eq!(store.issue_sync().unwrap(), None);
         let version: u32 = store
             .conn
             .pragma_query_value(None, "user_version", |row| row.get(0))

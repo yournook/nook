@@ -188,7 +188,8 @@ $ nook status --json
       "waiting_check": null,
       "activity": null
     }
-  ]
+  ],
+  "issues": null
 }
 
 $ nook status 1 --json
@@ -932,6 +933,26 @@ $ nook status 9 --json
       {
         "kind": "nothing_changed",
         "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
           "type": "check",
           "name": "fmt"
         },
@@ -1052,6 +1073,26 @@ $ nook status 10 --json
           "line": 12
         },
         "detail": "about a line"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
       },
       {
         "kind": "nothing_changed",
@@ -1181,6 +1222,26 @@ $ nook status 11 --json
           "line": 12
         },
         "detail": "about a line"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
       },
       {
         "kind": "nothing_changed",

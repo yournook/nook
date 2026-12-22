@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::fmt::Write as _;
 use std::thread;
 
 use common::StopDaemon;
@@ -34,9 +35,16 @@ async fn waits() {
 }
 ";
 
-/// The state and the signals of a task whose agent is `agent`, in a repository
-/// with the files `files`.
-fn run_in(files: &[(&str, &str)], agent: &FakeAgent) -> (Value, Value) {
+/// What `nook status` says about a task that has ended.
+struct Ended {
+    state: Value,
+    signals: Value,
+    /// The details as text.
+    text: String,
+}
+
+/// How a task ends whose agent is `agent`, in a repository with the files `files`.
+fn run_in(files: &[(&str, &str)], agent: &FakeAgent) -> Ended {
     let dir = TempHome::new();
     let agent = agent.write_to(dir.path());
     let repo = TestRepo::init(dir.path().join("repo"));
@@ -63,15 +71,20 @@ fn run_in(files: &[(&str, &str)], agent: &FakeAgent) -> (Value, Value) {
 
     let ended = nook(&["run", "a prompt", "--wait"]);
     let status = nook(&["status", "1", "--json"]);
+    let text = nook(&["status", "1"]);
 
     let mut json: Value = serde_json::from_slice(&status.stdout).expect("the output is JSON");
     let task = &mut json["task"];
     let code = if task["state"] == "passed" { 0 } else { 6 };
     assert_eq!(ended.status.code(), Some(code), "{}", stderr_of(&ended));
-    (task["state"].take(), task["signals"].take())
+    Ended {
+        state: task["state"].take(),
+        signals: task["signals"].take(),
+        text: String::from_utf8(text.stdout).expect("the output is UTF-8"),
+    }
 }
 
-fn run(agent: &FakeAgent) -> (Value, Value) {
+fn run(agent: &FakeAgent) -> Ended {
     run_in(
         &[("src/lib.rs", UNIT), ("tests/cli.rs", INTEGRATION)],
         agent,
@@ -98,7 +111,7 @@ fn assert_signals(cases: Vec<(FakeAgent, Vec<Value>)>) {
     thread::scope(|scope| {
         for (agent, expected) in cases {
             scope.spawn(move || {
-                let (state, signals) = run(&agent);
+                let Ended { state, signals, .. } = run(&agent);
                 let expected_state = if expected.is_empty() {
                     "passed"
                 } else {
@@ -186,20 +199,84 @@ fn a_removed_ignored_or_weakened_test_needs_review_and_is_named() {
     ]);
 }
 
+/// A test on three lines with two assertions, whose name ends in `number`.
+fn numbered(number: u32) -> String {
+    format!(
+        "#[test]\nfn checks_{number:02}() {{\n    assert!(true); assert_eq!({number}, {number}); }}\n"
+    )
+}
+
+/// An agent that moves the tests 0 to 17 of `tests/cli.rs` to nine files, two to each, and
+/// `change`s the text of the file with the last two.
+fn moves_18_tests(change: impl Fn(String) -> String) -> FakeAgent {
+    (0..9).fold(
+        FakeAgent::new().step(delete("tests/cli.rs")),
+        |agent, file| {
+            let two = numbered(2 * file) + &numbered(2 * file + 1);
+            let two = if file == 8 { change(two) } else { two };
+            agent.write(&format!("tests/part_{file}.rs"), &two)
+        },
+    )
+}
+
+/// The name and both places of the test `number` after [`moves_18_tests`].
+fn places(number: u32) -> (String, u32, String, u32) {
+    let to = format!("tests/part_{}.rs", number / 2);
+    let line = |above: u32| 3 * above + 2;
+    let name = format!("checks_{number:02}");
+    (name, line(number), to, line(number % 2))
+}
+
+/// The signal for the tests 0 to `count` that moved, and its lines in the text.
+fn moved(count: u32) -> (Value, String) {
+    let detail = format!("{count} tests moved to 9 other files with the same code");
+    let mut text = format!("  test_weakened  {detail}\n");
+    let mut tests = Vec::new();
+    for (name, line, to, to_line) in (0..count).map(places) {
+        let place = format!("{name} from tests/cli.rs:{line} to {to}:{to_line}");
+        let _ = writeln!(text, "{:19}{place}", "");
+        tests.push(json!({
+            "name": name,
+            "from": { "path": "tests/cli.rs", "line": line },
+            "to": { "path": to, "line": to_line },
+        }));
+    }
+    let signal = json!({
+        "kind": "test_weakened",
+        "subject": { "type": "moved_tests", "tests": tests },
+        "detail": detail,
+    });
+    (signal, text)
+}
+
 #[test]
-fn a_test_that_moved_to_another_file_needs_review_and_names_both_places() {
-    let moved = FakeAgent::new()
-        .step(delete("tests/cli.rs"))
-        .write("tests/other.rs", &format!("\n{INTEGRATION}"));
-    let signal = |name: &str, line: u32| {
-        let detail = format!(
-            "the test {name} was removed from tests/cli.rs:{line} \
-             and one with the same name added at tests/other.rs:{}",
-            line + 1
-        );
-        weakened("tests/cli.rs", line, &detail)
-    };
-    assert_signals(vec![(moved, vec![signal("starts", 2), signal("waits", 7)])]);
+fn tests_that_only_moved_are_one_signal_that_names_all_of_them() {
+    let before: String = (0..18).map(numbered).collect();
+
+    let ended = run_in(&[("tests/cli.rs", &before)], &moves_18_tests(|same| same));
+
+    let (signal, lines) = moved(18);
+    assert_eq!(ended.state, "needs_review");
+    assert_eq!(ended.signals, json!([signal]));
+    let section = format!("\nsignals\n{lines}\n");
+    assert!(ended.text.contains(&section), "{}", ended.text);
+}
+
+#[test]
+fn a_moved_test_that_lost_an_assertion_has_a_signal_of_its_own() {
+    let before: String = (0..18).map(numbered).collect();
+    let agent = moves_18_tests(|two| two.replace("assert_eq!(17, 17); ", ""));
+
+    let ended = run_in(&[("tests/cli.rs", &before)], &agent);
+
+    let (signal, lines) = moved(17);
+    let detail = "the test checks_17 was removed from tests/cli.rs:53 and one with the same \
+                  name added at tests/part_8.rs:5, which has 1 assertion instead of 2";
+    let weaker = weakened("tests/cli.rs", 53, detail);
+    assert_eq!(ended.state, "needs_review");
+    assert_eq!(ended.signals, json!([weaker, signal]));
+    let section = format!("\nsignals\n  test_weakened  tests/cli.rs:53: {detail}\n{lines}\n");
+    assert!(ended.text.contains(&section), "{}", ended.text);
 }
 
 #[test]
@@ -236,7 +313,8 @@ fn a_rust_file_that_does_not_parse_needs_review() {
 #[test]
 fn a_project_without_a_rust_file_has_no_signal() {
     let agent = FakeAgent::new().write("test.py", "def test_b(): pass\n");
-    let (state, signals) = run_in(&[("test.py", "def test_a(): assert True\n")], &agent);
+    let Ended { state, signals, .. } =
+        run_in(&[("test.py", "def test_a(): assert True\n")], &agent);
     assert_eq!(state, "passed");
     assert_eq!(signals, json!([]));
 }

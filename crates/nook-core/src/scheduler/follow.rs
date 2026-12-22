@@ -2,8 +2,9 @@
 //!
 //! GitHub is asked for every open pull request of a project in one request, once per
 //! [`INTERVAL`] and after each push. Its request limit is therefore far away, however many
-//! tasks there are. A project without an open pull request asks for nothing. While GitHub
-//! does not answer, it is asked less and less often, and the last answer stays.
+//! tasks there are. While GitHub does not answer, it is asked less and less often, and the
+//! last answer stays. The same request asks for the [`issues`] of a project that wants
+//! them. A project without them and without an open pull request asks for nothing.
 //!
 //! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
 //! the user is derived from the last answer, see
@@ -13,6 +14,8 @@
 //! Nothing here is remembered over a restart but what is in the event store, and every
 //! step can be done again.
 
+mod issues;
+
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::Path;
@@ -21,6 +24,7 @@ use std::time::{Duration, SystemTime};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+use self::issues::Reading;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
@@ -39,7 +43,7 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree;
 
-/// How often GitHub is asked about the pull requests of a project.
+/// How often GitHub is asked about the pull requests and the issues of a project.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
 
 /// The most intervals from one try to the next while GitHub does not answer.
@@ -113,7 +117,13 @@ impl Scheduler {
             }
         };
         for project in registry.projects() {
-            if !self.0.nook.database(&project.name).exists() {
+            // Reading the settings takes a while, and a first task that comes meanwhile is
+            // for the next round.
+            let has_database = self.0.nook.database(&project.name).exists();
+            let loaded = load_project(&self.0.nook, &project.name);
+            let label = loaded.map(|(_, loaded)| loaded.config.issue_label);
+            // Without a task, only the issues are a reason to have a database.
+            if !has_database && !matches!(label, Ok(Some(_))) {
                 continue;
             }
             let pace = memory.paces.entry(project.name.clone()).or_default();
@@ -125,13 +135,13 @@ impl Scheduler {
                     store,
                     log_tries: &mut memory.log_tries,
                 };
-                round.ask(pace)
+                round.ask(pace, label)
             });
             if let Err(error) = asked {
                 tracing::error!(
                     project = project.name.as_str(),
                     error = describe(&error),
-                    "could not follow the pull requests of the project"
+                    "could not follow the pull requests and the issues of the project"
                 );
             }
         }
@@ -205,7 +215,9 @@ impl Scheduler {
 }
 
 impl Round<'_> {
-    fn ask(&mut self, pace: &mut Pace) -> Result<(), Error> {
+    /// Asks about the open pull requests and the issues with `label`, the setting of the
+    /// project.
+    fn ask(&mut self, pace: &mut Pace, label: Result<Option<String>, Error>) -> Result<(), Error> {
         let mut open: BTreeMap<String, Vec<(Task, PullRequest)>> = BTreeMap::new();
         for task in self.store.tasks()? {
             let Some(pull_request) = task.pull_request.clone() else {
@@ -229,7 +241,8 @@ impl Round<'_> {
                 Some((PullRequestState::Closed, _)) => {}
             }
         }
-        if open.is_empty() {
+        let mut reading = self.start_reading(label)?;
+        if open.is_empty() && reading.is_none() {
             return Ok(());
         }
         if pace.pause > 0 {
@@ -237,41 +250,82 @@ impl Round<'_> {
             return Ok(());
         }
 
+        if let Some(Reading { repository, .. }) = &reading
+            && !open.keys().any(|known| is_same(known, repository))
+        {
+            open.insert(repository.clone(), Vec::new());
+        }
         let mut has_failed = false;
         for (repository, tasks) in &open {
             let github = GitHub {
                 environment: &self.scheduler.0.environment,
                 repository,
             };
-            for tasks in tasks.chunks(BATCH) {
+            let mut reading =
+                { reading.as_mut() }.filter(|reading| is_same(&reading.repository, repository));
+            let mut chunks = tasks.chunks(BATCH);
+            loop {
+                let tasks = chunks.next().unwrap_or_default();
                 let numbers: Vec<u64> = tasks.iter().map(|(_, open)| open.number).collect();
-                let mut answers = match github.status_of(&numbers) {
-                    Ok(answers) => answers,
-                    Err(error) => {
-                        has_failed = true;
-                        let detail = match error {
-                            Error::GitHub { detail } => detail,
-                            error => describe(&error),
-                        };
-                        for (task, pull_request) in tasks {
-                            self.lost(task, pull_request, pace, &detail)?;
-                        }
-                        continue;
+                let mut parts = reading.as_ref().map_or_default(|reading| reading.parts());
+                let asks_for_issues = !parts.is_empty();
+                if !numbers.is_empty() {
+                    parts.push(pull_request::statuses(&numbers));
+                }
+                if parts.is_empty() {
+                    break;
+                }
+                let mut answers = github.ask(&parts).map_err(detail_of);
+                if asks_for_issues && let Some(reading) = &mut reading {
+                    match &mut answers {
+                        Ok(answers) => reading.take(answers),
+                        Err(detail) => reading.fail(detail.clone()),
                     }
-                };
-                pace.last_answer = Some(SystemTime::now());
-                for (task, pull_request) in tasks {
-                    if let Some(answer) = answers.remove(&pull_request.number) {
-                        self.observe(&github, task, pull_request, answer)?;
-                    } else {
-                        let detail = "GitHub does not show this pull request";
-                        self.lost(task, pull_request, pace, detail)?;
-                    }
+                }
+                if !numbers.is_empty() {
+                    let statuses = answers.and_then(|mut answers| {
+                        pull_request::read_statuses(&mut answers, &numbers).map_err(detail_of)
+                    });
+                    has_failed |= statuses.is_err();
+                    self.take_statuses(&github, tasks, statuses, pace)?;
                 }
             }
         }
+        if let Some(reading) = &reading {
+            has_failed |= reading.has_failed();
+            reading.save(&mut self.store)?;
+        }
         pace.failures = if has_failed { pace.failures + 1 } else { 0 };
         pace.pause = 2_u32.saturating_pow(pace.failures).min(LONGEST_PAUSE) - 1;
+        Ok(())
+    }
+
+    /// Takes in what GitHub said about the pull requests of `tasks`, or why it said nothing.
+    fn take_statuses(
+        &mut self,
+        github: &GitHub<'_>,
+        tasks: &[(Task, PullRequest)],
+        statuses: Result<HashMap<u64, PullRequestStatus>, String>,
+        pace: &mut Pace,
+    ) -> Result<(), Error> {
+        let mut statuses = match statuses {
+            Ok(statuses) => statuses,
+            Err(detail) => {
+                for (task, pull_request) in tasks {
+                    self.lost(task, pull_request, pace, &detail)?;
+                }
+                return Ok(());
+            }
+        };
+        pace.last_answer = Some(SystemTime::now());
+        for (task, pull_request) in tasks {
+            if let Some(status) = statuses.remove(&pull_request.number) {
+                self.observe(github, task, pull_request, status)?;
+            } else {
+                let detail = "GitHub does not show this pull request";
+                self.lost(task, pull_request, pace, detail)?;
+            }
+        }
         Ok(())
     }
 
@@ -493,6 +547,19 @@ impl Round<'_> {
                 "could not close the merged task"
             ),
         }
+    }
+}
+
+/// Whether both are the same `owner/name` to GitHub.
+fn is_same(repository: &str, other: &str) -> bool {
+    repository.eq_ignore_ascii_case(other)
+}
+
+/// What the user is told about `error`.
+fn detail_of(error: Error) -> String {
+    match error {
+        Error::GitHub { detail } => detail,
+        error => describe(&error),
     }
 }
 

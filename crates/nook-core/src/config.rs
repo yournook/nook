@@ -80,6 +80,9 @@ pub struct Config {
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes a task that passed and opens its pull request on its own.
     pub auto_pull_request: bool,
+    /// The label of the open issues that Nook keeps reading from GitHub, or `None` if it
+    /// reads none on its own.
+    pub issue_label: Option<String>,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
@@ -881,6 +884,41 @@ mod tests {
         assert_eq!(
             issue_paths("[pull_request]\nauto = \"no\"\ndraft = true"),
             ["pull_request.draft", "pull_request.auto"]
+        );
+    }
+
+    #[test]
+    fn issues_are_read_only_if_a_file_turns_it_on_and_the_project_has_the_last_word() {
+        let print = |config: &Config| format!("{:?}", config.issue_label);
+        assert_merged(&[
+            (
+                "[github.issues]\nsync = true",
+                "[github.issues]\nsync = false",
+                print,
+                ["None", r#"Some("nook")"#, "None", "None"],
+            ),
+            (
+                "[github.issues]\nlabel = \"h\"",
+                "[github.issues]\nsync = true",
+                print,
+                ["None", "None", r#"Some("nook")"#, r#"Some("h")"#],
+            ),
+            (
+                "[github.issues]\nsync = true\nlabel = \"h\"",
+                "[github.issues]\nlabel = \"p\"",
+                print,
+                ["None", r#"Some("h")"#, "None", r#"Some("p")"#],
+            ),
+        ]);
+        let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []";
+        assert_eq!(
+            issue_paths(text),
+            [
+                "github.sync",
+                "github.issues.labels",
+                "github.issues.sync",
+                "github.issues.label"
+            ]
         );
     }
 

@@ -21,7 +21,7 @@
           │                        │ ▌ ▸         In front of a row: it is chosen.                            │
           │                        │ ↑ ↓ …       There is more than fits.                                    │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/board.md    │
           │                        │ #the-marks-on-a-card                                                    │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
@@ -299,8 +299,8 @@
 23:11-34 on panel
 23:35-35 line on panel
 23:36-36 on panel
-23:37-98 blue on panel underlined
-23:99-108 on panel
+23:37-104 blue on panel underlined
+23:105-108 on panel
 23:109-109 blue on panel
 24:10-10 blue on panel
 24:11-34 on panel

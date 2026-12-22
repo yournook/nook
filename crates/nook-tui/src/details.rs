@@ -155,6 +155,7 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+        Subject::MovedTests { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
             line.unwrap_or(&signal.detail).to_owned()
@@ -163,11 +164,11 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
 }
 
 /// What [`about_of`] says in at most `room` columns. The end of a path matters most, and
-/// the beginning of a note.
+/// the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match signal.subject {
-        Some(Subject::Note { .. }) => fit(&about, room),
+        Some(Subject::Note { .. } | Subject::MovedTests { .. }) => fit(&about, room),
         _ => fit_end(&about, room),
     })
 }
@@ -1347,6 +1348,12 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
             (name.clone(), Show::Text(text))
         }
+        Some(Subject::MovedTests { tests }) => {
+            let why = "Nook cannot tell whether the files that they are in now are compiled.";
+            let tests = tests.iter().map(ToString::to_string);
+            let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
+            ("moved tests".to_owned(), Show::Text(lines.join("\n\n")))
+        }
         Some(Subject::File { .. } | Subject::Check { .. } | Subject::Note { .. }) | None => {
             let text = Show::Text(signal.detail.clone());
             (kind_of(signal), text)
@@ -1673,6 +1680,34 @@ mod tests {
             line: None,
         };
         assert_eq!(about(path, ""), "…fghijkl");
+    }
+
+    #[test]
+    fn tests_that_moved_are_one_reason_that_shows_each_of_them() {
+        let (overview, mut results) = several_signals();
+        results.details.signals = vec![moved_tests()];
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+        for says in [
+            "▸ test weakened",
+            "╭─ moved tests ─",
+            "adds from src/store.rs:12 to src/add.rs:8",
+            "reads from src/store.rs:20 to src/read.rs:8",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+        // The row of the kind does not repeat the line below it.
+        let row = shown.lines().find(|line| line.contains("▸ test weakened"));
+        assert!(!row.unwrap().contains("2 tests"), "{shown}");
+        let below = shown
+            .lines()
+            .any(|line| line.contains("   2 tests moved to"));
+        assert!(below, "{shown}");
+
+        press(&mut app, KeyCode::Char('a'));
+        let shown = screen(&mut app);
+        assert!(shown.contains("test weakened  2 tests moved to"), "{shown}");
     }
 
     #[test]

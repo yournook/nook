@@ -15,6 +15,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use crate::event::unix_millis;
 use crate::task_log::{self, LogFiles, Step};
 use crate::turn::Waiting;
 
@@ -36,7 +37,7 @@ const ESCAPE: u8 = 0x1b;
 pub struct Activity {
     /// When it last printed something, in milliseconds since the epoch, or `None` if it
     /// has printed nothing yet.
-    #[serde(rename = "last_output_ms", with = "optional_millis")]
+    #[serde(rename = "last_output_ms", with = "unix_millis::optional")]
     pub last_output: Option<SystemTime>,
     /// Whether it is an agent that waits for the user: for the next message, an answer,
     /// or a permission. It is false if that cannot be known.
@@ -234,37 +235,6 @@ fn is_from_terminal(bytes: &[u8]) -> bool {
     ];
     let is_answer = bytes.starts_with(b"\x1b[") && matches!(bytes.last(), Some(b'R' | b'n'));
     is_answer || known.iter().any(|start| bytes.starts_with(start))
-}
-
-mod optional_millis {
-    use std::time::SystemTime;
-
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-    use crate::event::unix_millis;
-
-    #[derive(Serialize, Deserialize)]
-    #[serde(transparent)]
-    struct Millis(#[serde(with = "unix_millis")] SystemTime);
-
-    #[allow(
-        clippy::ref_option,
-        clippy::trivially_copy_pass_by_ref,
-        reason = "serde calls it so"
-    )]
-    pub(super) fn serialize<S: Serializer>(
-        time: &Option<SystemTime>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        time.map(Millis).serialize(serializer)
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<SystemTime>, D::Error> {
-        let time = Option::<Millis>::deserialize(deserializer)?;
-        Ok(time.map(|Millis(time)| time))
-    }
 }
 
 #[cfg(test)]

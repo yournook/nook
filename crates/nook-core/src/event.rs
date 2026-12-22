@@ -16,8 +16,8 @@
 //! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
 //! does not know the kind never meets it.
 //!
-//! A new [`TaskState`] and a new [`SignalKind`] need both too, because an older
-//! nook cannot read an event that names one.
+//! A new [`TaskState`], a new [`SignalKind`], and a new [`Subject`] need both too,
+//! because an older nook cannot read an event that names one.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -126,6 +126,33 @@ pub(crate) mod unix_millis {
         deserializer: D,
     ) -> Result<SystemTime, D::Error> {
         i64::deserialize(deserializer).map(from_millis)
+    }
+
+    /// The same for a time that may be missing.
+    pub(crate) mod optional {
+        use std::time::SystemTime;
+
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        use super::{from_millis, to_millis};
+
+        #[allow(
+            clippy::ref_option,
+            clippy::trivially_copy_pass_by_ref,
+            reason = "serde calls it so"
+        )]
+        pub(crate) fn serialize<S: Serializer>(
+            time: &Option<SystemTime>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            time.map(to_millis).serialize(serializer)
+        }
+
+        pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+            deserializer: D,
+        ) -> Result<Option<SystemTime>, D::Error> {
+            Option::<i64>::deserialize(deserializer).map(|millis| millis.map(from_millis))
+        }
     }
 }
 

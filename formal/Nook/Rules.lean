@@ -12,7 +12,7 @@ namespace Nook
 
 /-- Whether a task has ended, as `TaskState::is_finished` in the code. -/
 def State.ended : State → Bool
-  | .queued | .preparing | .running | .verifying => false
+  | .waiting | .queued | .preparing | .running | .verifying => false
   | .needsReview | .passed | .failed | .error | .cleaned | .dropped | .merged => true
 
 structure Task where
@@ -67,8 +67,8 @@ def Event.isVerdict : Event → Bool
 /-- What happens only because a person asked for it. `interrupted` is not in it, because the
 daemon also interrupts tasks when it stops. -/
 def Trigger.isByPerson : Trigger → Bool
-  | .run | .runAtLimit | .cancel | .approve | .reject | .clean | .drop | .recheck | .retry
-  | .retryAtLimit | .talk | .fix | .fixAtLimit => true
+  | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
+  | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit => true
   | _ => false
 
 /-! ## Rule 1: how a task becomes Passed -/

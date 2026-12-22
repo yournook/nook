@@ -16,7 +16,7 @@
  R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#what-you-can-do-with-a-task     │
+  │                        │ /terminal-ui/actions.md                         │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
@@ -206,8 +206,8 @@
 18:3-26 on panel
 18:27-27 line on panel
 18:28-28 on panel
-18:29-71 blue on panel underlined
-18:72-76 on panel
+18:29-51 blue on panel underlined
+18:52-76 on panel
 18:77-77 blue on panel
 19:2-2 blue on panel
 19:3-26 on panel

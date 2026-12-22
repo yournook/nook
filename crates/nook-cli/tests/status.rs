@@ -14,8 +14,8 @@ use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
     CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
-    MatchedRiskRule, OtherTask, PlannedCheck, ProcessesLeft, PullRequest, Risk, Signal, SignalKind,
-    SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest, Risk,
+    Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -634,6 +634,22 @@ fn signals() -> Vec<Signal> {
         signal(Some(file(None)), "about a file"),
         signal(Some(file(Some(12))), "about a line"),
         signal(
+            Some(Subject::MovedTests {
+                tests: vec![MovedTest {
+                    name: "tests::adds".to_owned(),
+                    from: Place {
+                        path: "src/lib.rs".to_owned(),
+                        line: 12,
+                    },
+                    to: Place {
+                        path: "src/\u{202e}x.rs".to_owned(),
+                        line: 7,
+                    },
+                }],
+            }),
+            "about a moved test",
+        ),
+        signal(
             Some(Subject::Check {
                 name: "fmt".to_owned(),
             }),
@@ -754,6 +770,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json.md"),
     include_str!("../../../docs/status-json/agent-runs.md"),
     include_str!("../../../docs/status-json/checks.md"),
+    include_str!("../../../docs/status-json/issues.md"),
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
     include_str!("../../../docs/status-json/pull-request.md"),

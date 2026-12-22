@@ -10,7 +10,7 @@ use super::status::{
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::Error;
-use crate::github::{GitHub, nullable};
+use crate::github::{Answers, Failure, GitHub, Part, nullable};
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -60,28 +60,49 @@ impl GitHub<'_> {
         &self,
         numbers: &[u64],
     ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-        let mut fields = String::new();
-        for number in numbers {
-            let _ = write!(
-                fields,
-                "p{number}: pullRequest(number: {number}) {{ ...fields }} "
-            );
-        }
-        let pulls: Option<HashMap<String, Option<Pull>>> = self.query(&fields, FRAGMENTS)?;
-        let mut pulls = pulls.unwrap_or_default();
-        Ok(numbers
-            .iter()
-            .filter_map(|&number| {
-                let pull = pulls.remove(&format!("p{number}"))??;
-                Some((number, pull.into()))
-            })
-            .collect())
+        read_statuses(&mut self.ask(&[statuses(numbers)])?, numbers)
     }
 
     /// The log of the job `job` on GitHub Actions.
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
         self.read(&format!("actions/jobs/{job}/logs"))
     }
+}
+
+/// The name of the part with the pull requests.
+const PULLS: &str = "repository";
+
+/// Asks for the status of the pull requests `numbers`, at most [`BATCH`].
+pub(crate) fn statuses(numbers: &[u64]) -> Part<'static> {
+    let mut fields = String::new();
+    for number in numbers {
+        let _ = write!(
+            fields,
+            "p{number}: pullRequest(number: {number}) {{ ...fields }} "
+        );
+    }
+    Part {
+        name: PULLS,
+        fields,
+        fragments: FRAGMENTS,
+        may_lack: Failure::is_about_a_whole_entry,
+    }
+}
+
+/// Reads what GitHub said to [`statuses`]. One that it says nothing about is missing.
+pub(crate) fn read_statuses(
+    answers: &mut Answers,
+    numbers: &[u64],
+) -> Result<HashMap<u64, PullRequestStatus>, Error> {
+    let pulls: Option<HashMap<String, Option<Pull>>> = answers.take(PULLS)?;
+    let mut pulls = pulls.unwrap_or_default();
+    Ok(numbers
+        .iter()
+        .filter_map(|&number| {
+            let pull = pulls.remove(&format!("p{number}"))??;
+            Some((number, pull.into()))
+        })
+        .collect())
 }
 
 #[derive(Debug, Deserialize)]

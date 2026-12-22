@@ -34,7 +34,8 @@ If the command fails, for example because the task does not exist, it prints not
       "waiting_check": null,
       "activity": null
     }
-  ]
+  ],
+  "issues": null
 }
 ```
 
@@ -50,6 +51,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
+| [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 
 `activity`, which is about this moment. Nook does not keep it:
 

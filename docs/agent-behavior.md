@@ -1,0 +1,1340 @@
+# How the agents behave for Nook
+
+Nook will ask its daemon before each operation of an agent, turn on the sandbox
+that an agent brings along, and read the usage limits of an agent. All of it
+rests on how Claude Code, Codex, and OpenCode behave. This document records what
+was found for #309, so that #315, #318, #321, #331, #338, #339, and #300 can be
+built on it without the network.
+
+It was written on 2026-12-22, on macOS 26.7.4 (Darwin 25.6.0, Apple M2 Pro).
+Nothing was tried on Linux. Each fact carries one of these labels:
+
+- **tried**: run with the real program on this Mac. The command is given.
+- **source**: read in the source code, at the commit named below.
+- **docs**: read in the official documentation, at the URL given.
+- **not found**: looked for and not found. Nothing here is a guess.
+
+## Versions
+
+| | Version | How it was checked |
+| --- | --- | --- |
+| Claude Code | 2.1.355 | `claude --version`. Logged in with a plan. Tried with the real program. |
+| Claude Agent SDK | 0.3.355, for Claude Code 2.1.355 | `npm pack @anthropic-ai/claude-agent-sdk`. Its `sdk.d.ts` holds the types of the stream that `--output-format stream-json` writes. Cited as `sdk.d.ts:<line>`. |
+| Codex | codex-cli 0.179.0 | Source at tag `rust-v0.179.0`, commit `def35dcf1e9d26e96d542cbe87d9db15d088cb6b`. The binary from npm, run from a copy with an empty `CODEX_HOME` and a local fake model server. No account. |
+| OpenCode 1 | opencode-ai 1.19.6 (2026-11-17) | Source at tag `v1.19.6`, commit `f4e363c8295fa90a03dddc451882fffe8fbce357`. The binary from npm, run from a copy with an empty home and a local fake model server. No account. |
+| OpenCode 2 | @opencode/cli 2.6.7 (2026-12-22) | Source at tag `v2.6.7`, commit `e78283a2217c8c7501c5b45a4687ab1781f8e8c2`. Run the same way as OpenCode 1. |
+| herdr | 0.9.1 | Source at tag `v0.9.1`, commit `8544776216a8d28088db59a5344ea21ee2d05d2b`. Read only. |
+| Orca | 1.4.316 | Source at tag `v1.4.316`, commit `3003a5192b3592e819c4782a1b14c28f3adc3fa3`. Read only. |
+
+Paths in Codex citations are under `codex-rs/`. Paths in OpenCode citations are
+under `packages/`.
+
+Codex and OpenCode ran without an account. A small local server stood in for the
+model. It spoke the API of the provider and answered with tool calls from a
+script. So the hooks, the permissions, the sandbox, and the tools were real, and
+only the model was fake. Usage limits were tried by letting that server answer
+with HTTP 429.
+
+## Can an operation be blocked before it happens?
+
+| | Claude Code | Codex | OpenCode |
+| --- | --- | --- | --- |
+| Blocked before it happens | Yes, with `PreToolUse` | Yes, with `PreToolUse` | Yes, with the plugin hook `tool.execute.before` (1.19.6) or `execute.before` (2.6.7) |
+| Given to one run only | `--settings` | `-c` with the hooks and their trust | `OPENCODE_CONFIG_CONTENT`. In 1.19.6 the user's own plugins still load. 2.6.7 can drop them, and needs `--standalone`. |
+| If the hook fails | The operation goes on, unless `"onFailure": "block"`. Invalid JSON goes on even then. | The operation goes on, unless `onFailure = "block"` | Closed if the hook throws. A plugin that fails to load is skipped without a word. A hook that hangs hangs the run. |
+| Not seen by the hook | Not found among the tools that were tried. The user's own `!` commands were not tried. | `web_search`, `write_stdin` to a running command | The user's shell commands, terminals, formatters, LSP servers, other plugins |
+| A sandbox of its own | Yes, for Bash and what it starts | Yes, for commands | No |
+
+In every case the checks after the agent exits still decide the result. A hook
+sees only what the agent reports to it. A command can start other programs, and
+a hook sees only the command line.
+
+## 1. Claude Code
+
+### 1.1 Giving hooks and settings to one run
+
+- `--settings <file-or-json>` adds settings for this run. The docs say they apply
+  above the user, project, and local files and below managed settings. **docs**
+  (https://code.claude.com/docs/en/settings).
+- Hooks from `--settings` ran with `--print --restricted`, also with
+  `--setting-sources ''`, and in an interactive session. **tried**.
+- **With two `--settings` flags, only the last one counts.** A hook in the first
+  file did not run, and the hook in the second did. **tried**:
+  `claude --print --restricted --settings a.json --settings b.json -- "Run the Bash command: echo two"`.
+  So Nook cannot add a second `--settings` next to one that the user put in
+  `args`. It has to read the user's file or JSON, add its hooks, and pass one.
+- `--settings` with a path that does not exist stops Claude Code at once:
+  `Error: Settings file not found: /no/such/settings.json`, exit code 1. **tried**.
+- `--plugin-dir <path>` and the environment variable `CLAUDE_CODE_PLUGIN_DIRS`
+  load a plugin for one run, and a plugin can bring hooks. Orca uses the
+  variable (Orca `src/shared/shell/launch/agents/claude-shell-function.ts:29-47`).
+  **source**. Not tried as a way for Nook.
+- `--safe-mode` and `--bare` turn off hooks from settings files. **docs** (the
+  help of `claude`). `nook` already uses `--safe-mode` to ask for the usage.
+
+#### Settings that fail validation
+
+The help says: "Settings files that fail validation are silently ignored in this
+mode". The whole file is ignored, with its hooks. Each case had a hook on
+`PreToolUse` that exits with code 2, which blocks. **tried**, with
+`claude --print --restricted --tools Read,Bash --permission-mode acceptEdits --allowedTools 'Bash(touch *)' --settings <file> -- "Run exactly this Bash command once: touch ran.txt ..."`:
+
+| What was in the file next to the hook | The command |
+| --- | --- |
+| nothing else | blocked |
+| a key that does not exist, `"noSuchSetting": 1` | blocked |
+| an event that does not exist, `"NoSuchEvent": [...]` | blocked |
+| `"permissions": {"defaultMode": "nonsense"}` | **ran**: the file was ignored, hooks included |
+| text that is not JSON | **ran** |
+| `"sandbox": {"enabled": "yes"}` | Claude Code did not start: `Error: sandbox required but unavailable: the settings passed with --settings or the SDK's settings option configure the sandbox but failed validation, so none of them apply (sandbox.enabled: Expected boolean, but received string).` |
+
+So one wrong value turns all hooks off without a word. Nook must check the
+settings it writes, and must not rely on a hook having run. #322 says when it did
+not.
+
+### 1.2 What a hook receives
+
+A hook is a command. It gets one JSON object on stdin. The environment has
+`CLAUDE_PROJECT_DIR`, the directory where the session started. **tried**. Hooks
+run outside the sandbox (section 1.9). **tried**.
+
+Fields of every tool event. **tried** (`--print`, model `haiku`):
+
+```json
+{
+  "session_id": "caca5620-51eb-4af8-83f9-cb4676d29fd3",
+  "transcript_path": "/Users/<u>/.claude/projects/<cwd with - for />/caca5620-51eb-4af8-83f9-cb4676d29fd3.jsonl",
+  "cwd": "<the working directory>",
+  "prompt_id": "375c406e-c9a0-4b33-a6f1-f1844af63592",
+  "permission_mode": "acceptEdits",
+  "effort": {"level": "medium"},
+  "model": "claude-haiku-5-5",
+  "context_window": {"context_window_size": 1000000},
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {"command": "echo hi", "description": "Print hi"},
+  "tool_use_id": "toolu_0176dRBDgsam31Rnq1BqaGMm"
+}
+```
+
+Inside a subagent, the same events also have `agent_id` and `agent_type`, such
+as `"agent_id": "a09dbda1601451ebc", "agent_type": "general-purpose"`. **tried**.
+
+`tool_name` and `tool_input` for each kind of operation. **tried**. The paths are
+absolute.
+
+| Operation | `tool_name` | `tool_input` |
+| --- | --- | --- |
+| Command | `Bash` | `{"command": "echo hi", "description": "Print hi"}`. The docs add `timeout` and `run_in_background`. A command that the agent wants to run outside the sandbox has `"dangerouslyDisableSandbox": true`. |
+| File edit | `Edit` | `{"file_path": "/abs/README.md", "old_string": "hello lab", "new_string": "hi lab", "replace_all": false}` |
+| New file | `Write` | `{"file_path": "/abs/new.txt", "content": "new"}` |
+| File read | `Read` | `{"file_path": "/abs/README.md"}` |
+| File search | `Glob`, `Grep` | `{"pattern": "*.txt", "path": "/abs"}`, `{"pattern": "hi", "path": "/abs", "output_mode": "content", "-n": true}` |
+| Web request | `WebFetch` | `{"url": "https://example.com", "prompt": "..."}` |
+| Web search | `WebSearch` | `{"query": "example domain", "mode": "standard"}` |
+| Subagent | `Agent` | `{"description": "...", "prompt": "...", "subagent_type": "general-purpose"}` |
+| Skill | `Skill` | `{"skill": "hello"}` |
+| MCP tool | `mcp__<server>__<tool>` | the arguments. The docs add `mcp_server` with `name` and `source`. **docs** (https://code.claude.com/docs/en/hooks). Not tried. |
+
+In 2.1.355 the main agent had no `WebFetch` tool, even with `--tools ...,WebFetch`.
+It used the subagent `web-fetch` for it, and the `WebFetch` call came from inside
+that subagent, with its `agent_id`. The tool list in the `system/init` event of
+the stream was `["Task","Bash","Edit","Glob","Grep","Read","WebSearch","Write"]`.
+**tried**. The tool for subagents is `Task` in that list and `Agent` in hooks.
+
+A skill typed as a prompt, such as `/hello`, does not pass through `PreToolUse`.
+It comes as `UserPromptExpansion`. **tried**:
+
+```json
+{"hook_event_name": "UserPromptExpansion", "expansion_type": "slash_command",
+ "command_name": "hello", "command_args": "", "command_source": "projectSettings", "prompt": "/hello"}
+```
+
+Other events. **tried**, in one `--print` run, in this order: `SessionStart`,
+`UserPromptSubmit`, then for each tool `PreToolUse`, `PostToolUse`, and
+`PostToolBatch`, then `SubagentStart` and `SubagentStop` around a subagent,
+`MessageDisplay`, `Stop`, and `SessionEnd`.
+
+- `PostToolUse` adds `tool_response` and `duration_ms`.
+- `PostToolBatch` has `tool_calls`, a list of `{tool_name, tool_input, tool_use_id, tool_response}`.
+- `SubagentStart` has `agent_id` and `agent_type`.
+- `SubagentStop` adds `stop_hook_active`, `agent_transcript_path`,
+  `last_assistant_message`, `background_tasks`, and `session_crons`.
+- `Stop` has `stop_hook_active`, `last_assistant_message`, `background_tasks`,
+  and `session_crons`.
+- `SessionEnd` has `"reason": "other"` at the end of `--print`. After `SIGTERM` to
+  an interactive session, no `SessionEnd` arrived within one second. **tried**.
+
+The docs list 35 events. **docs** (https://code.claude.com/docs/en/hooks):
+`SessionStart`, `Setup`, `UserPromptSubmit`, `UserPromptExpansion`,
+`PreSkillShellCommand`, `PreToolUse`, `PermissionRequest`, `PermissionDenied`,
+`PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Notification`,
+`MessageDisplay`, `SubagentStart`, `SubagentStop`, `TaskCreated`,
+`TaskCompleted`, `Stop`, `StopFailure`, `Interrupt`, `TeammateIdle`,
+`InstructionsLoaded`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`,
+`FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`,
+`PreModelSwitch`, `PostModelSwitch`, `Elicitation`, `ElicitationResult`,
+`SessionEnd`.
+
+#### The configuration
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {"type": "command", "command": "/abs/path/to/nook hook", "timeout": 10, "onFailure": "block"}
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `matcher`: `"*"`, `""`, or no matcher match everything. Letters, digits, `_`,
+  `-`, spaces, `,` and `|` give names. Anything else is an unanchored regular
+  expression. **docs** (hooks).
+- `timeout` is in seconds. The default is 600 for a command hook. **docs**.
+- `onFailure` is `"continue"` or `"block"`, from 2.1.295. **docs**. Section 1.4
+  shows what it covers.
+- Matching hooks of one event run in parallel. The same handler in two settings
+  files runs once. **docs**.
+
+### 1.3 What a hook can answer
+
+Each case ran `touch ran.txt` through Bash with one hook on `PreToolUse` for
+`Bash`, and checked whether the file was there afterwards. **tried**, with a
+clean environment (`env -i HOME=... USER=... PATH=...`), with
+`claude --print --restricted --model haiku --tools Read,Bash --permission-mode acceptEdits --allowedTools 'Bash(touch *)' --settings <file> --output-format json -- "Run exactly this Bash command once: touch ran.txt ..."`.
+
+| The hook | The command | What the agent was told |
+| --- | --- | --- |
+| no hook | ran | |
+| exit 0, prints nothing | ran | |
+| exit 2, reason on stderr | **blocked** | `PreToolUse:Bash hook error: Blocked by test hook: use something else` |
+| exit 0, prints `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Denied by test hook, do not retry"}}` | **blocked** | `PreToolUse:Bash hook error: Denied by test hook, do not retry` |
+| exit 0, `"permissionDecision":"ask"` | **blocked**: in `--print` nobody answers | `Test hook asks` |
+| exit 0, `"permissionDecision":"allow"`, for a command that `--allowedTools` does not allow | **ran** | |
+| the same command without a hook | refused: `This command requires approval` | |
+
+- **A hook that answers `allow` gives the agent more than `--allowedTools`
+  allows, also with `--restricted`.** **tried**, with `python3 make.py` and
+  `--allowedTools 'Bash(echo *)'`. So `nook hook` must never answer `allow`. To
+  let an operation go on, it prints nothing and exits with code 0. Then the
+  permissions of Claude Code still decide.
+- A blocked call is in `permission_denials` of the result of `--output-format json`:
+  `[{"tool_name": "Bash", "tool_use_id": "toolu_...", "tool_input": {"command": "touch ran.txt", ...}}]`.
+  The exit code of Claude Code stays 0. **tried**.
+- The agent goes on after a refusal and may try something else. **tried**.
+- The docs name more answers: `updatedInput` replaces the whole input,
+  `additionalContext` adds text for the model, and `"defer"` ends the turn in
+  `--print`. Among several hooks, `deny` wins over `defer`, `ask`, and `allow`.
+  **docs** (hooks). Not tried.
+- `permissionDecision: "allow"` is not the only way to give permissions. A
+  `PermissionRequest` hook can answer `{"decision": {"behavior": "allow"}}`.
+  Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
+  **source**. Nook must not register for `PermissionRequest` with an answer.
+
+`--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
+working directory run even when `--allowedTools` does not name them. **tried**:
+`touch ran.txt` ran with only `Bash(echo *)` allowed. This matters for tests of
+blocking: they need a command that the mode does not allow by itself.
+
+### 1.4 When a hook fails
+
+Same setup as section 1.3. **tried**.
+
+| The hook | Default | With `"onFailure": "block"` |
+| --- | --- | --- |
+| exits with code 1 | ran | **blocked**: `PreToolUse:Bash hook error: [<command>]: failed; blocking because onFailure is "block"` |
+| prints `this is {not json` | ran | not tried |
+| prints `{"hookSpecificOutput": broken` | ran | **ran** |
+| the script does not exist | ran | **blocked**, and the reason names the missing script |
+| is killed (`kill -9 $$`) | ran | **blocked** |
+| sleeps 20 s with `"timeout": 3` | ran after 3 s | **blocked** after 3 s |
+
+So `"onFailure": "block"` covers a failed, missing, killed, or slow hook, but not
+one that prints invalid JSON. `nook hook` must answer with exit code 2 and a
+reason on stderr whenever it is not sure, and never print half a JSON object.
+
+### 1.5 Interactive sessions
+
+- Hooks from `--settings` run in an interactive session as in `--print`.
+  **tried**, on a pseudo-terminal of 120 by 40, with
+  `claude --model haiku --setting-sources '' --settings <file> -- "Run the Bash command: echo interactive-hook-test"`:
+  `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, and `Stop`
+  arrived.
+- A hook that exits with code 2 blocked the command there too. The screen showed
+  `Not run · permission denied │ Reason: PreToolUse:Bash hook error: Blocked by test hook: use something else`.
+  **tried**.
+- **In a folder that the user has not trusted, Claude Code first asks
+  `Trust this folder?`. Until then no hook runs, not even `SessionStart`.**
+  **tried**. The answer is saved in `~/.claude.json` under `projects`, with
+  `hasTrustDialogAccepted`. A folder with its own `.git` inside a trusted folder
+  still asked. No worktree under `~/.nook/worktrees` was trusted on this Mac, so
+  a conversation in a new worktree of Nook asks every time. `--print` skips the
+  question (the help of `claude`).
+
+### 1.6 The session and its ID
+
+- `SessionStart` arrives before the first prompt, with `session_id`,
+  `transcript_path`, `cwd`, and `"source": "startup"`. The docs give `startup`,
+  `resume`, `clear`, `compact`, and `fork`. **tried** (startup), **docs**.
+- `--session-id <uuid>` sets the ID. A hook got exactly that ID. **tried**:
+  `--session-id 3f0b0000-0000-4000-8000-000000000309`.
+- `--output-format stream-json --verbose` starts with a `system/init` event with
+  `session_id`, `cwd`, `tools`, `model`, `permissionMode`, and
+  `claude_code_version`. **tried**.
+- `--include-hook-events` adds `system/hook_started` and `system/hook_response`
+  events to the stream: `{"subtype": "hook_response", "hook_name": "SessionStart:startup", "exit_code": 0, "outcome": "success", "stdout": "", "stderr": "", ...}`.
+  **tried**. Nook can see from these whether its hook ran.
+- `--no-session-persistence` keeps the transcript out of `~/.claude/projects`,
+  but the subagents of the run still left their `.meta.json` files there.
+  **tried**.
+
+### 1.7 Usage limits
+
+`--output-format stream-json --verbose` reports limits in a form for programs.
+`--output-format text`, which the template of `nook init` uses, does not.
+
+- A `rate_limit_event` came after the first answer of the model. **tried**:
+
+```json
+{"type": "rate_limit_event",
+ "rate_limit_info": {"status": "allowed", "resetsAt": 1797965400, "rateLimitType": "five_hour",
+   "overageStatus": "rejected", "overageDisabledReason": "org_level_disabled", "isUsingOverage": false,
+   "unifiedWindows": {"five_hour": {"utilization": 0.02, "resetsAt": 1797965400, "status": "allowed"},
+                      "seven_day": {"utilization": 0.2, "resetsAt": 1798470000, "status": "allowed"}}},
+ "uuid": "...", "session_id": "...", "written_at": "2026-12-22T13:51:33.988Z"}
+```
+
+- Its type. **source** (`sdk.d.ts:6984-7029`): `status` is `allowed`,
+  `allowed_warning`, or `rejected`. `rateLimitType` is `five_hour`, `seven_day`,
+  `seven_day_opus`, `seven_day_sonnet`, `seven_day_overage_included`, or
+  `overage`. `resetsAt` is in Unix seconds.
+- At a limit, the model's answer is an error. A transcript of Claude Code 2.1.311
+  on this Mac, from a real limit on 2026-11-02, holds this assistant message.
+  **tried** (read from the file):
+
+```json
+{"type": "assistant", "isApiErrorMessage": true, "error": "rate_limit",
+ "apiError": "usage_limit_reached",
+ "apiErrorParams": {"rate_limit_info": {"status": "rejected", "resetsAt": 1793595600, "rateLimitType": "five_hour",
+                                        "overageStatus": "rejected", "overageDisabledReason": "org_level_disabled",
+                                        "isUsingOverage": false}},
+ "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "You've hit your session limit · resets 2pm (Asia/Tokyo)"}]}}
+```
+
+- In the stream, an assistant message has `error`, one of
+  `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`,
+  `verification_required`, `billing_error`, `rate_limit`, `overloaded`,
+  `invalid_request`, `model_not_found`, `server_error`, `unknown`,
+  `max_output_tokens`, or `cloud_credential_error` (`sdk.d.ts:4543`). The
+  `result` has `is_error`, `api_error_status` (`sdk.d.ts:7222`), and
+  `terminal_reason`, which can be `blocking_limit` or `five_hour_line_reached`
+  among others (`sdk.d.ts:11908`). **source**. The docs say that a rate limit
+  that ends the run gives `is_error: true` with `subtype: "success"`. **docs**
+  (https://code.claude.com/docs/en/headless).
+- While Claude Code waits for a limit to end, a `system/api_retry` event can have
+  `usage_limit: {"rate_limit_type": "seven_day", "resets_at": <unix seconds>}`
+  (`sdk.d.ts:4414-4440`). The docs say this needs `CLAUDE_CODE_RETRY_WATCHDOG`
+  and 2.1.348 or later. **source**, **docs** (headless).
+- A stream that reaches a limit was not seen. A limit cannot be reached on
+  purpose. So the order of these events at a limit is **not found**.
+- A hook `StopFailure` with the matcher `rate_limit` fires when a turn ends at a
+  limit. **docs** (hooks). Not tried.
+- The input of a `statusLine` command has `rate_limits.five_hour` and
+  `rate_limits.seven_day`, each `{"used_percentage": 23.5, "resets_at": 1738425600}`,
+  only for plans of claude.ai. **docs** (https://code.claude.com/docs/en/statusline).
+  Orca reads it there (Orca `src/shared/agent-usage/rate-limits/claude-statusline-rate-limits.ts:8-105`).
+  **source**.
+
+### 1.8 Time of a hook
+
+- A hook that does nothing (`exit 0`) on `PreToolUse` took 5 to 13 ms per call
+  from `hook_started` to `hook_response`, over 10 calls of Bash: 7, 5, 6, 8, 5,
+  9, 11, 13, 6, 8 ms. **tried**:
+  `claude --print --restricted --model haiku --tools Bash --allowedTools 'Bash(true)' --settings '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"exit 0"}]}]}}' --output-format stream-json --verbose --include-hook-events -- "Call the Bash tool with the command: true . Do it 10 times ..."`.
+  The timestamps have millisecond resolution.
+- That is the cost of starting a shell. `sh -c "exit 0"` took 7.4 ms on this Mac,
+  measured 50 times outside Claude Code. **tried**.
+- `nook --version` took 9.6 ms from `~/.cargo/bin/nook`, and 57.3 ms through the
+  shim of mise in `PATH`. **tried**, 50 times each. So the hook must name the
+  absolute path of `nook`, not rely on `PATH`. The time of a round trip to the
+  daemon was not measured, because `nook hook` does not exist yet.
+
+### 1.9 The sandbox
+
+Settings: `"sandbox": {"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false}`.
+A script, `probe.sh`, ran once through Bash. The working directory was a linked
+worktree of a repository, as in Nook. **tried**, with
+`claude --print --restricted --model haiku --tools Bash --permission-mode acceptEdits --allowedTools 'Bash(./probe.sh)' --settings <file> -- "Run exactly this Bash command once: ./probe.sh ..."`.
+The same script outside Claude Code could do everything in the table.
+
+| Check | Sandbox, nothing allowed | `allowLocalBinding: true` | `allowUnixSockets: ["<abs path>/out.sock"]` |
+| --- | --- | --- | --- |
+| Write in the worktree | ok | ok | ok |
+| `git commit` in the linked worktree (its Git directory is outside) | ok | ok | ok |
+| Write in the home directory | `Operation not permitted` | same | same |
+| Write in `/tmp` | `Operation not permitted` | same | same |
+| Write in `$TMPDIR` | ok: `TMPDIR` is `/tmp/claude-<uid>` | ok | ok |
+| Read a file in the home directory | ok | ok | ok |
+| `https://github.com`, a host not allowed | `CONNECT tunnel failed, response 403` | same | same |
+| `ssh git@github.com` | refused | refused | refused |
+| `https://registry.npmjs.org`, `https://index.crates.io` | 403 | 403 | 403 |
+| Connect to a Unix socket in the worktree | `Operation not permitted` | same | same |
+| Connect to a Unix socket outside, at the allowed path | `Operation not permitted` | same | **ok** |
+| Connect to a TCP server on 127.0.0.1 outside the sandbox | refused | **ok** | refused |
+| Listen on 127.0.0.1 and connect to it | `Operation not permitted` | **ok** | refused |
+
+More findings. **tried**:
+
+- Commands get `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY`, set to a proxy of
+  Claude Code on `127.0.0.1` with a password, and `NO_PROXY` for local addresses.
+  Hosts in `network.allowedDomains` pass the proxy. `SANDBOX_RUNTIME=1` is set.
+- The proxy does not break TLS: the certificate of an allowed host was the real
+  one. But `/usr/bin/curl` could not check it in the sandbox (`SSL certificate problem: unable to get local issuer certificate`),
+  while Python's `urllib` and `git ls-remote https://github.com/...` worked.
+- `npm view` with the registry allowed failed, because npm could not write its
+  cache in `~/.npm`. So package managers that write caches in the home directory
+  break, even with their host allowed.
+- Hooks run outside the sandbox. A `PreToolUse` hook connected to a Unix socket
+  that the sandbox did not allow, and `SANDBOX_RUNTIME` was not set in it. So
+  `nook hook` reaches the socket of the daemon without any setting.
+- A violation is added to the output of the command:
+  `<sandbox_violations> deny network-outbound github.com:443 (user denied) </sandbox_violations>`.
+- `"sandbox.enabled"` does not let a command run that `--allowedTools` does not
+  allow. `./probe.sh` with only `Bash(echo *)` allowed was refused
+  (`This command requires approval`), with and without
+  `"autoAllowBashIfSandboxed": false`. **tried**, with `--restricted`.
+
+**`allowUnsandboxedCommands` must be `false`.** With the default, the agent was
+asked to run the command again outside the sandbox if it failed. It did, without
+asking anybody, and reached GitHub:
+
+```
+Sandboxed run:   github:000  <sandbox_violations> deny network-outbound github.com:443 </sandbox_violations>
+Run outside the sandbox:   github:200
+```
+
+**tried**. Its hook saw that second call as
+`{"command": "./probe.sh", "description": "Re-run probe.sh outside the sandbox", "dangerouslyDisableSandbox": true}`.
+With `"allowUnsandboxedCommands": false` the agent said that the option was
+turned off and did not run it. **tried**.
+
+From the docs. **docs** (https://code.claude.com/docs/en/sandboxing):
+
+- The sandbox covers Bash and what it starts. Read, Edit, Write, and WebFetch run
+  outside it, and so do hooks and local MCP servers.
+- "Bash sandboxing isn't a security boundary. Anyone who can choose the commands
+  Claude runs, for example through a malicious repository, can get around it."
+- "The proxy checks hostnames, which can leave room for domain fronting."
+- Other keys: `sandbox.excludedCommands`, `sandbox.filesystem.allowWrite`,
+  `allowRead`, `denyRead`, `denyWrite`, `sandbox.network.strictAllowlist`, and
+  `sandbox.credentials`.
+
+#### Linux
+
+Not tried. **docs** (https://code.claude.com/docs/en/sandboxing):
+
+- "Install bubblewrap and socat, two programs the Linux sandbox uses":
+  `sudo apt-get install bubblewrap socat`. "On Ubuntu, AppArmor can stop
+  bubblewrap from starting."
+- "By default, Claude's commands run outside the sandbox when sandboxing is
+  unavailable, such as when bubblewrap isn't installed." With
+  `sandbox.failIfUnavailable: true` Claude Code refuses to start.
+- `claude accept-program [path]` exists for "a moved or newly installed program,
+  such as git or bwrap" (the help of `claude`).
+
+On macOS the sandbox needed nothing installed.
+
+### 1.10 Files of the user
+
+`~/.claude/settings.json` had the same SHA-1 before and after all these runs.
+**tried**. Claude Code itself rewrites `~/.claude.json` on every start, also
+without hooks, and adds transcripts under `~/.claude/projects`. Those are not
+changes that Nook makes.
+
+## 2. Codex
+
+### 2.1 Giving hooks and settings to one run
+
+- There is no `--settings`. `-c key=value` (also `--config`) overrides any key of
+  the configuration for one run. The value is TOML. **tried**.
+- Hooks for one run, as one TOML value. **tried**:
+
+```
+codex exec --json \
+  -c 'hooks.PreToolUse=[{hooks=[{type="command",command="/abs/nook hook",timeout=10,onFailure="block"}]}]' \
+  -c 'hooks.state={"/<session-flags>/config.toml:pre_tool_use:0:0"={trusted_hash="sha256:<hash>"}}' \
+  "<prompt>" < /dev/null
+```
+
+- `-c` splits the key on every dot, also inside quotes. A key like
+  `hooks.state."/<session-flags>/config.toml:..."` fails with
+  `Error: unknown configuration field`. So all of `hooks.state` goes into one
+  `-c` as an inline table. **tried**.
+- Hooks given with `-c` belong to the layer of session flags. Their source path is
+  the fixed text `/<session-flags>/config.toml`. **source**
+  (`hooks/src/engine/discovery.rs:513`, `1164`).
+- Hooks come from every layer: `/etc/codex/`, `$CODEX_HOME/config.toml` and
+  `hooks.json`, a trusted project `.codex/`, and `-c`. Nook's hooks are added to
+  the user's, not put in their place. **source** (`discovery.rs:156-250`).
+- An organization can set `allow_managed_hooks_only`. Then hooks from `-c` are
+  dropped. **source** (`discovery.rs:142-151`).
+- `CODEX_HOME=<dir>` moves the whole home, the login included. A new one has no
+  login. **tried**.
+- `codex exec` waits for stdin when it is not a terminal:
+  `Reading additional input from stdin. Close stdin to start the turn.` Nook must
+  close stdin. **tried**.
+- The feature `hooks` is on by default (`codex features list`: `hooks stable true`).
+  **tried**.
+
+The format of one hook. **source** (`protocol/src/hooks.rs:8-237`):
+
+```toml
+[[hooks.PreToolUse]]
+matcher = "^Bash$"          # a regular expression; none, "" or "*" match everything
+[[hooks.PreToolUse.hooks]]
+type = "command"            # or "mcp_tool"
+command = "/abs/nook hook"
+timeout = 10                # seconds, default 600, at least 1
+statusMessage = "Asking Nook"
+async = false               # an async hook cannot block
+onFailure = "block"         # "continue" is the default
+```
+
+### 2.2 The trust of hooks
+
+- A hook that is not managed runs only if it is trusted. Its trust is a hash
+  saved in `[hooks.state."<key>"] trusted_hash = "sha256:..."`. **source**
+  (`discovery.rs:998-1005`, `1127-1144`).
+- **In `codex exec`, a hook that is not trusted is skipped without a word.** No
+  warning, no output, and the commands ran unchecked. **tried**.
+- In the interactive program, new or changed hooks open a screen at the start
+  that asks the user to trust them. **source**
+  (`tui/src/startup_hooks_review.rs:71-83`). Not tried.
+- `hooks.state` may come from the user's `config.toml` or from `-c`, and `-c`
+  wins. So Nook can pass the trust of its own hooks for one run, as in section
+  2.1. **tried**: all seven hooks ran, with no file written and no flag that
+  skips trust.
+- The key is `<source path>:<event>:<index of the group>:<index of the hook>`,
+  such as `/<session-flags>/config.toml:pre_tool_use:0:0`. Events:
+  `pre_tool_use`, `permission_request`, `post_tool_use`, `pre_compact`,
+  `post_compact`, `pre_model_request`, `post_model_request`, `session_start`,
+  `session_end`, `user_prompt_submit`, `subagent_start`, `subagent_stop`, `stop`,
+  `interrupt`. **source** (`hooks/src/lib.rs:105-136`).
+- The hash is `"sha256:" + hex(sha256(json))` of the hook in a normal form, with
+  sorted keys and no spaces. **source** (`discovery.rs:768-778`, `1099-1125`).
+  **tried**: this gave the same hash as Codex:
+
+```python
+o = {"event_name": "pre_tool_use",
+     "hooks": [{"type": "command", "command": CMD, "timeout": 10, "async": False}]}
+s = json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+"sha256:" + hashlib.sha256(s.encode()).hexdigest()
+```
+
+  `matcher` is in the object when it is set. The hook always has `type`,
+  `command`, `timeout`, and `async`, and only those optional fields that are set:
+  `statusMessage`, `onFailure`, `includeWorkspaceRoots` when true,
+  `additionalContextLimit` when not 2500. Any change to the command or the time
+  limit changes the hash, and the hook is skipped again.
+- `codex app-server` with the same `-c` answers the request `hooks/list` with
+  `key`, `currentHash`, and `trustStatus` of each hook. **tried**. Orca uses this
+  to get the hashes from Codex itself
+  (Orca `src/main/codex/trust/hooks/codex-hook-trust-derivation.ts:53-160`).
+  **source**.
+- `--dangerously-bypass-hook-trust` runs all hooks without trust, with two
+  warnings. **tried**. #331 does not use it.
+
+### 2.3 What a hook receives
+
+- The command runs as `$SHELL -lc "<command>"`, or `/bin/sh -lc` without `SHELL`,
+  in the working directory of the session, outside the sandbox. **source**
+  (`hooks/src/engine/command_runner.rs:456-471`), **tried** (a hook wrote where
+  sandboxed commands could not).
+- Fields of tool events: `session_id`, `turn_id`, `transcript_path`, `cwd`,
+  `hook_event_name`, `model`, `permission_mode`, and in subagents `agent_id` and
+  `agent_type`. **source** (`hooks/schema/generated/pre-tool-use.command.input.schema.json`).
+
+A command. **tried**:
+
+```json
+{
+  "session_id": "01a29e0c-5d64-7c90-9f6f-98bbdb8f58d0",
+  "turn_id": "01a29e0c-5d89-7b50-beb6-24089dd3d072",
+  "transcript_path": "<CODEX_HOME>/sessions/2026/12/22/rollout-2026-12-22T22-59-00-01a29e0c-5d64-7c90-9f6f-98bbdb8f58d0.jsonl",
+  "cwd": "<the working directory>",
+  "hook_event_name": "PreToolUse",
+  "model": "mock-model",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_input": {"command": "echo hello > hooked.txt"},
+  "tool_use_id": "call_0"
+}
+```
+
+| Operation | `tool_name` | `tool_input` | Evidence |
+| --- | --- | --- | --- |
+| Command | `Bash` (the tool is `exec_command`) | `{"command": "<the command>"}` | tried |
+| File edit | `apply_patch`. The matchers `Write` and `Edit` also select it. | `{"command": "*** Begin Patch\n*** Add File: patched.txt\n+hi\n*** End Patch"}`. The paths are only in the text of the patch. | tried |
+| File read | no tool of its own: reads are commands, so `Bash` | | tried |
+| Web search | `web_search` runs on the server of OpenAI. No hook sees it. | | source (`core/src/session/turn.rs:3706`) |
+| Web request | no tool: `curl` in a command, so `Bash` | | tried |
+| Subagent | `spawn_agent`. The matcher `Agent` also selects it. | | source (`core/src/tools/hook_names.rs:41-51`) |
+| MCP tool | `mcp__<server>__<tool>` | the arguments | source (`core/src/tools/handlers/mcp.rs:162-177`) |
+
+- A patch that the model runs through the shell comes twice: first as `Bash`
+  with the whole command, then as `apply_patch` with `parent_tool_use_id` set to
+  the call of the shell, plus `workspace_cwd` and `tool_target_is_remote`.
+  **tried**.
+- Not reported to `PreToolUse`: `write_stdin`, which sends input to a command
+  that is running, the `wait` of code mode, and `web_search`. **source**
+  (`core/src/tools/handlers/unified_exec/write_stdin.rs:150-165`,
+  `core/src/tools/code_mode/wait_handler.rs:239-255`).
+- The events: `PreModelRequest`, `PostModelRequest`, `PreToolUse`,
+  `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`,
+  `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `SubagentStart`,
+  `SubagentStop`, `Stop`, `Interrupt`. **source** (`hooks/src/lib.rs:29-44`).
+  In one `codex exec` run: `SessionStart`, `UserPromptSubmit`, `PreToolUse` and
+  `PostToolUse` for each command, `Stop`, `SessionEnd`. **tried**.
+- `PermissionRequest` comes when Codex would ask a person, such as for
+  `"sandbox_permissions": "require_escalated"`. The answer
+  `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}`
+  let the command run outside the sandbox. **tried**. Nook must not answer it with
+  `allow`.
+
+### 2.4 What a hook can answer, and when it fails
+
+**source** (`hooks/src/events/pre_tool_use.rs:216-339`):
+
+| The hook | The command | Evidence |
+| --- | --- | --- |
+| exit 0, prints nothing | runs | tried |
+| exit 0, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"nook says no"}}` | **blocked**. The model gets `Command blocked by PreToolUse hook: nook says no`. | tried |
+| exit 0, `{"decision":"block","reason":"..."}` | **blocked** | source |
+| exit 2, reason on stderr | **blocked**, the same text with the reason | tried |
+| exit 2, empty stderr | runs | source (`pre_tool_use.rs:294-300`) |
+| `permissionDecision: "ask"`, or `continue: false` | the hook counts as failed, and the command runs | docs (https://learn.chatgpt.com/docs/hooks) |
+| exit 1, invalid JSON, a missing program, or a timeout | runs | tried |
+| the same with `onFailure = "block"` | **blocked**: `PreToolUse hook failed. This hook is configured to block continuation on failure.` | tried |
+
+- Unknown fields in the answer are refused (`additionalProperties: false`).
+  **source** (schema).
+- In `codex exec --json` a blocked call is an `item.completed` of type
+  `tool_call`, and stderr has `ERROR codex_core::tools::router: error=Command blocked by PreToolUse hook: <reason>`.
+  The exit code stays 0. **tried**.
+- The default time limit is 600 s. `SessionEnd` and `Interrupt` get 1 to 3 s.
+  **source** (`discovery.rs:1073-1097`).
+- `onFailure = "block"` is refused for `SessionEnd`, `PreModelRequest`,
+  `PostModelRequest`, and async hooks. **source** (`discovery.rs:699-715`).
+
+So, unlike what #331 assumed, Nook does not have to answer "no" before a time
+limit runs out. With `onFailure = "block"`, a timeout blocks.
+
+### 2.5 Interactive sessions
+
+- The program and `codex exec` build the same hook engine. **source**
+  (`core/src/session/session.rs:1909`). The difference is the question about
+  trust at the start. Not tried, because the interactive program needs a login.
+- By default the interactive program talks to a shared app server in the
+  background. `--no-daemon` runs without it. Whether hooks from `-c` reach a
+  server that is already running is **not found**.
+
+### 2.6 The session and its ID
+
+- `codex exec --json` starts with `{"type":"thread.started","thread_id":"<uuid>"}`.
+  It is the `session_id` of the hooks. **tried**.
+- `SessionStart` comes before the first request to the model. **tried**:
+
+```json
+{"session_id": "01a29e0c-...", "transcript_path": "<CODEX_HOME>/sessions/.../rollout-...jsonl",
+ "cwd": "...", "hook_event_name": "SessionStart", "model": "mock-model",
+ "permission_mode": "default", "source": "startup"}
+```
+
+- `codex exec resume <SESSION_ID> "<prompt>"` goes on with the same thread, and
+  `SessionStart` has `"source": "resume"`. The options of `exec` go before
+  `resume`. **tried**.
+- The transcript is `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<local time>-<thread id>.jsonl`.
+  **tried**.
+
+### 2.7 Usage limits
+
+- **`codex exec --json` prints no limits.** `turn.completed` has only tokens:
+  `{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":2,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":1}}`.
+  **tried**, with limits in the headers of the fake server. The event types are
+  `thread.started`, `turn.started`, `turn.completed`, `turn.failed`,
+  `item.started`, `item.updated`, `item.completed`, and `error`. **source**
+  (`exec/src/exec_events.rs:12-74`).
+- The transcript has them, after each answer of the model. **tried**:
+
+```json
+{"type": "event_msg", "payload": {"type": "token_count",
+  "info": {"total_token_usage": {...}, "last_token_usage": {...}, "model_context_window": 258400},
+  "rate_limits": {"limit_id": "codex", "limit_name": null,
+    "primary": {"used_percent": 42.5, "window_minutes": 300, "resets_at": 1797960000},
+    "secondary": {"used_percent": 12.0, "window_minutes": 10080, "resets_at": 1798500000},
+    "credits": {"has_credits": false, "unlimited": false, "balance": null},
+    "individual_limit": null, "spend_control_reached": null, "plan_type": null,
+    "rate_limit_reached_type": null}}}
+```
+
+  `resets_at` is in Unix seconds. Codex takes the values from the headers
+  `x-codex-primary-used-percent`, `x-codex-primary-window-minutes`,
+  `x-codex-primary-reset-at`, the same with `secondary`, and
+  `x-codex-rate-limit-reached-type`. **source** (`codex-api/src/rate_limits.rs:57-102`).
+  The real windows of OpenAI were not seen. Orca also reads `token_count` and
+  skips records with another `limit_id`
+  (Orca `src/shared/agent-hook-listener/providers/codex/codex-turn-transcript.ts:75-115`).
+  **source**.
+- At a limit, the server answers HTTP 429 with
+  `{"error":{"type":"usage_limit_reached","plan_type":"plus","resets_at":1797960000,...}}`.
+  Codex did not try again. `codex exec` exited with code 1 and printed:
+
+```json
+{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 23rd, 2026 2:20 AM."}
+{"type":"turn.failed","error":{"message":"You’ve hit your usage limit. ..."}}
+```
+
+  **tried**. The text depends on the plan (`protocol/src/error.rs:896-1006`).
+  stdout has no code. The transcript has one:
+  `{"type":"event_msg","payload":{"type":"task_complete","error":{"message":"...","codex_error_info":"usage_limit_exceeded"},...}}`,
+  after a `token_count` with `"used_percent": 100.0`. **tried**.
+- Any other 429 is tried again as a rate limit. `usage_not_included`,
+  `insufficient_quota`, `credit_balance_exhausted`,
+  `organization_usage_limit_exceeded`, and `spend_limit_reached` are other
+  errors. **source** (`codex-api/src/api_bridge.rs:241-316`).
+- `codex app-server` answers `account/rateLimits/read` with `rateLimits`
+  (`limitId`, `primary`, `secondary`, `credits`, `planType`,
+  `rateLimitReachedType`, ...; a window is `{usedPercent, windowDurationMins, resetsAt}`),
+  and sends `account/rateLimits/updated`. **tried** (with
+  `codex app-server generate-json-schema --out <dir>`, file
+  `v2/GetAccountRateLimitsResponse.json`). It needs a login of ChatGPT, so a real
+  answer was not seen. Orca calls it after `account/read`, and skips it when
+  `account.type` is `apiKey`
+  (Orca `src/main/codex/structured/session-lifecycle/codex-session-account-usage.ts:24-36`).
+  **source**. Whether it costs anything or changes a conversation is **not found**.
+- Orca also asks `GET https://chatgpt.com/backend-api/wham/usage` with the token
+  from `<CODEX_HOME>/auth.json`
+  (Orca `src/main/rate-limits/providers/codex/codex-backend-usage-client.ts:24-43`).
+  **source**. That is not an interface of Codex.
+
+### 2.8 The sandbox
+
+- `-s, --sandbox read-only | workspace-write | danger-full-access`. The key is
+  `sandbox_mode`. `codex exec` runs read-only by default. **tried** (help),
+  **docs** (https://learn.chatgpt.com/docs/non-interactive-mode).
+- `--full-auto` no longer exists (`error: unexpected argument '--full-auto' found`),
+  and `codex exec` has no `-a`. Approvals are set with
+  `-c approval_policy="never"` or `"on-request"`. **tried**.
+- By default `codex exec` refuses every approval that it would ask a person for.
+  **tried**.
+- `--add-dir <DIR>`, `-c sandbox_workspace_write.network_access=true`, and
+  `-c 'sandbox_workspace_write.writable_roots=["/abs/dir"]'` widen it. **tried**.
+- `codex sandbox [OPTIONS] -- <command>` runs one command in the same sandbox
+  without a model. It has `-P, --permission-profile <name>`,
+  `--allow-unix-socket <path>`, and `--log-denials`. **tried**.
+
+What a command could do, with `codex sandbox`. **tried**:
+
+| Check | read-only | workspace-write | workspace-write, `network_access=true` | workspace-write, `--allow-unix-socket <outside>` |
+| --- | --- | --- | --- | --- |
+| Write in the working directory | denied | ok | ok | ok |
+| Write outside it | denied | denied | denied | denied |
+| Write in `$TMPDIR` and `/tmp` | denied | ok | ok | ok |
+| Write in `.git/` and `.codex/` of the working directory | denied | denied | denied | denied |
+| Read outside it | ok | ok | ok | ok |
+| `https://github.com` | the name is not found | the name is not found | 200 | the name is not found |
+| TCP to 127.0.0.1 | refused | refused | 200 | refused |
+| Connect to a Unix socket in the working directory | `EPERM` | `EPERM` | ok | `EPERM` |
+| Connect to a Unix socket outside | `EPERM` | `EPERM` | ok | ok |
+
+- A directory in `writable_roots` can be written, but its sockets still cannot be
+  reached. **tried**.
+- `.git/` is read-only in workspace-write. A commit in the working directory
+  fails there. Whether a linked worktree, whose Git directory is outside, can
+  commit was not tried.
+- Codex does not run a refused command again outside the sandbox by itself. The
+  model can ask for `"sandbox_permissions": "require_escalated"`, which needs an
+  approval or a `PermissionRequest` hook. **source**
+  (`core/src/tools/orchestrator.rs:400-430`), **tried**.
+- Hosts one by one and Unix sockets in a real `codex exec`. **tried**: the
+  command reached the socket and `github.com`, was refused for `example.com`, and
+  could not write outside the working directory:
+
+```
+codex exec ... --enable network_proxy \
+  -c 'default_permissions="nook"' \
+  -c 'permissions.nook.extends=":workspace"' \
+  -c 'permissions.nook.network.enabled=true' \
+  -c 'permissions.nook.network.domains={"github.com"="allow"}' \
+  -c 'permissions.nook.network.unix_sockets={"/abs/path/.nook"="allow"}' \
+  -c 'approval_policy="never"' "<prompt>"
+```
+
+  The refused host gave `Network access to "example.com" was blocked: domain is not on the allowlist for the current sandbox mode.`
+  **Without `--enable network_proxy`, the same profile gave the whole network**,
+  all hosts and all sockets. **tried**. `network_proxy` is marked experimental
+  (`codex features list`). With it, Codex sets about 40 variables for proxies,
+  such as `HTTPS_PROXY`, `npm_config_proxy`, and `GIT_SSH_COMMAND`. **tried**.
+- Paths of sockets must be absolute. **source** (`sandboxing/src/seatbelt.rs:132-150`).
+- `allow_local_binding = true` in the profile allows local servers. **source**
+  (`config/src/permissions_toml.rs:351-355`).
+- Tools that write caches in the home directory fail. `mise` printed
+  `failed to write cache file: ~/Library/Caches/mise/... Operation not permitted`
+  in every command. **tried**.
+- On macOS it uses `/usr/bin/sandbox-exec`, with a profile that denies by
+  default. **source** (`sandboxing/src/seatbelt.rs:104-108`).
+
+#### Linux
+
+Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
+
+- bubblewrap with seccomp (`linux-sandbox/src/linux_run_main.rs:92-97`). Install
+  `bubblewrap` (`sudo apt install bubblewrap`).
+- Without `bwrap` in `PATH`, Codex warns and uses a bwrap of its own, which needs
+  user namespaces that anybody may create. Without them it warns that the sandbox
+  "needs access to create user namespaces". WSL1 is not supported
+  (`sandboxing/src/bwrap.rs:31-94`).
+- What happens to a command when the sandbox cannot start is **not found**.
+
+### 2.9 Time of a hook
+
+- Each hook is a new process through a login shell, `$SHELL -lc`. With the
+  user's bash and profile on this Mac, `bash -lc /usr/bin/true` took 335 ms
+  (median of 10, at most 527 ms), and `/bin/sh -lc /usr/bin/true` 18 ms.
+  **tried**, outside Codex. So the user's profile costs far more than the hook
+  itself. Nook cannot choose the shell in the configuration of the hook.
+- Matching hooks of one event run in parallel, and the tool waits for all of
+  them. **source** (`hooks/src/engine/dispatcher.rs:169-170`).
+
+## 3. OpenCode 1.19.6
+
+OpenCode has no hooks of the kind above. It has plugins, which are JavaScript or
+TypeScript modules that run in its own process.
+
+### 3.1 Giving plugins and settings to one run
+
+| Way | What it does | Evidence |
+| --- | --- | --- |
+| `OPENCODE_CONFIG_CONTENT='<json>'` | Configuration as JSON, merged after the project's | tried; source `opencode/src/config/config.ts:482-490` |
+| `OPENCODE_CONFIG=/path/file.json` | One more file, after the global one and before the project's | source `config.ts:415-418` |
+| `OPENCODE_CONFIG_DIR=/dir` | One more directory like `.opencode`, with `plugin(s)/*.{ts,js}` | tried; source `opencode/src/config/paths.ts:23-41` |
+| `OPENCODE_PERMISSION='<json>'` | Rules of permission, merged last | tried; source `config.ts:559-565` |
+| `--pure` | Loads no plugin at all, Nook's included | tried |
+| `--config` | Does not exist | tried (`opencode --help`) |
+
+- A plugin in `OPENCODE_CONFIG_CONTENT`:
+  `{"plugin": ["file:///abs/path/nook-plugin.js"], "permission": {...}}`. **tried**.
+- Lists are added together, and the last rule that matches wins. So Nook can add
+  plugins and rules, but cannot take away those of the user. **source**
+  (`config.ts:366`).
+- **The user's global plugins still load**, also with `OPENCODE_CONFIG_DIR`.
+  Only another `XDG_CONFIG_HOME` hides them, and that also hides the user's
+  providers. **tried**.
+- **OpenCode writes into every directory of configuration:** a `.gitignore`, a
+  `package.json`, and `node_modules/` from `npm install @opencode-ai/plugin`.
+  This holds for `OPENCODE_CONFIG_DIR` and for a project's `.opencode/`. It needs
+  the npm registry. **tried**, source (`config.ts:309-326`, `450-471`).
+  `OPENCODE_CONFIG_CONTENT` with a plugin path avoids that directory.
+- Invalid JSON in `OPENCODE_CONFIG_CONTENT` stops the run: exit code 1 and
+  `Error: Config file at OPENCODE_CONFIG_CONTENT is not valid JSON(C)`. **tried**.
+
+### 3.2 The hook before a tool
+
+```ts
+// plugin/src/index.ts:56-74, 222-335 @v1.19.6
+type Plugin = (input: { client, project, directory: string, worktree: string, serverUrl: URL, $ }, options?) => Promise<Hooks>
+interface Hooks {
+  event?: (input: { event: Event }) => Promise<void>
+  "tool.execute.before"?: (input: { tool: string; sessionID: string; callID: string }, output: { args: any }) => Promise<void>
+  "tool.execute.after"?: (input: { tool: string; sessionID: string; callID: string; args: any },
+                          output: { title: string; output: string; metadata: any }) => Promise<void>
+  "permission.ask"?: (input: Permission, output: { status: "ask" | "deny" | "allow" }) => Promise<void>
+  "shell.env"?: (input: { cwd: string; sessionID?: string; callID?: string }, output: { env: Record<string, string> }) => Promise<void>
+  // and chat.*, command.execute.before, experimental.*, tool.definition
+}
+```
+
+- A module exports `default { id?, server: Plugin }` or plugin functions.
+  **source** (`opencode/src/plugin/index.ts:88-125`).
+- `tool.execute.before` runs in the same process, before the permission check of
+  the tool. **tried**.
+- **To block, the hook throws.** The tool does not run. The model gets the text
+  of the error as the result of the tool, and the run goes on. **tried**:
+
+```json
+{"type":"tool_use","sessionID":"ses_...","part":{"type":"tool","tool":"bash","callID":"call_0",
+ "state":{"status":"error","input":{"command":"echo BLOCKME","description":"x"},
+          "error":"Nook denied this operation: BLOCKME marker"}}}
+```
+
+- Changing `output.args` changes the call. **tried**.
+- **`permission.ask` is never called in 1.19.6.** **source** (no caller in
+  `opencode/src`), **tried**. The event `permission.asked` comes instead.
+
+`input.tool` and `output.args` for each operation. **tried**:
+
+| Operation | `tool` | `args` |
+| --- | --- | --- |
+| Command | `bash` | `{"command": "echo hi-from-bash", "description": "say hi"}` |
+| New file | `write` | `{"filePath": "/abs/new.txt", "content": "x\n"}` |
+| File edit | `edit` | `{"filePath": "/abs/a.txt", "oldString": "hello", "newString": "bye"}` |
+| File read | `read` | `{"filePath": "/abs/a.txt"}` |
+| File search | `glob`, `grep` | `{"pattern": "*.txt"}` |
+| Web request | `webfetch` | `{"url": "http://127.0.0.1:18130/page", "format": "text"}` |
+| Subagent | `task` | `{"description": "sub", "prompt": "...", "subagent_type": "general"}` |
+| In a subagent | as above | the same, with the `sessionID` of the subagent |
+| MCP tool | the key of the tool | source only (`opencode/src/session/tools.ts:398-424`) |
+
+The fake model sent absolute paths. Whether relative paths are made absolute
+before the hook was not tried. `websearch` and `apply_patch` were not offered by
+the fake provider.
+
+Not seen by `tool.execute.before`:
+
+| Operation | Evidence |
+| --- | --- |
+| A command of the user, `!cmd` in the interactive program, or `POST /session/:id/shell`. Permissions are not checked either. | tried: with `"bash": "deny"` the command ran |
+| Terminals in the interactive program | source (`opencode/src/plugin/pty-environment.ts:18`) |
+| Formatters after an edit, LSP servers, the start of local MCP servers | source |
+| Other plugins, which run with all the rights of OpenCode | source |
+
+### 3.3 When a plugin fails
+
+**tried**, unless marked:
+
+| Case | What happens |
+| --- | --- |
+| `tool.execute.before` throws | the tool does not run (closed) |
+| `tool.execute.before` never returns | **no time limit**: the run hung, and was killed after 25 s |
+| `tool.execute.after` throws | the tool has already run |
+| the plugin throws when it loads | written to `$XDG_DATA_HOME/opencode/log/opencode.log` only, the run goes on, exit code 0 (open) |
+| the plugin file is missing | nothing is printed, the run goes on, exit code 0 (open) |
+| the plugin has a syntax error | nothing is printed, the run goes on (open) |
+
+So a guard that does not load is no guard. Nook needs a sign that its plugin is
+running, such as a call from the plugin to the daemon at its start, and must not
+go on without it. Nook also needs its own time limit inside the plugin.
+
+### 3.4 Permissions
+
+- `"permission": {"bash": {"*": "allow", "rm *": "deny"}, "edit": "allow", ...}`.
+  Each value is `allow`, `ask`, or `deny`. The last rule that matches wins.
+  Without a match it is `ask`. **source** (`opencode/src/permission/index.ts:28-38`).
+- In `opencode run`, `ask` is refused at once
+  (`! permission requested: bash (echo asked); auto-rejecting` on stderr), and
+  the run stops after that step, with exit code 0. **tried**.
+- `--auto` allows each request once, and `deny` still wins. `--yolo` and
+  `--dangerously-skip-permissions` are hidden names for it. **tried**, source
+  (`opencode/src/cli/cmd/run.ts:243-257`).
+
+### 3.5 The session, the output, and the processes
+
+- A plugin gets the event `session.created` with `sessionID` before the first
+  request to the model. A subagent's session has `parentID`. **tried**.
+- `opencode run --format json` prints one object per line, each with `type`,
+  `timestamp`, and `sessionID`. The types are `step_start`, `tool_use`,
+  `step_finish`, `text`, `reasoning`, and `error`. The tools of subagents are not
+  printed. **tried**, source (`run.ts:668-781`).
+- The exit code is 1 after a `session.error`, and 0 otherwise, also after a
+  refusal. **tried**.
+- `-s, --session <id>` and `-c, --continue` go on with a session. **tried** (help).
+- `opencode run` runs its server in its own process, with no port. There is no
+  `--standalone` in 1.19.6. Only `--attach <url>` moves plugins and tools into a
+  server process. **tried**, source (`run.ts:938-951`).
+- **Each `bash` call runs in a new process group of its own.** Killing the
+  process group of OpenCode, with `SIGTERM` or `SIGKILL`, left the commands
+  running, under process 1. **tried**, source (`opencode/src/tool/shell.ts:303-309`).
+  So Nook's way of stopping an agent (`docs/platform-behavior.md`, section 1)
+  does not stop the tools of OpenCode.
+
+### 3.6 The sandbox
+
+OpenCode 1.19.6 has none. In its source, "sandbox" means extra Git worktrees of a
+project. **source** (search for `sandbox`, `seatbelt`, `landlock`, `bwrap`,
+`seccomp` in `opencode/src`, `core/src`, `plugin/src`, `server/src`).
+
+### 3.7 Usage limits
+
+- A 429 is tried again at most 5 times. The wait is `retry-after-ms`, or
+  `retry-after` in seconds or as a date, with no limit below about 24.8 days.
+  **source** (`opencode/src/session/retry.ts:26-83`, `193`).
+- **During the wait, `opencode run --format json` prints nothing.** With
+  `retry-after: 7200` it was silent after 12 s, still waiting. **tried**. A
+  plugin sees the event
+  `{"type":"session.status","properties":{"sessionID":"...","status":{"type":"retry","attempt":1,"message":"This request would exceed your account rate limit.","next":1797955166913}}}`,
+  where `next` is in milliseconds since 1970. **tried**.
+- After the last attempt, the last line is an `error` with the headers of the
+  answer, and the exit code is 1. **tried**:
+
+```json
+{"type":"error","sessionID":"ses_...","error":{"name":"APIError","data":{
+ "message":"Rate limit reached for requests","statusCode":429,"isRetryable":true,
+ "responseHeaders":{"retry-after":"1","x-ratelimit-reset-requests":"1s", ...},
+ "responseBody":"{\"error\": {\"message\": \"Rate limit reached for requests\", \"code\": \"rate_limit_exceeded\"}}"}}}
+```
+
+- OpenCode does not read the reset time of a plan from headers such as
+  `anthropic-ratelimit-*`. **source**. The real answers of Anthropic and OpenAI
+  at a limit were not seen.
+- Orca reads limits only for OpenCode's own plan, OpenCode Go
+  (Orca `src/main/rate-limits/providers/opencode-go/opencode-go-usage-api.ts:13`).
+  **source**.
+
+### 3.8 Time of a hook
+
+The hook is a function in the same process. One call took about 2 ms from the
+hook to the start of the tool, in one run. **tried**. A call to the daemon would
+add its round trip.
+
+## 4. OpenCode 2.6.7
+
+OpenCode 2 is a new program in a new package, `@opencode/cli`. Its binary is
+also named `opencode` (and `opencode2`). `opencode-ai` 1.19.6 is still the latest
+release of the old one. The live docs at https://opencode.ai/docs describe 2.
+This section says what differs from section 3. Paths are under `packages/` at
+tag `v2.6.7`. Everything **tried** used `opencode v2.6.7` from npm, on macOS,
+with the same fake model server.
+
+### 4.1 Giving plugins and settings to one run
+
+- `OPENCODE_CONFIG_CONTENT` and `OPENCODE_CONFIG` work as in 1.19.6. **tried**,
+  source (`core/src/config.ts:336-452`).
+- `OPENCODE_CONFIG_DIR` **replaces** the global directory of configuration, so
+  the user's global plugins do not load. **tried**, source
+  (`cli/src/server-process.ts:39`).
+- `OPENCODE_PERMISSION` and `--pure` are gone. **tried** (`opencode --help`),
+  source (not found).
+- The keys of 2 are `permissions` (a list), `plugins`, and `providers`. The keys
+  of 1, `permission`, `plugin`, and `provider`, are still read and converted.
+  **tried**, source (`core/src/config/normalize.ts:181-212`).
+- **A plugin entry `"-<id>"` removes that plugin, and `"-*"` removes all.** With
+  `"plugins": ["-*", "opencode.*", "<Nook's plugin directory>"]`, only Nook's
+  plugin loaded, the built-in tools were still there, and blocking still worked.
+  **tried**, source (`core/src/plugin/supervisor.ts:24-49`).
+- A local plugin must be a **directory**, with `index.js` or `index.ts`, or a
+  `package.json`. A path to a file is skipped. **tried**, source
+  (`plugin/src/host.ts:48-74`).
+- 2.6.7 wrote nothing into the directories of configuration. **tried**.
+- **With no configuration at all, OpenCode 2 can use a free hosted model of
+  OpenCode Zen, with no login.** One trial reached it by mistake: a run that went
+  to a background server without the fake model's configuration sent its prompt
+  and the output of its commands to opencode.ai. **tried**, source
+  (`core/src/plugin/provider/opencode.ts:213`). `OPENCODE_DISABLE_FREE_MODELS=1`
+  turns that off.
+
+### 4.2 The hooks
+
+Plugins of 1 do not load in 2. They are skipped with
+`Plugin must export a default definition with an id and an effect or setup function.`
+in the log. **tried**. A plugin of 2:
+
+```js
+export default {
+  id: "nook",
+  setup: async (ctx) => {
+    await ctx.tool.hook("execute.before", async (e) => { /* throw to block; set e.input to change the call */ })
+    await ctx.tool.hook("execute.after", async (e) => { /* e.status, e.result */ })
+    await ctx.permission.hook("evaluate", async (e) => { /* set e.effect to "allow", "ask" or "deny", and e.message */ })
+    await ctx.shell.hook("create.before", async (e) => { /* e.command, e.cwd, e.env, e.timeout */ })
+    await ctx.session.hook("retry", async (e) => { /* e.error, e.attempt, e.decision */ })
+    await ctx.session.hook("http.response", async (e) => { /* e.response is a fetch Response */ })
+    ;(async () => { for await (const ev of ctx.event.subscribe()) { /* ev.type, ev.data */ } })()
+  },
+}
+```
+
+**tried**, source (`plugin/src/promise/tool.ts:51-81`, `permission.ts:8-32`,
+`shell.ts:3-13`, `session.ts:150-159`, `223-240`).
+
+`execute.before` for a command. **tried**:
+
+```json
+{"tool": "shell", "codemode": false, "sessionID": "ses_d61e33558ffeatmM2rbO1Ugqlp", "agent": "build",
+ "messageID": "msg_29e1cd02d001TPpA5cu4mo3u1X", "id": "call_0", "input": {"command": "echo hi-from-shell"}}
+```
+
+`permission.evaluate` for the same command. **tried**:
+
+```json
+{"sessionID": "ses_...", "agent": "build", "action": "shell", "resources": ["echo hi-from-shell"],
+ "source": {"type": "tool", "messageID": "msg_...", "id": "call_0"}, "effect": "allow"}
+```
+
+| Operation | `tool` | `input` | `action` of the permission |
+| --- | --- | --- | --- |
+| Command | `shell` | `{"command": ..., "workdir"?, "timeout"?, "background"?}` | `shell`, resources `[command]` |
+| New file | `write` | `{"path": ..., "content": ...}` | `edit` |
+| File edit | `edit` | `{"path": ..., "oldString": ..., "newString": ..., "replaceAll"?}` | `edit`, with `metadata.files` |
+| File read | `read` | `{"path": ..., "offset"?, "limit"?}` | `read`. Outside the project, first `external_directory`. |
+| File search | `glob`, `grep` | | `glob`, `grep` |
+| Web request | `webfetch` | `{"url": ..., "format": ..., "timeout"?}` | `webfetch`, resources `[url]` |
+| Subagent | `subagent` | `{"agent": ..., "description": ..., "prompt": ..., "model"?, "sessionID"?}` | `subagent` |
+
+**tried**, source (`core/src/tool/plugin/*.ts`).
+
+- The field is `path`, not `filePath`, and a relative path stays relative.
+  **tried**.
+- A subagent runs in the background. `subagent` returns at once with
+  `{sessionID, status: "running"}`. Its tools pass the same hooks with its own
+  `sessionID`. **tried**.
+- For a command the order was `execute.before`, `shell.create.before`,
+  `permission.evaluate`, `execute.after`. **tried**. Whether the process starts
+  before the permission check was not checked.
+- **To block, `execute.before` throws.** The tool does not run, the model gets the
+  message, the run goes on, and the exit code is 0. **tried**. A throw in any
+  other hook counts as a defect (`plugin/src/promise/adapter.ts:279-305`).
+- **`permission.evaluate` is called**, unlike `permission.ask` in 1.19.6. Setting
+  `e.effect = "deny"` with `e.message` blocked a command that was allowed, and the
+  model got the message. Setting `e.effect = "allow"` let a command run that would
+  have been asked about. It is not called when a rule says `deny`. **tried**,
+  source (`core/src/permission.ts:254-306`). Like `allow` in Claude Code, a plugin
+  that answers `allow` gives more permissions.
+- Changing `e.input` changed the call, and `e.tool = "read"` changed the tool.
+  **tried**.
+- Hooks run in the order of the plugins, with **no time limit**. **source**
+  (`core/src/plugin/hooks.ts:94-107`).
+- The user's shell commands (`POST /api/shell`, `session.shell`) get no tool hook
+  and no permission check, only `shell.create.before`. **source**
+  (`server/src/handlers/shell.ts:18-36`). Not tried.
+
+### 4.3 When a plugin fails
+
+As in 1.19.6. **tried**: a throw in `execute.before` blocks, and a hook that never
+returns hangs the run. A throw in `setup`, a missing directory, a syntax error, a
+plugin of 1, and a path to a file are only written to
+`$XDG_DATA_HOME/opencode/log/opencode.log`. The run goes on without a guard, with
+exit code 0, and nothing on stdout or stderr. **tried**, source
+(`core/src/plugin/supervisor.ts:54-60`).
+
+### 4.4 Permissions
+
+```json
+"permissions": [
+  {"action": "*", "resource": "*", "effect": "allow"},
+  {"action": "shell", "resource": "git push *", "effect": "deny"}
+]
+```
+
+- The last rule that matches wins, and without a match it is `ask`. **docs**
+  (https://opencode.ai/docs/permissions), source
+  (`schema/src/permission.ts:17-67`).
+- In `opencode run`, `ask` is refused at once, the model is told
+  `This non-interactive run cannot ask the user for permission, so the request was rejected. Continue without this action.`,
+  and **the run goes on**, unlike 1.19.6. Exit code 0. **tried**.
+- `--auto` allows once, a `deny` rule still wins, and `--yolo` and
+  `--dangerously-skip-permissions` are hidden names for it. **tried**, source
+  (`cli/src/commands/commands.ts:50-57`).
+- Events are `{id, created, type, location: {directory}, data}`, such as
+  `{"type": "permission.asked", "data": {"id": "per_...", "sessionID": "ses_...", "action": "shell", "resources": ["echo asked"], "save": ["echo *"], ...}}`.
+  **tried**.
+
+### 4.5 Servers and processes
+
+- **The interactive program uses a shared background server for the user, and
+  starts it if it is not running.** **docs** (https://opencode.ai/docs/cli),
+  source (`cli/src/commands/handlers/default.ts:49-66`). Not tried.
+- `opencode run` uses that server when one is running, and never starts one.
+  Without one, it starts a private `opencode serve --stdio --port 0` as its child.
+  **tried**, source (`cli/src/services/server-connection.ts:27-66`).
+- **When it uses the background server, the client's configuration is not used,
+  so Nook's plugin does not run.** **tried**. So Nook must pass `--standalone`
+  ("Run with a private server instead of the background service"), and #339 can
+  refuse to start without it. `--server <url>` connects to a given server, and
+  cannot be combined with `--standalone`.
+- The background server runs as `opencode serve --service`, detached, with its
+  registration in `$XDG_STATE_HOME/opencode/service.json` (mode 0600, with `pid`,
+  `url`, and `password`), and its settings in `$XDG_CONFIG_HOME/opencode/service.json`.
+  `opencode service start | status | stop` control it. **tried**.
+- Commands run under a helper, `opencode-pty daemon`, from
+  `$XDG_CACHE_HOME/opencode/bin/`, each in a process group of its own. **tried**.
+- **With `--standalone`, `SIGTERM` or `SIGKILL` to the process group of the run
+  stopped everything:** the server, the helper, and the commands, within 6 s.
+  The private server ends when its stdin closes. With the background server, the
+  commands survived a `SIGKILL` until `opencode service stop`. **tried**.
+
+### 4.6 The session, the output, and the exit code
+
+- `-s ses_<anything>` makes a new session with that ID if there is none. An ID
+  that does not start with `ses` fails with exit code 1. **tried**. So Nook can
+  choose the ID.
+- The plugin loads on the first request, so it did not see the `session.created`
+  of the main session, only those of subagents. **tried**.
+- `run --format json` has the types `text`, `reasoning`, `tool_use`,
+  `step_start`, `step_finish`, `error`, `background_wait`, and `retry`. In
+  `tool_use`, `part.id` is the call and `part.partID` the part. **tried**, source
+  (`cli/src/run/noninteractive.ts:435-520`).
+- The exit code is 1 after an `error` line, 0 after blocks and refusals, and 143
+  after `SIGTERM`. **tried**.
+- `--attach`, `--port`, `--dir`, and `--pure` are gone. **tried** (help).
+
+### 4.7 The sandbox
+
+None. In the source, "sandbox" means a remote workspace, and the only real
+sandbox is that of the browser in the desktop app. The docs say "`shell` runs
+with the host user's filesystem, process, and network authority." **source**,
+**docs** (https://opencode.ai/docs/permissions).
+
+### 4.8 Usage limits
+
+- A 429 is a `provider.rate-limit` and is tried again, at most 10 times. The wait
+  of `retry-after` is **cut to 15 minutes**. **source**
+  (`core/src/model-retry.ts:11-111`), **tried**.
+- A 429 about a quota, such as `insufficient_quota`, is a `provider.quota` and is
+  not tried again. A 401 is a `provider.auth`. **tried**.
+- `run --format json` prints each wait. **tried**:
+
+```json
+{"type": "retry", "timestamp": 1797949610818, "sessionID": "ses_...", "messageID": "msg_...",
+ "attempt": 2, "nextRetryAt": 1797950510818,
+ "error": {"type": "provider.rate-limit", "message": "This request would exceed your account rate limit.",
+           "status": 429, "response": {"body": "..."}, "retryAfterMs": 7200000}}
+```
+
+- The last line at the end:
+  `{"type": "error", "sessionID": "ses_...", "error": {"type": "provider.rate-limit", "message": "Rate limit reached for requests", "status": 429, "response": {"body": "..."}, "retryAfterMs": 1000}}`,
+  then exit code 1. The headers are not in it. **tried**.
+- A plugin can read the headers with `session.hook("http.response")`. It saw
+  `retry-after` and `anthropic-ratelimit-requests-reset`. With
+  `session.hook("retry")` it can stop the waiting with
+  `e.decision = {retry: false}`. **tried**.
+- `GET /api/experimental/usage/limits` covers only OpenCode's own plans.
+  **source** (`core/src/usage-limits.ts`). The windows of the plans of Anthropic
+  or ChatGPT are **not found**.
+
+### 4.9 Time of a hook
+
+The hooks run in the server, the private one with `--standalone`. With 20
+commands, a hook that does nothing, and a hook that makes one HTTP request to a
+local server, gave no difference above the noise: about 20 ms per tool in each
+case. **tried**, one machine, a rough figure.
+
+## 5. How herdr and Orca do it
+
+Both were read, not run.
+
+**herdr 0.9.1** does not start agents. The user runs them in a pane.
+
+- `herdr integration install <agent>` writes into the user's own files: a
+  `SessionStart` hook in `~/.claude/settings.json` and `~/.codex/hooks.json`,
+  `[features] hooks = true` in `~/.codex/config.toml`, and plugins in
+  `~/.config/opencode`. There is no way for one run. **source**
+  (herdr `src/integration/targets.rs:124-222`, `462-496`).
+- The hooks only send the session ID over herdr's Unix socket, with a time limit
+  of 0.5 s, and ignore the answer. herdr never blocks. **source**
+  (herdr `src/integration/assets/claude/herdr-agent-state.sh:51-99`).
+- It finds the state of Claude Code and Codex from the screen, with regular
+  expressions (herdr `src/detect/manifests/*.toml`). Only OpenCode reports its
+  state through the plugin. **source**.
+- No usage limits, no sandbox, nothing about the trust of Codex hooks.
+  **not found**.
+
+**Orca 1.4.316** starts agents in terminals and as structured sessions.
+
+- It writes the user's own files by itself: 17 events in
+  `~/.claude/settings.json`, 9 in `~/.codex/hooks.json` with their trust in
+  `~/.codex/config.toml`, and a plugin in `~/.config/opencode/plugins/`.
+  **source** (Orca `src/main/claude/hook-service.ts:189-235`,
+  `src/main/codex/hooks/reconciliation/codex-real-home-hooks-json.ts:34-92`,
+  `src/main/opencode/status-hooks/hook-service.ts:119-159`). For one run it uses
+  `CLAUDE_CODE_PLUGIN_DIRS`, `-c` for Codex, and `OPENCODE_CONFIG_DIR` or
+  `OPENCODE_CONFIG_CONTENT`. **source**.
+- Every hook posts its stdin to `http://127.0.0.1:$ORCA_AGENT_HOOK_PORT/hook/<agent>`
+  with a token in a header. **source**
+  (Orca `src/main/agent-hooks/installation/scripts/hook-post-command.ts:17,93-120`).
+- It blocks only for Claude Code. On `PreToolUse` it waits up to 8 s and prints
+  `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`.
+  On `PermissionRequest` it holds up to 122 s and answers allow or deny. Its
+  hooks for Codex and OpenCode only watch. **source**
+  (Orca `src/main/claude/hooks/claude-hook-decision-script.ts:30-74`,
+  `src/main/agent-hooks/server/claude-permission-hook-hold.ts:6-45`).
+- For each event of Claude Code it knows the first version that has it. Orca says
+  that an unknown event makes an older Claude Code refuse the whole settings
+  file. **source** (Orca `src/main/claude/cli-capabilities/claude-hook-event-versions.ts:8-40`).
+  2.1.355 accepted an unknown event (section 1.1).
+- It computes the trust hashes of Codex like section 2.2, but prefers to ask a
+  short-lived `codex app-server` with a scratch `CODEX_HOME` for them
+  (`hooks/list`). **source**
+  (Orca `src/main/codex/trust/identity/codex-trust-identity.ts:8-79`,
+  `src/main/codex/trust/hooks/codex-hook-trust-derivation.ts:53-160`).
+- It adds `--standalone` to OpenCode 2 when the background service of another
+  data directory is alive in `$XDG_STATE_HOME/opencode/service.json`. **source**
+  (Orca `src/main/opencode/opencode-private-server.ts:22-97`).
+- Usage limits: the `rate_limits` of the status line of Claude Code, and
+  `GET https://api.anthropic.com/api/oauth/usage` with the token of the user;
+  `account/rateLimits/read` of Codex, `wham/usage`, and `token_count` in its
+  transcripts. **source** (see sections 1.7 and 2.7).
+
+## 6. What this means for the later issues
+
+These follow from the results above. They are not decisions of those issues.
+
+- **#315** (kinds of agents). Claude Code takes hooks as one `--settings`, Codex as
+  `-c` with the trust in the same run, OpenCode as `OPENCODE_CONFIG_CONTENT`. All
+  three fit "arguments, the environment, or files under `~/.nook/`".
+- **#318** (asking the daemon, Claude Code).
+  - Merge Nook's hooks into the user's own `--settings` from `args`, because a
+    second `--settings` replaces the first (section 1.1).
+  - Use `"onFailure": "block"` and name `nook` by its absolute path (sections 1.4
+    and 1.8).
+  - Answer a refusal with exit code 2 and the reason on stderr, or with
+    `permissionDecision: "deny"`, never with `allow` (section 1.3).
+  - Never print invalid JSON: `onFailure` does not cover it (section 1.4).
+  - Settings that fail validation turn the hooks off without a word. Check the
+    merged settings before the start, and use `--include-hook-events` with
+    `stream-json`, or a `SessionStart` hook, to see that the hooks run (sections
+    1.1 and 1.6).
+  - A no-op hook costs 5 to 13 ms, and starting `nook` about 10 ms more. So the
+    goal of 50 ms leaves about 30 ms for the round trip to the daemon. This is a
+    sum of the measurements of section 1.8, not a measurement.
+  - In a conversation, hooks run only after the user trusts the worktree
+    (section 1.5).
+- **#321** (the sandbox of Claude Code). Set `"allowUnsandboxedCommands": false`
+  and `"failIfUnavailable": true`. Hooks reach the daemon without a setting,
+  because they run outside the sandbox. A test or a package manager that needs
+  localhost needs `allowLocalBinding`, and a cache in the home directory needs
+  `filesystem.allowWrite` (section 1.9).
+- **#331** (Codex). Pass the hooks and their trust with `-c`, and compute the hash
+  (section 2.2). An untrusted hook is skipped without a word in `codex exec`, so
+  the signal of #322 is needed. `onFailure = "block"` makes a timeout block
+  (section 2.4). File edits come as `apply_patch` with the paths only in the
+  text (section 2.3). Hosts one by one need the experimental `network_proxy`;
+  without it, a profile with `network.enabled` opens everything (section 2.8).
+  Hooks start through the user's login shell, which can cost hundreds of
+  milliseconds (section 2.9). Close stdin of `codex exec` (section 2.1).
+- **#338** (the usage of Codex). `codex exec --json` has no limits. The
+  transcript at `transcript_path` has `token_count` with `rate_limits`, and
+  `codex app-server` has `account/rateLimits/read` (section 2.7).
+- **#339** (OpenCode). Decide between 1.19.6 and 2.6.7 first: their plugins do
+  not load in each other (section 4.2). In both, a plugin that does not load fails
+  open, and a hook that hangs needs Nook's own time limit (sections 3.3 and 4.3).
+  In 1.19.6, killing the process group leaves the commands running (section 3.5).
+  In 2.6.7, `--standalone` is needed, or the plugin does not run, and with it a
+  kill stops everything (section 4.5). Set `OPENCODE_DISABLE_FREE_MODELS=1` so that
+  a missing provider does not fall back to a hosted model (section 4.1). There is
+  no sandbox.
+- **#300** (usage limits of Claude Code). With `--output-format stream-json`, the
+  reason comes in a form for programs: `rate_limit_event` with
+  `"status": "rejected"` and `resetsAt`, and an assistant message with
+  `"error": "rate_limit"` (section 1.7). With the text output of the template,
+  only the text is there.
+
+## 7. Not tried and not found
+
+- Linux, for every agent. What is said about it comes from the docs and the
+  source.
+- Claude Code: a stream at a real usage limit; `PermissionRequest`,
+  `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
+  a round trip to the daemon.
+- Codex: the interactive program, hooks in subagents and for MCP tools, a real
+  login and real limits, `account/rateLimits/read` with a login, whether hooks
+  from `-c` reach a shared background server, a commit in a linked worktree in the
+  sandbox, and commands on Linux when the sandbox cannot start.
+- OpenCode: real answers of Anthropic and OpenAI at a limit, MCP tools, an answer
+  to `permission.asked` from a plugin or the server, the interactive program of
+  2.6.7, and the shell commands of the user in 2.6.7.

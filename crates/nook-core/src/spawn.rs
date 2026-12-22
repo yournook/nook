@@ -30,8 +30,7 @@ fn starting() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Starts `command`. On Linux, nothing needs it.
-#[cfg(not(target_os = "linux"))]
+/// Starts `command`.
 pub(crate) fn spawn(command: &mut tokio::process::Command) -> io::Result<tokio::process::Child> {
     let _starting = starting();
     command.spawn()

@@ -34,6 +34,7 @@ mod branch;
 mod end;
 mod fix;
 mod issues;
+mod label;
 
 const LONG: Duration = Duration::from_secs(60);
 

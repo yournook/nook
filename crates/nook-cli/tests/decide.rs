@@ -133,6 +133,7 @@ impl Fixture {
                 interactive: false,
                 issue: None,
                 title: None,
+                by_label: false,
             }
         };
         let task = self.store().create_task(created);

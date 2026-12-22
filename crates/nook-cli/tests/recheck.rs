@@ -585,6 +585,7 @@ fn a_task_in_any_other_state_is_refused() {
                 interactive: false,
                 issue: None,
                 title: None,
+                by_label: false,
             }
         };
         let id = fixture

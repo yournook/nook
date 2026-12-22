@@ -101,6 +101,9 @@ struct Inner {
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
+    /// Locked while the issues of a project are read and its tasks follow them, so that a
+    /// client and the one that follows GitHub do not make two tasks of one issue.
+    issues: Mutex<()>,
 }
 
 /// The tasks that are running.
@@ -201,6 +204,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
+            issues: Mutex::new(()),
         }))
     }
 
@@ -502,6 +506,10 @@ impl Scheduler {
         let this = self.clone();
         let done = spawn_blocking(move || work(&this)).await;
         done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
+    }
+
+    fn follow_issues_alone(&self) -> MutexGuard<'_, ()> {
+        self.0.issues.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {

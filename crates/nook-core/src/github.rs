@@ -250,6 +250,12 @@ where
     Option::deserialize(deserializer)
 }
 
+/// Whether what the author of a text is to the repository, in the words of GitHub, makes
+/// them one of those whose text reaches an agent without a person who has read it.
+pub(crate) fn is_member(role: &str) -> bool {
+    matches!(role, "OWNER" | "MEMBER" | "COLLABORATOR")
+}
+
 /// The JSON that GitHub answered.
 fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(unreadable)

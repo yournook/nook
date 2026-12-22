@@ -9,17 +9,17 @@ use rustix::fs::OFlags;
 use super::*;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState};
 
-const SYNC: &str = "[github.issues]\nsync = true\n";
+pub(super) const SYNC: &str = "[github.issues]\nsync = true\n";
 
 impl Fixture {
     /// With `settings` for every project.
-    fn with_settings(settings: &str) -> Self {
+    pub(super) fn with_settings(settings: &str) -> Self {
         let fixture = Self::new();
         fixture.set(settings);
         fixture
     }
 
-    fn set(&self, settings: &str) {
+    pub(super) fn set(&self, settings: &str) {
         fs::write(self.home.nook_dir().join("nook.toml"), settings).unwrap();
     }
 
@@ -35,7 +35,7 @@ impl Fixture {
     }
 
     #[track_caller]
-    fn sync(&self) -> IssueSync {
+    pub(super) fn sync(&self) -> IssueSync {
         let sync = self.store().issue_sync().unwrap();
         sync.expect("the issues are read")
     }
@@ -80,11 +80,19 @@ fn names(issues: &[IssueRef]) -> String {
     issues.iter().map(name).collect::<Vec<_>>().join(", ")
 }
 
+/// An issue that gets no task on its own, so that only the reading is seen.
+const fn of_a_stranger(number: u64) -> LabeledIssue {
+    LabeledIssue {
+        role: "NONE",
+        ..LabeledIssue::new(number)
+    }
+}
+
 const LOGIN: LabeledIssue = LabeledIssue {
     title: "Fix the \u{1b}[31mlogin",
     body: "Now.\r\n\r\n**Depends on:** #5, yournook/other#6\r\n",
     blocked_by: &[("yournook/app", 4), ("yournook/other", 9)],
-    ..LabeledIssue::new(7)
+    ..of_a_stranger(7)
 };
 
 #[tokio::test]
@@ -92,10 +100,10 @@ async fn the_issues_are_kept_with_their_blockers_and_follow_what_changes() {
     let mut fixture = Fixture::with_settings(SYNC);
     let other = LabeledIssue {
         labels: &["bug"],
-        ..LabeledIssue::new(3)
+        ..of_a_stranger(3)
     };
     let github = &fixture.github;
-    github.set_labeled_issues(&[other, LOGIN, LabeledIssue::new(8)]);
+    github.set_labeled_issues(&[other, LOGIN, of_a_stranger(8)]);
 
     fixture.round().await;
     let login = "#7 open Fix the login blocked by #4, yournook/other#9";
@@ -108,7 +116,7 @@ async fn the_issues_are_kept_with_their_blockers_and_follow_what_changes() {
     let login = format!("{login} depends on #5, yournook/other#6");
     assert_eq!(fixture.issues(), [login, "#8 open Fix it".to_owned()]);
     let issue = fixture.issue(7);
-    assert_eq!((&*issue.author, &*issue.author_role), ("mika", "MEMBER"));
+    assert_eq!((&*issue.author, &*issue.author_role), ("mika", "NONE"));
     assert_eq!(issue.url, "https://github.com/yournook/app/issues/7");
     assert_eq!(issue.changed_at.to_string(), "2026-01-01T00:00:00Z");
     let text = issue.text.unwrap().body;
@@ -121,7 +129,7 @@ async fn the_issues_are_kept_with_their_blockers_and_follow_what_changes() {
     };
     fixture
         .github
-        .set_labeled_issues(&[unblocked, LabeledIssue::new(8)]);
+        .set_labeled_issues(&[unblocked, of_a_stranger(8)]);
     fixture.round().await;
     let depends = "depends on #5, yournook/other#6";
     let login = format!("#7 open Fix the login blocked by #8 {depends}");
@@ -136,7 +144,7 @@ async fn the_issues_are_kept_with_their_blockers_and_follow_what_changes() {
     };
     fixture
         .github
-        .set_labeled_issues(&[changed, LabeledIssue::new(8)]);
+        .set_labeled_issues(&[changed, of_a_stranger(8)]);
     fixture.round().await;
     let logout = r#"#7 open Fix the logout ["nook", "bug"] blocked by #4, yournook/other#9"#;
     // The old text is all that is known until the next round.
@@ -258,7 +266,7 @@ async fn github_is_asked_less_often_while_it_does_not_answer() {
 #[tokio::test]
 async fn more_issues_than_fit_into_one_answer_are_all_read() {
     let mut fixture = Fixture::with_settings(SYNC);
-    let all: Vec<LabeledIssue> = (1..=201).map(LabeledIssue::new).collect();
+    let all: Vec<LabeledIssue> = (1..=201).map(of_a_stranger).collect();
     fixture.github.set_labeled_issues(&all);
 
     // The pages before the one that failed stay, and nothing is known of the others.
@@ -295,7 +303,7 @@ async fn more_issues_than_fit_into_one_answer_are_all_read() {
 #[tokio::test]
 async fn an_issue_that_the_list_lacks_is_asked_for_by_its_number() {
     let mut fixture = Fixture::with_settings(SYNC);
-    let all = [1, 2, 3, 4, 5, 6].map(LabeledIssue::new);
+    let all = [1, 2, 3, 4, 5, 6].map(of_a_stranger);
     fixture.github.set_labeled_issues(&all);
     fixture.round().await;
     fixture.round().await;
@@ -348,7 +356,7 @@ async fn an_issue_that_the_list_lacks_is_asked_for_by_its_number() {
 #[tokio::test]
 async fn an_issue_that_github_cannot_read_is_not_gone() {
     let mut fixture = Fixture::with_settings(SYNC);
-    fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+    fixture.github.set_labeled_issues(&[of_a_stranger(7)]);
     fixture.round().await;
     fixture.round().await;
     fixture.github.set_labeled_issues(&[]);
@@ -443,7 +451,7 @@ async fn another_label_or_repository_has_other_issues() {
     let mut fixture = Fixture::with_settings(SYNC);
     let other = LabeledIssue {
         labels: &["ready"],
-        ..LabeledIssue::new(3)
+        ..of_a_stranger(3)
     };
     fixture.github.set_labeled_issues(&[LOGIN, other]);
     fixture.round().await;

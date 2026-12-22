@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::activity::Activity;
-use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed, unix_millis};
+use crate::event::{CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, unix_millis};
 use crate::issue::Issue;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 
@@ -120,7 +120,8 @@ pub enum TaskState {
     Error,
     /// The worktree was removed by the user.
     Cleaned,
-    /// The user gave the task up. Its worktree is removed and its branch kept, so
+    /// The user gave the task up, or Nook did before it started, because its issue was
+    /// closed or lost the label. Its worktree is removed and its branch kept, so
     /// that it can run again.
     Dropped,
     /// Its pull request was merged on GitHub. Its worktree is removed, and so is its local
@@ -270,8 +271,12 @@ pub struct Task {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
-    /// The issue that the user started the task from, as they read it.
+    /// The issue that the task was made from, as the agent gets it.
     pub issue: Option<Issue>,
+    /// Whether the label of the issue made the task.
+    pub by_label: bool,
+    /// What became of the issue on GitHub since, if Nook follows it.
+    pub issue_change: IssueChange,
     /// The title that the user gave the task, if they did. [`Task::title`] is never
     /// missing.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -297,6 +302,12 @@ impl Task {
         let first = lines.find(|line| !line.trim().is_empty());
         let title = first.unwrap_or(&self.branch).trim();
         title.chars().take(LONGEST_TITLE).collect()
+    }
+
+    /// Whether the task waits for its first run, so that it has nothing in git and nobody
+    /// has seen its prompt.
+    pub(crate) fn has_never_started(&self) -> bool {
+        self.state == TaskState::Queued && self.runs == 1
     }
 
     /// Takes in what the agent or the check that runs is doing. A task in which nothing runs
@@ -372,6 +383,7 @@ pub(crate) mod samples {
     use std::time::UNIX_EPOCH;
 
     use super::{Task, TaskId, TaskState};
+    use crate::event::IssueChange;
 
     /// A task in `state` of which nothing else is known.
     pub(crate) fn task(state: TaskState) -> Task {
@@ -396,6 +408,8 @@ pub(crate) mod samples {
             push_failed: None,
             interactive: false,
             issue: None,
+            by_label: false,
+            issue_change: IssueChange::default(),
             given_title: None,
             note: None,
             activity: None,

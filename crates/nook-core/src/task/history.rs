@@ -184,6 +184,8 @@ impl History {
                     report.issue = Some(opened.issue);
                 }
             }
+            // The task has not started, so there is only the first run.
+            Event::IssueUpdated(issue) => self.agent_runs[0].prompt = Some(issue.text()),
             Event::RefsChanged(changed) => run.ref_changes.push(changed.changes),
             Event::RefsRead(read) => run.refs_read = Some(read),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
@@ -204,7 +206,10 @@ impl History {
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
             Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
-            Event::CheckWaiting(_) | Event::PullRequestUnreachable(_) | Event::PushFailed(_) => {}
+            Event::CheckWaiting(_)
+            | Event::PullRequestUnreachable(_)
+            | Event::PushFailed(_)
+            | Event::IssueChanged(_) => {}
         }
     }
 

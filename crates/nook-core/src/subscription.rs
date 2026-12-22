@@ -91,6 +91,7 @@ impl LiveTasks {
             | Response::TaskCleaned { .. }
             | Response::OpenIssues(_)
             | Response::Issue(_)
+            | Response::IssuesSynced { .. }
             | Response::TaskDecided { .. }
             | Response::TaskDropped { .. }
             | Response::FixPlan(_)
@@ -501,6 +502,7 @@ mod tests {
             interactive: false,
             issue: None,
             title: None,
+            by_label: false,
         });
         created.unwrap();
     }

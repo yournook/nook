@@ -88,6 +88,7 @@ impl Fixture {
                     interactive: false,
                     issue: task.issue.clone(),
                     title: None,
+                    by_label: false,
                 }
             })
             .expect("the task should be created")

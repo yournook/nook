@@ -92,6 +92,11 @@ If the command fails, for example because the task does not exist, it prints not
       "title": "Fix the login",
       "body": "It has no limit."
     },
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "agent_runs": [
@@ -260,7 +265,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal in its last run, as with `nook run --interactive` or in a conversation about a task that has stopped. |
 | `prompt` | string or null | What the user wrote for the last run of the agent. For a retry with a text, only that text, and for a retry without one, the first prompt again. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
-| `issue` | object or null | The issue on GitHub that the user started the task from, or null if there is none. |
+| `issue` | object or null | The issue on GitHub that the task was made from, or null if there is none. |
+| `issue_change` | object | What has changed on GitHub since the task got the `issue`. Nook looks only while it [reads the issues with the label](terminal-ui/issues.md#tasks-from-a-label), and not after the task is closed. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
@@ -289,7 +295,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
 
-`issue`, as it was when the user started the task, in the terminal UI or with `nook run --issue`. Later changes on GitHub are not in it:
+`issue`, as the agent gets it. It is from when the task was created. Only a task from a label gets a later text, and only until it starts:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -297,6 +303,14 @@ If the command fails, for example because the task does not exist, it prints not
 | `url` | string | Its page on GitHub. |
 | `title` | string | Its title. |
 | `body` | string | Its text, without control characters. Empty if it had none. |
+
+`issue_change`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `open`, `closed`, or `gone` if it was deleted or moved to another repository. |
+| `lost_label` | boolean | Whether it has lost the label since. It stays true if the issue gets the label again. |
+| `has_new_text` | boolean | Whether its title or its text is another one than in `issue`. |
 
 Each item of `logs`:
 

@@ -1,0 +1,55 @@
+//! `nook issue`: make tasks of the issues with the label of a project.
+
+use std::time::SystemTime;
+
+use anyhow::bail;
+use clap::Subcommand;
+use nook_core::protocol::{Request, Response};
+
+use nook_client as client;
+
+use crate::status::{issues_text, rows};
+use crate::{Here, terminal};
+
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum IssueCommand {
+    /// Read the issues with the label now, and make and drop tasks by them.
+    ///
+    /// Does once what Nook does every minute with `sync = true` under
+    /// [github.issues] in nook.toml, also without that setting. An open issue with
+    /// the label gets a task if an owner, a member, or a collaborator of the repository
+    /// wrote it and no open issue blocks it. A task that has not started is dropped if
+    /// its issue was closed or lost the label. Prints the tasks that changed, and the
+    /// issues without a task.
+    ///
+    /// Nothing is written to GitHub. If GitHub does not answer, the exit code is 1.
+    Sync,
+}
+
+pub fn run(command: IssueCommand) -> anyhow::Result<()> {
+    match command {
+        IssueCommand::Sync => sync(),
+    }
+}
+
+fn sync() -> anyhow::Result<()> {
+    let mut here = Here::open()?;
+    let request = Request::SyncIssues {
+        project: here.name(),
+    };
+    let (issues, tasks) = match here.connection.request(&request)? {
+        Response::IssuesSynced { issues, tasks } => (issues, tasks),
+        other => return Err(client::unexpected(other)),
+    };
+    let now = SystemTime::now();
+    let tasks = if tasks.is_empty() {
+        "no task changed\n".to_owned()
+    } else {
+        rows(&tasks.iter().collect::<Vec<_>>(), now)
+    };
+    terminal::print(&format!("{tasks}\n{}", issues_text(&issues, now)))?;
+    if issues.problem.is_some() {
+        bail!("not everything could be read");
+    }
+    Ok(())
+}

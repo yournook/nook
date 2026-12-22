@@ -236,6 +236,7 @@ mod tests {
                     interactive: false,
                     issue: None,
                     title: None,
+                    by_label: false,
                 })
                 .unwrap()
                 .id;

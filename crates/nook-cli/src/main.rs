@@ -1,7 +1,6 @@
 //! Command-line interface for nook.
 
 mod board;
-mod cli;
 mod daemon;
 mod init;
 mod project;
@@ -15,13 +14,86 @@ use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use clap::{CommandFactory, Parser};
-use nook_client::EXIT_ALREADY_RUNNING;
+use clap::{CommandFactory, Parser, Subcommand};
 use nook_client::text::lines;
+use nook_client::{self as client, Connection, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::project::{Project, Registry};
+use nook_core::paths::NookDir;
+use nook_core::project::{Project, ProjectName, Registry};
+use nook_core::status::TaskDetails;
+use nook_core::task::TaskId;
 
-use crate::cli::{Cli, Command, DaemonCommand, ProjectCommand, TaskCommand};
+const WITHOUT_COMMAND: &str = "\
+Without a command, nook opens the board, in any directory. It begins with the
+project of the current directory, or else with the one whose board was open last.
+That needs a terminal for both input and output. Without one, it prints this help.";
+
+#[derive(Debug, Parser)]
+#[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+// Every command, in the order of the help. A variant that holds the options of a
+// command has no documentation here: it would replace the help that the type has.
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    Init(init::InitArgs),
+    Run(run::RunArgs),
+    Status(status::StatusArgs),
+    /// Manage the registered projects.
+    Project {
+        #[command(subcommand)]
+        action: project::ProjectCommand,
+    },
+    /// Manage the tasks of the current project.
+    Task {
+        #[command(subcommand)]
+        action: task::TaskCommand,
+    },
+    /// Manage the nook daemon.
+    Daemon {
+        #[command(subcommand)]
+        action: daemon::DaemonCommand,
+    },
+}
+
+/// What a command about the tasks of the current project works with.
+struct Here {
+    nook: NookDir,
+    registry: Registry,
+    /// The project of the current directory.
+    project: Project,
+    connection: Connection,
+}
+
+impl Here {
+    /// Finds the project of the current directory and connects to the daemon, which
+    /// is started if none runs.
+    fn open() -> anyhow::Result<Self> {
+        let nook = NookDir::from_home()?;
+        let registry = Registry::load(&nook)?;
+        let project = current_project(&registry)?;
+        let connection = client::connect(&nook)?;
+        Ok(Self {
+            nook,
+            registry,
+            project,
+            connection,
+        })
+    }
+
+    /// The internal name of the project.
+    fn name(&self) -> ProjectName {
+        self.project.name.clone()
+    }
+
+    fn details(&mut self, id: TaskId) -> anyhow::Result<TaskDetails> {
+        self.connection.task_details(self.name(), id)
+    }
+}
 
 fn main() -> ExitCode {
     let error = match run() {
@@ -43,47 +115,11 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Init(args)) => init::init(args)?,
         Some(Command::Run(args)) => return run::run(args),
         Some(Command::Status(args)) => status::status(args)?,
-        Some(Command::Project { action }) => run_project_command(action)?,
-        Some(Command::Task { action }) => run_task_command(action)?,
-        Some(Command::Daemon { action }) => run_daemon_command(action)?,
+        Some(Command::Project { action }) => project::run(action)?,
+        Some(Command::Task { action }) => task::run(action)?,
+        Some(Command::Daemon { action }) => daemon::run(action)?,
     }
     Ok(ExitCode::SUCCESS)
-}
-
-fn run_project_command(action: ProjectCommand) -> anyhow::Result<()> {
-    match action {
-        ProjectCommand::Rename(args) => project::rename::rename(args),
-        ProjectCommand::Remove(args) => project::remove::remove(args),
-        ProjectCommand::Relocate(args) => project::relocate::relocate(args),
-    }
-}
-
-fn run_task_command(action: TaskCommand) -> anyhow::Result<()> {
-    match action {
-        TaskCommand::Attach(args) => task::attach::attach(args),
-        TaskCommand::Log(args) => task::log::log(args),
-        TaskCommand::Message(args) => task::message::message(args),
-        TaskCommand::Diff(args) => task::diff::diff(args),
-        TaskCommand::Approve(args) => task::decide::approve(args),
-        TaskCommand::Reject(args) => task::decide::reject(args),
-        TaskCommand::Stop(args) => task::stop::stop(args),
-        TaskCommand::Recheck(args) => task::recheck::recheck(args),
-        TaskCommand::Retry(args) => task::retry::retry(args),
-        TaskCommand::Pr(args) => task::pull_request::open_pull_request(args),
-        TaskCommand::Merge(args) => task::pull_request::merge(args),
-        TaskCommand::ClosePr(args) => task::pull_request::close_pull_request(args),
-        TaskCommand::Drop(args) => task::drop::drop_task(args),
-        TaskCommand::Clean(args) => task::clean::clean(args),
-        TaskCommand::DeleteLogs(args) => task::delete_logs::delete_logs(args),
-    }
-}
-
-fn run_daemon_command(action: DaemonCommand) -> anyhow::Result<()> {
-    match action {
-        DaemonCommand::Run(args) => daemon::run::run_daemon(args),
-        DaemonCommand::Start(_) => daemon::start::start_daemon(),
-        DaemonCommand::Stop(_) => daemon::stop::stop_daemon(),
-    }
 }
 
 /// Opens the board if input and output are a terminal, and prints the help

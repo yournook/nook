@@ -81,19 +81,6 @@ impl Connection {
         }
     }
 
-    /// Returns every task of `project`, ordered by ID.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the
-    /// daemon answers with.
-    pub fn tasks(&mut self, project: ProjectName) -> anyhow::Result<Vec<TaskReport>> {
-        match self.request(&Request::ListTasks { project })? {
-            Response::Tasks { tasks } => Ok(tasks),
-            other => Err(unexpected(other)),
-        }
-    }
-
     /// Returns the details of the task `id` of `project`.
     ///
     /// # Errors
@@ -118,17 +105,10 @@ impl Connection {
     ///
     /// Returns an error if the request cannot be sent. A refusal of the daemon
     /// is the first message of the subscription.
-    pub fn subscribe(mut self, project: ProjectName) -> anyhow::Result<Subscription> {
-        send(
-            &mut self.reader,
-            &Request::Subscribe {
-                project,
-                after: None,
-            },
-        )
-        .context("could not talk to the daemon")?;
-        Ok(Subscription {
-            reader: self.reader,
+    pub fn subscribe(self, project: ProjectName) -> anyhow::Result<Subscription> {
+        self.follow(&Request::Subscribe {
+            project,
+            after: None,
         })
     }
 
@@ -137,11 +117,8 @@ impl Connection {
     /// # Errors
     ///
     /// Returns an error if the request cannot be sent.
-    pub fn watch_usage(mut self) -> anyhow::Result<Subscription> {
-        send(&mut self.reader, &Request::WatchUsage).context("could not talk to the daemon")?;
-        Ok(Subscription {
-            reader: self.reader,
-        })
+    pub fn watch_usage(self) -> anyhow::Result<Subscription> {
+        self.follow(&Request::WatchUsage)
     }
 
     /// Attaches to the session of the interactive task `id` of `project`, whose
@@ -152,43 +129,32 @@ impl Connection {
     /// Returns an error if the request cannot be sent. A refusal of the daemon is
     /// the first message of the session.
     pub fn attach(
-        mut self,
+        self,
         project: ProjectName,
         id: TaskId,
         size: TerminalSize,
-    ) -> anyhow::Result<(SessionReader, SessionWriter)> {
-        let attach = Request::Attach {
+    ) -> anyhow::Result<(Subscription, SessionWriter)> {
+        let stream =
+            { self.reader.get_ref().try_clone() }.context("could not talk to the daemon")?;
+        let session = self.follow(&Request::Attach {
             project,
             task: id,
             size,
-        };
-        send(&mut self.reader, &attach)
-            .and_then(|()| self.reader.get_ref().try_clone())
-            .map(|stream| {
-                let reader = SessionReader {
-                    reader: self.reader,
-                };
-                (reader, SessionWriter::new(stream))
-            })
-            .context("could not talk to the daemon")
+        })?;
+        Ok((session, SessionWriter::new(stream)))
     }
 
-    /// Asks the daemon to interrupt the task `id` of `project`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the
-    /// daemon answers with.
-    pub fn interrupt(&mut self, project: ProjectName, id: TaskId) -> anyhow::Result<()> {
-        match self.request(&Request::Interrupt { project, task: id })? {
-            Response::InterruptRequested => Ok(()),
-            other => Err(unexpected(other)),
-        }
+    /// Sends `request`, whose answer is every message that the daemon sends from then on.
+    fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
+        send(&mut self.reader, request).context("could not talk to the daemon")?;
+        Ok(Subscription {
+            reader: self.reader,
+        })
     }
 }
 
-/// The messages of a project, or about the usage, that a client follows. See
-/// [`nook_core::protocol`] for their order.
+/// The messages of a project, about the usage, or of a session, that a client
+/// follows. See [`nook_core::protocol`] for their order.
 #[derive(Debug)]
 pub struct Subscription {
     reader: BufReader<UnixStream>,
@@ -199,31 +165,9 @@ impl Subscription {
     ///
     /// # Errors
     ///
-    /// Returns an error if the connection ends or the daemon sends something
-    /// that is not a response. A subscription that failed once is lost.
-    #[expect(
-        clippy::should_implement_trait,
-        reason = "it can fail, and it is not an iterator"
-    )]
-    pub fn next(&mut self) -> io::Result<Response> {
-        receive(&mut self.reader)
-    }
-}
-
-/// What the daemon sends to a client that is attached to a session. See
-/// [`nook_core::protocol`] for the order.
-#[derive(Debug)]
-pub struct SessionReader {
-    reader: BufReader<UnixStream>,
-}
-
-impl SessionReader {
-    /// Waits for the next message.
-    ///
-    /// # Errors
-    ///
     /// Returns an error if the connection ends, also by [`SessionWriter::detach`],
-    /// or if the daemon sends something that is not a response.
+    /// or if the daemon sends something that is not a response. A subscription that
+    /// failed once is lost.
     #[expect(
         clippy::should_implement_trait,
         reason = "it can fail, and it is not an iterator"
@@ -232,8 +176,7 @@ impl SessionReader {
         receive(&mut self.reader)
     }
 
-    /// Whether more of the session has arrived already, so that it is too early to
-    /// draw.
+    /// Whether more has arrived already, so that it is too early to draw a session.
     #[must_use]
     pub fn has_more(&self) -> bool {
         !self.reader.buffer().is_empty()

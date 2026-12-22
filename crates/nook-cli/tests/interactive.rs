@@ -10,7 +10,7 @@ use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
-use nook_client::{Attempt, Connection, SessionReader};
+use nook_client::{Attempt, Connection, Subscription};
 use nook_core::changes::ChangesSoFar;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
@@ -211,7 +211,7 @@ fn size(rows: u16, cols: u16) -> TerminalSize {
 }
 
 /// Reads the output of a session until `until` is in it.
-fn read_until(session: &mut SessionReader, until: &[u8]) -> Vec<u8> {
+fn read_until(session: &mut Subscription, until: &[u8]) -> Vec<u8> {
     let mut output = Vec::new();
     while !output.windows(until.len()).any(|bytes| bytes == until) {
         match session.next() {

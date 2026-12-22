@@ -38,17 +38,18 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
         registration,
         nook_toml,
     } = init::init(&nook, &dir, name.clone())?;
+    let (Registration::Added(project)
+    | Registration::Restored(project)
+    | Registration::AlreadyRegistered(project)) = &registration;
+    let git_dir = one_line(&project.git_dir.to_string_lossy());
+    let shown = one_line(project.display_name.as_str());
     match registration {
-        Registration::Added(project) => println!(
-            "registered {} as the project \"{}\"",
-            one_line(&project.git_dir.to_string_lossy()),
-            one_line(project.display_name.as_str())
-        ),
-        Registration::Restored(project) => println!(
-            "registered {} again as the project \"{}\", with the tasks it had",
-            one_line(&project.git_dir.to_string_lossy()),
-            one_line(project.display_name.as_str())
-        ),
+        Registration::Added(_) => println!("registered {git_dir} as the project \"{shown}\""),
+        Registration::Restored(_) => {
+            println!(
+                "registered {git_dir} again as the project \"{shown}\", with the tasks it had"
+            );
+        }
         Registration::AlreadyRegistered(project) => {
             if name.is_some_and(|name| name != project.display_name) {
                 anyhow::bail!(
@@ -58,11 +59,7 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
                     project.display_name
                 );
             }
-            println!(
-                "{} is already registered as the project \"{}\"",
-                one_line(&project.git_dir.to_string_lossy()),
-                one_line(project.display_name.as_str())
-            );
+            println!("{git_dir} is already registered as the project \"{shown}\"");
         }
     }
     match nook_toml? {

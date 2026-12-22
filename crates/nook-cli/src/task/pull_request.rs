@@ -1,17 +1,15 @@
 //! `nook task pr`, `nook task merge`, and `nook task close-pr`: the pull request of a task.
 
 use anyhow::bail;
-use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Args, ValueEnum, value_parser};
+use clap::builder::NonEmptyStringValueParser;
+use clap::{Args, ValueEnum};
 use nook_client as client;
 use nook_client::text::one_line;
-use nook_core::paths::NookDir;
-use nook_core::project::Registry;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
 use nook_core::task::{TaskId, TaskState};
 
-use crate::{current_project, status, terminal};
+use crate::{Here, status, terminal};
 
 /// Push a passed task and open its pull request on GitHub.
 ///
@@ -33,7 +31,6 @@ use crate::{current_project, status, terminal};
 #[derive(Debug, Args)]
 pub struct PrArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// The title of a new pull request [default: the title of `nook run --title`,
     /// or else the first line of what you wrote for the task].
@@ -66,7 +63,6 @@ pub struct PrArgs {
 #[derive(Debug, Args)]
 pub struct MergeArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// The number of the pull request that you want to merge.
     #[arg(long, value_name = "NUMBER")]
@@ -108,31 +104,27 @@ impl From<Method> for MergeMethod {
 #[derive(Debug, Args)]
 pub struct ClosePrArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Why you close it. It becomes a comment on the pull request.
     #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
     reason: Option<String>,
 }
 
-/// Pushes the task `id` of the project of the current directory and opens its pull
-/// request, with `title` if there is one. Says what goes where before it is pushed,
-/// and the address afterwards, or with `json` only the result.
-pub fn open_pull_request(args: PrArgs) -> anyhow::Result<()> {
+/// Pushes the task and opens its pull request, with `title` if there is one. Says what
+/// goes where before it is pushed, and the address afterwards, or with `json` only the
+/// result.
+pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
     let PrArgs {
         task_id: id,
         title,
         draft,
         json,
     } = args;
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?;
-    let mut connection = client::connect(&nook)?;
     let request = Request::PlanPullRequest {
-        project: project.name.clone(),
+        project: here.name(),
         task: id,
     };
-    let mut plan = match connection.request(&request)? {
+    let mut plan = match here.connection.request(&request)? {
         Response::PullRequestPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
     };
@@ -145,19 +137,19 @@ pub fn open_pull_request(args: PrArgs) -> anyhow::Result<()> {
         terminal::print(&plan_summary(&plan, draft))?;
     }
     let request = Request::OpenPullRequest {
-        project: project.name.clone(),
+        project: here.name(),
         task: id,
         target: plan.target,
         title: plan.title,
         draft,
     };
-    let (task, pull_request) = match connection.request(&request)? {
+    let (task, pull_request) = match here.connection.request(&request)? {
         Response::PullRequest { task, pull_request } => (task, *pull_request),
         other => return Err(client::unexpected(other)),
     };
     if json {
         let pushed = status::Pushed { task, pull_request };
-        return terminal::print(&status::to_json(&project, pushed)?);
+        return terminal::print(&status::to_json(&here.project, pushed)?);
     }
     terminal::print(&format!("\n{}\n", one_line(&pull_request.url)))
 }
@@ -192,10 +184,11 @@ fn plan_summary(plan: &Plan, draft: bool) -> String {
     format!("{facts}\ntext\n{}", status::indented(&plan.body))
 }
 
-/// Merges the pull request of the task `id` of the project of the current directory if
-/// its number is `number`, with `method` or else the default of the repository. Says what
-/// is merged how before it is done, and what became of the task afterwards.
+/// Merges the pull request of the task if its number is `number`, with `method` or else
+/// the default of the repository. Says what is merged how before it is done, and what
+/// became of the task afterwards.
 pub fn merge(
+    here: &mut Here,
     MergeArgs {
         task_id: id,
         pr: number,
@@ -203,14 +196,11 @@ pub fn merge(
     }: MergeArgs,
 ) -> anyhow::Result<()> {
     let method = method.map(MergeMethod::from);
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?.name;
-    let mut connection = client::connect(&nook)?;
     let request = Request::PlanMerge {
-        project: project.clone(),
+        project: here.name(),
         task: id,
     };
-    let plan = match connection.request(&request)? {
+    let plan = match here.connection.request(&request)? {
         Response::MergePlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
     };
@@ -237,8 +227,8 @@ pub fn merge(
         );
     }
     terminal::print(&merge_summary(&plan, method))?;
-    let task = connection.request_task(&Request::MergePullRequest {
-        project,
+    let task = here.connection.request_task(&Request::MergePullRequest {
+        project: here.name(),
         task: id,
         target: plan.target,
         method,
@@ -268,22 +258,18 @@ fn merge_summary(plan: &MergePlan, method: MergeMethod) -> String {
     status::table("", &facts.map(|fact| fact.map(one_line)))
 }
 
-/// Closes the pull request of the task `id` of the project of the current directory
-/// without a merge, with `reason` as a comment there, and says so.
-pub fn close_pull_request(args: ClosePrArgs) -> anyhow::Result<()> {
+/// Closes the pull request of the task without a merge, with `reason` as a comment
+/// there, and says so.
+pub fn close_pull_request(here: &mut Here, args: ClosePrArgs) -> anyhow::Result<()> {
     let ClosePrArgs {
         task_id: id,
         reason,
     } = args;
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?.name;
-    let mut connection = client::connect(&nook)?;
-    let details = connection.task_details(project.clone(), id)?;
-    let Some(open) = details.pull_request else {
+    let Some(open) = here.details(id)?.pull_request else {
         bail!("task {id} has no open pull request");
     };
-    connection.request_task(&Request::ClosePullRequest {
-        project,
+    here.connection.request_task(&Request::ClosePullRequest {
+        project: here.name(),
         task: id,
         number: open.number,
         reason,

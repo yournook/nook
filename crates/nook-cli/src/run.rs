@@ -6,9 +6,7 @@ use anyhow::{Context, bail};
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
 use nook_core::issue::{Issue, NamedIssue};
-use nook_core::paths::NookDir;
 use nook_core::pattern::PathPattern;
-use nook_core::project::{ProjectName, Registry};
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
@@ -16,10 +14,10 @@ use nook_core::task::{TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
+use nook_client as client;
 use nook_client::text::one_line;
-use nook_client::{self as client, Connection};
 
-use crate::{current_project, session};
+use crate::{Here, session};
 
 // The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
@@ -108,45 +106,51 @@ pub struct RunArgs {
     wait: bool,
 }
 
-/// Creates a task in the project of the current directory and prints its ID.
-/// With `wait`, also waits for its end and returns the exit code for it.
+/// Creates a task in the project of the current directory and prints its ID. With
+/// `interactive`, then lets the user talk to its agent. With `wait`, also waits for its
+/// end and returns the exit code for it.
 pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
-    if args.interactive {
-        run_interactive(args)?;
-        return Ok(ExitCode::SUCCESS);
-    }
     let RunArgs {
         prompt,
         issue,
-        interactive: _,
+        interactive,
         branch,
         agent,
         scope,
         title,
         wait,
     } = args;
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?.name;
-    let mut connection = client::connect(&nook)?;
-    let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
+    if interactive {
+        session::ensure_terminal()?;
+    }
+    let mut here = Here::open()?;
+    let (prompt, issue) = with_issue(&mut here, prompt, issue)?;
+    let work = if interactive {
+        Work::Conversation(prompt)
+    } else {
+        Work::Prompt(prompt.context("the parser requires a prompt or an issue")?)
+    };
     let request = Request::Run(NewTask {
-        project: project.clone(),
+        project: here.name(),
         branch,
         agent,
         scope,
-        work: Work::Prompt(prompt.context("the parser requires a prompt or an issue")?),
+        work,
         issue,
         title,
     });
     if !wait {
-        create(connection, &request)?;
+        let task = create(&mut here, &request)?;
+        if interactive {
+            session::attach(here, task.id)?;
+        }
         return Ok(ExitCode::SUCCESS);
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .context("could not start the async runtime")?;
-    let result = runtime.block_on(create_and_wait(&nook, project, connection, &request));
+    let result = runtime.block_on(create_and_wait(here, &request));
     // Dropping the runtime would wait for the answer of the daemon, which does
     // not come soon after a second Ctrl-C.
     runtime.shutdown_background();
@@ -160,42 +164,10 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
     Ok(exit_code(task.state))
 }
 
-/// Creates an interactive task in the project of the current directory and lets the
-/// user talk to its agent.
-fn run_interactive(args: RunArgs) -> anyhow::Result<()> {
-    let RunArgs {
-        prompt,
-        issue,
-        interactive: _,
-        branch,
-        agent,
-        scope,
-        title,
-        wait: _,
-    } = args;
-    session::ensure_terminal()?;
-    let nook = NookDir::from_home()?;
-    let project = current_project(&Registry::load(&nook)?)?.name;
-    let mut connection = client::connect(&nook)?;
-    let (prompt, issue) = with_issue(&mut connection, &project, prompt, issue)?;
-    let request = Request::Run(NewTask {
-        project: project.clone(),
-        branch,
-        agent,
-        scope,
-        work: Work::Conversation(prompt),
-        issue,
-        title,
-    });
-    let (connection, task) = create(connection, &request)?;
-    session::attach(&nook, connection, project, task.id)
-}
-
 /// The prompt of the task and the issue that it is from. If the user gave the `number` of
 /// one, its text comes first, and then what they wrote.
 fn with_issue(
-    connection: &mut Connection,
-    project: &ProjectName,
+    here: &mut Here,
     written: Option<String>,
     number: Option<u64>,
 ) -> anyhow::Result<(Option<String>, Option<Issue>)> {
@@ -203,10 +175,10 @@ fn with_issue(
         return Ok((written, None));
     };
     let request = Request::ReadIssue {
-        project: project.clone(),
+        project: here.name(),
         number,
     };
-    let NamedIssue { issue, is_closed } = match connection.request(&request)? {
+    let NamedIssue { issue, is_closed } = match here.connection.request(&request)? {
         Response::Issue(found) => found,
         other => return Err(client::unexpected(other)),
     };
@@ -217,11 +189,8 @@ fn with_issue(
     Ok((Some(issue.text_with(written.as_deref())), Some(issue)))
 }
 
-fn create(
-    mut connection: Connection,
-    request: &Request,
-) -> anyhow::Result<(Connection, TaskReport)> {
-    let task = connection.request_task(request)?;
+fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
+    let task = here.connection.request_task(request)?;
     let verb = match task.state {
         TaskState::Queued => "queued",
         _ => "started",
@@ -231,26 +200,22 @@ fn create(
         task.id,
         one_line(&task.branch)
     );
-    Ok((connection, task))
+    Ok(task)
 }
 
 /// Creates the task and returns it once it has ended. The first Ctrl-C
 /// interrupts the task, and the second one gives up waiting.
-async fn create_and_wait(
-    nook: &NookDir,
-    project: ProjectName,
-    connection: Connection,
-    request: &Request,
-) -> anyhow::Result<TaskReport> {
+async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<TaskReport> {
     // Installed before the task exists, so that no Ctrl-C leaves it running.
     let mut interrupts =
         signal(SignalKind::interrupt()).context("could not install a signal handler")?;
-    let (mut connection, created) = create(connection, request)?;
-    let id = created.id;
+    let id = create(&mut here, request)?.id;
+    let project = here.name();
     let wait = Request::Wait {
         project: project.clone(),
         task: id,
     };
+    let mut connection = here.connection;
     let mut ended = spawn_blocking(move || connection.request_task(&wait));
     let mut interrupted = false;
     loop {
@@ -266,7 +231,14 @@ async fn create_and_wait(
                 interrupted = true;
                 eprintln!("interrupting task {id}; press Ctrl-C again to stop waiting");
                 // The daemon answers nothing else on the waiting connection.
-                client::connect(nook)?.interrupt(project.clone(), id)?;
+                let interrupt = Request::Interrupt {
+                    project: project.clone(),
+                    task: id,
+                };
+                match client::connect(&here.nook)?.request(&interrupt)? {
+                    Response::InterruptRequested => {}
+                    other => return Err(client::unexpected(other)),
+                }
             }
         }
     }

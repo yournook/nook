@@ -247,6 +247,7 @@ impl Subscription {
 mod tests {
     use std::path::PathBuf;
     use std::time::{Duration, UNIX_EPOCH};
+    use strum::VariantArray as _;
 
     use nook_test_support::TempHome;
     use proptest::prelude::*;
@@ -325,7 +326,7 @@ mod tests {
     fn operation() -> impl Strategy<Value = Operation> {
         prop_oneof![
             2 => proptest::option::of("[a-z ]{0,12}").prop_map(Operation::Create),
-            4 => (any::<usize>(), select(TaskState::ALL.to_vec()), any::<Option<bool>>())
+            4 => (any::<usize>(), select(TaskState::VARIANTS.to_vec()), any::<Option<bool>>())
                 .prop_map(|(task, to, interactive)| Operation::Move { task, to, interactive }),
             1 => any::<usize>().prop_map(|task| Operation::Decide { task }),
             1 => any::<usize>().prop_map(|task| Operation::GoBack { task }),

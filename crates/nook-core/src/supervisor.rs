@@ -14,21 +14,16 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use pty_process::Pty;
+use pty_process::Pts;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
-use crate::event::ProcessGroupStarted;
-use crate::recovery::boot_id;
 use crate::spawn;
-use crate::store::EventStore;
-use crate::task::TaskId;
-use crate::terminal::TerminalSize;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.
@@ -87,51 +82,33 @@ impl Spawned {
 }
 
 impl ProcessGroup {
-    /// Starts `command` as the leader of a new process group. Its standard
-    /// input is closed.
+    /// Starts `command` as the leader of a new process group. Without a `terminal`,
+    /// its standard input is closed. With one, it leads a session as well, and the
+    /// terminal is its standard input, output, and error.
     ///
     /// A task reaps the leader as soon as it exits, whether or not anyone
     /// waits on the returned [`Spawned`].
-    fn spawn(mut command: Command) -> Result<(Self, Spawned), Error> {
-        command
-            .process_group(0)
-            .kill_on_drop(false)
-            .stdin(Stdio::null());
-        let spawn_error = spawn_error(&command);
-        let child = spawn::spawn(&mut command).map_err(&spawn_error)?;
-        Self::lead(child, false).map_err(spawn_error)
-    }
-
-    /// Starts `command` as the leader of a new session and process group, on a new
-    /// terminal of `size`, which is its standard input, output, and error. The
-    /// returned [`Pty`] is the other end of the terminal.
-    ///
-    /// The output has to be read until the leader has exited. On macOS, it does not
-    /// finish its exit before that.
-    fn spawn_on_terminal(
-        mut command: Command,
-        size: TerminalSize,
-    ) -> Result<(Self, Spawned, Pty), Error> {
-        // The new session is a new process group already. Asking for both fails.
+    fn spawn(mut command: Command, terminal: Option<Pts>) -> Result<(Self, Spawned), Error> {
         command.kill_on_drop(false);
-        let spawn_error = spawn_error(&command);
-        let (child, pty) = spawn::spawn_on_terminal(command, size).map_err(|error| {
-            spawn_error(match error {
-                pty_process::Error::Io(error) => error,
-                error => io::Error::other(error.to_string()),
-            })
-        })?;
-        let (group, spawned) = Self::lead(child, true).map_err(spawn_error)?;
-        Ok((group, spawned, pty))
-    }
-
-    /// The group that `child` leads.
-    fn lead(mut child: Child, may_lead_session: bool) -> io::Result<(Self, Spawned)> {
+        let program = command.as_std().get_program().to_owned();
+        let spawn_error = |source: io::Error| {
+            Error::failed(
+                format!("could not start {:?}", program.to_string_lossy()),
+                source,
+            )
+        };
+        let may_lead_session = terminal.is_some();
+        let child = match terminal {
+            // The new session is a new process group already. Asking for both fails.
+            Some(terminal) => spawn::spawn_on_terminal(command, terminal),
+            None => spawn::spawn(command.process_group(0).stdin(Stdio::null())),
+        };
+        let mut child = child.map_err(spawn_error)?;
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
-            .ok_or_else(|| io::Error::other("the process has no valid process ID"))?;
+            .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
         let (sender, exit) = oneshot::channel();
         tokio::spawn(async move {
             // The receiver is gone when nobody waits for the process.
@@ -141,11 +118,8 @@ impl ProcessGroup {
             pgid,
             may_lead_session,
         };
-        let spawned = Spawned {
-            pgid: group.id(),
-            exit,
-        };
-        Ok((group, spawned))
+        let pgid = group.id();
+        Ok((group, Spawned { pgid, exit }))
     }
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
@@ -214,16 +188,6 @@ impl Drop for KillOnDrop {
             });
         }
     }
-}
-
-/// Builds the function that wraps an I/O error from starting `command`.
-fn spawn_error(command: &Command) -> impl Fn(io::Error) -> Error + use<> {
-    let program = command
-        .as_std()
-        .get_program()
-        .to_string_lossy()
-        .into_owned();
-    move |source| Error::failed(format!("could not start {program:?}"), source)
 }
 
 /// Stops `groups`: `SIGTERM` to every group, then [`kill`] for the groups still
@@ -312,10 +276,6 @@ async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
     }
 }
 
-fn no_boot_id(error: io::Error) -> Error {
-    Error::failed("could not read the boot ID", error)
-}
-
 fn survived(groups: &[ProcessGroup]) -> Error {
     let pgids: Vec<_> = groups.iter().map(|group| group.id().to_string()).collect();
     Error::other(format!(
@@ -398,17 +358,6 @@ async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
     }
 }
 
-/// Records the process group of `spawned` for `task`.
-fn record(
-    store: &mut EventStore,
-    task: TaskId,
-    boot_id: String,
-    spawned: &Spawned,
-) -> Result<(), Error> {
-    let pgid = spawned.pgid;
-    store.record_process_group(task, ProcessGroupStarted { pgid, boot_id })
-}
-
 /// Whether the supervisor starts new processes.
 #[derive(Debug)]
 enum State {
@@ -446,86 +395,24 @@ impl Supervisor {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Starts `command` as the leader of a new process group, with its
-    /// standard input closed. Must be called inside a Tokio runtime.
+    /// Starts `command` as the leader of a new process group, on the `terminal` if
+    /// there is one, and with its standard input closed if not. Must be called
+    /// inside a Tokio runtime.
+    ///
+    /// The output of a terminal has to be read until the process has exited, also
+    /// while it is being stopped. On macOS, it does not finish its exit before that.
     ///
     /// # Errors
     ///
     /// Fails once shutdown has begun, or if the process cannot be started.
-    pub fn spawn(&self, command: Command) -> Result<Spawned, Error> {
+    pub fn spawn(&self, command: Command, terminal: Option<Pts>) -> Result<Spawned, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
             return Err(Error::daemon_stopping());
         };
-        let (group, spawned) = ProcessGroup::spawn(command)?;
+        let (group, spawned) = ProcessGroup::spawn(command, terminal)?;
         groups.push(group);
         Ok(spawned)
-    }
-
-    /// Starts `command` like [`Supervisor::spawn`] and records its process
-    /// group for `task`, so that the next daemon can stop it after a crash. If
-    /// the group cannot be recorded, it is stopped again.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the boot ID cannot be read, and as [`Supervisor::spawn`] and
-    /// [`EventStore::record_process_group`] do.
-    pub(crate) async fn spawn_for_task(
-        &self,
-        store: &mut EventStore,
-        task: TaskId,
-        command: Command,
-    ) -> Result<Spawned, Error> {
-        // Read before the process starts, so that a failure leaves no process.
-        let boot_id = boot_id().map_err(no_boot_id)?;
-        let spawned = self.spawn(command)?;
-        if let Err(error) = record(store, task, boot_id, &spawned) {
-            self.stop_unrecorded(&spawned).await;
-            return Err(error);
-        }
-        Ok(spawned)
-    }
-
-    /// Starts `command` for `task` like [`Supervisor::spawn_for_task`], but on a new
-    /// terminal of `size`. It leads a session as well, which is stopped with its
-    /// process group. The returned [`Pty`] is the other end of the terminal.
-    ///
-    /// The output has to be read until the process has exited, also while it is
-    /// being stopped. On macOS, it does not finish its exit before that.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Supervisor::spawn_for_task`].
-    pub(crate) async fn spawn_on_terminal_for_task(
-        &self,
-        store: &mut EventStore,
-        task: TaskId,
-        command: Command,
-        size: TerminalSize,
-    ) -> Result<(Spawned, Pty), Error> {
-        let boot_id = boot_id().map_err(no_boot_id)?;
-        let (spawned, pty) = {
-            let mut state = self.lock();
-            let State::Accepting(groups) = &mut *state else {
-                return Err(Error::daemon_stopping());
-            };
-            let (group, spawned, pty) = ProcessGroup::spawn_on_terminal(command, size)?;
-            groups.push(group);
-            (spawned, pty)
-        };
-        if let Err(error) = record(store, task, boot_id, &spawned) {
-            // Nobody reads the output, so the process could not finish its exit.
-            drop(pty);
-            self.stop_unrecorded(&spawned).await;
-            return Err(error);
-        }
-        Ok((spawned, pty))
-    }
-
-    async fn stop_unrecorded(&self, spawned: &Spawned) {
-        if let Err(error) = self.stop(spawned.pgid).await {
-            tracing::error!(%error, "could not stop a process group that was not recorded");
-        }
     }
 
     /// Terminates the process group `pgid`, which this supervisor started, and
@@ -608,14 +495,17 @@ mod tests {
     #[tokio::test]
     async fn spawn_after_shutdown_is_refused() {
         let supervisor = Supervisor::new();
-        let pgid = supervisor.spawn(endless_command()).unwrap().pgid;
+        let pgid = supervisor.spawn(endless_command(), None).unwrap().pgid;
         let _cleanup = KillGroup(pgid);
 
         supervisor.shutdown().await.unwrap();
 
         assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
         assert_eq!(
-            supervisor.spawn(endless_command()).unwrap_err().to_string(),
+            supervisor
+                .spawn(endless_command(), None)
+                .unwrap_err()
+                .to_string(),
             "the daemon is stopping and accepts no new processes"
         );
     }
@@ -630,7 +520,7 @@ mod tests {
         let script = format!(r#"trap "" TERM; : > "$1"; {} & wait"#, run_until_stopped());
         let mut command = Command::new("sh");
         command.args(["-c", &script, "sh"]).arg(&ready);
-        let (group, _spawned) = ProcessGroup::spawn(command).unwrap();
+        let (group, _spawned) = ProcessGroup::spawn(command, None).unwrap();
         let pgid = group.id();
         let _cleanup = KillGroup(pgid);
         wait_until(LONG, || {

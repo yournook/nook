@@ -214,7 +214,7 @@ async fn run_setup(
         logs: preparation.logs,
         check: None,
     };
-    let command = surroundings.apply(command, "setup")?;
+    let command = surroundings.apply(command, "setup", None)?;
     let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;
     ended.stopped?;
     match ended.end? {

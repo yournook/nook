@@ -5,8 +5,8 @@
 //! [`StateChanged`] values built here never describe a transition the table
 //! does not allow. The event store does not judge transitions itself.
 
-use std::fmt;
 use std::path::PathBuf;
+use strum::VariantArray as _;
 
 use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
@@ -16,7 +16,18 @@ use crate::pattern::PathPattern;
 use crate::task::{TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    strum::Display,
+    strum::IntoStaticStr,
+    strum::VariantArray,
+)]
+#[strum(serialize_all = "snake_case")]
 pub enum Trigger {
     /// `nook run` with a free slot.
     Run,
@@ -92,80 +103,10 @@ pub enum Trigger {
 }
 
 impl Trigger {
-    pub(crate) const ALL: [Self; 30] = [
-        Self::Run,
-        Self::RunAtLimit,
-        Self::SlotFreed,
-        Self::Cancel,
-        Self::PreparationSucceeded,
-        Self::PreparationFailed,
-        Self::AgentSucceeded,
-        Self::AgentFailed,
-        Self::AgentTimedOut,
-        Self::Interrupted,
-        Self::SettingsChanged,
-        Self::CommitFailed,
-        Self::ChecksPassed,
-        Self::SignalsFound,
-        Self::CheckFailed,
-        Self::CheckNotStarted,
-        Self::Approve,
-        Self::Reject,
-        Self::Clean,
-        Self::Drop,
-        Self::Merge,
-        Self::DaemonCrashed,
-        Self::Recheck,
-        Self::Retry,
-        Self::RetryAtLimit,
-        Self::Talk,
-        Self::NothingChanged,
-        Self::Fix,
-        Self::FixAtLimit,
-        Self::NothingFixed,
-    ];
-
     /// The name of the trigger, as shown in errors.
     #[must_use]
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Run => "run",
-            Self::RunAtLimit => "run_at_limit",
-            Self::SlotFreed => "slot_freed",
-            Self::Cancel => "cancel",
-            Self::PreparationSucceeded => "preparation_succeeded",
-            Self::PreparationFailed => "preparation_failed",
-            Self::AgentSucceeded => "agent_succeeded",
-            Self::AgentFailed => "agent_failed",
-            Self::AgentTimedOut => "agent_timed_out",
-            Self::Interrupted => "interrupted",
-            Self::SettingsChanged => "settings_changed",
-            Self::CommitFailed => "commit_failed",
-            Self::ChecksPassed => "checks_passed",
-            Self::SignalsFound => "signals_found",
-            Self::CheckFailed => "check_failed",
-            Self::CheckNotStarted => "check_not_started",
-            Self::Approve => "approve",
-            Self::Reject => "reject",
-            Self::Clean => "clean",
-            Self::Drop => "drop",
-            Self::Merge => "merge",
-            Self::DaemonCrashed => "daemon_crashed",
-            Self::Recheck => "recheck",
-            Self::Retry => "retry",
-            Self::RetryAtLimit => "retry_at_limit",
-            Self::Talk => "talk",
-            Self::NothingChanged => "nothing_changed",
-            Self::Fix => "fix",
-            Self::FixAtLimit => "fix_at_limit",
-            Self::NothingFixed => "nothing_fixed",
-        }
-    }
-}
-
-impl fmt::Display for Trigger {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+        self.into()
     }
 }
 
@@ -256,11 +197,11 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
 /// Every row of the transition table: the state a task is in, where `None` is a
 /// task not yet created, the trigger, and the state it moves the task to.
 pub fn transitions() -> impl Iterator<Item = (Option<TaskState>, Trigger, TaskState)> {
-    let origins = std::iter::once(None).chain(TaskState::ALL.into_iter().map(Some));
+    let origins = std::iter::once(None).chain(TaskState::VARIANTS.iter().copied().map(Some));
     origins.flat_map(|from| {
-        Trigger::ALL
-            .into_iter()
-            .filter_map(move |trigger| Some((from, trigger, next(from, trigger).ok()?)))
+        Trigger::VARIANTS
+            .iter()
+            .filter_map(move |&trigger| Some((from, trigger, next(from, trigger).ok()?)))
     })
 }
 
@@ -440,6 +381,7 @@ impl StateChanged {
 mod tests {
     use std::collections::HashSet;
     use std::path::PathBuf;
+    use strum::VariantArray as _;
 
     use nook_test_support::TempHome;
     use proptest::prelude::*;
@@ -535,7 +477,7 @@ mod tests {
     }
 
     fn origins() -> impl Iterator<Item = Option<TaskState>> {
-        std::iter::once(None).chain(TaskState::ALL.into_iter().map(Some))
+        std::iter::once(None).chain(TaskState::VARIANTS.iter().copied().map(Some))
     }
 
     #[test]
@@ -549,7 +491,7 @@ mod tests {
     fn every_pair_outside_the_table_is_rejected_naming_state_and_trigger() {
         let mut rejected = 0;
         for from in origins() {
-            for trigger in Trigger::ALL {
+            for &trigger in Trigger::VARIANTS {
                 if table_row(from, trigger).is_some() {
                     continue;
                 }
@@ -564,17 +506,17 @@ mod tests {
         }
         assert_eq!(
             rejected,
-            origins().count() * Trigger::ALL.len() - TABLE.len()
+            origins().count() * Trigger::VARIANTS.len() - TABLE.len()
         );
     }
 
     #[test]
     fn a_task_starts_only_in_queued_or_preparing() {
-        let starts: HashSet<TaskState> = Trigger::ALL
-            .into_iter()
-            .filter_map(|trigger| apply(None, trigger).ok())
+        let starts: HashSet<TaskState> = Trigger::VARIANTS
+            .iter()
+            .filter_map(|&trigger| apply(None, trigger).ok())
             .collect();
-        for state in TaskState::ALL {
+        for &state in TaskState::VARIANTS {
             assert_eq!(
                 starts.contains(&state),
                 matches!(state, Queued | Preparing),
@@ -585,8 +527,8 @@ mod tests {
 
     #[test]
     fn no_state_moves_to_itself() {
-        for state in TaskState::ALL {
-            for trigger in Trigger::ALL {
+        for &state in TaskState::VARIANTS {
+            for &trigger in Trigger::VARIANTS {
                 if let Ok(to) = apply(Some(state), trigger) {
                     assert_ne!(to, state, "{state} on {trigger}");
                 }
@@ -733,7 +675,7 @@ mod tests {
         #[test]
         fn random_triggers_follow_the_table(
             start in select(vec![Trigger::Run, Trigger::RunAtLimit]),
-            triggers in prop::collection::vec(select(Trigger::ALL.to_vec()), 0..40),
+            triggers in prop::collection::vec(select(Trigger::VARIANTS.to_vec()), 0..40),
         ) {
             let mut state = apply(None, start).unwrap();
             for trigger in triggers {

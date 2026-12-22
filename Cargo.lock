@@ -835,6 +835,7 @@ name = "nook-test-support"
 version = "0.1.0"
 dependencies = [
  "pty-process",
+ "rustix",
  "serde_json",
  "similar",
  "tempfile",

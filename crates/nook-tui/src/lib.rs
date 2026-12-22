@@ -33,6 +33,7 @@ mod input;
 mod issues;
 mod issues_view;
 mod last;
+mod late_answer;
 mod menu;
 mod motion;
 mod notify;
@@ -72,7 +73,7 @@ use nook_core::config::{Settings, home_settings};
 use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
 use nook_core::usage::Usage;
-use ratatui::crossterm::event::{self, Event};
+use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
@@ -80,6 +81,7 @@ use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
 use crate::daemon::OtherVersion;
+use crate::late_answer::{Events, next_event};
 use crate::notify::Notifier;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
@@ -207,7 +209,8 @@ pub fn run(
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
-            while let Ok(event) = event::read() {
+            let mut events = Events::new(next_event);
+            while let Ok(event) = events.read() {
                 if sender.send(Message::Terminal(event)).is_err() {
                     return;
                 }

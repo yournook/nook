@@ -249,9 +249,17 @@ that this needs. The experiments use it under the workspace's
 | `/dev/tty` | the same terminal | same |
 | Session and process group | the process leads both, so both IDs are its process ID | same |
 | Byte `0x03` (Ctrl-C) written by the daemon | arrives as `SIGINT` | same |
-| The process exits with unread output | **the exit waits until the output is read** | exits, and the output can still be read |
+| The process exits with unread output | **the exit waits until the output is read, or the output is lost after less than a second** (see below) | exits, and the output can still be read |
 | End of the output | a read returns 0 bytes | a read fails with `EIO` |
 | The process exits and leaves a job in the background | the output ends | **the output does not end while the job runs** |
+
+Which of the two happens on macOS depends on the program (#386). With a reader that
+began 0.7 s after the start or later, all output of `echo` and `perl` was lost, and
+the reader got the end of the file. With one that began after 0.3 s, nothing was
+lost. The exit of `sh` waited for 4 s, the longest delay that was tried, and lost
+nothing. If another process has the program's end of the terminal open, `echo` and
+`perl` wait too and lose nothing. The `Terminal` of `nook-test-support` therefore
+keeps that end open.
 
 **Decisions for #87.**
 

@@ -20,10 +20,6 @@ impl Scheduler {
     ///
     /// Fails once the scheduler is closed, if there is no such project or task, if the
     /// task is queued for a retry, and as [`EventStore::change_state`] does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if interrupting the task panics.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| this.interrupt_now(project, id))
             .await
@@ -61,10 +57,6 @@ impl Scheduler {
     ///
     /// Fails if the task is queued or has ended, once the scheduler is closed, and as
     /// [`Scheduler::wait`] does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if stopping the task panics.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let name = project.clone();
         self.blocking(move |this| this.interrupt_active(name, id))

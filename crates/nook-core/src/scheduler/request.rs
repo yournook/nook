@@ -115,10 +115,6 @@ impl Scheduler {
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if creating the task panics.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
         self.blocking(move |this| this.request_now(new)).await
     }

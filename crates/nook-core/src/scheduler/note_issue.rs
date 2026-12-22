@@ -20,10 +20,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such project or task, if there is no such note, if it has an
     /// issue, if the project has no repository on GitHub, and as the event store does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if drafting panics.
     pub async fn draft_issue(
         &self,
         project: ProjectName,
@@ -45,10 +41,6 @@ impl Scheduler {
     /// Fails as [`Scheduler::draft_issue`] does for the run of `confirmed`, if its title
     /// is blank, if the project pushes to another repository by now, and if GitHub did
     /// not open the issue.
-    ///
-    /// # Panics
-    ///
-    /// Panics if opening the issue panics.
     pub async fn open_issue(
         &self,
         project: ProjectName,

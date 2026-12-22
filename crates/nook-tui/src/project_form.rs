@@ -599,7 +599,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
             "{start} Review nook.toml and commit it to the default branch. \
              Nook reads it only from there."
         )),
-        Ok(NookToml::Kept(_) | NookToml::NotNeeded | NookToml::Untouched) => Bottom::done(start),
+        Ok(NookToml::Kept(_) | NookToml::NotNeeded) => Bottom::done(start),
         Err(error) => Bottom::Wrong(format!(
             "{start} Writing nook.toml failed: {}",
             one_line(error)
@@ -1379,7 +1379,7 @@ mod tests {
             added: Some(Added {
                 project: name("docs"),
                 how: How::Already,
-                nook_toml: Ok(NookToml::Untouched),
+                nook_toml: Ok(NookToml::NotNeeded),
             }),
         };
 

@@ -263,13 +263,7 @@ impl Scheduler {
     /// because a slot may have become free during the pause.
     fn after_closing(&self, project: &ProjectName) {
         self.0.ended.send_replace(());
-        if let Err(error) = self.try_start_queued_of(project) {
-            tracing::error!(
-                project = project.as_str(),
-                error = describe(&error),
-                "could not start the queued tasks of the project"
-            );
-        }
+        self.start_queued_of_now(project);
     }
 
     /// Takes the project lock once the run of task `id` that ended is over, and returns
@@ -341,16 +335,18 @@ impl Scheduler {
     async fn start_queued_of(&self, project: ProjectName) {
         let this = self.clone();
         // A panic is already reported by the panic hook.
-        let _ = spawn_blocking(move || {
-            if let Err(error) = this.try_start_queued_of(&project) {
-                tracing::error!(
-                    project = project.as_str(),
-                    error = describe(&error),
-                    "could not start the queued tasks of the project"
-                );
-            }
-        })
-        .await;
+        let _ = spawn_blocking(move || this.start_queued_of_now(&project)).await;
+    }
+
+    /// Starts the queued tasks of `project`, as far as slots are free, or logs why not.
+    fn start_queued_of_now(&self, project: &ProjectName) {
+        if let Err(error) = self.try_start_queued_of(project) {
+            tracing::error!(
+                project = project.as_str(),
+                error = describe(&error),
+                "could not start the queued tasks of the project"
+            );
+        }
     }
 
     fn try_start_queued_of(&self, project: &ProjectName) -> Result<(), Error> {

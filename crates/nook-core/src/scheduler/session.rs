@@ -75,10 +75,6 @@ impl Scheduler {
     /// Fails if there is no such project or task, if the task is not interactive, if its
     /// agent does not run, once the scheduler is closed, and if the event store cannot be
     /// read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| {
             this.in_session(&project, id, &[TaskState::Running], |controls| {

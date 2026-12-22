@@ -236,6 +236,7 @@ mod tests {
                     interactive: false,
                     issue: None,
                     title: None,
+                    after: Vec::new(),
                 })
                 .unwrap()
                 .id;

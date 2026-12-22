@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::activity::Activity;
+use crate::dependency::Holder;
 use crate::event::{CheckStarted, CheckWaiting, PullRequest, PushFailed, unix_millis};
 use crate::issue::Issue;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
@@ -102,6 +103,8 @@ impl FromSql for TaskId {
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum TaskState {
+    /// Waiting because a task that it needs is not done.
+    Waiting,
     /// Waiting because the concurrency limit is reached.
     Queued,
     /// Creating the worktree and running setup.
@@ -134,7 +137,9 @@ impl TaskState {
     #[must_use]
     pub fn is_finished(self) -> bool {
         match self {
-            Self::Queued | Self::Preparing | Self::Running | Self::Verifying => false,
+            Self::Waiting | Self::Queued | Self::Preparing | Self::Running | Self::Verifying => {
+                false
+            }
             Self::NeedsReview
             | Self::Passed
             | Self::Failed
@@ -145,7 +150,21 @@ impl TaskState {
         }
     }
 
-    /// Whether something runs in the task, which then takes one of the slots.
+    /// Whether the task is to run and has not started: it waits for other tasks or for a
+    /// slot.
+    #[must_use]
+    pub fn is_pending(self) -> bool {
+        matches!(self, Self::Waiting | Self::Queued)
+    }
+
+    /// Whether the work of the task is done, so that a task that needs it can start.
+    #[must_use]
+    pub fn is_done(self) -> bool {
+        matches!(self, Self::Passed | Self::Merged)
+    }
+
+    /// Whether something runs in the task. [`Task::takes_slot`] says whether it then takes
+    /// one of the slots.
     #[must_use]
     pub fn is_active(self) -> bool {
         matches!(self, Self::Preparing | Self::Running | Self::Verifying)
@@ -235,12 +254,22 @@ pub struct Task {
     pub prompt: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
+    /// Whether the last run is a conversation, also while its gates run. It takes no slot
+    /// then.
+    pub talks: bool,
+    /// The tasks that have to be done before this one starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<TaskId>,
+    /// Those of them that are not done, with their states as they are now, if the task is
+    /// Waiting. No event says it: it comes from the other tasks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_back_by: Vec<Holder>,
     /// When the task entered its current state, in milliseconds since the epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
     /// The sequence number of the event with which it did.
     pub state_event: u64,
-    /// How many runs the task has had, counting the one that runs or is queued: 1, and one
+    /// How many runs the task has had, counting the one that runs or is to run: 1, and one
     /// more for each recheck, each retry, and each conversation, also if nothing happened
     /// in it.
     pub runs: u32,
@@ -297,6 +326,19 @@ impl Task {
         let first = lines.find(|line| !line.trim().is_empty());
         let title = first.unwrap_or(&self.branch).trim();
         title.chars().take(LONGEST_TITLE).collect()
+    }
+
+    /// Whether the task waits for its first run, so that it has no worktree yet. One that
+    /// waits to run again has one.
+    #[must_use]
+    pub fn never_ran(&self) -> bool {
+        self.state.is_pending() && self.runs == 1
+    }
+
+    /// Whether the task takes one of the slots of its project.
+    #[must_use]
+    pub fn takes_slot(&self) -> bool {
+        self.state.is_active() && !self.talks
     }
 
     /// Takes in what the agent or the check that runs is doing. A task in which nothing runs
@@ -395,6 +437,9 @@ pub(crate) mod samples {
             pull_request_unreachable: None,
             push_failed: None,
             interactive: false,
+            talks: false,
+            after: Vec::new(),
+            held_back_by: Vec::new(),
             issue: None,
             given_title: None,
             note: None,

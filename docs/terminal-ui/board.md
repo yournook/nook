@@ -4,12 +4,20 @@ The tasks are in four groups.
 
 | Group | Its tasks | Order |
 |---|---|---|
-| Queued | Wait for a free slot (`max_parallel`) | The next one to start first |
+| Queued | Wait for a free slot (`max_parallel`), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
 | Working | The setup, the agent, or the gates run | The newest first |
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you, or a conversation in which the agent [waits for you](#whose-turn-it-is) | Needs review, the conversations, and the pull requests, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
+
+### A task that waits for others
+
+A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks.
+
+- **Needs review is not enough.** The task starts after you approve the other one.
+- **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
+- **A task that you cleaned never passes,** so what needs it waits forever. The card says so. Drop the task that waits, and start a new one that does not need the other.
 
 ## The marks on a card
 
@@ -21,7 +29,7 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
-| `·` | Queued, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
+| `·` | Queued, waiting for other tasks, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
 | `?` | Needs review, a pull request that needs you, or an agent that waits for you | Waits for you |
 | `✓` | Passed, or merged | Done |
@@ -69,7 +77,7 @@ A card in Working says how long the agent or the gate has printed nothing, once 
 
 ### Whose turn it is
 
-If the agent of a conversation waits for you, the task moves to Needs you with the mark `?`, and you get [a notification](notifications.md). Only its place on the board changes. Its state is still Running, it keeps its slot, and the first row counts it among those that run. This is also so if you marked the conversation as decided.
+If the agent of a conversation waits for you, the task moves to Needs you with the mark `?`, and you get [a notification](notifications.md). Only its place on the board changes. Its state is still Running. A conversation [takes no slot](talking.md#a-conversation-about-a-task-that-has-stopped), so the first row never counts it among those that run. This is also so if you marked the conversation as decided.
 
 - **When it counts as waiting.** The agent has been quiet for 10 seconds. It is back in Working as soon as you send something with `enter`, or once its screen has moved on its own for 2 seconds. This is slower than [the line in the conversation](talking.md#the-keys), so that a card does not jump back and forth.
 - **A question or a permission** counts too. Nook does not read which one it is. No agent tells Nook that it asks, but a dialog that waits for an answer stands still.

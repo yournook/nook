@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
-use crate::action::{Action, is_cancelled_by_dropping};
+use crate::action::Action;
 use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
@@ -170,7 +170,7 @@ impl App {
                         };
                         format!("{verb} PR #{number}")
                     }
-                    Action::Drop if is_cancelled_by_dropping(overview) => "cancel".to_owned(),
+                    Action::Drop if overview.never_ran() => "cancel".to_owned(),
                     Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));

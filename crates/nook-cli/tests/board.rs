@@ -148,6 +148,7 @@ impl Fixture {
                     interactive: false,
                     issue: None,
                     title: None,
+                    after: Vec::new(),
                 }
             })
             .expect("the task should be created");

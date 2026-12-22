@@ -12,7 +12,7 @@ use nook_core::Error;
 use nook_core::environment::Environment;
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, Event, RecordedEvent,
-    StateChanged, TaskCreated,
+    StateChanged, TaskCreated, Verdict,
 };
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -462,7 +462,7 @@ fn a_slot_is_taken_until_the_task_has_ended() {
         let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
         let mut request = || {
             store
-                .request_task(limit, |id, trigger| {
+                .request_task(limit, false, &[], |id, trigger| {
                     TaskCreated::new(
                         trigger,
                         format!("nook/{id}"),
@@ -511,7 +511,8 @@ fn a_new_task_does_not_overtake_a_queued_one() {
         .create_task(|id| created(id, Trigger::RunAtLimit).unwrap())
         .unwrap();
 
-    let task = store.request_task(NonZeroUsize::MIN, created).unwrap();
+    let task = store.request_task(NonZeroUsize::MIN, false, &[], created);
+    let task = task.unwrap();
 
     assert_eq!(task.state, TaskState::Queued);
 }
@@ -578,7 +579,7 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
         error.to_string(),
         "the project was not removed, because task 1 is running, task 2 is queued; wait until \
          every task has ended and every push is done, stop an active task with `nook task stop \
-         <task-id>`, or cancel a queued one with `nook task drop <task-id>`"
+         <task-id>`, or cancel one that has not started with `nook task drop <task-id>`"
     );
     assert_eq!(std::fs::read(&registry).unwrap(), before);
     assert_eq!(fixture.states(), [Running, Queued]);
@@ -914,8 +915,8 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
 }
 
 #[tokio::test]
-async fn a_client_that_attaches_to_a_queued_task_waits_for_its_session() {
-    use TaskState::{Queued, Running};
+async fn a_client_that_attaches_to_a_waiting_task_waits_for_its_session() {
+    use TaskState::{Error, Running, Waiting};
     let fixture = Fixture::new(1);
     let path = fixture.repo.path().join("nook.toml");
     let text = std::fs::read_to_string(path).unwrap();
@@ -923,20 +924,80 @@ async fn a_client_that_attaches_to_a_queued_task_waits_for_its_session() {
         .repo
         .write_nook_toml(&text.replace("[[gate]]", "interactive_args = []\n[[gate]]"))
         .commit("let the user talk to the agent");
-    fixture.request().await;
+    // A change of the configuration of Git during the run would need a person.
+    fixture.repo.git(&["config", "user.name", "Dev"]);
+    fixture
+        .repo
+        .git(&["config", "user.email", "dev@example.com"]);
+    let first = fixture.request().await.id;
     let project = &fixture.project;
-    let task = fixture
-        .scheduler
-        .request(NewTask::new(project.clone(), Work::Conversation(None)));
+    let task = fixture.scheduler.request(NewTask {
+        after: vec![first],
+        ..NewTask::new(project.clone(), Work::Conversation(None))
+    });
     let id = task.await.unwrap().id;
-    fixture.wait_for(&[Running, Queued]).await;
+    fixture.wait_for(&[Running, Waiting]).await;
     let size = TerminalSize::DEFAULT;
     let mut client = Box::pin(fixture.scheduler.attach(project.clone(), id, size));
     let early = tokio::time::timeout(Duration::from_millis(200), &mut client).await;
     assert!(early.is_err(), "{early:?}");
 
     fixture.open_gate();
+    fixture.wait_for(&[Error, Waiting]).await;
+    fixture.let_agent_succeed();
+    let retry = fixture
+        .scheduler
+        .retry(project.clone(), first, None, None)
+        .await;
+    retry.unwrap();
+    let passed = fixture.scheduler.wait(project, first).await.unwrap();
+    assert_eq!(passed.state, TaskState::Passed, "{}", passed.reason);
 
     let session = tokio::time::timeout(LONG, client).await;
     session.expect("the session starts").unwrap();
+}
+
+#[tokio::test]
+async fn a_task_starts_once_the_one_that_it_needs_is_approved() {
+    use TaskState::{NeedsReview, Passed, Waiting};
+    let fixture = Fixture::new(1);
+    // It changes nothing, so a person has to look.
+    let _ = FakeAgent::new().write_to(fixture.home.path());
+    let first = fixture.request().await.id;
+    let after = |after| {
+        let work = Work::Prompt("a prompt".to_owned());
+        fixture.scheduler.request(NewTask {
+            after,
+            ..NewTask::new(fixture.project.clone(), work)
+        })
+    };
+    after(vec![first]).await.unwrap();
+    fixture.wait_for(&[NeedsReview, Waiting]).await;
+
+    let verdict = Verdict::Approved { reason: None };
+    let decided = { &fixture.scheduler }.decide(fixture.project.clone(), first, None, verdict);
+    decided.await.unwrap();
+
+    fixture.wait_for(&[Passed, NeedsReview]).await;
+}
+
+#[tokio::test]
+async fn a_waiting_task_is_cancelled_by_an_interrupt() {
+    use TaskState::{Cleaned, Running};
+    let fixture = Fixture::new(1);
+    let first = fixture.request().await.id;
+    let second = fixture.scheduler.request(NewTask {
+        after: vec![first, first],
+        ..NewTask::new(fixture.project.clone(), Work::Prompt("a prompt".to_owned()))
+    });
+    let second = second.await.unwrap();
+    assert_eq!(second.after, [first]);
+    let waits = fixture.scheduler.wait(&fixture.project, second.id);
+
+    let interrupted = { &fixture.scheduler }.interrupt(fixture.project.clone(), second.id);
+    interrupted.await.unwrap();
+
+    let ended = waits.await.unwrap();
+    assert_eq!(ended.reason, "cancelled by the user while waiting");
+    fixture.wait_for(&[Running, Cleaned]).await;
 }

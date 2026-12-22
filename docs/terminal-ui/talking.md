@@ -8,7 +8,7 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
 
 - **The agent** is that of the last run, in the same worktree and on the same branch, so everything that it changed is there. It is a new session, which does not remember the one before, and it needs `interactive_args` with `{prompt}` in `nook.toml`.
 - **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, the last note that an agent left for you, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](details.md#what-was-asked) shows all of it.
-- **No slot is needed.** It starts also if `max_parallel` tasks run. No other task starts until fewer than `max_parallel` run again.
+- **No slot is needed.** It starts also if `max_parallel` tasks run, and it takes no slot from the others, also while its gates run. The same goes for a new task that is a conversation. `c` runs the gates again, and that takes a slot.
 - **The end** is that of every conversation: Nook commits the changes and runs the gates, and compares with the commit that the task started from. An approval from before does not count for the new commit.
 - **Nothing happened.** If you sent the agent no message and nothing changed, the task is as it was before, with its state, its reason, its signals, and your decision, and no gate runs. It does not matter how the conversation ended: with `f`, with `s`, because the agent exited, also with an error, or because you stopped the daemon.
   - `enter` alone, and `/exit`, `/quit`, `exit`, or `quit` are no message. Everything else that you send is one, also the answer to a question of the agent if you type more than `enter`.

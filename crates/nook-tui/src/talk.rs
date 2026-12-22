@@ -107,7 +107,7 @@ impl std::fmt::Debug for Talk {
 /// Whether the user can talk to the agent of the task now.
 pub(crate) fn is_open(overview: &Task) -> bool {
     let state = overview.state;
-    let is_before = matches!(state, TaskState::Queued | TaskState::Preparing);
+    let is_before = state.is_pending() || state == TaskState::Preparing;
     overview.interactive && (is_before || state == TaskState::Running)
 }
 
@@ -979,7 +979,7 @@ mod tests {
                     project,
                     task,
                     known,
-                } = request
+                } = *request
                 else {
                     panic!("{request:?}");
                 };
@@ -1256,7 +1256,7 @@ mod tests {
             project: "app".parse().unwrap(),
             task: id(5),
         };
-        assert_eq!(*request, expected);
+        assert_eq!(**request, expected);
         assert!(status(&mut app, now()).contains("⠋ the session ends"));
 
         app.finish_answered(number, Err("the daemon does not run".to_owned()));
@@ -1321,7 +1321,7 @@ mod tests {
                 then: Then::Started { task, .. },
             } => {
                 let project = "app".parse().unwrap();
-                assert_eq!(request, Request::StartConversation { project, task });
+                assert_eq!(*request, Request::StartConversation { project, task });
                 Some(task)
             }
             _ => None,

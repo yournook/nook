@@ -133,15 +133,8 @@ impl Client {
     }
 
     fn run(&mut self, project: &ProjectName, prompt: &str) -> TaskReport {
-        let response = self.request(&Request::Run(NewTask {
-            project: project.clone(),
-            branch: None,
-            agent: None,
-            scope: Vec::new(),
-            work: Work::Prompt(prompt.to_owned()),
-            issue: None,
-            title: None,
-        }));
+        let new = NewTask::new(project.clone(), Work::Prompt(prompt.to_owned()));
+        let response = self.request(&Request::Run(new));
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };

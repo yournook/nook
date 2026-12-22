@@ -20,6 +20,7 @@ pub(crate) fn all() -> Samples {
                 work: Work::Prompt("fix \"it\"\nnow".to_owned()),
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
+                after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -29,6 +30,7 @@ pub(crate) fn all() -> Samples {
                 work: Work::Conversation(Some("fix it".to_owned())),
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
+                after: Vec::new(),
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -38,6 +40,7 @@ pub(crate) fn all() -> Samples {
                 work: Work::Conversation(None),
                 issue: None,
                 title: None,
+                after: Vec::new(),
             }),
             Request::Wait {
                 project: "app".parse().unwrap(),

@@ -807,11 +807,11 @@ mod tests {
         press_keys(&mut app, "u");
         app.event(Event::Key(KeyCode::Char('r').into()));
         assert!(matches!(
-            app.asks[..],
+            &app.asks[..],
             [Ask {
-                want: Want::Daemon(Request::RefreshUsage),
+                want: Want::Daemon(request),
                 ..
-            }]
+            }] if **request == Request::RefreshUsage
         ));
         app.asks.clear();
         for key in (' '..='~').filter(|key| !matches!(key, 'q' | 'r' | 'u')) {

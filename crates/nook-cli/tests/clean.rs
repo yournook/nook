@@ -166,7 +166,7 @@ fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
 
     let stdout = fixture.nook_ok(&["task", "clean", "2"]);
 
-    assert_eq!(stdout, "cancelled task 2, which was queued\n");
+    assert_eq!(stdout, "cancelled task 2, which had not started\n");
     assert_eq!(fixture.state(2), TaskState::Cleaned);
 
     let refused = fixture.nook(&["task", "clean", "1"]);

@@ -5,7 +5,7 @@
   ╭─ Cancel task 23? ──────────────────────────────── ✕ ─╮h
   │ Update the changelog for 0.4.0                       │h
   │                                                      │m
-  │ It waits for a slot and has never run, so there is … │h
+  │ It has never run, so there is nothing to remove.     │h
  W│                                                      │
   │ Why, if you want to keep a note                      │s
   │                                                      │m

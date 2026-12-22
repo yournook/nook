@@ -4,6 +4,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
+use crate::dependency::Holder;
 use crate::event::{Decider, Decision, Verdict};
 use crate::issue::known::IssueSync;
 use crate::judgment::event::samples::sample_signals;
@@ -31,6 +32,10 @@ pub(crate) fn sample_task() -> TaskReport {
         state: TaskState::Failed,
         reason: "checks failed: \"test\" exited with code 1".to_owned(),
         waiting_check: None,
+        held_back_by: vec![Holder {
+            task: TaskId::new(5).unwrap(),
+            state: TaskState::NeedsReview,
+        }],
         activity: None,
     }
 }

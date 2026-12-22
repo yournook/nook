@@ -217,7 +217,7 @@ impl Snapshot {
             match task.state {
                 // A task that was queued since then has no branch yet, unless it was
                 // known before and is queued for a retry.
-                TaskState::Queued => before.is_some() && changed,
+                TaskState::Waiting | TaskState::Queued => before.is_some() && changed,
                 TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
                 TaskState::NeedsReview
                 | TaskState::Passed

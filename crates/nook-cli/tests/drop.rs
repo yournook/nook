@@ -163,7 +163,10 @@ fn a_queued_task_is_cancelled_and_a_running_one_is_refused() {
 
     let output = fixture.nook(&["task", "drop", "2"], 0);
 
-    assert_eq!(stdout_of(&output), "dropped task 2, which was queued\n");
+    assert_eq!(
+        stdout_of(&output),
+        "dropped task 2, which had not started\n"
+    );
     assert_eq!(fixture.task(2).state, TaskState::Dropped);
     assert_eq!(fixture.task(2).reason, "dropped by the user");
 

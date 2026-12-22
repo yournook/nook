@@ -28,7 +28,7 @@ use crate::transition::Trigger;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DropOutcome {
-    /// The task was queued and had never run, so nothing existed in git.
+    /// The task was waiting or queued and had never run, so nothing existed in git.
     Cancelled,
     /// The worktree was removed.
     WorktreeRemoved {
@@ -117,13 +117,13 @@ pub(crate) fn drop_task(
     let task = store.task(id)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
         Error::other(format!(
-            "task {id} is {}; only a task that is queued, needs review, passed, failed, or ended \
-             in an error can be dropped",
+            "task {id} is {}; only a task that is waiting or queued, needs review, passed, \
+             failed, or ended in an error can be dropped",
             task.state
         ))
     })?;
     let history = store.history(id)?;
-    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
+    let outcome = if task.never_ran() {
         DropOutcome::Cancelled
     } else {
         close_worktree(store, place, &task, &history)?

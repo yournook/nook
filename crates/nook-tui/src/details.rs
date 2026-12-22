@@ -454,7 +454,8 @@ impl Details {
             | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
             (
-                TaskState::Queued
+                TaskState::Waiting
+                | TaskState::Queued
                 | TaskState::Preparing
                 | TaskState::Running
                 | TaskState::Verifying,
@@ -687,6 +688,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),

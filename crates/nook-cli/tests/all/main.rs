@@ -8,6 +8,8 @@
 
 #[path = "../act.rs"]
 mod act;
+#[path = "../after.rs"]
+mod after;
 #[path = "../autostart.rs"]
 mod autostart;
 #[path = "../board.rs"]

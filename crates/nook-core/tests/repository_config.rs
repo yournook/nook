@@ -7,7 +7,7 @@ use nook_core::config::{Config, ConfigFile, OnFail, Settings};
 use nook_test_support::{TempHome, git, stderr_of, stdout_of, write_executable};
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 4] = [
+const ONLY_IN_CI: [&str; 5] = [
     // The gate "test" in parts, which run at the same time.
     "scripts/test-with-unwritable-home.sh --part ${{ matrix.part }}",
     // The gate "mutants" needs an installed cargo-mutants, and CI tests it.
@@ -15,6 +15,8 @@ const ONLY_IN_CI: [&str; 4] = [
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
     "cargo check --workspace --all-targets --locked",
+    // Needs Lean, which nobody has to install to work on Nook.
+    "bash formal/ci.sh \"$BASE\"",
 ];
 
 fn root() -> PathBuf {

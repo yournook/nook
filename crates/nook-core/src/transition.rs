@@ -3,7 +3,11 @@
 //! [`next`] holds the whole transition table. Everything else that starts a
 //! task or changes its state goes through it, so that [`TaskCreated`] and
 //! [`StateChanged`] values built here never describe a transition the table
-//! does not allow. The event store does not judge transitions itself.
+//! does not allow. Only [`StateChanged::back_to`] does not ask it. The event store does not
+//! judge transitions itself.
+//!
+//! The same table is in `formal/`, where the rules that a task keeps are proved about it, see
+//! `docs/task-model.md`.
 
 use std::path::PathBuf;
 use strum::VariantArray as _;
@@ -379,8 +383,8 @@ impl StateChanged {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-    use std::path::PathBuf;
+    use std::collections::{BTreeSet, HashSet};
+    use std::path::{Path, PathBuf};
     use strum::VariantArray as _;
 
     use nook_test_support::TempHome;
@@ -507,6 +511,36 @@ mod tests {
         assert_eq!(
             rejected,
             origins().count() * Trigger::VARIANTS.len() - TABLE.len()
+        );
+    }
+
+    /// The rules of a task are proved about the table in `formal/`, which Lean writes into
+    /// this file. A line there is a state, a trigger, and the next state.
+    #[test]
+    fn the_table_is_the_one_that_the_proofs_are_about() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../formal/table.txt");
+        let text = std::fs::read_to_string(file).unwrap();
+        let in_lean: BTreeSet<&str> = text.lines().collect();
+        let lines: Vec<String> = origins()
+            .flat_map(|from| {
+                Trigger::VARIANTS
+                    .iter()
+                    .map(move |&trigger| (from, trigger))
+            })
+            .map(|(from, trigger)| {
+                let start = from.map_or("new", TaskState::as_str);
+                let to = apply(from, trigger).map_or("-", TaskState::as_str);
+                format!("{start} {trigger} {to}")
+            })
+            .collect();
+        let in_rust: BTreeSet<&str> = lines.iter().map(String::as_str).collect();
+
+        let only_in_rust: Vec<_> = in_rust.difference(&in_lean).collect();
+        let only_in_lean: Vec<_> = in_lean.difference(&in_rust).collect();
+        assert!(
+            only_in_rust.is_empty() && only_in_lean.is_empty(),
+            "only in Rust: {only_in_rust:#?}\nonly in Lean: {only_in_lean:#?}\n\
+             docs/task-model.md says how to change both"
         );
     }
 

@@ -773,6 +773,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_task_that_never_ran_is_cancelled_and_one_that_waits_to_run_again_is_dropped() {
+        for state in [TaskState::Waiting, TaskState::Queued] {
+            for (runs, expected) in [(1, "cancel"), (2, "drop")] {
+                let waits = Task {
+                    runs,
+                    ..task(1, state, "why", 1)
+                };
+                let mut app = app(Scheme::Plain, vec![waits]);
+                render(&mut app, 120, 34);
+                let sections = app.sections();
+                let mut entries = sections.iter().flat_map(|section| &section.entries);
+                let entry = entries.find(|entry| entry.label == "D").unwrap();
+                assert_eq!(entry.name, expected, "{state}, run {runs}");
+            }
+        }
+    }
+
+    #[test]
     fn the_list_closes_without_doing_anything() {
         for way_out in ["esc", "space", "outside"] {
             let size = (120, 34);

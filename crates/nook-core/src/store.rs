@@ -1711,6 +1711,40 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_task_waits_again_while_one_that_it_needs_runs_again() {
+        use TaskState::{Passed, Preparing, Queued, Running, Waiting};
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap().id;
+        let passes = change(Preparing, Passed, "it passed");
+        store.change_state(first, passes).unwrap();
+        // It has the only slot.
+        store.create_task(|_| created("nook/2")).unwrap();
+        let new = |id: TaskId, trigger| {
+            let worktree = PathBuf::from(format!("/w/{id}"));
+            TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
+        };
+        let task = store.request_task(NonZeroUsize::MIN, false, &[first], new);
+        let task = task.unwrap();
+        assert_eq!(task.state, Queued);
+
+        let talks = change(Passed, Running, "the user started a conversation");
+        store.change_state(first, talks).unwrap();
+
+        let waits = store.task(task.id).unwrap();
+        assert_eq!(waits.state, Waiting);
+        let held = Holder {
+            task: first,
+            state: Running,
+        };
+        assert_eq!(waits.held_back_by, [held]);
+
+        let passes = change(Running, Passed, "nothing changed");
+        store.change_state(first, passes).unwrap();
+        assert_eq!(store.task(task.id).unwrap().state, Queued);
+    }
+
+    #[test]
     fn the_tasks_after_an_event_leave_out_what_came_later() {
         let fixture = Fixture::new();
         let mut store = fixture.open();

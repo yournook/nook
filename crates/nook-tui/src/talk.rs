@@ -1354,6 +1354,25 @@ mod tests {
     }
 
     #[test]
+    fn a_conversation_can_be_opened_before_its_agent_runs() {
+        for state in [
+            TaskState::Waiting,
+            TaskState::Queued,
+            TaskState::Preparing,
+            TaskState::Running,
+        ] {
+            let overview = interactive(task(6, state, "why", 60));
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, SIZE.0, SIZE.1);
+
+            press(&mut app, KeyCode::Char('i'));
+
+            let talk = app.talk.as_ref().map(|talk| talk.task);
+            assert_eq!(talk, Some(id(6)), "{state}");
+        }
+    }
+
+    #[test]
     fn the_conversation_opens_once_the_daemon_has_started_it() {
         let mut app = board();
         app.spaces.shown_mut().select(id(6));

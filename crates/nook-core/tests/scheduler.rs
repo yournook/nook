@@ -96,6 +96,15 @@ impl Fixture {
             .write_to(self.home.path());
     }
 
+    /// Lets the agent also run interactively.
+    fn let_user_talk(&self) {
+        let path = self.repo.path().join("nook.toml");
+        let text = std::fs::read_to_string(path).unwrap();
+        self.repo
+            .write_nook_toml(&text.replace("[[gate]]", "interactive_args = []\n[[gate]]"))
+            .commit("let the user talk to the agent");
+    }
+
     /// Task 1, Preparing and with a worktree, as an older nook left it: neither its
     /// agent nor the commit that its branch started at is recorded.
     fn old_task(&mut self) -> Task {
@@ -918,12 +927,7 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
 async fn a_client_that_attaches_to_a_waiting_task_waits_for_its_session() {
     use TaskState::{Error, Running, Waiting};
     let fixture = Fixture::new(1);
-    let path = fixture.repo.path().join("nook.toml");
-    let text = std::fs::read_to_string(path).unwrap();
-    fixture
-        .repo
-        .write_nook_toml(&text.replace("[[gate]]", "interactive_args = []\n[[gate]]"))
-        .commit("let the user talk to the agent");
+    fixture.let_user_talk();
     // A change of the configuration of Git during the run would need a person.
     fixture.repo.git(&["config", "user.name", "Dev"]);
     fixture
@@ -1000,4 +1004,54 @@ async fn a_waiting_task_is_cancelled_by_an_interrupt() {
     let ended = waits.await.unwrap();
     assert_eq!(ended.reason, "cancelled by the user while waiting");
     fixture.wait_for(&[Running, Cleaned]).await;
+}
+
+#[tokio::test]
+async fn a_client_that_attaches_to_a_cancelled_task_does_not_wait_for_a_session() {
+    let fixture = Fixture::new(1);
+    fixture.let_user_talk();
+    let first = fixture.request().await.id;
+    let project = &fixture.project;
+    let task = fixture.scheduler.request(NewTask {
+        after: vec![first],
+        ..NewTask::new(project.clone(), Work::Conversation(None))
+    });
+    let id = task.await.unwrap().id;
+    let cleaned = fixture.scheduler.clean(project.clone(), id).await;
+    assert_eq!(cleaned.unwrap().outcome, Outcome::Cancelled);
+
+    let size = TerminalSize::DEFAULT;
+    let client = fixture.scheduler.attach(project.clone(), id, size);
+    let refused = tokio::time::timeout(LONG, client).await;
+
+    let refused = refused.expect("the client is told").err();
+    assert_eq!(
+        refused.map(|error| error.to_string()).as_deref(),
+        Some("task 2 is cleaned; its session has ended")
+    );
+}
+
+#[tokio::test]
+async fn a_new_task_says_why_it_starts_or_waits() {
+    use TaskState::{Preparing, Queued, Waiting};
+    let fixture = Fixture::new(1);
+    fixture.let_user_talk();
+    let prompt = || Work::Prompt("a prompt".to_owned());
+    let conversation = Work::Conversation(None);
+    let needs_no_slot = "a conversation needs no slot";
+    let first = TaskId::new(1).unwrap();
+    let needs_first = "a task that it needs is not done";
+    for (work, after, state, reason) in [
+        (prompt(), vec![], Preparing, "a slot was free"),
+        (conversation, vec![], Preparing, needs_no_slot),
+        (prompt(), vec![], Queued, "waiting for one of 1 slots"),
+        (prompt(), vec![first], Waiting, needs_first),
+    ] {
+        let task = fixture.scheduler.request(NewTask {
+            after,
+            ..NewTask::new(fixture.project.clone(), work)
+        });
+        let task = task.await.unwrap();
+        assert_eq!((task.state, task.reason.as_str()), (state, reason));
+    }
 }

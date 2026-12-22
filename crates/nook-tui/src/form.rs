@@ -3709,6 +3709,26 @@ mod tests {
     }
 
     #[test]
+    fn a_run_that_does_not_start_yet_says_what_it_waits_for() {
+        for (state, what) in [
+            (TaskState::Queued, "a slot"),
+            (TaskState::Waiting, "other tasks"),
+        ] {
+            let response = Response::Task(task(1, state, "why", 1).into());
+            for (action, then) in [
+                (Action::Fix, "is then fixed"),
+                (Action::Retry, "then runs again"),
+            ] {
+                let purpose = super::Purpose::Act(action, id(1));
+                assert_eq!(
+                    super::said(purpose, &response, false),
+                    Bottom::done(format!("Task 1 waits for {what} and {then}."))
+                );
+            }
+        }
+    }
+
+    #[test]
     fn an_answer_after_the_dialog_was_closed_is_still_said() {
         for result in [Ok(()), Err("it has ended".to_owned())] {
             let mut app = board(TaskState::Running, (120, 34));

@@ -9,7 +9,7 @@ use common::{LONG, StopDaemon};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
-use nook_core::task::TaskState::{self, Cleaned, Failed, Passed, Preparing, Waiting};
+use nook_core::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Waiting};
 use nook_test_support::{FakeAgent, TempHome, TestRepo, wait_until, wait_while};
 use serde_json::{Value, json};
 
@@ -253,4 +253,24 @@ fn a_task_runs_at_once_if_all_that_it_needs_is_done() {
     let created = fixture.stdout(&["run", "the second", "--after", "1"]);
 
     assert_eq!(created, "started task 2 on the branch nook/2\n");
+}
+
+#[test]
+fn a_retry_of_a_task_says_what_it_waits_for() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.fix();
+    fixture.touch("go-1");
+    fixture.touch("go-2");
+    fixture.nook(&["run", "the first", "--wait"], 0);
+    fixture.nook(&["run", "the second", "--after", "1", "--wait"], 0);
+    for id in ["1", "2"] {
+        fixture.nook(&["task", "drop", id], 0);
+    }
+
+    assert_eq!(
+        fixture.stdout(&["task", "retry", "2"]),
+        "task 2 waits for task 1 (dropped), and then runs again\n"
+    );
+    assert_eq!(fixture.states(), [Dropped, Waiting]);
 }

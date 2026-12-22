@@ -15,7 +15,6 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::agent::{self, AgentRun};
-use crate::branch::base_branch;
 use crate::changes::{self, Changes};
 use crate::check::{self, CheckRun};
 use crate::commit;
@@ -244,10 +243,9 @@ impl<'a> TaskRun<'a> {
     ) -> Result<String, Error> {
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, task.id);
-        let (git_dir, config) = (self.git_dir.clone(), self.loaded.config.clone());
+        let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
         let (id, task, history) = (task.id, task.clone(), history.clone());
         let (base_commit, created) = spawn_blocking(move || -> Result<_, Error> {
-            let base = base_branch(&git_dir, &config)?;
             let found = if task.runs > 1 {
                 let _lock = ProjectLock::acquire(&lock)?;
                 history.find_worktree(&git_dir, &task, index, &base)?

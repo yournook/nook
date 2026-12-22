@@ -187,6 +187,7 @@ mod tests {
                 },
                 env: BTreeMap::new(),
             },
+            branch: "main".to_owned(),
             config_commit: "c0f1".to_owned(),
         };
         find(&Facts {

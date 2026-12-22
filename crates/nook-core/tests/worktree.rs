@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, base_branch, default_branch};
+use nook_core::branch::{BranchName, default_branch};
 use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
@@ -60,7 +60,7 @@ impl Fixture {
     fn base(&self) -> String {
         let branch = default_branch(self.repo.path()).unwrap();
         let loaded = config::load(&self.nook, self.repo.path(), &branch).unwrap();
-        base_branch(self.repo.path(), &loaded.config).unwrap()
+        loaded.base_branch().to_owned()
     }
 
     fn task(&mut self, branch: &BranchName) -> Result<Task, Error> {

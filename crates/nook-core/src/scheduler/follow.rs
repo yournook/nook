@@ -24,7 +24,6 @@ use tokio::time::sleep;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
-use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
@@ -190,7 +189,7 @@ impl Scheduler {
             repo: &registered.git_dir,
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
-            base: &base_branch(&registered.git_dir, &loaded.config)?,
+            base: loaded.base_branch(),
         };
         let closed = {
             let _pause = QueuePause::new(self, project);

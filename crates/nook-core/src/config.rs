@@ -295,6 +295,9 @@ impl Default for Screen {
 pub struct LoadedConfig {
     /// The validated configuration.
     pub config: Config,
+    /// The local branch that the `nook.toml` of the repository was read from, which
+    /// is the default branch of a project.
+    pub branch: String,
     /// The full hash of the commit that the `nook.toml` of the repository was
     /// read from, or that has none.
     pub config_commit: String,
@@ -331,8 +334,18 @@ fn load_at(
     tracing::debug!(%branch, %config_commit, "loaded the configuration");
     Ok(LoadedConfig {
         config,
+        branch: branch.to_owned(),
         config_commit,
     })
+}
+
+impl LoadedConfig {
+    /// The local branch that task branches start from: `worktree.base` if the
+    /// configuration sets it, else the branch that it was read from.
+    #[must_use]
+    pub fn base_branch(&self) -> &str {
+        self.config.worktree.base.as_deref().unwrap_or(&self.branch)
+    }
 }
 
 /// The project `name` and its configuration, from the default branch of its

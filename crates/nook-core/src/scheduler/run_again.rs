@@ -3,7 +3,7 @@
 
 use super::Scheduler;
 use crate::Error;
-use crate::branch::{base_branch, ensure_at};
+use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
 use crate::event::{Retry, StateChanged};
 use crate::limit::GateLimit;
@@ -72,8 +72,7 @@ impl Scheduler {
             let prepared: Vec<_> = prepared::paths(worktree).collect();
             TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
         } else {
-            let base = base_branch(repo, &loaded.config)?;
-            history.find_worktree(repo, &task, index, &base)?;
+            history.find_worktree(repo, &task, index, loaded.base_branch())?;
         }
 
         let mut running = self.running();

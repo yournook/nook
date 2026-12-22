@@ -9,7 +9,6 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::Error;
-use crate::config::Config;
 use crate::git::git;
 use crate::issue::Issue;
 use crate::task::TaskId;
@@ -144,20 +143,6 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
             .or_else(|| name.strip_prefix(ORIGIN))
     });
     Ok(names.map(str::to_owned).collect())
-}
-
-/// The local branch that task branches start from: `worktree.base` if the
-/// configuration sets it, else the repository's default branch.
-///
-/// # Errors
-///
-/// Returns [`Error::DefaultBranchNotFound`] if no default branch can be determined.
-/// Also fails if git cannot be run.
-pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
-    match &config.worktree.base {
-        Some(base) => Ok(base.clone()),
-        None => default_branch(repo),
-    }
 }
 
 /// Returns the name of the repository's default branch.

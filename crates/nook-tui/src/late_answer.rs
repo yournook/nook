@@ -184,6 +184,9 @@ mod tests {
             "\x1b]|11;rgb:0000/0000/0000\x1b\\",
             "\x1b]n",
             "\x1b]11;rgb:n",
+            // A key in the middle, and an end as an answer has it.
+            "\x1b]11;rgb:0000/n0000/0000\x1b\\",
+            "\x1b]11;rgb:0000/\x1bn0000/0000\x1b\\",
             "\x1b]12;rgb:0000/0000/0000\x1b\\",
             "\x1b]\x1b\\",
             "\x1b]1\x07",

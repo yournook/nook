@@ -664,6 +664,24 @@ fn an_answer_about_the_colors_that_comes_too_late_is_not_typed() {
     }
 }
 
+#[test]
+fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    let terminal = fixture.board(&size(40, 132));
+    terminal.wait_for_text(LONG, "No open tasks");
+    let hint = "Press q twice to leave nook.";
+    terminal.send(b"\x1b");
+    terminal.wait_for_text(LONG, hint);
+
+    // `alt+]`. Every key takes the hint away.
+    terminal.send(b"\x1b]");
+
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains(hint)).then_some(())
+    });
+}
+
 /// A repository that no project is registered for.
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();

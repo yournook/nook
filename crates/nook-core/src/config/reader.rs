@@ -5,8 +5,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
+use std::str::FromStr;
 use std::time::Duration;
 
+use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
 use super::settings::{Settings, WorktreeSettings};
@@ -15,7 +17,13 @@ use super::{
     Screen, TASK,
 };
 use crate::limit;
-use crate::pattern::{InvalidPattern, PathPattern};
+
+/// The keys of `[forbid_default]`.
+const DEFAULTS: [(&str, DefaultRule); 3] = [
+    ("git_push", DefaultRule::GitPush),
+    ("gh", DefaultRule::Gh),
+    ("nook", DefaultRule::Nook),
+];
 
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
@@ -73,6 +81,8 @@ impl Reader {
                 "agent",
                 "gate",
                 "protect",
+                "forbid",
+                "forbid_default",
                 "risk",
                 "pull_request",
                 "worktree",
@@ -87,6 +97,7 @@ impl Reader {
             agents: self.agents(root),
             gates: self.gates(root),
             protect: self.protect(root),
+            forbid: self.forbid(root),
             risk: self.risk(root),
             auto_pull_request: self.auto_pull_request(root),
             worktree: self.worktree(root),
@@ -257,6 +268,26 @@ impl Reader {
                 file: self.file,
             })
             .collect()
+    }
+
+    fn forbid(&mut self, root: &Table) -> Rules {
+        let own = self
+            .tables(Some(root), "", "forbid", &["commands", "reason"])
+            .into_iter()
+            .map(|(path, table)| Rule {
+                commands: self.required_patterns(table, &path, "commands"),
+                reason: self.required_text(Some(table), &path, "reason"),
+            })
+            .collect();
+        let table = self.personal(root, "forbid_default", &DEFAULTS.map(|(key, _)| key));
+        let mut off = Vec::new();
+        for (key, rule) in DEFAULTS {
+            let is_on = self.get(table, "forbid_default", key, "a boolean", Value::as_bool);
+            if is_on == Some(false) {
+                off.push(rule);
+            }
+        }
+        Rules { off, own }
     }
 
     fn risk(&mut self, root: &Table) -> Vec<RiskRule> {
@@ -497,7 +528,10 @@ impl Reader {
     }
 
     /// An array of patterns that must be present and not empty.
-    fn required_patterns(&mut self, table: &Table, path: &str, key: &str) -> Vec<PathPattern> {
+    fn required_patterns<P>(&mut self, table: &Table, path: &str, key: &str) -> Vec<P>
+    where
+        P: FromStr<Err: fmt::Display>,
+    {
         match table.get(key) {
             None => self.issue(join(path, key), "is required"),
             Some(Value::Array(list)) if list.is_empty() => {
@@ -510,7 +544,7 @@ impl Reader {
         for (item_path, text) in texts.into_iter().flatten() {
             match text.parse() {
                 Ok(pattern) => patterns.push(pattern),
-                Err(error) => self.issue(item_path, InvalidPattern::to_string(&error)),
+                Err(error) => self.issue(item_path, error),
             }
         }
         patterns

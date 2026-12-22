@@ -17,6 +17,7 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
@@ -61,8 +62,8 @@ impl fmt::Display for ConfigFile {
 
 /// The settings that apply to a project, merged from both files.
 ///
-/// [`Agent`], [`Gate`], [`Protect`], [`RiskRule`], and [`Worktree`] are stored with
-/// each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
+/// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], and [`Worktree`] are stored
+/// with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
 /// fields in [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -76,6 +77,9 @@ pub struct Config {
     pub gates: Vec<Gate>,
     /// The rules for protected files, those of `~/.nook/nook.toml` first.
     pub protect: Vec<Protect>,
+    /// The commands that an agent must not run. The rules of `~/.nook/nook.toml` come
+    /// first.
+    pub forbid: Rules,
     /// The rules for the risk of a task, those of `~/.nook/nook.toml` first.
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes a task that passed and opens its pull request on its own.
@@ -491,6 +495,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
+    use nook_shell::Decision;
     use nook_test_support::{TempHome, TestRepo, git};
 
     use super::{Config, ConfigFile, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
@@ -1019,6 +1024,128 @@ mod tests {
         );
         assert_eq!(issue_paths("protect = 1"), ["protect"]);
         assert_eq!(issue_paths("protect = [1]"), ["protect[0]"]);
+    }
+
+    /// Whether each command is forbidden: one of the defaults, one of each file, and one
+    /// that nothing forbids.
+    fn forbidden(config: &Config) -> String {
+        let lines = [
+            "git push",
+            "gh pr merge",
+            "nook run",
+            "of-home x",
+            "of-project x",
+            "ls",
+        ];
+        let forbidden = lines.into_iter().filter(|line| {
+            let decision = config.forbid.check(line, &BTreeMap::new());
+            matches!(decision, Decision::Forbidden(_))
+        });
+        forbidden.collect::<Vec<_>>().join("; ")
+    }
+
+    #[test]
+    fn the_rules_for_forbidden_commands_of_both_files_apply_and_so_do_the_defaults() {
+        let rule = |command| format!("[[forbid]]\ncommands = [\"{command}\"]\nreason = \"r\"\n");
+        let home = rule("of-home *");
+        let off = format!("{home}[forbid_default]\ngit_push = false\ngh = true\nnook = false");
+        assert_merged(&[
+            (
+                &home,
+                &rule("of-project"),
+                forbidden,
+                [
+                    "git push; gh pr merge; nook run",
+                    "git push; gh pr merge; nook run; of-home x",
+                    "git push; gh pr merge; nook run; of-project x",
+                    "git push; gh pr merge; nook run; of-home x; of-project x",
+                ],
+            ),
+            // An empty list takes nothing away.
+            (
+                &off,
+                "forbid = []",
+                forbidden,
+                [
+                    "git push; gh pr merge; nook run",
+                    "gh pr merge; of-home x",
+                    "git push; gh pr merge; nook run",
+                    "gh pr merge; of-home x",
+                ],
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_project_cannot_turn_a_default_off() {
+        let text = "[forbid_default]\ngit_push = false\ngh = false\nnook = false";
+        let found = issues(text);
+        let mut paths: Vec<_> = found.iter().map(|issue| issue.path.as_str()).collect();
+        paths.sort_unstable();
+        let expected = ["gh", "git_push", "nook"].map(|key| format!("forbid_default.{key}"));
+        assert_eq!(paths, expected);
+        for issue in &found {
+            assert!(issue.message.contains("~/.nook/nook.toml"), "{issue:?}");
+        }
+        assert_eq!(issue_paths("[forbid_default]"), ["forbid_default"]);
+    }
+
+    #[test]
+    fn a_wrong_rule_for_forbidden_commands_is_an_error_that_names_the_file() {
+        let text = r#"
+            [[forbid]]
+
+            [[forbid]]
+            commands = []
+            reason = " "
+
+            [[forbid]]
+            commands = ["a b", "a && b", 1]
+            reason = "r"
+            paths = ["a"]
+        "#;
+        let mut paths = issue_paths(text);
+        paths.sort_unstable();
+        assert_eq!(
+            paths,
+            [
+                "forbid[0].commands",
+                "forbid[0].reason",
+                "forbid[1].commands",
+                "forbid[1].reason",
+                "forbid[2].commands[1]",
+                "forbid[2].commands[2]",
+                "forbid[2].paths",
+            ]
+        );
+
+        let text = "[[forbid]]\ncommands = [\"* push\"]\nreason = \"r\"\n\
+                    [forbid_default]\ngh = 1\npush = false";
+        let error = Settings::parse(ConfigFile::Home, text).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "~/.nook/nook.toml is not valid:\n\
+             forbid[0].commands[0]: invalid command \"* push\": can have a `*` only as its last \
+             word, where it stands for any further words\n\
+             forbid_default.push: unknown key, expected one of: git_push, gh, nook\n\
+             forbid_default.gh: expected a boolean, found integer"
+        );
+    }
+
+    #[test]
+    fn the_rule_for_forbidden_commands_in_the_template_is_valid() {
+        let start = super::TEMPLATE.find("# [[forbid]]").unwrap();
+        let lines = super::TEMPLATE[start..].lines();
+        let example = lines.map_while(|line| line.strip_prefix("# "));
+        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        let decision = config
+            .forbid
+            .check("terraform apply -auto-approve", &BTreeMap::new());
+        let Decision::Forbidden(refusal) = decision else {
+            panic!("{decision:?}");
+        };
+        assert_eq!(refusal.rule, "terraform apply *");
+        assert_eq!(refusal.reason, "Changes something outside the worktree");
     }
 
     #[test]

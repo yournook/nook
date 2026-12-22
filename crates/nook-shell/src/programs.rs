@@ -27,6 +27,10 @@ enum Runs {
     WithInput,
     /// The script after its options with `-c`, a file without it, or its standard input.
     Script,
+    /// Code in another language, which is the value of one of these options.
+    Code(&'static [&'static str]),
+    /// The words after its options and the name of another machine, which runs them.
+    Remote,
 }
 
 const PROGRAMS: &[Program] = &[
@@ -234,6 +238,94 @@ const PROGRAMS: &[Program] = &[
         stops: &["--help", "--version"],
         runs: Runs::AfterOne,
     },
+    Program {
+        names: &["python", "python3"],
+        flags: &[
+            "-b", "-B", "-d", "-E", "-i", "-I", "-O", "-P", "-q", "-s", "-S", "-u", "-v", "-x",
+        ],
+        values: &["-c", "-W", "-X"],
+        // What follows `-m` belongs to the module.
+        stops: &["-h", "-m", "-V", "--help", "--version"],
+        runs: Runs::Code(&["-c"]),
+    },
+    Program {
+        names: &["node"],
+        flags: &[
+            "-c",
+            "-i",
+            "--check",
+            "--enable-source-maps",
+            "--env-file",
+            "--experimental-strip-types",
+            "--input-type",
+            "--inspect",
+            "--inspect-brk",
+            "--interactive",
+            "--max-old-space-size",
+            "--no-warnings",
+            "--test",
+            "--trace-warnings",
+            "--watch",
+        ],
+        values: &[
+            "-C",
+            "-e",
+            "-p",
+            "-r",
+            "--conditions",
+            "--eval",
+            "--import",
+            "--loader",
+            "--print",
+            "--require",
+        ],
+        stops: &["-h", "-v", "--help", "--version"],
+        runs: Runs::Code(&["-e", "-p", "--eval", "--print"]),
+    },
+    Program {
+        names: &["ruby"],
+        flags: &[
+            "-0",
+            "-a",
+            "-c",
+            "-d",
+            "-i",
+            "-l",
+            "-n",
+            "-p",
+            "-s",
+            "-S",
+            "-v",
+            "-w",
+            "--verbose",
+        ],
+        values: &["-C", "-e", "-E", "-F", "-I", "-r"],
+        stops: &["-h", "--help", "--version"],
+        runs: Runs::Code(&["-e"]),
+    },
+    Program {
+        names: &["perl"],
+        flags: &[
+            "-0", "-a", "-c", "-f", "-i", "-l", "-n", "-p", "-s", "-S", "-t", "-T", "-u", "-U",
+            "-w", "-W", "-X",
+        ],
+        values: &["-e", "-E", "-F", "-I", "-m", "-M"],
+        stops: &["-h", "-v", "-V", "--help", "--version"],
+        runs: Runs::Code(&["-e", "-E"]),
+    },
+    Program {
+        names: &["ssh"],
+        flags: &[
+            "-4", "-6", "-a", "-A", "-C", "-f", "-g", "-k", "-K", "-M", "-n", "-N", "-q", "-s",
+            "-t", "-T", "-v", "-x", "-X", "-y", "-Y",
+        ],
+        values: &[
+            "-b", "-B", "-c", "-D", "-e", "-E", "-F", "-i", "-I", "-J", "-l", "-L", "-m", "-o",
+            "-O", "-p", "-P", "-R", "-S", "-w", "-W",
+        ],
+        stops: &["-G", "-Q", "-V"],
+        runs: Runs::Remote,
+    },
 ];
 
 /// The commands of the shell that run a script which is never known.
@@ -310,6 +402,21 @@ impl Program {
                 };
                 return parts.push(unknown(reason, words));
             }
+            Runs::Code(code) => {
+                if options
+                    .iter()
+                    .any(|(name, _)| code.contains(&name.as_str()))
+                {
+                    parts.push(unknown(Reason::Script, words));
+                }
+                return;
+            }
+            Runs::Remote => {
+                if rest.len() > 1 {
+                    parts.push(unknown(Reason::Script, words));
+                }
+                return;
+            }
         }
         run(&rest, levels, parts);
     }
@@ -348,7 +455,16 @@ impl Program {
                         (Some(value), Word::Known(_)) => Word::Known(value.to_owned()),
                         (Some(value), Word::Unknown(_)) => Word::Unknown(value.to_owned()),
                     };
+                    let is_code =
+                        matches!(self.runs, Runs::Code(code) if code.contains(&name.as_str()));
                     options.push((name, value));
+                    if is_code {
+                        // The words after it belong to the code.
+                        return Ok(Some(Call {
+                            options,
+                            rest: words.collect(),
+                        }));
+                    }
                     break;
                 }
                 if !listed(self.flags) {

@@ -191,6 +191,7 @@ mod tests {
                 file: ConfigFile::Project,
             }],
             protect: Vec::new(),
+            forbid: nook_shell::Rules::default(),
             risk: Vec::new(),
             auto_pull_request: true,
             worktree: worktree(copy),

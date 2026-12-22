@@ -5,6 +5,7 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use nook_shell::Rules;
 use toml::Table;
 
 use super::reader::Reader;
@@ -25,6 +26,7 @@ pub struct Settings {
     pub(super) agents: Vec<Agent>,
     pub(super) gates: Vec<Gate>,
     pub(super) protect: Vec<Protect>,
+    pub(super) forbid: Rules,
     pub(super) risk: Vec<RiskRule>,
     pub(super) auto_pull_request: Option<bool>,
     pub(super) worktree: WorktreeSettings,
@@ -88,8 +90,9 @@ impl Config {
     ///   of `project` come first, so its first one is the default.
     /// - The gates are those of `project` if it has any, and otherwise those of
     ///   `home`, so that one file shows which gates run.
-    /// - The rules for protected files and for the risk of both apply, so that a
-    ///   project cannot turn off those of `home`.
+    /// - The rules for protected files, for forbidden commands, and for the risk of
+    ///   both apply, so that a project cannot turn off those of `home`. Only `home`
+    ///   says which commands are not forbidden by default.
     /// - Nook opens pull requests on its own only if neither file turns that off, so
     ///   that a project cannot turn it on against `home`.
     #[must_use]
@@ -107,6 +110,8 @@ impl Config {
         };
         let mut protect_rules = home.protect;
         protect_rules.extend(project.protect);
+        let mut forbid = home.forbid;
+        forbid.own.extend(project.forbid.own);
         let mut risk_rules = home.risk;
         risk_rules.extend(project.risk);
         let mut env = home.env;
@@ -120,6 +125,7 @@ impl Config {
             agents,
             gates,
             protect: protect_rules,
+            forbid,
             risk: risk_rules,
             auto_pull_request: project.auto_pull_request.unwrap_or(true)
                 && home.auto_pull_request.unwrap_or(true),

@@ -42,7 +42,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::branch::default_branch;
-use crate::event::{RefChange, RefsChanged, StateChanged};
+use crate::event::{RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
@@ -100,14 +100,16 @@ pub(crate) struct Snapshot {
 }
 
 impl Snapshot {
-    /// Takes the snapshot that [`changes`](Self::changes) compares with.
+    /// Takes the snapshot that [`changes`](Self::changes) compares with, and records it
+    /// for the task `id`.
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
     /// `lock` is the lock file of the project, and `git` that of the worktree of the
     /// task, from [`TaskGit::reopen`].
     pub(crate) fn take(
-        store: &EventStore,
+        store: &mut EventStore,
+        id: TaskId,
         lock: &Path,
         repo: &Path,
         git: &TaskGit,
@@ -117,15 +119,20 @@ impl Snapshot {
         let _lock = ProjectLock::acquire(lock)?;
         // The tasks come first here and last in `changes`, so that one that changed
         // its branch in between was active in one of them.
-        let tasks = store.tasks()?.into_iter().map(|task| (task.id, task));
-        let tasks = tasks.collect();
+        let now = store.snapshot()?;
         let refs = read_refs(repo)?;
-        let settings = Arc::new(GitSettings::read(git)?);
+        let settings = GitSettings::read(git)?;
         let others = OtherWorktrees::find(git);
+        let read = RefsRead {
+            as_of: now.seq,
+            refs: refs.clone(),
+            settings: settings.0.clone(),
+        };
+        store.record_refs_read(id, read)?;
         Ok(Self {
             refs,
-            settings,
-            tasks,
+            settings: Arc::new(settings),
+            tasks: now.tasks.into_iter().map(|task| (task.id, task)).collect(),
             others,
         })
     }

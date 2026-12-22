@@ -310,6 +310,24 @@ async fn the_last_check_cannot_change_a_setting_and_its_value_is_not_shown() {
     assert!(!events.contains("secret-token"), "{events}");
 }
 
+/// The settings from before the agent are recorded, for a daemon that starts after a crash.
+#[tokio::test]
+async fn a_login_in_the_name_of_a_setting_is_not_recorded() {
+    let fixture = Fixture::new(&["true"]);
+    let name = "url.https://secret@github.com/.insteadOf";
+    fixture.repo.git(&["config", name, "gh:"]);
+
+    let task = fixture.run("echo x > code").await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let events = format!("{:?}", fixture.store.events(task.id).unwrap());
+    assert!(
+        events.contains("url.https://github.com/.insteadof"),
+        "{events}"
+    );
+    assert!(!events.contains("secret"), "{events}");
+}
+
 /// Later tasks would read `nook.toml` from the branch that the agent chose, or
 /// run its hooks.
 #[tokio::test]

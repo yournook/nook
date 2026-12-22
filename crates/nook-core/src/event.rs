@@ -71,6 +71,7 @@ pub enum Event {
     PullRequestUnreachable(PullRequestUnreachable),
     PushFailed(PushFailed),
     IssueOpened(IssueOpened),
+    RefsRead(RefsRead),
 }
 
 /// An event as stored.

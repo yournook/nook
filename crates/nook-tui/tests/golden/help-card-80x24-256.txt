@@ -16,7 +16,7 @@
  R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#the-marks-on-a-card             │
+  │                        │ /terminal-ui/board.md#the-marks-on-a-card       │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
@@ -214,8 +214,8 @@
 18:3-26 on 234
 18:27-27 241 on 234
 18:28-28 on 234
-18:29-63 111 on 234 underlined
-18:64-76 on 234
+18:29-69 111 on 234 underlined
+18:70-76 on 234
 18:77-77 111 on 234
 19:2-2 111 on 234
 19:3-26 on 234

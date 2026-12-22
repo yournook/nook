@@ -824,6 +824,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nook-shell"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "nook-test-support"
 version = "0.1.0"
 dependencies = [

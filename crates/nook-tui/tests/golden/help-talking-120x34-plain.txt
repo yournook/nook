@@ -21,8 +21,8 @@
           │                        │ ✓ decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
-          │                        │ #talking-with-the-agent                                                 │
+          │                        │                                                                         │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/talking.md  │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
@@ -191,11 +191,10 @@
 22:109-109 bold
 23:10-10 bold
 23:35-35 dim
-23:37-98 underlined
 23:109-109 bold
 24:10-10 bold
 24:35-35 dim
-24:37-59 underlined
+24:37-106 underlined
 24:109-109 bold
 25:10-10 bold
 25:35-35 dim

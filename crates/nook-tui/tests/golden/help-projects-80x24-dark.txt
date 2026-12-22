@@ -16,7 +16,7 @@
  R│                        │             Nothing is deleted.                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#projects                        │
+  │                        │ /terminal-ui/projects.md                        │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯

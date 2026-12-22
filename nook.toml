@@ -49,6 +49,10 @@ exclusive = true
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]
 reason = "Decides whether a change is accepted"
 
+[[protect]]
+paths = ["formal/**"]
+reason = "Says which rules the states of a task keep"
+
 [[risk.rule]]
 paths = ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml"]
 level = "high"

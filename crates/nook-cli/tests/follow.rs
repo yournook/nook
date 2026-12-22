@@ -11,8 +11,10 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeGitHub, Merge, TempHome, Terminal, TerminalOptions, TestRepo, wait_until, write_executable,
+    FakeGitHub, LabeledIssue, Merge, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of,
+    wait_until, write_executable,
 };
+use serde_json::{Value, json};
 
 /// What the agent runs. In a conversation, it records what it was told and runs the line
 /// that the user types.
@@ -123,6 +125,48 @@ fn wait_for_columns(terminal: &Terminal, [needs_you, ready]: [usize; 2]) {
         let words: Vec<&str> = text.split_whitespace().collect();
         words.join(" ").contains(&expected).then_some(())
     });
+}
+
+#[test]
+fn the_status_says_when_the_issues_were_read_and_why_not() {
+    let fixture = Fixture::new();
+    fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+    let status = |args: &[&str]| {
+        let output = fixture.command(&[&["status"], args].concat()).output();
+        stdout_of(&output.expect("nook should run"))
+    };
+    let started = fixture.command(&["daemon", "start"]).status();
+    assert!(started.expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+    let without = "the project \"app\" has no tasks\n";
+    assert_eq!(status(&[]), without);
+
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(settings, "[github.issues]\nsync = true\n").unwrap();
+    let wait_for = |expected: &str| {
+        wait_until(LONG, || {
+            let text = status(&[]);
+            text.contains(expected).then_some(text.clone()).ok_or(text)
+        })
+    };
+    let read = wait_for("read");
+    let start = format!("{without}\nissues labeled \"nook\": read ");
+    assert!(read.starts_with(&start), "{read}");
+    assert!(read.ends_with(" ago\n"), "{read}");
+
+    fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
+    let failed = wait_for("502");
+    assert!(failed.starts_with(&start), "{failed}");
+    assert!(
+        failed.ends_with(" ago, Bad Gateway (HTTP 502)\n"),
+        "{failed}"
+    );
+    let json: Value = serde_json::from_str(&status(&["--json"])).expect("it is JSON");
+    assert_eq!(json["issues"]["label"], "nook");
+    assert_eq!(json["issues"]["repository"], "yournook/app");
+    assert_eq!(json["issues"]["problem"], "Bad Gateway (HTTP 502)");
+    assert!(json["issues"]["last_read_ms"].is_u64(), "{json}");
+    assert_eq!(json["tasks"], json!([]));
 }
 
 #[test]

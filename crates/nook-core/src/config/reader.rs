@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use toml::{Table, Value};
 
-use super::settings::{Settings, WorktreeSettings};
+use super::settings::{IssueSettings, Settings, WorktreeSettings};
 use super::{
     Agent, Clipboard, ConfigFile, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
     Screen, TASK,
@@ -75,6 +75,7 @@ impl Reader {
                 "protect",
                 "risk",
                 "pull_request",
+                "github",
                 "worktree",
                 "env",
                 "notify",
@@ -89,6 +90,7 @@ impl Reader {
             protect: self.protect(root),
             risk: self.risk(root),
             auto_pull_request: self.auto_pull_request(root),
+            github_issues: self.github_issues(root),
             worktree: self.worktree(root),
             env: self.env(root),
             notify: self.notify(root),
@@ -295,6 +297,18 @@ impl Reader {
         let table = self.table(Some(root), "", "pull_request");
         self.unknown_keys(table, "pull_request", &["auto"]);
         self.get(table, "pull_request", "auto", "a boolean", Value::as_bool)
+    }
+
+    fn github_issues(&mut self, root: &Table) -> IssueSettings {
+        let github = self.table(Some(root), "", "github");
+        self.unknown_keys(github, "github", &["issues"]);
+        let path = "github.issues";
+        let table = self.table(github, "github", "issues");
+        self.unknown_keys(table, path, &["sync", "label"]);
+        IssueSettings {
+            sync: self.get(table, path, "sync", "a boolean", Value::as_bool),
+            label: self.text(table, path, "label"),
+        }
     }
 
     fn notify(&mut self, root: &Table) -> Notify {

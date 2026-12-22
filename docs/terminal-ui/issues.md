@@ -19,3 +19,20 @@ In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists
 - Any issue of the repository works, also one that is too old for the list. A closed one gives a warning, and the task starts.
 - An issue that has a task already gets another one.
 - If the issue does not exist, was moved to another repository, or is a pull request, or if `gh` is missing or not logged in, the command says so and creates no task.
+
+## Issues that Nook keeps reading
+
+Nook can read the open issues with a label once a minute, with what blocks each of them. It keeps them in its database and starts no task from them. This is off until you turn it on in the `nook.toml` of the repository, or in `~/.nook/nook.toml` for every project:
+
+```toml
+[github.issues]
+sync = true
+label = "nook"
+```
+
+- Without `label`, it is `nook`. Where both files have a key, the one of the repository counts.
+- An issue is blocked by what GitHub lists under "Blocked by", and by the issues in each line of its text that begins with `Depends on`, such as `**Depends on:** #12, yournook/other#7`. The page of an issue works too.
+- Nook asks for the issues in the same request as for the [pull requests](pull-requests.md), and less often while GitHub does not answer. It reads a text only if the issue is new or has changed, about a minute after it noticed that.
+- An issue that is missing in the list stays as it is until GitHub says, asked for that one, that it was closed, moved, or deleted, or lost the label.
+- `nook status` ends with when the issues were read last, such as `issues labeled "nook": read 40s ago`, and with the reason if something could not be read.
+- Turning it off removes the issues from the database. So does another label or another repository, whose issues Nook then reads.

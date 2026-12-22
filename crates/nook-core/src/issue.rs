@@ -9,6 +9,13 @@
 //! it: [`Issue::cleaned`] when it arrives, [`Issue::text`] or [`Issue::text_with`] for the
 //! prompt, and [`BranchName::for_issue`](crate::branch::BranchName::for_issue), which the
 //! daemon uses if the client names no branch.
+//!
+//! The issues with the label of `[github.issues]` are read all the time, and kept in the
+//! database with what blocks each of them. That is [`known`].
+
+pub(crate) mod answer;
+mod depends_on;
+pub mod known;
 
 use std::collections::HashSet;
 use std::path::Path;

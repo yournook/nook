@@ -16,6 +16,7 @@ use crate::Error;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
+const DEFAULT_ISSUE_LABEL: &str = "nook";
 
 /// The validated contents of one `nook.toml`. A setting that the file leaves
 /// out is `None` or empty, so that the other file can give it.
@@ -27,6 +28,7 @@ pub struct Settings {
     pub(super) protect: Vec<Protect>,
     pub(super) risk: Vec<RiskRule>,
     pub(super) auto_pull_request: Option<bool>,
+    pub(super) github_issues: IssueSettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
     /// How the terminal UI notifies the user. It is about the person and not about a
@@ -37,6 +39,13 @@ pub struct Settings {
     pub clipboard: Clipboard,
     /// How the terminal UI draws. Like [`Self::notify`], it is about the person.
     pub screen: Screen,
+}
+
+/// The `[github.issues]` section of one file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct IssueSettings {
+    pub(super) sync: Option<bool>,
+    pub(super) label: Option<String>,
 }
 
 /// The `[worktree]` section of one file.
@@ -82,8 +91,8 @@ impl Config {
     /// Merges the settings for every project with those of one project, and
     /// fills in the defaults. Where both say something, `project` wins:
     ///
-    /// - Single values and the keys of `[worktree]` and `[env]` are taken one by
-    ///   one.
+    /// - Single values and the keys of `[worktree]`, `[github.issues]`, and `[env]` are
+    ///   taken one by one.
     /// - An agent of `project` replaces the one with the same name. The agents
     ///   of `project` come first, so its first one is the default.
     /// - The gates are those of `project` if it has any, and otherwise those of
@@ -111,6 +120,10 @@ impl Config {
         risk_rules.extend(project.risk);
         let mut env = home.env;
         env.extend(project.env);
+        let (issues, issues_of_home) = (project.github_issues, home.github_issues);
+        let reads_issues = issues.sync.or(issues_of_home.sync).unwrap_or(false);
+        let issue_label = issues.label.or(issues_of_home.label);
+        let issue_label = issue_label.unwrap_or_else(|| DEFAULT_ISSUE_LABEL.to_owned());
         let (ours, theirs) = (project.worktree, home.worktree);
         Self {
             max_parallel: project
@@ -123,6 +136,7 @@ impl Config {
             risk: risk_rules,
             auto_pull_request: project.auto_pull_request.unwrap_or(true)
                 && home.auto_pull_request.unwrap_or(true),
+            issue_label: reads_issues.then_some(issue_label),
             worktree: Worktree {
                 base: ours.base.or(theirs.base),
                 setup: ours.setup.or(theirs.setup),

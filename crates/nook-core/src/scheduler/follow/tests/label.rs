@@ -378,6 +378,71 @@ async fn an_issue_waits_until_everything_that_blocks_it_is_closed() {
 }
 
 #[tokio::test]
+async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_closed() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let [first, second] = [8, 9].map(|number| LabeledIssue { number, ..OLD });
+    let waits = LabeledIssue {
+        blocked_by: &[("yournook/app", 8)],
+        ..OLD
+    };
+    let stays = LabeledIssue {
+        number: 10,
+        blocked_by: &[("yournook/app", 9)],
+        ..OLD
+    };
+    fixture.follow(&[first, second]).await;
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+
+    // The list says that #8 is open, also while GitHub cannot show it by its number.
+    fixture.github.break_issue(Some(8));
+    fixture.follow(&[first, second, waits, stays]).await;
+    let left_out = ["#7 it is blocked by #8", "#10 it is blocked by #9"];
+    assert_eq!(fixture.left_out(), left_out);
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+
+    fixture.github.break_issue(None);
+    let closed = LabeledIssue {
+        is_open: false,
+        ..first
+    };
+    fixture.follow(&[closed, waits, stays]).await;
+    // An issue that is gone may be open where it was moved to.
+    let unclear = "#10 it depends on #9, and GitHub does not say whether that is a closed issue";
+    assert_eq!(fixture.left_out(), [unclear]);
+    let tasks = [
+        "2 dropped: issue #8 was closed",
+        "3 dropped: issue #9 was deleted or moved",
+        "4 queued",
+    ];
+    assert_eq!(fixture.tasks(), tasks);
+    let task = fixture.store().task(id(4)).unwrap();
+    assert_eq!(task.issue.unwrap().number, 7);
+}
+
+#[tokio::test]
+async fn an_open_issue_does_not_block_like_one_of_another_repository_with_its_number() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let open = LabeledIssue { number: 8, ..OLD };
+    fixture.follow(&[open]).await;
+    assert_eq!(fixture.tasks(), ["2 queued"]);
+
+    let waits = LabeledIssue {
+        blocked_by: &[("yournook/other", 8)],
+        ..OLD
+    };
+    // The fake lists the open #8 of this repository. By its number it shows only the last #8
+    // that it was given, which is this one.
+    let closed = LabeledIssue {
+        repository: "yournook/other",
+        is_open: false,
+        ..open
+    };
+    fixture.follow(&[open, closed, waits]).await;
+    assert_eq!(fixture.left_out(), Vec::<String>::new());
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+}
+
+#[tokio::test]
 async fn without_the_setting_the_tasks_stay_and_only_the_command_reads() {
     let mut fixture = Fixture::with_a_full_queue(SYNC).await;
     fixture.follow(&[OLD]).await;

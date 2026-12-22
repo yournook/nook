@@ -28,6 +28,7 @@ use crate::help::Topic;
 use crate::parts::control;
 use crate::project_form::Change;
 use crate::reader::Results;
+use crate::select::Place;
 use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 
@@ -472,7 +473,7 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
         golden_of("talk-screen", &ALL, size, make);
         let mut app = make();
         let mut terminal = render_at(&mut app, now(), size);
-        let area = app.hits.talk.as_ref().unwrap().screen;
+        let area = app.hits.text(Place::Agent).unwrap();
         let cursor = Position::new(area.x + 2, area.y + 5);
         terminal.backend_mut().assert_cursor_position(cursor);
     }
@@ -698,11 +699,11 @@ fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
         let mut app = like_the_pictures(size);
         let (_, results) = like_the_design();
         open(&mut app, results, &text_like_the_design);
-        select(app, |app| app.hits.dialog.as_ref().unwrap().body.unwrap())
+        select(app, |app| app.hits.text(Place::Text).unwrap())
     });
     golden_of("select-agent", &ALL, size, || {
         let app = talking_like_the_design(Scheme::Dark, size);
-        select(app, |app| app.hits.talk.as_ref().unwrap().screen)
+        select(app, |app| app.hits.text(Place::Agent).unwrap())
     });
 }
 
@@ -906,7 +907,7 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
             };
             open(&mut app, results, &named);
             let screen = text(&render(&mut app, size.0, size.1));
-            let top = app.hits.dialog.as_ref().unwrap().frame.y;
+            let top = app.hits.window().0.y;
             let line = screen.lines().nth(usize::from(top) + 2).unwrap();
             let inside = line.split('┃').nth(1).unwrap().trim_end();
             let _ = writeln!(lines, "{inside}");

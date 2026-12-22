@@ -21,7 +21,7 @@ use nook_core::turn::Turn;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Rect;
 use vt100::{MouseProtocolMode, Parser};
 
 use crate::action::{Action, allows};
@@ -31,6 +31,7 @@ use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
+use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
 
@@ -101,20 +102,6 @@ impl std::fmt::Debug for Talk {
             .field("phase", &self.phase)
             .finish_non_exhaustive()
     }
-}
-
-/// Where the parts of the conversation were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct TalkHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    /// The place of the screen of the agent, without its border. It is also there
-    /// while the changes are shown in its place.
-    pub(crate) screen: Rect,
-    /// The changes with their border, if they are shown.
-    pub(crate) changes: Option<Rect>,
-    /// The text of the changes, if there is one.
-    pub(crate) changes_text: Option<Rect>,
 }
 
 /// Whether the user can talk to the agent of the task now.
@@ -527,11 +514,10 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the conversation. Returns whether that was
-    /// all.
-    pub(crate) fn talk_key(&mut self, code: KeyCode) -> bool {
+    /// Does what the key `code` does in the conversation.
+    pub(crate) fn talk_key(&mut self, code: KeyCode) {
         let Some(talk) = &mut self.talk else {
-            return false;
+            return;
         };
         let runs = talk.is_open();
         let part = talk.part(self.layout);
@@ -557,10 +543,8 @@ impl App {
             KeyCode::Char('f') if runs => self.finish_talk(),
             // There is no text to look through.
             KeyCode::Char('/') => {}
-            KeyCode::Char(_) => return false,
-            _ => {}
+            code => self.common_key(code),
         }
-        true
     }
 
     /// Asks the daemon to end the session and to run the gates.
@@ -638,13 +622,13 @@ impl App {
     /// changes from time to time, until the gates have run.
     pub(crate) fn settle_talk(&mut self) {
         let now = self.clock;
-        let Some(hits) = &self.hits.talk else {
+        let Some(screen) = self.hits.text(Place::Agent) else {
             return;
         };
         let Some(talk) = &mut self.talk else {
             return;
         };
-        let size = size_of(hits.screen).or(talk.size);
+        let size = size_of(screen).or(talk.size);
         if let Some(size) = size.filter(|_| talk.size != size) {
             match talk.size {
                 None => self.to_session.push(Command::Open {
@@ -680,34 +664,30 @@ impl App {
         }
     }
 
-    pub(crate) fn talk_mouse(&mut self, mouse: MouseEvent) {
+    /// The wheel over the changes moves them, also while the user types.
+    pub(crate) fn scroll_changes(&mut self, rows: isize) {
+        if let Some(talk) = &mut self.talk {
+            talk.scroll(Part::Changes, rows);
+        }
+    }
+
+    /// Gives the changes the keys, also while the user types.
+    pub(crate) fn choose_changes(&mut self) {
+        if let Some(talk) = &mut self.talk {
+            talk.chosen = Some(Part::Changes);
+            if talk.phase == Phase::Typing {
+                talk.phase = Phase::Beside;
+            }
+        }
+    }
+
+    /// Does what `mouse` does over the terminal of the agent, which is drawn in `area`.
+    pub(crate) fn terminal_mouse(&mut self, mouse: MouseEvent, area: Rect) {
         let typing = self.types_to_the_agent();
-        let (Some(talk), Some(hits)) = (&mut self.talk, &self.hits.talk) else {
+        let Some(talk) = &mut self.talk else {
             return;
         };
-        let position = Position::new(mouse.column, mouse.row);
         let is_click = mouse.kind == MouseEventKind::Down(MouseButton::Left);
-        if hits.changes.is_some_and(|area| area.contains(position)) {
-            let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
-            match mouse.kind {
-                MouseEventKind::ScrollUp => talk.scroll(Part::Changes, -rows),
-                MouseEventKind::ScrollDown => talk.scroll(Part::Changes, rows),
-                _ if is_click => {
-                    talk.chosen = Some(Part::Changes);
-                    if talk.phase == Phase::Typing {
-                        talk.phase = Phase::Beside;
-                    }
-                }
-                _ => {}
-            }
-            return;
-        }
-        if !hits.screen.contains(position) {
-            if is_click && (hits.cross.contains(position) || !hits.frame.contains(position)) {
-                self.leave_talk();
-            }
-            return;
-        }
         if is_click && talk.is_open() {
             talk.type_to_agent();
         }
@@ -715,7 +695,7 @@ impl App {
         if is_release && typing && talk.agent_has_the_mouse() {
             talk.released_at = Some(self.clock);
         }
-        let at = (position.x - hits.screen.x, position.y - hits.screen.y);
+        let at = (mouse.column - area.x, mouse.row - area.y);
         let bytes = if typing {
             encode::mouse(mouse.kind, mouse.modifiers, at, talk.parser.screen())
         } else {
@@ -756,8 +736,10 @@ mod tests {
     use crate::app::{App, Bottom};
     use crate::asker::{Answer, Ask};
     use crate::fixtures::*;
+    use crate::select::Place;
     use crate::session::{Command, Update, What};
     use crate::theme::Scheme;
+    use crate::ui::Does;
     use nook_core::changes::{Change, ChangesSoFar};
 
     const SIZE: (u16, u16) = (120, 34);
@@ -1182,7 +1164,7 @@ mod tests {
 
         // The wheel also works while the user types, and a click on the changes stops it.
         press(&mut app, KeyCode::Char('i'));
-        let area = app.hits.talk.as_ref().unwrap().changes.unwrap();
+        let area = app.hits.place(&Does::Changes).unwrap();
         let at = (area.x + 2, area.y + 2);
         for _ in 0..9 {
             mouse(&mut app, MouseEventKind::ScrollDown, at);
@@ -1228,7 +1210,7 @@ mod tests {
         let mut app = talk("ready");
         for size in [(80, 24), (200, 60), (200, 60)] {
             render(&mut app, size.0, size.1);
-            let area = app.hits.talk.as_ref().unwrap().screen;
+            let area = app.hits.text(Place::Agent).unwrap();
             let expected = TerminalSize {
                 rows: area.height.try_into().unwrap(),
                 cols: area.width.try_into().unwrap(),
@@ -1338,11 +1320,7 @@ mod tests {
                 app.open_details();
                 put(&mut app, task(6, state, "why", 60));
                 render(&mut app, size.0, size.1);
-                let has_button = app
-                    .hits
-                    .buttons
-                    .iter()
-                    .any(|(_, key)| *key == KeyCode::Char('i').into());
+                let has_button = app.hits.button(KeyCode::Char('i')).is_some();
                 assert_eq!(has_button, stopped, "{state} at {size:?}");
             }
 
@@ -1476,7 +1454,7 @@ mod tests {
     fn the_mouse_goes_to_an_agent_that_asked_for_it_and_else_scrolls() {
         let mut app = talk("");
         render(&mut app, SIZE.0, SIZE.1);
-        let area = app.hits.talk.as_ref().unwrap().screen;
+        let area = app.hits.text(Place::Agent).unwrap();
         let at = (area.x + 2, area.y + 3);
         let click = MouseEventKind::Down(MouseButton::Left);
 
@@ -1512,8 +1490,7 @@ mod tests {
         let mut app = talk("ready");
         let click = |app: &mut App, key: KeyEvent| {
             render(app, SIZE.0, SIZE.1);
-            let mut buttons = app.hits.buttons.iter();
-            let (area, _) = buttons.find(|(_, other)| *other == key).unwrap();
+            let area = app.hits.button(key).unwrap();
             let at = (area.x, area.y);
             mouse(app, MouseEventKind::Down(MouseButton::Left), at);
         };

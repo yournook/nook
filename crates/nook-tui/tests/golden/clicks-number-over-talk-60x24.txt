@@ -1,0 +1,31 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.............aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbbbbbb.ccccccccccc....................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: number None
+  wheel: 
+b click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+  wheel: 
+c click: number None; selects Some(Changes)
+  wheel: 

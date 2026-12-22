@@ -25,6 +25,7 @@ use crate::asker::{Answer, Ask};
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
+use crate::reader::Reading;
 
 /// What a dialog says when a click beside it would close it and lose what the user
 /// wrote.
@@ -703,11 +704,7 @@ impl App {
 
     /// The results of `task`, up to its last event.
     pub(crate) fn known(&self, task: TaskId) -> Known<'_> {
-        let found = match &self.details {
-            Some(details) if details.task == task => details.known(),
-            _ => self.known_at_a_glance(task),
-        };
-        match found {
+        match self.reading_of(task).and_then(Reading::known) {
             Some(Ok(results)) => Known::Results(results),
             Some(Err(failure)) => Known::Failed(failure),
             None => Known::Reading,
@@ -953,9 +950,13 @@ impl App {
     fn ensure_seen(&self, form: &Form, task: TaskId, what: &str) -> Result<(), String> {
         match self.known(task) {
             Known::Reading => Err(format!("The {what} are still being read.")),
-            Known::Results(_) if form.shown != self.known_revision(task) => Err(format!(
-                "The {what} have just been read. Look at them first."
-            )),
+            Known::Results(_)
+                if form.shown != self.reading_of(task).map(|reading| reading.revision) =>
+            {
+                Err(format!(
+                    "The {what} have just been read. Look at them first."
+                ))
+            }
             Known::Results(_) | Known::Failed(_) => Ok(()),
         }
     }
@@ -2116,11 +2117,7 @@ mod tests {
 
     /// The button of the details whose key is `m`, if there is one.
     fn merge_button(app: &App) -> Option<Rect> {
-        let mut buttons = app.hits.buttons.iter();
-        let is_merge = |key: &KeyEvent| key.code == KeyCode::Char('m');
-        buttons
-            .find(|(_, key)| is_merge(key))
-            .map(|(area, _)| *area)
+        app.hits.button(KeyCode::Char('m'))
     }
 
     #[test]
@@ -3057,10 +3054,8 @@ mod tests {
                     match way_out {
                         "esc" => press(&mut app, KeyCode::Esc),
                         "the button" => {
-                            let buttons = app.hits.buttons.clone();
-                            let is_esc = |key: &KeyEvent| key.code == KeyCode::Esc;
-                            let button = buttons.iter().find(|(_, key)| is_esc(key));
-                            click_on(&mut app, button.unwrap().0);
+                            let button = app.hits.button(KeyCode::Esc);
+                            click_on(&mut app, button.unwrap());
                         }
                         "the cross" => click_on(&mut app, cross),
                         _ => click(&mut app, frame.x - 1, frame.y),

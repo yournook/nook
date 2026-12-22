@@ -13,19 +13,17 @@ use vt100::{Cell, Screen};
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{hue_of, mark};
+use crate::card::Standing;
 use crate::details::Status;
-use crate::dialog::{
-    frame_in, pager_rows, pane_border, status_line, steps_line, still_in, text_in, top_line,
-};
+use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
 use crate::form::Known;
 use crate::motion::Mark;
-use crate::number::link_in_reason;
-use crate::parts::{Button, control, edge_hint, foot, titled};
+use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, TalkHits, buttons_with, can_start, is_talking};
-use crate::text::{width, wrap};
+use crate::talk::{self, END, Part, Phase, Talk, buttons_with, can_start, is_talking};
+use crate::text::width;
 use crate::theme::{Hue, Theme};
+use crate::ui::{Area, Does, Ui};
 
 /// How much of the width the terminal takes if the changes are beside it.
 const TERMINAL_PERCENT: u32 = 52;
@@ -40,132 +38,85 @@ pub(crate) struct Drawn {
 
 /// Draws the conversation of `app` over the faded `screen`. Draws nothing if there is
 /// no room or no conversation is open.
-pub(crate) fn draw(
-    app: &mut App,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    screen: Rect,
-) -> Option<Drawn> {
-    let look = app.look();
-    let theme = look.theme;
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let talk = app.talk.as_ref()?;
-    let overview = app.spaces.shown().live.task(talk.task)?;
-    let frame = frame_in(screen, app.layout == Layout::List, &app.spaces.shown().link);
-    if frame.width < 4 || frame.height < 4 {
-        return None;
-    }
-    let hue = match talk.phase {
-        Phase::Ended => hue_of(overview),
-        _ => Hue::Mauve,
-    };
-    canvas.fill(frame, theme.ground(Hue::Ground));
-    let mut canvas = canvas.within(frame);
-    canvas.frame(frame, &THICK, theme.edge(hue));
-    let place = look.motion.symbol(mark(overview));
+    let space = app.spaces.shown();
+    let overview = space.live.task(talk.task)?;
+    let frame = frame_in(screen, app.layout, &space.link)?;
+    let Standing { mark, hue, .. } = Standing::of(overview);
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
     };
-    let buttons = &mut app.hits.buttons;
-    let about = (place, hue, run);
-    let cross = top_line(&mut canvas, frame, overview, about, now, look, buttons);
+    let (status, status_hue, next) = status(app, overview, app.clock);
+    let head = Head {
+        overview,
+        place: ui.look.motion.symbol(mark).to_owned(),
+        run,
+        hue: match talk.phase {
+            Phase::Ended => hue,
+            _ => Hue::Mauve,
+        },
+        status,
+        status_hue,
+        next,
+    };
+    let (body, last) = window(ui, screen, frame, &head, app.clock);
 
-    let inner = Rect {
-        x: frame.x + 1,
-        y: frame.y + 1,
-        width: frame.width - 2,
-        height: frame.height - 2,
-    };
-    let mut canvas = canvas.within(inner);
-    let row = |y| Rect {
-        y,
-        height: 1,
-        ..inner
-    };
-    let (status, hue, next) = status(app, overview, now);
-    steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
-    let buttons = &mut app.hits.buttons;
-    let status_row = row(inner.y + 1);
-    let next = next.as_slice();
-    let more = status_line(&mut canvas, status_row, &status, (hue, next), look, buttons);
-    let numbers = &mut app.hits.numbers;
-    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
-
-    let area = Rect {
-        y: inner.y + 2,
-        height: inner.height.saturating_sub(4),
-        ..inner
-    };
     let part = talk.part(app.layout);
     let (terminal, changes) = match app.layout {
         Layout::Columns => {
-            let (terminal, changes) = beside(area);
+            let (terminal, changes) = beside(body);
             (terminal, Some(changes))
         }
-        Layout::List => (area, (part == Part::Changes).then_some(area)),
+        Layout::List => (body, (part == Part::Changes).then_some(body)),
     };
+    // It keeps its size while the changes are shown in its place.
+    ui.hits.push((terminal.inside(), Does::Text(Place::Agent)));
     let cursor = if changes == Some(terminal) {
         None
     } else {
         let has_the_keys = changes.is_some() && part == Part::Terminal;
         let selection = app.selection.as_mut();
-        draw_terminal(&mut canvas, terminal, talk, selection, has_the_keys, theme)
+        draw_terminal(
+            &mut ui.within(body),
+            terminal,
+            talk,
+            selection,
+            has_the_keys,
+        )
     };
-
-    let last = row(inner.bottom() - 1);
-    if inner.height > 2 && !matches!(app.bottom, Bottom::Command(_)) {
+    // A frame without a body has its status in the last row.
+    if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
         let (all, moves) = keys_of(app, overview, part);
-        foot(&mut canvas, look, last, &all, moves, &mut app.hits.buttons);
+        ui.foot(last, &all, moves);
     }
-    let changes_text = match (changes, &mut app.talk) {
-        (Some(area), Some(talk)) => {
-            let (is_chosen, selection) = (part == Part::Changes, app.selection.as_mut());
-            draw_changes(&mut canvas, area, talk, selection, is_chosen, theme)
-        }
-        _ => None,
-    };
-    app.hits.talk = Some(TalkHits {
-        frame,
-        cross,
-        screen: inside(terminal),
-        changes,
-        changes_text,
-    });
+    if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
+        let is_chosen = part == Part::Changes;
+        let selection = app.selection.as_mut();
+        draw_changes(&mut ui.within(body), area, talk, selection, is_chosen);
+    }
     Some(Drawn { last, cursor })
 }
 
 /// The places of the terminal and of the changes next to it.
 fn beside(area: Rect) -> (Rect, Rect) {
     let width = u32::from(area.width) * TERMINAL_PERCENT / 100;
-    let width = u16::try_from(width).unwrap_or(area.width);
-    let terminal = Rect { width, ..area };
-    let changes = Rect {
-        x: area.x + width + 1,
-        width: area.width.saturating_sub(width + 1),
-        ..area
-    };
+    let mut changes = area;
+    let terminal = changes.take_left(u16::try_from(width).unwrap_or(area.width));
+    changes.take_left(1);
     (terminal, changes)
-}
-
-/// What is inside the border of `area`.
-fn inside(area: Rect) -> Rect {
-    Rect {
-        x: area.x + 1,
-        y: area.y + 1,
-        width: area.width.saturating_sub(2),
-        height: area.height.saturating_sub(2),
-    }
 }
 
 /// Draws the terminal of the agent. Returns where its cursor is, if the user types.
 fn draw_terminal(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     talk: &Talk,
     selection: Option<&mut Selection>,
     has_the_keys: bool,
-    theme: Theme,
 ) -> Option<(u16, u16)> {
+    let theme = ui.theme();
     let title = match talk.phase {
         Phase::Waiting => "the agent has not started",
         Phase::Typing | Phase::Finishing => "the terminal of the agent",
@@ -173,20 +124,23 @@ fn draw_terminal(
         Phase::Ended => "the conversation has ended",
     };
     let is_typing = talk.phase == Phase::Typing;
-    let (border, line) = if is_typing {
+    let line = if is_typing {
         (&THICK, theme.edge(Hue::Mauve))
     } else {
         (&THIN, pane_border(theme, has_the_keys, Hue::Blue))
     };
-    let title = (title, theme.bold(Hue::Mauve));
-    titled(canvas, area, border, line, title);
-    let inside = inside(area);
+    let inside = ui.titled(area, line, (title, Hue::Mauve));
     let still = selection.and_then(Selection::agent);
     let (agent, marks) = still.unwrap_or_else(|| (talk.parser.screen(), Vec::new()));
-    draw_screen(&mut canvas.within(inside), theme, inside, (agent, &marks));
+    draw_screen(
+        &mut ui.canvas.within(inside),
+        theme,
+        inside,
+        (agent, &marks),
+    );
     let back = agent.scrollback();
     if back > 0 {
-        edge_hint(canvas, area, &format!("↓ {back} more"), theme);
+        ui.hint(area, &format!("↓ {back} more"));
     }
     let (row, column) = agent.cursor_position();
     let at = (inside.x + column, inside.y + row);
@@ -195,15 +149,16 @@ fn draw_terminal(
 }
 
 /// Draws what the agent has changed. `is_chosen` is whether the keys are for it while
-/// the user does not type. Returns where their text is, if there is one.
+/// the user does not type.
 fn draw_changes(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     talk: &mut Talk,
     mut selection: Option<&mut Selection>,
     is_chosen: bool,
-    theme: Theme,
-) -> Option<Rect> {
+) {
+    let theme = ui.theme();
+    ui.hits.push((area, Does::Changes));
     let has_ended = talk.phase == Phase::Ended;
     let name = if has_ended {
         "changes"
@@ -217,32 +172,29 @@ fn draw_changes(
     };
     let has_the_keys = is_chosen && talk.phase != Phase::Typing;
     let line = pane_border(theme, has_the_keys, Hue::Blue);
-    titled(canvas, area, &THIN, line, (&title, theme.bold(Hue::Blue)));
-    let inside = inside(area);
+    let inside = ui.titled(area, (&THIN, line), (&title, Hue::Blue));
     let said = match talk.changes_failure() {
         Some(failure) => Some(failure.to_owned()),
         None if talk.changes.total().is_none() => Some("Reading the changes…".to_owned()),
         None => None,
     };
     if let Some(said) = said {
-        let room = usize::from(inside.width).saturating_sub(2);
-        let lines = wrap(&said, room, usize::from(inside.height));
-        for (line, y) in lines.iter().zip(inside.y..) {
-            canvas.put(inside.x + 1, y, line, theme.fg(Hue::Dim));
-        }
-        return None;
+        ui.put_lines(inside.inset(), &said, theme.fg(Hue::Dim));
+        return;
     }
-    let (pager, span) = match still_in(&mut selection, Place::Changes) {
-        Some(still) => still,
-        None => (talk.changes.pager()?, None),
+    let still = still_in(&mut selection, Place::Changes);
+    let (pager, span) = match (still, talk.changes.pager()) {
+        (Some(still), _) => still,
+        (None, Some(pager)) => (pager, None),
+        (None, None) => return,
     };
-    let hint = pager_rows(canvas, inside, pager, (None, span), theme);
-    edge_hint(canvas, area, &hint, theme);
-    Some(text_in(inside))
+    ui.hits.push((inside.inset(), Does::Text(Place::Changes)));
+    let hint = pager_rows(&mut ui.canvas, inside, pager, (None, span), theme);
+    ui.hint(area, &hint);
 }
 
 /// Where the conversation stands, in which color, and what the user can say about it.
-fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Vec<Button>) {
+fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Option<Button>) {
     let next = "next: the gates";
     let of_task = || {
         let details = app.details.as_ref();
@@ -255,12 +207,12 @@ fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Vec<Butt
     let runs = |talk: &&Talk| ends || talk.is_open();
     let Some(talk) = talk.filter(runs) else {
         let status = of_task().unwrap_or(Status {
-            mark: mark(overview),
+            mark: Standing::of(overview).mark,
             name: "",
             more: String::new(),
             next: String::new(),
         });
-        return (status, hue_of(overview), Vec::new());
+        return (status, Standing::of(overview).hue, None);
     };
     let is_decided = app.is_decided(overview);
     let button = |key, label: [&'static str; 2], name: &'static str| {
@@ -302,7 +254,7 @@ fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Vec<Butt
         more,
         next: next.to_owned(),
     };
-    (status, hue, button.into_iter().collect())
+    (status, hue, button)
 }
 
 fn changed(files: u64) -> String {

@@ -92,7 +92,8 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) -> Opti
     form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
-        .and_then(|task| app.known_revision(task));
+        .and_then(|task| app.reading_of(task))
+        .map(|reading| reading.revision);
     app.form = Some(form);
     cursor
 }
@@ -147,7 +148,7 @@ fn draw_form(
     let number = numbered(app, form);
     if let Some(number) = &number {
         let title = (frame, says.title.as_str());
-        let numbers = &mut app.hits.numbers;
+        let numbers = &mut app.hits.places;
         link_in_title(&mut canvas, look, title, number, numbers);
     }
     let mut hits = FormHits {
@@ -179,7 +180,7 @@ fn draw_form(
             let names_it = line.starts_with(FROM_ISSUE) || line.starts_with(INTO_NUMBER);
             if let Some(number) = number.as_ref().filter(|_| names_it) {
                 let line = (frame.x + 2, y, line.as_str());
-                link(&mut canvas, look, line, number, &mut app.hits.numbers);
+                link(&mut canvas, look, line, number, &mut app.hits.places);
             }
             y += 1;
         }
@@ -395,7 +396,7 @@ fn last_row(app: &mut App, form: &Form, canvas: &mut Canvas<'_>, look: Look, las
             all.extend(fix_buttons(app, form));
         }
         all.push(Button::new(KeyCode::Esc, "esc", "cancel"));
-        let used = buttons(canvas, look, last, &all, &mut app.hits.buttons);
+        let used = buttons(canvas, look, last, &all, &mut app.hits.places);
         let hint = hint(app, form);
         let room = usize::from(last.width.saturating_sub(used + 1));
         let hint = fit(&hint, room);

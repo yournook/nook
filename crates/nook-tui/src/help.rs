@@ -548,9 +548,8 @@ mod tests {
             for (name, topic, make) in all {
                 let mut app = make();
                 let before = render(&mut app, size.0, size.1);
-                let mut buttons = app.hits.buttons.iter();
-                let button = buttons.find(|(_, key)| key.code == KeyCode::Char('?'));
-                let &(button, _) = button.unwrap_or_else(|| panic!("{name} {size:?}"));
+                let button = app.hits.button(KeyCode::Char('?'));
+                let button = button.unwrap_or_else(|| panic!("{name} {size:?}"));
                 click(&mut app, middle(button));
                 assert_eq!(app.help, Some(topic), "{name}");
 
@@ -573,8 +572,7 @@ mod tests {
 
         assert_eq!(app.help, None);
         assert!(matches!(&app.bottom, Bottom::Find(field) if field.text() == "what?"));
-        let keys = app.hits.buttons.iter().map(|(_, key)| key.code);
-        assert!(!keys.collect::<Vec<_>>().contains(&KeyCode::Char('?')));
+        assert_eq!(app.hits.button(KeyCode::Char('?')), None);
         press(&mut app, KeyCode::Esc);
         press_keys(&mut app, ":help\n");
         assert_eq!(app.help, Some(Topic::Columns));
@@ -806,7 +804,10 @@ mod tests {
                 let mut app = app(Scheme::Plain, vec![]);
                 app.help = Some(topic);
                 render(&mut app, size.0, size.1);
-                let (link, button) = (app.hits.help.as_ref().unwrap().link, app.hits.buttons[0].0);
+                let (link, button) = (
+                    app.hits.help.as_ref().unwrap().link,
+                    app.hits.buttons()[0].0,
+                );
                 match way {
                     "enter" => press(&mut app, KeyCode::Enter),
                     "link" => click(&mut app, (link.x, link.bottom() - 1)),

@@ -483,31 +483,21 @@ impl App {
         if !self.clipboard.copies || self.is_covered() {
             return None;
         }
-        // The empty column at each side belongs to the text.
-        let is_in = |area: &Rect| {
-            let x = area.x.saturating_sub(1);
-            let width = area.width + 2;
-            Rect { x, width, ..*area }.contains(position)
-        };
-        if let Some(talk) = &mut self.talk {
-            let hits = self.hits.talk.as_ref()?;
-            if hits.changes.is_some_and(|area| area.contains(position)) {
-                let area = hits.changes_text.filter(is_in)?;
-                let pager = talk.changes.pager()?.clone();
-                return Some((Place::Changes, area, Still::Text(pager)));
+        let (area, place) = self.hits.text_at(position)?;
+        let still = match (place, &mut self.talk, &mut self.details) {
+            (Place::Agent, Some(talk), _) if !talk.agent_has_the_mouse() => {
+                Still::of_agent(talk.parser.screen())
             }
-            let can = hits.screen.contains(position) && !talk.agent_has_the_mouse();
-            let still = can.then(|| Still::of_agent(talk.parser.screen()))?;
-            return Some((Place::Agent, hits.screen, still));
-        }
-        let hits = self.hits.dialog.as_ref()?;
-        if let Some((area, note)) = hits.note.as_ref().filter(|(area, _)| is_in(area)) {
-            let doc = Doc::styled([(LineKind::Plain, &**note)]).broken(Breaks::BetweenWords);
-            return Some((Place::Note, *area, Still::Text(Pager::new(doc, false))));
-        }
-        let area = hits.body.filter(is_in)?;
-        let pager = self.details.as_mut()?.pager()?.clone();
-        Some((Place::Text, area, Still::Text(pager)))
+            (Place::Changes, Some(talk), _) => Still::Text(talk.changes.pager()?.clone()),
+            (Place::Note, None, Some(details)) => {
+                let note = details.note(self.clock);
+                let doc = Doc::styled([(LineKind::Plain, &*note)]).broken(Breaks::BetweenWords);
+                Still::Text(Pager::new(doc, false))
+            }
+            (Place::Text, None, Some(details)) => Still::Text(details.pager()?.clone()),
+            _ => return None,
+        };
+        Some((place, area, still))
     }
 
     /// Begins to select at `position`, where the left button was pressed.
@@ -615,13 +605,7 @@ impl App {
         let Some(selection) = &self.selection else {
             return;
         };
-        let (talk, dialog) = (self.hits.talk.as_ref(), self.hits.dialog.as_ref());
-        let area = match selection.place {
-            Place::Note => dialog.and_then(|hits| hits.note.as_ref().map(|(area, _)| *area)),
-            Place::Text => dialog.and_then(|hits| hits.body),
-            Place::Changes => talk.and_then(|hits| hits.changes_text),
-            Place::Agent => talk.map(|hits| hits.screen),
-        };
+        let area = self.hits.text(selection.place);
         if area != Some(selection.area) || self.is_covered() {
             self.selection = None;
         }
@@ -659,6 +643,7 @@ mod tests {
     use crate::fixtures::*;
     use crate::reader::{Piece, Read};
     use crate::said::STAYS;
+    use crate::select::Place;
     use crate::session::{Command, What};
     use crate::text::width;
     use crate::theme::Scheme;
@@ -848,11 +833,12 @@ mod tests {
         draw(&mut app);
         open(&mut app, results, &|_| ["x\n".to_owned(), String::new()]);
         draw(&mut app);
-        let (area, note) = app.hits.dialog.as_ref().unwrap().note.clone().unwrap();
+        let area = app.hits.text(Place::Note).unwrap();
 
         let copied = drag(&mut app, (area.x, area.y), (area.right(), area.bottom()));
 
-        assert_eq!(copied, Some(note));
+        let reason = "protected file changed: The tests are protected";
+        assert_eq!(copied.as_deref(), Some(reason));
     }
 
     #[test]
@@ -892,7 +878,7 @@ mod tests {
         draw(&mut app);
         open(&mut app, results, &|_| ["x\n".to_owned(), String::new()]);
         let screen = draw(&mut app);
-        let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+        let body = app.hits.text(Place::Text).unwrap();
         let row = |y: u16| -> String {
             let line = screen.lines().nth(usize::from(y)).unwrap();
             let shown = line.chars().skip(usize::from(body.x));
@@ -931,7 +917,7 @@ mod tests {
     fn a_double_click_takes_a_word_also_over_the_end_of_a_row() {
         let columns = {
             let app = talking("");
-            usize::from(app.hits.talk.as_ref().unwrap().screen.width)
+            usize::from(app.hits.text(Place::Agent).unwrap().width)
         };
         let fill = "x ".repeat(columns / 2 - 2);
         let output = format!("see (src/main.rs:12) 「読む」\r\n{fill}wrapped-word 検索 end");
@@ -1097,7 +1083,7 @@ mod tests {
             app.event(Event::Key(KeyCode::Char(key).into()));
         }
         let from = place(&mut app, "line 001");
-        let bottom = app.hits.dialog.as_ref().unwrap().body.unwrap().bottom();
+        let bottom = app.hits.text(Place::Text).unwrap().bottom();
         let top = |app: &mut App| {
             app.selection
                 .as_mut()
@@ -1128,7 +1114,7 @@ mod tests {
     fn a_press_in_the_empty_column_beside_the_text_selects_and_one_further_out_does_not() {
         let mut app = reading("some text\n");
         let from = place(&mut app, "some");
-        let body = app.hits.dialog.as_ref().unwrap().body.unwrap();
+        let body = app.hits.text(Place::Text).unwrap();
         for (x, can) in [
             (body.x - 2, false),
             (body.x - 1, true),

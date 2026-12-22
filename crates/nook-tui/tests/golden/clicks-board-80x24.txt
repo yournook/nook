@@ -1,0 +1,79 @@
+......aaa.bbbbbbbb.....................................................cccccccc.
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+hhhhhhhhhiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+jjjjjjjjjkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+lllllllllmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+................................................................................
+.vvvvvvvvvvvv.wwwwwwwwwwww.xxxxxxxxxxx.yyyyyyyyyy.zzzzzzzz...AAAAAAAAAAAAAAAAAA.
+
+a click: projects have keys: true
+  wheel: 
+b click: help Some(Columns)
+  wheel: 
+c click: closed, chosen Some(TaskId(9))
+  wheel: 
+d click: 
+  wheel: chosen Some(TaskId(16))
+e click: details of 18; pane List; item None; text from None
+  wheel: chosen Some(TaskId(16))
+f click: number Some(Asked(TaskId(18), 52))
+  wheel: chosen Some(TaskId(16))
+g click: chosen Some(TaskId(16))
+  wheel: chosen Some(TaskId(16))
+h click: chosen Some(TaskId(14))
+  wheel: chosen Some(TaskId(16))
+i click: number Some(Asked(TaskId(14), 55))
+  wheel: chosen Some(TaskId(16))
+j click: chosen Some(TaskId(12))
+  wheel: chosen Some(TaskId(16))
+k click: number Some(Asked(TaskId(12), 47))
+  wheel: chosen Some(TaskId(16))
+l click: chosen Some(TaskId(17))
+  wheel: chosen Some(TaskId(16))
+m click: number Some(Asked(TaskId(17), 49))
+  wheel: chosen Some(TaskId(16))
+n click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(16))
+o click: chosen Some(TaskId(22))
+  wheel: chosen Some(TaskId(16))
+p click: chosen Some(TaskId(21))
+  wheel: chosen Some(TaskId(16))
+q click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(16))
+r click: chosen Some(TaskId(19))
+  wheel: chosen Some(TaskId(16))
+s click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(16))
+t click: chosen Some(TaskId(11))
+  wheel: chosen Some(TaskId(16))
+u click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(16))
+v click: menu Some(0)
+  wheel: 
+w click: details of 18; pane List; item None; text from None
+  wheel: 
+x click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+y click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+z click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+A click: usage true
+  wheel: 

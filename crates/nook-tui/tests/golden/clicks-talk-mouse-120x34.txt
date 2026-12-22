@@ -1,0 +1,45 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa...........................................................cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa..ddddddddddddddddddddddddddddddddddddddddddddddddddddddd..cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa...........................................................cccccccccccccccccccccccccccccccccccccccccccccccccccc.aaaa
+aaaa................................................................................................................aaaa
+aaaa..cccccccccccccccccccc.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.........................................................aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: bottom Message("The agent of task 20 is still there. i goes on talking."); no talk; tells the session 1
+  wheel: 
+b click: help Some(Talking)
+  wheel: 
+c click: talk with 20, Beside
+  wheel: 
+d click: tells the session 1
+  wheel: tells the session 1
+e click: asks for ["Changes", "Finish"]; talk with 20, Finishing
+  wheel: 

@@ -1,0 +1,47 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaabbaa
+aabcccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabdddddddddddddddddddddddbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabeeeeeeeeeeeeeeeeeeeeeeebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabfffffffffffffffffffffffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabgggggggggggggggggggggggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabhhhhhhhhhhhhhhhhhhhhhhhbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabiiiiiiiiiiiiiiiiiiiiiiibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabjjjjjjjjjjjjjjjjjjjjjjjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbkkkkkkkkkkkkkkkkkbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: help None
+  wheel: help Some(Talking)
+b click: 
+  wheel: help Some(Talking)
+c click: help Some(Columns)
+  wheel: help Some(Talking)
+d click: help Some(Projects)
+  wheel: help Some(Talking)
+e click: help Some(Card)
+  wheel: help Some(Talking)
+f click: help Some(Gates)
+  wheel: help Some(Talking)
+g click: help Some(Talking)
+  wheel: help Some(Talking)
+h click: help Some(GitHub)
+  wheel: help Some(Talking)
+i click: help Some(Agents)
+  wheel: help Some(Talking)
+j click: help Some(Keys)
+  wheel: help Some(Talking)
+k click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
+  wheel: help Some(Talking)

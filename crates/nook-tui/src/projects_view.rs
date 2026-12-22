@@ -6,11 +6,12 @@ use ratatui::style::Modifier;
 
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
-use crate::parts::{Button, Look, columns, row_ground};
+use crate::parts::{Button, columns, scrolled};
 use crate::projects::LIST_WIDTH;
 use crate::space::Space;
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
+use crate::ui::{Area, Does, Ui};
 use crate::view::more;
 
 /// The rows above the first project: an empty one, the heading, and an empty one.
@@ -56,26 +57,19 @@ fn window(total: usize, room: usize, shown: usize, scroll: usize) -> (usize, usi
         // The row that says how many are not shown takes one.
         (room / 3).max(1)
     };
-    let mut first = scroll.min(total - visible);
-    if shown < first {
-        first = shown;
-    } else if shown >= first + visible {
-        first = shown + 1 - visible;
-    }
+    let first = scrolled(scroll, Some(shown..=shown), visible, total);
     (first, visible)
 }
 
-/// Draws the list in the rows of `area` between the first and the last one, and
-/// notes where its projects are for the mouse.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Look) {
-    let theme = look.theme;
+/// Draws the list in the rows of `area` between the first and the last one.
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
+    let theme = ui.theme();
+    let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
-    let list = Rect {
-        y: area.y + 1,
-        width: LIST_WIDTH.min(area.width),
-        height: area.height.saturating_sub(2),
-        ..area
-    };
+    let mut below_head = area;
+    below_head.take_top(1);
+    below_head.take_bottom(1);
+    let mut list = below_head.take_left(LIST_WIDTH);
     if list.width < 2 || list.height == 0 {
         return;
     }
@@ -84,82 +78,59 @@ pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, area: Rect, look: Loo
     } else {
         Hue::Panel
     };
-    canvas.fill(list, theme.ground(ground));
+    ui.fill(list, ground);
+    ui.hits.push((list, Does::Projects));
     let rule = if has_keys {
         theme.bold(Hue::Yellow)
     } else {
         theme.fg(Hue::Line)
     };
-    for y in list.y..list.bottom() {
-        canvas.put(list.right() - 1, y, "│", rule);
+    for row in list.take_right(1).rows() {
+        ui.put(row, "│", rule);
     }
-    let mut canvas = canvas.within(list);
-    let heading = (list.x + NUMBER_AT, list.y + 1);
-    canvas.put(heading.0, heading.1, "Projects", theme.bold(Hue::Mauve));
-    let add_row = list.bottom() - 1;
-    canvas.put(
-        list.x + NUMBER_AT,
-        add_row,
-        "+ add a project",
-        theme.fg(Hue::Dim),
-    );
-    app.hits.projects.add = Some(Rect {
-        y: add_row,
-        width: list.width - 1,
-        height: 1,
-        ..list
-    });
+    let mut add = list.take_bottom(1);
+    ui.hits.push((add, Does::AddProject));
+    add.take_left(NUMBER_AT);
+    ui.put(add, "+ add a project", dim);
+    let mut heading = list.take_top(ABOVE_PROJECTS).row(1);
+    heading.take_left(NUMBER_AT);
+    ui.put(heading, "Projects", theme.bold(Hue::Mauve));
 
-    let top = list.y + ABOVE_PROJECTS;
-    let room = usize::from(add_row.saturating_sub(top));
+    let room = usize::from(list.height);
     let total = app.spaces.len();
     let (first, visible) = window(total, room, app.spaces.position(), app.projects.scroll);
     app.projects.scroll = first;
-    let mut hits = Vec::new();
-    let place = Rect {
-        y: top,
-        height: add_row.saturating_sub(top),
-        ..list
-    };
-    let mut canvas = canvas.within(place);
-    let projects = app.spaces.iter().enumerate().skip(first).take(visible);
-    for (index, (at, space)) in projects.enumerate() {
-        let down = u16::try_from(index * usize::from(PROJECT_ROWS + 1)).unwrap_or(u16::MAX);
+    let mut ui = ui.within(list);
+    let mut y = list.y;
+    for (at, space) in app.spaces.iter().enumerate().skip(first).take(visible) {
         let row = Rect {
-            y: top.saturating_add(down),
-            width: LIST_WIDTH - 1,
+            y,
             height: PROJECT_ROWS,
             ..list
         };
+        let shows = Does::Project(space.project.clone());
+        ui.hits.push((row.intersection(list), shows));
         let is_shown = at == app.spaces.position();
-        row_ground(&mut canvas, look, row, is_shown);
-        project(
-            &mut canvas,
-            look,
-            row,
-            (at + 1, space),
-            (is_shown, has_keys),
-        );
-        hits.push((row.intersection(place), space.project.clone()));
+        ui.row_ground(row, is_shown);
+        project(&mut ui, row, (at + 1, space), (is_shown, has_keys));
+        y += PROJECT_ROWS + 1;
     }
     if visible < total {
-        let (above, below) = (first, total - first - visible);
-        let text = fit(&more(above, below), usize::from(LIST_WIDTH - 1 - NUMBER_AT));
-        canvas.put(list.x + NUMBER_AT, add_row - 1, &text, theme.fg(Hue::Dim));
+        let mut hint = list.take_bottom(1);
+        hint.take_left(NUMBER_AT);
+        ui.put(hint, &more(first, total - first - visible), dim);
     }
-    app.hits.projects.area = Some(list);
-    app.hits.projects.rows = hits;
 }
 
 /// The two rows of a project. `is_shown` and `has_keys` say how its row is marked.
 fn project(
-    canvas: &mut Canvas<'_>,
-    look: Look,
+    ui: &mut Ui<'_>,
     row: Rect,
     (number, space): (usize, &Space),
     (is_shown, has_keys): (bool, bool),
 ) {
-    let theme = look.theme;
+    let theme = ui.theme();
+    let canvas = &mut ui.canvas;
     let (x, y) = (row.x, row.y);
     if is_shown {
         let bar = if has_keys {

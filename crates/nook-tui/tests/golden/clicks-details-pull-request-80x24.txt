@@ -1,0 +1,63 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.....................................................................bbb.aaa..a
+a..............................................................................a
+a...........cccccc............................................ddddddddddddddd..a
+a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.efffgggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe.a
+a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.eeeehhheeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.eiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiie.a
+a.ejjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjje.a
+a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.a
+a.kkkllllllllllllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.a
+a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
+a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
+a.kmmmmmmmmnnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
+a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
+a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
+a.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.a
+a..............................................................................a
+a..oooooooooooo.aaaaaaaaa.ppppppppp.qqqqqqqq.rrrrrrrrrrrr.ssssssss.dddddddddd..a
+a..............................................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Decisions)
+  wheel: 
+c click: number Some(PullRequest(TaskId(12), 40))
+  wheel: 
+d click: chosen Some(TaskId(18)); details of 18; item None; text from None
+  wheel: 
+e click: 
+  wheel: item Some(2); text from None
+f click: item Some(0)
+  wheel: item Some(2); text from None
+g click: number Some(Asked(TaskId(12), 47))
+  wheel: item Some(2); text from None
+h click: number Some(PullRequest(TaskId(12), 40))
+  wheel: item Some(2); text from None
+i click: item Some(2); text from None
+  wheel: item Some(2); text from None
+j click: item Some(3); text from None
+  wheel: item Some(2); text from None
+k click: pane Text
+  wheel: text from Some((3, 0))
+l click: number Some(PullRequest(TaskId(12), 40))
+  wheel: text from Some((3, 0))
+m click: pane Text; selects Some(Text)
+  wheel: text from Some((3, 0))
+n click: number Some(Asked(TaskId(12), 47))
+  wheel: text from Some((3, 0))
+o click: menu Some(0)
+  wheel: 
+p click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
+  wheel: 
+q click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
+  wheel: 
+r click: form Some(Act(Close, TaskId(12)))
+  wheel: 
+s click: form Some(Act(Drop, TaskId(12)))
+  wheel: 

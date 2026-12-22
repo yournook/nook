@@ -1,0 +1,35 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.................................................bbb.aaa..a
+a..........................................................a
+a..........................................................a
+a..........................................................a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..........................................................a
+a..........................................................a
+a..dddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: bottom Message("The agent of task 18 is still there. i goes on talking."); no talk; tells the session 1
+  wheel: 
+b click: help Some(Talking)
+  wheel: 
+c click: selects Some(Agent)
+  wheel: 
+d click: talk with 18, Beside
+  wheel: 
+e click: asks for ["Finish"]; talk with 18, Finishing
+  wheel: 

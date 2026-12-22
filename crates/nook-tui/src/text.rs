@@ -32,129 +32,68 @@ pub(crate) fn width(text: &str) -> usize {
 /// `raw` on one line of at most `columns` columns. What does not fit is
 /// replaced by an ellipsis.
 pub(crate) fn fit(raw: &str, columns: usize) -> String {
-    let (cells, more) = cells(raw, columns);
-    let total: usize = cells.iter().map(|(_, width)| width).sum();
-    if total <= columns && !more {
-        return cells
-            .iter()
-            .map(|(grapheme, _)| grapheme.as_str())
-            .collect();
+    let (text, is_cut) = start_of(raw, looked_at(columns));
+    if is_cut || width(&text) > columns {
+        with_ellipsis(&text, columns)
+    } else {
+        text
     }
-    let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
-        return String::new();
-    };
-    let mut fitted = String::new();
-    let mut used = 0;
-    for (grapheme, width) in &cells {
-        if used + width > room {
-            break;
-        }
-        fitted.push_str(grapheme);
-        used += width;
-    }
-    fitted.push_str(ELLIPSIS);
-    fitted
 }
 
 /// Like [`fit`], but what does not fit is cut off at the beginning. The end of a
 /// path says more than its beginning.
 pub(crate) fn fit_end(raw: &str, columns: usize) -> String {
-    let limit = columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN);
-    let (tail, cut) = match raw.char_indices().rev().nth(limit - 1) {
-        Some((start, _)) if start > 0 => (&raw[start..], true),
-        _ => (raw, false),
-    };
-    let (cells, _) = cells(tail, columns);
-    let total: usize = cells.iter().map(|(_, width)| width).sum();
-    if total <= columns && !cut {
-        return cells.into_iter().map(|(grapheme, _)| grapheme).collect();
+    let start = raw.char_indices().rev().nth(looked_at(columns) - 1);
+    let start = start.map_or(0, |(start, _)| start);
+    let text = one_line(&raw[start..]);
+    if start == 0 && width(&text) <= columns {
+        return text;
     }
     let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
         return String::new();
     };
     let mut used = 0;
-    let kept = cells
-        .iter()
-        .rev()
-        .take_while(|(_, width)| {
-            used += width;
-            used <= room
-        })
-        .count();
-    let end = cells[cells.len() - kept..].iter();
-    let end: String = end.map(|(grapheme, _)| grapheme.as_str()).collect();
-    format!("{ELLIPSIS}{end}")
+    let kept = text.graphemes(true).rev().take_while(|grapheme| {
+        used += width(grapheme);
+        used <= room
+    });
+    let kept: usize = kept.map(str::len).sum();
+    format!("{ELLIPSIS}{}", &text[text.len() - kept..])
 }
 
 /// `raw` as at most `rows` lines of at most `columns` columns. If there is
 /// more, the last line ends with an ellipsis.
 pub(crate) fn wrap(raw: &str, columns: usize, rows: usize) -> Vec<String> {
-    let (cells, mut cut) = cells(raw, columns.saturating_mul(rows));
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    let mut used = 0;
-    for (grapheme, width) in cells {
-        if width > columns {
+    let (text, mut is_cut) = start_of(raw, looked_at(columns.saturating_mul(rows)));
+    let mut lines: Vec<String> = Vec::new();
+    for grapheme in text.graphemes(true) {
+        match lines.last_mut() {
             // Nothing of this width can be shown on a line.
-            cut = true;
-            continue;
+            _ if width(grapheme) > columns => is_cut = true,
+            Some(line) if width(line) + width(grapheme) <= columns => line.push_str(grapheme),
+            _ => lines.push(grapheme.to_owned()),
         }
-        if used + width > columns {
-            lines.push(std::mem::take(&mut line));
-            used = 0;
-            if lines.len() == rows {
-                cut = true;
-                break;
-            }
-        }
-        line.push_str(&grapheme);
-        used += width;
     }
-    if !line.is_empty() && lines.len() < rows {
-        lines.push(line);
-    }
-    lines.truncate(rows);
-    if cut && let Some(last) = lines.last_mut() {
-        *last = with_ellipsis(last, columns);
-    }
-    lines
+    limited(lines, columns, rows, is_cut)
 }
 
 /// `raw` as at most `rows` lines of at most `columns` columns, broken between
 /// words, so that a sentence is read as one. A word that is wider than a line is
 /// cut. If there is more, the last line ends with an ellipsis.
 pub(crate) fn wrap_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
-    // What is looked at is bounded, so that a long text costs no more than a short one.
-    let looked_at = columns
-        .saturating_add(1)
-        .saturating_mul(rows)
-        .saturating_mul(CHARS_PER_COLUMN);
-    let text = one_line(&raw.chars().take(looked_at).collect::<String>());
+    let (text, is_cut) = start_of(raw, looked_at(columns).saturating_mul(rows));
+    let words = text.split_whitespace().map(|word| fit(word, columns));
     let mut lines: Vec<String> = Vec::new();
-    let mut line = String::new();
-    let mut is_cut = raw.chars().nth(looked_at).is_some();
-    for word in text.split_whitespace() {
-        let word = fit(word, columns);
-        if !line.is_empty() && width(&line) + 1 + width(&word) > columns {
-            lines.push(std::mem::take(&mut line));
-            if lines.len() == rows {
-                is_cut = true;
-                break;
+    for word in words.filter(|word| !word.is_empty()) {
+        match lines.last_mut() {
+            Some(line) if width(line) + 1 + width(&word) <= columns => {
+                line.push(' ');
+                line.push_str(&word);
             }
+            _ => lines.push(word),
         }
-        if !line.is_empty() {
-            line.push(' ');
-        }
-        line.push_str(&word);
     }
-    if !line.is_empty() && lines.len() < rows {
-        lines.push(line);
-    }
-    lines.truncate(rows);
-    if is_cut && let Some(last) = lines.last_mut() {
-        *last = with_ellipsis(last, columns);
-    }
-    lines
+    limited(lines, columns, rows, is_cut)
 }
 
 /// The marks that do not begin a row, because they close what comes before them.
@@ -255,50 +194,38 @@ pub(crate) fn fit_row(row: &str, columns: usize) -> String {
 /// `raw` as at most `rows` rows of [`word_rows`], as they are drawn. If there is more,
 /// the last one ends with an ellipsis.
 pub(crate) fn wrap_between_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
-    let all = word_rows(raw, columns);
-    let is_cut = all.len() > rows;
-    let mut shown: Vec<String> = { all.iter().take(rows) }
-        .map(|row| fit_row(row, columns))
-        .collect();
-    if is_cut && let Some(last) = shown.last_mut() {
+    let all = word_rows(raw, columns).into_iter();
+    let all = all.map(|row| fit_row(&row, columns)).collect();
+    limited(all, columns, rows, false)
+}
+
+/// The first `rows` of `lines`. The last one ends with an ellipsis if there are more, or if
+/// the lines themselves `are_cut`.
+fn limited(mut lines: Vec<String>, columns: usize, rows: usize, are_cut: bool) -> Vec<String> {
+    let is_cut = are_cut || lines.len() > rows;
+    lines.truncate(rows);
+    if is_cut && let Some(last) = lines.last_mut() {
         *last = with_ellipsis(last, columns);
     }
-    shown
+    lines
 }
 
 /// `line`, shortened at its end so that an ellipsis fits after it.
 fn with_ellipsis(line: &str, columns: usize) -> String {
-    let Some(room) = columns.checked_sub(width(ELLIPSIS)) else {
-        return String::new();
-    };
-    let mut shortened = String::new();
-    let mut used = 0;
-    for grapheme in line.graphemes(true) {
-        let grapheme_width = width(grapheme);
-        if used + grapheme_width > room {
-            break;
-        }
-        shortened.push_str(grapheme);
-        used += grapheme_width;
-    }
-    shortened.push_str(ELLIPSIS);
-    shortened
+    let room = columns.checked_sub(width(ELLIPSIS));
+    room.map_or(String::new(), |room| fit_row(line, room) + ELLIPSIS)
 }
 
-/// The graphemes of the escaped start of `raw` with their widths, and whether
-/// `raw` goes on beyond what was looked at. `columns` columns are enough to
-/// show.
-fn cells(raw: &str, columns: usize) -> (Vec<(String, usize)>, bool) {
-    let limit = columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN);
-    let (prefix, more) = match raw.char_indices().nth(limit) {
-        Some((end, _)) => (&raw[..end], true),
-        None => (raw, false),
-    };
-    let cells = one_line(prefix)
-        .graphemes(true)
-        .map(|grapheme| (grapheme.to_owned(), width(grapheme)))
-        .collect();
-    (cells, more)
+/// How many characters of a text are looked at to fill `columns`.
+fn looked_at(columns: usize) -> usize {
+    columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN)
+}
+
+/// The first `characters` of `raw`, escaped, and whether it goes on after them.
+fn start_of(raw: &str, characters: usize) -> (String, bool) {
+    let end = raw.char_indices().nth(characters);
+    let start = end.map_or(raw, |(end, _)| &raw[..end]);
+    (one_line(start), end.is_some())
 }
 
 /// `text` in the form that is compared when the user looks for something: the

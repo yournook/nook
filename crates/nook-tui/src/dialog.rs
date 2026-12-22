@@ -7,26 +7,25 @@ use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_core::task::TaskState;
 use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
-use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::{Progress, age, hue_of, mark, title, waits_on_pull_request};
+use crate::canvas::{Canvas, THIN};
+use crate::card::{Standing, age, steps, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
-use crate::motion::Motion;
-use crate::number::{NumberHits, Numbered, link, link_in_reason, link_in_title, link_lines};
-use crate::parts::{
-    Button, ButtonHits, Look, buttons, buttons_at_the_right, columns, edge_hint, foot,
-    help_and_cross, row_ground, titled,
-};
+use crate::motion::{Mark, Motion};
+use crate::number::{Numbered, link, link_in_title, link_lines};
+use crate::parts::{Button, columns, scrolled};
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
-use crate::text::{fit, fit_end, width, wrap, wrap_between_words};
+use crate::text::{fit, fit_end, wrap_between_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::{Area, Does, Ui};
+use crate::view::more;
 
 /// How wide the list is beside the text.
 const LIST_WIDTH: u16 = 46;
@@ -34,164 +33,79 @@ const LIST_WIDTH: u16 = 46;
 /// How tall the list is above the text.
 const LIST_HEIGHT: u16 = 9;
 
-/// The rows inside the frame from which the actions have a row of their own.
-const ROWS_FOR_ACTIONS: u16 = 26;
-
-/// Where the parts of the dialog were drawn the last time, for the mouse.
-#[derive(Debug, Default)]
-pub(crate) struct DialogHits {
-    pub(crate) frame: Rect,
-    pub(crate) cross: Rect,
-    pub(crate) list: Rect,
-    pub(crate) text: Rect,
-    /// The rows of what is said above the text, and what is said.
-    pub(crate) note: Option<(Rect, String)>,
-    /// The rows of the text itself, if there is one.
-    pub(crate) body: Option<Rect>,
-    /// The rows of the items, with the place of the item among all of them.
-    pub(crate) items: Vec<(Rect, usize)>,
-}
-
-impl DialogHits {
-    pub(crate) fn item(&self, position: Position) -> Option<usize> {
-        let mut items = self.items.iter();
-        items
-            .find(|(area, _)| area.contains(position))
-            .map(|&(_, at)| at)
-    }
-}
+/// The rows under the head from which the actions have a row of their own.
+const ROWS_FOR_ACTIONS: u16 = 22;
 
 /// Where the task is among those that need the user, or its mark.
-fn place_of(overview: &Task, waiting: &[TaskId], motion: Motion) -> String {
-    match waiting.iter().position(|&id| id == overview.id) {
+fn place_of(task: TaskId, mark: Mark, waiting: &[TaskId], motion: Motion) -> String {
+    match waiting.iter().position(|&id| id == task) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
-        None => motion.symbol(mark(overview)).to_owned(),
+        None => motion.symbol(mark).to_owned(),
     }
 }
 
 /// Draws the details of `app` over the faded `screen`. Returns the last row in the
 /// frame, with an empty one above it for a message. Draws nothing if there is no
 /// room or no details are open.
-pub(crate) fn draw(
-    app: &mut App,
-    now: SystemTime,
-    canvas: &mut Canvas<'_>,
-    screen: Rect,
-) -> Option<Rect> {
-    let look = app.look();
-    let theme = look.theme;
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
     let board = app.spaces.shown().board();
-    let narrow = app.layout == Layout::List;
     let has_page = app.page().is_some();
+    let space = app.spaces.shown();
     let details = app.details.as_mut()?;
-    let overview = app.spaces.shown().live.task(details.task)?;
-    let frame = frame_in(screen, narrow, &app.spaces.shown().link);
-    if frame.width < 4 || frame.height < 4 {
-        return None;
-    }
-    let mut hits = DialogHits {
-        frame,
-        ..DialogHits::default()
-    };
-    canvas.fill(frame, theme.ground(Hue::Ground));
-    let mut canvas = canvas.within(frame);
-    let hue = hue_of(overview);
-    canvas.frame(frame, &THICK, theme.edge(hue));
-
+    let overview = space.live.task(details.task)?;
+    let frame = frame_in(screen, app.layout, &space.link)?;
+    let Standing { mark, hue, .. } = Standing::of(overview);
     let waiting = board.column(Group::NeedsYou);
-    let place = place_of(overview, waiting, look.motion);
-    let about = (&*place, hue, None);
-    let (button_hits, numbers) = (&mut app.hits.buttons, &mut app.hits.numbers);
-    hits.cross = top_line(&mut canvas, frame, overview, about, now, look, button_hits);
-
-    let inner = Rect {
-        x: frame.x + 1,
-        y: frame.y + 1,
-        width: frame.width - 2,
-        height: frame.height - 2,
-    };
-    let mut canvas = canvas.within(inner);
-    let row = |y| Rect {
-        y,
-        height: 1,
-        ..inner
-    };
-    let status = Status::of(overview, details, &app.spaces.shown().looked, now);
-    steps_line(&mut canvas, row(inner.y), overview, &status.next, look);
     let others_wait = waiting.iter().any(|&id| id != overview.id);
-    let next: &[Button] = if others_wait && overview.state != TaskState::NeedsReview {
-        &[Button::new(KeyCode::Tab, "tab", "next task")]
-    } else {
-        &[]
+    let head = Head {
+        overview,
+        place: place_of(overview.id, mark, waiting, ui.look.motion),
+        run: None,
+        hue,
+        status: Status::of(overview, details, &space.looked, app.clock),
+        status_hue: hue,
+        next: (others_wait && overview.state != TaskState::NeedsReview)
+            .then(|| Button::new(KeyCode::Tab, "tab", "next task")),
     };
-    let status_row = row(inner.y + 1);
-    let next = (hue, next);
-    let more = status_line(&mut canvas, status_row, &status, next, look, button_hits);
-    link_in_reason(&mut canvas, look, more.at(), overview, numbers);
+    let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
-    // The last row, the one above it for a message, and above that the actions.
-    let foot_row = row(inner.bottom() - 1);
-    let has_room = inner.height >= ROWS_FOR_ACTIONS;
+    let has_room = body.height >= ROWS_FOR_ACTIONS;
     let is_small = |action| matches!(action, Action::Recheck | Action::Close | Action::Drop);
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
         .into_iter()
         .partition(|&action| has_room && !is_small(action));
-    let talk = talk::button(overview);
-    let talks_large = talk.is_some() && has_room;
     // What the user is to look at on GitHub is a button of its own.
-    let page_large = has_page && waits_on_pull_request(overview) && has_room;
-    let merge_waits = Action::merge_that_waits(overview, !has_room);
-    let waits_large = merge_waits.is_some() && has_room;
-    let has_large = talks_large || page_large || waits_large || !large.is_empty();
-    let body = Rect {
-        y: inner.y + 2,
-        height: inner.height.saturating_sub(4 + u16::from(has_large)),
-        ..inner
+    let page_is_large = has_page && waits_on_pull_request(overview) && has_room;
+    let large = if has_room {
+        let reasons = details.signals(&space.looked).0;
+        large_buttons(overview, &large, reasons, page_is_large)
+    } else {
+        Vec::new()
     };
-    let (list, text) = areas(body, narrow);
-    (hits.list, hits.text) = (list, text);
-    draw_list(
-        &mut canvas,
-        list,
-        details,
-        &app.spaces.shown().looked,
-        hue,
-        look,
-        (&mut hits, &mut *numbers),
-    );
-    let with = (now, look, app.selection.as_mut());
-    draw_text(&mut canvas, text, details, with, (&mut hits, numbers));
-    if inner.height > 2 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
-        let area = Rect {
-            y: foot_row.y.saturating_sub(2),
-            ..foot_row
-        };
-        let reasons = details.signals(&app.spaces.shown().looked).0;
-        let large = LargeButtons {
-            actions: &large,
-            reasons,
-            talks: talks_large.then(|| talk::is_open(overview)),
-            has_pull_request: overview.pull_request.is_some() && pull_request_is_open(overview),
-            has_page: page_large,
-            merge_waits: merge_waits.clone().filter(|_| has_room),
-        };
-        large_buttons(&mut canvas, look, area, large, button_hits);
-        let talk = talk.filter(|_| !talks_large);
-        let small = small_buttons(&small, talk, merge_waits.filter(|_| !has_room));
-        let (all, moves) = keys_of(details, small, others_wait, has_page && !page_large);
-        foot(&mut canvas, look, foot_row, &all, moves, button_hits);
+    let row_of_large = body.take_bottom(u16::from(!large.is_empty()));
+    let (list, text) = areas(body, app.layout);
+    let parts = &mut ui.within(body);
+    draw_list(parts, list, details, &space.looked, hue);
+    draw_text(parts, text, details, app.clock, app.selection.as_mut());
+    // A frame without a body has its status in the last row.
+    if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        ui.buttons(row_of_large.inset(), &large);
+        let small = small_buttons(overview, &small, has_room);
+        let (all, moves) = keys_of(details, small, others_wait, has_page && !page_is_large);
+        ui.foot(last_row, &all, moves);
     }
-    app.hits.dialog = Some(hits);
-    Some(foot_row)
+    Some(last_row)
 }
 
-/// The buttons of `actions` and of the conversation for the last row. The one for a merge
-/// that is not possible now is where that of a possible one would be.
-fn small_buttons(
-    actions: &[Action],
-    talk: Option<Button>,
-    merge_waits: Option<Button>,
-) -> Vec<Button> {
+/// The buttons of `actions` for the last row, and of the conversation and of a merge that is
+/// not possible now if they are not large. The latter is where that of a possible one would be.
+fn small_buttons(overview: &Task, actions: &[Action], others_are_large: bool) -> Vec<Button> {
+    let (talk, merge_waits) = if others_are_large {
+        (None, None)
+    } else {
+        let merge_waits = Action::merge_that_waits(overview, true);
+        (talk::button(overview), merge_waits)
+    };
     let ends = |action: &&Action| matches!(action, Action::Close | Action::Drop);
     let mut all = talk::buttons_with(talk, actions);
     let at = all.len() - actions.iter().filter(ends).count();
@@ -206,77 +120,48 @@ fn pull_request_is_open(overview: &Task) -> bool {
     status.is_none_or(|status| status.state == PullRequestState::Open)
 }
 
-/// Where the details are.
-pub(crate) fn frame_in(screen: Rect, narrow: bool, link: &Link) -> Rect {
+/// Where the details are, if there is room for them.
+pub(crate) fn frame_in(screen: Rect, layout: Layout, link: &Link) -> Option<Rect> {
     // The notice under the head stays in view.
     let notice = !matches!(link, Link::Connecting | Link::Live);
-    let (left, top, bottom) = if narrow {
-        (1, 1 + u16::from(notice), 1)
-    } else {
-        (4, 2, 2)
+    let (side, top, bottom) = match layout {
+        Layout::List => (1, 1 + u16::from(notice), 1),
+        Layout::Columns => (4, 2, 2),
     };
-    Rect {
-        x: screen.x + left,
-        y: screen.y + top,
-        width: screen.width.saturating_sub(2 * left),
-        height: screen.height.saturating_sub(top + bottom),
-    }
+    let mut frame = screen;
+    frame.take_left(side);
+    frame.take_right(side);
+    frame.take_top(top);
+    frame.take_bottom(bottom);
+    (frame.width >= 4 && frame.height >= 4).then_some(frame)
 }
 
 /// Where the list and the text are.
-fn areas(body: Rect, narrow: bool) -> (Rect, Rect) {
-    if narrow {
-        let height = LIST_HEIGHT.min(body.height / 2 + 1).min(body.height);
-        let text = Rect {
-            y: body.y + height,
-            height: body.height - height,
-            ..body
-        };
-        (Rect { height, ..body }, text)
-    } else {
-        let width = LIST_WIDTH.min(body.width / 2);
-        let text = Rect {
-            x: body.x + width + 1,
-            width: body.width.saturating_sub(width + 1),
-            ..body
-        };
-        (Rect { width, ..body }, text)
-    }
+fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
+    let mut text = body;
+    let list = match layout {
+        Layout::List => text.take_top(LIST_HEIGHT.min(body.height / 2 + 1)),
+        Layout::Columns => {
+            let list = text.take_left(LIST_WIDTH.min(body.width / 2));
+            text.take_left(1);
+            list
+        }
+    };
+    (list, text)
 }
 
-/// The filled buttons of the details.
-struct LargeButtons<'a> {
-    actions: &'a [Action],
-    /// How many the task has for the user.
-    reasons: usize,
-    /// Whether the user talks with the agent already, if they can. That comes before
-    /// the actions, and a new conversation after them.
-    talks: Option<bool>,
-    /// Whether Nook opened one.
-    has_pull_request: bool,
-    /// Whether the page of the task on GitHub has a button.
-    has_page: bool,
-    /// The button for a merge that is not possible now, which is after the actions.
-    merge_waits: Option<Button>,
-}
-
-/// Draws the filled buttons in `row`.
+/// The filled buttons of the details: for `actions`, for the conversation, for a merge that
+/// is not possible now, and for the page on GitHub if it `has_page`. The task has `reasons`
+/// things for the user.
 fn large_buttons(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
-    LargeButtons {
-        actions,
-        reasons,
-        talks,
-        has_pull_request,
-        has_page,
-        merge_waits,
-    }: LargeButtons<'_>,
-    hits: &mut ButtonHits,
-) {
+    overview: &Task,
+    actions: &[Action],
+    reasons: usize,
+    has_page: bool,
+) -> Vec<Button> {
+    let pushes = overview.pull_request.is_some() && pull_request_is_open(overview);
     let name = |action| match action {
-        Action::PullRequest if has_pull_request => "Push to the pull request".to_owned(),
+        Action::PullRequest if pushes => "Push to the pull request".to_owned(),
         Action::PullRequest => "Open a pull request".to_owned(),
         Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
         Action::Approve => "Approve".to_owned(),
@@ -293,9 +178,11 @@ fn large_buttons(
         let key = KeyCode::Char(action.key());
         Button::new(key, action.label(), name(action)).filled(action.hue())
     };
-    let mut all: Vec<Button> = actions.iter().map(button).chain(merge_waits).collect();
-    if let Some(goes_on) = talks {
-        let (at, name) = if goes_on {
+    let mut all: Vec<Button> = actions.iter().map(button).collect();
+    all.extend(Action::merge_that_waits(overview, false));
+    if talk::button(overview).is_some() {
+        // A conversation that is open comes before the actions, and a new one after them.
+        let (at, name) = if talk::is_open(overview) {
             (0, "Go on talking")
         } else {
             (all.len(), "Talk to the agent")
@@ -306,12 +193,7 @@ fn large_buttons(
     if has_page {
         all.push(Button::new(KeyCode::Char('O'), "O", "Open on GitHub").filled(Hue::Blue));
     }
-    let inner = Rect {
-        x: row.x + 1,
-        width: row.width.saturating_sub(2),
-        ..row
-    };
-    buttons(canvas, look, inner, &all, hits);
+    all
 }
 
 /// What can be done in the details, and the keys that only move.
@@ -350,107 +232,105 @@ fn keys_of(
     (all, moves)
 }
 
-/// The title, the number, the run if it is given, and the age of the task, the button
-/// of the help, and the cross. Returns where the cross is.
-pub(crate) fn top_line(
-    canvas: &mut Canvas<'_>,
+/// What the window of a task says above its parts.
+pub(crate) struct Head<'a> {
+    pub(crate) overview: &'a Task,
+    /// What is before the title.
+    pub(crate) place: String,
+    /// Which run it is, if that is said.
+    pub(crate) run: Option<u32>,
+    /// The color of the frame and the title.
+    pub(crate) hue: Hue,
+    pub(crate) status: Status,
+    pub(crate) status_hue: Hue,
+    /// What the user can do about the status.
+    pub(crate) next: Option<Button>,
+}
+
+/// Draws the window of a task in `frame`, with its `head`. Returns the area for its parts,
+/// and the last row in the frame, with an empty one above it for a message.
+pub(crate) fn window(
+    ui: &mut Ui<'_>,
+    screen: Rect,
     frame: Rect,
-    overview: &Task,
-    (place, hue, run): (&str, Hue, Option<u32>),
+    head: &Head<'_>,
     now: SystemTime,
-    look: Look,
-    hits: &mut ButtonHits,
-) -> Rect {
-    let theme = look.theme;
-    let y = frame.y;
-    let cross = help_and_cross(canvas, look, frame, hits);
+) -> (Rect, Rect) {
+    let mut body = ui.window(screen, frame, ("", head.hue));
+    top_line(ui, frame, head, now);
+    let last = body.row(body.height - 1);
+    let mut ui = ui.within(body);
+    steps_line(&mut ui, body.take_top(1), head);
+    status_line(&mut ui, body.take_top(1), head);
+    body.take_bottom(2);
+    (body, last)
+}
+
+/// The title, the number, the run if it is given, and the age of the task, in the upper
+/// edge of `frame`.
+fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
+    let (theme, overview) = (ui.theme(), head.overview);
+    let mut row = frame.row(0);
+    row.take_left(2);
+    // The button of the help and the cross.
+    row.take_right(9);
     let age = age(overview.state_since, now);
-    let run = run.map_or(String::new(), |run| format!("run {run} · "));
+    let run = head
+        .run
+        .map_or(String::new(), |run| format!("run {run} · "));
     let right = format!(" task {} · {run}{age} ", overview.id);
-    let whole = usize::from(frame.width);
-    let room = whole.saturating_sub(width(&right) + 16);
-    let room = if room >= 10 {
-        let at = cross.x - 5 - columns(&right);
-        canvas.put(at, y, &right, theme.fg(Hue::Dim));
-        room
-    } else {
-        whole.saturating_sub(13)
-    };
-    if room > 0 {
-        let heading = fit(&format!("{place}  {}", title(overview)), room);
-        let style = theme.bold(hue);
-        canvas.put(frame.x + 2, y, &format!(" {heading} "), style);
+    // The title keeps ten columns, and the line of the frame is seen around the rest.
+    if row.width >= columns(&right) + 15 {
+        row.take_right(1);
+        let at = row.take_right(columns(&right));
+        ui.canvas.put(at.x, at.y, &right, theme.fg(Hue::Dim));
+        row.take_right(2);
     }
-    cross
+    if row.width > 2 {
+        let heading = format!("{}  {}", head.place, title(overview));
+        let heading = format!(" {} ", fit(&heading, usize::from(row.width) - 2));
+        ui.canvas.put(row.x, row.y, &heading, theme.bold(head.hue));
+    }
 }
 
 /// The steps of the task, and what comes next.
-pub(crate) fn steps_line(
-    canvas: &mut Canvas<'_>,
-    row: Rect,
-    overview: &Task,
-    next: &str,
-    look: Look,
-) {
-    let theme = look.theme;
-    let mut x = row.x + 1;
-    for (at, (step, style)) in Progress::of(overview).steps(look, " ").iter().enumerate() {
+fn steps_line(ui: &mut Ui<'_>, row: Rect, head: &Head<'_>) {
+    let theme = ui.theme();
+    let mut row = row.inset();
+    let steps = steps(head.overview, ui.look, " ");
+    for (at, (step, style)) in steps.iter().enumerate() {
         if at > 0 {
-            x += canvas.put(x, row.y, " ─ ", theme.fg(Hue::Line));
+            ui.canvas.put(row.x, row.y, " ─ ", theme.fg(Hue::Line));
+            row.take_left(3);
         }
-        x += canvas.put(x, row.y, step, *style);
+        let width = ui.canvas.put(row.x, row.y, step, *style);
+        row.take_left(width);
     }
-    let next = fit(next, usize::from(row.width).saturating_sub(1));
-    let at = row.right().saturating_sub(1 + columns(&next));
-    if at >= x + 2 {
-        canvas.put(at, row.y, &next, theme.fg(Hue::Dim));
-    }
-}
-
-/// What was drawn from a place on.
-pub(crate) struct Drawn {
-    x: u16,
-    y: u16,
-    text: String,
-}
-
-impl Drawn {
-    pub(crate) fn at(&self) -> (u16, u16, &str) {
-        (self.x, self.y, &self.text)
+    row.take_left(2);
+    let next = &head.status.next;
+    if columns(next) <= row.width {
+        ui.put_last(&mut row, next, theme.fg(Hue::Dim));
     }
 }
 
-/// Draws where a task stands. Returns what is said after the name of that.
-pub(crate) fn status_line(
-    canvas: &mut Canvas<'_>,
-    row: Rect,
-    status: &Status,
-    (hue, buttons): (Hue, &[Button]),
-    look: Look,
-    hits: &mut ButtonHits,
-) -> Drawn {
-    let theme = look.theme;
-    canvas.fill(row, theme.ground(Hue::Panel));
-    let name = format!("{} {}", look.motion.symbol(status.mark), status.name);
-    let inner = Rect {
-        x: row.x + 1,
-        width: row.width.saturating_sub(1),
-        ..row
-    };
-    // Where the task stands is more important than the buttons.
-    let wanted = columns(&name) + 2 + columns(&status.more).min(20);
-    let side = Rect {
-        x: inner.x + wanted.min(inner.width),
-        width: inner.width.saturating_sub(wanted),
-        ..row
-    };
-    let left = buttons_at_the_right(canvas, look, side, buttons, hits);
-    let room = usize::from((wanted + left).min(inner.width).saturating_sub(1));
-    let used = canvas.put(inner.x, row.y, &fit(&name, room), theme.bold(hue));
-    let text = fit(&status.more, room.saturating_sub(usize::from(used) + 2));
-    let (x, y) = (inner.x + used + 2, row.y);
-    canvas.put(x, y, &text, theme.fg(Hue::Text));
-    Drawn { x, y, text }
+/// Where the task stands.
+fn status_line(ui: &mut Ui<'_>, mut row: Rect, head: &Head<'_>) {
+    let (theme, status) = (ui.theme(), &head.status);
+    ui.fill(row, Hue::Panel);
+    row.take_left(1);
+    let name = format!("{} {}", ui.look.motion.symbol(status.mark), status.name);
+    // Where the task stands is more important than the button.
+    let mut said = row.take_left(columns(&name) + 2 + columns(&status.more).min(20));
+    if let Some(next) = &head.next {
+        let button = row.take_right(next.width() + 1);
+        ui.buttons(button, std::slice::from_ref(next));
+    }
+    said.width += row.width;
+    said.take_right(1);
+    ui.put_next(&mut said, &name, theme.bold(head.status_hue));
+    said.take_left(2);
+    let to = Numbered::in_reason(head.overview);
+    ui.put_linked(&mut said, &status.more, theme.fg(Hue::Text), to.as_ref());
 }
 
 /// The border of a part, which has a color while the part has the keys.
@@ -471,20 +351,13 @@ enum Row<'a> {
     About(usize, String),
 }
 
-fn draw_list(
-    canvas: &mut Canvas<'_>,
-    area: Rect,
-    details: &mut Details,
-    looked: &Looked,
-    hue: Hue,
-    look: Look,
-    (hits, numbers): (&mut DialogHits, &mut NumberHits),
-) {
-    let theme = look.theme;
+fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked, hue: Hue) {
+    let theme = ui.theme();
     let border = pane_border(theme, details.pane == Pane::List, hue);
-    titled(canvas, area, &THIN, border, ("task", theme.bold(hue)));
-    let height = usize::from(area.height).saturating_sub(2);
-    let room = usize::from(area.width).saturating_sub(4);
+    ui.hits.push((area, Does::Pane(Pane::List)));
+    let inside = ui.titled(area, (&THIN, border), ("task", hue));
+    let height = usize::from(inside.height);
+    let room = usize::from(inside.width).saturating_sub(2);
     if height == 0 || room < 4 {
         return;
     }
@@ -507,85 +380,61 @@ fn draw_list(
         Row::Heading(..) => false,
         Row::Item(at, _) | Row::About(at, _) => Some(*at) == chosen,
     };
-    let mut first = details.scroll.min(rows.len().saturating_sub(height));
-    if let (Some(from), Some(to)) = (
-        rows.iter().position(is_chosen),
-        rows.iter().rposition(is_chosen),
-    ) {
+    let first_chosen = rows.iter().position(is_chosen);
+    let kept = first_chosen.map(|from| {
+        let to = rows.iter().rposition(is_chosen).unwrap_or(from);
         // The heading goes with the first item under it.
-        let from = match rows.get(from.wrapping_sub(1)) {
-            Some(Row::Heading(..)) => from - 1,
-            _ => from,
-        };
-        first = first.max((to + 1).saturating_sub(height)).min(from);
-    }
+        let has_heading = from > 0 && matches!(rows[from - 1], Row::Heading(..));
+        from - usize::from(has_heading)..=to
+    });
+    let first = scrolled(details.scroll, kept, height, rows.len());
 
-    let x = area.x + 2;
-    for (row, y) in rows.iter().skip(first).take(height).zip(area.y + 1..) {
-        let row_area = Rect {
-            x: area.x + 1,
-            y,
-            width: area.width - 2,
-            height: 1,
-        };
+    for (row, area) in rows.iter().skip(first).zip(inside.rows()) {
+        let is_chosen = is_chosen(row);
+        if let Row::Item(at, _) | Row::About(at, _) = row {
+            ui.hits.push((area, Does::Item(*at)));
+            ui.row_ground(area, is_chosen);
+        }
+        let mut line = area.inset();
         match row {
             Row::Heading(title, tone) => {
-                canvas.put(x, y, &fit(title, room), theme.bold(tone.hue()));
-                continue;
+                ui.put(line, title, theme.bold(tone.hue()));
             }
-            Row::Item(at, _) | Row::About(at, _) => hits.items.push((row_area, *at)),
-        }
-        row_ground(canvas, look, row_area, is_chosen(row));
-        match row {
-            Row::Heading(..) => {}
             Row::About(_, about) => {
-                let style = theme.fg(Hue::Text);
-                canvas.put(x + 2, y, about, style);
+                line.take_left(2);
+                ui.put(line, about, theme.fg(Hue::Text));
             }
             Row::Item(_, item) => {
-                let pointer = match item.signal() {
-                    _ if is_chosen(row) && item.signal().is_some() => ("▸", Hue::Yellow),
-                    _ if is_chosen(row) => ("▸", Hue::Blue),
+                let (pointer, hue) = match item.signal() {
+                    Some(_) if is_chosen => ("▸", Hue::Yellow),
+                    None if is_chosen => ("▸", Hue::Blue),
                     Some(signal) if details.was_looked_at(signal, looked) => ("○", Hue::Dim),
                     Some(_) => ("●", Hue::Yellow),
-                    None => (" ", Hue::Dim),
+                    None => ("", Hue::Dim),
                 };
-                canvas.put(x, y, pointer.0, theme.fg(pointer.1));
-                let place = (x + 2, y, room - 2);
-                item_line(canvas, place, item, is_chosen(row), look, numbers);
+                ui.put(line, pointer, theme.fg(hue));
+                line.take_left(2);
+                item_line(ui, line, item, is_chosen);
             }
         }
     }
     let below = rows.len().saturating_sub(first + height);
-    let hint = match (first, below) {
-        (0, 0) => String::new(),
-        (above, 0) => format!("↑ {above} more"),
-        (0, below) => format!("↓ {below} more"),
-        (above, below) => format!("↑ {above}  ↓ {below} more"),
-    };
-    edge_hint(canvas, area, &hint, theme);
+    if first > 0 || below > 0 {
+        ui.hint(area, &more(first, below));
+    }
     if rows.is_empty() {
-        let text = details.failure.as_ref().map_or_else(
+        let text = details.reading.failure.as_ref().map_or_else(
             || "Reading the results…".to_owned(),
             |failure| format!("Could not read the results: {failure}"),
         );
-        for (line, y) in wrap(&text, room, height).iter().zip(area.y + 1..) {
-            canvas.put(x, y, line, theme.fg(Hue::Dim));
-        }
+        ui.put_lines(inside.inset(), &text, theme.fg(Hue::Dim));
     }
     details.scroll = first;
 }
 
-/// The line of an item from (`x`, `y`) on, with `room` columns.
-fn item_line(
-    canvas: &mut Canvas<'_>,
-    (mut x, y, mut room): (u16, u16, usize),
-    item: &Item,
-    chosen: bool,
-    look: Look,
-    numbers: &mut NumberHits,
-) {
-    let (theme, motion) = (look.theme, look.motion);
+/// The line of an item in `row`.
+fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
+    let (theme, motion) = (ui.theme(), ui.look.motion);
     let mut style = match item.signal() {
         Some(_) => theme.bold(Hue::Yellow),
         None if chosen => theme.bold(Hue::Text),
@@ -593,41 +442,38 @@ fn item_line(
         None => theme.fg(Hue::Text),
     };
     if let Some((mark, tone)) = item.mark {
-        canvas.put(x, y, motion.symbol(mark), theme.bold(tone.hue()));
+        ui.put(row, motion.symbol(mark), theme.bold(tone.hue()));
         if tone == Tone::Bad {
             style = style.patch(theme.fg(Hue::Red));
         }
-        (x, room) = (x + 2, room.saturating_sub(2));
+        row.take_left(2);
     }
-    let dim = theme.fg(Hue::Dim);
-    let time = item.runs_since.map(|since| motion.running_for(since));
-    let right = fit(time.as_deref().unwrap_or(&item.right), room / 3);
-    let used = width(&right);
-    let end = x + u16::try_from(room - used).unwrap_or(0);
-    canvas.put(end, y, &right, dim);
     // The text of a note is from the agent, so a number in it is no link.
     let (beside, in_text) = match item.number.as_ref() {
         Some(number @ Numbered::FromNote(..)) => (Some(number), None),
         number => (None, number),
     };
-    if let Some(number) = beside {
-        link(canvas, look, (end, y, &right), number, numbers);
+    let dim = theme.fg(Hue::Dim);
+    let time = item.runs_since.map(|since| motion.running_for(since));
+    let right = time.as_deref().unwrap_or(&item.right);
+    let right = fit(right, usize::from(row.width / 3));
+    if !right.is_empty() {
+        let mut at = row.take_right(columns(&right));
+        ui.put_linked(&mut at, &right, dim, beside);
+        row.take_right(2);
     }
-    let room = room.saturating_sub(used + usize::from(used > 0) * 2);
+    let room = usize::from(row.width);
     let text = if item.is_path() {
         fit_end(&item.text, room)
     } else {
         fit(&item.text, room)
     };
-    let used = canvas.put(x, y, &text, style);
-    if let Some(number) = in_text {
-        link(canvas, look, (x, y, &text), number, numbers);
-    }
+    ui.put_linked(&mut row, &text, style, in_text);
     // What a note says is on the next line.
     let is_note = |signal: &&Signal| matches!(signal.subject, Some(Subject::Note { .. }));
     if let Some(signal) = item.signal().filter(|signal| !is_note(signal)) {
-        let room = room.saturating_sub(usize::from(used) + 2);
-        canvas.put(x + used + 2, y, &fit(&signal.detail, room), dim);
+        row.take_left(2);
+        ui.put(row, &signal.detail, dim);
     }
 }
 
@@ -656,16 +502,17 @@ pub(crate) fn silence(unreachable: &PullRequestUnreachable, now: SystemTime) -> 
 }
 
 fn draw_text(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     details: &mut Details,
-    (now, look, mut selection): (SystemTime, Look, Option<&mut Selection>),
-    (hits, numbers): (&mut DialogHits, &mut NumberHits),
+    now: SystemTime,
+    mut selection: Option<&mut Selection>,
 ) {
-    let theme = look.theme;
+    let theme = ui.theme();
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
+    ui.hits.push((area, Does::Pane(Pane::Text)));
     let Some(item) = details.current() else {
-        canvas.frame(area, &THIN, border);
+        ui.canvas.frame(area, &THIN, border);
         return;
     };
     let stderr = details.shows_stderr();
@@ -675,43 +522,35 @@ fn draw_text(
         (true, true) => ", standard error",
     };
     let title = format!("{}{stream}", item.title);
-    titled(canvas, area, &THIN, border, (&title, theme.bold(Hue::Blue)));
+    let mut inside = ui.titled(area, (&THIN, border), (&title, Hue::Blue));
     if let Some(number) = &item.number {
-        link_in_title(canvas, look, (area, &title), number, numbers);
+        link_in_title(&mut ui.canvas, ui.look, (area, &title), number, ui.hits);
     }
-    let height = usize::from(area.height).saturating_sub(2);
-    let room = usize::from(area.width).saturating_sub(4);
-    if height == 0 || room == 0 {
+    let room = inside.inset();
+    if room.is_empty() {
         return;
     }
-    let (x, mut y) = (area.x + 2, area.y + 1);
-    let silent = item.unreachable.as_ref();
-    let silent = silent.map(|unreachable| silence(unreachable, now));
-    let note = item.note.clone().or(silent).unwrap_or_default();
-    let note_area = Rect {
-        x,
-        y,
-        width: area.width - 4,
-        height: area.height / 2,
-    };
-    let rows = wrap_between_words(&note, room, height / 2);
-    let still = still_in(&mut selection, Place::Note);
-    let note_area = draw_note(canvas, note_area, &rows, still, theme);
-    if let Some(number @ Numbered::FromNote(..)) = &item.number {
-        for (row, y) in rows.iter().zip(note_area.y..) {
-            link(canvas, look, (x, y, row), number, numbers);
-        }
-    }
-    y += note_area.height;
-    hits.note = Some((note_area, note)).filter(|(area, _)| !area.is_empty());
-    let height = height - rows.len();
-    let (is_log, grows) = (item.is_log(), item.grows());
+    let most = usize::from(inside.height / 2);
+    let rows = wrap_between_words(&details.note(now), room.width.into(), most);
+    let note = inside.take_top(u16::try_from(rows.len()).unwrap_or(u16::MAX));
+    let from_note = item
+        .number
+        .as_ref()
+        .filter(|number| matches!(number, Numbered::FromNote(..)));
+    draw_note(
+        ui,
+        note,
+        &rows,
+        still_in(&mut selection, Place::Note),
+        from_note,
+    );
 
     let said = match details.text() {
         None | Some(TextState::Reading) => "Reading…".to_owned(),
         Some(TextState::Failed(error)) => format!("Could not read it: {error}"),
         Some(TextState::Ready(pagers)) => {
-            match (pagers[usize::from(stderr)].doc.is_empty(), is_log, grows) {
+            let is_empty = pagers[usize::from(stderr)].doc.is_empty();
+            match (is_empty, item.is_log(), item.grows()) {
                 (false, ..) => String::new(),
                 (true, true, true) => "Nothing was printed yet.".to_owned(),
                 (true, true, false) => "Nothing was printed.".to_owned(),
@@ -720,9 +559,7 @@ fn draw_text(
         }
     };
     if !said.is_empty() {
-        for (line, y) in wrap(&said, room, height).iter().zip(y..) {
-            canvas.put(x, y, line, theme.fg(Hue::Dim));
-        }
+        ui.put_lines(inside.inset(), &said, theme.fg(Hue::Dim));
         return;
     }
     let search = details.search.clone();
@@ -733,52 +570,49 @@ fn draw_text(
         (None, Some(pager)) => (pager, None),
         (None, None) => return,
     };
-    let inside = Rect {
-        x: area.x + 1,
-        y,
-        width: area.width - 2,
-        height: area.bottom() - 1 - y,
-    };
-    hits.body = Some(text_in(inside));
+    let text = inside.inset();
+    ui.hits.push((text, Does::Text(Place::Text)));
     let marks = (search.as_deref(), span);
-    let hint = pager_rows(canvas, inside, pager, marks, theme);
+    let hint = pager_rows(&mut ui.canvas, inside, pager, marks, theme);
     if let Some(issue) = issue {
-        link_lines(canvas, look, (text_in(inside), pager), &issue, numbers);
+        link_lines(&mut ui.canvas, ui.look, (text, pager), &issue, ui.hits);
     }
-    edge_hint(canvas, area, &hint, theme);
+    ui.hint(area, &hint);
 }
 
-/// Draws the `rows` of what is said above the text from the top of `area` on, or what
-/// stands still of it. Returns where they are.
+/// Draws the `rows` of what is said above the text in `area`, or what stands still of it.
+/// The number of `to` in them can be clicked.
 fn draw_note(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     rows: &[String],
     still: Option<(&mut Pager, Option<Span>)>,
-    theme: Theme,
-) -> Rect {
+    to: Option<&Numbered>,
+) {
+    if rows.is_empty() {
+        return;
+    }
+    let theme = ui.theme();
     let style = theme.bold(Hue::Yellow);
-    let area = Rect {
-        height: u16::try_from(rows.len()).unwrap_or(u16::MAX),
-        ..area
-    };
-    let ground = Rect {
-        x: area.x - 1,
-        width: area.width + 2,
-        ..area
-    };
-    canvas.fill(ground, theme.ground(Hue::Note));
+    ui.fill(area, Hue::Note);
+    let area = area.inset();
+    ui.hits.push((area, Does::Text(Place::Note)));
     if let Some((pager, span)) = still {
-        let rows = pager.view(usize::from(area.width), rows.len(), None);
-        for (row, y) in rows.iter().zip(area.y..) {
-            text_row(canvas, (area.x, y), row, span.as_ref(), style, theme);
+        let still = pager.view(usize::from(area.width), rows.len(), None);
+        for (row, at) in still.iter().zip(area.rows()) {
+            let at = (at.x, at.y);
+            text_row(&mut ui.canvas, at, row, span.as_ref(), style, theme);
         }
     } else {
-        for (row, y) in rows.iter().zip(area.y..) {
-            canvas.put(area.x, y, row, style);
+        for (row, at) in rows.iter().zip(area.rows()) {
+            ui.put(at, row, style);
         }
     }
-    area
+    if let Some(to) = to {
+        for (row, at) in rows.iter().zip(area.rows()) {
+            link(&mut ui.canvas, ui.look, (at.x, at.y, row), to, ui.hits);
+        }
+    }
 }
 
 /// The text that stands still in `place` while something is selected there, and what is.
@@ -791,15 +625,6 @@ pub(crate) fn still_in<'a>(
     Some((selection.pager()?, span))
 }
 
-/// Where the text is in `area`, which has an empty column at each side.
-pub(crate) fn text_in(area: Rect) -> Rect {
-    Rect {
-        x: area.x + 1,
-        width: area.width.saturating_sub(2),
-        ..area
-    }
-}
-
 /// Draws the part of `pager` that is in view in `area`, with an empty column at each
 /// side, and with what was looked for and what is selected. Returns which lines these
 /// are, or nothing if they are all.
@@ -810,7 +635,7 @@ pub(crate) fn pager_rows(
     (search, span): (Option<&str>, Option<Span>),
     theme: Theme,
 ) -> String {
-    let area = text_in(area);
+    let area = area.inset();
     if area.is_empty() {
         return String::new();
     }
@@ -873,7 +698,7 @@ mod tests {
     use ratatui::buffer::Buffer;
 
     use super::*;
-    use crate::fixtures::{app, task, text};
+    use crate::fixtures::{app, draw_in, task, text};
     use crate::motion::Mark;
     use crate::theme::Scheme;
 
@@ -882,18 +707,22 @@ mod tests {
         let app = app(Scheme::Plain, vec![task(1, TaskState::Passed, "", 1)]);
         let row = Rect::new(0, 0, 30, 1);
         let mut buffer = Buffer::empty(row);
-        let status = Status {
-            mark: Mark::Still("✓"),
-            name: "ready",
-            more: "a".repeat(40),
-            next: String::new(),
+        let head = Head {
+            overview: &task(1, TaskState::Passed, "", 1),
+            place: String::new(),
+            run: None,
+            hue: Hue::Green,
+            status: Status {
+                mark: Mark::Still("✓"),
+                name: "ready",
+                more: "a".repeat(40),
+                next: String::new(),
+            },
+            status_hue: Hue::Green,
+            next: None,
         };
-        let mut canvas = Canvas::new(&mut buffer);
-        let buttons = (Hue::Green, &[][..]);
-        let mut hits = ButtonHits::new();
-        let more = status_line(&mut canvas, row, &status, buttons, app.look(), &mut hits);
+        draw_in(&mut buffer, app.look(), |ui| status_line(ui, row, &head));
         let said = format!("{}…", "a".repeat(18));
-        assert_eq!(more.at(), (10, 0, said.as_str()));
         assert_eq!(text(&buffer).trim_end(), format!(" ✓ ready  {said}"));
     }
 }

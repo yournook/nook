@@ -1,0 +1,35 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.....................................................................bbb.aaa..a
+a..............................................................................a
+a..............................................................................a
+a..............................................................................a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..a
+a..............................................................................a
+a..............................................................................a
+a..dddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.......................a
+a..............................................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: bottom Message("The agent of task 20 is still there. i goes on talking."); no talk; tells the session 1
+  wheel: 
+b click: help Some(Talking)
+  wheel: 
+c click: tells the session 1
+  wheel: tells the session 1
+d click: talk with 20, Beside
+  wheel: 
+e click: asks for ["Changes", "Finish"]; talk with 20, Finishing
+  wheel: 

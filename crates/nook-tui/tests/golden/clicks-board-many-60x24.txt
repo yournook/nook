@@ -1,0 +1,79 @@
+......aaa.........................................bbbbbbbbb.
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+............................................................
+.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyy.zzzzzzzz.AAAAAAAAAAA.....
+
+a click: projects have keys: true
+  wheel: 
+b click: closed, chosen Some(TaskId(4))
+  wheel: 
+c click: 
+  wheel: chosen Some(TaskId(50))
+d click: chosen Some(TaskId(100))
+  wheel: chosen Some(TaskId(50))
+e click: chosen Some(TaskId(95))
+  wheel: chosen Some(TaskId(50))
+f click: chosen Some(TaskId(90))
+  wheel: chosen Some(TaskId(50))
+g click: chosen Some(TaskId(85))
+  wheel: chosen Some(TaskId(50))
+h click: chosen Some(TaskId(80))
+  wheel: chosen Some(TaskId(50))
+i click: chosen Some(TaskId(75))
+  wheel: chosen Some(TaskId(50))
+j click: chosen Some(TaskId(70))
+  wheel: chosen Some(TaskId(50))
+k click: chosen Some(TaskId(65))
+  wheel: chosen Some(TaskId(50))
+l click: chosen Some(TaskId(60))
+  wheel: chosen Some(TaskId(50))
+m click: details of 55; pane List; item None; text from None
+  wheel: chosen Some(TaskId(50))
+n click: chosen Some(TaskId(50))
+  wheel: chosen Some(TaskId(50))
+o click: chosen Some(TaskId(45))
+  wheel: chosen Some(TaskId(50))
+p click: chosen Some(TaskId(40))
+  wheel: chosen Some(TaskId(50))
+q click: chosen Some(TaskId(35))
+  wheel: chosen Some(TaskId(50))
+r click: chosen Some(TaskId(30))
+  wheel: chosen Some(TaskId(50))
+s click: chosen Some(TaskId(25))
+  wheel: chosen Some(TaskId(50))
+t click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(50))
+u click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(50))
+v click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(50))
+w click: menu Some(0)
+  wheel: 
+x click: details of 55; pane List; item None; text from None
+  wheel: 
+y click: form Some(Act(Fix, TaskId(55))); asks for ["FixPlan"]
+  wheel: 
+z click: bottom Message("Starting a conversation about task 55."); asks for ["Talk"]
+  wheel: 
+A click: form Some(Act(Recheck, TaskId(55)))
+  wheel: 

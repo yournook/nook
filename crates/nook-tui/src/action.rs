@@ -275,7 +275,7 @@ mod tests {
             let offered = Action::offered(overview).into_iter().map(Action::key);
             assert_eq!(offered.collect::<Vec<_>>(), allowed, "{state}");
             render(&mut app, 120, 34);
-            let buttons = app.hits.buttons.iter();
+            let buttons = app.hits.buttons().into_iter();
             let mut buttons: Vec<char> = buttons
                 .filter_map(|(_, key)| key.code.as_char())
                 .filter(|key| KEYS.contains(key))

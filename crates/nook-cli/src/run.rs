@@ -231,7 +231,14 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 interrupted = true;
                 eprintln!("interrupting task {id}; press Ctrl-C again to stop waiting");
                 // The daemon answers nothing else on the waiting connection.
-                client::connect(&here.nook)?.interrupt(project.clone(), id)?;
+                let interrupt = Request::Interrupt {
+                    project: project.clone(),
+                    task: id,
+                };
+                match client::connect(&here.nook)?.request(&interrupt)? {
+                    Response::InterruptRequested => {}
+                    other => return Err(client::unexpected(other)),
+                }
             }
         }
     }

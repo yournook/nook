@@ -13,6 +13,7 @@ use nook_core::event::{
 use nook_core::limit;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
+use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::status::{
     AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
@@ -20,6 +21,7 @@ use nook_core::status::{
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
+use nook_client as client;
 use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
 
 use crate::{Here, terminal};
@@ -102,7 +104,13 @@ pub fn status(
             details(&task, SystemTime::now())
         }
     } else {
-        let mut tasks = here.connection.tasks(here.name())?;
+        let request = Request::ListTasks {
+            project: here.name(),
+        };
+        let mut tasks = match here.connection.request(&request)? {
+            Response::Tasks { tasks } => tasks,
+            other => return Err(client::unexpected(other)),
+        };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }

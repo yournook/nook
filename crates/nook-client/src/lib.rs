@@ -81,19 +81,6 @@ impl Connection {
         }
     }
 
-    /// Returns every task of `project`, ordered by ID.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the
-    /// daemon answers with.
-    pub fn tasks(&mut self, project: ProjectName) -> anyhow::Result<Vec<TaskReport>> {
-        match self.request(&Request::ListTasks { project })? {
-            Response::Tasks { tasks } => Ok(tasks),
-            other => Err(unexpected(other)),
-        }
-    }
-
     /// Returns the details of the task `id` of `project`.
     ///
     /// # Errors
@@ -163,19 +150,6 @@ impl Connection {
         Ok(Subscription {
             reader: self.reader,
         })
-    }
-
-    /// Asks the daemon to interrupt the task `id` of `project`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the
-    /// daemon answers with.
-    pub fn interrupt(&mut self, project: ProjectName, id: TaskId) -> anyhow::Result<()> {
-        match self.request(&Request::Interrupt { project, task: id })? {
-            Response::InterruptRequested => Ok(()),
-            other => Err(unexpected(other)),
-        }
     }
 }
 

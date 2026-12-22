@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -126,6 +126,8 @@ pub struct Terminal {
     output: Arc<Mutex<Vec<u8>>>,
     /// Set when the reader has read everything that the program printed.
     read_all: Arc<AtomicBool>,
+    /// Why the reader stopped, once it has: a test that waits in vain says it.
+    stopped: Arc<Mutex<Option<String>>>,
 }
 
 /// Answers the questions of the program on the terminal it prints to.
@@ -238,11 +240,19 @@ impl Terminal {
         let recording = Arc::clone(&output);
         let read_all = Arc::new(AtomicBool::new(false));
         let finished = Arc::clone(&read_all);
+        let stopped = Arc::new(Mutex::new(None));
+        let why = Arc::clone(&stopped);
         thread::spawn(move || {
             let mut chunk = [0; 4096];
             // The read fails when the program and everything it started have
             // closed the terminal.
-            while let Ok(read @ 1..) = (&*reader).read(&mut chunk) {
+            let end = loop {
+                let read = match (&*reader).read(&mut chunk) {
+                    Ok(0) => break "the end of the file".to_owned(),
+                    Ok(read) => read,
+                    Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                    Err(error) => break error.to_string(),
+                };
                 recording
                     .lock()
                     .expect("the output is not poisoned")
@@ -251,7 +261,8 @@ impl Terminal {
                     .lock()
                     .expect("the screen is not poisoned")
                     .process(&chunk[..read]);
-            }
+            };
+            *why.lock().expect("the reason is not poisoned") = Some(end);
             finished.store(true, Ordering::SeqCst);
         });
         Self {
@@ -260,6 +271,7 @@ impl Terminal {
             screen,
             output,
             read_all,
+            stopped,
         }
     }
 
@@ -365,8 +377,22 @@ impl Terminal {
     ) -> T {
         wait_until(timeout, || {
             self.with_screen(&mut condition)
-                .ok_or_else(|| self.screen_text())
+                .ok_or_else(|| format!("{}\n({})", self.screen_text(), self.reading()))
         })
+    }
+
+    /// How much the reader has read, and why it stopped if it has.
+    fn reading(&self) -> String {
+        let bytes = self
+            .output
+            .lock()
+            .expect("the output is not poisoned")
+            .len();
+        let stopped = self.stopped.lock().expect("the reason is not poisoned");
+        match &*stopped {
+            Some(why) => format!("{bytes} bytes read, then the reading stopped: {why}"),
+            None => format!("{bytes} bytes read, and it reads on"),
+        }
     }
 
     /// Waits until the screen shows `text`.

@@ -102,11 +102,12 @@ impl Fixture {
     }
 
     /// The events of a task without what differs between two tasks that went the
-    /// same way: their number, their processes, and how long a check took.
+    /// same way: their number, their processes, the refs before their agents, and how
+    /// long a check took.
     fn comparable(&self, id: u64) -> Vec<Value> {
         let events = self.events(id).into_iter();
         events
-            .filter(|event| !matches!(event, Event::ProcessGroupStarted(_)))
+            .filter(|event| !matches!(event, Event::ProcessGroupStarted(_) | Event::RefsRead(_)))
             .map(|event| {
                 let json = serde_json::to_string(&event).expect("an event is JSON");
                 let json = json

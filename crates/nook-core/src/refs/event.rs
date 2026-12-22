@@ -1,5 +1,6 @@
 //! What is recorded about changed refs.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,20 @@ use crate::task::TaskId;
 pub struct RefsChanged {
     /// Every changed ref, ordered by name. Never empty.
     pub changes: Vec<RefChange>,
+}
+
+/// The data of [`Event::RefsRead`]. What the refs and the Git settings were before the agent
+/// or the checks of a run started, for a daemon that starts after the one that ran it
+/// stopped, so that it can compare them as that one would have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefsRead {
+    /// The last event that was recorded when the tasks were read, which tells the states
+    /// they had then.
+    pub(crate) as_of: u64,
+    /// What each ref held, by its full name, and the default branch, as in [`RefChange`].
+    pub(crate) refs: BTreeMap<String, String>,
+    /// Each setting, by a name without logins, with a hash of its value.
+    pub(crate) settings: BTreeMap<String, String>,
 }
 
 /// One branch or tag in [`RefsChanged`], or one Git setting that every task of
@@ -62,25 +77,47 @@ impl EventStore {
     ) -> Result<(), Error> {
         self.record(id, Event::RefsChanged(changed))
     }
+
+    /// Records what the refs and the settings were before the agent or the checks of a
+    /// task started.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub(crate) fn record_refs_read(&mut self, id: TaskId, read: RefsRead) -> Result<(), Error> {
+        self.record(id, Event::RefsRead(read))
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{RefChange, RefsChanged};
+    use super::{RefChange, RefsChanged, RefsRead};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn all() -> Vec<Response> {
-        vec![sample_recorded(
-            13,
-            Event::RefsChanged(RefsChanged {
-                changes: vec![RefChange {
-                    name: "refs/heads/main".to_owned(),
-                    old: Some("ba5e".to_owned()),
-                    new: None,
-                }],
-            }),
-        )]
+        vec![
+            sample_recorded(
+                13,
+                Event::RefsChanged(RefsChanged {
+                    changes: vec![RefChange {
+                        name: "refs/heads/main".to_owned(),
+                        old: Some("ba5e".to_owned()),
+                        new: None,
+                    }],
+                }),
+            ),
+            sample_recorded(
+                12,
+                Event::RefsRead(RefsRead {
+                    as_of: 11,
+                    refs: [("refs/heads/main", "ba5e"), ("the default branch", "main")]
+                        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                        .into(),
+                    settings: [("config core.bare".to_owned(), "sha256:0ff".to_owned())].into(),
+                }),
+            ),
+        ]
     }
 }

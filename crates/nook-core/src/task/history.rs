@@ -9,7 +9,8 @@ use crate::bases::Bases;
 use crate::config::Worktree;
 use crate::event::{
     AgentNote, CheckResult, ConfigRecorded, Decision, DiffSummary, Event, PlannedCheck,
-    ProcessGroupStarted, RecordedEvent, RefChange, Risk, Signal, StateChanged, WorktreePrepared,
+    ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal, StateChanged,
+    WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -86,6 +87,8 @@ pub(crate) struct Run {
     pub(crate) running: Option<String>,
     /// The refs that changed, as they were recorded one after the other.
     pub(crate) ref_changes: Vec<Vec<RefChange>>,
+    /// What the refs were before the agent or the checks started.
+    pub(crate) refs_read: Option<RefsRead>,
 }
 
 /// What the checks and a person found about the changes of a task. A retry and a
@@ -182,6 +185,7 @@ impl History {
                 }
             }
             Event::RefsChanged(changed) => run.ref_changes.push(changed.changes),
+            Event::RefsRead(read) => run.refs_read = Some(read),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => {
                 // A task from before `WorktreeCreated` has at least this one if its agent

@@ -48,15 +48,21 @@ const WAL_RETRY: Duration = Duration::from_millis(5);
 
 const SCHEMA: &str = include_str!("store/schema.sql");
 
-/// The version of [`SCHEMA`] and of the events in it. The ones below 32 are those of the
-/// databases that also had a table of the tasks. Nook was not released before, so it does
-/// not read them. A later version must read those from 32 on.
-const VERSION: u32 = 32;
+/// The version of [`SCHEMA`] and of the events in it. 33 added [`Event::RefsRead`].
+const VERSION: u32 = 33;
+
+/// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
+/// opened, so that an older nook refuses it from then on. The ones below 32 are those of
+/// the databases that also had a table of the tasks. Nook was not released before, so it
+/// does not read them. A later version must read those from 32 on.
+const OLDEST: u32 = 32;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
+const EVENTS_UP_TO: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                            WHERE seq <= ?1 ORDER BY seq";
 
 /// Opens the event stores of the projects of one daemon. They know together what the tasks
 /// are, and signal the same channel.
@@ -302,20 +308,22 @@ impl EventStore {
         self.conn.pragma_update(None, "synchronous", "full")
     }
 
-    /// Creates the schema in a database that is empty.
+    /// Creates the schema in a database that is empty, and gives one of an older version
+    /// that this nook reads the current one.
     fn create_schema(&mut self) -> Result<(), Error> {
         let path = &self.path;
         // Looks first, so that a database that has it is opened without waiting for the
         // write lock.
-        if has_schema(&self.conn, path)? {
+        if version_of(&self.conn, path)? == Some(VERSION) {
             return Ok(());
         }
         let tx = begin(&mut self.conn).in_db(path)?;
         // Another connection may have created it meanwhile.
-        if has_schema(&tx, path)? {
-            return Ok(());
+        match version_of(&tx, path)? {
+            Some(VERSION) => return Ok(()),
+            Some(_) => {}
+            None => tx.execute_batch(SCHEMA).in_db(path)?,
         }
-        tx.execute_batch(SCHEMA).in_db(path)?;
         tx.pragma_update(None, "user_version", VERSION)
             .in_db(path)?;
         tx.commit().in_db(path)
@@ -591,6 +599,20 @@ impl EventStore {
         Ok(self.folded()?.seq())
     }
 
+    /// Every task as it was after the event `seq`, by its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if SQLite fails.
+    pub(crate) fn tasks_after(&self, seq: u64) -> Result<BTreeMap<TaskId, Task>, Error> {
+        let mut folded = Folded::default();
+        each_event(&self.conn, &self.path, EVENTS_UP_TO, [seq], |stored| {
+            folded.take(&stored, &self.path);
+            Ok(())
+        })?;
+        Ok(folded.tasks)
+    }
+
     /// The last event and every task as of it.
     ///
     /// # Errors
@@ -618,12 +640,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether the database has the schema of this nook. It has none if it is empty.
+/// The version of the schema that the database has, or `None` if it is empty.
 ///
 /// # Errors
 ///
-/// Fails if another version of nook or another program made the database.
-fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
+/// Fails if a version of nook that this one does not read, or another program, made the
+/// database.
+fn version_of(conn: &Connection, path: &Path) -> Result<Option<u32>, Error> {
     let (version, content): (u32, u32) = conn
         .query_row(
             "SELECT user_version, (SELECT count(*) FROM sqlite_schema) FROM pragma_user_version",
@@ -633,13 +656,13 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
         .in_db(path)?;
     let database = path.display();
     match version {
-        VERSION => Ok(true),
-        0 if content == 0 => Ok(false),
+        OLDEST..=VERSION => Ok(Some(version)),
+        0 if content == 0 => Ok(None),
         0 => Err(Error::other(format!(
             "the database {database} was not made by nook{}",
             start_again(path)
         ))),
-        1..VERSION => Err(Error::other(format!(
+        1..OLDEST => Err(Error::other(format!(
             "the database {database} was made by an older nook, whose tasks this one cannot read{}",
             start_again(path)
         ))),
@@ -813,7 +836,7 @@ mod tests {
     use tokio::sync::watch;
 
     use super::fixture::{Fixture, change, created};
-    use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
+    use super::{EVENTS_OF_TASK, EventStore, OLDEST, SCHEMA, Stores, VERSION};
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
@@ -1511,7 +1534,7 @@ mod tests {
     #[test]
     fn a_database_from_another_version_of_nook_is_refused() {
         // The last one with a table of tasks, and the first one.
-        for version in [VERSION - 1, 1] {
+        for version in [OLDEST - 1, 1] {
             let old = format!(
                 "{SCHEMA} CREATE TABLE tasks (id INTEGER PRIMARY KEY, state TEXT) STRICT; \
                  PRAGMA user_version = {version};"
@@ -1527,6 +1550,43 @@ mod tests {
              {supported}; upgrade nook"
         );
         assert_eq!(refused(&new), says);
+    }
+
+    #[test]
+    fn a_database_of_the_oldest_version_that_is_read_keeps_its_tasks_and_gets_the_current_one() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .conn
+            .pragma_update(None, "user_version", OLDEST)
+            .unwrap();
+        drop(store);
+
+        let store = fixture.open();
+
+        assert_eq!(store.task(id).unwrap().branch, "nook/1");
+        let version: u32 = store
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, VERSION);
+    }
+
+    #[test]
+    fn the_tasks_after_an_event_leave_out_what_came_later() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap();
+        let seq = store.last_seq().unwrap();
+        let reason = "agent started";
+        let change = change(TaskState::Preparing, TaskState::Running, reason);
+        store.change_state(first.id, change).unwrap();
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks_after(seq).unwrap();
+
+        assert_eq!(tasks.into_values().collect::<Vec<_>>(), [first]);
     }
 
     #[test]

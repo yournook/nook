@@ -488,7 +488,7 @@ impl Scheduler {
         project: &ProjectName,
         work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
     ) -> Result<T, Error> {
-        with_store(&self.0.stores, project, work).await
+        with_store(&self.0.stores, project, |store| work(store)).await
     }
 
     /// Does `work` on a thread where it may block, and returns what it returns. A request

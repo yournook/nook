@@ -271,7 +271,7 @@ impl TaskRun<'_> {
         with_store(self.stores, self.project, move |store| {
             let mut git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
             git.remember_submodules()?;
-            let refs = refs::Snapshot::take(store, &lock, &git_dir, &git)?;
+            let refs = refs::Snapshot::take(store, id, &lock, &git_dir, &git)?;
             Ok(Before {
                 refs: Arc::new(refs),
                 git: Arc::new(git),
@@ -414,7 +414,7 @@ impl TaskRun<'_> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let (refs, git) = (before.refs.clone(), before.git.clone());
         with_store(self.stores, self.project, move |store| {
-            refs.changes(store, &lock, &git_dir, &git)
+            refs.changes(store, &lock, &git_dir, Some(&git))
         })
         .await
         .inspect_err(|error| {
@@ -454,10 +454,10 @@ fn with_given_limits(loaded: &mut LoadedConfig, given: &[GateLimit]) {
 pub(crate) async fn with_store<T: Send + 'static>(
     stores: &Stores,
     project: &ProjectName,
-    work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
+    work: impl FnOnce(&mut EventStore) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
     let (stores, project) = (stores.clone(), project.clone());
-    spawn_blocking(move || work(&stores.open(&project)?))
+    spawn_blocking(move || work(&mut stores.open(&project)?))
         .await
         .expect("reading the store and the refs does not panic")
 }

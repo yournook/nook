@@ -27,6 +27,10 @@
 //! like any other, also if a person approved or rejected it in the meantime, because
 //! that moves no branch. When Nook closes a task as merged, it deletes the branch or says in
 //! the reason why not. A deletion by anybody else is reported.
+//!
+//! The snapshot is recorded before the agent or the checks start. If the daemon stops while
+//! they run, the next one compares with it at [`recovery`](crate::recovery), so that the
+//! changes reach a person after a retry too.
 
 mod elsewhere;
 pub(crate) mod event;
@@ -42,7 +46,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::branch::default_branch;
-use crate::event::{RefChange, RefsChanged, StateChanged};
+use crate::event::{RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
@@ -95,19 +99,23 @@ pub(crate) struct Snapshot {
     /// The tasks from then. How many runs each has tells one that ran in between and
     /// ended in the same state apart from one that did not run.
     tasks: BTreeMap<TaskId, Task>,
-    /// Only those that existed, so that one that the agent adds does not count.
-    others: OtherWorktrees,
+    /// Only those that existed, so that one that the agent adds does not count. `None` in
+    /// one that was [`kept`](Self::kept), which does not know them, so that a branch that
+    /// moved in another worktree counts too.
+    others: Option<OtherWorktrees>,
 }
 
 impl Snapshot {
-    /// Takes the snapshot that [`changes`](Self::changes) compares with.
+    /// Takes the snapshot that [`changes`](Self::changes) compares with, and records it
+    /// for the task `id`.
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
     /// `lock` is the lock file of the project, and `git` that of the worktree of the
     /// task, from [`TaskGit::reopen`].
     pub(crate) fn take(
-        store: &EventStore,
+        store: &mut EventStore,
+        id: TaskId,
         lock: &Path,
         repo: &Path,
         git: &TaskGit,
@@ -117,16 +125,31 @@ impl Snapshot {
         let _lock = ProjectLock::acquire(lock)?;
         // The tasks come first here and last in `changes`, so that one that changed
         // its branch in between was active in one of them.
-        let tasks = store.tasks()?.into_iter().map(|task| (task.id, task));
-        let tasks = tasks.collect();
+        let now = store.snapshot()?;
         let refs = read_refs(repo)?;
-        let settings = Arc::new(GitSettings::read(git)?);
+        let settings = GitSettings::read(git)?;
         let others = OtherWorktrees::find(git);
+        let read = RefsRead {
+            as_of: now.seq,
+            refs: refs.clone(),
+            settings: settings.0.clone(),
+        };
+        store.record_refs_read(id, read)?;
         Ok(Self {
             refs,
-            settings,
-            tasks,
-            others,
+            settings: Arc::new(settings),
+            tasks: now.tasks.into_iter().map(|task| (task.id, task)).collect(),
+            others: Some(others),
+        })
+    }
+
+    /// The snapshot that `read` recorded, with the tasks from `store`.
+    pub(crate) fn kept(store: &EventStore, read: RefsRead) -> Result<Self, Error> {
+        Ok(Self {
+            refs: read.refs,
+            settings: Arc::new(GitSettings(read.settings)),
+            tasks: store.tasks_after(read.as_of)?,
+            others: None,
         })
     }
 
@@ -137,17 +160,20 @@ impl Snapshot {
 
     /// The refs that differ from this snapshot, ordered by name, without the
     /// branches that tasks were expected to change and those that moved in another
-    /// worktree. The parameters are those of [`take`](Self::take).
+    /// worktree. The parameters are those of [`take`](Self::take). Without `git`, only
+    /// the refs are compared.
     pub(crate) fn changes(
         &self,
         store: &EventStore,
         lock: &Path,
         repo: &Path,
-        git: &TaskGit,
+        git: Option<&TaskGit>,
     ) -> Result<Vec<RefChange>, Error> {
         let _lock = ProjectLock::acquire(lock)?;
         let mut changes = differences(&self.refs, &read_refs(repo)?);
-        changes.extend(differences(&self.settings.0, &GitSettings::read(git)?.0));
+        if let Some(git) = git {
+            changes.extend(differences(&self.settings.0, &GitSettings::read(git)?.0));
+        }
         let tasks = store.tasks()?;
         let mut unexpected = Vec::new();
         for change in changes {
@@ -164,7 +190,11 @@ impl Snapshot {
     fn moved_elsewhere(&self, change: &RefChange) -> bool {
         let branch = change.name.strip_prefix("refs/heads/");
         let default = self.refs.get(DEFAULT_BRANCH).map(String::as_str);
-        let moved = branch != default && self.others.moved(change);
+        let moved = branch != default
+            && self
+                .others
+                .as_ref()
+                .is_some_and(|others| others.moved(change));
         if moved {
             tracing::info!(%change, "a branch moved in another worktree");
         }
@@ -201,9 +231,8 @@ impl Snapshot {
     }
 }
 
-/// Records `changes`, if there are any and the run has not recorded them yet.
-/// Moves `task` to Error if it is Verifying and one of them [`stops`] it. A
-/// task whose agent failed keeps that reason. Returns the task.
+/// Records `changes`, as [`note`] does. Moves `task` to Error if it is Verifying and one
+/// of them [`stops`] it. A task whose agent failed keeps that reason. Returns the task.
 pub(crate) fn record(
     store: &mut EventStore,
     task: Task,
@@ -218,17 +247,32 @@ pub(crate) fn record(
         listed.join(", ")
     );
     let stopped = changes.iter().any(|change| stops(change, &task));
-    let history = store.history(task.id)?;
-    let run = history.runs.last().expect("there is a run");
-    if run.ref_changes.last() != Some(&changes) {
-        tracing::warn!(task = %task.id, reason, "refs changed");
-        store.record_refs_changed(task.id, RefsChanged { changes })?;
-    }
+    note(store, task.id, changes)?;
     if task.state != TaskState::Verifying || !stopped {
         return Ok(task);
     }
     let change = StateChanged::new(task.state, Trigger::SettingsChanged, reason)?;
     store.change_state(task.id, change)
+}
+
+/// Records `changes` for the last run of the task `id`, if there are any and the run has
+/// not recorded them yet.
+pub(crate) fn note(
+    store: &mut EventStore,
+    id: TaskId,
+    changes: Vec<RefChange>,
+) -> Result<(), Error> {
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let history = store.history(id)?;
+    let run = history.runs.last().expect("there is a run");
+    if run.ref_changes.last() != Some(&changes) {
+        let listed: Vec<String> = changes.iter().map(ToString::to_string).collect();
+        tracing::warn!(task = %id, changes = listed.join(", "), "refs changed");
+        store.record_refs_changed(id, RefsChanged { changes })?;
+    }
+    Ok(())
 }
 
 /// Whether `change` keeps `task` from being committed and checked: a setting, or
@@ -249,8 +293,7 @@ fn differences(
         .chain(now.keys().filter(|name| !before.contains_key(*name)));
     names
         .map(|name| RefChange {
-            // As in `url.https://<token>@github.com/.insteadOf`.
-            name: without_logins(name),
+            name: name.clone(),
             old: before.get(name).cloned(),
             new: now.get(name).cloned(),
         })
@@ -298,7 +341,8 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
 }
 
 /// The settings in `common`, the Git directory that the worktrees of a repository share,
-/// and in `own`, that of one of them. Each has a hash of its value.
+/// and in `own`, that of one of them. Each has a hash of its value, and a name without
+/// logins.
 fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, Error> {
     let mut settings = BTreeMap::new();
     for (file, path) in [
@@ -317,7 +361,10 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
             // Git writes this section itself when it creates, pushes, or deletes
             // a branch, and nothing in it changes what is committed or run.
             if !key.starts_with("branch.") {
-                let value = values.entry(format!("{file} {key}")).or_default();
+                // As in `url.https://<token>@github.com/.insteadOf`. Keys that differ only
+                // in the login share a hash, which still holds each of them.
+                let name = format!("{file} {}", without_logins(key));
+                let value = values.entry(name).or_default();
                 value.push_str(&entry);
                 value.push('\0');
             }

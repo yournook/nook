@@ -514,14 +514,81 @@ mod tests {
         );
     }
 
+    /// The entries of the table in `formal/` that the code does not have yet, because issue
+    /// #320 adds them. An entry that the code has does not belong here.
+    const OPEN: [&str; 5] = [
+        "new run_waiting waiting",
+        "waiting dependencies_met queued",
+        "waiting cancel cleaned",
+        "waiting drop dropped",
+        "queued dependency_open waiting",
+    ];
+
+    /// What is different between the lines of the two tables and is not named in `open`, and
+    /// what is named there without being open. A line that refuses a trigger is open if `open`
+    /// has the state or the trigger in it that the code does not know.
+    fn differences(in_lean: &str, in_rust: &str, open: &[&str]) -> Vec<String> {
+        let lean: BTreeSet<&str> = in_lean.lines().collect();
+        let rust: BTreeSet<&str> = in_rust.lines().collect();
+        let open_names: HashSet<&str> = open.iter().flat_map(|line| line.split(' ')).collect();
+        let known: HashSet<&str> = rust.iter().flat_map(|line| line.split(' ')).collect();
+        let is_open = |line: &str| {
+            if !line.ends_with(" -") {
+                return open.contains(&line);
+            }
+            let names = line.split(' ').filter(|name| !known.contains(name));
+            let unknown: Vec<&str> = names.collect();
+            !unknown.is_empty() && unknown.iter().all(|name| open_names.contains(name))
+        };
+        let missing = lean.difference(&rust).filter(|line| !is_open(line));
+        let added = rust.difference(&lean);
+        let not_open = { open.iter() }.filter(|line| !lean.contains(*line) || rust.contains(*line));
+        missing
+            .map(|line| format!("only in Lean: {line}"))
+            .chain(added.map(|line| format!("only in Rust: {line}")))
+            .chain(not_open.map(|line| format!("not open: {line}")))
+            .collect()
+    }
+
+    #[test]
+    fn an_entry_that_only_one_table_has_is_found_unless_it_is_named_as_open() {
+        let rust = "new run queued\nnew drop -\nqueued run -\nqueued drop dropped";
+        let lean = "new run queued\nnew drop -\nqueued run -\nqueued drop dropped\n\
+                    waiting run -\nwaiting drop dropped\nnew wait waiting\nqueued wait -";
+        let open = ["waiting drop dropped", "new wait waiting"];
+        let none: [&str; 0] = [];
+        assert_eq!(differences(lean, rust, &open), none);
+        assert_eq!(differences(rust, rust, &[]), none);
+
+        assert_eq!(
+            differences(lean, rust, &open[..1]),
+            [
+                "only in Lean: new wait waiting",
+                "only in Lean: queued wait -"
+            ]
+        );
+        assert_eq!(
+            differences(rust, rust, &["queued drop dropped"]),
+            ["not open: queued drop dropped"]
+        );
+        assert_eq!(
+            differences(rust, rust, &["new wait waiting"]),
+            ["not open: new wait waiting"]
+        );
+        let other = rust.replace("new drop -", "new drop dropped");
+        assert_eq!(
+            differences(lean, &other, &open),
+            ["only in Lean: new drop -", "only in Rust: new drop dropped"]
+        );
+    }
+
     /// The rules of a task are proved about the table in `formal/`, which Lean writes into
     /// this file. A line there is a state, a trigger, and the next state.
     #[test]
     fn the_table_is_the_one_that_the_proofs_are_about() {
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../formal/table.txt");
-        let text = std::fs::read_to_string(file).unwrap();
-        let in_lean: BTreeSet<&str> = text.lines().collect();
-        let lines: Vec<String> = origins()
+        let in_lean = std::fs::read_to_string(file).unwrap();
+        let in_rust: Vec<String> = origins()
             .flat_map(|from| {
                 Trigger::VARIANTS
                     .iter()
@@ -533,14 +600,10 @@ mod tests {
                 format!("{start} {trigger} {to}")
             })
             .collect();
-        let in_rust: BTreeSet<&str> = lines.iter().map(String::as_str).collect();
-
-        let only_in_rust: Vec<_> = in_rust.difference(&in_lean).collect();
-        let only_in_lean: Vec<_> = in_lean.difference(&in_rust).collect();
+        let differences = differences(&in_lean, &in_rust.join("\n"), &OPEN);
         assert!(
-            only_in_rust.is_empty() && only_in_lean.is_empty(),
-            "only in Rust: {only_in_rust:#?}\nonly in Lean: {only_in_lean:#?}\n\
-             docs/task-model.md says how to change both"
+            differences.is_empty(),
+            "{differences:#?}\ndocs/task-model.md says how to change both"
         );
     }
 

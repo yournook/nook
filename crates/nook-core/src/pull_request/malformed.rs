@@ -23,7 +23,7 @@ use tokio::task::spawn_blocking;
 use super::{GitHub, MergeMethod, MergeTarget};
 use crate::Error;
 use crate::environment::Environment;
-use crate::issue::{named_issue, open_issues};
+use crate::issue::{answer, named_issue, open_issues};
 
 /// Runs `work` on a thread that may wait for `gh`, as the daemon does.
 fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
@@ -294,6 +294,92 @@ fn an_issue_is_refused_if_it_cannot_be_read() {
     const ALLOWED: &[Allow] = &[Allow::null("body", "`body` is null if nobody wrote a text")];
     check_issues(&issue(8), ALLOWED, |repo, environment| {
         named_issue(repo, environment, 8).map(drop)
+    });
+}
+
+/// Issue 8 as GitHub gives it in the request for the pull requests.
+fn labeled_issue() -> Value {
+    let whole = |node: Value| json!({ "pageInfo": { "hasNextPage": false }, "nodes": [node] });
+    let blocker = json!({ "number": 4, "repository": { "nameWithOwner": "yournook/app" } });
+    json!({
+        "number": 8, "url": "https://github.com/yournook/app/issues/8", "title": "Fix it",
+        "state": "OPEN", "authorAssociation": "MEMBER", "updatedAt": "2026-01-01T00:00:00Z",
+        "author": { "login": "mika" }, "repository": { "nameWithOwner": "yournook/app" },
+        "labels": whole(json!({ "name": "nook" })), "blockedBy": whole(blocker),
+    })
+}
+
+#[test]
+fn the_labeled_issues_are_refused_if_the_list_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[
+        Allow::null(
+            "data.issues.issues.pageInfo.endCursor",
+            "`endCursor` is null if the list is empty",
+        ),
+        Allow::null(
+            "data.issues.issues.nodes[].author",
+            "the account was deleted",
+        ),
+    ];
+    let info = json!({ "hasNextPage": false, "endCursor": "c1" });
+    let list = json!({ "pageInfo": info, "nodes": [labeled_issue()] });
+    let read = |github: &GitHub<'_>| {
+        let mut answers = github.ask(&[answer::list("nook", None)])?;
+        answer::read_list(&mut answers, github.repository).map(drop)
+    };
+    let mut valid = json!({ "data": { "issues": { "issues": list } } });
+    check_github(&valid, ALLOWED, read);
+
+    // A list that GitHub cut must not look whole.
+    for cut in [
+        "/data/issues/issues",
+        "/data/issues/issues/nodes/0/labels",
+        "/data/issues/issues/nodes/0/blockedBy",
+    ] {
+        let mut answer = valid.clone();
+        let list = answer.pointer_mut(cut).unwrap();
+        list["pageInfo"] = json!({ "hasNextPage": true, "endCursor": null });
+        assert!(!is_read(&answer, read), "{cut}");
+    }
+    valid["data"]["issues"]["issues"]["pageInfo"]["hasNextPage"] = json!(true);
+    assert!(is_read(&valid, read));
+}
+
+/// Whether `read` goes on with `answer`.
+fn is_read(
+    answer: &Value,
+    read: impl Fn(&GitHub<'_>) -> Result<(), Error> + Send + 'static,
+) -> bool {
+    let answer = answer.to_string();
+    blocking(move || {
+        let home = TempHome::new();
+        let gh = FixedGh::new(home.path());
+        gh.print(answer.as_bytes());
+        let environment = Environment::from_iter([("PATH", gh.path())]);
+        read(&GitHub {
+            environment: &environment,
+            repository: "yournook/app",
+        })
+        .is_ok()
+    })
+}
+
+#[test]
+fn a_labeled_issue_is_refused_if_it_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[
+        Allow::null(
+            "data.named.i8",
+            "`issue` is null if the repository does not have it any more",
+        ),
+        Allow::null("data.named.i8.author", "the account was deleted"),
+    ];
+    let mut issue = labeled_issue();
+    issue["body"] = json!("Now.");
+    let named = json!({ "nameWithOwner": "yournook/app", "i8": issue });
+    let valid = json!({ "data": { "named": named } });
+    check_github(&valid, ALLOWED, |github| {
+        let mut answers = github.ask(&[answer::named(&[8])])?;
+        answer::read_named(&mut answers, github.repository, &[8]).map(drop)
     });
 }
 

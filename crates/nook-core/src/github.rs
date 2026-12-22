@@ -3,12 +3,14 @@
 //! What GitHub answers is read strictly. Nook goes on only with an answer that has every
 //! value it asks for, and [`nullable`] marks what GitHub may leave out.
 
+use std::collections::HashMap;
+use std::fmt::{Display, Write as _};
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
@@ -67,23 +69,61 @@ impl GitHub<'_> {
         fields: &str,
         fragments: &str,
     ) -> Result<Option<T>, Error> {
-        let query = format!(
-            "query($owner: String!, $name: String!) {{ \
-             repository(owner: $owner, name: $name) {{ {fields} }} }} {fragments}"
-        );
+        let part = Part {
+            name: "repository",
+            fields: fields.to_owned(),
+            fragments,
+            may_lack: Failure::is_about_a_whole_entry,
+        };
+        self.ask(std::slice::from_ref(&part))?.take(part.name)
+    }
+
+    /// Asks for all `parts` with GraphQL in one request. What GitHub cannot read in one of
+    /// them is an error of that one alone.
+    pub(crate) fn ask(&self, parts: &[Part<'_>]) -> Result<Answers, Error> {
+        let mut query = "query($owner: String!, $name: String!) {".to_owned();
+        for Part { name, fields, .. } in parts {
+            let _ = write!(
+                query,
+                " {name}: repository(owner: $owner, name: $name) {{ {fields} }}"
+            );
+        }
+        query += " }";
+        for part in parts {
+            // GraphQL refuses a fragment that is there twice.
+            if !query.contains(part.fragments) {
+                query += " ";
+                query += part.fragments;
+            }
+        }
         let (owner, name) = self.repository.split_once('/').unwrap_or_default();
         let request = json!({ "query": query, "variables": { "owner": owner, "name": name } });
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        if !output.status.success()
-            && !misses_only_whole_entries(&output.stdout)
-            && let Some(failure) = self.failure(&output)
-        {
-            return Err(failure);
+        let mut errors = Vec::new();
+        if let Some(failure) = self.failure(&output) {
+            let Ok(failed) = serde_json::from_slice::<Failed>(&output.stdout) else {
+                return Err(failure);
+            };
+            errors = failed.errors;
+            let of_a_part = |error: &Failure| parts.iter().any(|part| error.is_in(part.name));
+            if !errors.iter().all(of_a_part) {
+                return Err(failure);
+            }
         }
-        let answer: Answer<T> = parsed(&output.stdout)
+        let mut answer: Answer = parsed(&output.stdout)
             .map_err(|unreadable| self.failure(&output).unwrap_or(unreadable))?;
-        Ok(answer.data.repository)
+        let read = |part: &Part<'_>| {
+            let mut errors = errors.iter().filter(|error| error.is_in(part.name));
+            let found = if errors.all(part.may_lack) {
+                let found = answer.data.remove(part.name);
+                found.ok_or_else(|| unreadable(format!("it has no {:?}", part.name)))
+            } else {
+                Err(self.failure(&output).expect("only a failure has errors"))
+            };
+            (part.name.to_owned(), found)
+        };
+        Ok(Answers(parts.iter().map(read).collect()))
     }
 
     /// Runs `gh api` with `args`.
@@ -139,29 +179,32 @@ impl GitHub<'_> {
     }
 }
 
+/// Fields of the repository that a request with GraphQL asks for under a name.
+pub(crate) struct Part<'a> {
+    /// What the answer has them under.
+    pub(crate) name: &'static str,
+    pub(crate) fields: String,
+    /// The fragments that are named in the fields.
+    pub(crate) fragments: &'a str,
+    /// Whether the rest of the part can be used although GitHub could not read something.
+    pub(crate) may_lack: fn(&Failure) -> bool,
+}
+
+/// What GitHub said about each [`Part`].
+pub(crate) struct Answers(HashMap<String, Result<Value, Error>>);
+
+impl Answers {
+    /// The part `name`, which was asked for, or `None` if GitHub shows no such repository.
+    pub(crate) fn take<T: DeserializeOwned>(&mut self, name: &str) -> Result<Option<T>, Error> {
+        let part = self.0.remove(name).expect("the part was asked for")?;
+        serde_json::from_value(part).map_err(unreadable)
+    }
+}
+
 /// The answer to a query with GraphQL.
 #[derive(Deserialize)]
-#[serde(bound = "T: DeserializeOwned")]
-struct Answer<T> {
-    data: Data<T>,
-}
-
-#[derive(Deserialize)]
-#[serde(bound = "T: DeserializeOwned")]
-struct Data<T> {
-    #[serde(deserialize_with = "nullable")]
-    repository: Option<T>,
-}
-
-/// Whether `answer`, with which `gh` failed, only lacks whole fields of the query, such as
-/// a pull request that GitHub does not show. For a part of one that GitHub could not read,
-/// such as its reviews, it sends `null`, which must not be read as "there are none".
-fn misses_only_whole_entries(answer: &[u8]) -> bool {
-    serde_json::from_slice::<Failed>(answer).is_ok_and(|failed| {
-        let mut paths = failed.errors.iter().map(|error| error.path.len());
-        // `repository`, or `repository` and the name of a field in the query.
-        paths.all(|depth| (1..=2).contains(&depth))
-    })
+struct Answer {
+    data: HashMap<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -169,10 +212,31 @@ struct Failed {
     errors: Vec<Failure>,
 }
 
+/// Something that GitHub could not read. It sends `null` for it, which must not be read as
+/// "there are none".
 #[derive(Deserialize)]
-struct Failure {
-    /// The keys and indexes that lead to what is missing.
-    path: Vec<IgnoredAny>,
+pub(crate) struct Failure {
+    /// The keys and indexes that lead to it. The first one is the name of the part.
+    path: Vec<Value>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+}
+
+impl Failure {
+    fn is_in(&self, part: &str) -> bool {
+        self.path.first().is_some_and(|first| first == part)
+    }
+
+    /// Whether it is the part or a whole field of it, such as a pull request that GitHub
+    /// does not show, and not something inside of one, such as its reviews.
+    pub(crate) fn is_about_a_whole_entry(&self) -> bool {
+        self.path.len() <= 2
+    }
+
+    /// Whether it is a whole entry that GitHub does not have, or hides from the login.
+    pub(crate) fn is_a_missing_entry(&self) -> bool {
+        self.is_about_a_whole_entry() && self.kind.as_deref() == Some("NOT_FOUND")
+    }
 }
 
 /// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
@@ -188,9 +252,14 @@ where
 
 /// The JSON that GitHub answered.
 fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
-    serde_json::from_slice(answer).map_err(|error| Error::GitHub {
-        detail: format!("the answer cannot be read: {error}"),
-    })
+    serde_json::from_slice(answer).map_err(unreadable)
+}
+
+/// The error for an answer that Nook cannot use because of `why`.
+pub(crate) fn unreadable(why: impl Display) -> Error {
+    Error::GitHub {
+        detail: format!("the answer cannot be read: {why}"),
+    }
 }
 
 /// `text` as a value in the query of a URL.

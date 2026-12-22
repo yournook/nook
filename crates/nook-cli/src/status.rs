@@ -10,6 +10,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
     Subject, Verdict,
 };
+use nook_core::issue::known::IssueSync;
 use nook_core::limit;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
@@ -22,7 +23,7 @@ use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
+use nook_client::text::{WAITS_FOR_YOU, age, one_line, quiet};
 
 use crate::{Here, terminal};
 
@@ -38,6 +39,9 @@ const JSON_VERSION: u32 = 2;
 /// whole text that the agent got if it differs, the notes that it left for you,
 /// the check results, why the task needs review, the changed files, and the log
 /// files of that task. `nook task message` prints the last message of the agent.
+///
+/// If Nook keeps reading the issues of the project, the list ends with when it read them
+/// last, and why not later.
 ///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
@@ -68,6 +72,7 @@ struct Output<'a, T> {
 #[derive(Debug, Serialize)]
 struct List {
     tasks: Vec<TaskReport>,
+    issues: Option<IssueSync>,
 }
 
 #[derive(Debug, Serialize)]
@@ -107,19 +112,23 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let mut tasks = match here.connection.request(&request)? {
-            Response::Tasks { tasks } => tasks,
+        let (mut tasks, issues) = match here.connection.request(&request)? {
+            Response::Tasks { tasks, issues } => (tasks, issues),
             other => return Err(client::unexpected(other)),
         };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
         if json {
-            to_json(&here.project, List { tasks })?
+            to_json(&here.project, List { tasks, issues })?
         } else if closed {
             closed_list(&here.registry.label(&here.project), &tasks)
         } else {
-            list(&here.registry.label(&here.project), &tasks)
+            let tasks = list(&here.registry.label(&here.project), &tasks);
+            match issues {
+                Some(issues) => format!("{tasks}\n{}\n", issues_line(&issues, SystemTime::now())),
+                None => tasks,
+            }
         }
     };
     terminal::print(&text)
@@ -186,6 +195,20 @@ fn list(project: &str, tasks: &[TaskReport]) -> String {
         );
     }
     text
+}
+
+/// When the issues on GitHub were read last, and why not later.
+fn issues_line(issues: &IssueSync, now: SystemTime) -> String {
+    let read = match issues.last_read {
+        Some(time) => format!("read {} ago", age(time, now)),
+        None => "not read yet".to_owned(),
+    };
+    let problem = { issues.problem.as_ref() }
+        .map_or_else(String::new, |problem| format!(", {}", one_line(problem)));
+    format!(
+        "issues labeled \"{}\": {read}{problem}",
+        one_line(&issues.label)
+    )
 }
 
 fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
@@ -652,7 +675,9 @@ mod tests {
     use nook_core::status::{AgentReport, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
-    use super::{activity, agent_sections, pull_request_line, rows};
+    use nook_core::issue::known::IssueSync;
+
+    use super::{activity, agent_sections, issues_line, pull_request_line, rows};
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -691,6 +716,32 @@ mod tests {
         assert_eq!(
             lines(&task(printed, true)),
             expected("waits for you", Some("waits for you · quiet 4m"))
+        );
+    }
+
+    #[test]
+    fn the_line_about_the_issues_says_when_they_were_read_and_why_not() {
+        let read = UNIX_EPOCH + Duration::from_hours(1);
+        let line = |last_read, problem: Option<&str>| {
+            let issues = IssueSync {
+                repository: None,
+                label: "nook".to_owned(),
+                last_read,
+                problem: problem.map(str::to_owned),
+            };
+            issues_line(&issues, read + Duration::from_mins(4))
+        };
+        assert_eq!(
+            line(Some(read), None),
+            "issues labeled \"nook\": read 4m ago"
+        );
+        assert_eq!(
+            line(Some(read), Some("no\nanswer")),
+            "issues labeled \"nook\": read 4m ago, no answer"
+        );
+        assert_eq!(
+            line(None, Some("no answer")),
+            "issues labeled \"nook\": not read yet, no answer"
         );
     }
 

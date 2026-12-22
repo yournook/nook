@@ -3,12 +3,15 @@ The states of a task, what can happen to it, and the transition table.
 
 This is `next` in `crates/nook-core/src/transition.rs`, which also says what each state and
 each trigger means. `WriteTable.lean` writes the table into `table.txt`, and a Rust test
-compares that file with the code.
+compares that file with the code. The state `waiting` and the triggers `runWaiting`,
+`dependenciesMet`, and `dependencyOpen` are not in the code yet. That test names their entries.
 -/
 
 namespace Nook
 
 inductive State where
+  /-- Waits for the tasks that it depends on. It is not in the queue for a slot. -/
+  | waiting
   | queued
   | preparing
   | running
@@ -53,6 +56,13 @@ inductive Trigger where
   | fix
   | fixAtLimit
   | nothingFixed
+  /-- `run` for a task that depends on one that is not Passed or Merged. -/
+  | runWaiting
+  /-- Every task that a waiting task depends on is Passed or Merged. -/
+  | dependenciesMet
+  /-- A queued task depends on one that is not Passed or Merged: it got another dependency, a
+  person asked for another run of it, or a dependency that was Passed runs again. -/
+  | dependencyOpen
   deriving DecidableEq, Repr
 
 /-- The state that a trigger moves a task to, or `none` if the table does not allow it. The
@@ -60,10 +70,16 @@ task is in the given state, where `none` is a task that does not exist yet. -/
 def next : Option State → Trigger → Option State
   | none, .run => some .preparing
   | none, .runAtLimit => some .queued
+  | none, .runWaiting => some .waiting
+
+  | some .waiting, .dependenciesMet => some .queued
+  | some .waiting, .cancel => some .cleaned
+  | some .waiting, .drop => some .dropped
 
   | some .queued, .slotFreed => some .preparing
   | some .queued, .cancel => some .cleaned
   | some .queued, .drop => some .dropped
+  | some .queued, .dependencyOpen => some .waiting
 
   | some .preparing, .preparationSucceeded => some .running
   | some .preparing, .preparationFailed => some .error
@@ -125,15 +141,15 @@ def next : Option State → Trigger → Option State
   | _, _ => none
 
 def State.all : List State :=
-  [.queued, .preparing, .running, .verifying, .needsReview, .passed, .failed, .error, .cleaned,
-    .dropped, .merged]
+  [.waiting, .queued, .preparing, .running, .verifying, .needsReview, .passed, .failed, .error,
+    .cleaned, .dropped, .merged]
 
 def Trigger.all : List Trigger :=
   [.run, .runAtLimit, .slotFreed, .cancel, .preparationSucceeded, .preparationFailed,
     .agentSucceeded, .agentFailed, .agentTimedOut, .interrupted, .settingsChanged, .commitFailed,
     .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .approve, .reject, .clean, .drop,
     .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
-    .fixAtLimit, .nothingFixed]
+    .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen]
 
 /-- So `table.txt` leaves out no state. -/
 theorem State.mem_all (state : State) : state ∈ State.all := by

@@ -180,7 +180,8 @@ $ nook status --json
       "waiting_check": null,
       "activity": null
     }
-  ]
+  ],
+  "issues": null
 }
 
 $ nook status 1 --json

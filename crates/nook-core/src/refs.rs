@@ -249,8 +249,7 @@ fn differences(
         .chain(now.keys().filter(|name| !before.contains_key(*name)));
     names
         .map(|name| RefChange {
-            // As in `url.https://<token>@github.com/.insteadOf`.
-            name: without_logins(name),
+            name: name.clone(),
             old: before.get(name).cloned(),
             new: now.get(name).cloned(),
         })
@@ -298,7 +297,8 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
 }
 
 /// The settings in `common`, the Git directory that the worktrees of a repository share,
-/// and in `own`, that of one of them. Each has a hash of its value.
+/// and in `own`, that of one of them. Each has a hash of its value, and a name without
+/// logins.
 fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, Error> {
     let mut settings = BTreeMap::new();
     for (file, path) in [
@@ -317,7 +317,10 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
             // Git writes this section itself when it creates, pushes, or deletes
             // a branch, and nothing in it changes what is committed or run.
             if !key.starts_with("branch.") {
-                let value = values.entry(format!("{file} {key}")).or_default();
+                // As in `url.https://<token>@github.com/.insteadOf`. Keys that differ only
+                // in the login share a hash, which still holds each of them.
+                let name = format!("{file} {}", without_logins(key));
+                let value = values.entry(name).or_default();
                 value.push_str(&entry);
                 value.push('\0');
             }

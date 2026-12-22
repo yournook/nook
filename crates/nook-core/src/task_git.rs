@@ -72,10 +72,21 @@ impl TaskGit {
     ///
     /// Fails if `worktree` is in no repository or a file of it cannot be read.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
+        let git_dir = dir_of(worktree, "--git-dir")?;
+        let common_dir = dir_of(worktree, "--git-common-dir")?;
+        Self::with_dirs(worktree, git_dir, common_dir, index)
+    }
+
+    fn with_dirs(
+        worktree: &Path,
+        git_dir: PathBuf,
+        common_dir: PathBuf,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
         let git = Self {
             worktree: worktree.to_path_buf(),
-            git_dir: dir_of(worktree, "--git-dir")?,
-            common_dir: dir_of(worktree, "--git-common-dir")?,
+            git_dir,
+            common_dir,
             index,
             objects: None,
             filled_in: Vec::new(),
@@ -126,7 +137,7 @@ impl TaskGit {
         if points_back != canonical(worktree)?.join(".git") {
             return Err(gone());
         }
-        Self::open(worktree, index)
+        Self::with_dirs(worktree, git_dir, common_dir, index)
     }
 
     /// Finds the submodules that are filled in now, also those in other submodules. No

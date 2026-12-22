@@ -105,7 +105,7 @@ impl Snapshot {
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
     /// `lock` is the lock file of the project, and `git` that of the worktree of the
-    /// task.
+    /// task, from [`TaskGit::reopen`].
     pub(crate) fn take(
         store: &EventStore,
         lock: &Path,
@@ -121,7 +121,7 @@ impl Snapshot {
         let tasks = tasks.collect();
         let refs = read_refs(repo)?;
         let settings = Arc::new(GitSettings::read(git)?);
-        let others = OtherWorktrees::find(repo, git.git_dir())?;
+        let others = OtherWorktrees::find(git);
         Ok(Self {
             refs,
             settings,

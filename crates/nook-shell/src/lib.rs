@@ -1,19 +1,24 @@
 //! Takes a shell command line apart into the commands that it runs.
 //!
 //! `cd app && git push`, `sh -c "git push"`, and `env X=1 git push` all run `git push`,
-//! and `echo "git push"` does not. [`take_apart`] tells them apart. It decides nothing
-//! about what it finds, and it uses no network, no files, and no process.
+//! and `echo "git push"` does not. [`take_apart`] tells them apart, and [`Rules::check`]
+//! decides whether one of them is forbidden. Both use no network, no files, and no process.
 //!
-//! It never guesses. What depends on something that only happens when the line runs is a
-//! [`Part::Unknown`] or a [`Word::Unknown`]. It rather names a command that may not run,
-//! such as one after `false &&` or in a function that nothing calls, than leave one out.
+//! [`take_apart`] never guesses. What depends on something that only happens when the line
+//! runs is a [`Part::Unknown`] or a [`Word::Unknown`]. It rather names a command that may
+//! not run, such as one after `false &&` or in a function that nothing calls, than leave
+//! one out.
 //!
 //! It reads the syntax of `sh` and `bash`. It looks into the programs in `programs.rs`,
-//! such as `sudo` and `find -exec`. Any other program that runs a command, such as `ssh`
-//! or `make`, is only named itself, with its words.
+//! such as `sudo` and `find -exec`. The code that `python -c` or `ssh` runs is unknown. Any
+//! other program that runs a command, such as `make`, is only named itself, with its words.
 
+mod forbid;
+mod git;
 mod programs;
 mod syntax;
+
+pub use forbid::{CommandPattern, Decision, DefaultRule, Refusal, Rule, Rules};
 
 /// Something that a command line does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +51,8 @@ pub enum Word {
 pub enum Reason {
     /// The name of the program is put together when it runs, as in `$X push`.
     ProgramName,
-    /// A script is put together when it runs, as in `eval "$X"` and `sh -c "$X"`.
+    /// A script is put together when it runs, as in `eval "$X"` and `sh -c "$X"`, is in
+    /// another language, as in `python -c`, or runs on another machine, as with `ssh`.
     Script,
     /// A shell reads the script from a file.
     ScriptFile,

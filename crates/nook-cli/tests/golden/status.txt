@@ -18,7 +18,8 @@ ID  STATE         BRANCH         REASON
 18  verifying     nook/18        the agent exited with code 0
 19  error         nook/19        stopped by the user
 20  failed        nook/20        checks failed: "clippy" exited with code 101
-21  waiting       nook/21        waits for task 8 (cleaned, so it never passes), task 11 (failed)
+21  passed        nook/21        every check passed
+22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed)
 
 2 closed tasks, see `nook status --closed`
 
@@ -165,6 +166,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/9/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
@@ -188,6 +191,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/10/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
@@ -216,6 +221,8 @@ signals
   nothing_changed  nothing changed compared to the base commit ba5e
   nothing_changed  src/lib.rs: about a file
   nothing_changed  src/lib.rs:12: about a line
+  nothing_changed  about a moved test
+                     tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/11/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
 
@@ -416,8 +423,33 @@ logs
   test    /home/dev/.nook/projects/app/logs/20/check-3.{stdout,stderr}
 
 $ nook status 21
-task 21 waiting
+task 21 passed
+  reason    every check passed
+  branch    nook/21
+  worktree  /home/dev/.nook/worktrees/app/nook-21
+  commit    c0ffee
+
+checks
+  fmt   passed in 0.3s
+  test  passed in 12.3s
+
+still ran after its step had ended
+  fmt   ?     something that Nook could not find
+  test  4242  java GradleDaemon
+  test  97    node \u{1b}[31mred
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/21/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/21/check-1.{stdout,stderr}
+  test   /home/dev/.nook/projects/app/logs/21/check-2.{stdout,stderr}
+
+$ nook status 22
+task 22 waiting
   waiting  waits for task 8 (cleaned, so it never passes), task 11 (failed)
   reason   a task that it needs is not done
-  branch   nook/21
+  branch   nook/22
 

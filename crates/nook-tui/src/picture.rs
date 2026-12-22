@@ -447,6 +447,7 @@ fn write_pictures() {
                 usage_pictures(scheme, size),
                 running_pictures(scheme, size),
                 asked_screens(scheme, size),
+                left_screens(scheme, size),
                 note_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {

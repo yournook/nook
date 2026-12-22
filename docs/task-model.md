@@ -58,7 +58,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
-- **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. The model has it as an event of its own, `nothingHappened`.
+- **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
 - **The order of the queue.** The model lets any queued task that may start be the next one. The order decides which task is next, not whether it may start, so the rules hold for every order. They do not say that a task gets its turn at some point.
 - **What stops a project.** The model lets a stop happen at any time, for any reason. If a failure stopped the project, the other tasks could not start anymore, which rule 2 does not allow.
 

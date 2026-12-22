@@ -16,8 +16,8 @@
 //! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
 //! does not know the kind never meets it.
 //!
-//! A new [`TaskState`] and a new [`SignalKind`] need both too, because an older
-//! nook cannot read an event that names one.
+//! A new [`TaskState`], a new [`SignalKind`], and a new [`Subject`] need both too,
+//! because an older nook cannot read an event that names one.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -30,6 +30,7 @@ pub use crate::config::event::*;
 pub use crate::decision::event::*;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
+pub use crate::left::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
 pub use crate::prepared::event::*;
@@ -72,6 +73,7 @@ pub enum Event {
     PushFailed(PushFailed),
     IssueOpened(IssueOpened),
     RefsRead(RefsRead),
+    ProcessesLeft(ProcessesLeft),
 }
 
 /// An event as stored.

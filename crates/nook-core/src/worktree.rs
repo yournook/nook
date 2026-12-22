@@ -25,7 +25,8 @@
 //! Dropping a task, which the user gives up, also cancels one that has not started and removes
 //! the worktree, but never the branch. What was not committed is committed to it
 //! first. The task can run again later: `restore` makes a new worktree from the
-//! branch, which is prepared like the first one.
+//! branch, which is prepared like the first one. If nothing happens in that run, the task
+//! is dropped as before, and the new worktree is removed in the same way.
 //!
 //! A task whose pull request was merged is closed like a dropped one, but its branch is
 //! deleted if it points to the commit that GitHub merged.
@@ -53,7 +54,7 @@ pub(crate) mod protocol;
 pub(crate) use clean::has_worktree;
 pub use clean::{KeptBecause, Outcome, clean};
 pub use drop_task::DropOutcome;
-pub(crate) use drop_task::{Place, close_merged, drop_task, was_branch_deleted};
+pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branch_deleted};
 pub use prepare::{Preparation, prepare};
 pub use protocol::Ended;
 

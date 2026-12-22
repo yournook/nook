@@ -8,6 +8,7 @@ pub(crate) use super::dialogs::*;
 pub(crate) use super::fix::*;
 pub(crate) use super::gate::*;
 pub(crate) use super::issue::*;
+pub(crate) use super::left::*;
 pub(crate) use super::note::*;
 pub(crate) use super::project::*;
 pub(crate) use super::pull_request::*;

@@ -133,6 +133,31 @@ pub(crate) fn drop_task(
     Ok(Ended::new(task, outcome))
 }
 
+/// Removes the worktree that a retry made for the dropped task `id`, before the task goes
+/// back to `stop`, the change that dropped it. As in [`drop_task`], the branch stays and
+/// gets what is not committed, such as what the setup of the worktree left. Returns `stop`,
+/// whose reason then also says which commit has that.
+///
+/// The caller is the run of the task, whose processes have all ended.
+///
+/// # Errors
+///
+/// Fails as [`drop_task`] does, except for the state of the task.
+pub(crate) fn drop_again(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    id: TaskId,
+    stop: StateChanged,
+) -> Result<StateChanged, Error> {
+    let _lock = ProjectLock::acquire(place.lock)?;
+    let (task, history) = (store.task(id)?, store.history(id)?);
+    let outcome = close_worktree(store, place, &task, &history)?;
+    Ok(StateChanged {
+        reason: with_details(stop.reason, outcome.saved()),
+        ..stop
+    })
+}
+
 /// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as
 /// [`drop_task`] gives one up: the worktree is removed, and the logs stay. The local branch
 /// is deleted if it points to `merged`, the last commit of the pull request when it was

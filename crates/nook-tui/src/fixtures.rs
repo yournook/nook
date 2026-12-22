@@ -39,6 +39,7 @@ mod dialogs;
 mod fix;
 mod gate;
 mod issue;
+mod left;
 mod note;
 mod project;
 mod pull_request;
@@ -340,6 +341,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         push_failed: overview.push_failed.clone(),
         issue: overview.issue.clone(),
+        left_running: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {

@@ -2,6 +2,7 @@
 
 use std::num::NonZeroUsize;
 
+use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -29,6 +30,10 @@ pub struct ConfigRecorded {
     /// than this field have none.
     #[serde(default)]
     pub protect: Vec<Protect>,
+    /// The commands that the agent must not run. Events older than this field have no
+    /// rules of the user, and every default applies.
+    #[serde(default)]
+    pub forbid: Rules,
     /// The rules for the risk, each with the file it is from. Events older than
     /// this field have none.
     #[serde(default)]
@@ -54,6 +59,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
             agents: config.agents.clone(),
             gates: config.gates.clone(),
             protect: config.protect.clone(),
+            forbid: config.forbid.clone(),
             risk: config.risk.clone(),
             auto_pull_request: config.auto_pull_request,
             worktree: config.worktree.clone(),
@@ -79,8 +85,11 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
+    use std::collections::BTreeMap;
     use std::num::NonZeroUsize;
     use std::time::Duration;
+
+    use nook_shell::{Decision, DefaultRule, Rule, Rules};
 
     use super::ConfigRecorded;
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
@@ -114,6 +123,13 @@ pub(crate) mod samples {
                 reason: "people approve the specs".to_owned(),
                 file: ConfigFile::Project,
             }],
+            forbid: Rules {
+                off: vec![DefaultRule::Gh],
+                own: vec![Rule {
+                    commands: vec!["terraform apply *".parse().unwrap()],
+                    reason: "it changes the servers".to_owned(),
+                }],
+            },
             risk: vec![RiskRule {
                 paths: vec!["Cargo.lock".parse().unwrap()],
                 level: RiskLevel::High,
@@ -129,6 +145,17 @@ pub(crate) mod samples {
                 shared: vec!["target".into()],
             },
             env: vec!["API_KEY".to_owned()],
+        }
+    }
+
+    #[test]
+    fn a_configuration_from_before_there_were_forbidden_commands_has_the_defaults() {
+        let mut recorded = serde_json::to_value(sample_config()).unwrap();
+        recorded.as_object_mut().unwrap().remove("forbid").unwrap();
+        let old: ConfigRecorded = serde_json::from_value(recorded).unwrap();
+        for line in ["git push", "gh pr merge", "nook run"] {
+            let decision = old.forbid.check(line, &BTreeMap::new());
+            assert!(matches!(decision, Decision::Forbidden(_)), "{line}");
         }
     }
 

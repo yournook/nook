@@ -16,7 +16,7 @@
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#gates                           │
+  │                        │ /terminal-ui/gates.md                           │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯

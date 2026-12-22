@@ -16,7 +16,7 @@
  R│                        │ to talk     An agent needs interactive_args.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#agents                          │
+  │                        │ /terminal-ui/agents.md                          │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯

@@ -16,7 +16,7 @@
  R│                        │ claude -    The usage of your plan is unknown.  │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui.md#the-board                       │
+  │                        │ /terminal-ui/board.md                           │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
@@ -200,8 +200,8 @@
 18:3-26 on panel
 18:27-27 line on panel
 18:28-28 on panel
-18:29-53 blue on panel underlined
-18:54-76 on panel
+18:29-49 blue on panel underlined
+18:50-76 on panel
 18:77-77 blue on panel
 19:2-2 blue on panel
 19:3-26 on panel

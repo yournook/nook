@@ -142,7 +142,8 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     for problem in details.pull_request_problems() {
         match problem {
             // There is nothing left to push to, and the user decides about the rest.
-            Problem::Merged => {}
+            // GitHub has to run them again, which is not the agent's to do.
+            Problem::Merged | Problem::ChecksCancelled(_) => {}
             Problem::Closed => found.push(Fault::Closed),
             Problem::Conflict(base) => found.push(Fault::Conflict {
                 base: base.to_owned(),

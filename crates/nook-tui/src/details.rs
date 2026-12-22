@@ -716,6 +716,7 @@ fn next_for_pull_request(overview: &Task) -> String {
     match problems.first() {
         Some(Problem::ChangesRequested(_)) => "fix gives the review to the agent".to_owned(),
         Some(Problem::ChecksFailed(_)) => "fix gives the log to the agent".to_owned(),
+        Some(Problem::ChecksCancelled(_)) => "O opens GitHub, to run it again".to_owned(),
         Some(Problem::Conflict(base)) => format!("fix lets the agent merge {base}"),
         // Another pull request can take the place of one that is closed. After a
         // merge, the task may have more to push.
@@ -962,6 +963,7 @@ fn short(problem: &Problem<'_>) -> &'static str {
         Problem::Conflict(_) => "conflict",
         Problem::ChangesRequested(_) => "changes requested",
         Problem::ChecksFailed(_) => "check failed",
+        Problem::ChecksCancelled(_) => "check cancelled",
     }
 }
 
@@ -1087,10 +1089,20 @@ fn review_lines(
         .checks
         .iter()
         .any(|check| check.outcome.counts_as_failed());
+    let has_cancelled = status
+        .checks
+        .iter()
+        .any(|check| check.outcome == PullRequestCheckOutcome::Cancelled);
     let other = other_commits.map(|said| (Plain, row("other commits", said)));
     let mut lines: Vec<_> = other.into_iter().collect();
     lines.push((
-        if has_failed { Failure } else { Plain },
+        if has_failed {
+            Failure
+        } else if has_cancelled {
+            Waits
+        } else {
+            Plain
+        },
         row("checks on GitHub", &checks),
     ));
     for check in status
@@ -1133,6 +1145,7 @@ fn check_text(check: &PullRequestCheck) -> String {
         PullRequestCheckOutcome::Failed => format!("✗ {name}"),
         PullRequestCheckOutcome::Running => format!("▸ {name}"),
         PullRequestCheckOutcome::RunningAgain => format!("▸ {name} runs again"),
+        PullRequestCheckOutcome::Cancelled => format!("○ {name} cancelled"),
     }
 }
 
@@ -2563,7 +2576,7 @@ mod tests {
 
     #[test]
     fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
-        use PullRequestCheckOutcome::{Failed, Running};
+        use PullRequestCheckOutcome::{Cancelled, Failed, Running};
         use ReviewVerdict::ChangesRequested;
         let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
         let merged_but_open = in_state(github(), PullRequestState::Merged);
@@ -2585,6 +2598,11 @@ mod tests {
                 with_status(1, with_check(github(), "test", Failed), 60),
                 "? undecided  PR #40 CI failed: test",
                 "fix gives the log to the agent",
+            ),
+            (
+                with_status(1, with_check(github(), "test", Cancelled), 60),
+                "? undecided  PR #40 CI cancelled: test",
+                "O opens GitHub, to run it again",
             ),
             (
                 with_status(1, conflicting(github(), None), 60),
@@ -2747,6 +2765,20 @@ mod tests {
             assert!(steps.ends_with("p tries again"), "{steps}");
             assert!(screen.contains("▸ the remote said no"), "{screen}");
             assert!(screen.contains(&format!("╭─ {heading} ─")), "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_cancelled_check_is_told_from_a_failed_one() {
+        let status = with_check(github(), "macos", PullRequestCheckOutcome::Cancelled);
+        let mut app = of_pull_request(with_status(1, status, 60));
+        let shown = screen(&mut app);
+
+        for text in [
+            "check cancelled, nook/1 into main",
+            "checks on GitHub  ○ macos cancelled",
+        ] {
+            assert!(shown.contains(text), "{text:?} is not on\n{shown}");
         }
     }
 

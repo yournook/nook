@@ -295,7 +295,7 @@ fn id(id: u64) -> TaskId {
 
 #[tokio::test]
 async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() {
-    use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
+    use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running, RunningAgain};
 
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     let verdict = |fixture: &Fixture| {
@@ -351,11 +351,16 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     assert_eq!(fixture.problems(), Vec::<String>::new());
     fixture.github.set_draft(1, false);
 
-    for conclusion in ["CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"] {
+    for conclusion in ["TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"] {
         fixture.github.set_checks(1, &[("test", Some(conclusion))]);
         fixture.round().await;
         assert_eq!(verdict(&fixture), [Failed], "{conclusion}");
     }
+    // Nothing that the agent could fix, but it has to run again.
+    fixture.github.set_checks(1, &[("test", Some("CANCELLED"))]);
+    fixture.round().await;
+    assert_eq!(verdict(&fixture), [Cancelled]);
+    assert_eq!(fixture.problems(), ["CI cancelled: test"]);
     fixture.github.set_checks(1, &passed);
 
     fixture

@@ -333,7 +333,10 @@ impl Task {
             TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
             TaskState::Passed => {
                 let problems = self.pull_request_problems();
-                problems.iter().any(|problem| *problem != Problem::Merged)
+                let fixes = |problem: &Problem| {
+                    !matches!(problem, Problem::Merged | Problem::ChecksCancelled(_))
+                };
+                problems.iter().any(fixes)
             }
             _ => false,
         }

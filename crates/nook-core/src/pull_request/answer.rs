@@ -347,7 +347,7 @@ impl Rollup {
 
 impl Context {
     fn check(self) -> PullRequestCheck {
-        use PullRequestCheckOutcome::{Failed, Passed, Running};
+        use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running};
 
         match self {
             Self::CheckRun {
@@ -365,6 +365,7 @@ impl Context {
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
+                        Some("CANCELLED" | "STALE") => Cancelled,
                         _ => Failed,
                     },
                     url: details_url,
@@ -502,7 +503,7 @@ mod tests {
 
     #[test]
     fn every_kind_of_check_is_read() {
-        use PullRequestCheckOutcome::{Failed, Passed, Running};
+        use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running};
 
         let run = |name: &str, status: &str, conclusion: Option<&str>, app: &str| {
             json!({
@@ -516,6 +517,25 @@ mod tests {
             run("app", "COMPLETED", Some("NEUTRAL"), "other"),
             run("queued", "QUEUED", None, "other"),
             run("stale", "COMPLETED", Some("STALE"), "other"),
+            run(
+                "cancelled",
+                "COMPLETED",
+                Some("CANCELLED"),
+                "github-actions"
+            ),
+            run(
+                "timed out",
+                "COMPLETED",
+                Some("TIMED_OUT"),
+                "github-actions"
+            ),
+            run(
+                "no runner",
+                "COMPLETED",
+                Some("STARTUP_FAILURE"),
+                "github-actions"
+            ),
+            run("new", "COMPLETED", Some("SOMETHING_NEW"), "other"),
             context("ok", "SUCCESS"),
             context("waits", "EXPECTED"),
             context("broken", "ERROR"),
@@ -529,7 +549,11 @@ mod tests {
                 ("action", Failed, Some(7)),
                 ("app", Passed, None),
                 ("queued", Running, None),
-                ("stale", Failed, None),
+                ("stale", Cancelled, None),
+                ("cancelled", Cancelled, Some(7)),
+                ("timed out", Failed, Some(7)),
+                ("no runner", Failed, Some(7)),
+                ("new", Failed, None),
                 ("ok", Passed, None),
                 ("waits", Running, None),
                 ("broken", Failed, None),
@@ -553,6 +577,15 @@ mod tests {
         assert_eq!(whole.checks.len(), 1);
         let passed = read(with_checks(pull(), "SUCCESS", true, &nodes));
         assert_eq!(passed.checks.len(), 1);
+
+        // A cancelled one may be why GitHub says it failed, or another one may have failed.
+        let cancelled = json!([{
+            "__typename": "CheckRun", "name": "cancelled", "status": "COMPLETED",
+            "conclusion": "CANCELLED", "databaseId": 7, "detailsUrl": null,
+            "checkSuite": { "app": null },
+        }]);
+        let cut = read(with_checks(pull(), "FAILURE", true, &cancelled));
+        assert!(cut.checks[1].outcome.counts_as_failed());
     }
 
     #[test]

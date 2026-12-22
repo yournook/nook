@@ -221,6 +221,14 @@ fn pull_request(
                     }
                 }
             }
+            Problem::ChecksCancelled(names) => {
+                let _ = write!(
+                    text,
+                    "These checks on GitHub were cancelled: {}. That says nothing about the \
+                     code, and the user runs them again on GitHub.",
+                    names.join(", ")
+                );
+            }
         }
     }
     text

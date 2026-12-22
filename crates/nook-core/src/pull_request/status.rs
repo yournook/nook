@@ -139,8 +139,11 @@ pub enum PullRequestCheckOutcome {
     RunningAgain,
     /// It passed, was skipped, or does not say.
     Passed,
-    /// It failed, was cancelled, or needs an action.
+    /// It failed, timed out, could not start, or needs an action.
     Failed,
+    /// It was cancelled or went stale on GitHub. That says nothing about the code, and it
+    /// has to run again there.
+    Cancelled,
 }
 
 impl PullRequestCheckOutcome {
@@ -310,6 +313,8 @@ pub enum Problem<'a> {
     ChangesRequested(Vec<&'a str>),
     /// These checks failed.
     ChecksFailed(Vec<&'a str>),
+    /// These checks were cancelled, and none failed.
+    ChecksCancelled(Vec<&'a str>),
 }
 
 /// What the card of a task says after the number of the pull request.
@@ -321,6 +326,7 @@ impl fmt::Display for Problem<'_> {
             Self::Conflict(base) => write!(f, "conflicts with {base}"),
             Self::ChangesRequested(_) => f.write_str("changes requested"),
             Self::ChecksFailed(names) => write!(f, "CI failed: {}", names.join(", ")),
+            Self::ChecksCancelled(names) => write!(f, "CI cancelled: {}", names.join(", ")),
         }
     }
 }
@@ -358,18 +364,22 @@ pub(crate) fn problems<'a>(
     if !by.is_empty() {
         found.push(Problem::ChangesRequested(by));
     }
-    let failed = status
-        .checks
-        .iter()
-        .filter(|check| check.outcome.counts_as_failed());
-    let mut names: Vec<&str> = Vec::new();
-    for check in failed {
-        if !names.contains(&check.name.as_str()) {
-            names.push(&check.name);
+    let names = |is: fn(PullRequestCheckOutcome) -> bool| {
+        let mut names: Vec<&str> = Vec::new();
+        for check in status.checks.iter().filter(|check| is(check.outcome)) {
+            if !names.contains(&check.name.as_str()) {
+                names.push(&check.name);
+            }
         }
-    }
-    if !names.is_empty() {
-        found.push(Problem::ChecksFailed(names));
+        names
+    };
+    let failed = names(PullRequestCheckOutcome::counts_as_failed);
+    // A failed check is fixed first, and the fix runs the cancelled ones again.
+    let cancelled = names(|outcome| outcome == PullRequestCheckOutcome::Cancelled);
+    if !failed.is_empty() {
+        found.push(Problem::ChecksFailed(failed));
+    } else if !cancelled.is_empty() {
+        found.push(Problem::ChecksCancelled(cancelled));
     }
     found
 }

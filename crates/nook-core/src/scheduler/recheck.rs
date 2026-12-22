@@ -3,21 +3,13 @@
 //! Preparing, which creates a worktree, and what was verified could change
 //! while it waited.
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
+use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::branch::ensure_at;
-use crate::config::load_project;
-use crate::event::StateChanged;
 use crate::limit::GateLimit;
-use crate::prepared;
-use crate::project::{ProjectName, Registry};
+use crate::project::ProjectName;
 use crate::recheck;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, worktree_gone};
-use crate::transition::Trigger;
-use crate::worktree::has_worktree;
 
 impl Scheduler {
     /// Runs the checks of a task that has ended again, on the commit that was
@@ -55,70 +47,32 @@ impl Scheduler {
         id: TaskId,
         more_time: Vec<GateLimit>,
     ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.recheck_now(&project, id, more_time))
-            .await
-            .expect("rechecking a task does not panic")
-    }
-
-    fn recheck_now(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-        more_time: Vec<GateLimit>,
-    ) -> Result<Task, Error> {
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let limit = loaded.config.max_parallel;
-        let mut store = self.open_store(project)?;
-        // The lock is held to the end. It is taken before `running`, and never the
-        // other way round.
-        let (_lock, (task, history)) = self.lock_when_over(project, id, || {
-            let task = store.task(id)?;
-            let history = store.history(id)?;
-            recheck::ensure_recheckable(&task, &history)?;
-            recheck::ensure_more_time_fits(&task, &history, &more_time)?;
-            Ok((task, history))
-        })?;
-
-        let (commit, _) = recheck::verified(id, &history)?;
-        let repo = &registered.git_dir;
-        ensure_at(repo, id, &task.branch, commit, "rechecked")?;
-        if !has_worktree(repo, &task)? || !task.worktree.exists() {
-            return Err(worktree_gone(id, &task.worktree));
-        }
-        // What the agent may have changed in the worktree is compared here, and
-        // again when the run starts.
-        let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
-        let prepared: Vec<_> = prepared::paths(worktree).collect();
-        let index = self.0.nook.task_index(project, id);
-        TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
-
-        let mut running = self.running();
-        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
-        // The project may have been removed while the configuration was read.
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
-        // Queued tasks have waited longer, so they take free slots first.
-        self.fill(running, &mut store, project, limit)?;
-        let reason = if more_time.is_empty() {
-            "the user asked for a recheck".to_owned()
-        } else {
-            let gates = more_time.iter().map(|gate| {
-                let limit = crate::limit::show(gate.timeout);
-                format!("{:?} {limit}", gate.name)
-            });
-            let gates: Vec<String> = gates.collect();
-            format!("the user gave more time: {}", gates.join(", "))
-        };
-        let change =
-            StateChanged::new(task.state, Trigger::Recheck, reason)?.with_more_time(more_time);
-        let task = store.change_state_in_slot(id, change, limit)?;
-        running.start(self, project, task.clone());
-        Ok(task)
+        self.blocking(move |this| {
+            this.run_again(&project, id, |task, history, _, _| {
+                recheck::ensure_recheckable(task, history)?;
+                recheck::ensure_more_time_fits(task, history, &more_time)?;
+                let reason = if more_time.is_empty() {
+                    "the user asked for a recheck".to_owned()
+                } else {
+                    let gates = more_time.iter().map(|gate| {
+                        let limit = crate::limit::show(gate.timeout);
+                        format!("{:?} {limit}", gate.name)
+                    });
+                    let gates: Vec<String> = gates.collect();
+                    format!("the user gave more time: {}", gates.join(", "))
+                };
+                let runs = Runs::Checks(more_time.clone());
+                Ok(Again { reason, runs })
+            })
+        })
+        .await
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use tokio::runtime::Handle;
+
     use crate::project::ProjectName;
     use crate::scheduler::Scheduler;
     use crate::scheduler::tests::run_again_while_the_earlier_run_ends;
@@ -127,7 +81,7 @@ mod tests {
     #[tokio::test]
     async fn a_recheck_waits_for_a_run_that_has_yet_to_compare_the_refs() {
         let ask = |scheduler: &Scheduler, project: &ProjectName, id| {
-            scheduler.recheck_now(project, id, Vec::new())
+            Handle::current().block_on(scheduler.recheck(project.clone(), id, Vec::new()))
         };
         run_again_while_the_earlier_run_ends(TaskState::Verifying, TaskState::Verifying, ask).await;
     }

@@ -3,7 +3,6 @@
 pub(crate) mod event;
 pub(crate) mod fold;
 pub(crate) mod history;
-pub(crate) mod protocol;
 
 use std::fmt;
 use std::path::PathBuf;

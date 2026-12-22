@@ -18,8 +18,6 @@
 //! that outlives the step would be killed by its next write, and on macOS Node.js
 //! loses what is still in its buffer when a script calls `process.exit()`.
 
-pub(crate) mod protocol;
-
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::DirBuilderExt;

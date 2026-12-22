@@ -13,8 +13,6 @@
 //! However many clients ask, the changes are computed at most once in [`INTERVAL`],
 //! and Git is at rest for most of the time also if it is slow.
 
-pub(crate) mod protocol;
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt as _;

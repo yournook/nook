@@ -11,7 +11,7 @@ use std::time::Duration;
 use nook_core::environment::Environment;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::scheduler::Scheduler;
+use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -79,13 +79,10 @@ impl Fixture {
     async fn run(&self, script: &str) -> Task {
         let id = self
             .scheduler
-            .request(
+            .request(NewTask::new(
                 self.project.clone(),
-                None,
-                None,
-                Vec::new(),
-                script.to_owned(),
-            )
+                Work::Prompt(script.to_owned()),
+            ))
             .await
             .unwrap()
             .id;

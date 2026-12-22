@@ -7,7 +7,6 @@
 //! The first run of a task is read in the same way, and finds nothing.
 
 pub(crate) mod event;
-pub(crate) mod protocol;
 
 use std::path::{Path, PathBuf};
 

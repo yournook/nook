@@ -3,8 +3,6 @@
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use tokio::task::spawn_blocking;
-
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::branch::base_branch;
@@ -37,10 +35,8 @@ impl Scheduler {
     ///
     /// Panics if cleaning the task panics.
     pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.clean_now(&project, id))
+        self.blocking(move |this| this.clean_now(&project, id))
             .await
-            .expect("cleaning a task does not panic")
     }
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
@@ -80,10 +76,8 @@ impl Scheduler {
         id: TaskId,
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.drop_now(&project, id, note))
+        self.blocking(move |this| this.drop_now(&project, id, note))
             .await
-            .expect("dropping a task does not panic")
     }
 
     fn drop_now(

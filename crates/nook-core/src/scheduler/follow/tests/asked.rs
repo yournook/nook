@@ -116,14 +116,10 @@ async fn failed_from_an_issue() -> Fixture {
         body: String::new(),
     };
     let new = NewTask {
-        branch: None,
-        agent: None,
-        scope: Vec::new(),
-        work: Work::Prompt("true\nexit 3".to_owned()),
         issue: Some(issue),
-        title: None,
+        ..NewTask::new(project(), Work::Prompt("true\nexit 3".to_owned()))
     };
-    let requested = fixture.scheduler.request_new(project(), new);
+    let requested = fixture.scheduler.request(new);
     assert_eq!(requested.await.unwrap().id, id(1));
     let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
     assert_eq!(task.state, TaskState::Error);

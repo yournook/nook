@@ -39,8 +39,6 @@
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
-pub(crate) mod protocol;
-
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt;

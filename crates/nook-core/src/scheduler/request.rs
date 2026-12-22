@@ -1,6 +1,6 @@
 //! Creating a task, and the name of its branch.
 
-use tokio::task::spawn_blocking;
+use serde::{Deserialize, Serialize};
 
 use super::Scheduler;
 use crate::Error;
@@ -10,124 +10,122 @@ use crate::event::TaskCreated;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
+#[cfg(doc)]
+use crate::protocol::Request;
 use crate::store::EventStore;
 use crate::task::{Task, TaskTitle};
 use crate::transition::Trigger;
 
-/// What the agent of a new task is started for.
-#[derive(Debug)]
-pub(crate) enum Work {
-    /// To do this on its own.
+/// What the agent of a new task is started for. In [`Request::Run`] it is the field
+/// `prompt` or the field `conversation`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", try_from = "WorkFields")]
+pub enum Work {
+    /// To do what the user wrote on its own.
     Prompt(String),
-    /// To talk to the user, perhaps about this first.
+    /// To talk to the user on a terminal, which [`Request::Attach`] gives access to,
+    /// perhaps about what the user wrote first.
     Conversation(Option<String>),
 }
 
-/// What a client asks for when it creates a task.
-#[derive(Debug)]
-pub(crate) struct NewTask {
+/// The fields of [`Work`] as a request has them: exactly one of the two.
+#[derive(Deserialize)]
+struct WorkFields {
+    prompt: Option<String>,
+    /// There if the field is, also if it is `null`.
+    #[serde(default, deserialize_with = "present")]
+    conversation: Option<Talk>,
+}
+
+/// The field `conversation`: what the user wrote first, if anything.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Talk(Option<String>);
+
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Talk>, D::Error> {
+    Talk::deserialize(deserializer).map(Some)
+}
+
+impl TryFrom<WorkFields> for Work {
+    type Error = &'static str;
+
+    fn try_from(fields: WorkFields) -> Result<Self, Self::Error> {
+        match (fields.prompt, fields.conversation) {
+            (Some(prompt), None) => Ok(Self::Prompt(prompt)),
+            (None, Some(Talk(prompt))) => Ok(Self::Conversation(prompt)),
+            (None, None) => Err("a task needs a `prompt` or a `conversation`"),
+            (Some(_), Some(_)) => Err("a task has a `prompt` or a `conversation`, not both"),
+        }
+    }
+}
+
+/// What a client asks for when it creates a task, with [`Request::Run`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewTask {
+    /// The project to run the task in.
+    pub project: ProjectName,
     /// The name of the branch to create. If it is missing, the branch is named after
-    /// the issue, or after the ID of the task if there is none, with a number after it if
-    /// that name is taken.
-    pub(crate) branch: Option<String>,
+    /// the title of the issue, or after the ID of the task if there is no issue, with a
+    /// number after it if that name is taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.
-    pub(crate) agent: Option<String>,
-    /// The files that the task is expected to change. Not judged if empty.
-    pub(crate) scope: Vec<PathPattern>,
-    pub(crate) work: Work,
-    pub(crate) issue: Option<Issue>,
-    pub(crate) title: Option<TaskTitle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// The files that the task is expected to change. A change of another one makes its
+    /// risk high. Nothing is judged if it is empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scope: Vec<PathPattern>,
+    #[serde(flatten)]
+    pub work: Work,
+    /// The issue that the user started the task from, as they read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<Issue>,
+    /// The title of the pull request and the commits, or the first line of the prompt if
+    /// missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<TaskTitle>,
+}
+
+impl NewTask {
+    /// A task of `project` for `work`, with nothing else given.
+    #[must_use]
+    pub fn new(project: ProjectName, work: Work) -> Self {
+        Self {
+            project,
+            branch: None,
+            agent: None,
+            scope: Vec::new(),
+            work,
+            issue: None,
+            title: None,
+        }
+    }
 }
 
 impl Scheduler {
-    /// Creates a task that asks an agent of `project` to do `prompt`, and
-    /// returns it without waiting for it: Preparing if a slot is free, and
-    /// Queued otherwise. `branch` is the name of the branch to create and
-    /// defaults to [`BranchName::for_task`]. `agent` is the name of a configured
-    /// agent and defaults to the first one. `scope` are the files that the task is
-    /// expected to change, and empty if that is not to be judged.
+    /// Creates the task `new`, and returns it without waiting for it: Preparing if a slot
+    /// is free, and Queued otherwise.
     ///
     /// # Errors
     ///
-    /// Fails if `prompt` is blank, once the scheduler is closed, if there is no such
-    /// project, and as [`config::load`](crate::config::load),
+    /// Fails if the prompt is blank and the agent works alone, once the scheduler is
+    /// closed, if there is no such project, if the agent of a conversation cannot run
+    /// interactively or would not get the prompt, and as
+    /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
     ///
     /// # Panics
     ///
     /// Panics if creating the task panics.
-    pub async fn request(
-        &self,
-        project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        prompt: String,
-    ) -> Result<Task, Error> {
-        self.request_new(
-            project,
-            NewTask {
-                branch,
-                agent,
-                scope,
-                work: Work::Prompt(prompt),
-                issue: None,
-                title: None,
-            },
-        )
-        .await
+    pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
+        self.blocking(move |this| this.request_now(new)).await
     }
 
-    /// Creates a task like [`Scheduler::request`], but with an agent that the user
-    /// talks to on a terminal, which [`Scheduler::attach`] gives access to. The
-    /// agent may start without a `prompt`.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Scheduler::request`] does, but not for a blank prompt. Also fails if
-    /// the agent cannot run interactively or would not get the `prompt`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if creating the task panics.
-    pub async fn request_interactive(
-        &self,
-        project: ProjectName,
-        branch: Option<String>,
-        agent: Option<String>,
-        scope: Vec<PathPattern>,
-        prompt: Option<String>,
-    ) -> Result<Task, Error> {
-        self.request_new(
-            project,
-            NewTask {
-                branch,
-                agent,
-                scope,
-                work: Work::Conversation(prompt),
-                issue: None,
-                title: None,
-            },
-        )
-        .await
-    }
-
-    /// Creates the task `new`, as [`Scheduler::request`] and
-    /// [`Scheduler::request_interactive`] do.
-    pub(crate) async fn request_new(
-        &self,
-        project: ProjectName,
-        new: NewTask,
-    ) -> Result<Task, Error> {
-        let this = self.clone();
-        spawn_blocking(move || this.request_now(&project, new))
-            .await
-            .expect("creating a task does not panic")
-    }
-
-    fn request_now(&self, project: &ProjectName, new: NewTask) -> Result<Task, Error> {
+    fn request_now(&self, new: NewTask) -> Result<Task, Error> {
         let NewTask {
+            project,
             branch,
             agent,
             scope,
@@ -135,6 +133,7 @@ impl Scheduler {
             issue,
             title,
         } = new;
+        let project = &project;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
         }
@@ -256,19 +255,15 @@ mod tests {
         async fn start(&self, branch: Option<&str>, title: &str) -> Result<Task, Error> {
             let new = NewTask {
                 branch: branch.map(str::to_owned),
-                agent: None,
-                scope: Vec::new(),
-                work: Work::Prompt(title.to_owned()),
                 issue: Some(Issue {
                     number: 52,
                     url: "https://github.com/yournook/app/issues/52".to_owned(),
                     title: title.to_owned(),
                     body: String::new(),
                 }),
-                title: None,
+                ..NewTask::new(self.project.clone(), Work::Prompt(title.to_owned()))
             };
-            let project = self.project.clone();
-            let task = self.scheduler.request_new(project, new).await?;
+            let task = self.scheduler.request(new).await?;
             self.scheduler.wait(&self.project, task.id).await
         }
 

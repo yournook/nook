@@ -4,35 +4,12 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
-use crate::project::ProjectName;
 #[cfg(doc)]
 use crate::protocol::Request;
-use crate::protocol::Response;
-use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
-use crate::task::{Task, TaskId};
+use crate::task::Task;
 #[cfg(doc)]
 use crate::worktree::{DropOutcome, Outcome};
-
-/// Removes the worktree of a finished task, and its branch if that is
-/// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CleanTask {
-    /// The project of the task.
-    pub project: ProjectName,
-    /// The ID of the task.
-    pub task: TaskId,
-}
-
-impl CleanTask {
-    pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
-        scheduler
-            .clean(self.project, self.task)
-            .await
-            .map(Response::TaskCleaned)
-    }
-}
 
 /// The answer to [`Request::CleanTask`], with an [`Outcome`], and to
 /// [`Request::DropTask`], with a [`DropOutcome`].
@@ -56,36 +33,13 @@ impl<O> Ended<O> {
     }
 }
 
-/// Gives up a task that is queued or has ended: removes its worktree and keeps
-/// its branch, with what was not committed yet. It answers
-/// [`Response::TaskDropped`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DropTask {
-    /// The project of the task.
-    pub project: ProjectName,
-    /// The ID of the task.
-    pub task: TaskId,
-    /// Why, if the user wrote it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
-}
-
-impl DropTask {
-    pub(crate) async fn handle(self, scheduler: &Scheduler) -> Result<Response, Error> {
-        scheduler
-            .drop_task(self.project, self.task, self.note)
-            .await
-            .map(Response::TaskDropped)
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{CleanTask, DropTask, Ended};
+    use super::Ended;
     use crate::protocol::samples::Samples;
+    use crate::protocol::samples::status::sample_task;
     use crate::protocol::{Request, Response};
     use crate::status::TaskReport;
-    use crate::status::protocol::samples::sample_task;
     use crate::task::{TaskId, TaskState};
     use crate::worktree::{DropOutcome, KeptBecause, Outcome, event};
 
@@ -133,20 +87,20 @@ pub(crate) mod samples {
         responses.extend(event::samples::all());
         Samples {
             requests: vec![
-                Request::CleanTask(CleanTask {
+                Request::CleanTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
-                }),
-                Request::DropTask(DropTask {
+                },
+                Request::DropTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
                     note: None,
-                }),
-                Request::DropTask(DropTask {
+                },
+                Request::DropTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
                     note: Some("superseded by task 9".to_owned()),
-                }),
+                },
             ],
             responses,
             ..Samples::default()

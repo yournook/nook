@@ -134,10 +134,10 @@ pub(crate) mod samples {
 
     use super::{StateChanged, TaskCreated};
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
-    use crate::fix::protocol::samples::sample_faults;
-    use crate::issue::protocol::samples::sample_issue;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
+    use crate::protocol::samples::fix::sample_faults;
+    use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
     use crate::task::TaskState;
 

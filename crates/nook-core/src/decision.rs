@@ -5,7 +5,6 @@
 //! the one that was decided about.
 
 pub(crate) mod event;
-pub(crate) mod protocol;
 
 use std::path::Path;
 

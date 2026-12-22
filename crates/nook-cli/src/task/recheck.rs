@@ -8,7 +8,7 @@ use nook_client::text::one_line;
 use nook_core::limit::{self, GateLimit};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{RecheckTask, Request};
+use nook_core::protocol::Request;
 use nook_core::task::TaskId;
 
 use crate::current_project;
@@ -92,11 +92,11 @@ pub fn recheck(args: RecheckArgs) -> anyhow::Result<()> {
     } else {
         None
     };
-    connection.request_task(&Request::RecheckTask(RecheckTask {
+    connection.request_task(&Request::RecheckTask {
         project,
         task: id,
         more_time: more_time.clone().unwrap_or_default(),
-    }))?;
+    })?;
     match more_time {
         Some(given) => {
             let given: Vec<String> = given

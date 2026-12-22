@@ -1,7 +1,5 @@
 //! Sessions with an interactive agent, and what it changed in them.
 
-use tokio::task::spawn_blocking;
-
 use super::{Controls, Scheduler};
 use crate::Error;
 use crate::changes::ChangesSoFar;
@@ -82,14 +80,12 @@ impl Scheduler {
     ///
     /// Panics if reading the event store panics.
     pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             this.in_session(&project, id, &[TaskState::Running], |controls| {
                 controls.terminal.finish();
             })
         })
         .await
-        .expect("finishing a session does not panic")
     }
 
     /// What the agent of an interactive task has changed since its session started,
@@ -113,8 +109,7 @@ impl Scheduler {
         id: TaskId,
         known: Option<u64>,
     ) -> Result<(u64, Option<ChangesSoFar>), Error> {
-        let this = self.clone();
-        spawn_blocking(move || {
+        self.blocking(move |this| {
             let states = [TaskState::Running, TaskState::Verifying];
             let changes =
                 this.in_session(&project, id, &states, |controls| controls.changes.clone())?;
@@ -126,7 +121,6 @@ impl Scheduler {
             }
         })
         .await
-        .expect("reading the changes does not panic")
     }
 
     /// Calls `with` with what reaches the interactive task `id`, which has to be in one

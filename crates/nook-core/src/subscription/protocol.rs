@@ -3,34 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::activity::Activity;
-use crate::error::describe;
-use crate::project::ProjectName;
-use crate::protocol::{ErrorCode, Reply, Response};
-use crate::scheduler::Scheduler;
 use crate::task::{Task, TaskId};
-
-/// Follows the events of a project and takes over the connection. It
-/// answers with the messages described in the documentation of
-/// [`crate::protocol`], or with an error if it is refused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subscribe {
-    /// The project to follow.
-    pub project: ProjectName,
-    /// The sequence number of the last event the client has. The first
-    /// message is then the next event, and there is no snapshot. Without
-    /// it, the first message is the snapshot.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub after: Option<u64>,
-}
-
-impl Subscribe {
-    pub(crate) async fn handle(self, scheduler: &Scheduler) -> Reply {
-        match scheduler.subscribe(self.project, self.after).await {
-            Ok(subscription) => Reply::Subscription(subscription),
-            Err(error) => Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error))),
-        }
-    }
-}
 
 /// The first message of a subscription that starts without `after`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,12 +29,12 @@ pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{Snapshot, Subscribe, TaskActivity};
+    use super::{Snapshot, TaskActivity};
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::event::CheckStarted;
-    use crate::issue::protocol::samples::sample_issue;
     use crate::protocol::samples::Samples;
+    use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::{Request, Response};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
@@ -148,14 +121,14 @@ pub(crate) mod samples {
     pub(crate) fn all() -> Samples {
         Samples {
             requests: vec![
-                Request::Subscribe(Subscribe {
+                Request::Subscribe {
                     project: "app".parse().unwrap(),
                     after: None,
-                }),
-                Request::Subscribe(Subscribe {
+                },
+                Request::Subscribe {
                     project: "app".parse().unwrap(),
                     after: Some(41),
-                }),
+                },
             ],
             responses: sample_responses(),
             ..Samples::default()

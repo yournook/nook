@@ -117,6 +117,21 @@ fn the_default_branch_name_gives_nook_1() {
 }
 
 #[test]
+fn only_the_user_can_open_the_directories_of_the_worktrees() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut fixture = Fixture::new("");
+    let task = fixture.task(&fixture.branch("feature/login")).unwrap();
+    let base = fixture.base();
+
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap();
+
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let directories = task.worktree.parent().unwrap();
+    assert_eq!(mode(directories), 0o700);
+    assert_eq!(mode(directories.parent().unwrap()), 0o700);
+}
+
+#[test]
 fn a_slashed_branch_gets_a_dashed_directory() {
     let mut fixture = Fixture::new("");
     let task = fixture.task(&fixture.branch("feature/login")).unwrap();

@@ -2,8 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use tokio::task::spawn_blocking;
-
 use super::Scheduler;
 use crate::Error;
 use crate::activity::Activity;
@@ -44,13 +42,12 @@ impl Scheduler {
                 .collect(),
             None => Vec::new(),
         };
-        spawn_blocking(move || {
+        self.blocking(move |_| {
             let activities = watches.into_iter();
             let activities = activities.map(|(id, watch)| watch.activity().map(|now| (id, now)));
             activities.flatten().collect()
         })
         .await
-        .expect("looking at the logs does not panic")
     }
 
     /// Whether a task of `project` is active, so that its activity can change.

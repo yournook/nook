@@ -10,8 +10,6 @@
 //! prompt, and [`BranchName::for_issue`](crate::branch::BranchName::for_issue), which the
 //! daemon uses if the client names no branch.
 
-pub(crate) mod protocol;
-
 use std::collections::HashSet;
 use std::path::Path;
 

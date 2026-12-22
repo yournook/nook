@@ -40,6 +40,7 @@ mod push;
 mod recheck;
 mod request;
 mod retry;
+mod run_again;
 mod session;
 mod status;
 mod subscription;
@@ -47,6 +48,7 @@ mod task_log;
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
+use std::panic::resume_unwind;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -73,8 +75,7 @@ use crate::transition::Trigger;
 
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 use pull_request::Pushing;
-pub(crate) use request::{NewTask, Work};
-use retry::Again;
+pub use request::{NewTask, Work};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -191,8 +192,8 @@ impl Scheduler {
         }))
     }
 
-    /// Starts `task`, which was just recorded, if it is Preparing. Returns the task
-    /// as it is then.
+    /// Starts `task`, which was just recorded, unless it is Queued. Returns the task as
+    /// it is then.
     fn start_requested(
         &self,
         running: &mut Running,
@@ -201,7 +202,7 @@ impl Scheduler {
         limit: NonZeroUsize,
         task: Task,
     ) -> Task {
-        if task.state == TaskState::Preparing {
+        if task.state != TaskState::Queued {
             running.start(self, project, task.clone());
             return task;
         }
@@ -481,6 +482,17 @@ impl Scheduler {
         with_store(&self.0.stores, project, work).await
     }
 
+    /// Does `work` on a thread where it may block, and returns what it returns. A request
+    /// leaves the async world here. A panic of `work` goes on in the caller.
+    pub(crate) async fn blocking<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Self) -> T + Send + 'static,
+    ) -> T {
+        let this = self.clone();
+        let done = spawn_blocking(move || work(&this)).await;
+        done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
+    }
+
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {
         self.0.stores.open(project)
     }
@@ -518,11 +530,7 @@ impl Scheduler {
     ) -> Result<T, Error> {
         let mut logged = false;
         loop {
-            let (this, work) = (self.clone(), work.clone());
-            let result = spawn_blocking(move || work(&this))
-                .await
-                .expect("using the event store does not panic");
-            let error = match result {
+            let error = match self.blocking(work.clone()).await {
                 Err(error @ Error::EventStore { .. }) => error,
                 result => return result,
             };
@@ -582,8 +590,10 @@ mod tests {
     use crate::Error;
     use crate::branch::BranchName;
     use crate::event::{Event, TaskCreated};
+    use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
+    use crate::scheduler::{NewTask, Work};
     use crate::store::EventStore;
     use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskId, TaskState};
@@ -642,6 +652,114 @@ mod tests {
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
     }
 
+    /// Asks for another run of `kind` of a Failed task of the project `app`. The request reads
+    /// the configuration and then waits for `running`, and `meanwhile` happens then. Returns
+    /// what the request answered, and the state of the task after it.
+    async fn another_run_while(
+        kind: &str,
+        meanwhile: impl FnOnce(&NookDir, &ProjectName, &mut Option<super::Running>),
+    ) -> (Result<Task, Error>, TaskState) {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(
+            "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+             interactive_args = [\"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"false\"\n",
+        );
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
+        let id = request.await.unwrap().id;
+        let task = scheduler.wait(&project, id).await.unwrap();
+        assert_eq!(task.state, TaskState::Failed, "{task:?}");
+        block_until("the run is over", || {
+            scheduler.is_over(&project, id).unwrap()
+        });
+
+        let mut held = scheduler.running();
+        let asked = thread::spawn({
+            let (scheduler, project) = (scheduler.clone(), project.clone());
+            let runtime = tokio::runtime::Handle::current();
+            let kind = kind.to_owned();
+            move || match kind.as_str() {
+                "recheck" => runtime.block_on(scheduler.recheck(project, id, Vec::new())),
+                "retry" => runtime.block_on(scheduler.retry(project, id, None, None)),
+                _ => runtime.block_on(scheduler.start_conversation(project, id)),
+            }
+        });
+        // It takes the project lock after it has read the configuration.
+        let lock = nook.project_lock(&project);
+        block_until("the run holds the project lock", || {
+            ProjectLock::try_acquire(&lock).unwrap().is_none()
+        });
+        meanwhile(&nook, &project, &mut held);
+        drop(held);
+        let asked = asked.join().unwrap();
+        let store = EventStore::open(&nook, &project).unwrap();
+        (asked, store.task(id).unwrap().state)
+    }
+
+    #[tokio::test]
+    async fn another_run_does_not_start_in_a_project_that_was_removed_meanwhile() {
+        for kind in ["recheck", "retry", "conversation"] {
+            let (asked, state) = another_run_while(kind, |nook, project, _| {
+                crate::project::unregister(nook, project).unwrap();
+            })
+            .await;
+            let error = asked.unwrap_err();
+            assert!(
+                matches!(error, Error::ProjectNotFound { .. }),
+                "{kind}: {error:?}"
+            );
+            assert_eq!(state, TaskState::Failed, "{kind}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_run_does_not_start_once_the_scheduler_is_closed() {
+        for kind in ["recheck", "retry", "conversation"] {
+            let (asked, state) = another_run_while(kind, |_, _, running| {
+                drop(running.take());
+            })
+            .await;
+            assert_eq!(
+                asked.unwrap_err().to_string(),
+                "the daemon is stopping and accepts no new processes",
+                "{kind}"
+            );
+            assert_eq!(state, TaskState::Failed, "{kind}");
+        }
+    }
+
+    #[tokio::test]
+    async fn no_task_is_created_once_the_scheduler_is_closed() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"true\"\n");
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        drop(scheduler.close());
+
+        let prompt = "a prompt".to_owned();
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
+
+        assert_eq!(
+            request.await.unwrap_err().to_string(),
+            "the daemon is stopping and accepts no new processes"
+        );
+        let store = EventStore::open(&nook, &project).unwrap();
+        assert_eq!(store.tasks().unwrap(), []);
+    }
+
     /// Blocks until `is_so`, and panics if that takes too long.
     #[track_caller]
     fn block_until(what: &str, is_so: impl Fn() -> bool) {
@@ -687,7 +805,7 @@ mod tests {
         let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
         let mut recorded = scheduler.0.stores.subscribe();
         let prompt = "a prompt".to_owned();
-        let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
+        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
         let id = request.await.unwrap().id;
         // Nothing else is recorded before the step ends.
         let step_runs = async {

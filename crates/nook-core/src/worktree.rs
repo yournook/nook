@@ -35,14 +35,13 @@
 //! run one at a time per project and in parallel across projects. `prepare` and
 //! everything that happens inside a worktree do not take it.
 
-use std::fs::DirBuilder;
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::branch::resolve_branch;
 use crate::git::{Git, Hooks, git};
 use crate::lock::ProjectLock;
+use crate::private;
 use crate::task::Task;
 
 mod clean;
@@ -127,13 +126,9 @@ fn ensure_free(worktree: &Path) -> Result<(), Error> {
 /// Runs `git worktree add` with `options`, so that `worktree` has `start` checked out.
 fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<(), Error> {
     if let Some(parent) = worktree.parent() {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(parent)
-            .map_err(|source| {
-                Error::failed(format!("could not create {}", parent.display()), source)
-            })?;
+        private::create_dir(parent).map_err(|source| {
+            Error::failed(format!("could not create {}", parent.display()), source)
+        })?;
     }
     let worktree = worktree
         .to_str()

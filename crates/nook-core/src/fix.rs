@@ -14,8 +14,6 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
-pub(crate) mod protocol;
-
 use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -34,6 +32,7 @@ use crate::requests::Requests;
 use crate::status::{CheckReport, TaskDetails};
 use crate::task::{TaskId, TaskState};
 use crate::task_log::reports_failure;
+use crate::text::plain;
 
 /// How many bytes of logs the agent gets at most. The text is one argument of a program,
 /// and Linux allows 128 KiB for one.
@@ -546,36 +545,4 @@ fn without_time(line: &str) -> &str {
         }
         _ => line,
     }
-}
-
-/// `text` without escape sequences and other control characters.
-pub(crate) fn plain(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(char) = chars.next() {
-        match char {
-            '\u{1b}' => match chars.next() {
-                // It ends with a letter or a character like it.
-                Some('[') => {
-                    while chars.next_if(|char| matches!(char, ' '..='?')).is_some() {}
-                    chars.next_if(|char| matches!(char, '@'..='~'));
-                }
-                // A title or a link, which ends with BEL or with ESC and a backslash. One
-                // that has no end in its line must not take the text after it along.
-                Some(']') => {
-                    let mut rest = chars.clone();
-                    let end = rest.find(|char| matches!(char, '\u{7}' | '\u{1b}' | '\n'));
-                    if matches!(end, Some('\u{7}' | '\u{1b}')) {
-                        rest.next_if_eq(&'\\');
-                        chars = rest;
-                    }
-                }
-                _ => {}
-            },
-            '\n' | '\t' => plain.push(char),
-            _ if char.is_control() => {}
-            _ => plain.push(char),
-        }
-    }
-    plain
 }

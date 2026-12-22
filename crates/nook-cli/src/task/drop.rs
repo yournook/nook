@@ -8,7 +8,7 @@ use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_core::protocol::{DropTask, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::TaskId;
 use nook_core::worktree::{DropOutcome, Ended};
@@ -44,11 +44,11 @@ pub fn drop_task(DropArgs { task_id: id, note }: DropArgs) -> anyhow::Result<()>
     let nook = NookDir::from_home()?;
     let project = current_project(&Registry::load(&nook)?)?.name;
     let mut connection = client::connect(&nook)?;
-    let request = Request::DropTask(DropTask {
+    let request = Request::DropTask {
         project,
         task: id,
         note,
-    });
+    };
     match connection.request(&request)? {
         Response::TaskDropped(Ended {
             task,

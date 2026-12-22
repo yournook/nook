@@ -22,7 +22,7 @@ use crate::pull_request::{
     Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Readiness,
     ReviewVerdict,
 };
-use crate::scheduler::{Pushing, Scheduler};
+use crate::scheduler::{NewTask, Pushing, Scheduler, Work};
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -125,7 +125,7 @@ impl Fixture {
     /// A new task whose agent runs `script`, once it has stopped.
     async fn run(&self, script: &str) -> Task {
         let scheduler = &self.scheduler;
-        let requested = scheduler.request(project(), None, None, Vec::new(), script.to_owned());
+        let requested = scheduler.request(NewTask::new(project(), Work::Prompt(script.to_owned())));
         let id = requested.await.unwrap().id;
         scheduler.wait(&project(), id).await.unwrap()
     }
@@ -386,7 +386,7 @@ async fn an_approval_says_whether_nook_pushes_the_task() {
             .scheduler
             .decide(project(), task.id, None, verdict)
             .await;
-        decided.unwrap().is_pushed
+        decided.unwrap().1
     };
 
     assert!(approve("echo mine > guarded").await);

@@ -13,9 +13,7 @@ use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{
-    FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
-};
+use nook_core::protocol::{Request, Response, SessionOutput};
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
@@ -355,7 +353,7 @@ impl App {
         self.asks.push(Ask::Talk {
             project: project.clone(),
             task: id,
-            request: Request::StartConversation(StartConversation { project, task: id }),
+            request: Request::StartConversation { project, task: id },
         });
     }
 
@@ -573,10 +571,10 @@ impl App {
         talk.phase = Phase::Finishing;
         self.asks.push(Ask::Finish {
             talk: talk.number,
-            request: Request::FinishSession(FinishSession {
+            request: Request::FinishSession {
                 project: self.spaces.shown().project.clone(),
                 task: talk.task,
-            }),
+            },
         });
     }
 
@@ -673,11 +671,11 @@ impl App {
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
             self.asks.push(Ask::Changes {
                 talk: talk.number,
-                request: Request::ShowChanges(ShowChanges {
+                request: Request::ShowChanges {
                     project: space.project.clone(),
                     task: talk.task,
                     known: talk.changes.known(),
-                }),
+                },
             });
         }
     }
@@ -745,9 +743,7 @@ fn size_of(area: Rect) -> Option<TerminalSize> {
 mod tests {
     use std::time::{Duration, SystemTime};
 
-    use nook_core::protocol::{
-        FinishSession, Request, Response, SessionOutput, ShowChanges, StartConversation,
-    };
+    use nook_core::protocol::{Request, Response, SessionOutput};
     use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::terminal::TerminalSize;
     use nook_core::transition::{Trigger, transitions};
@@ -992,11 +988,11 @@ mod tests {
         let asks = app.asks.drain(..);
         asks.filter_map(|ask| match ask {
             Ask::Changes { request, .. } => {
-                let Request::ShowChanges(ShowChanges {
+                let Request::ShowChanges {
                     project,
                     task,
                     known,
-                }) = request
+                } = request
                 else {
                     panic!("{request:?}");
                 };
@@ -1263,10 +1259,10 @@ mod tests {
             panic!("{asks:?}");
         };
         assert_eq!(*talk, number);
-        let expected = Request::FinishSession(FinishSession {
+        let expected = Request::FinishSession {
             project: "app".parse().unwrap(),
             task: id(5),
-        });
+        };
         assert_eq!(*request, expected);
         assert!(status(&mut app, now()).contains("⠋ the session ends"));
 
@@ -1323,10 +1319,7 @@ mod tests {
         let tasks = asks.filter_map(|ask| match ask {
             Ask::Talk { task, request, .. } => {
                 let project = "app".parse().unwrap();
-                assert_eq!(
-                    request,
-                    Request::StartConversation(StartConversation { project, task })
-                );
+                assert_eq!(request, Request::StartConversation { project, task });
                 Some(task)
             }
             _ => None,

@@ -5,12 +5,13 @@ use std::process::ExitCode;
 use anyhow::{Context, bail};
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
+use nook_core::dependency;
 use nook_core::issue::{Issue, NamedIssue};
 use nook_core::pattern::PathPattern;
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
-use nook_core::task::{TaskState, TaskTitle};
+use nook_core::task::{TaskId, TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
@@ -98,10 +99,22 @@ pub struct RunArgs {
     /// the number of the task, as in "Nook-Task: 12".
     #[arg(long, value_name = "TEXT")]
     title: Option<TaskTitle>,
+    /// Start the task after the one with this ID is done. Repeat it for more.
+    ///
+    /// Done means that it passed, or that its pull request was merged. One that needs
+    /// review is done once you approve it. If it fails, this task keeps waiting, and
+    /// starts by itself once the other one ran again and passed. `nook status` shows
+    /// what it waits for. The other task has to be one of the same project.
+    ///
+    /// The branch of this task starts at the default branch, as always. It has the
+    /// changes of the other task only if they were merged into that.
+    #[arg(long, value_name = "TASK_ID")]
+    after: Vec<TaskId>,
     /// Wait until the task ends and print the result.
     ///
-    /// Ctrl-C interrupts the task, or cancels it if it is still queued. A
-    /// second Ctrl-C stops waiting for it to end.
+    /// With --after, this also waits for the other tasks. Ctrl-C interrupts the
+    /// task, or cancels it if it has not started. A second Ctrl-C stops waiting for
+    /// it to end.
     #[arg(long)]
     wait: bool,
 }
@@ -118,6 +131,7 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         agent,
         scope,
         title,
+        after,
         wait,
     } = args;
     if interactive {
@@ -138,6 +152,7 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         work,
         issue,
         title,
+        after,
     });
     if !wait {
         let task = create(&mut here, &request)?;
@@ -192,11 +207,16 @@ fn with_issue(
 fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
     let task = here.connection.request_task(request)?;
     let verb = match task.state {
+        TaskState::Waiting => "created",
         TaskState::Queued => "queued",
         _ => "started",
     };
+    let waits = match task.held_back_by.as_slice() {
+        [] => String::new(),
+        holders => format!(", which {}", dependency::describe(holders)),
+    };
     println!(
-        "{verb} task {} on the branch {}",
+        "{verb} task {} on the branch {}{waits}",
         task.id,
         one_line(&task.branch)
     );

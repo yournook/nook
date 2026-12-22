@@ -1,7 +1,7 @@
 //! The user can start a conversation about a task that has stopped in any way: an
 //! interactive agent runs in the same worktree, as a new run of the task. The user is
-//! waiting, so it starts also if every slot is in use. The project then has more
-//! active tasks than its limit, and no other task starts until there are fewer again.
+//! waiting, so it starts also if every slot is in use. It takes none, also while its gates
+//! run, so the other tasks start as if it were not there.
 
 use super::Scheduler;
 use super::run_again::{Again, Runs};

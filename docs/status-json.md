@@ -24,6 +24,7 @@ If the command fails, for example because the task does not exist, it prints not
       "state": "failed",
       "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -32,6 +33,7 @@ If the command fails, for example because the task does not exist, it prints not
       "state": "running",
       "reason": "the worktree is ready",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     }
   ],
@@ -47,9 +49,10 @@ If the command fails, for example because the task does not exist, it prints not
 | `tasks` | array | Every task of the project, ordered by ID. Merged, cleaned, and dropped tasks are included, although the list without `--json` only counts them. With `--closed`, only those. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
-| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
+| `state` | string | `waiting` for other tasks, `queued` for a free slot, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
+| `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 
@@ -81,6 +84,7 @@ If the command fails, for example because the task does not exist, it prints not
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
@@ -335,6 +339,7 @@ Each item of `logs`:
     "state": "passed",
     "reason": "every check passed",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null
   },
   "pull_request": {

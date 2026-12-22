@@ -31,12 +31,13 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::Error;
+use crate::dependency::{self, Holder};
 use crate::error::describe;
 use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::task::fold::fold;
+use crate::task::fold::{fold, hold_back};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -54,9 +55,10 @@ const ISSUES: &str = include_str!("store/issues.sql");
 
 /// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
 /// [`Event::RefsRead`], 34 added [`ISSUES`], 35
-/// [`Subject::MovedTests`](crate::event::Subject::MovedTests), and 36
-/// [`Event::ProcessesLeft`].
-const VERSION: u32 = 36;
+/// [`Subject::MovedTests`](crate::event::Subject::MovedTests), 36
+/// [`Event::ProcessesLeft`], and 37 added [`TaskCreated::after`] and
+/// [`TaskState::Waiting`].
+const VERSION: u32 = 37;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -221,6 +223,7 @@ impl Folded {
                     && let Some(task) = self.tasks.get_mut(&stored.task)
                 {
                     task.lose_state(error.to_string());
+                    hold_back(&mut self.tasks);
                 }
             }
         }
@@ -231,29 +234,92 @@ impl Folded {
         self.tasks.get(&id).ok_or(Error::TaskNotFound { id })
     }
 
-    /// How many tasks are active.
-    fn active(&self) -> usize {
-        let states = self.tasks.values().map(|task| task.state);
-        states.filter(|state| state.is_active()).count()
+    /// How many slots are in use. There can be more than the limit after it was lowered.
+    fn used_slots(&self) -> usize {
+        self.tasks.values().filter(|task| task.takes_slot()).count()
     }
 
     fn has_free_slot(&self, limit: NonZeroUsize) -> bool {
-        self.active() < limit.get()
+        self.used_slots() < limit.get()
     }
 
-    /// Whether a task that is requested now may start: a slot is free and no task has
-    /// waited longer.
-    fn may_start(&self, limit: NonZeroUsize) -> bool {
-        self.has_free_slot(limit) && self.first_queued().is_none()
+    /// Whether a task that is requested now and needs the tasks in `after` may start. A
+    /// conversation needs no slot. For another task one has to be free, and no such task
+    /// may have waited longer.
+    fn may_start(&self, limit: NonZeroUsize, talks: bool, after: &[TaskId]) -> bool {
+        self.is_met(after)
+            && (talks || (self.has_free_slot(limit) && self.queued().all(|task| task.talks)))
     }
 
-    /// The queued task that has waited longest. The ID does not tell the order, because a
-    /// retry queues an old task.
-    fn first_queued(&self) -> Option<&Task> {
+    fn queued(&self) -> impl Iterator<Item = &Task> {
         let tasks = self.tasks.values();
-        tasks
-            .filter(|task| task.state == TaskState::Queued)
+        tasks.filter(|task| task.state == TaskState::Queued)
+    }
+
+    /// The queued task that has waited longest of those that may start. The ID does not
+    /// tell the order, because a retry queues an old task.
+    fn next_to_start(&self, limit: NonZeroUsize) -> Option<&Task> {
+        let is_free = self.has_free_slot(limit);
+        self.queued()
+            .filter(|task| (is_free || task.talks) && self.is_met(&task.after))
             .min_by_key(|task| task.state_event)
+    }
+
+    /// Those of the tasks in `after` that are not done.
+    fn holders(&self, after: &[TaskId]) -> impl Iterator<Item = Holder> {
+        dependency::holders(after, |id| self.tasks.get(&id).map(|task| task.state))
+    }
+
+    fn is_met(&self, after: &[TaskId]) -> bool {
+        self.holders(after).next().is_none()
+    }
+
+    /// Fails unless the new task `id` can need the tasks in `after`.
+    fn ensure_can_need(&self, id: TaskId, after: &[TaskId]) -> Result<(), Error> {
+        let after_of = |id| self.tasks.get(&id).map_or(&[][..], |task| &task.after);
+        if let Some(circle) = dependency::circle(id, after, after_of) {
+            let tasks = circle.iter().chain([&id]).map(|id| format!("task {id}"));
+            let tasks: Vec<_> = tasks.collect();
+            return Err(Error::other(format!(
+                "the tasks would wait for each other in a circle: {}",
+                tasks.join(" needs ")
+            )));
+        }
+        after.iter().try_for_each(|&id| self.task(id).map(|_| ()))
+    }
+
+    /// What `events` of the task `id` mean for those that wait or are queued: one that
+    /// waits is queued once all that it needs is done, and one that is queued waits again
+    /// if a part of that is not done anymore.
+    fn settle(&self, id: TaskId, events: &[Event]) -> Result<Vec<(TaskId, Event)>, Error> {
+        let changed = events.iter().rev().find_map(|event| match event {
+            Event::StateChanged(change) => Some(change.to),
+            _ => None,
+        });
+        let Some(changed) = changed else {
+            return Ok(Vec::new());
+        };
+        let state_of = |other: TaskId| {
+            let state = self.tasks.get(&other).map(|task| task.state);
+            if other == id { Some(changed) } else { state }
+        };
+        let mut settled = Vec::new();
+        for task in self.tasks.values() {
+            let state = state_of(task.id).unwrap_or(task.state);
+            let is_met = dependency::holders(&task.after, state_of).next().is_none();
+            let (trigger, reason) = match state {
+                TaskState::Waiting if is_met => {
+                    (Trigger::DependenciesMet, "every task that it needs is done")
+                }
+                TaskState::Queued if !is_met => {
+                    (Trigger::DependencyOpen, "a task that it needs is not done")
+                }
+                _ => continue,
+            };
+            let change = StateChanged::new(state, trigger, reason.to_owned())?;
+            settled.push((task.id, Event::StateChanged(change)));
+        }
+        Ok(settled)
     }
 
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
@@ -349,6 +415,9 @@ impl EventStore {
     ///
     /// The events are committed together, and nothing is recorded between what `decide` is
     /// given and them. So of two requests that need the same state only one gets it.
+    ///
+    /// What they mean for the tasks that need this one is committed with them. So no caller
+    /// can forget it, and a daemon that starts has nothing to make up for.
     fn append(
         &mut self,
         decide: impl FnOnce(&Folded) -> Result<Option<(TaskId, Vec<Event>)>, Error>,
@@ -361,11 +430,22 @@ impl EventStore {
             let Some((id, events)) = decide(&folded)? else {
                 return Ok(None);
             };
+            let settled = folded.settle(id, &events)?;
+            let events = events.into_iter().map(|event| (id, event));
+            let events: Vec<_> = events.chain(settled).collect();
             (id, events, folded.tasks.get(&id).cloned())
         };
-        for event in events {
-            let recorded = insert(&tx, id, event).in_db(path)?;
-            task = Task::after(task, &recorded);
+        for (of, event) in events {
+            let recorded = insert(&tx, of, event).in_db(path)?;
+            if of == id {
+                task = Task::after(task, &recorded);
+            }
+        }
+        if let Some(task) = &mut task
+            && task.state == TaskState::Waiting
+        {
+            // Nothing that it needs has changed here, because nothing needs itself.
+            task.held_back_by = lock(&self.folded).holders(&task.after).collect();
         }
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());
@@ -388,28 +468,39 @@ impl EventStore {
         self.create(|_, id| Ok(init(id)))
     }
 
-    /// Creates a task like [`EventStore::create_task`], and decides in the same
-    /// transaction whether it may start. `init` is also given
-    /// [`Trigger::Run`] if fewer than `limit` tasks are active and none is
-    /// queued, and [`Trigger::RunAtLimit`] otherwise, so a new task never
+    /// Creates a task that needs the tasks in `after` like [`EventStore::create_task`], and
+    /// decides in the same transaction whether it may start. `init` is also given
+    /// [`Trigger::RunWaiting`] if one of those tasks is not done. It is given
+    /// [`Trigger::Run`] if the task `talks`, or if fewer than `limit` slots are in use and
+    /// no task waits for one, and [`Trigger::RunAtLimit`] otherwise, so a new task never
     /// overtakes a queued one.
     ///
     /// # Errors
     ///
     /// Returns the error of `init` and the errors of
-    /// [`EventStore::create_task`].
+    /// [`EventStore::create_task`]. Also fails if one of the tasks in `after` does not
+    /// exist, and if tasks would need each other.
     pub fn request_task(
         &mut self,
         limit: NonZeroUsize,
+        talks: bool,
+        after: &[TaskId],
         init: impl FnOnce(TaskId, Trigger) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         self.create(|tasks, id| {
-            let trigger = if tasks.may_start(limit) {
+            tasks.ensure_can_need(id, after)?;
+            let trigger = if !tasks.is_met(after) {
+                Trigger::RunWaiting
+            } else if tasks.may_start(limit, talks, after) {
                 Trigger::Run
             } else {
                 Trigger::RunAtLimit
             };
-            init(id, trigger)
+            Ok(TaskCreated {
+                interactive: talks,
+                after: after.to_vec(),
+                ..init(id, trigger)?
+            })
         })
     }
 
@@ -431,9 +522,10 @@ impl EventStore {
     }
 
     /// Moves the queued task that has waited longest to Preparing and returns
-    /// it, or returns `None` if `limit` tasks are active or none is queued.
+    /// it, or returns `None` if none may start. While `limit` slots are in use, only a
+    /// conversation may, and no task may while one that it needs is not done.
     ///
-    /// Both are decided in the transaction that changes the state, so callers
+    /// All of it is decided in the transaction that changes the state, so callers
     /// on other connections cannot exceed the limit together, and a task that
     /// is cancelled meanwhile is not started.
     ///
@@ -442,10 +534,14 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn start_next(&mut self, limit: NonZeroUsize) -> Result<Option<Task>, Error> {
         self.append(|tasks| {
-            let next = tasks.first_queued().filter(|_| tasks.has_free_slot(limit));
+            let next = tasks.next_to_start(limit);
             let start = |task: &Task| {
-                let reason = "a slot became free".to_owned();
-                let change = StateChanged::new(task.state, Trigger::SlotFreed, reason)?;
+                let reason = if task.talks {
+                    "a conversation needs no slot"
+                } else {
+                    "a slot became free"
+                };
+                let change = StateChanged::new(task.state, Trigger::SlotFreed, reason.to_owned())?;
                 Ok((task.id, vec![Event::StateChanged(change)]))
             };
             next.map(start).transpose()
@@ -469,11 +565,11 @@ impl EventStore {
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
-    /// transaction that fewer than `limit` tasks are active before it moves.
+    /// transaction that fewer than `limit` slots are in use before it moves.
     ///
     /// # Errors
     ///
-    /// Fails if `limit` tasks are active, and as [`EventStore::change_state`] does.
+    /// Fails if `limit` slots are in use, and as [`EventStore::change_state`] does.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
@@ -494,7 +590,8 @@ impl EventStore {
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides
     /// in the same transaction whether it may start, as
-    /// [`EventStore::request_task`] does. `init` is given whether it may.
+    /// [`EventStore::request_task`] does. `talks` is whether the new run is a
+    /// conversation, and `init` is given whether it may start.
     ///
     /// # Errors
     ///
@@ -504,9 +601,13 @@ impl EventStore {
         &mut self,
         id: TaskId,
         limit: NonZeroUsize,
+        talks: bool,
         init: impl FnOnce(bool) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tasks| init(tasks.may_start(limit)))
+        self.change_state_within(id, |tasks| {
+            let after = &tasks.task(id)?.after;
+            init(tasks.may_start(limit, talks, after))
+        })
     }
 
     fn change_state_within(
@@ -564,7 +665,7 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn has_queued(&self) -> Result<bool, Error> {
-        Ok(self.folded()?.first_queued().is_some())
+        Ok(self.folded()?.queued().next().is_some())
     }
 
     /// The current state of every task, ordered by ID.
@@ -634,13 +735,14 @@ impl EventStore {
         })
     }
 
-    /// The number of tasks in Preparing, Running, or Verifying.
+    /// How many slots are in use: the number of tasks in Preparing, Running, or Verifying
+    /// that are no conversations.
     ///
     /// # Errors
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
-    pub fn active_tasks(&self) -> Result<u32, Error> {
-        Ok(u32::try_from(self.folded()?.active()).unwrap_or(u32::MAX))
+    pub fn used_slots(&self) -> Result<u32, Error> {
+        Ok(u32::try_from(self.folded()?.used_slots()).unwrap_or(u32::MAX))
     }
 }
 
@@ -837,6 +939,7 @@ fn start_again(database: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroUsize;
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
@@ -847,6 +950,7 @@ mod tests {
     use super::{EVENTS_OF_TASK, EventStore, OLDEST, SCHEMA, Stores, VERSION};
     use crate::Error;
     use crate::config::OnFail;
+    use crate::dependency::Holder;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
         DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
@@ -1097,7 +1201,7 @@ mod tests {
             // The state that is not known does not hold a slot, and says what is wrong.
             let snapshot = store.snapshot().unwrap();
             assert_eq!((snapshot.seq, snapshot.tasks.len()), (4, 2));
-            assert_eq!(store.active_tasks().unwrap(), 1);
+            assert_eq!(store.used_slots().unwrap(), 1);
             let [first, second] = ids.map(|id| store.task(id).unwrap());
             assert_eq!(first.state, TaskState::Preparing);
             assert_eq!(second.state, TaskState::Error);
@@ -1458,7 +1562,7 @@ mod tests {
             .map(|overview| (overview.id.get(), overview.state))
             .collect();
         assert_eq!(states, [(1, TaskState::Running), (2, TaskState::Preparing)]);
-        assert_eq!(store.active_tasks().unwrap(), 2);
+        assert_eq!(store.used_slots().unwrap(), 2);
     }
 
     #[test]
@@ -1576,16 +1680,70 @@ mod tests {
             .unwrap();
         drop(store);
 
-        let store = fixture.open();
+        let mut store = fixture.open();
 
-        assert_eq!(store.task(id).unwrap().branch, "nook/1");
+        let old = store.task(id).unwrap();
+        assert_eq!(old.branch, "nook/1");
         assert_eq!(store.issues().unwrap(), []);
         assert_eq!(store.issue_sync().unwrap(), None);
+
+        // A new task can need one that is from before tasks waited for others.
+        let new = |id: TaskId, trigger| {
+            let worktree = PathBuf::from(format!("/w/{id}"));
+            TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
+        };
+        let waits = store.request_task(NonZeroUsize::MIN, false, &[id], new);
+        let waits = waits.unwrap();
+        assert_eq!(waits.state, TaskState::Waiting);
+        let held = Holder {
+            task: id,
+            state: old.state,
+        };
+        assert_eq!(waits.held_back_by, [held]);
+        assert_eq!(store.task(waits.id).unwrap(), waits);
+        let passes = change(old.state, TaskState::Passed, "it passed");
+        store.change_state(id, passes).unwrap();
+        let next = store.start_next(NonZeroUsize::MIN).unwrap();
+        assert_eq!(next.map(|task| task.id), Some(waits.id));
         let version: u32 = store
             .conn
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
         assert_eq!(version, VERSION);
+    }
+
+    #[test]
+    fn a_queued_task_waits_again_while_one_that_it_needs_runs_again() {
+        use TaskState::{Passed, Preparing, Queued, Running, Waiting};
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap().id;
+        let passes = change(Preparing, Passed, "it passed");
+        store.change_state(first, passes).unwrap();
+        // It has the only slot.
+        store.create_task(|_| created("nook/2")).unwrap();
+        let new = |id: TaskId, trigger| {
+            let worktree = PathBuf::from(format!("/w/{id}"));
+            TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
+        };
+        let task = store.request_task(NonZeroUsize::MIN, false, &[first], new);
+        let task = task.unwrap();
+        assert_eq!(task.state, Queued);
+
+        let talks = change(Passed, Running, "the user started a conversation");
+        store.change_state(first, talks).unwrap();
+
+        let waits = store.task(task.id).unwrap();
+        assert_eq!(waits.state, Waiting);
+        let held = Holder {
+            task: first,
+            state: Running,
+        };
+        assert_eq!(waits.held_back_by, [held]);
+
+        let passes = change(Running, Passed, "nothing changed");
+        store.change_state(first, passes).unwrap();
+        assert_eq!(store.task(task.id).unwrap().state, Queued);
     }
 
     #[test]

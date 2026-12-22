@@ -8,7 +8,7 @@ use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::task::{TaskState, TaskTitle};
+use crate::task::{TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
 /// task.
@@ -45,6 +45,10 @@ pub struct TaskCreated {
     /// older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
+    /// The tasks that have to be done before this one starts. Empty in events older than
+    /// this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<TaskId>,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -139,7 +143,7 @@ pub(crate) mod samples {
     use crate::protocol::samples::fix::sample_faults;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
-    use crate::task::TaskState;
+    use crate::task::{TaskId, TaskState};
 
     pub(crate) fn all() -> Vec<Response> {
         vec![
@@ -156,6 +160,7 @@ pub(crate) mod samples {
                     interactive: true,
                     issue: Some(sample_issue()),
                     title: Some("Fix \"it\"".parse().unwrap()),
+                    after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
                 }),
             ),
             sample_recorded(

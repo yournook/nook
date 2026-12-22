@@ -13,7 +13,7 @@
   │ The project was not removed, because task 21 is running, task 23 is      │m
   │ queued, task 25 is being pushed; wait until every task has ended and     │
   │ every push is done, stop an active task with `nook task stop <task-id>`, │m
-  │ or cancel a queued one with `nook task drop <task-id>`                   │
+  │ or cancel one that has not started with `nook task drop <task-id>`       │
   │  enter remove   esc cancel                                               │h
   ╰──────────────────────────────────────────────────────────────────────────╯d
                      │
@@ -267,22 +267,26 @@
 15:6-6 on panel
 15:7-12 red on panel bold
 15:13-13 on panel
-15:14-14 red on panel bold
-15:15-15 on panel
-15:16-21 red on panel bold
+15:14-16 red on panel bold
+15:17-17 on panel
+15:18-21 red on panel bold
 15:22-22 on panel
 15:23-25 red on panel bold
 15:26-26 on panel
-15:27-30 red on panel bold
-15:31-31 on panel
-15:32-36 red on panel bold
-15:37-37 on panel
-15:38-41 red on panel bold
-15:42-42 on panel
-15:43-46 red on panel bold
-15:47-47 on panel
-15:48-57 red on panel bold
-15:58-76 on panel
+15:27-29 red on panel bold
+15:30-30 on panel
+15:31-37 red on panel bold
+15:38-38 on panel
+15:39-42 red on panel bold
+15:43-43 on panel
+15:44-48 red on panel bold
+15:49-49 on panel
+15:50-53 red on panel bold
+15:54-54 on panel
+15:55-58 red on panel bold
+15:59-59 on panel
+15:60-69 red on panel bold
+15:70-76 on panel
 15:77-77 red on panel
 16:0-1 on panel
 16:2-2 red on panel

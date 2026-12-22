@@ -345,7 +345,7 @@ fn a_running_task_cannot_be_cleaned() {
 
     assert_eq!(
         error.to_string(),
-        "task 1 is running; only a queued, passed, failed, or error task can be cleaned"
+        "task 1 is running; only a waiting, queued, passed, failed, or error task can be cleaned"
     );
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
     assert_eq!(fixture.branch_commit("nook/1"), commit);
@@ -467,7 +467,7 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
 
     assert_eq!(
         error.to_string(),
-        "task 1 is cleaned; only a queued, passed, failed, or error task can be cleaned"
+        "task 1 is cleaned; only a waiting, queued, passed, failed, or error task can be cleaned"
     );
 }
 

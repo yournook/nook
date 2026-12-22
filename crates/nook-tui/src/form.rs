@@ -886,6 +886,7 @@ impl App {
                         work: Work::Conversation((!is_empty).then(|| text.to_owned())),
                         issue,
                         title: None,
+                        after: Vec::new(),
                     })
                 } else {
                     Request::Run(NewTask {
@@ -896,6 +897,7 @@ impl App {
                         work: Work::Prompt(text.to_owned()),
                         issue,
                         title: None,
+                        after: Vec::new(),
                     })
                 });
             }
@@ -1492,7 +1494,11 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
     };
     let id = task.id;
-    let waits = task.state == TaskState::Queued;
+    let waits = task.state.is_pending();
+    let for_what = match task.state {
+        TaskState::Waiting => "other tasks",
+        _ => "a slot",
+    };
     let text = match purpose {
         Purpose::Issue(_) => {
             let error = nook_client::unexpected(response.clone());
@@ -1528,11 +1534,11 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
         Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
         Purpose::Act(Action::Fix, _) if waits => {
-            format!("Task {id} waits for a slot to be fixed.")
+            format!("Task {id} waits for {for_what} and is then fixed.")
         }
         Purpose::Act(Action::Fix, _) => format!("The agent fixes task {id}."),
         Purpose::Act(Action::Retry, _) if waits => {
-            format!("Task {id} waits for a slot to run again.")
+            format!("Task {id} waits for {for_what} and then runs again.")
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
@@ -2406,7 +2412,7 @@ mod tests {
             app.spaces.shown().project.clone(),
             purpose,
             Ok(Box::new(Response::PullRequest {
-                task: task(1, TaskState::Passed, "why", 1).into(),
+                task: Box::new(task(1, TaskState::Passed, "why", 1).into()),
                 pull_request: Box::new(pull_request(1)),
             })),
         ));
@@ -3308,6 +3314,7 @@ mod tests {
             work: Work::Prompt(prompt.to_owned()),
             issue: None,
             title: None,
+            after: Vec::new(),
         });
         assert_eq!(asked.2, expected);
 
@@ -3377,6 +3384,7 @@ mod tests {
                 work: Work::Conversation(None),
                 issue: None,
                 title: None,
+                after: Vec::new(),
             });
             assert_eq!(asked.2, expected);
 
@@ -3698,6 +3706,26 @@ mod tests {
         // Such as after a conversation in which nothing happened.
         let as_before = Bottom::Message("Task 1 has ended, and is failed.".to_owned());
         assert_eq!(answer(act(Action::Stop), TaskState::Failed), as_before);
+    }
+
+    #[test]
+    fn a_run_that_does_not_start_yet_says_what_it_waits_for() {
+        for (state, what) in [
+            (TaskState::Queued, "a slot"),
+            (TaskState::Waiting, "other tasks"),
+        ] {
+            let response = Response::Task(task(1, state, "why", 1).into());
+            for (action, then) in [
+                (Action::Fix, "is then fixed"),
+                (Action::Retry, "then runs again"),
+            ] {
+                let purpose = super::Purpose::Act(action, id(1));
+                assert_eq!(
+                    super::said(purpose, &response, false),
+                    Bottom::done(format!("Task 1 waits for {what} and {then}."))
+                );
+            }
+        }
     }
 
     #[test]
@@ -4043,6 +4071,7 @@ mod tests {
             (Some(TaskState::Failed), "Drop task 1?"),
         ] {
             waiting.previous_state = previous;
+            waiting.runs = 1 + u32::from(previous.is_some());
             let mut app = app(Scheme::Plain, vec![waiting.clone()]);
             render(&mut app, 120, 34);
             press(&mut app, KeyCode::Char('D'));

@@ -132,7 +132,7 @@ pub(crate) fn of(ask: &Ask) -> (u64, Asked) {
 pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     match (then, want) {
         (Then::Agents { form }, _) => (form, Asked::Agents),
-        (Then::Plan { form }, Want::Daemon(request)) => match request {
+        (Then::Plan { form }, Want::Daemon(request)) => match *request {
             Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
             Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
             Request::PlanFix { project, task } => (form, Asked::Fix(project, task)),
@@ -148,7 +148,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
                 purpose,
             },
             Want::Daemon(request),
-        ) => (form, Asked::Do(project, purpose, Box::new(request))),
+        ) => (form, Asked::Do(project, purpose, request)),
         (Then::Project { form, .. }, Want::Projects(work)) => (form, Asked::Project(work)),
         (_, Want::Open(url)) => (0, Asked::Open(url)),
         _ => (0, Asked::Other),

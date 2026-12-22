@@ -54,7 +54,7 @@ const COLUMNS: Page = Page {
     address: "terminal-ui/board.md",
     groups: &[
         &[
-            colored("Queued", "Waits until a slot is free.", Hue::Dim),
+            colored("Queued", "Waits for a slot or other tasks.", Hue::Dim),
             colored(
                 "Working",
                 "An agent or a gate runs. \"quiet 4m\" is how long it printed nothing.",

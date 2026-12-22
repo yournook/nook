@@ -32,9 +32,12 @@ const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234
 fn name_of(ask: &Ask) -> &'static str {
     match (&ask.then, &ask.want) {
         (Then::Agents { .. }, _) => "Agents",
-        (Then::Plan { .. }, Want::Daemon(Request::PlanMerge { .. })) => "MergePlan",
-        (Then::Plan { .. }, Want::Daemon(Request::PlanFix { .. })) => "FixPlan",
-        (Then::Plan { .. }, Want::Daemon(Request::DraftIssue { .. })) => "IssueDraft",
+        (Then::Plan { .. }, Want::Daemon(request)) => match **request {
+            Request::PlanMerge { .. } => "MergePlan",
+            Request::PlanFix { .. } => "FixPlan",
+            Request::DraftIssue { .. } => "IssueDraft",
+            _ => "Plan",
+        },
         (Then::Plan { .. }, _) => "Plan",
         (Then::Issues { .. }, _) => "Issues",
         (Then::Repositories { .. }, _) => "Repositories",

@@ -11,15 +11,15 @@ use crate::transition::Trigger;
 
 impl Scheduler {
     /// Interrupts a task and returns without waiting for its end. An active
-    /// task stops what it runs and ends in Error. A queued one is cancelled,
-    /// so it ends in Cleaned without having started, unless it is queued for a
-    /// retry: that one has a worktree, which [`clean`](Self::clean) removes. One
+    /// task stops what it runs and ends in Error. A waiting or queued one is cancelled,
+    /// so it ends in Cleaned without having started, unless it waits to run
+    /// again: that one has a worktree, which [`clean`](Self::clean) removes. One
     /// that has ended is left as it is.
     ///
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task is queued for a retry, and as [`EventStore::change_state`] does.
+    /// task waits to run again, and as [`EventStore::change_state`] does.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| this.interrupt_now(project, id))
             .await
@@ -34,14 +34,14 @@ impl Scheduler {
         let task = store.task(id)?;
         if let Some(controls) = running.controls.get(&(project, id)) {
             controls.interrupt.send_replace(true);
-        } else if task.state == TaskState::Queued {
+        } else if task.state.is_pending() {
             if task.runs > 1 {
                 return Err(not_stoppable(id, task.state));
             }
             let change = StateChanged::new(
                 task.state,
                 Trigger::Cancel,
-                "cancelled by the user while queued".to_owned(),
+                format!("cancelled by the user while {}", task.state),
             )?;
             store.change_state(id, change)?;
             self.0.ended.send_replace(());
@@ -55,7 +55,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if the task is queued or has ended, once the scheduler is closed, and as
+    /// Fails if the task has not started or has ended, once the scheduler is closed, and as
     /// [`Scheduler::wait`] does.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let name = project.clone();
@@ -83,7 +83,7 @@ impl Scheduler {
 }
 
 fn not_stoppable(id: TaskId, state: TaskState) -> Error {
-    let why = if state == TaskState::Queued {
+    let why = if state.is_pending() {
         format!("it has not started, so cancel it with `nook task drop {id}`")
     } else {
         "only a preparing, running, or verifying task can be stopped".to_owned()

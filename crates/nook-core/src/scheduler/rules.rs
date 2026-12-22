@@ -4,9 +4,9 @@
 //! [`actions`] makes up what people and agents do, a [`Subject`] does it and says what happened,
 //! and [`keeps_the_rules`] fails with the first rule that this breaks.
 //!
-//! The scheduler has no dependencies (#320) and no stopped projects (#329) yet. Each of the two
-//! implements [`Subject`] for the scheduler. Until then, the tests run it for a small model and
-//! for the queue of the event store.
+//! The tests run them for a small model and for the event store, which decides what starts and
+//! what waits. There are no stopped projects (#329) and no command that changes what a task
+//! depends on (#324) yet, so the store refuses those actions.
 
 mod tests;
 
@@ -14,11 +14,7 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::task::TaskState;
-use crate::task::TaskState::{Merged, Passed, Preparing, Queued, Running, Verifying};
-
-/// The state of a task, or `None` if it waits for the tasks that it depends on, which is a
-/// state that [`TaskState`] gets with #320.
-pub(super) type State = Option<TaskState>;
+use crate::task::TaskState::{Preparing, Queued, Running, Verifying, Waiting};
 
 /// What somebody does. A task is named by how many were created before it. A subject refuses an
 /// action that is not possible, for example because there is no such task.
@@ -60,7 +56,7 @@ pub(super) enum Action {
 pub(super) enum Fact {
     /// The next task was created in this state.
     Created {
-        state: State,
+        state: TaskState,
         conversation: bool,
         after: Vec<usize>,
     },
@@ -68,7 +64,7 @@ pub(super) enum Fact {
     /// one, which it stays until it ends, so also while its gates run.
     Moved {
         task: usize,
-        to: State,
+        to: TaskState,
         conversation: bool,
     },
     GateStarted(usize),
@@ -148,7 +144,7 @@ struct Watch {
 
 #[derive(Debug)]
 struct Watched {
-    state: State,
+    state: TaskState,
     conversation: bool,
     after: Vec<usize>,
     /// Whether it was ever Preparing.
@@ -156,12 +152,8 @@ struct Watched {
 }
 
 impl Watched {
-    fn is_active(&self) -> bool {
-        self.state.is_some_and(TaskState::is_active)
-    }
-
     fn takes_slot(&self) -> bool {
-        self.is_active() && !self.conversation
+        self.state.is_active() && !self.conversation
     }
 }
 
@@ -172,7 +164,7 @@ impl Watch {
             self.take(action, fact)?;
         }
         if let Some(task) = must_start
-            && !self.tasks.get(task).is_some_and(Watched::is_active)
+            && !{ self.tasks.get(task) }.is_some_and(|task| task.state.is_active())
         {
             return Err(format!(
                 "rule 5: the conversation in task {task} has to wait"
@@ -196,7 +188,7 @@ impl Watch {
                 after,
             } if after.iter().all(|&on| self.is_met(on)) => self.tasks.len(),
             Action::Talk(task) => {
-                let state = self.tasks.get(*task)?.state?;
+                let state = self.tasks.get(*task)?.state;
                 let ended = state.is_finished() && !state.is_closed();
                 ended.then_some(*task)?
             }
@@ -211,7 +203,7 @@ impl Watch {
         let is_free = !self.stopped && self.slots_taken() < self.limit;
         (0..self.tasks.len()).find(|&task| {
             is_free
-                && self.tasks[task].state == Some(Queued)
+                && self.tasks[task].state == Queued
                 && self.unmet(task).is_none()
                 && !self.reaches(task, failed)
         })
@@ -229,7 +221,7 @@ impl Watch {
                     state,
                     conversation,
                     after: after.clone(),
-                    prepared: state == Some(Preparing),
+                    prepared: state == Preparing,
                 });
                 let task = self.tasks.len() - 1;
                 self.check_circle(task)?;
@@ -242,12 +234,12 @@ impl Watch {
             } => {
                 let watched = &mut self.tasks[task];
                 let (was_active, was_running) =
-                    (watched.is_active(), watched.state == Some(Running));
-                let was_waiting = watched.state.is_none();
+                    (watched.state.is_active(), watched.state == Running);
+                let was_waiting = watched.state == Waiting;
                 watched.state = to;
                 watched.conversation = conversation;
-                watched.prepared |= to == Some(Preparing);
-                if was_waiting && to == Some(Queued) {
+                watched.prepared |= to == Preparing;
+                if was_waiting && to == Queued {
                     self.check_met(task)?;
                 }
                 self.check_entered(task, was_active, was_running)
@@ -290,16 +282,16 @@ impl Watch {
         was_running: bool,
     ) -> Result<(), String> {
         let watched = &self.tasks[task];
-        if watched.state == Some(Preparing) {
+        if watched.state == Preparing {
             self.check_met(task)?;
         }
-        if watched.is_active() && !watched.prepared {
+        if watched.state.is_active() && !watched.prepared {
             return Err(format!("rule 1: task {task} runs and was never prepared"));
         }
         // An agent that has ended leaves its changes to be committed. The gates wait.
         let starts = match watched.state {
-            Some(Preparing | Running) => true,
-            Some(Verifying) => !was_running,
+            Preparing | Running => true,
+            Verifying => !was_running,
             _ => false,
         };
         if starts && self.stopped {
@@ -332,7 +324,7 @@ impl Watch {
         };
         let is_touched = match *fact {
             Fact::Moved { task, to, .. } => {
-                let gets_slot = to == Some(Preparing) && self.tasks[task].state == Some(Queued);
+                let gets_slot = to == Preparing && self.tasks[task].state == Queued;
                 !(gets_slot || task == failed || self.reaches(task, failed))
             }
             // An exclusive gate that has ended lets that of another task start.
@@ -352,9 +344,7 @@ impl Watch {
     }
 
     fn is_met(&self, on: usize) -> bool {
-        self.tasks
-            .get(on)
-            .is_some_and(|task| matches!(task.state, Some(Passed | Merged)))
+        self.tasks.get(on).is_some_and(|task| task.state.is_done())
     }
 
     /// A task that `task` depends on and that is not Passed or Merged.

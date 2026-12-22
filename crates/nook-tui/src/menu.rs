@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
-use crate::action::{Action, is_cancelled_by_dropping};
+use crate::action::Action;
 use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
@@ -170,7 +170,7 @@ impl App {
                         };
                         format!("{verb} PR #{number}")
                     }
-                    Action::Drop if is_cancelled_by_dropping(overview) => "cancel".to_owned(),
+                    Action::Drop if overview.never_ran() => "cancel".to_owned(),
                     Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));
@@ -768,6 +768,24 @@ pub(crate) mod tests {
                     seen(&mut by_key, size),
                     "{key:?}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn a_task_that_never_ran_is_cancelled_and_one_that_waits_to_run_again_is_dropped() {
+        for state in [TaskState::Waiting, TaskState::Queued] {
+            for (runs, expected) in [(1, "cancel"), (2, "drop")] {
+                let waits = Task {
+                    runs,
+                    ..task(1, state, "why", 1)
+                };
+                let mut app = app(Scheme::Plain, vec![waits]);
+                render(&mut app, 120, 34);
+                let sections = app.sections();
+                let mut entries = sections.iter().flat_map(|section| &section.entries);
+                let entry = entries.find(|entry| entry.label == "D").unwrap();
+                assert_eq!(entry.name, expected, "{state}, run {runs}");
             }
         }
     }

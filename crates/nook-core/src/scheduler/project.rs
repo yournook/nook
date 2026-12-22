@@ -6,7 +6,7 @@ use crate::project::{self, ProjectName, Registry};
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
-    /// of its tasks is queued or active, or is being pushed.
+    /// of its tasks is waiting, queued, or active, or is being pushed.
     ///
     /// # Errors
     ///
@@ -55,7 +55,7 @@ impl Scheduler {
             return Err(Error::other(format!(
                 "the project was not removed, because {}; wait until every task has ended and \
                  every push is done, stop an active task with `nook task stop <task-id>`, or \
-                 cancel a queued one with `nook task drop <task-id>`",
+                 cancel one that has not started with `nook task drop <task-id>`",
                 busy.join(", ")
             )));
         }

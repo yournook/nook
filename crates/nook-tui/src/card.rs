@@ -5,6 +5,7 @@ use std::time::SystemTime;
 
 pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, quiet};
+use nook_core::dependency;
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
 use nook_core::task::{Task, TaskState};
@@ -56,7 +57,7 @@ impl Standing {
         let approved = if reviewed { "✓" } else { "-" };
         // `▸` is what Nook runs now.
         let (group, mark, hue, steps) = match overview.state {
-            TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
+            TaskState::Waiting | TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
             TaskState::Running if overview.waits_for_user() => {
                 (Some(NeedsYou), "?", Yellow, ["?", "·", "·"])
             }
@@ -169,6 +170,12 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error if overview.note.is_some() => {
             format!("note · {}", overview.reason)
+        }
+        // The column of the tasks that wait is narrow, so the tasks come before the words.
+        TaskState::Waiting => {
+            let whole = dependency::describe(&overview.held_back_by);
+            let (words, tasks) = whole.split_at("waits for".len());
+            return (words.to_owned(), tasks.to_owned());
         }
         TaskState::Queued
         | TaskState::Failed
@@ -401,9 +408,10 @@ pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, n
 
 #[cfg(test)]
 mod tests {
+    use nook_core::dependency::Holder;
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
-    use nook_core::task::{Task, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
 
     use nook_core::pull_request::{
         Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
@@ -558,6 +566,27 @@ mod tests {
             reason(&task(1, TaskState::Verifying, "recorded", 1), now()),
             "verifying"
         );
+    }
+
+    #[test]
+    fn a_task_that_waits_for_others_says_which_and_where_they_are() {
+        let held = |id, state| Holder {
+            task: TaskId::new(id).unwrap(),
+            state,
+        };
+        let waiting = Task {
+            held_back_by: vec![held(12, TaskState::NeedsReview), held(3, TaskState::Failed)],
+            ..task(21, TaskState::Waiting, "recorded", 1)
+        };
+
+        let said = "waits for task 12 (needs review), task 3 (failed)";
+        assert_eq!(reason(&waiting, now()), said);
+        assert_eq!(Standing::of(&waiting).mark, Mark::Still("·"));
+        assert_eq!(steps(&waiting), "·agent ·gates ·you ·PR");
+        let fitted = |room| fit_reason(&waiting, now(), room, true);
+        assert_eq!(fitted(49), said);
+        assert_eq!(fitted(45), "wait… task 12 (needs review), task 3 (failed)");
+        assert_eq!(fitted(14), "task 12 (need…");
     }
 
     #[test]
@@ -1103,6 +1132,7 @@ mod tests {
     fn a_task_that_waits_or_runs_is_grouped_by_its_state_alone() {
         let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
         for (state, group) in [
+            (TaskState::Waiting, Some(Group::Queued)),
             (TaskState::Queued, Some(Group::Queued)),
             (TaskState::Running, Some(Group::Working)),
             (TaskState::Verifying, Some(Group::Working)),

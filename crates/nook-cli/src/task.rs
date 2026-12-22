@@ -11,6 +11,7 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Subcommand};
 use nook_client as client;
 use nook_client::text::{lines, one_line};
+use nook_core::dependency;
 use nook_core::event::Verdict;
 use nook_core::limit::{self, GateLimit};
 use nook_core::protocol::{Request, Response};
@@ -111,7 +112,7 @@ pub enum TaskCommand {
     /// starts.
     ///
     /// The task keeps its worktree and branch, until you drop or clean it. A
-    /// queued task is cancelled with `nook task drop` instead.
+    /// waiting or queued task is cancelled with `nook task drop` instead.
     Stop {
         /// The ID of the task to stop.
         task_id: TaskId,
@@ -193,7 +194,7 @@ pub enum TaskCommand {
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
-    /// Give up a task that is queued or has ended.
+    /// Give up a task that is waiting or queued, or has ended.
     ///
     /// Removes the worktree and keeps the branch and the logs. What is not
     /// committed in the worktree is committed to the branch first, and the command
@@ -213,13 +214,14 @@ pub enum TaskCommand {
         #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
         note: Option<String>,
     },
-    /// Remove the worktree of a finished task, or cancel a queued task.
+    /// Remove the worktree of a finished task, or cancel a waiting or queued task.
     ///
     /// This is for a task that you are done with, for example after you merged its
     /// branch. `nook task drop` gives one up, and can be undone.
     ///
-    /// A task that is queued for a retry is cancelled, and its worktree is
-    /// removed as for a finished one.
+    /// A task that is waiting or queued for a retry is cancelled, and its worktree is
+    /// removed as for a finished one. A cleaned task never passes, so a task that was
+    /// created to start after it keeps waiting.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
@@ -283,6 +285,10 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                 agent,
             })?;
             match task.state {
+                TaskState::Waiting => {
+                    let waits = dependency::describe(&task.held_back_by);
+                    println!("task {id} {waits}, and then runs again");
+                }
                 TaskState::Queued => println!("queued task {id} for a retry"),
                 _ => println!("retrying task {id}"),
             }
@@ -533,7 +539,7 @@ fn drop_summary(task: &TaskReport, worktree: &Path, outcome: &DropOutcome) -> St
         one_line(&worktree.to_string_lossy())
     );
     match outcome {
-        DropOutcome::Cancelled => format!("dropped task {id}, which was queued\n"),
+        DropOutcome::Cancelled => format!("dropped task {id}, which had not started\n"),
         DropOutcome::WorktreeRemoved { saved: None } => {
             format!("{removed}kept the branch {branch}\n")
         }
@@ -551,7 +557,7 @@ fn clean_summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> Strin
     let branch = one_line(&task.branch);
     let worktree = one_line(&worktree.to_string_lossy());
     match outcome {
-        Outcome::Cancelled => format!("cancelled task {id}, which was queued\n"),
+        Outcome::Cancelled => format!("cancelled task {id}, which had not started\n"),
         Outcome::BranchDeleted => format!(
             "cleaned task {id}\n\
              removed the worktree {worktree}\n\

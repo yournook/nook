@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
+use nook_core::dependency;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
     Subject, Verdict,
@@ -19,7 +20,7 @@ use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Read
 use nook_core::status::{
     AgentReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client as client;
@@ -237,8 +238,8 @@ fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
 fn short_reason(task: &TaskReport, now: SystemTime) -> String {
-    if let Some(waiting) = &task.waiting_check {
-        return one_line(&waiting.to_string());
+    if let Some(waits) = waits_for(task) {
+        return one_line(&waits);
     }
     if task
         .activity
@@ -251,6 +252,14 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
         Some(quiet) => format!("{reason} · {quiet}"),
         None => reason,
     }
+}
+
+/// The other tasks or the gate of another task that the task waits for.
+fn waits_for(task: &TaskReport) -> Option<String> {
+    if !task.held_back_by.is_empty() {
+        return Some(dependency::describe(&task.held_back_by));
+    }
+    task.waiting_check.as_ref().map(ToString::to_string)
 }
 
 /// What the agent or the gate that runs is doing, if there is something to say about it.
@@ -388,7 +397,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     } = details;
     let problems = details.pull_request_problems();
     let readiness = details.pull_request_readiness();
-    let has_worktree = task.state != TaskState::Queued && !task.state.is_closed();
+    let has_worktree = !task.state.is_pending() && !task.state.is_closed();
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
     let not_pushed = if pull_request.is_some() {
@@ -403,10 +412,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     };
     let facts = [
         ("activity", activity(task, now)),
-        (
-            "waiting",
-            task.waiting_check.as_ref().map(ToString::to_string),
-        ),
+        ("waiting", waits_for(task)),
         ("reason", Some(task.reason.clone())),
         ("branch", Some(task.branch.clone())),
         (
@@ -720,6 +726,7 @@ mod tests {
             state: TaskState::Running,
             reason: "ready".to_owned(),
             waiting_check: None,
+            held_back_by: Vec::new(),
             activity: Some(Activity {
                 last_output: Some(last_output),
                 waits_for_user,

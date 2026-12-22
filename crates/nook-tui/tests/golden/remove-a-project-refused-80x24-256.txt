@@ -13,7 +13,7 @@
   │ The project was not removed, because task 21 is running, task 23 is      │m
   │ queued, task 25 is being pushed; wait until every task has ended and     │
   │ every push is done, stop an active task with `nook task stop <task-id>`, │m
-  │ or cancel a queued one with `nook task drop <task-id>`                   │
+  │ or cancel one that has not started with `nook task drop <task-id>`       │
   │  enter remove   esc cancel                                               │h
   ╰──────────────────────────────────────────────────────────────────────────╯d
                      │
@@ -267,22 +267,26 @@
 15:6-6 on 234
 15:7-12 211 on 234 bold
 15:13-13 on 234
-15:14-14 211 on 234 bold
-15:15-15 on 234
-15:16-21 211 on 234 bold
+15:14-16 211 on 234 bold
+15:17-17 on 234
+15:18-21 211 on 234 bold
 15:22-22 on 234
 15:23-25 211 on 234 bold
 15:26-26 on 234
-15:27-30 211 on 234 bold
-15:31-31 on 234
-15:32-36 211 on 234 bold
-15:37-37 on 234
-15:38-41 211 on 234 bold
-15:42-42 on 234
-15:43-46 211 on 234 bold
-15:47-47 on 234
-15:48-57 211 on 234 bold
-15:58-76 on 234
+15:27-29 211 on 234 bold
+15:30-30 on 234
+15:31-37 211 on 234 bold
+15:38-38 on 234
+15:39-42 211 on 234 bold
+15:43-43 on 234
+15:44-48 211 on 234 bold
+15:49-49 on 234
+15:50-53 211 on 234 bold
+15:54-54 on 234
+15:55-58 211 on 234 bold
+15:59-59 on 234
+15:60-69 211 on 234 bold
+15:70-76 on 234
 15:77-77 211 on 234
 16:0-1 on 234
 16:2-2 211 on 234

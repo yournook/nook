@@ -148,15 +148,7 @@ impl Fixture {
         // Starts the daemon.
         let status = self.command(&["status"]).output().expect("nook should run");
         assert!(status.status.success(), "{status:?}");
-        let run = Request::Run(NewTask {
-            project: project(),
-            branch: None,
-            agent: None,
-            scope: Vec::new(),
-            work: Work::Conversation(None),
-            issue: None,
-            title: None,
-        });
+        let run = Request::Run(NewTask::new(project(), Work::Conversation(None)));
         match self.connection().request(&run) {
             Ok(Response::Task(task)) => assert_eq!(task.id, id()),
             other => panic!("expected a task, got {other:?}"),

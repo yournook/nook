@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
+use crate::dependency;
 use crate::event::{CheckOutcome, Event, RecordedEvent, StateChanged, TaskCreated};
 use crate::task::{Task, TaskId, TaskState};
 
@@ -15,6 +16,22 @@ use crate::task::{Task, TaskId, TaskState};
 pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
     let after = Task::after(tasks.remove(&recorded.task), recorded);
     tasks.extend(after.map(|task| (task.id, task)));
+    if matches!(
+        recorded.event,
+        Event::TaskCreated(_) | Event::StateChanged(_)
+    ) {
+        hold_back(tasks);
+    }
+}
+
+/// Finds what holds back each of `tasks` that waits, after the state of one has changed.
+pub(crate) fn hold_back(tasks: &mut BTreeMap<TaskId, Task>) {
+    let states: BTreeMap<_, _> = tasks.iter().map(|(&id, task)| (id, task.state)).collect();
+    let waiting = tasks.values_mut();
+    for task in waiting.filter(|task| task.state == TaskState::Waiting) {
+        let state_of = |id| states.get(&id).copied();
+        task.held_back_by = dependency::holders(&task.after, state_of).collect();
+    }
 }
 
 impl Task {
@@ -38,6 +55,9 @@ impl Task {
             reason: created.reason,
             prompt: created.prompt,
             interactive: created.interactive,
+            talks: created.interactive,
+            after: created.after,
+            held_back_by: Vec::new(),
             state_since: recorded.recorded_at,
             state_event: recorded.seq,
             runs: 1,
@@ -113,6 +133,7 @@ impl Task {
     /// Its state is not known anymore, because the event that changed it cannot be read.
     pub(crate) fn lose_state(&mut self, reason: String) {
         self.leave_check();
+        self.held_back_by.clear();
         self.previous_state = Some(self.state);
         self.state = TaskState::Error;
         self.reason = reason;
@@ -120,8 +141,13 @@ impl Task {
 
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
         self.leave_check();
+        self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);
+        if change.starts_run() {
+            // Nobody talks in a recheck, also not in one after a conversation.
+            self.talks = self.interactive && change.to != TaskState::Verifying;
+        }
         self.state = change.to;
         self.reason.clone_from(&change.reason);
         self.state_since = at;

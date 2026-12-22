@@ -35,7 +35,7 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => {
             return Ok(());
         }
-        TaskState::Queued => "its agent has not started yet",
+        TaskState::Waiting | TaskState::Queued => "its agent has not started yet",
         TaskState::Cleaned | TaskState::Merged => "its worktree is gone",
         TaskState::Dropped => "its worktree is gone, so retry the task instead",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => {

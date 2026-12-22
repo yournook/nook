@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use nook_core::config::OnFail;
+use nook_core::dependency::Holder;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
@@ -201,6 +202,27 @@ fn a_board_with_no_task_says_how_to_start_one() {
 fn a_task_in_each_state_is_in_its_group_with_its_mark() {
     for size in SIZES {
         golden("each-state", &ALL, &each_state(), 0, size);
+    }
+}
+
+#[test]
+fn a_task_that_waits_for_others_says_on_its_card_what_holds_it_back() {
+    let failed = task(6, TaskState::Failed, "test: exit code 101", 25 * 60);
+    let waiting = Task {
+        after: vec![failed.id],
+        held_back_by: vec![Holder {
+            task: failed.id,
+            state: failed.state,
+        }],
+        ..task(
+            7,
+            TaskState::Waiting,
+            "a task that it needs is not done",
+            40,
+        )
+    };
+    for size in SIZES {
+        golden("waiting", &TWO, &[failed.clone(), waiting.clone()], 0, size);
     }
 }
 
@@ -1073,8 +1095,8 @@ fn the_dialogs_that_add_rename_and_remove_a_project_say_what_they_do() {
 fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
     let refused = "the project was not removed, because task 21 is running, task 23 is queued, \
                    task 25 is being pushed; wait until every task has ended and every push is \
-                   done, stop an active task with `nook task stop <task-id>`, or cancel a \
-                   queued one with `nook task drop <task-id>`";
+                   done, stop an active task with `nook task stop <task-id>`, or cancel one \
+                   that has not started with `nook task drop <task-id>`";
     for size in SIZES {
         golden_of("remove-a-project-refused", &ALL, size, || {
             let mut app = about_a_project('D');

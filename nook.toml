@@ -65,7 +65,7 @@ level = "high"
 reason = "Reads the databases that people already have"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/supervisor.rs", "crates/nook-core/src/recovery.rs"]
+paths = ["crates/nook-core/src/supervisor.rs", "crates/nook-core/src/recovery.rs", "crates/nook-client/src/lib.rs"]
 level = "high"
 reason = "Stops processes"
 
@@ -73,3 +73,8 @@ reason = "Stops processes"
 paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/worktree/drop_task.rs", "crates/nook-core/src/prepared.rs"]
 level = "high"
 reason = "Deletes worktrees"
+
+[[risk.rule]]
+paths = ["crates/nook-core/src/task_log.rs"]
+level = "high"
+reason = "Deletes the logs of tasks"

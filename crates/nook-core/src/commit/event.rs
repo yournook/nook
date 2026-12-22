@@ -1,12 +1,10 @@
 //! What is recorded about the commit and the changes of a task.
 
-use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::Event;
 use crate::store::EventStore;
-use crate::subscription::TaskOverview;
 use crate::task::TaskId;
 
 /// The data of [`Event::CommitRecorded`]. The code state to verify was recorded.
@@ -19,24 +17,6 @@ pub struct CommitRecorded {
     pub created: bool,
 }
 
-impl CommitRecorded {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview {
-            overview.commit = Some(self.commit);
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        conn.execute(
-            "UPDATE tasks SET commit_hash = ?2 WHERE id = ?1",
-            params![id, self.commit],
-        )?;
-        Ok(())
-    }
-}
-
 /// The data of [`Event::DiffSummaryRecorded`]. The changes of the task against its base were
 /// recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,28 +25,6 @@ pub struct DiffSummary {
     pub base_commit: String,
     /// Every changed file.
     pub files: Vec<FileChange>,
-}
-
-impl DiffSummary {
-    /// Changes the overview of the task, if there is one.
-    pub(crate) fn apply_to(&self, overview: Option<&mut TaskOverview>) {
-        if let Some(overview) = overview
-            && self.files.is_empty()
-        {
-            overview.commit = None;
-        }
-    }
-
-    /// Changes the row of the task `id`.
-    pub(crate) fn apply_to_table(&self, conn: &Connection, id: TaskId) -> rusqlite::Result<()> {
-        if self.files.is_empty() {
-            conn.execute(
-                "UPDATE tasks SET commit_hash = NULL WHERE id = ?1",
-                params![id],
-            )?;
-        }
-        Ok(())
-    }
 }
 
 /// One changed file in a [`DiffSummary`].
@@ -87,7 +45,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
-        self.record(id, &Event::CommitRecorded(commit))
+        self.record(id, Event::CommitRecorded(commit))
     }
 
     /// Records the changes of a task against its base.
@@ -96,7 +54,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
-        self.record(id, &Event::DiffSummaryRecorded(summary))
+        self.record(id, Event::DiffSummaryRecorded(summary))
     }
 }
 

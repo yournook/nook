@@ -7,8 +7,7 @@ use crate::error::describe;
 use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Reply, Response};
 use crate::scheduler::Scheduler;
-use crate::subscription::TaskOverview;
-use crate::task::TaskId;
+use crate::task::{Task, TaskId};
 
 /// Follows the events of a project and takes over the connection. It
 /// answers with the messages described in the documentation of
@@ -40,7 +39,7 @@ pub struct Snapshot {
     /// or 0 if there is none. The events that follow come after it.
     pub seq: u64,
     /// Every task of the project, ordered by ID.
-    pub tasks: Vec<TaskOverview>,
+    pub tasks: Vec<Task>,
 }
 
 /// What the agent or the check of a task does now, in a subscription.
@@ -67,10 +66,8 @@ pub(crate) mod samples {
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
-    use crate::status::TaskReport;
-    use crate::status::protocol::samples::sample_task;
-    use crate::subscription::{Slots, TaskOverview};
-    use crate::task::{TaskId, TaskState};
+    use crate::subscription::Slots;
+    use crate::task::{Task, TaskId, TaskState};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -79,15 +76,21 @@ pub(crate) mod samples {
         }
     }
 
-    fn sample_overview(running_check: Option<CheckStarted>) -> TaskOverview {
-        TaskOverview {
-            task: sample_task(),
+    fn sample_task(running_check: Option<CheckStarted>) -> Task {
+        Task {
+            id: TaskId::new(7).unwrap(),
+            branch: "nook/7".to_owned(),
+            worktree: "/n/worktrees/app/nook-7".into(),
+            state: TaskState::Verifying,
+            reason: "the agent exited".to_owned(),
+            state_event: 40,
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),
             running_check,
+            waiting_check: None,
             checks_passed: Some(false),
             commit: Some("c0ffee".to_owned()),
             pull_request: Some(sample_pull_request()),
@@ -95,7 +98,9 @@ pub(crate) mod samples {
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
             issue: Some(sample_issue()),
+            given_title: Some("Fix \"it\"".parse().unwrap()),
             note: Some("the docs".to_owned()),
+            activity: None,
         }
     }
 
@@ -104,31 +109,20 @@ pub(crate) mod samples {
             Response::Snapshot(Snapshot {
                 seq: 41,
                 tasks: vec![
-                    TaskOverview {
-                        task: TaskReport {
-                            state: TaskState::Verifying,
-                            reason: "the agent exited".to_owned(),
-                            ..sample_task()
-                        },
-                        ..sample_overview(Some(CheckStarted {
-                            name: "test".to_owned(),
-                            number: 2,
-                            total: 3,
-                        }))
-                    },
-                    TaskOverview {
-                        task: TaskReport {
-                            state: TaskState::Verifying,
-                            reason: "the agent exited".to_owned(),
-                            waiting_check: Some(Box::new(sample_waiting(Some("web")))),
-                            activity: Some(Activity {
-                                last_output: None,
-                                waits_for_user: false,
-                            }),
-                            ..sample_task()
-                        },
+                    sample_task(Some(CheckStarted {
+                        name: "test".to_owned(),
+                        number: 2,
+                        total: 3,
+                    })),
+                    Task {
+                        waiting_check: Some(Box::new(sample_waiting(Some("web")))),
+                        activity: Some(Activity {
+                            last_output: None,
+                            waits_for_user: false,
+                        }),
                         prompt: None,
-                        ..sample_overview(None)
+                        given_title: None,
+                        ..sample_task(None)
                     },
                 ],
             }),

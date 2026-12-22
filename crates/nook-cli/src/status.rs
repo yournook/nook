@@ -100,6 +100,10 @@ pub fn status(
     let text = if let Some(id) = id {
         let task = connection.task_details(project.name.clone(), id)?;
         if json {
+            let task = TaskDetails {
+                settled_in_run: None,
+                ..task
+            };
             to_json(&project, One { task })?
         } else {
             details(&task, SystemTime::now())
@@ -211,11 +215,14 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     if let Some(waiting) = &task.waiting_check {
         return one_line(&waiting.to_string());
     }
-    if task.waits_for_user() {
+    if task
+        .activity
+        .is_some_and(|activity| activity.waits_for_user)
+    {
         return WAITS_FOR_YOU.to_owned();
     }
     let reason = one_line(&task.reason);
-    match quiet(task, now) {
+    match quiet(task.activity, now) {
         Some(quiet) => format!("{reason} · {quiet}"),
         None => reason,
     }
@@ -223,8 +230,12 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
 
 /// What the agent or the gate that runs is doing, if there is something to say about it.
 fn activity(task: &TaskReport, now: SystemTime) -> Option<String> {
-    let waits = task.waits_for_user().then(|| WAITS_FOR_YOU.to_owned());
-    let facts: Vec<_> = waits.into_iter().chain(quiet(task, now)).collect();
+    let activity = task.activity?;
+    let waits = activity.waits_for_user.then(|| WAITS_FOR_YOU.to_owned());
+    let facts: Vec<_> = waits
+        .into_iter()
+        .chain(quiet(Some(activity), now))
+        .collect();
     (!facts.is_empty()).then(|| facts.join(" · "))
 }
 
@@ -305,6 +316,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         commit,
         runs: _,
         back_in_run: _,
+        settled_in_run: _,
         checks: _,
         unfinished_checks: _,
         limits: _,

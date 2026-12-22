@@ -8,9 +8,9 @@ use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
-use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, TaskReport};
-use nook_core::subscription::{Slots, TaskOverview};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
+use nook_core::subscription::Slots;
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::transitions;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -81,22 +81,21 @@ pub(crate) fn now() -> SystemTime {
 }
 
 /// A task that has been in its state for `seconds`.
-pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> TaskOverview {
-    TaskOverview {
-        task: TaskReport {
-            id: TaskId::new(id).unwrap(),
-            branch: format!("nook/{id}"),
-            state,
-            reason: reason.to_owned(),
-            waiting_check: None,
-            activity: None,
-        },
+pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Task {
+    Task {
+        id: TaskId::new(id).unwrap(),
+        branch: format!("nook/{id}"),
+        worktree: PathBuf::from("/worktree"),
+        state,
+        reason: reason.to_owned(),
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
         state_since: now() - Duration::from_secs(seconds),
+        state_event: 1,
         runs: 1,
         previous_state: None,
         running_check: None,
+        waiting_check: None,
         checks_passed: match state {
             TaskState::NeedsReview | TaskState::Passed | TaskState::Merged => Some(true),
             TaskState::Failed => Some(false),
@@ -113,7 +112,9 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_unreachable: None,
         push_failed: None,
         issue: None,
+        given_title: None,
         note: None,
+        activity: None,
     }
 }
 
@@ -148,7 +149,7 @@ pub(crate) fn from_daemon(app: &mut App, update: Update) {
 }
 
 /// An app that has the `tasks`, as after a snapshot.
-pub(crate) fn app(scheme: Scheme, tasks: Vec<TaskOverview>) -> App {
+pub(crate) fn app(scheme: Scheme, tasks: Vec<Task>) -> App {
     let mut app = blank_app(scheme);
     from_daemon(
         &mut app,
@@ -178,11 +179,11 @@ pub(crate) fn states() -> Vec<TaskState> {
 }
 
 /// Tells the app that a task is now like `overview`.
-pub(crate) fn put(app: &mut App, overview: TaskOverview) {
-    let mut tasks: Vec<TaskOverview> = app.spaces.shown().live.tasks().cloned().collect();
-    tasks.retain(|other| other.task.id != overview.task.id);
+pub(crate) fn put(app: &mut App, overview: Task) {
+    let mut tasks: Vec<Task> = app.spaces.shown().live.tasks().cloned().collect();
+    tasks.retain(|other| other.id != overview.id);
     tasks.push(overview);
-    tasks.sort_by_key(|overview| overview.task.id);
+    tasks.sort_by_key(|overview| overview.id);
     from_daemon(
         app,
         Update::Message(Response::Snapshot(Snapshot { seq: 2, tasks })),
@@ -280,7 +281,7 @@ pub(crate) fn text(buffer: &Buffer) -> String {
 
 /// The results of `overview`, with nothing recorded but the logs of setup and the
 /// agent.
-pub(crate) fn results(overview: &TaskOverview) -> Results {
+pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
         agent: Some("claude".to_owned()),
@@ -292,7 +293,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         issue: None,
     };
     let details = TaskDetails {
-        task: overview.task.clone(),
+        task: overview.clone().into(),
         worktree: PathBuf::from("/worktree"),
         agent: Some("claude".to_owned()),
         interactive: false,
@@ -303,6 +304,7 @@ pub(crate) fn results(overview: &TaskOverview) -> Results {
         commit: None,
         runs: 1,
         back_in_run: None,
+        settled_in_run: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
         limits: Vec::new(),
@@ -370,6 +372,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
     results.details.checks.push(CheckReport {
         step,
         run: 1,
+        command: None,
         result: CheckResult {
             name: name.to_owned(),
             on_fail,
@@ -441,8 +444,8 @@ pub(crate) fn named(source: &Source) -> [String; 2] {
     }
 }
 
-fn by_id(tasks: &mut [TaskOverview], id: u64) -> &mut TaskOverview {
-    let found = tasks.iter_mut().find(|task| task.task.id.get() == id);
+fn by_id(tasks: &mut [Task], id: u64) -> &mut Task {
+    let found = tasks.iter_mut().find(|task| task.id.get() == id);
     found.unwrap()
 }
 

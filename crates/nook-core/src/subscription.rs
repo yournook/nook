@@ -21,7 +21,6 @@ pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
-use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
@@ -29,195 +28,15 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
-use crate::event::{
-    CheckOutcome, CheckStarted, CheckWaiting, Event, PullRequest, PushFailed, RecordedEvent,
-    current_run, unix_millis,
-};
-use crate::issue::Issue;
 use crate::project::ProjectName;
 use crate::protocol::{Response, Snapshot, TaskActivity};
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::scheduler::Scheduler;
-use crate::status::TaskReport;
 use crate::store::EventStore;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::fold::fold;
+use crate::task::{Task, TaskId};
 
 /// The most events that one batch holds.
 const BATCH: usize = 100;
-
-/// A task as a client that follows a project shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskOverview {
-    /// The task in short.
-    #[serde(flatten)]
-    pub task: TaskReport,
-    /// What the agent is asked to do. `None` for a task recorded without a
-    /// prompt.
-    pub prompt: Option<String>,
-    /// Whether the user talks to the agent on a terminal.
-    pub interactive: bool,
-    /// When the task entered its current state, in milliseconds since the
-    /// epoch.
-    #[serde(rename = "state_since_ms", with = "unix_millis")]
-    pub state_since: SystemTime,
-    /// How many runs the task has had, as in [`crate::status::TaskDetails::runs`].
-    pub runs: u32,
-    /// The state before the current one, or `None` for a task that has only
-    /// been created. It tells where a task that ended in an error stopped.
-    pub previous_state: Option<TaskState>,
-    /// The check that runs now, if one does.
-    pub running_check: Option<CheckStarted>,
-    /// Whether every check that ended since the checks began last has passed, or `None` if
-    /// none has ended.
-    pub checks_passed: Option<bool>,
-    /// The commit with the changes of the task, or `None` as long as there is none
-    /// and if nothing changed.
-    pub commit: Option<String>,
-    /// The pull request that Nook opened for the task, if it did.
-    pub pull_request: Option<PullRequest>,
-    /// What GitHub said about the pull request last, if it was asked already.
-    pub pull_request_status: Option<PullRequestStatus>,
-    /// Why that is old, if GitHub does not answer anymore.
-    pub pull_request_unreachable: Option<PullRequestUnreachable>,
-    /// Why Nook did not push the commit on its own, if it tried and failed.
-    pub push_failed: Option<PushFailed>,
-    /// The issue that the user started the task from, as they read it.
-    pub issue: Option<Issue>,
-    /// The first line of the last note that an agent left, until a person decides about
-    /// the task.
-    pub note: Option<String>,
-}
-
-impl TaskOverview {
-    /// The overview of `task`, which has these `events`. Only the changes of its state and
-    /// the results of its checks count, so the others may be left out.
-    #[must_use]
-    pub fn new(task: Task, events: &[RecordedEvent]) -> Self {
-        let step = |passed, recorded: &RecordedEvent| checks_passed(passed, &recorded.event);
-        Self {
-            prompt: task.prompt.clone(),
-            interactive: task.interactive,
-            state_since: task.state_since,
-            runs: current_run(events),
-            previous_state: task.previous_state,
-            running_check: task.running_check.clone(),
-            checks_passed: events.iter().fold(None, step),
-            commit: task.commit.clone(),
-            pull_request: task.pull_request.clone(),
-            pull_request_status: task.pull_request_status.clone(),
-            pull_request_unreachable: task.pull_request_unreachable.clone(),
-            push_failed: task.push_failed.clone(),
-            issue: task.issue.clone(),
-            note: task.note.clone(),
-            task: task.into(),
-        }
-    }
-
-    /// The commit that a pull request of the task lacks, as
-    /// [`pull_request::commit_to_push`] decides it.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`pull_request::commit_to_push`].
-    pub fn commit_to_push(&self) -> Result<&str, Error> {
-        pull_request::commit_to_push(
-            (self.task.id, self.task.state),
-            self.commit.as_deref(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    /// What the user has to know about the commits of the pull request that Nook did not
-    /// push, if it has some.
-    #[must_use]
-    pub fn about_other_commits(&self) -> Option<&'static str> {
-        pull_request::about_other_commits(
-            &self.pull_request_readiness(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    /// The pull request of the task if it can be merged now.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
-    /// be merged now, and says why.
-    pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
-        pull_request::to_merge(
-            (self.task.id, self.task.state),
-            self.pull_request.as_ref(),
-            &self.pull_request_readiness(),
-        )
-    }
-
-    /// The pull request of the task if it can be closed without a merge.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none.
-    pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
-        pull_request::to_close(
-            (self.task.id, self.task.state),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    /// Whether something is wrong with the task that its agent can fix: a gate, unless a
-    /// person rejected the task, or its pull request. [`crate::fix`] says what.
-    #[must_use]
-    pub fn can_be_fixed(&self) -> bool {
-        match self.task.state {
-            TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
-            TaskState::Passed => {
-                let problems = self.pull_request_problems();
-                problems.iter().any(|problem| *problem != Problem::Merged)
-            }
-            _ => false,
-        }
-    }
-
-    /// Why the pull request of the task needs the user, with the most important reason
-    /// first. The verdict of the task is not one of them, and stays what it is.
-    #[must_use]
-    pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
-        pull_request::problems(
-            self.task.state,
-            self.commit.as_deref(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    /// Whether the pull request of the task can be merged now, and if not, why.
-    #[must_use]
-    pub fn pull_request_readiness(&self) -> Readiness<'_> {
-        pull_request::readiness(
-            self.task.state,
-            self.commit.as_deref(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
-    fn tell(&mut self, activity: Option<Activity>) {
-        self.task.tell(activity, self.running_check.is_some());
-    }
-}
-
-/// [`TaskOverview::checks_passed`] after `event`, if it was `passed` before.
-fn checks_passed(passed: Option<bool>, event: &Event) -> Option<bool> {
-    match event {
-        Event::StateChanged(change) if change.to == TaskState::Verifying => None,
-        Event::CheckResult(result) => {
-            Some(passed != Some(false) && result.outcome == CheckOutcome::Passed)
-        }
-        _ => passed,
-    }
-}
 
 /// How many tasks of a project may be active and how many are, in a subscription.
 ///
@@ -237,11 +56,11 @@ pub struct Slots {
 /// What a client that follows a project knows: its tasks and its slots, kept
 /// up to date from the messages of a [`Subscription`].
 ///
-/// Folding an event in does what the event store does to its table of tasks, so
-/// that after a snapshot and the events that follow, both hold the same tasks.
+/// It takes in an event as the event store does, so that after a snapshot and the events
+/// that follow, both know the same tasks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LiveTasks {
-    tasks: BTreeMap<TaskId, TaskOverview>,
+    tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
 }
 
@@ -252,16 +71,13 @@ impl LiveTasks {
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
-                self.tasks = tasks
-                    .into_iter()
-                    .map(|overview| (overview.task.id, overview))
-                    .collect();
+                self.tasks = tasks.into_iter().map(|task| (task.id, task)).collect();
             }
-            Response::Event(recorded) => self.fold(*recorded),
+            Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
             Response::Activity(TaskActivity { task, activity }) => {
-                if let Some(overview) = self.tasks.get_mut(&task) {
-                    overview.tell(Some(activity));
+                if let Some(task) = self.tasks.get_mut(&task) {
+                    task.tell(Some(activity));
                 }
             }
             Response::Welcome { .. }
@@ -295,13 +111,13 @@ impl LiveTasks {
     }
 
     /// Every task, ordered by ID.
-    pub fn tasks(&self) -> impl Iterator<Item = &TaskOverview> {
+    pub fn tasks(&self) -> impl Iterator<Item = &Task> {
         self.tasks.values()
     }
 
     /// The task `id`, if the project has it.
     #[must_use]
-    pub fn task(&self, id: TaskId) -> Option<&TaskOverview> {
+    pub fn task(&self, id: TaskId) -> Option<&Task> {
         self.tasks.get(&id)
     }
 
@@ -309,58 +125,6 @@ impl LiveTasks {
     #[must_use]
     pub fn slots(&self) -> Option<Slots> {
         self.slots
-    }
-
-    /// Says which check of task `id` runs or waits now, if one does.
-    fn set_check(
-        &mut self,
-        id: TaskId,
-        running: Option<CheckStarted>,
-        waiting: Option<CheckWaiting>,
-    ) {
-        if let Some(overview) = self.tasks.get_mut(&id) {
-            overview.running_check = running;
-            overview.task.waiting_check = waiting.map(Box::new);
-            // It was that of the check before.
-            overview.task.activity = None;
-        }
-    }
-
-    fn fold(&mut self, recorded: RecordedEvent) {
-        let RecordedEvent {
-            task: id,
-            recorded_at,
-            event,
-            ..
-        } = recorded;
-        let mut overview = self.tasks.get_mut(&id);
-        if let Some(overview) = &mut overview {
-            overview.checks_passed = checks_passed(overview.checks_passed, &event);
-        }
-        match event {
-            Event::TaskCreated(created) => created.apply_to(&mut self.tasks, id, recorded_at),
-            Event::StateChanged(change) => change.apply_to(overview, recorded_at),
-            Event::NoteLeft(note) => note.apply_to(overview),
-            Event::CheckStarted(started) => self.set_check(id, Some(started), None),
-            Event::CheckWaiting(waiting) => self.set_check(id, None, Some(waiting)),
-            Event::CheckResult(_) => self.set_check(id, None, None),
-            Event::CommitRecorded(recorded) => recorded.apply_to(overview),
-            Event::DiffSummaryRecorded(summary) => summary.apply_to(overview),
-            Event::PullRequestRecorded(pull_request) => pull_request.apply_to(overview),
-            Event::PullRequestObserved(status) => status.apply_to(overview),
-            Event::PullRequestUnreachable(unreachable) => unreachable.apply_to(overview),
-            Event::PushFailed(failed) => failed.apply_to(overview),
-            Event::ProcessGroupStarted(_)
-            | Event::WorktreeCreated(_)
-            | Event::WorktreePrepared(_)
-            | Event::RefsChanged(_)
-            | Event::AgentPrompted(_)
-            | Event::ChecksPlanned(_)
-            | Event::SignalsFound(_)
-            | Event::RiskJudged(_)
-            | Event::IssueOpened(_)
-            | Event::ConfigRecorded(_) => {}
-        }
     }
 }
 
@@ -419,8 +183,8 @@ impl Subscription {
                         .await?;
                     self.after = Some(snapshot.seq);
                     self.activities = self.scheduler.activities(&self.project).await;
-                    for overview in &mut snapshot.tasks {
-                        overview.tell(self.activities.get(&overview.task.id).copied());
+                    for task in &mut snapshot.tasks {
+                        task.tell(self.activities.get(&task.id).copied());
                     }
                     vec![Response::Snapshot(snapshot)]
                 }
@@ -496,7 +260,7 @@ mod tests {
         StateChanged, TaskCreated, Verdict,
     };
     use crate::paths::NookDir;
-    use crate::protocol::{Response, Snapshot, TaskActivity};
+    use crate::protocol::{Response, TaskActivity};
     use crate::pull_request::{
         Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
     };
@@ -837,40 +601,80 @@ mod tests {
         }
     }
 
-    fn snapshot_message(store: &EventStore) -> Response {
-        Response::Snapshot(store.snapshot().unwrap())
+    /// A client that follows the store, over the wire.
+    struct Client {
+        live: LiveTasks,
+        after: u64,
+    }
+
+    impl Client {
+        fn connect(store: &EventStore) -> Self {
+            let snapshot = store.snapshot().unwrap();
+            let after = snapshot.seq;
+            let mut client = Self {
+                live: LiveTasks::default(),
+                after,
+            };
+            client.receive(&Response::Snapshot(snapshot));
+            client
+        }
+
+        /// Gets what was recorded since it last did, as after a connection that was lost.
+        fn catch_up(&mut self, store: &EventStore) {
+            for recorded in store.events_after(self.after, usize::MAX >> 1).unwrap() {
+                self.after = recorded.seq;
+                self.receive(&Response::Event(Box::new(recorded)));
+            }
+        }
+
+        fn receive(&mut self, message: &Response) {
+            let line = serde_json::to_string(message).unwrap();
+            self.live.apply(serde_json::from_str(&line).unwrap());
+        }
+
+        fn tasks(&self) -> Vec<Task> {
+            self.live.tasks().cloned().collect()
+        }
     }
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(48))]
 
         #[test]
-        fn a_snapshot_and_the_events_after_it_give_the_tasks_of_the_store(
+        fn every_client_ends_with_the_tasks_of_the_store_whenever_it_connects(
             operations in prop::collection::vec(operation(), 0..40),
-            cut in any::<prop::sample::Index>(),
+            lost in any::<prop::sample::Index>(),
+            late in any::<prop::sample::Index>(),
         ) {
             let home = TempHome::new();
             let nook = NookDir::new(home.nook_dir());
-            let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
-            let cut = cut.index(operations.len() + 1);
-            for operation in &operations[..cut] {
+            let project = "app".parse().unwrap();
+            let mut store = EventStore::open(&nook, &project).unwrap();
+            let lost = lost.index(operations.len() + 1);
+            let late = late.index(operations.len() + 1);
+            let mut always = Client::connect(&store);
+            let mut reconnects = Client::connect(&store);
+            let mut connects_late = (late == 0).then(|| Client::connect(&store));
+            for (done, operation) in (1..).zip(&operations) {
                 run(&mut store, operation);
+                always.catch_up(&store);
+                if done <= lost {
+                    reconnects.catch_up(&store);
+                }
+                if done == late {
+                    connects_late = Some(Client::connect(&store));
+                }
             }
-            let mut live = LiveTasks::default();
-            let snapshot = snapshot_message(&store);
-            let Response::Snapshot(Snapshot { seq, .. }) = snapshot else { unreachable!() };
-            live.apply(snapshot);
-            for operation in &operations[cut..] {
-                run(&mut store, operation);
-            }
-            for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {
-                live.apply(Response::Event(Box::new(recorded)));
-            }
+            reconnects.catch_up(&store);
+            let mut connects_late = connects_late.expect("it connects after one of them");
+            connects_late.catch_up(&store);
 
-            let Response::Snapshot(Snapshot { tasks, .. }) = snapshot_message(&store) else {
-                unreachable!()
-            };
-            prop_assert_eq!(live.tasks().cloned().collect::<Vec<_>>(), tasks);
+            // Another store reads every event again.
+            let tasks = EventStore::open(&nook, &project).unwrap().tasks().unwrap();
+            prop_assert_eq!(&store.tasks().unwrap(), &tasks);
+            prop_assert_eq!(&always.tasks(), &tasks);
+            prop_assert_eq!(&reconnects.tasks(), &tasks);
+            prop_assert_eq!(&connects_late.tasks(), &tasks);
         }
     }
 
@@ -880,7 +684,6 @@ mod tests {
         let nook = NookDir::new(home.nook_dir());
         let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
         let mut live = LiveTasks::default();
-        live.apply(snapshot_message(&store));
         let mut seq = 0;
         let mut note_after = |operation| {
             run(&mut store, &operation);
@@ -1020,7 +823,7 @@ mod tests {
                 live.apply(Response::Event(Box::new(recorded)));
             }
             let is_told = |live: &LiveTasks| {
-                let task = &live.task(id).unwrap().task;
+                let task = live.task(id).unwrap();
                 assert_eq!(task.waits_for_user(), task.activity.is_some());
                 task.activity.is_some()
             };

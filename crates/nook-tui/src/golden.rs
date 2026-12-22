@@ -9,8 +9,7 @@ use nook_core::config::OnFail;
 use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{
@@ -39,7 +38,7 @@ const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
 const PROJECT_SIZES: [(u16, u16); 3] = [(80, 24), (118, 34), (160, 40)];
 
 /// One task in each state.
-fn each_state() -> Vec<TaskOverview> {
+fn each_state() -> Vec<Task> {
     vec![
         task(1, TaskState::Queued, "waits for a slot", 40),
         task(2, TaskState::Preparing, "a slot became free", 3),
@@ -47,7 +46,7 @@ fn each_state() -> Vec<TaskOverview> {
         verifying(4, (2, 4, "lint"), 70),
         task(5, TaskState::Passed, "all checks passed", 5 * 3600),
         task(6, TaskState::Failed, "test: exit code 101", 25 * 60),
-        TaskOverview {
+        Task {
             previous_state: Some(TaskState::Running),
             ..task(7, TaskState::Error, "agent: exit code 1", 3700)
         },
@@ -62,7 +61,7 @@ fn each_state() -> Vec<TaskOverview> {
 }
 
 /// More tasks than rows, in every group.
-fn many() -> Vec<TaskOverview> {
+fn many() -> Vec<Task> {
     let states = [
         TaskState::Failed,
         TaskState::Running,
@@ -132,7 +131,7 @@ fn describe(buffer: &Buffer, theme: Theme) -> String {
     out
 }
 
-fn golden(name: &str, themes: &[&str], tasks: &[TaskOverview], moves: usize, size: (u16, u16)) {
+fn golden(name: &str, themes: &[&str], tasks: &[Task], moves: usize, size: (u16, u16)) {
     golden_of(name, themes, size, || {
         let mut app = app(Scheme::Dark, tasks.to_vec());
         // The first drawing tells the app how it is laid out.
@@ -438,7 +437,7 @@ fn the_conversation_of_the_pictures_has_the_screen_of_the_agent_in_it() {
         golden_of("talk-ended", &TWO, size, || {
             let mut app = talking(size);
             tell(&mut app, What::Message(Response::SessionEnded));
-            let checks = TaskOverview {
+            let checks = Task {
                 interactive: true,
                 ..verifying(18, (2, 4, "lint"), 4)
             };
@@ -459,7 +458,7 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
                   \x1b[4munder\x1b[m \x1b[7mreversed\x1b[m \x1b[44m  \x1b[m\
                   \x1b[3;5H検索結果, 한국어 and ｶﾞ\x1b[4;1H|👨\u{200d}👩\u{200d}👧|\
                   \x1b[6;3Hdone\x1b[6;3H";
-    let running = TaskOverview {
+    let running = Task {
         interactive: true,
         ..task(3, TaskState::Running, "setup finished", 480)
     };
@@ -616,7 +615,7 @@ fn the_help_explains_each_topic_over_the_screen() {
 
 #[test]
 fn a_log_shows_failures_and_what_was_found() {
-    let overview = TaskOverview {
+    let overview = Task {
         previous_state: Some(TaskState::Verifying),
         ..task(17, TaskState::Failed, "test: exit code 101", 25 * 60)
     };
@@ -634,11 +633,11 @@ fn a_log_shows_failures_and_what_was_found() {
 }
 
 /// One task for each language, with its text as the prompt and the reason.
-fn languages() -> Vec<TaskOverview> {
+fn languages() -> Vec<Task> {
     LANGUAGES
         .iter()
         .zip(1..)
-        .map(|((_, text), id)| TaskOverview {
+        .map(|((_, text), id)| Task {
             prompt: Some([*text; 4].join(" ")),
             ..task(id, TaskState::Failed, text, 60)
         })
@@ -659,15 +658,15 @@ fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
 }
 
 /// The details of one task at each size, over a board with other tasks.
-fn details_golden(name: &str, themes: &[&str], overview: &TaskOverview, results: &Results) {
+fn details_golden(name: &str, themes: &[&str], overview: &Task, results: &Results) {
     for size in SIZES {
         golden_of(name, themes, size, || {
             let mut tasks = each_state();
-            tasks.retain(|other| other.task.id != overview.task.id);
+            tasks.retain(|other| other.id != overview.id);
             tasks.push(overview.clone());
             let mut app = app(Scheme::Dark, tasks);
             render(&mut app, size.0, size.1);
-            app.spaces.shown_mut().select(overview.task.id);
+            app.spaces.shown_mut().select(overview.id);
             open(&mut app, results.clone(), &named);
             app
         });
@@ -715,7 +714,7 @@ fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
 
 #[test]
 fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
-    let overview = TaskOverview {
+    let overview = Task {
         previous_state: Some(TaskState::Verifying),
         ..task(21, TaskState::Failed, "test: exit code 101", 25 * 60)
     };
@@ -737,7 +736,7 @@ fn a_gate_that_did_not_finish_says_so_and_the_question_offers_more_time() {
         golden_of("more-time", &ALL, size, || {
             let mut app = app(Scheme::Dark, vec![overview.clone()]);
             render(&mut app, size.0, size.1);
-            app.spaces.shown_mut().select(overview.task.id);
+            app.spaces.shown_mut().select(overview.id);
             open(&mut app, results.clone(), &named);
             press_keys(&mut app, "c");
             app
@@ -817,7 +816,7 @@ fn the_details_say_that_the_agent_waits_and_how_long_it_has_been_quiet() {
 
 #[test]
 fn the_details_of_a_task_that_stopped_begin_with_the_reason() {
-    let overview = TaskOverview {
+    let overview = Task {
         previous_state: Some(TaskState::Running),
         ..task(22, TaskState::Error, "agent: exit code 1", 3700)
     };
@@ -827,10 +826,10 @@ fn the_details_of_a_task_that_stopped_begin_with_the_reason() {
 #[test]
 fn the_details_of_an_approved_task_show_the_decision() {
     let (mut overview, mut results) = several_signals();
-    overview.task.state = TaskState::Passed;
-    overview.task.reason = "The tests were wrong".to_owned();
+    overview.state = TaskState::Passed;
+    overview.reason = "The tests were wrong".to_owned();
     overview.previous_state = Some(TaskState::NeedsReview);
-    results.details.task = overview.task.clone();
+    results.details.task = overview.clone().into();
     results.details.decision = Some(Decision {
         by: Decider::User,
         commit: "c0de".to_owned(),
@@ -853,13 +852,14 @@ fn the_details_of_a_task_with_a_pull_request_show_it() {
 #[test]
 fn after_a_conversation_that_changed_nothing_the_approval_and_the_gates_are_still_there() {
     let (mut overview, mut results) = several_signals();
-    overview.task.state = TaskState::Passed;
-    overview.task.reason =
+    overview.state = TaskState::Passed;
+    overview.reason =
         "nothing changed in the conversation: the agent exited with code 0".to_owned();
     overview.previous_state = Some(TaskState::Running);
     overview.interactive = true;
-    results.details.task = overview.task.clone();
+    results.details.task = overview.clone().into();
     (results.details.runs, results.details.interactive) = (2, true);
+    results.details.settled_in_run = Some(1);
     results.details.decision = Some(Decision {
         by: Decider::User,
         commit: "c0de".to_owned(),
@@ -871,17 +871,17 @@ fn after_a_conversation_that_changed_nothing_the_approval_and_the_gates_are_stil
 #[test]
 fn the_state_line_names_each_state_and_the_keys_that_come_next() {
     let (undecided, signals) = several_signals();
-    let rejected = TaskOverview {
+    let rejected = Task {
         previous_state: Some(TaskState::NeedsReview),
         ..task(31, TaskState::Failed, "Keep the old limit", 60)
     };
-    let approved = TaskOverview {
+    let approved = Task {
         previous_state: Some(TaskState::NeedsReview),
         ..task(32, TaskState::Passed, "approved by the user", 60)
     };
     let mut tasks = each_state();
-    tasks.retain(|task| task.task.state != TaskState::NeedsReview);
-    let with_pull_request = |id, commit: &str| TaskOverview {
+    tasks.retain(|task| task.state != TaskState::NeedsReview);
+    let with_pull_request = |id, commit: &str| Task {
         commit: Some(commit.to_owned()),
         pull_request: Some(pull_request(id)),
         ..task(id, TaskState::Passed, "every check passed", 60)
@@ -898,8 +898,8 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
                 vec![task(90, TaskState::Failed, "", 1), overview.clone()],
             );
             render(&mut app, size.0, size.1);
-            app.spaces.shown_mut().select(overview.task.id);
-            let results = if overview.task.id == undecided.task.id {
+            app.spaces.shown_mut().select(overview.id);
+            let results = if overview.id == undecided.id {
                 signals.clone()
             } else {
                 results(overview)

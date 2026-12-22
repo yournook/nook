@@ -77,7 +77,7 @@ impl Scheduler {
                 if prompt.trim().is_empty() {
                     return Err(Error::other("the prompt is empty"));
                 }
-                let agent = config.agent(agent.as_deref().or(history.agent.as_deref()))?;
+                let agent = config.agent(agent.as_deref().or(history.agent()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();
                 Ok(Again {
                     triggers: (Trigger::Fix, Trigger::FixAtLimit),

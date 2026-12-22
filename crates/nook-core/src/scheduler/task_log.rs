@@ -6,7 +6,6 @@ use crate::lock::ProjectLock;
 use crate::project::{ProjectName, Registry};
 use crate::task::TaskId;
 use crate::task_log;
-use crate::task_run::with_store;
 
 impl Scheduler {
     /// Deletes the logs of task `id`, or of every closed task of `project` if
@@ -29,7 +28,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         let nook = self.0.nook.clone();
         let name = project.clone();
-        with_store(&self.0.nook, &project, move |store| {
+        self.with_store(&project, move |store| {
             // A retry of a dropped task takes the lock too, so no process writes to
             // the logs of a task that is closed here.
             let _lock = ProjectLock::acquire(&nook.project_lock(&name))?;

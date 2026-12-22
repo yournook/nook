@@ -487,7 +487,7 @@ fn an_agent_that_asks_waits_for_the_user_until_it_gets_an_answer() {
     let mut read_until = |waits: bool| {
         wait_until(LONG * 2, || {
             live.apply(messages.recv_timeout(LONG).expect("a message should come"));
-            let task = &live.task(task_id(1)).expect("it is in the snapshot").task;
+            let task = &live.task(task_id(1)).expect("it is in the snapshot");
             assert_eq!(task.state, TaskState::Running);
             let is_so = task.waits_for_user() == waits;
             is_so.then_some(()).ok_or(task.activity)

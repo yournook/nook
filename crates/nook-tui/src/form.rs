@@ -17,8 +17,7 @@ use nook_core::protocol::{
 };
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::status::TaskReport;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::worktree::DropOutcome;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
@@ -501,7 +500,7 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let (id, state) = (overview.task.id, overview.task.state);
+        let (id, state) = (overview.id, overview.state);
         if !action.is_possible(overview) {
             let done = action.done();
             let is_fix = action == Action::Fix;
@@ -525,7 +524,7 @@ impl App {
         }
         let first = match &overview.prompt {
             Some(_) if action == Action::Retry && was_rejected(overview) => {
-                format!("The last attempt was rejected: {}", overview.task.reason)
+                format!("The last attempt was rejected: {}", overview.reason)
             }
             _ => String::new(),
         };
@@ -586,7 +585,7 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let id = overview.task.id;
+        let id = overview.id;
         if overview.note.is_none() {
             self.bottom = Bottom::Wrong(format!("The agent of task {id} left no note."));
             return;
@@ -1171,10 +1170,13 @@ impl App {
     }
 
     /// The task of `project` as it is when it is in the state that `task` says.
-    fn told(&self, project: &ProjectName, task: &TaskReport) -> Option<TaskOverview> {
+    fn told(&self, project: &ProjectName, task: &TaskReport) -> Option<Task> {
         let overview = self.spaces.by_project(project)?.live.task(task.id)?;
-        Some(TaskOverview {
-            task: task.clone(),
+        Some(Task {
+            state: task.state,
+            reason: task.reason.clone(),
+            waiting_check: task.waiting_check.clone(),
+            activity: task.activity,
             ..overview.clone()
         })
     }
@@ -1527,8 +1529,7 @@ mod tests {
         MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     };
     use nook_core::status::TaskReport;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
         MouseEventKind,
@@ -1584,7 +1585,7 @@ mod tests {
         let mut app = app(
             Scheme::Plain,
             vec![
-                TaskOverview {
+                Task {
                     note: Some("The mailer can hang".to_owned()),
                     ..task(1, state, "why", 1)
                 },
@@ -1934,7 +1935,7 @@ mod tests {
             assert_eq!(sent.2, expected);
             assert!(screen(&mut app, (120, 34)).contains("Merging…"));
 
-            done(&mut app, sent, task(1, state, "PR #40", 1).task);
+            done(&mut app, sent, task(1, state, "PR #40", 1).into());
             assert!(app.form.is_none());
             assert_eq!(app.details.is_none(), state == TaskState::Merged);
             assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2258,7 +2259,7 @@ mod tests {
         assert_eq!(sent.2, close_with(&app, None));
         assert!(screen(&mut app, (120, 34)).contains("Closing…"));
 
-        done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+        done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
         assert!(app.details.is_some());
         let said = "Closed the pull request of task 1. t does it again, D drops it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2267,7 +2268,7 @@ mod tests {
         type_keys(&mut app, "X");
         press(&mut app, KeyCode::Enter);
         let sent = only_request(&mut app);
-        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).task);
+        done(&mut app, sent, task(1, TaskState::Failed, "why", 1).into());
         let said = "Closed the pull request of task 1.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
     }
@@ -2286,7 +2287,7 @@ mod tests {
             }
             press(&mut app, KeyCode::Enter);
             let sent = only_request(&mut app);
-            done(&mut app, sent, task(1, TaskState::Passed, "why", 1).task);
+            done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
             assert_eq!(app.chosen(), Some(id(1)), "{key}");
         }
     }
@@ -2375,7 +2376,7 @@ mod tests {
             form,
             purpose,
             result: Ok(Box::new(Response::PullRequest(OpenedPullRequest {
-                task: task(1, TaskState::Passed, "why", 1).task,
+                task: task(1, TaskState::Passed, "why", 1).into(),
                 pull_request: Box::new(pull_request(1)),
             }))),
         });
@@ -2474,11 +2475,11 @@ mod tests {
     #[test]
     fn without_anything_to_push_the_key_says_why() {
         let passed = || task(1, TaskState::Passed, "why", 1);
-        let unchanged = TaskOverview {
+        let unchanged = Task {
             commit: None,
             ..passed()
         };
-        let pushed = TaskOverview {
+        let pushed = Task {
             pull_request: Some(pull_request(1)),
             ..passed()
         };
@@ -2513,7 +2514,7 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         let sent = only_request(&mut app);
         let passed = task(1, TaskState::Passed, "approved by the user", 1);
-        done(&mut app, sent, passed.task.clone());
+        done(&mut app, sent, passed.clone().into());
 
         let said = "Approved task 1. p opens a pull request. Nothing is merged.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
@@ -2533,7 +2534,7 @@ mod tests {
                 other => panic!("{other:?}"),
             }
         };
-        let after = |runs| TaskOverview {
+        let after = |runs| Task {
             runs,
             ..task(1, TaskState::NeedsReview, "why", 1)
         };
@@ -2568,14 +2569,17 @@ mod tests {
 
     #[test]
     fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
-        let task = task(1, TaskState::Passed, "approved by the user", 1).task;
+        let task = task(1, TaskState::Passed, "approved by the user", 1);
         let approve = super::Purpose::Act(Action::Approve, id(1));
         for (is_pushed, says) in [
             (true, "Nook pushes it to a pull request."),
             (false, "p opens a pull request."),
         ] {
             let task = task.clone();
-            let decided = Response::TaskDecided(TaskDecided { task, is_pushed });
+            let decided = Response::TaskDecided(TaskDecided {
+                task: task.into(),
+                is_pushed,
+            });
             let said = format!("Approved task 1. {says} Nothing is merged.");
             assert_eq!(super::said(approve, &decided, true), Bottom::Message(said));
         }
@@ -3132,7 +3136,7 @@ mod tests {
         assert_eq!(app.wanted(), None, "the list has no box");
 
         press(&mut app, KeyCode::Char('a'));
-        assert_eq!(app.wanted().unwrap().task, overview.task.id);
+        assert_eq!(app.wanted().unwrap().task, overview.id);
         press(&mut app, KeyCode::Enter);
         let shown = screen(&mut app, size);
         assert!(
@@ -3160,7 +3164,7 @@ mod tests {
         let (_, _, request) = only_request(&mut app);
         let expected = Request::DecideTask(DecideTask {
             project: "app".parse().unwrap(),
-            task: overview.task.id,
+            task: overview.id,
             run: Some(1),
             verdict: Verdict::Approved {
                 reason: Some("The tests were wrong".to_owned()),
@@ -3186,7 +3190,7 @@ mod tests {
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
             project: app.spaces.shown().project.clone(),
-            task: overview.task.id,
+            task: overview.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
         });
@@ -3280,7 +3284,7 @@ mod tests {
 
         // It is chosen on the board as soon as it is known.
         let created = task(4, TaskState::Queued, "waits for a slot", 0);
-        done(&mut app, asked, created.task.clone());
+        done(&mut app, asked, created.clone().into());
         assert!(app.form.is_none());
         put(&mut app, created);
         assert_eq!(app.spaces.shown().selected, Some(id(4)));
@@ -3346,7 +3350,7 @@ mod tests {
             // The conversation opens as soon as the task is known.
             let mut created = task(4, TaskState::Queued, "waits for a slot", 0);
             created.interactive = true;
-            done(&mut app, asked, created.task.clone());
+            done(&mut app, asked, created.clone().into());
             assert!(app.talk.is_none());
             put(&mut app, created);
             assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(4)));
@@ -3550,8 +3554,9 @@ mod tests {
     #[test]
     fn the_question_of_an_approval_says_which_gate_did_not_finish() {
         let (overview, mut results) = did_not_finish();
-        let overview = TaskOverview {
-            task: task(21, TaskState::NeedsReview, "why", 1).task,
+        let overview = Task {
+            state: TaskState::NeedsReview,
+            reason: "why".to_owned(),
             ..overview
         };
         for check in &mut results.details.checks {
@@ -3627,7 +3632,7 @@ mod tests {
     #[test]
     fn what_the_user_can_do_next_stays_and_what_is_only_confirmed_goes_away() {
         let answer = |purpose, state| {
-            let response = Response::Task(task(1, state, "why", 1).task);
+            let response = Response::Task(task(1, state, "why", 1).into());
             super::said(purpose, &response, false)
         };
         let act = |action| super::Purpose::Act(action, id(1));
@@ -3672,8 +3677,8 @@ mod tests {
             press(&mut app, KeyCode::Esc);
             type_keys(&mut app, "/abc");
 
-            let stopped = task(1, TaskState::Error, "stopped", 0).task;
-            let result = result.map(|()| Box::new(Response::Task(stopped)));
+            let stopped = task(1, TaskState::Error, "stopped", 0);
+            let result = result.map(|()| Box::new(Response::Task(stopped.into())));
             let expected = match &result {
                 Ok(_) => Bottom::done("Stopped task 1."),
                 Err(_) => Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
@@ -3692,14 +3697,14 @@ mod tests {
     }
 
     /// Decides about the chosen task and gives the answer before or after the event.
-    fn decide(app: &mut App, keys: &str, now: &TaskOverview, event_first: bool) {
+    fn decide(app: &mut App, keys: &str, now: &Task, event_first: bool) {
         type_keys(app, keys);
         press(app, KeyCode::Enter);
         let asked = only_request(app);
         if event_first {
             put(app, now.clone());
         }
-        done(app, asked, now.task.clone());
+        done(app, asked, now.clone().into());
         if !event_first {
             put(app, now.clone());
         }
@@ -3730,7 +3735,7 @@ mod tests {
             assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
 
             press(&mut app, KeyCode::Enter);
-            let queued = TaskOverview {
+            let queued = Task {
                 previous_state: Some(TaskState::Failed),
                 ..task(2, TaskState::Queued, "waits", 0)
             };
@@ -3880,7 +3885,7 @@ mod tests {
         let revision = app.wanted().unwrap().revision;
         app.read(crate::reader::Read::Results {
             project: app.spaces.shown().project.clone(),
-            task: overview.task.id,
+            task: overview.id,
             revision,
             results: Err("the daemon does not run".to_owned()),
         });

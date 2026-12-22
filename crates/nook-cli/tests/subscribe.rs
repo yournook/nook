@@ -20,8 +20,8 @@ use nook_core::protocol::{
 };
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
-use nook_core::subscription::{Slots, TaskOverview};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::subscription::Slots;
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_while};
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -181,7 +181,7 @@ impl Client {
 /// What a subscription has delivered, checked as it arrives: the snapshot
 /// comes first, and the events follow each other without a gap or a repeat.
 struct Received {
-    snapshot: Option<(u64, Vec<TaskOverview>)>,
+    snapshot: Option<(u64, Vec<Task>)>,
     events: Vec<RecordedEvent>,
     slots: Vec<Slots>,
     /// The sequence number that the last message ends at.
@@ -285,7 +285,7 @@ impl Received {
             .snapshot
             .iter()
             .flat_map(|(_, tasks)| tasks)
-            .filter(|task| task.task.state.is_finished())
+            .filter(|task| task.state.is_finished())
             .count();
         let since = self
             .events
@@ -532,7 +532,7 @@ fn a_client_that_subscribes_while_tasks_are_created_gets_every_event_once() {
         }
         let in_snapshot: BTreeMap<_, _> = tasks
             .iter()
-            .map(|task| (task.task.id, (task.task.state, task.state_since)))
+            .map(|task| (task.id, (task.state, task.state_since)))
             .collect();
         assert_eq!(in_snapshot, expected);
         assert!(
@@ -723,7 +723,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
         let (_, tasks) = fresh.snapshot.expect("a snapshot came first");
         tasks
             .into_iter()
-            .find(|overview| overview.task.id == task)
+            .find(|overview| overview.id == task)
             .expect("the task is in the snapshot")
     };
     let running_check = |number, name: &str| {
@@ -738,7 +738,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
     // The first check waits for its file, so it still runs.
     let mut fresh = world.subscriber(&project, None);
     let during_first = overview(&mut fresh);
-    assert_eq!(during_first.task.state, TaskState::Verifying);
+    assert_eq!(during_first.state, TaskState::Verifying);
     assert_eq!(during_first.running_check, running_check(1, "lint"));
     assert_eq!(during_first.prompt.as_deref(), Some("check it"));
     open(&first_gate);
@@ -751,7 +751,7 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
 
     let mut fresh = world.subscriber(&project, None);
     let ended = overview(&mut fresh);
-    assert_eq!(ended.task.state, TaskState::NeedsReview);
+    assert_eq!(ended.state, TaskState::NeedsReview);
     assert_eq!(ended.running_check, None);
     received.read_to(&mut subscriber, project.last_seq());
     assert_eq!(

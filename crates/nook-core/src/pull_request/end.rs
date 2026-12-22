@@ -9,14 +9,11 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::{
-    Checks, Open, PullRequestState, PullRequestStatus, Readiness, Review, repository_with,
-};
+use super::{Checks, Open, PullRequestState, Readiness, Review, repository_with};
 use crate::Error;
 use crate::event::PullRequest;
 use crate::github::GitHub;
-use crate::subscription::TaskOverview;
-use crate::task::{TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 
 /// What is merged, and where. The user confirms it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,34 +91,60 @@ impl MergePlan {
     }
 }
 
-/// The pull request of a task if GitHub merges it now.
-pub(crate) fn to_merge<'a>(
-    (id, state): (TaskId, TaskState),
-    pull_request: Option<&'a PullRequest>,
-    readiness: &Readiness<'_>,
-) -> Result<&'a PullRequest, Error> {
-    let pull_request = pull_request
-        .filter(|_| !state.is_closed())
-        .ok_or_else(|| no_open_pull_request(id))?;
-    let why = match readiness {
-        Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
-        Readiness::Open(open) if open.has_other_commits => {
-            return Err(Error::other(format!(
-                "pull request #{} has commits that no gate checked, so merge it at {}",
-                pull_request.number, pull_request.url
-            )));
-        }
-        Readiness::Open(open) => Some(stopped_by(open)),
-        Readiness::NeedsYou(problems) => problems.first().map(ToString::to_string),
-        Readiness::NotPushed if state != TaskState::Passed => Some(format!("the task is {state}")),
-        Readiness::NotPushed => Some("it lacks the last commit of the task".to_owned()),
-        Readiness::Merged => None,
-    };
-    Err(Error::other(format!(
-        "pull request #{} cannot be merged now: {}",
-        pull_request.number,
-        why.unwrap_or_default()
-    )))
+impl Task {
+    /// The pull request of the task if it can be merged now.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
+    /// be merged now, and says why.
+    pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
+        self.to_merge(&self.pull_request_readiness())
+    }
+
+    fn to_merge(&self, readiness: &Readiness<'_>) -> Result<&PullRequest, Error> {
+        let pull_request = self
+            .pull_request
+            .as_ref()
+            .filter(|_| !self.state.is_closed())
+            .ok_or_else(|| no_open_pull_request(self.id))?;
+        let why = match readiness {
+            Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
+            Readiness::Open(open) if open.has_other_commits => {
+                return Err(Error::other(format!(
+                    "pull request #{} has commits that no gate checked, so merge it at {}",
+                    pull_request.number, pull_request.url
+                )));
+            }
+            Readiness::Open(open) => Some(stopped_by(open)),
+            Readiness::NeedsYou(problems) => problems.first().map(ToString::to_string),
+            Readiness::NotPushed if self.state != TaskState::Passed => {
+                Some(format!("the task is {}", self.state))
+            }
+            Readiness::NotPushed => Some("it lacks the last commit of the task".to_owned()),
+            Readiness::Merged => None,
+        };
+        Err(Error::other(format!(
+            "pull request #{} cannot be merged now: {}",
+            pull_request.number,
+            why.unwrap_or_default()
+        )))
+    }
+
+    /// The pull request of the task if it can be closed without a merge: if it is open, as
+    /// far as Nook knows.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is none.
+    pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
+        let status = self.pull_request_status.as_ref();
+        let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
+        self.pull_request
+            .as_ref()
+            .filter(|_| is_open && !self.state.is_closed())
+            .ok_or_else(|| no_open_pull_request(self.id))
+    }
 }
 
 pub(crate) fn no_open_pull_request(id: TaskId) -> Error {
@@ -137,22 +160,10 @@ fn stopped_by(open: &Open) -> String {
     }
 }
 
-/// The pull request of a task if it is open, as far as Nook knows.
-pub(crate) fn to_close<'a>(
-    (id, state): (TaskId, TaskState),
-    pull_request: Option<&'a PullRequest>,
-    status: Option<&PullRequestStatus>,
-) -> Result<&'a PullRequest, Error> {
-    let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
-    pull_request
-        .filter(|_| is_open && !state.is_closed())
-        .ok_or_else(|| no_open_pull_request(id))
-}
-
 /// What a merge of the pull request of `task` would be now.
-pub(crate) fn merge_target(task: &TaskOverview) -> Result<MergeTarget, Error> {
+pub(crate) fn merge_target(task: &Task) -> Result<MergeTarget, Error> {
     let pull_request = task.pull_request_to_merge()?;
-    let id = task.task.id;
+    let id = task.id;
     // One that can be merged has a status.
     let status = task.pull_request_status.as_ref();
     let base = status.map(|status| status.base.clone());
@@ -271,16 +282,24 @@ impl Allowed {
 
 #[cfg(test)]
 mod tests {
-    use super::{Allowed, MergeMethod, MergePlan, MergeTarget, to_close, to_merge};
+    use super::{Allowed, MergeMethod, MergePlan, MergeTarget};
     use crate::pull_request::event::samples::sample_pull_request;
     use crate::pull_request::{
         Checks, Open, Problem, Readiness, Review, ReviewVerdict, reviews_said,
     };
-    use crate::task::{TaskId, TaskState};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskId, TaskState};
+
+    fn with_pull_request(state: TaskState) -> Task {
+        Task {
+            id: TaskId::new(7).unwrap(),
+            pull_request: Some(sample_pull_request()),
+            ..task(state)
+        }
+    }
 
     #[test]
     fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
-        let id = TaskId::new(7).unwrap();
         let open = |checks, stops: &[&str]| {
             Readiness::Open(Open {
                 has_other_commits: false,
@@ -289,8 +308,8 @@ mod tests {
             })
         };
         let why = |state, readiness| {
-            let pull_request = sample_pull_request();
-            let found = to_merge((id, state), Some(&pull_request), &readiness);
+            let task = with_pull_request(state);
+            let found = task.to_merge(&readiness);
             found.map(|found| found.number).map_err(|e| e.to_string())
         };
         let passed = TaskState::Passed;
@@ -342,14 +361,17 @@ mod tests {
         let refused = |state, readiness| why(state, readiness).unwrap_err();
         assert_eq!(refused(TaskState::Merged, Readiness::Merged), none);
         assert_eq!(refused(TaskState::Dropped, Readiness::NotPushed), none);
-        let missing = to_merge((id, passed), None, &Readiness::NotPushed);
+        let without = Task {
+            pull_request: None,
+            ..with_pull_request(passed)
+        };
+        let missing = without.to_merge(&Readiness::NotPushed);
         assert_eq!(missing.unwrap_err().to_string(), none);
+        assert!(without.pull_request_to_close().is_err());
     }
 
     #[test]
     fn every_task_on_the_board_can_have_its_open_pull_request_closed() {
-        let id = TaskId::new(7).unwrap();
-        let pull_request = sample_pull_request();
         for (state, can_be_closed) in [
             (TaskState::Passed, true),
             (TaskState::Failed, true),
@@ -358,10 +380,10 @@ mod tests {
             (TaskState::Dropped, false),
             (TaskState::Cleaned, false),
         ] {
-            let found = to_close((id, state), Some(&pull_request), None);
+            let task = with_pull_request(state);
+            let found = task.pull_request_to_close();
             assert_eq!(found.is_ok(), can_be_closed, "{state}");
         }
-        assert!(to_close((id, TaskState::Passed), None, None).is_err());
     }
 
     #[test]

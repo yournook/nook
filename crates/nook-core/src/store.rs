@@ -1,50 +1,43 @@
 //! The event store of a project, `~/.nook/projects/<project>/nook.db`.
 //!
-//! Everything that happens to a task is appended to the `events` table, which
-//! is never updated or deleted from; triggers reject both. The `tasks` table
-//! holds the current state of every task for fast queries. It is derived from
-//! the events, is updated in the same transaction as each append, and can be
-//! rebuilt from the events alone with [`EventStore::rebuild`].
+//! Everything that happens to a task is appended to the `events` table, which is never
+//! updated or deleted from; triggers reject both. The database holds nothing else. What the
+//! tasks are now comes out when the events are taken in one after the other, which
+//! [`crate::task::fold`] does. The stores that are opened from the same [`Stores`] keep the
+//! result together, so that each event is read once.
 //!
-//! The schema is versioned with `PRAGMA user_version`. Opening the store
-//! applies the migrations the database has not seen yet.
+//! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
+//! store refuses a database with another one.
 //!
-//! What a feature records, and what that does to the `tasks` table, is next to the data of
-//! its events, in the `event.rs` of the feature.
+//! What a feature records is next to the data of its events, in the `event.rs` of the
+//! feature.
 
 #[cfg(test)]
 pub(crate) mod fixture;
-mod migrations;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use rusqlite::types::Type;
-use rusqlite::{
-    Connection, ErrorCode, OptionalExtension, Params, Row, TransactionBehavior, params,
-};
-use serde::de::DeserializeOwned;
+use rusqlite::{Connection, ErrorCode, Params, Transaction, TransactionBehavior, params};
 use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::event::{
-    Event, RecordedEvent, StateChanged, TaskCreated, from_millis, set_check, to_millis,
-};
+use crate::error::describe;
+use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::subscription::TaskOverview;
-use crate::task::{Task, TaskId, TaskState, TaskTitle};
+use crate::task::fold::fold;
+use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-
-use migrations::MIGRATIONS;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -53,78 +46,56 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// connection held it up.
 const WAL_RETRY: Duration = Duration::from_millis(5);
 
-/// The events of one task. A separate query from [`ALL_EVENTS`], because
-/// `?1 IS NULL OR task_id = ?1` would keep SQLite from using `events_by_task`.
+const SCHEMA: &str = include_str!("store/schema.sql");
+
+/// The version of [`SCHEMA`] and of the events in it. The ones below 32 are those of the
+/// databases that also had a table of the tasks. Nook was not released before, so it does
+/// not read them. A later version must read those from 32 on.
+const VERSION: u32 = 32;
+
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";
-const ALL_EVENTS: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
-/// The events of every task that [`TaskOverview::new`] needs.
-const EVENTS_FOR_OVERVIEW: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
-                                   WHERE kind IN ('state_changed', 'check_result') ORDER BY seq";
 
-/// The columns of the tasks table, which `task_from_row` reads by their names. Each has a
-/// line of its own that begins with the comma, so that a new one changes no other line.
-const TASK_COLUMNS: &str = "id\
-    , branch\
-    , worktree\
-    , state\
-    , reason\
-    , created_at\
-    , prompt\
-    , state_since\
-    , running_check\
-    , previous_state\
-    , interactive\
-    , commit_hash\
-    , pull_request\
-    , issue\
-    , pull_request_status\
-    , pull_request_unreachable\
-    , push_failed\
-    , title\
-    , note\
-    , waiting_check\
-    ";
-
-/// The event store of one project.
-#[derive(Debug)]
-pub struct EventStore {
-    conn: Connection,
-    path: PathBuf,
+/// Opens the event stores of the projects of one daemon. They know together what the tasks
+/// are, and signal the same channel.
+#[derive(Debug, Clone)]
+pub struct Stores {
+    nook: NookDir,
     /// Signaled after every commit that appended an event.
     recorded: watch::Sender<()>,
+    tasks: Arc<Mutex<HashMap<ProjectName, Arc<Mutex<Folded>>>>>,
 }
 
-impl EventStore {
-    /// Opens the database of `project`, creating it and its directory if they
-    /// do not exist, and applies pending migrations. A directory or file that
-    /// `open` creates is readable by its owner only; the mode of an existing one
-    /// is left as it is.
+impl Stores {
+    /// Stores in `nook`, of which none is open.
+    #[must_use]
+    pub fn new(nook: NookDir) -> Self {
+        Self {
+            nook,
+            recorded: watch::Sender::new(()),
+            tasks: Arc::default(),
+        }
+    }
+
+    /// A channel that is signaled after every commit that appends an event, never before
+    /// it. The receivers can then read what is new from the store.
+    #[must_use]
+    pub fn subscribe(&self) -> watch::Receiver<()> {
+        self.recorded.subscribe()
+    }
+
+    /// Opens the database of `project`, creating it and its directory if they do not exist.
+    /// A directory or file that this creates is readable by its owner only; the mode of an
+    /// existing one is left as it is.
     ///
     /// # Errors
     ///
     /// Returns [`Error::EventStore`] if the directory or file cannot be created or SQLite
-    /// fails. Also fails if a newer nook has migrated the database, or another program made
-    /// it.
-    pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
-        Self::open_signaling(nook, project, watch::Sender::new(()))
-    }
-
-    /// Opens the database as [`EventStore::open`] does, and signals `recorded`
-    /// after every commit that appends an event, never before it. The
-    /// receivers of the channel can then read what is new from the store.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`EventStore::open`].
-    pub fn open_signaling(
-        nook: &NookDir,
-        project: &ProjectName,
-        recorded: watch::Sender<()>,
-    ) -> Result<Self, Error> {
-        let dir = nook.project_dir(project);
+    /// fails. Also fails if another version of nook or another program made the database.
+    pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        let dir = self.nook.project_dir(project);
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
@@ -133,7 +104,7 @@ impl EventStore {
                 what: format!("could not create {}", dir.display()),
                 source: source.into(),
             })?;
-        let path = nook.database(project);
+        let path = self.nook.database(project);
         // Create the file first so that SQLite does not create it with the
         // permissions of the umask. Never open an existing one: closing any
         // descriptor of a file drops all POSIX locks that this process holds on
@@ -154,14 +125,151 @@ impl EventStore {
             _ => {}
         }
         let conn = Connection::open(&path).in_db(&path)?;
-        let mut store = Self {
+        let folded = lock(&self.tasks)
+            .entry(project.clone())
+            .or_default()
+            .clone();
+        let mut store = EventStore {
             conn,
             path,
-            recorded,
+            recorded: self.recorded.clone(),
+            folded,
         };
         store.configure().in_db(&store.path)?;
-        store.migrate()?;
+        store.create_schema()?;
         Ok(store)
+    }
+}
+
+/// The event store of one project.
+#[derive(Debug)]
+pub struct EventStore {
+    conn: Connection,
+    path: PathBuf,
+    recorded: watch::Sender<()>,
+    folded: Arc<Mutex<Folded>>,
+}
+
+/// The tasks of a project as of the last event that was read.
+#[derive(Debug, Default)]
+struct Folded {
+    /// The sequence number of that event, and when it was recorded. A database that took
+    /// the place of this one does not have both.
+    last: Option<(u64, i64)>,
+    /// The highest task ID that an event has.
+    last_task: Option<TaskId>,
+    tasks: BTreeMap<TaskId, Task>,
+}
+
+impl Folded {
+    /// The last event, or 0 if there is none.
+    fn seq(&self) -> u64 {
+        self.last.map_or(0, |(seq, _)| seq)
+    }
+
+    /// Takes in the events that were committed since. The transaction that `conn` may have
+    /// open must not have appended one yet.
+    fn catch_up(&mut self, conn: &Connection, path: &Path) -> Result<(), Error> {
+        if let Some((seq, recorded_at)) = self.last {
+            let is_there: bool = conn
+                .query_row(
+                    "SELECT EXISTS (SELECT 1 FROM events WHERE seq = ?1 AND recorded_at = ?2)",
+                    params![seq, recorded_at],
+                    |row| row.get(0),
+                )
+                .in_db(path)?;
+            if !is_there {
+                *self = Self::default();
+            }
+        }
+        each_event(
+            conn,
+            path,
+            EVENTS_AFTER,
+            params![self.seq(), -1],
+            |stored| {
+                self.take(&stored, path);
+                Ok(())
+            },
+        )
+    }
+
+    /// Takes in the next event. One that cannot be read is left out, so that the other tasks
+    /// stay usable. If it changed the state of its task, that state is not known, which is an
+    /// error of this task alone.
+    fn take(&mut self, stored: &StoredEvent, path: &Path) {
+        self.last = Some((stored.seq, stored.recorded_at));
+        self.last_task = self.last_task.max(Some(stored.task));
+        match stored.read(path) {
+            Ok(recorded) => fold(&mut self.tasks, &recorded),
+            Err(error) => {
+                tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
+                if stored.kind == "state_changed"
+                    && let Some(task) = self.tasks.get_mut(&stored.task)
+                {
+                    task.lose_state(error.to_string());
+                }
+            }
+        }
+    }
+
+    /// The task `id`.
+    fn task(&self, id: TaskId) -> Result<&Task, Error> {
+        self.tasks.get(&id).ok_or(Error::TaskNotFound { id })
+    }
+
+    /// How many tasks are active.
+    fn active(&self) -> usize {
+        let states = self.tasks.values().map(|task| task.state);
+        states.filter(|state| state.is_active()).count()
+    }
+
+    fn has_free_slot(&self, limit: NonZeroUsize) -> bool {
+        self.active() < limit.get()
+    }
+
+    /// Whether a task that is requested now may start: a slot is free and no task has
+    /// waited longer.
+    fn may_start(&self, limit: NonZeroUsize) -> bool {
+        self.has_free_slot(limit) && self.first_queued().is_none()
+    }
+
+    /// The queued task that has waited longest. The ID does not tell the order, because a
+    /// retry queues an old task.
+    fn first_queued(&self) -> Option<&Task> {
+        let tasks = self.tasks.values();
+        tasks
+            .filter(|task| task.state == TaskState::Queued)
+            .min_by_key(|task| task.state_event)
+    }
+
+    /// Fails if a task that has not been closed uses `branch` or `worktree`.
+    fn ensure_not_in_use(&self, branch: &str, worktree: &Path) -> Result<(), Error> {
+        let mut open = self.tasks.values().filter(|task| !task.state.is_closed());
+        let Some(task) = open.find(|task| task.branch == branch || task.worktree == worktree)
+        else {
+            return Ok(());
+        };
+        let used = if task.branch == branch {
+            format!("branch {branch:?}")
+        } else {
+            format!("worktree {}", worktree.display())
+        };
+        Err(Error::other(format!(
+            "the {used} is already used by task {}",
+            task.id
+        )))
+    }
+}
+
+impl EventStore {
+    /// Opens the database of `project` on its own, as [`Stores::open`] does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Stores::open`].
+    pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
+        Stores::new(nook.clone()).open(project)
     }
 
     fn configure(&self) -> rusqlite::Result<()> {
@@ -194,61 +302,58 @@ impl EventStore {
         self.conn.pragma_update(None, "synchronous", "full")
     }
 
-    fn migrate(&mut self) -> Result<(), Error> {
-        let supported = u32::try_from(MIGRATIONS.len()).expect("there are few migrations");
+    /// Creates the schema in a database that is empty.
+    fn create_schema(&mut self) -> Result<(), Error> {
         let path = &self.path;
-        let user_version =
-            |conn: &Connection| conn.pragma_query_value(None, "user_version", |row| row.get(0));
-        let needs_migration = |version: u32| -> Result<bool, Error> {
-            if version > supported {
-                return Err(Error::other(format!(
-                    "the database {} has schema version {version}, but this nook supports up to \
-                     {supported}; upgrade nook",
-                    path.display()
-                )));
-            }
-            Ok(version < supported)
+        // Looks first, so that a database that has it is opened without waiting for the
+        // write lock.
+        if has_schema(&self.conn, path)? {
+            return Ok(());
+        }
+        let tx = begin(&mut self.conn).in_db(path)?;
+        // Another connection may have created it meanwhile.
+        if has_schema(&tx, path)? {
+            return Ok(());
+        }
+        tx.execute_batch(SCHEMA).in_db(path)?;
+        tx.pragma_update(None, "user_version", VERSION)
+            .in_db(path)?;
+        tx.commit().in_db(path)
+    }
+
+    /// What the tasks are now.
+    fn folded(&self) -> Result<MutexGuard<'_, Folded>, Error> {
+        let mut folded = lock(&self.folded);
+        folded.catch_up(&self.conn, &self.path)?;
+        Ok(folded)
+    }
+
+    /// Appends the events that `decide` returns for a task, and returns the task as it is
+    /// then, or `None` if it returns no task.
+    ///
+    /// The events are committed together, and nothing is recorded between what `decide` is
+    /// given and them. So of two requests that need the same state only one gets it.
+    fn append(
+        &mut self,
+        decide: impl FnOnce(&Folded) -> Result<Option<(TaskId, Vec<Event>)>, Error>,
+    ) -> Result<Option<Task>, Error> {
+        let path = &self.path;
+        let tx = begin(&mut self.conn).in_db(path)?;
+        let (id, events, mut task) = {
+            let mut folded = lock(&self.folded);
+            folded.catch_up(&tx, path)?;
+            let Some((id, events)) = decide(&folded)? else {
+                return Ok(None);
+            };
+            (id, events, folded.tasks.get(&id).cloned())
         };
-        // Read the version first so that an up-to-date database is opened
-        // without waiting for the write lock.
-        if !needs_migration(user_version(&self.conn).in_db(path)?)? {
-            return Ok(());
+        for event in events {
+            let recorded = insert(&tx, id, event).in_db(path)?;
+            task = Task::after(task, &recorded);
         }
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        // Another connection may have migrated the database meanwhile.
-        let version = user_version(&tx).in_db(path)?;
-        if !needs_migration(version)? {
-            return Ok(());
-        }
-        let count = "SELECT count(*) FROM sqlite_schema";
-        if version == 0
-            && tx
-                .query_row(count, [], |row| row.get::<_, u32>(0))
-                .in_db(path)?
-                > 0
-        {
-            return Err(Error::other(format!(
-                "the database {} was not made by nook{}",
-                path.display(),
-                start_again(path)
-            )));
-        }
-        for migration in &MIGRATIONS[version as usize..] {
-            tx.execute_batch(migration).in_db(path)?;
-        }
-        tx.pragma_update(None, "user_version", supported)
-            .in_db(path)?;
         tx.commit().in_db(path)?;
-        tracing::info!(
-            database = %path.display(),
-            from = version,
-            to = supported,
-            "migrated the database"
-        );
-        Ok(())
+        self.recorded.send_replace(());
+        Ok(task)
     }
 
     /// Creates a task with the next task ID. `init` is given that ID and
@@ -264,7 +369,7 @@ impl EventStore {
     /// is not UTF-8, or a task that has not been closed already uses the branch or the
     /// worktree.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
-        self.create(|_, _, id| Ok(init(id)))
+        self.create(|_, id| Ok(init(id)))
     }
 
     /// Creates a task like [`EventStore::create_task`], and decides in the same
@@ -282,16 +387,31 @@ impl EventStore {
         limit: NonZeroUsize,
         init: impl FnOnce(TaskId, Trigger) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
-        self.create(|tx, path, id| {
-            init(
-                id,
-                if may_start(tx, limit).in_db(path)? {
-                    Trigger::Run
-                } else {
-                    Trigger::RunAtLimit
-                },
-            )
+        self.create(|tasks, id| {
+            let trigger = if tasks.may_start(limit) {
+                Trigger::Run
+            } else {
+                Trigger::RunAtLimit
+            };
+            init(id, trigger)
         })
+    }
+
+    fn create(
+        &mut self,
+        init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
+    ) -> Result<Task, Error> {
+        let task = self.append(|tasks| {
+            let id = tasks.last_task.map_or(1, |last| last.get() + 1);
+            let id = TaskId::new(id).expect("it is not 0");
+            let created = init(tasks, id)?;
+            if created.worktree.to_str().is_none() {
+                return Err(Error::non_utf8_path(&created.worktree));
+            }
+            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
+            Ok(Some((id, vec![Event::TaskCreated(created)])))
+        })?;
+        Ok(task.expect("the task was created"))
     }
 
     /// Moves the queued task that has waited longest to Preparing and returns
@@ -305,55 +425,15 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn start_next(&mut self, limit: NonZeroUsize) -> Result<Option<Task>, Error> {
-        let path = &self.path;
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        if !has_free_slot(&tx, limit).in_db(path)? {
-            return Ok(None);
-        }
-        let Some(task) = first_queued(&tx).in_db(path)? else {
-            return Ok(None);
-        };
-        let change = StateChanged::new(
-            task.state,
-            Trigger::SlotFreed,
-            "a slot became free".to_owned(),
-        )?;
-        append(&tx, task.id, &Event::StateChanged(change)).in_db(path)?;
-        let task = written_task(&tx, path, task.id)?;
-        tx.commit().in_db(path)?;
-        self.recorded.send_replace(());
-        Ok(Some(task))
-    }
-
-    fn create(
-        &mut self,
-        init: impl FnOnce(&Connection, &Path, TaskId) -> Result<TaskCreated, Error>,
-    ) -> Result<Task, Error> {
-        let path = &self.path;
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        let id: TaskId = tx
-            .query_row(
-                "SELECT COALESCE(MAX(task_id), 0) + 1 FROM events",
-                [],
-                |row| row.get(0),
-            )
-            .in_db(path)?;
-        let created = init(&tx, path, id)?;
-        if created.worktree.to_str().is_none() {
-            return Err(Error::non_utf8_path(&created.worktree));
-        }
-        ensure_not_in_use(&tx, path, &created.branch, &created.worktree)?;
-        append(&tx, id, &Event::TaskCreated(created)).in_db(path)?;
-        let task = written_task(&tx, path, id)?;
-        tx.commit().in_db(path)?;
-        self.recorded.send_replace(());
-        Ok(task)
+        self.append(|tasks| {
+            let next = tasks.first_queued().filter(|_| tasks.has_free_slot(limit));
+            let start = |task: &Task| {
+                let reason = "a slot became free".to_owned();
+                let change = StateChanged::new(task.state, Trigger::SlotFreed, reason)?;
+                Ok((task.id, vec![Event::StateChanged(change)]))
+            };
+            next.map(start).transpose()
+        })
     }
 
     /// Moves a task from `change.from` to `change.to`.
@@ -369,7 +449,7 @@ impl EventStore {
     /// `change.from`, or if a closed task would become active while another active task
     /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
-        self.change_state_within(id, |_, _| Ok(change))
+        self.change_state_within(id, |_| Ok(change))
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
@@ -384,8 +464,8 @@ impl EventStore {
         change: StateChanged,
         limit: NonZeroUsize,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tx, path| {
-            if has_free_slot(tx, limit).in_db(path)? {
+        self.change_state_within(id, |tasks| {
+            if tasks.has_free_slot(limit) {
                 Ok(change)
             } else {
                 Err(Error::other(format!(
@@ -410,42 +490,34 @@ impl EventStore {
         limit: NonZeroUsize,
         init: impl FnOnce(bool) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tx, path| init(may_start(tx, limit).in_db(path)?))
+        self.change_state_within(id, |tasks| init(tasks.may_start(limit)))
     }
 
     fn change_state_within(
         &mut self,
         id: TaskId,
-        init: impl FnOnce(&Connection, &Path) -> Result<StateChanged, Error>,
+        init: impl FnOnce(&Folded) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        let path = &self.path;
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        let task = find_task(&tx, id)
-            .in_db(path)?
-            .ok_or(Error::TaskNotFound { id })?;
-        let change = init(&tx, path)?;
-        if task.state != change.from {
-            return Err(Error::other(format!(
-                "task {id} is {}, not {}",
-                task.state, change.from
-            )));
-        }
-        if task.state.is_closed() && !change.to.is_closed() {
-            ensure_not_in_use(&tx, path, &task.branch, &task.worktree)?;
-        }
-        append(&tx, id, &Event::StateChanged(change)).in_db(path)?;
-        let task = written_task(&tx, path, id)?;
-        tx.commit().in_db(path)?;
-        self.recorded.send_replace(());
-        Ok(task)
+        let task = self.append(|tasks| {
+            let task = tasks.task(id)?;
+            let change = init(tasks)?;
+            if task.state != change.from {
+                return Err(Error::other(format!(
+                    "task {id} is {}, not {}",
+                    task.state, change.from
+                )));
+            }
+            if task.state.is_closed() && !change.to.is_closed() {
+                tasks.ensure_not_in_use(&task.branch, &task.worktree)?;
+            }
+            Ok(Some((id, vec![Event::StateChanged(change)])))
+        })?;
+        Ok(task.expect("the task is there"))
     }
 
     /// Appends an event that does not change the state of the task.
-    pub(crate) fn record(&mut self, id: TaskId, event: &Event) -> Result<(), Error> {
-        self.record_if(id, std::slice::from_ref(event), |_| true)
+    pub(crate) fn record(&mut self, id: TaskId, event: Event) -> Result<(), Error> {
+        self.record_if(id, vec![event], |_| true)
     }
 
     /// Appends events that do not change the state of the task in one transaction, if
@@ -453,25 +525,10 @@ impl EventStore {
     pub(crate) fn record_if(
         &mut self,
         id: TaskId,
-        events: &[Event],
+        events: Vec<Event>,
         may: impl FnOnce(&Task) -> bool,
     ) -> Result<(), Error> {
-        let path = &self.path;
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        let task = find_task(&tx, id)
-            .in_db(path)?
-            .ok_or(Error::TaskNotFound { id })?;
-        if !may(&task) {
-            return Ok(());
-        }
-        for event in events {
-            append(&tx, id, event).in_db(path)?;
-        }
-        tx.commit().in_db(path)?;
-        self.recorded.send_replace(());
+        self.append(|tasks| Ok(may(tasks.task(id)?).then_some((id, events))))?;
         Ok(())
     }
 
@@ -482,25 +539,7 @@ impl EventStore {
     /// Returns [`Error::TaskNotFound`] if there is no such task and
     /// [`Error::EventStore`] if SQLite fails.
     pub fn task(&self, id: TaskId) -> Result<Task, Error> {
-        find_task(&self.conn, id)
-            .in_db(&self.path)?
-            .ok_or(Error::TaskNotFound { id })
-    }
-
-    /// How a task was created.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task. Also fails as
-    /// [`EventStore::events`] does.
-    pub fn created(&self, id: TaskId) -> Result<TaskCreated, Error> {
-        self.events(id)?
-            .into_iter()
-            .find_map(|recorded| match recorded.event {
-                Event::TaskCreated(created) => Some(created),
-                _ => None,
-            })
-            .ok_or(Error::TaskNotFound { id })
+        self.folded()?.task(id).cloned()
     }
 
     /// Whether a task is queued.
@@ -509,7 +548,7 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn has_queued(&self) -> Result<bool, Error> {
-        Ok(first_queued(&self.conn).in_db(&self.path)?.is_some())
+        Ok(self.folded()?.first_queued().is_some())
     }
 
     /// The current state of every task, ordered by ID.
@@ -518,7 +557,7 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
-        all_tasks(&self.conn).in_db(&self.path)
+        Ok(self.folded()?.tasks.values().cloned().collect())
     }
 
     /// Every event of a task, oldest first. A task that does not exist has
@@ -549,32 +588,20 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn last_seq(&self) -> Result<u64, Error> {
-        last_seq(&self.conn).in_db(&self.path)
+        Ok(self.folded()?.seq())
     }
 
-    /// The last event and every task as of it, read in one transaction, so
-    /// that no event is in the tasks without being counted in the sequence
-    /// number.
+    /// The last event and every task as of it.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored change of
-    /// a state cannot be read.
+    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
-        let path = &self.path;
-        let tx = self.conn.unchecked_transaction().in_db(path)?;
-        let seq = last_seq(&tx).in_db(path)?;
-        let mut events: BTreeMap<TaskId, Vec<RecordedEvent>> = BTreeMap::new();
-        for event in read_events(&tx, path, EVENTS_FOR_OVERVIEW, [])? {
-            events.entry(event.task).or_default().push(event);
-        }
-        let overview = |task: Task| {
-            let events = events.get(&task.id).map_or(&[][..], Vec::as_slice);
-            TaskOverview::new(task, events)
-        };
-        let tasks = all_tasks(&tx).in_db(path)?;
-        let tasks = tasks.into_iter().map(overview).collect();
-        Ok(Snapshot { seq, tasks })
+        let folded = self.folded()?;
+        Ok(Snapshot {
+            seq: folded.seq(),
+            tasks: folded.tasks.values().cloned().collect(),
+        })
     }
 
     /// The number of tasks in Preparing, Running, or Verifying.
@@ -583,105 +610,68 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn active_tasks(&self) -> Result<u32, Error> {
-        let active = count_active(&self.conn).in_db(&self.path)?;
-        Ok(u32::try_from(active).unwrap_or(u32::MAX))
-    }
-
-    /// Rebuilds the `tasks` table from the events alone.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
-    /// cannot be read.
-    pub fn rebuild(&mut self) -> Result<(), Error> {
-        let path = &self.path;
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .in_db(path)?;
-        tx.execute("DELETE FROM tasks", []).in_db(path)?;
-        for recorded in read_events(&tx, path, ALL_EVENTS, [])? {
-            apply_to_tasks(
-                &tx,
-                recorded.task,
-                &recorded.event,
-                to_millis(recorded.recorded_at),
-            )
-            .in_db(path)?;
-        }
-        tx.commit().in_db(path)?;
-        tracing::info!(database = %path.display(), "rebuilt the tasks table");
-        Ok(())
+        Ok(u32::try_from(self.folded()?.active()).unwrap_or(u32::MAX))
     }
 }
 
-/// Appends `event` to the events of task `id` and applies it to the `tasks`
-/// table.
-fn append(conn: &Connection, id: TaskId, event: &Event) -> rusqlite::Result<()> {
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether the database has the schema of this nook. It has none if it is empty.
+///
+/// # Errors
+///
+/// Fails if another version of nook or another program made the database.
+fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
+    let (version, content): (u32, u32) = conn
+        .query_row(
+            "SELECT user_version, (SELECT count(*) FROM sqlite_schema) FROM pragma_user_version",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .in_db(path)?;
+    let database = path.display();
+    match version {
+        VERSION => Ok(true),
+        0 if content == 0 => Ok(false),
+        0 => Err(Error::other(format!(
+            "the database {database} was not made by nook{}",
+            start_again(path)
+        ))),
+        1..VERSION => Err(Error::other(format!(
+            "the database {database} was made by an older nook, whose tasks this one cannot read{}",
+            start_again(path)
+        ))),
+        _ => Err(Error::other(format!(
+            "the database {database} has schema version {version}, but this nook supports up to \
+             {VERSION}; upgrade nook"
+        ))),
+    }
+}
+
+/// Starts a transaction that no other connection writes during.
+fn begin(conn: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
+    conn.transaction_with_behavior(TransactionBehavior::Immediate)
+}
+
+/// Appends `event` to the events of task `id`.
+fn insert(tx: &Transaction<'_>, id: TaskId, event: Event) -> rusqlite::Result<RecordedEvent> {
     let recorded_at = to_millis(SystemTime::now());
     let (kind, data) =
-        encode(event).map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
-    conn.execute(
-        "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4)",
+        encode(&event).map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
+    let seq = tx.query_row(
+        "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4) \
+         RETURNING seq",
         params![id, kind, data, recorded_at],
+        |row| row.get(0),
     )?;
-    apply_to_tasks(conn, id, event, recorded_at)
-}
-
-/// Applies one event to the `tasks` table. This is the only place that
-/// writes to it, so appending and rebuilding cannot disagree. The SQL for a kind
-/// is next to its data, in a function that must be called only from here.
-fn apply_to_tasks(
-    conn: &Connection,
-    id: TaskId,
-    event: &Event,
-    recorded_at: i64,
-) -> rusqlite::Result<()> {
-    match event {
-        Event::TaskCreated(created) => created.apply_to_table(conn, id, recorded_at)?,
-        Event::StateChanged(change) => change.apply_to_table(conn, id, recorded_at)?,
-        Event::NoteLeft(note) => note.apply_to_table(conn, id)?,
-        Event::CheckStarted(started) => set_check(conn, id, Some(started), None)?,
-        Event::CheckWaiting(waiting) => set_check(conn, id, None, Some(waiting))?,
-        Event::CheckResult(_) => set_check(conn, id, None, None)?,
-        Event::CommitRecorded(recorded) => recorded.apply_to_table(conn, id)?,
-        Event::DiffSummaryRecorded(summary) => summary.apply_to_table(conn, id)?,
-        Event::PullRequestRecorded(pull_request) => pull_request.apply_to_table(conn, id)?,
-        Event::PullRequestObserved(status) => status.apply_to_table(conn, id)?,
-        Event::PullRequestUnreachable(unreachable) => unreachable.apply_to_table(conn, id)?,
-        Event::PushFailed(failed) => failed.apply_to_table(conn, id)?,
-        Event::ProcessGroupStarted(_)
-        | Event::WorktreeCreated(_)
-        | Event::WorktreePrepared(_)
-        | Event::RefsChanged(_)
-        | Event::AgentPrompted(_)
-        | Event::ChecksPlanned(_)
-        | Event::SignalsFound(_)
-        | Event::RiskJudged(_)
-        | Event::IssueOpened(_)
-        | Event::ConfigRecorded(_) => {}
-    }
-    Ok(())
-}
-
-/// Puts `value` as JSON into `column` of task `id`.
-pub(crate) fn set_column(
-    conn: &Connection,
-    id: TaskId,
-    column: &str,
-    value: &impl serde::Serialize,
-) -> rusqlite::Result<()> {
-    conn.execute(
-        &format!("UPDATE tasks SET {column} = ?2 WHERE id = ?1"),
-        params![id, to_json(value)?],
-    )?;
-    Ok(())
-}
-
-/// `value` as the text of a column.
-pub(crate) fn to_json(value: &impl serde::Serialize) -> rusqlite::Result<String> {
-    serde_json::to_string(value)
-        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
+    Ok(RecordedEvent {
+        seq,
+        task: id,
+        recorded_at: from_millis(recorded_at),
+        event,
+    })
 }
 
 /// Splits an event into its kind and its data as JSON text.
@@ -698,196 +688,77 @@ fn encode(event: &Event) -> serde_json::Result<(String, String)> {
 
 /// Joins a kind and its data back into an event.
 fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
-    let data: Value = serde_json::from_str(data)?;
-    serde_json::from_value(serde_json::json!({ "kind": kind, "data": data }))
+    let kind = Value::from(kind);
+    serde_json::from_str(&format!(r#"{{"kind":{kind},"data":{data}}}"#))
 }
 
-/// Reads the events that the query `sql` selects with `params`, in the order
-/// the query gives them, which is the order of their sequence numbers.
+/// A row of the table of events, whose event may not be readable.
+struct StoredEvent {
+    seq: u64,
+    task: TaskId,
+    kind: String,
+    data: String,
+    recorded_at: i64,
+}
+
+impl StoredEvent {
+    fn read(&self, path: &Path) -> Result<RecordedEvent, Error> {
+        let event = decode(&self.kind, &self.data).map_err(|source| {
+            let (seq, database) = (self.seq, path.display());
+            let advice = start_again(path);
+            Error::failed(
+                format!("event {seq} in {database} is not valid{advice}"),
+                source,
+            )
+        })?;
+        Ok(RecordedEvent {
+            seq: self.seq,
+            task: self.task,
+            recorded_at: from_millis(self.recorded_at),
+            event,
+        })
+    }
+}
+
+/// Gives `take` the events that the query `sql` selects with `params`, in the order of the
+/// query, which is that of their sequence numbers.
+fn each_event(
+    conn: &Connection,
+    path: &Path,
+    sql: &str,
+    params: impl Params,
+    mut take: impl FnMut(StoredEvent) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let mut statement = conn.prepare(sql).in_db(path)?;
+    let rows = statement
+        .query_map(params, |row| {
+            Ok(StoredEvent {
+                seq: row.get(0)?,
+                task: row.get(1)?,
+                kind: row.get(2)?,
+                data: row.get(3)?,
+                recorded_at: row.get(4)?,
+            })
+        })
+        .in_db(path)?;
+    for row in rows {
+        take(row.in_db(path)?)?;
+    }
+    Ok(())
+}
+
 fn read_events(
     conn: &Connection,
     path: &Path,
     sql: &str,
     params: impl Params,
 ) -> Result<Vec<RecordedEvent>, Error> {
-    let mut statement = conn.prepare(sql).in_db(path)?;
-    let rows = statement
-        .query_map(params, |row| {
-            Ok((
-                row.get::<_, u64>(0)?,
-                row.get::<_, TaskId>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, i64>(4)?,
-            ))
-        })
-        .in_db(path)?;
     let mut events = Vec::new();
-    for row in rows {
-        let (seq, task, kind, data, recorded_at) = row.in_db(path)?;
-        let event = decode(&kind, &data).map_err(|source| {
-            Error::failed(
-                format!(
-                    "event {seq} in {} is not valid{}",
-                    path.display(),
-                    start_again(path)
-                ),
-                source,
-            )
-        })?;
-        events.push(RecordedEvent {
-            seq,
-            task,
-            recorded_at: from_millis(recorded_at),
-            event,
-        });
-    }
+    each_event(conn, path, sql, params, |stored| {
+        events.push(stored.read(path)?);
+        Ok(())
+    })?;
     Ok(events)
-}
-
-/// Fails if a task that has not been closed uses `branch` or `worktree`.
-fn ensure_not_in_use(
-    conn: &Connection,
-    path: &Path,
-    branch: &str,
-    worktree: &Path,
-) -> Result<(), Error> {
-    if let Some(task) = active_task(conn, "branch", branch).in_db(path)? {
-        return Err(Error::other(format!(
-            "the branch {branch:?} is already used by task {}",
-            task.id
-        )));
-    }
-    if let Some(worktree) = worktree.to_str()
-        && let Some(task) = active_task(conn, "worktree", worktree).in_db(path)?
-    {
-        return Err(Error::other(format!(
-            "the worktree {} is already used by task {}",
-            task.worktree.display(),
-            task.id
-        )));
-    }
-    Ok(())
-}
-
-/// The task that has not been closed and has `value` in `column`.
-fn active_task(conn: &Connection, column: &str, value: &str) -> rusqlite::Result<Option<Task>> {
-    conn.query_row(
-        &format!(
-            "SELECT {TASK_COLUMNS} FROM tasks \
-             WHERE {column} = ?1 AND state NOT IN ('cleaned', 'dropped', 'merged')"
-        ),
-        [value],
-        task_from_row,
-    )
-    .optional()
-}
-
-/// The number of tasks that are Preparing, Running, or Verifying.
-fn count_active(conn: &Connection) -> rusqlite::Result<usize> {
-    conn.query_row(
-        "SELECT COUNT(*) FROM tasks WHERE state IN ('preparing', 'running', 'verifying')",
-        [],
-        |row| row.get(0),
-    )
-}
-
-/// Whether fewer than `limit` tasks are Preparing, Running, or Verifying.
-fn has_free_slot(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
-    Ok(count_active(conn)? < limit.get())
-}
-
-fn last_seq(conn: &Connection) -> rusqlite::Result<u64> {
-    conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM events", [], |row| {
-        row.get(0)
-    })
-}
-
-fn all_tasks(conn: &Connection) -> rusqlite::Result<Vec<Task>> {
-    conn.prepare(&format!("SELECT {TASK_COLUMNS} FROM tasks ORDER BY id"))
-        .and_then(|mut statement| statement.query_map([], task_from_row)?.collect())
-}
-
-/// Whether a task that is requested now may start: a slot is free and no task has
-/// waited longer.
-fn may_start(conn: &Connection, limit: NonZeroUsize) -> rusqlite::Result<bool> {
-    Ok(has_free_slot(conn, limit)? && first_queued(conn)?.is_none())
-}
-
-/// The queued task that has waited longest. Nothing is recorded for a task while
-/// it is queued, so its last event is the one that queued it. The ID does not tell
-/// the order, because a retry queues an old task.
-fn first_queued(conn: &Connection) -> rusqlite::Result<Option<Task>> {
-    conn.query_row(
-        &format!(
-            "SELECT {TASK_COLUMNS} FROM tasks WHERE state = 'queued' \
-             ORDER BY (SELECT MAX(seq) FROM events WHERE task_id = tasks.id) LIMIT 1"
-        ),
-        [],
-        task_from_row,
-    )
-    .optional()
-}
-
-/// Reads back a task written earlier in the same transaction.
-fn written_task(conn: &Connection, path: &Path, id: TaskId) -> Result<Task, Error> {
-    Ok(find_task(conn, id)
-        .in_db(path)?
-        .expect("the task was written in this transaction"))
-}
-
-fn find_task(conn: &Connection, id: TaskId) -> rusqlite::Result<Option<Task>> {
-    conn.query_row(
-        &format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1"),
-        [id],
-        task_from_row,
-    )
-    .optional()
-}
-
-fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
-    Ok(Task {
-        id: row.get("id")?,
-        branch: row.get("branch")?,
-        worktree: PathBuf::from(row.get::<_, String>("worktree")?),
-        state: row.get::<_, TaskState>("state")?,
-        reason: row.get("reason")?,
-        created_at: from_millis(row.get("created_at")?),
-        prompt: row.get("prompt")?,
-        state_since: from_millis(row.get("state_since")?),
-        running_check: json_from_row(row, "running_check")?,
-        previous_state: row.get("previous_state")?,
-        interactive: row.get("interactive")?,
-        commit: row.get("commit_hash")?,
-        pull_request: json_from_row(row, "pull_request")?,
-        issue: json_from_row(row, "issue")?,
-        pull_request_status: json_from_row(row, "pull_request_status")?,
-        pull_request_unreachable: json_from_row(row, "pull_request_unreachable")?,
-        push_failed: json_from_row(row, "push_failed")?,
-        given_title: title_from_row(row, "title")?,
-        note: row.get("note")?,
-        waiting_check: json_from_row(row, "waiting_check")?,
-    })
-}
-
-fn title_from_row(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<TaskTitle>> {
-    let column = row.as_ref().column_index(column)?;
-    row.get::<_, Option<String>>(column)?
-        .map(TaskTitle::try_from)
-        .transpose()
-        .map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
-        })
-}
-
-fn json_from_row<T: DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<T>> {
-    let column = row.as_ref().column_index(column)?;
-    row.get::<_, Option<String>>(column)?
-        .map(|text| serde_json::from_str(&text))
-        .transpose()
-        .map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
-        })
 }
 
 trait InDatabase<T> {
@@ -914,7 +785,7 @@ fn if_unreadable(source: &rusqlite::Error, database: &Path) -> String {
     let is_unreadable = matches!(
         source.sqlite_error_code(),
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
-    ) || matches!(source, rusqlite::Error::FromSqlConversionFailure(..));
+    );
     if is_unreadable {
         start_again(database)
     } else {
@@ -942,7 +813,7 @@ mod tests {
     use tokio::sync::watch;
 
     use super::fixture::{Fixture, change, created};
-    use super::{EVENTS_OF_TASK, EventStore, MIGRATIONS, active_task};
+    use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
     use crate::Error;
     use crate::config::OnFail;
     use crate::event::{
@@ -1143,17 +1014,13 @@ mod tests {
                 change(TaskState::Error, TaskState::Cleaned, "cleaned"),
             )
             .unwrap();
-        assert_eq!(active_task(&store.conn, "branch", "nook/x").unwrap(), None);
         let second = store.create_task(|_| created("nook/x")).unwrap();
         assert_eq!(second.id.get(), 2);
         assert_eq!(second.worktree, first.worktree);
+        let error = store.create_task(|_| created("nook/x")).unwrap_err();
         assert_eq!(
-            active_task(&store.conn, "branch", "nook/x").unwrap(),
-            Some(second.clone())
-        );
-        assert_eq!(
-            active_task(&store.conn, "worktree", first.worktree.to_str().unwrap()).unwrap(),
-            Some(second.clone())
+            error.to_string(),
+            "the branch \"nook/x\" is already used by task 2"
         );
 
         // The cleaned task cannot become active while the branch is taken.
@@ -1167,34 +1034,73 @@ mod tests {
             error.to_string(),
             "the branch \"nook/x\" is already used by task 2"
         );
-
-        // Replaying in order rebuilds both tasks despite the shared branch.
-        let before = store.tasks().unwrap();
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), before);
     }
 
     #[test]
-    fn unknown_event_kind_is_reported_as_invalid() {
+    fn an_event_that_cannot_be_read_refuses_only_its_own_task() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        store
-            .conn
-            .execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at) \
-                 VALUES (1, 'future_thing', '{}', 0)",
-                [],
-            )
-            .unwrap();
-        for error in [store.events(id).unwrap_err(), store.rebuild().unwrap_err()] {
-            let message = error.to_string();
-            assert!(message.starts_with("event 2 in "), "{message}");
-            assert!(
-                message.contains(" is not valid; to start again"),
-                "{message}"
-            );
+        let mut unreadable = |kind: &str| {
+            let id = store.create_task(|id| created(&format!("nook/{id}")));
+            let id = id.unwrap().id;
+            let sql =
+                "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, '{}', 0)";
+            store
+                .conn
+                .execute(sql, rusqlite::params![id, kind])
+                .unwrap();
+            id
+        };
+        let ids = [unreadable("future_thing"), unreadable("state_changed")];
+
+        for store in [store, fixture.open()] {
+            for (id, seq) in ids.into_iter().zip([2, 4]) {
+                let message = store.events(id).unwrap_err().to_string();
+                let says = format!("event {seq} in ");
+                assert!(message.starts_with(&says), "{message}");
+                assert!(
+                    message.contains(" is not valid; to start again"),
+                    "{message}"
+                );
+            }
+            // The state that is not known does not hold a slot, and says what is wrong.
+            let snapshot = store.snapshot().unwrap();
+            assert_eq!((snapshot.seq, snapshot.tasks.len()), (4, 2));
+            assert_eq!(store.active_tasks().unwrap(), 1);
+            let [first, second] = ids.map(|id| store.task(id).unwrap());
+            assert_eq!(first.state, TaskState::Preparing);
+            assert_eq!(second.state, TaskState::Error);
+            assert!(second.reason.starts_with("event 4 in "), "{second:?}");
         }
+        let next = fixture.open().create_task(|_| created("nook/3")).unwrap();
+        assert_eq!(next.id.get(), 3);
+    }
+
+    #[test]
+    fn stores_that_are_opened_together_know_what_the_others_recorded() {
+        let fixture = Fixture::new();
+        let stores = Stores::new(fixture.nook.clone());
+        let open = || stores.open(&fixture.project).unwrap();
+        let (mut one, other) = (open(), open());
+        assert_eq!(other.tasks().unwrap(), []);
+        let id = one.create_task(|_| created("nook/1")).unwrap().id;
+        let ready = change(TaskState::Preparing, TaskState::Running, "ready");
+        let task = one.change_state(id, ready.clone()).unwrap();
+        assert_eq!(other.tasks().unwrap(), [task]);
+        // Also what the store of another process recorded.
+        let exited = change(TaskState::Running, TaskState::Verifying, "exited");
+        let task = fixture.open().change_state(id, exited).unwrap();
+        assert_eq!(other.task(id).unwrap(), task);
+        assert!(one.change_state(id, ready).is_err());
+
+        // The project was removed, and another one has its name.
+        drop((one, other));
+        std::fs::remove_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
+        assert_eq!(open().tasks().unwrap(), []);
+        assert_eq!(open().last_seq().unwrap(), 0);
+        let task = open().create_task(|_| created("nook/new")).unwrap();
+        assert_eq!(task.id.get(), 1);
+        assert_eq!(open().tasks().unwrap(), [task]);
     }
 
     #[test]
@@ -1377,7 +1283,7 @@ mod tests {
     }
 
     #[test]
-    fn tasks_are_rebuilt_from_events_alone() {
+    fn tasks_are_the_same_for_a_store_that_reads_every_event_again() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let first = store.create_task(|_| created("nook/1")).unwrap().id;
@@ -1435,17 +1341,7 @@ mod tests {
         assert_eq!(before[2].running_check, Some(started("lint", 2, 3)));
         assert_eq!(before[2].prompt.as_deref(), Some("a prompt"));
 
-        store.conn.execute("DELETE FROM tasks", []).unwrap();
-        assert_eq!(store.tasks().unwrap(), []);
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), before);
-
-        store
-            .conn
-            .execute("UPDATE tasks SET state = 'running', reason = 'wrong'", [])
-            .unwrap();
-        store.rebuild().unwrap();
-        assert_eq!(store.tasks().unwrap(), before);
+        assert_eq!(fixture.open().tasks().unwrap(), before);
     }
 
     #[test]
@@ -1528,7 +1424,7 @@ mod tests {
 
         assert_eq!(snapshot.seq, 3);
         let states: Vec<_> = { snapshot.tasks.iter() }
-            .map(|overview| (overview.task.id.get(), overview.task.state))
+            .map(|overview| (overview.id.get(), overview.state))
             .collect();
         assert_eq!(states, [(1, TaskState::Running), (2, TaskState::Preparing)]);
         assert_eq!(store.active_tasks().unwrap(), 2);
@@ -1537,13 +1433,9 @@ mod tests {
     #[test]
     fn every_committed_event_signals_and_a_failed_change_does_not() {
         let fixture = Fixture::new();
-        let (sender, mut recorded) = {
-            let sender = watch::Sender::new(());
-            let receiver = sender.subscribe();
-            (sender, receiver)
-        };
-        let mut store =
-            EventStore::open_signaling(&fixture.nook, &fixture.project, sender).unwrap();
+        let stores = Stores::new(fixture.nook.clone());
+        let mut recorded = stores.subscribe();
+        let mut store = stores.open(&fixture.project).unwrap();
         assert!(!recorded.has_changed().unwrap(), "opening records nothing");
         let signalled = |recorded: &mut watch::Receiver<()>| {
             let changed = recorded.has_changed().unwrap();
@@ -1576,15 +1468,9 @@ mod tests {
     }
 
     #[test]
-    fn open_creates_a_private_database_and_migrates_it() {
+    fn open_creates_a_private_database() {
         let fixture = Fixture::new();
-        let store = fixture.open();
-        let version: usize = store
-            .conn
-            .pragma_query_value(None, "user_version", |row| row.get(0))
-            .unwrap();
-        assert_eq!(version, MIGRATIONS.len());
-        drop(store);
+        drop(fixture.open());
 
         let path = fixture.nook.database(&fixture.project);
         let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
@@ -1597,38 +1483,56 @@ mod tests {
         assert_eq!(fixture.open().tasks().unwrap().len(), 1);
     }
 
-    #[test]
-    fn database_from_a_newer_nook_is_rejected() {
-        let fixture = Fixture::new();
-        let store = fixture.open();
-        store
-            .conn
-            .pragma_update(None, "user_version", MIGRATIONS.len() + 1)
-            .unwrap();
-        drop(store);
-
-        let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
-        let versions = format!(
-            "has schema version {}, but this nook supports up to {}; upgrade nook",
-            MIGRATIONS.len() + 1,
-            MIGRATIONS.len()
-        );
-        assert!(error.to_string().ends_with(&versions), "{error}");
-    }
-
-    #[test]
-    fn a_database_of_another_program_gets_no_tables_of_nook() {
+    /// The error of opening a database that `content` made, which stays as it was.
+    fn refused(content: &str) -> String {
         let fixture = Fixture::new();
         let path = fixture.nook.database(&fixture.project);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let other = rusqlite::Connection::open(&path).unwrap();
-        other.execute_batch("CREATE TABLE songs (name)").unwrap();
+        other.execute_batch(content).unwrap();
+        let holds = || -> (u32, String) {
+            let sql = "SELECT (SELECT user_version FROM pragma_user_version), \
+                       (SELECT group_concat(sql) FROM sqlite_schema)";
+            let holds = other.query_row(sql, [], |row| Ok((row.get(0)?, row.get(1)?)));
+            holds.unwrap()
+        };
+        let before = holds();
 
         let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
 
-        assert!(error.to_string().contains("to start again"), "{error}");
-        let count = "SELECT count(*) FROM sqlite_schema";
-        let tables: u32 = other.query_row(count, [], |row| row.get(0)).unwrap();
-        assert_eq!(tables, 1);
+        assert_eq!(holds(), before);
+        let dir = path.parent().unwrap().to_str().unwrap();
+        error.to_string().replace(dir, "DIR")
+    }
+
+    const START_AGAIN: &str = "; to start again without its tasks, run `nook daemon stop` and \
+                               move DIR away, which leaves every branch";
+
+    #[test]
+    fn a_database_from_another_version_of_nook_is_refused() {
+        // The last one with a table of tasks, and the first one.
+        for version in [VERSION - 1, 1] {
+            let old = format!(
+                "{SCHEMA} CREATE TABLE tasks (id INTEGER PRIMARY KEY, state TEXT) STRICT; \
+                 PRAGMA user_version = {version};"
+            );
+            let says = "the database DIR/nook.db was made by an older nook, whose tasks this one \
+                        cannot read";
+            assert_eq!(refused(&old), format!("{says}{START_AGAIN}"));
+        }
+        let (newer, supported) = (VERSION + 1, VERSION);
+        let new = format!("{SCHEMA} PRAGMA user_version = {newer};");
+        let says = format!(
+            "the database DIR/nook.db has schema version {newer}, but this nook supports up to \
+             {supported}; upgrade nook"
+        );
+        assert_eq!(refused(&new), says);
+    }
+
+    #[test]
+    fn a_database_of_another_program_is_refused() {
+        let says = "the database DIR/nook.db was not made by nook";
+        let songs = "CREATE TABLE songs (name)";
+        assert_eq!(refused(songs), format!("{says}{START_AGAIN}"));
     }
 }

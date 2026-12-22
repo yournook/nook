@@ -15,7 +15,6 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::event::{Event, RecordedEvent};
 use crate::git::git;
 use crate::task_git::TaskGit;
 
@@ -24,18 +23,10 @@ use crate::task_git::TaskGit;
 pub(crate) struct Bases(Vec<String>);
 
 impl Bases {
-    /// Reads `events`, which are those of one task.
-    pub(crate) fn read(events: &[RecordedEvent]) -> Self {
-        let mut named: Vec<String> = Vec::new();
-        for recorded in events {
-            if let Event::PullRequestObserved(status) = &recorded.event
-                && let Some(commit) = &status.base_commit
-                && !named.contains(commit)
-            {
-                named.push(commit.clone());
-            }
-        }
-        Self(named)
+    /// Adds the commit that GitHub named now, if it named one.
+    pub(crate) fn add(&mut self, named: Option<String>) {
+        self.0
+            .extend(named.filter(|commit| !self.0.contains(commit)));
     }
 
     /// Those that the repository `repo` has.

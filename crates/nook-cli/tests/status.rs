@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::time::{Duration, UNIX_EPOCH};
 
-use common::{LONG, StopDaemon};
+use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
@@ -18,7 +18,6 @@ use nook_core::event::{
     TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
-use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
@@ -28,8 +27,7 @@ use nook_core::pull_request::{
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
-    wait_until,
+    FakeAgent, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
 };
 use serde_json::Value;
 
@@ -867,63 +865,52 @@ fn a_project_without_tasks_says_so() {
 const PHASE_1: &str = include_str!("fixtures/phase-1.sql");
 
 #[test]
-fn the_tasks_of_a_phase_1_database_are_read_and_the_queued_one_runs() {
+fn a_phase_1_database_is_refused_as_it_is_until_its_directory_is_moved_away() {
     let fixture = Fixture::new();
-    let agent = FakeAgent::new()
-        .step(Step::RecordArgs)
-        .write("added", "x\n")
-        .write_to(fixture.home.path());
-    fixture.repo.write_nook_toml(&format!(
-        "[[agent]]\nname = \"default\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-         prompt = \"/skill {{task}}\"\n\
-         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-        agent.path().display()
-    ));
+    let agent = "[[agent]]\nname = \"a\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n";
+    fixture.repo.write_nook_toml(agent);
     fixture.repo.commit("add nook.toml");
     let nook = NookDir::new(fixture.home.nook_dir());
     let database = nook.database(&project());
-    fs::create_dir_all(database.parent().expect("the database is in a directory"))
-        .expect("the directory should be created");
+    let dir = database.parent().expect("the database is in a directory");
+    fs::create_dir_all(dir).expect("the directory should be created");
     let home = fixture.home.path().to_str().expect("the path is UTF-8");
-    rusqlite::Connection::open(&database)
-        .and_then(|old| old.execute_batch(&PHASE_1.replace("{home}", home)))
+    let old = rusqlite::Connection::open(&database).expect("it should open");
+    old.execute_batch(&PHASE_1.replace("{home}", home))
         .expect("the old database should be written");
     let _stop = StopDaemon(&fixture.home);
-    let show = |id: &str| -> Value {
-        let json = fixture.stdout(&["status", id, "--json"]);
-        serde_json::from_str::<Value>(&json).expect("the output is JSON")["task"].take()
+
+    for args in [&["status"][..], &["status", "1"], &["run", "do it"]] {
+        let refused = fixture.nook(args);
+        assert!(!refused.status.success());
+        let advice = format!(
+            "nook.db was made by an older nook, whose tasks this one cannot read; to start again \
+             without its tasks, run `nook daemon stop` and move {} away",
+            dir.display()
+        );
+        let error = stderr_of(&refused);
+        assert!(error.contains(&advice), "{error}");
+    }
+    let count = |table: &str| -> u32 {
+        let sql = format!("SELECT count(*) FROM {table}");
+        old.query_row(&sql, [], |row| row.get(0))
+            .expect("it is there")
     };
+    // The queued task did not start.
+    assert_eq!((count("tasks"), count("events")), (3, 14));
 
-    let passed = show("1");
-    assert_eq!(passed["state"], "passed");
-    assert_eq!(passed["prompt"], "fix \"it\"\non two lines");
-    assert_eq!(passed["agent"], Value::Null);
-    assert_eq!(passed["agent_prompt"], Value::Null);
-    assert_eq!(passed["checks"][0]["name"], "test");
-    let text = fixture.stdout(&["status", "1"]);
-    assert!(
-        text.contains("\nprompt\n  fix \"it\"\n  on two lines\n"),
-        "{text}"
+    fixture.stdout(&["daemon", "stop"]);
+    fs::rename(dir, fixture.home.path().join("old")).expect("it should be moved");
+    assert_eq!(
+        fixture.stdout(&["status"]),
+        "the project \"app\" has no tasks\n"
     );
-    assert_eq!(show("2")["state"], "error");
-    // An older nook refuses a newer version, because it cannot read the new event.
-    let version: u32 = rusqlite::Connection::open(&database)
-        .and_then(|db| db.pragma_query_value(None, "user_version", |row| row.get(0)))
-        .expect("the version should be read");
-    assert!(version > 6, "{version}");
 
-    let queued = wait_until(LONG, || {
-        let task = show("3");
-        if task["state"] == "passed" {
-            Ok(task)
-        } else {
-            Err(task)
-        }
-    });
-    assert_eq!(queued["agent"], "default");
-    let whole = format!("/skill was queued\n\n{FORM}");
-    assert_eq!(queued["agent_prompt"], whole);
-    assert_eq!(agent.args(), [whole]);
+    // The branches of the old tasks are still there.
+    fixture.repo.branch("nook/1");
+    fixture.stdout(&["run", "do it"]);
+    let list = fixture.stdout(&["status"]);
+    assert!(list.contains("nook/1-2"), "{list}");
 }
 
 #[test]

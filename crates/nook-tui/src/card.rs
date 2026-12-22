@@ -7,8 +7,7 @@ pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, quiet};
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
@@ -29,14 +28,14 @@ const WIDTH_FOR_STEPS: u16 = 27;
 
 /// The mark of a task. The three states of a task that works share one, and
 /// its card says which of them it is. Color is never the only difference.
-pub(crate) fn mark(overview: &TaskOverview) -> Mark {
-    Mark::Still(match overview.task.state {
+pub(crate) fn mark(overview: &Task) -> Mark {
+    Mark::Still(match overview.state {
         TaskState::Queued => "·",
         TaskState::Cleaned | TaskState::Dropped => "-",
         TaskState::NeedsReview => "?",
         // Nook runs nothing for it now.
-        TaskState::Verifying if overview.task.waiting_check.is_some() => "·",
-        TaskState::Running if overview.task.waits_for_user() => "?",
+        TaskState::Verifying if overview.waiting_check.is_some() => "·",
+        TaskState::Running if overview.waits_for_user() => "?",
         TaskState::Preparing | TaskState::Running | TaskState::Verifying => return Mark::Runs,
         TaskState::Failed => "✗",
         TaskState::Error => "!",
@@ -46,10 +45,10 @@ pub(crate) fn mark(overview: &TaskOverview) -> Mark {
 }
 
 /// The color of a task's state.
-pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
-    match overview.task.state {
+pub(crate) fn state_hue(overview: &Task) -> Hue {
+    match overview.state {
         TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => Hue::Dim,
-        TaskState::Running if overview.task.waits_for_user() => Hue::Yellow,
+        TaskState::Running if overview.waits_for_user() => Hue::Yellow,
         TaskState::Preparing | TaskState::Running => Hue::Blue,
         TaskState::Verifying => Hue::Cyan,
         TaskState::NeedsReview => Hue::Yellow,
@@ -62,25 +61,25 @@ pub(crate) fn state_hue(overview: &TaskOverview) -> Hue {
 
 /// The color of a task: that of its state, or of a conversation with the user in which
 /// it is not their turn.
-pub(crate) fn hue_of(overview: &TaskOverview) -> Hue {
-    if is_talking(overview) && !overview.task.waits_for_user() {
+pub(crate) fn hue_of(overview: &Task) -> Hue {
+    if is_talking(overview) && !overview.waits_for_user() {
         Hue::Mauve
     } else {
         state_hue(overview)
     }
 }
 
-pub(crate) fn needs_you(overview: &TaskOverview) -> bool {
+pub(crate) fn needs_you(overview: &Task) -> bool {
     Group::of(overview) == Some(Group::NeedsYou)
 }
 
 /// Whether the verdict of the task is Passed, and its pull request needs the user.
-pub(crate) fn waits_on_pull_request(overview: &TaskOverview) -> bool {
-    overview.task.state == TaskState::Passed && needs_you(overview)
+pub(crate) fn waits_on_pull_request(overview: &Task) -> bool {
+    overview.state == TaskState::Passed && needs_you(overview)
 }
 
 /// The styles of the title and the reason of a task, on a card and in the list.
-pub(crate) fn text_styles(theme: Theme, overview: &TaskOverview, chosen: bool) -> [Style; 2] {
+pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
     let title = if chosen || needs_you(overview) {
         theme.bold(Hue::Text)
     } else {
@@ -96,29 +95,29 @@ pub(crate) fn text_styles(theme: Theme, overview: &TaskOverview, chosen: bool) -
 
 /// The first line of the prompt that is not empty, or the branch if there is
 /// none. It is raw text, which has to be escaped before it is drawn.
-pub(crate) fn title(overview: &TaskOverview) -> &str {
+pub(crate) fn title(overview: &Task) -> &str {
     overview
         .prompt
         .as_deref()
         .and_then(|prompt| prompt.lines().map(str::trim).find(|line| !line.is_empty()))
-        .unwrap_or(&overview.task.branch)
+        .unwrap_or(&overview.branch)
 }
 
 /// What the task is doing, or why it is where it is, as of `now`.
-pub(crate) fn reason(overview: &TaskOverview, now: SystemTime) -> String {
+pub(crate) fn reason(overview: &Task, now: SystemTime) -> String {
     reason_naming(overview, now, true)
 }
 
 /// The [`reason`], with the number of the pull request in it only if `names_pull_request`.
 /// A card leaves it out where its steps show it.
-fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: bool) -> String {
+fn reason_naming(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
     let quiet = || quiet_end(overview, now);
-    match overview.task.state {
+    match overview.state {
         TaskState::Preparing => "setup".to_owned(),
-        TaskState::Running if overview.task.waits_for_user() => WAITS_FOR_YOU.to_owned(),
+        TaskState::Running if overview.waits_for_user() => WAITS_FOR_YOU.to_owned(),
         TaskState::Running if overview.interactive => format!("talking with you{}", quiet()),
         TaskState::Running => format!("the agent works{}", quiet()),
-        TaskState::Verifying => match (&overview.task.waiting_check, &overview.running_check) {
+        TaskState::Verifying => match (&overview.waiting_check, &overview.running_check) {
             (Some(waiting), _) => waiting.to_string(),
             (None, Some(check)) => format!(
                 "gate {} of {}: {}{}",
@@ -130,19 +129,19 @@ fn reason_naming(overview: &TaskOverview, now: SystemTime, names_pull_request: b
             (None, None) => "verifying".to_owned(),
         },
         TaskState::NeedsReview => match &overview.note {
-            Some(note) => note_first(note, &overview.task.reason),
-            None => overview.task.reason.clone(),
+            Some(note) => note_first(note, &overview.reason),
+            None => overview.reason.clone(),
         },
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error if overview.note.is_some() => {
-            format!("note · {}", overview.task.reason)
+            format!("note · {}", overview.reason)
         }
         TaskState::Queued
         | TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
         | TaskState::Dropped
-        | TaskState::Merged => overview.task.reason.clone(),
+        | TaskState::Merged => overview.reason.clone(),
         TaskState::Passed => passed_reason(overview, now, names_pull_request),
     }
 }
@@ -153,21 +152,21 @@ const SHORTEST_BEFORE_QUIET: usize = 12;
 
 /// What follows the reason of a task that has printed nothing for a while, such as
 /// ` · quiet 4m`, and nothing for any other.
-fn quiet_end(overview: &TaskOverview, now: SystemTime) -> String {
-    quiet(&overview.task, now).map_or_else(String::new, |quiet| format!(" · {quiet}"))
+fn quiet_end(overview: &Task, now: SystemTime) -> String {
+    quiet(overview.activity, now).map_or_else(String::new, |quiet| format!(" · {quiet}"))
 }
 
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
 /// `names_pull_request`. The name of a gate is cut first, because how long it has been
 /// quiet or the task that it waits for is at the end.
 pub(crate) fn fit_reason(
-    overview: &TaskOverview,
+    overview: &Task,
     now: SystemTime,
     room: usize,
     names_pull_request: bool,
 ) -> String {
     let reason = reason_naming(overview, now, names_pull_request);
-    let waiting = overview.task.waiting_check.as_deref();
+    let waiting = overview.waiting_check.as_deref();
     let Some((name, rest)) = waiting.and_then(|waiting| {
         let rest = reason.strip_prefix(&waiting.name)?;
         Some((&waiting.name, rest))
@@ -200,11 +199,11 @@ fn note_first(note: &str, reason: &str) -> String {
 }
 
 /// What a Passed task says about its pull request, or why it has none.
-fn passed_reason(overview: &TaskOverview, now: SystemTime, names_pull_request: bool) -> String {
+fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
     let Some(open) = &overview.pull_request else {
         return match &overview.push_failed {
             Some(failed) => format!("no PR: {}", failed.detail),
-            None => overview.task.reason.clone(),
+            None => overview.reason.clone(),
         };
     };
     let name = if names_pull_request {
@@ -235,7 +234,7 @@ fn passed_reason(overview: &TaskOverview, now: SystemTime, names_pull_request: b
 
 /// Whether nothing is wrong with the pull request of the task, but it has commits that Nook
 /// did not push and does not merge.
-pub(crate) fn has_other_commits(overview: &TaskOverview) -> bool {
+pub(crate) fn has_other_commits(overview: &Task) -> bool {
     matches!(
         overview.pull_request_readiness(),
         Readiness::Open(open) if open.has_other_commits
@@ -243,7 +242,7 @@ pub(crate) fn has_other_commits(overview: &TaskOverview) -> bool {
 }
 
 /// Whether the agent was to fix the Passed task and changed nothing.
-fn changed_nothing(overview: &TaskOverview) -> bool {
+fn changed_nothing(overview: &Task) -> bool {
     overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
@@ -259,7 +258,7 @@ pub(crate) struct Progress {
 }
 
 impl Progress {
-    pub(crate) fn of(overview: &TaskOverview) -> Self {
+    pub(crate) fn of(overview: &Task) -> Self {
         let (pull_request, is_stopped) = match overview.pull_request_readiness() {
             Readiness::Merged => ("✓", false),
             Readiness::NeedsYou(_) => ("?", false),
@@ -285,7 +284,7 @@ impl Progress {
             None => "-",
         };
         let reviewed = overview.previous_state == Some(TaskState::NeedsReview);
-        match overview.task.state {
+        match overview.state {
             TaskState::Queued | TaskState::Cleaned | TaskState::Dropped => with("·", "·", "·"),
             TaskState::Preparing | TaskState::Running => {
                 steps(mark(overview), Mark::Still("·"), "·")
@@ -335,7 +334,7 @@ impl Progress {
 /// without it. The user looks for a task by its issue, so its number goes last. The word
 /// `issue` goes before the run does, and the age after it. Without the run, the line is that
 /// of a task that ran once.
-fn labels(overview: &TaskOverview, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
+fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
     let long = short.as_ref().map(|short| format!("issue {short}"));
     let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
@@ -356,7 +355,7 @@ fn labels(overview: &TaskOverview, has_room: impl Fn(&[String], bool) -> bool) -
 pub(crate) fn draw(
     canvas: &mut Canvas<'_>,
     area: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     chosen: bool,
     now: SystemTime,
     look: Look,
@@ -367,7 +366,7 @@ pub(crate) fn draw(
         return numbers;
     }
     let theme = look.theme;
-    let state = overview.task.state;
+    let state = overview.state;
     let hue = hue_of(overview);
     let (border, line) = match state {
         _ if chosen => (&THICK, theme.edge(hue)),
@@ -383,7 +382,7 @@ pub(crate) fn draw(
     // The top: the mark, the number, the issue, the run, and the age on the right.
     let mark = look.motion.symbol(mark(overview));
     canvas.put(x + 2, y, &format!(" {mark} "), theme.bold(hue));
-    let number = fit(&overview.task.id.to_string(), between.saturating_sub(4));
+    let number = fit(&overview.id.to_string(), between.saturating_sub(4));
     let age = format!(" {} ", age(overview.state_since, now));
     // There is a line between any two of them.
     let has_room = |labels: &[String], with_age: bool| {
@@ -454,8 +453,7 @@ pub(crate) fn draw(
 mod tests {
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::TaskState;
+    use nook_core::task::{Task, TaskState};
 
     use nook_core::pull_request::{
         Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
@@ -480,7 +478,7 @@ mod tests {
     fn a_task_that_runs_says_how_long_it_is_quiet() {
         let said = |overview, seconds| reason(&quiet_for(overview, seconds), now());
         let agent = || task(1, TaskState::Running, "ready", 600);
-        let talk = || TaskOverview {
+        let talk = || Task {
             interactive: true,
             ..agent()
         };
@@ -532,7 +530,7 @@ mod tests {
     #[test]
     fn a_task_whose_agent_waits_needs_the_user_and_says_so() {
         let overview = waits_for_the_user(1);
-        assert_eq!(overview.task.state, TaskState::Running);
+        assert_eq!(overview.state, TaskState::Running);
         assert_eq!(Group::of(&overview), Some(Group::NeedsYou));
         assert_eq!(mark(&overview), Mark::Still("?"));
         assert_eq!(state_hue(&overview), Hue::Yellow);
@@ -551,7 +549,7 @@ mod tests {
     #[test]
     fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
         let said = |state, text: &str| {
-            let overview = TaskOverview {
+            let overview = Task {
                 note: Some("the docs are wrong".to_owned()),
                 ..task(7, state, text, 1)
             };
@@ -589,7 +587,7 @@ mod tests {
 
     #[test]
     fn the_title_is_the_first_line_of_the_prompt_that_is_not_empty_else_the_branch() {
-        let with = |prompt: Option<&str>| TaskOverview {
+        let with = |prompt: Option<&str>| Task {
             prompt: prompt.map(str::to_owned),
             ..task(7, TaskState::Queued, "waits", 1)
         };
@@ -682,7 +680,7 @@ mod tests {
                 "PR #40 lacks the last commit: no remote",
             ),
         ] {
-            let overview = TaskOverview {
+            let overview = Task {
                 commit: Some("1a7e".to_owned()),
                 pull_request: open,
                 push_failed: Some(failed.clone()),
@@ -700,7 +698,7 @@ mod tests {
             ("c0de", "PR #40 ▸ waits for GitHub", "▸PR"),
             ("1a7e", "PR #40 lacks the last commit", "·PR"),
         ] {
-            let overview = TaskOverview {
+            let overview = Task {
                 commit: Some(commit.to_owned()),
                 pull_request: Some(pull_request(1)),
                 ..task(1, TaskState::Passed, "recorded", 1)
@@ -714,7 +712,7 @@ mod tests {
     #[test]
     fn progress_shows_the_agent_the_gates_the_user_and_the_pull_request() {
         let progress = steps;
-        let error = |previous| TaskOverview {
+        let error = |previous| Task {
             previous_state: previous,
             ..task(1, TaskState::Error, "e", 1)
         };
@@ -766,7 +764,7 @@ mod tests {
     fn a_gate_that_did_not_pass_is_not_ticked_whatever_the_user_decides() {
         for (checks_passed, gates) in [(Some(true), "✓"), (Some(false), "✗"), (None, "-")] {
             let after = |previous, state| {
-                steps(&TaskOverview {
+                steps(&Task {
                     previous_state: Some(previous),
                     checks_passed,
                     ..task(1, state, "", 1)
@@ -797,7 +795,7 @@ mod tests {
     }
 
     /// The top line of a card that is `w` cells wide.
-    fn top(overview: &TaskOverview, w: u16, chosen: bool) -> String {
+    fn top(overview: &Task, w: u16, chosen: bool) -> String {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         let look = still(Scheme::Plain);
@@ -815,8 +813,8 @@ mod tests {
     }
 
     /// Task 4, which has been running for 3 minutes.
-    fn running(issue: Option<u64>) -> TaskOverview {
-        TaskOverview {
+    fn running(issue: Option<u64>) -> Task {
+        Task {
             issue: issue.map(|number| Issue {
                 number,
                 ..crate::fixtures::issue(52)
@@ -872,7 +870,7 @@ mod tests {
     /// [`a_card_shows_the_issue_as_long_as_there_is_room`].
     #[test]
     fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
-        let overview = TaskOverview {
+        let overview = Task {
             runs: 2,
             ..running(Some(176))
         };
@@ -897,7 +895,7 @@ mod tests {
 
     #[test]
     fn a_card_without_an_issue_says_how_often_the_task_ran() {
-        let overview = TaskOverview {
+        let overview = Task {
             runs: 2,
             ..running(None)
         };
@@ -911,7 +909,7 @@ mod tests {
         ] {
             assert_eq!(top(&overview, w, false), expected, "{w}");
         }
-        let often = TaskOverview {
+        let often = Task {
             runs: 12,
             ..overview
         };
@@ -921,7 +919,7 @@ mod tests {
 
     #[test]
     fn the_line_before_the_run_is_that_of_the_border() {
-        let with = |issue| TaskOverview {
+        let with = |issue| Task {
             runs: 2,
             ..running(issue)
         };
@@ -938,7 +936,7 @@ mod tests {
     }
 
     /// The steps of a task as text.
-    fn steps(overview: &TaskOverview) -> String {
+    fn steps(overview: &Task) -> String {
         let steps = Progress::of(overview).steps(still(Scheme::Plain), "");
         steps.map(|(step, _)| step).join(" ")
     }
@@ -976,7 +974,7 @@ mod tests {
             let overview = with_status(1, status, 60);
 
             // The verdict of the task does not change.
-            assert_eq!(overview.task.state, TaskState::Passed);
+            assert_eq!(overview.state, TaskState::Passed);
             assert_eq!(reason(&overview, now()), says);
             assert_eq!(mark(&overview), Mark::Still("?"), "{says}");
             assert_eq!(state_hue(&overview), Hue::Yellow, "{says}");
@@ -1083,11 +1081,11 @@ mod tests {
     fn a_pull_request_without_a_mark_of_its_own_says_why_in_words() {
         let look = still(Scheme::Dark);
         let theme = look.theme;
-        let none = TaskOverview {
+        let none = Task {
             previous_state: Some(TaskState::Verifying),
             ..task(1, TaskState::Passed, "every check passed", 60)
         };
-        let lacks = TaskOverview {
+        let lacks = Task {
             commit: Some("1a7e".to_owned()),
             ..with_status(1, github(), 60)
         };
@@ -1135,7 +1133,7 @@ mod tests {
     fn what_github_said_about_an_older_commit_does_not_count() {
         let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
         // The task has a commit that the pull request lacks.
-        let overview = TaskOverview {
+        let overview = Task {
             commit: Some("1a7e".to_owned()),
             ..with_status(1, status, 60)
         };
@@ -1144,7 +1142,7 @@ mod tests {
         assert_eq!(Group::of(&overview), Some(Group::Ready));
         assert_eq!(steps(&overview), "✓agent ✓gates -you ·PR");
         // A pull request that is closed lacks the commit, but needs the user.
-        let closed = TaskOverview {
+        let closed = Task {
             pull_request_status: Some(in_state(github(), PullRequestState::Closed)),
             ..overview
         };
@@ -1161,8 +1159,9 @@ mod tests {
             (TaskState::Merged, None),
             (TaskState::Cleaned, None),
         ] {
-            let overview = TaskOverview {
-                task: task(1, state, "recorded", 1).task,
+            let overview = Task {
+                state,
+                reason: "recorded".to_owned(),
                 ..with_status(1, status.clone(), 60)
             };
 
@@ -1172,7 +1171,7 @@ mod tests {
 
     #[test]
     fn a_card_says_how_long_ago_github_last_answered() {
-        let read = |overview: &TaskOverview| reason(overview, now());
+        let read = |overview: &Task| reason(overview, now());
         let quiet = unreachable_for(with_status(1, github(), 60), 12 * 60 + 30);
         let asks = unreachable_for(
             with_status(
@@ -1182,7 +1181,7 @@ mod tests {
             ),
             3 * 3600,
         );
-        let none = TaskOverview {
+        let none = Task {
             pull_request: None,
             ..unreachable_for(task(3, TaskState::Passed, "every check passed", 60), 60)
         };
@@ -1196,7 +1195,7 @@ mod tests {
     }
 
     /// Every row of a card that is `w` cells wide.
-    fn card(overview: &TaskOverview, w: u16) -> Vec<String> {
+    fn card(overview: &Task, w: u16) -> Vec<String> {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         let mut canvas = Canvas::new(&mut buffer);
@@ -1215,7 +1214,7 @@ mod tests {
 
     #[test]
     fn the_bottom_line_says_how_far_the_task_is_and_which_pull_request_it_has() {
-        let overview = TaskOverview {
+        let overview = Task {
             prompt: Some("Show the issue of a task on the card".to_owned()),
             previous_state: Some(TaskState::NeedsReview),
             issue: Some(Issue {
@@ -1268,7 +1267,7 @@ mod tests {
             (TaskState::Running, "the agent works"),
             (TaskState::NeedsReview, "recorded"),
         ] {
-            let overview = TaskOverview {
+            let overview = Task {
                 commit: Some("1a7e".to_owned()),
                 pull_request: Some(pull_request(1)),
                 pull_request_status: Some(github()),
@@ -1310,7 +1309,7 @@ mod tests {
 
     #[test]
     fn a_merged_task_is_off_the_board_and_has_every_step_done() {
-        let merged = TaskOverview {
+        let merged = Task {
             previous_state: Some(TaskState::Passed),
             pull_request: Some(pull_request(9)),
             ..task(9, TaskState::Merged, "PR #38", 2 * 86400)

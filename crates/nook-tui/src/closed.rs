@@ -2,8 +2,8 @@
 
 use std::time::SystemTime;
 
-use nook_core::subscription::{LiveTasks, TaskOverview};
-use nook_core::task::TaskId;
+use nook_core::subscription::LiveTasks;
+use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
@@ -43,12 +43,12 @@ pub(crate) struct ClosedHits {
 }
 
 /// The closed tasks, with the one that was closed last first.
-pub(crate) fn closed_tasks(live: &LiveTasks) -> Vec<&TaskOverview> {
+pub(crate) fn closed_tasks(live: &LiveTasks) -> Vec<&Task> {
     let mut all: Vec<_> = live
         .tasks()
-        .filter(|overview| overview.task.state.is_closed())
+        .filter(|overview| overview.state.is_closed())
         .collect();
-    all.sort_by_key(|overview| std::cmp::Reverse((overview.state_since, overview.task.id)));
+    all.sort_by_key(|overview| std::cmp::Reverse((overview.state_since, overview.id)));
     all
 }
 
@@ -77,9 +77,9 @@ impl App {
         let tasks = closed_tasks(&self.spaces.shown().live);
         let found = tasks
             .iter()
-            .position(|overview| Some(overview.task.id) == closed.selected);
+            .position(|overview| Some(overview.id) == closed.selected);
         closed.at = found.unwrap_or(closed.at.min(tasks.len().saturating_sub(1)));
-        closed.selected = tasks.get(closed.at).map(|overview| overview.task.id);
+        closed.selected = tasks.get(closed.at).map(|overview| overview.id);
     }
 
     pub(crate) fn select_closed(&mut self, id: TaskId) {
@@ -210,10 +210,10 @@ pub(crate) fn draw(
             height: 1,
             ..inner
         };
-        let is_chosen = closed.selected == Some(overview.task.id);
+        let is_chosen = closed.selected == Some(overview.id);
         let numbers = closed_row(&mut canvas, row, overview, is_chosen, widths, now, look);
         app.hits.numbers.extend(numbers);
-        hits.rows.push((row, overview.task.id));
+        hits.rows.push((row, overview.id));
     }
     let below = tasks.len().saturating_sub(first + hits.room);
     if first > 0 || below > 0 {
@@ -257,9 +257,9 @@ pub(crate) fn draw(
 }
 
 /// How wide the longest number and the longest age are.
-fn widths(tasks: &[&TaskOverview], now: SystemTime) -> (usize, usize) {
+fn widths(tasks: &[&Task], now: SystemTime) -> (usize, usize) {
     let ids = tasks.iter();
-    let ids = ids.map(|overview| overview.task.id.to_string().len());
+    let ids = ids.map(|overview| overview.id.to_string().len());
     let ages = tasks.iter();
     let ages = ages.map(|overview| width(&age(overview.state_since, now)));
     (ids.max().unwrap_or(1), ages.max().unwrap_or(2))
@@ -270,14 +270,14 @@ fn widths(tasks: &[&TaskOverview], now: SystemTime) -> (usize, usize) {
 fn closed_row(
     canvas: &mut Canvas<'_>,
     row: Rect,
-    overview: &TaskOverview,
+    overview: &Task,
     is_chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
     look: Look,
 ) -> NumberHits {
     let theme = look.theme;
-    let state = overview.task.state;
+    let state = overview.state;
     let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(state_hue(overview)));
     let room = usize::from(row.width);
     row_ground(canvas, look, row, is_chosen);
@@ -289,7 +289,7 @@ fn closed_row(
         put(1, "▌", 1, hue);
     }
     put(2, look.motion.symbol(mark(overview)), 1, hue);
-    let id = format!("{:>id_width$}", overview.task.id);
+    let id = format!("{:>id_width$}", overview.id);
     put(4, &id, id_width, dim);
     let (title_at, state_at) = (6 + id_width, room / 2 + 1);
     let name = if is_chosen {
@@ -315,8 +315,7 @@ fn closed_row(
 #[cfg(test)]
 mod tests {
     use nook_core::protocol::{DropTask, Request, Response, TaskDropped};
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::worktree::DropOutcome;
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -351,9 +350,9 @@ mod tests {
         text(&render(app, size.0, size.1))
     }
 
-    fn dropped(number: u64, seconds: u64) -> TaskOverview {
+    fn dropped(number: u64, seconds: u64) -> Task {
         let overview = task(number, TaskState::Dropped, "not needed", seconds);
-        TaskOverview {
+        Task {
             previous_state: Some(TaskState::Failed),
             ..overview
         }
@@ -498,8 +497,8 @@ mod tests {
         let (form, purpose, request) = confirm(&mut app);
         assert!(matches!(request, Request::RetryTask(retry) if retry.task == id(3)));
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
-        let report = running.task.clone();
-        let result = Ok(Box::new(Response::Task(report)));
+        let report = running.clone();
+        let result = Ok(Box::new(Response::Task(report.into())));
         app.answered(Answer::Done {
             project: app.spaces.shown().project.clone(),
             form,
@@ -539,7 +538,7 @@ mod tests {
             assert_eq!((task, sent), (id(1), note));
             let closed = dropped(1, 0);
             let result = Ok(Box::new(Response::TaskDropped(TaskDropped {
-                task: Box::new(closed.task.clone()),
+                task: Box::new(closed.clone().into()),
                 worktree: "/w".into(),
                 outcome: DropOutcome::WorktreeRemoved {
                     saved: Some("0123456789abcdef".to_owned()),
@@ -563,7 +562,7 @@ mod tests {
 
     #[test]
     fn a_merged_task_is_in_the_list_with_its_pull_request() {
-        let merged = TaskOverview {
+        let merged = Task {
             previous_state: Some(TaskState::Passed),
             pull_request: Some(crate::fixtures::pull_request(9)),
             prompt: Some("Add a dark mode".to_owned()),

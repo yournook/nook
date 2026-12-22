@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::config::OnFail;
 use crate::conversation::{comments, conflict_with, how_it_ended};
-use crate::event::{CheckOutcome, Event, RecordedEvent, Verdict};
+use crate::event::{CheckOutcome, Verdict};
 use crate::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestStatus,
 };
@@ -191,26 +191,6 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
         )));
     }
     Ok(())
-}
-
-/// Whether the user let the agent do the task of `events` again after its last pull
-/// request, which was closed. The result may then go to another one without asking again.
-pub(crate) fn replaces_closed(events: &[RecordedEvent]) -> bool {
-    for recorded in events.iter().rev() {
-        match &recorded.event {
-            Event::PullRequestRecorded(_) => return false,
-            Event::StateChanged(change)
-                if change
-                    .retry
-                    .as_ref()
-                    .is_some_and(|retry| retry.fix.contains(&Fault::Closed)) =>
-            {
-                return true;
-            }
-            _ => {}
-        }
-    }
-    false
 }
 
 /// What a fix of the task of `details` would do. Reads the logs that the agent gets.

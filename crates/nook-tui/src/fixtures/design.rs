@@ -2,22 +2,21 @@
 
 use nook_core::config::OnFail;
 use nook_core::event::{SignalKind, Subject};
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::{Results, Source};
 
 /// Tasks like those in the pictures of `docs/terminal-ui-design.md`, so that the
 /// two can be compared, and the results of task 18 among them.
-pub(crate) fn like_the_design() -> (Vec<TaskOverview>, Results) {
+pub(crate) fn like_the_design() -> (Vec<Task>, Results) {
     let tasks = tasks_like_the_design();
-    let chosen = tasks.iter().find(|task| task.task.id.get() == 18);
+    let chosen = tasks.iter().find(|task| task.id.get() == 18);
     let results = results_like_the_design(chosen.unwrap());
     (tasks, results)
 }
 
-fn closed_like_the_design() -> Vec<TaskOverview> {
+fn closed_like_the_design() -> Vec<Task> {
     let closed = [
         (
             7,
@@ -43,7 +42,7 @@ fn closed_like_the_design() -> Vec<TaskOverview> {
     ];
     closed
         .into_iter()
-        .map(|(id, state, prompt, reason, days)| TaskOverview {
+        .map(|(id, state, prompt, reason, days)| Task {
             prompt: Some(prompt.to_owned()),
             previous_state: Some(TaskState::Passed),
             ..task(id, state, reason, days * 86400)
@@ -52,7 +51,7 @@ fn closed_like_the_design() -> Vec<TaskOverview> {
 }
 
 #[expect(clippy::too_many_lines, reason = "it is a list of tasks")]
-fn tasks_like_the_design() -> Vec<TaskOverview> {
+fn tasks_like_the_design() -> Vec<Task> {
     use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
     let (spec, risk, lint) = (
         "every check passed, but Specs are approved by humans",
@@ -132,9 +131,9 @@ fn tasks_like_the_design() -> Vec<TaskOverview> {
             1,
         ),
     ];
-    let mut tasks: Vec<TaskOverview> = rows
+    let mut tasks: Vec<Task> = rows
         .into_iter()
-        .map(|(id, state, prompt, reason, minutes)| TaskOverview {
+        .map(|(id, state, prompt, reason, minutes)| Task {
             prompt: Some(prompt.to_owned()),
             issue: [(12, 47), (14, 55), (17, 49), (18, 52)]
                 .iter()
@@ -150,15 +149,15 @@ fn tasks_like_the_design() -> Vec<TaskOverview> {
         })
         .collect();
     tasks.extend(closed_like_the_design());
-    tasks.push(TaskOverview {
+    tasks.push(Task {
         prompt: Some("Replace the hand-written date parser".to_owned()),
         ..verifying(19, (2, 4, "lint"), 60)
     });
-    tasks.sort_by_key(|overview| overview.task.id);
+    tasks.sort_by_key(|overview| overview.id);
     tasks
 }
 
-fn results_like_the_design(chosen: &TaskOverview) -> Results {
+fn results_like_the_design(chosen: &Task) -> Results {
     let results = changed(
         results(chosen),
         &[

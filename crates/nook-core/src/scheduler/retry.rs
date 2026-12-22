@@ -10,8 +10,9 @@ use crate::branch::base_branch;
 use crate::config::{Config, load_project};
 use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
-use crate::retry::{self, History};
+use crate::retry;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
@@ -76,12 +77,12 @@ impl Scheduler {
         self.run_again(project, id, |store, history, config| {
             retry::ensure_retryable(&store.task(id)?)?;
             let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
-            if is_blank && !history.created_interactive {
+            if is_blank && !history.was_created_to_talk() {
                 return Err(Error::other("the prompt is empty"));
             }
-            let prompt = prompt.or(history.requests.first()).map(str::to_owned);
-            let agent = config.agent(agent.or(history.agent.as_deref()))?;
-            if history.created_interactive {
+            let prompt = prompt.or(history.first_prompt()).map(str::to_owned);
+            let agent = config.agent(agent.or(history.agent()))?;
+            if history.was_created_to_talk() {
                 agent.check_interactive(prompt.is_some())?;
             } else if prompt.is_none() {
                 return Err(Error::other(format!("task {id} has no recorded prompt")));
@@ -92,7 +93,7 @@ impl Scheduler {
                 retry: Retry {
                     prompt,
                     agent: agent.name.clone(),
-                    interactive: Some(history.created_interactive),
+                    interactive: Some(history.was_created_to_talk()),
                     fix: Vec::new(),
                 },
             })
@@ -114,7 +115,7 @@ impl Scheduler {
         // other way round.
         let (_lock, (task, history, again)) = self.lock_when_over(project, id, || {
             let task = store.task(id)?;
-            let history = History::read(&store.events(id)?);
+            let history = store.history(id)?;
             let again = ask(&store, &history, &loaded.config)?;
             Ok((task, history, again))
         })?;

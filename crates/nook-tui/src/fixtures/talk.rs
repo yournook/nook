@@ -40,12 +40,12 @@ pub(crate) fn tell(app: &mut App, what: What) {
 /// The board of [`like_the_design`] with task 18 in a conversation.
 pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     let (mut tasks, mut results) = like_the_design();
-    let chosen = tasks.iter_mut().find(|task| task.task.id.get() == 18);
+    let chosen = tasks.iter_mut().find(|task| task.id.get() == 18);
     let chosen = chosen.unwrap();
     chosen.interactive = true;
-    chosen.task.state = TaskState::Running;
+    chosen.state = TaskState::Running;
     chosen.state_since = now() - Duration::from_secs(4);
-    results.details.task = chosen.task.clone();
+    results.details.task = chosen.clone().into();
     (results.details.runs, results.details.interactive) = (2, true);
     let mut app = app(scheme, tasks);
     render(&mut app, size.0, size.1);

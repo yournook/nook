@@ -27,7 +27,8 @@ pub(crate) enum Work {
 #[derive(Debug)]
 pub(crate) struct NewTask {
     /// The name of the branch to create. If it is missing, the branch is named after
-    /// the issue, or after the ID of the task if there is none.
+    /// the issue, or after the ID of the task if there is none, with a number after it if
+    /// that name is taken.
     pub(crate) branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.
     pub(crate) agent: Option<String>,
@@ -147,12 +148,9 @@ impl Scheduler {
         let branch = branch
             .map(|name| BranchName::parse(&registered.git_dir, &name))
             .transpose()?;
-        let from_issue = match &issue {
-            Some(issue) if branch.is_none() => {
-                let used = known_names(&registered.git_dir)?;
-                Some((BranchName::for_issue(issue), used))
-            }
-            _ => None,
+        let mut used = match branch {
+            Some(_) => Vec::new(),
+            None => known_names(&registered.git_dir)?,
         };
         let mut store = self.open_store(project)?;
         let mut running = self.running();
@@ -161,12 +159,18 @@ impl Scheduler {
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // No other task is created while `running` is locked, so none takes the name.
-        let branch = match from_issue {
-            Some((name, used)) => Some(self.free_name(project, &store, name, used)?),
-            None => branch,
-        };
+        if branch.is_none() {
+            used.extend(names_of_tasks(&store)?);
+        }
         let task = store.request_task(limit, |id, trigger| {
-            let branch = branch.unwrap_or_else(|| BranchName::for_task(id));
+            let branch = branch.unwrap_or_else(|| {
+                let name = { issue.as_ref() }
+                    .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
+                name.first_free(&used, |name| {
+                    let worktree = self.0.nook.task_worktree(project, name);
+                    worktree.symlink_metadata().is_ok()
+                })
+            });
             let reason = match trigger {
                 Trigger::Run => "a slot was free".to_owned(),
                 _ => format!("waiting for one of {limit} slots"),
@@ -185,30 +189,21 @@ impl Scheduler {
         })?;
         Ok(self.start_requested(running, &mut store, project, limit, task))
     }
+}
 
-    /// `name`, with a number after it if a branch in `used`, a task of `project`, or a
-    /// worktree has it.
-    ///
-    /// The names of closed tasks are not used again, because their branches may still
-    /// be on GitHub, where a new one could not be pushed.
-    fn free_name(
-        &self,
-        project: &ProjectName,
-        store: &EventStore,
-        name: BranchName,
-        mut used: Vec<String>,
-    ) -> Result<BranchName, Error> {
-        for task in store.tasks()? {
-            // The branch `fix/login` has the worktree `fix-login`.
-            let directory = task.worktree.file_name();
-            used.extend(directory.map(|name| name.to_string_lossy().into_owned()));
-            used.push(task.branch);
-        }
-        Ok(name.first_free(&used, |name| {
-            let worktree = self.0.nook.task_worktree(project, name);
-            worktree.symlink_metadata().is_ok()
-        }))
+/// The names that the tasks of a project have taken: their branches and the directories of
+/// their worktrees. The branch `fix/login` has the worktree `fix-login`.
+///
+/// Those of closed tasks are not used again, because their branches may still be on GitHub,
+/// where a new one could not be pushed.
+fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
+    let mut names = Vec::new();
+    for task in store.tasks()? {
+        let directory = task.worktree.file_name();
+        names.extend(directory.map(|name| name.to_string_lossy().into_owned()));
+        names.push(task.branch);
     }
+    Ok(names)
 }
 
 #[cfg(test)]

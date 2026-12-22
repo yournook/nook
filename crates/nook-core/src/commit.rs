@@ -29,10 +29,9 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::bases::Bases;
 use crate::config;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, current_run};
+use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -94,15 +93,14 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let events = store.events(task.id)?;
-    let (bases, run) = (Bases::read(&events), current_run(&events));
+    let bases = store.history(task.id)?.bases;
     let (recorded, summary) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
             let base_commit = bases.merged(&git, &base_commit)?;
-            let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
+            let recorded = commit(&git, &task, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch).map_err(|source| {
                 Error::failed(
@@ -128,11 +126,10 @@ async fn commit_and_record(
     Ok((recorded, summary))
 }
 
-/// Commits what is left in the worktree after the run `run`, except the `prepared` paths.
+/// Commits what is left in the worktree after the last run of `task`, except the `prepared` paths.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
-    run: u32,
     base_commit: &str,
     prepared: &[PathBuf],
 ) -> Result<CommitRecorded, Error> {
@@ -153,7 +150,7 @@ pub(crate) fn commit(
             // With "strip" in the settings, a title such as "#52: ..." would be a comment.
             "--cleanup=whitespace",
             "--message",
-            &message(task, run),
+            &message(task),
         ])?;
     }
     git.publish_index()?;
@@ -161,11 +158,11 @@ pub(crate) fn commit(
     Ok(CommitRecorded { commit, created })
 }
 
-/// The message of a commit with what the run `run` of `task` changed.
-fn message(task: &Task, run: u32) -> String {
+/// The message of a commit with what the last run of `task` changed.
+fn message(task: &Task) -> String {
     let (title, id) = (task.title(), task.id);
-    let later = if run > 1 {
-        format!(" (run {run})")
+    let later = if task.runs > 1 {
+        format!(" (run {})", task.runs)
     } else {
         String::new()
     };

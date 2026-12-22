@@ -34,7 +34,7 @@ impl EventStore {
         id: TaskId,
         started: ProcessGroupStarted,
     ) -> Result<(), Error> {
-        self.record(id, &Event::ProcessGroupStarted(started))
+        self.record(id, Event::ProcessGroupStarted(started))
     }
 }
 

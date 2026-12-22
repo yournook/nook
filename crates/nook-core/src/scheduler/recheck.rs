@@ -13,7 +13,7 @@ use crate::event::StateChanged;
 use crate::limit::GateLimit;
 use crate::prepared;
 use crate::project::{ProjectName, Registry};
-use crate::recheck::{self, Recheck};
+use crate::recheck;
 use crate::task::{Task, TaskId};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::transition::Trigger;
@@ -72,29 +72,26 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         // The lock is held to the end. It is taken before `running`, and never the
         // other way round.
-        let (_lock, (task, recheck)) = self.lock_when_over(project, id, || {
+        let (_lock, (task, history)) = self.lock_when_over(project, id, || {
             let task = store.task(id)?;
-            let events = store.events(id)?;
-            recheck::ensure_recheckable(&task, &events)?;
-            recheck::ensure_more_time_fits(&task, &events, &more_time)?;
-            let recheck = Recheck::read(&task, &events)?;
-            Ok((task, recheck))
+            let history = store.history(id)?;
+            recheck::ensure_recheckable(&task, &history)?;
+            recheck::ensure_more_time_fits(&task, &history, &more_time)?;
+            Ok((task, history))
         })?;
 
+        let (commit, _) = recheck::verified(id, &history)?;
         let repo = &registered.git_dir;
-        ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
+        ensure_at(repo, id, &task.branch, commit, "rechecked")?;
         if !has_worktree(repo, &task)? || !task.worktree.exists() {
             return Err(worktree_gone(id, &task.worktree));
         }
         // What the agent may have changed in the worktree is compared here, and
         // again when the run starts.
-        let worktree = recheck
-            .worktree
-            .unwrap_or_else(|| loaded.config.worktree.clone());
-        let prepared: Vec<_> = prepared::paths(&worktree).collect();
+        let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
+        let prepared: Vec<_> = prepared::paths(worktree).collect();
         let index = self.0.nook.task_index(project, id);
-        TaskGit::reopen(id, repo, &task.worktree, index)?
-            .ensure_matches(&recheck.commit, &prepared)?;
+        TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
 
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;

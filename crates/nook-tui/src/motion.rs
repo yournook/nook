@@ -77,8 +77,7 @@ mod tests {
     use std::cell::RefCell;
     use std::time::{Duration, Instant};
 
-    use nook_core::subscription::TaskOverview;
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::{Task, TaskId, TaskState};
     use ratatui::buffer::{Buffer, Cell};
     use ratatui::layout::Rect;
     use ratatui::{Terminal, TerminalOptions, Viewport};
@@ -127,7 +126,7 @@ mod tests {
         rows[0].to_owned()
     }
 
-    fn three_working_tasks() -> Vec<TaskOverview> {
+    fn three_working_tasks() -> Vec<Task> {
         vec![
             task(1, TaskState::Running, "setup finished", 60),
             task(2, TaskState::Preparing, "a slot became free", 60),
@@ -212,7 +211,7 @@ mod tests {
         assert!(row(1000).contains(" gates  ✓ format  ✓ lint  ⠋ test 1m 21s  "));
 
         // The results are those of a gate before this one.
-        let next = TaskOverview {
+        let next = Task {
             running_check: verifying(19, (4, 4, "mutants"), 1).running_check,
             ..overview
         };

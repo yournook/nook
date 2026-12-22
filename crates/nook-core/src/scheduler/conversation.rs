@@ -12,7 +12,6 @@ use crate::config::load_project;
 use crate::conversation;
 use crate::event::{Retry, StateChanged};
 use crate::project::{ProjectName, Registry};
-use crate::retry::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
@@ -63,14 +62,14 @@ impl Scheduler {
         let (_lock, (task, history, agent)) = self.lock_when_over(project, id, || {
             let task = store.task(id)?;
             conversation::ensure_stopped(&task)?;
-            let history = History::read(&store.events(id)?);
+            let history = store.history(id)?;
             if !history.is_ready() {
                 return Err(Error::other(format!(
                     "the worktree of task {id} was never ready, so there is nothing to talk about \
                      yet; retry the task instead"
                 )));
             }
-            let agent = loaded.config.agent(history.agent.as_deref())?;
+            let agent = loaded.config.agent(history.agent())?;
             agent.check_interactive(true)?;
             Ok((task, history, agent))
         })?;
@@ -90,7 +89,7 @@ impl Scheduler {
             "the user started a conversation".to_owned(),
         )?
         .with_retry(Retry {
-            prompt: history.asked,
+            prompt: history.asked().map(str::to_owned),
             agent: agent.name.clone(),
             interactive: Some(true),
             fix: Vec::new(),

@@ -14,8 +14,9 @@ use crate::event::{PullRequest, StateChanged, WorktreeCreated};
 use crate::git::untracked_path;
 use crate::lock::ProjectLock;
 use crate::prepared;
-use crate::retry::{Found, History, Readiness};
+use crate::retry::Found;
 use crate::store::EventStore;
+use crate::task::history::{History, Readiness};
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
@@ -129,8 +130,8 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
-    let history = History::read(&store.events(id)?);
-    let outcome = if task.state == TaskState::Queued && history.run == 1 {
+    let history = store.history(id)?;
+    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
         DropOutcome::Cancelled
     } else {
         close_worktree(store, place, &task, &history)?
@@ -174,7 +175,7 @@ pub(crate) fn close_merged(
     if StateChanged::new(task.state, Trigger::Merge, reason.clone()).is_err() {
         return Ok(None);
     }
-    let history = History::read(&store.events(id)?);
+    let history = store.history(id)?;
     let outcome = close_worktree(store, place, &task, &history)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
     let reason = with_details(reason, outcome.saved().into_iter().chain(kept));
@@ -254,7 +255,7 @@ fn close_worktree(
     let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
     let unchanged = untouched_copies(&git, task, history, &prepared)?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, history.run, &merged, &prepared)?;
+    let recorded = commit(&git, task, &merged, &prepared)?;
     remove_worktree(place.repo, &task.worktree, unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.

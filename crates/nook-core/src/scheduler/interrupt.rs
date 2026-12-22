@@ -4,7 +4,7 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-use crate::event::{StateChanged, current_run};
+use crate::event::StateChanged;
 use crate::project::{ProjectName, Registry};
 #[cfg(doc)]
 use crate::store::EventStore;
@@ -43,7 +43,7 @@ impl Scheduler {
         if let Some(controls) = running.controls.get(&(project, id)) {
             controls.interrupt.send_replace(true);
         } else if task.state == TaskState::Queued {
-            if current_run(&store.events(id)?) > 1 {
+            if task.runs > 1 {
                 return Err(not_stoppable(id, task.state));
             }
             let change = StateChanged::new(
@@ -145,7 +145,7 @@ mod tests {
         let store = EventStore::open(&nook, &project).unwrap();
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut recorded = scheduler.0.stores.subscribe();
         let mut reach = async |id, state| {
             let reached = async {
                 while store.task(id).unwrap().state != state {

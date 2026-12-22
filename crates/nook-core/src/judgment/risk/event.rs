@@ -42,7 +42,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_risk(&mut self, id: TaskId, risk: Risk) -> Result<(), Error> {
-        self.record(id, &Event::RiskJudged(risk))
+        self.record(id, Event::RiskJudged(risk))
     }
 }
 

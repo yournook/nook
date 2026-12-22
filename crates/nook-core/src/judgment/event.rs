@@ -142,7 +142,7 @@ impl EventStore {
     ///
     /// Fails if there is no such task or SQLite fails.
     pub fn record_signals(&mut self, id: TaskId, found: SignalsFound) -> Result<(), Error> {
-        self.record(id, &Event::SignalsFound(found))
+        self.record(id, Event::SignalsFound(found))
     }
 }
 

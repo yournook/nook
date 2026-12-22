@@ -64,7 +64,7 @@ use crate::exclusive::Line;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};
-use crate::store::EventStore;
+use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::{TaskRun, with_store};
@@ -95,8 +95,8 @@ struct Inner {
     running: Mutex<Option<Running>>,
     /// Changes whenever a task has ended.
     ended: watch::Sender<()>,
-    /// Changes after every event recorded in any project.
-    recorded: watch::Sender<()>,
+    /// The event stores, which signal every event recorded in any project.
+    stores: Stores,
     /// Wakes the one that follows the pull requests after a push.
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
@@ -179,13 +179,13 @@ impl Scheduler {
     #[must_use]
     pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
         Self(Arc::new(Inner {
+            stores: Stores::new(nook.clone()),
             nook,
             supervisor,
             environment,
             line: Line::default(),
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
-            recorded: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
         }))
@@ -443,15 +443,24 @@ impl Scheduler {
             let mut store = self.open_store(project)?;
             let Inner {
                 nook,
+                stores,
                 supervisor,
                 environment,
                 line,
                 ..
             } = &*self.0;
-            TaskRun::load(nook, supervisor, line, environment, interrupted, project)
-                .await?
-                .run(&mut store, task, &mut host, &changes)
-                .await
+            TaskRun::load(
+                nook,
+                stores,
+                supervisor,
+                line,
+                environment,
+                interrupted,
+                project,
+            )
+            .await?
+            .run(&mut store, task, &mut host, &changes)
+            .await
         };
         let Err(error) = steps.await else {
             return Ok(());
@@ -469,13 +478,11 @@ impl Scheduler {
         project: &ProjectName,
         work: impl FnOnce(&EventStore) -> Result<T, Error> + Send + 'static,
     ) -> Result<T, Error> {
-        with_store(&self.0.nook, project, work).await
+        with_store(&self.0.stores, project, work).await
     }
 
-    /// Opens the event store of `project` so that it signals every event it
-    /// records to the subscriptions.
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {
-        EventStore::open_signaling(&self.0.nook, project, self.0.recorded.clone())
+        self.0.stores.open(project)
     }
 
     /// Moves the task to Error because of `reason`, unless it is not active.
@@ -678,7 +685,7 @@ mod tests {
         let store = EventStore::open(&nook, &project).unwrap();
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
-        let mut recorded = scheduler.0.recorded.subscribe();
+        let mut recorded = scheduler.0.stores.subscribe();
         let prompt = "a prompt".to_owned();
         let request = scheduler.request(project.clone(), None, None, Vec::new(), prompt);
         let id = request.await.unwrap().id;
@@ -700,7 +707,7 @@ mod tests {
         let holder = spawn_blocking({
             let (scheduler, project) = (scheduler.clone(), project.clone());
             move || {
-                let recorded = scheduler.0.recorded.subscribe();
+                let recorded = scheduler.0.stores.subscribe();
                 let signal = recorded.borrow();
                 holds.send(()).unwrap();
                 block_until("the task is in Error", || {

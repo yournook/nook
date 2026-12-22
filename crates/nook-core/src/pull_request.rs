@@ -34,23 +34,23 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Error;
-use crate::bases::{Bases, has_commit};
+use crate::bases::has_commit;
 use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
-use crate::event::{CheckOutcome, PullRequest, RecordedEvent, Verdict};
-use crate::fix::replaces_closed;
+use crate::event::{CheckOutcome, PullRequest, Verdict};
 use crate::git::{run_git, set_up, set_up_with_hooks, without_logins};
 use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
-pub(crate) use end::{merge_target, no_open_pull_request, to_close, to_merge};
+pub(crate) use end::{merge_target, no_open_pull_request};
 pub use readiness::{Checks, Open, Readiness};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
 pub(crate) use status::problems;
@@ -100,52 +100,50 @@ pub struct Plan {
     pub body: String,
 }
 
-/// The commit that a pull request of a task lacks: one with changes that passed, and
-/// that Nook has not pushed to the pull request yet. One that was closed without a merge
-/// lacks every commit, because another one can take its place.
-///
-/// # Errors
-///
-/// Fails if the task is not Passed, if it changed nothing, and if its pull request has
-/// the commit.
-pub fn commit_to_push<'a>(
-    (id, state): (TaskId, TaskState),
-    commit: Option<&'a str>,
-    pull_request: Option<&PullRequest>,
-    status: Option<&PullRequestStatus>,
-) -> Result<&'a str, Error> {
-    if state != TaskState::Passed {
-        return Err(Error::other(format!(
-            "task {id} is {state}, and only a passed task gets a pull request"
-        )));
-    }
-    let commit = commit.ok_or_else(|| {
-        Error::other(format!(
-            "task {id} changed nothing, so there is nothing for a pull request"
-        ))
-    })?;
-    let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
-    match pull_request {
-        Some(pull_request) if pull_request.commit == commit && !is_closed => {
-            Err(Error::other(format!(
-                "pull request #{} already has every commit of task {id}",
-                pull_request.number
-            )))
+impl Task {
+    /// The commit that a pull request of the task lacks: one with changes that passed, and
+    /// that Nook has not pushed to the pull request yet. One that was closed without a merge
+    /// lacks every commit, because another one can take its place.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the task is not Passed, if it changed nothing, and if its pull request has
+    /// the commit.
+    pub fn commit_to_push(&self) -> Result<&str, Error> {
+        let (id, state) = (self.id, self.state);
+        if state != TaskState::Passed {
+            return Err(Error::other(format!(
+                "task {id} is {state}, and only a passed task gets a pull request"
+            )));
         }
-        _ => Ok(commit),
+        let commit = self.commit.as_deref().ok_or_else(|| {
+            Error::other(format!(
+                "task {id} changed nothing, so there is nothing for a pull request"
+            ))
+        })?;
+        let status = self.pull_request_status.as_ref();
+        let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
+        match &self.pull_request {
+            Some(pull_request) if pull_request.commit == commit && !is_closed => {
+                Err(Error::other(format!(
+                    "pull request #{} already has every commit of task {id}",
+                    pull_request.number
+                )))
+            }
+            _ => Ok(commit),
+        }
     }
 }
 
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
 /// they let the agent do the task again after it was closed. So is a push that failed.
-/// `events` are those of the task.
-pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
+pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let state = task.pull_request_status.as_ref().map(|known| known.state);
     lacks_commit(task)
         && match state {
             None | Some(PullRequestState::Open) => true,
-            Some(PullRequestState::Closed) => replaces_closed(events),
+            Some(PullRequestState::Closed) => history.replaces_closed,
             Some(PullRequestState::Merged) => false,
         }
 }
@@ -153,13 +151,11 @@ pub(crate) fn is_left_to_nook(task: &Task, events: &[RecordedEvent]) -> bool {
 /// Whether a commit of `task` passed that no pull request has, and no push of it failed.
 pub(crate) fn lacks_commit(task: &Task) -> bool {
     let pull_request = task.pull_request.as_ref();
-    let commit = commit_to_push(
-        (task.id, task.state),
-        task.commit.as_deref(),
-        pull_request,
-        None,
-    );
-    task.push_failed.is_none() && commit.is_ok()
+    let pushed = pull_request.map(|pull_request| &pull_request.commit);
+    task.state == TaskState::Passed
+        && task.push_failed.is_none()
+        && task.commit.is_some()
+        && task.commit.as_ref() != pushed
 }
 
 /// The task to push and what that needs.
@@ -182,7 +178,7 @@ impl Push<'_> {
     pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
         let (task, target, open) = self.find(store)?;
         // What GitHub named as its own is there, although no remote branch knows it.
-        let seen = Bases::read(&store.events(self.id)?).on_github(self.repo)?;
+        let seen = store.history(self.id)?.bases.on_github(self.repo)?;
         let missing = |commit: &str| {
             let remotes = format!("--remotes={REMOTE}");
             let mut args = vec!["rev-list", "--count", commit, "--not", &remotes];
@@ -280,7 +276,7 @@ impl Push<'_> {
         let Plan { target, title, .. } = self.plan(store, details)?;
         if let Some(PullRequest { number, .. }) = details.pull_request
             && target.pull_request != Some(number)
-            && !replaces_closed(&store.events(self.id)?)
+            && !store.history(self.id)?.replaces_closed
         {
             return Err(Error::other(format!(
                 "pull request #{number} is not open anymore, so nothing was pushed"
@@ -295,13 +291,7 @@ impl Push<'_> {
         let (task, commit) = {
             let _lock = ProjectLock::acquire(self.lock)?;
             let task = store.task(self.id)?;
-            let commit = commit_to_push(
-                (task.id, task.state),
-                task.commit.as_deref(),
-                task.pull_request.as_ref(),
-                task.pull_request_status.as_ref(),
-            )?
-            .to_owned();
+            let commit = task.commit_to_push()?.to_owned();
             ensure_at(self.repo, self.id, &task.branch, &commit, "pushed")?;
             (task, commit)
         };
@@ -414,8 +404,6 @@ fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
         .filter(|check| check.run == details.checked_run())
-        // The last run may have had no gate, and an earlier one checked something else.
-        .filter(|check| Some(&check.result.commit) == details.commit.as_ref())
         .map(|check| {
             let mark = match check.result.outcome {
                 CheckOutcome::Passed => "✓",
@@ -606,7 +594,7 @@ mod tests {
     use tokio::runtime::Builder;
     use tokio::task::spawn_blocking;
 
-    use super::{added_to, body_for, commit_to_push, fetch, push_failure};
+    use super::{added_to, body_for, fetch, push_failure};
     use crate::config::OnFail;
     use crate::environment::Environment;
     use crate::event::{CheckOutcome, CheckResult, PullRequest};
@@ -614,17 +602,22 @@ mod tests {
     use crate::git::without_logins;
     use crate::issue::Issue;
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
-    use crate::task::{TaskId, TaskState};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskId, TaskState};
     use crate::transition::transitions;
 
     #[test]
     fn only_a_passed_task_with_changes_that_were_not_pushed_has_something_to_push() {
-        let id = TaskId::new(7).unwrap();
+        let task = |state, commit: Option<&str>, pull_request| Task {
+            id: TaskId::new(7).unwrap(),
+            commit: commit.map(str::to_owned),
+            pull_request,
+            ..task(state)
+        };
         let states: HashSet<TaskState> = transitions().map(|(_, _, to)| to).collect();
         assert!(states.contains(&TaskState::Passed));
         for state in states {
-            let found = commit_to_push((id, state), Some("c2"), None, None);
-            match found {
+            match task(state, Some("c2"), None).commit_to_push() {
                 Ok(commit) => assert_eq!((state, commit), (TaskState::Passed, "c2")),
                 Err(error) => {
                     assert_eq!(
@@ -636,10 +629,9 @@ mod tests {
             }
         }
 
-        let passed = (id, TaskState::Passed);
-        let unchanged = commit_to_push(passed, None, None, None);
+        let passed = |commit, pull_request| task(TaskState::Passed, commit, pull_request);
         assert_eq!(
-            unchanged.unwrap_err().to_string(),
+            passed(None, None).commit_to_push().unwrap_err().to_string(),
             "task 7 changed nothing, so there is nothing for a pull request"
         );
         let pushed = |commit: &str| PullRequest {
@@ -648,13 +640,11 @@ mod tests {
             title: String::new(),
             commit: commit.to_owned(),
         };
+        let behind = passed(Some("c2"), Some(pushed("c1")));
+        assert_eq!(behind.commit_to_push().unwrap(), "c2");
+        let up_to_date = passed(Some("c2"), Some(pushed("c2")));
         assert_eq!(
-            commit_to_push(passed, Some("c2"), Some(&pushed("c1")), None).unwrap(),
-            "c2"
-        );
-        let up_to_date = commit_to_push(passed, Some("c2"), Some(&pushed("c2")), None);
-        assert_eq!(
-            up_to_date.unwrap_err().to_string(),
+            up_to_date.commit_to_push().unwrap_err().to_string(),
             "pull request #40 already has every commit of task 7"
         );
     }
@@ -797,6 +787,7 @@ mod tests {
             commit: None,
             runs,
             back_in_run: None,
+            settled_in_run: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),
@@ -817,6 +808,7 @@ mod tests {
         let check = |run, name: &str| CheckReport {
             step: String::new(),
             run,
+            command: None,
             result: CheckResult {
                 name: name.to_owned(),
                 on_fail: OnFail::Fail,
@@ -832,22 +824,17 @@ mod tests {
         };
         let mut details = TaskDetails {
             checks: vec![check(1, "first"), check(2, "second")],
-            commit: Some("c0ffee".to_owned()),
             ..described(2, Vec::new(), None)
         };
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
-        // Nothing happened in the conversation that was run 3.
+        // The agent of run 3 changed nothing.
         details.runs = 3;
-        details.back_in_run = Some(2);
-        assert!(body_for(&details).contains("- gates: ✓ second\n"));
-
-        // Something was written in it, but nothing changed.
-        details.back_in_run = None;
+        details.settled_in_run = Some(2);
         assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
         // Run 3 changed something, and there was no gate anymore.
-        details.commit = Some("f00d".to_owned());
+        details.settled_in_run = None;
         assert!(body_for(&details).contains("- gates: none\n"));
     }
 

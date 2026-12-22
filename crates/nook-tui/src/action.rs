@@ -5,8 +5,7 @@
 //! request, merging it, and closing it are not in the table, so `nook-core` is asked whether
 //! there is something to push, to merge, or to close.
 
-use nook_core::subscription::TaskOverview;
-use nook_core::task::TaskState;
+use nook_core::task::{Task, TaskState};
 use nook_core::transition::{Trigger, transitions};
 use ratatui::crossterm::event::KeyCode;
 
@@ -69,20 +68,20 @@ impl Action {
 
     /// Whether the task allows it. One that the user rejected is not checked again,
     /// because the gates do not judge what the user decided.
-    pub(crate) fn is_possible(self, overview: &TaskOverview) -> bool {
+    pub(crate) fn is_possible(self, overview: &Task) -> bool {
         match self {
             Self::PullRequest => overview.commit_to_push().is_ok(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::Recheck if was_rejected(overview) => false,
-            _ => self.is_allowed_in(overview.task.state),
+            _ => self.is_allowed_in(overview.state),
         }
     }
 
     /// The actions that are shown for a task. The dialog of a fix leads to another run
     /// with the prompt of the task, which has the same key.
-    pub(crate) fn offered(overview: &TaskOverview) -> Vec<Self> {
+    pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
         if all.contains(&Self::Fix) {
@@ -92,7 +91,7 @@ impl Action {
     }
 
     /// What `key` does to a task, or would do if the task allowed it.
-    pub(crate) fn of_key(key: char, overview: Option<&TaskOverview>) -> Option<Self> {
+    pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
         let mut of_key = Self::ALL.to_vec();
         of_key.retain(|action| action.key() == key);
         let mut possible = of_key.iter().copied();
@@ -149,7 +148,7 @@ impl Action {
 
     /// The button for a merge that is not possible now, if the task has an open pull
     /// request. Its key says why. The small one has to fit beside the others in 80 columns.
-    pub(crate) fn merge_that_waits(overview: &TaskOverview, is_small: bool) -> Option<Button> {
+    pub(crate) fn merge_that_waits(overview: &Task, is_small: bool) -> Option<Button> {
         let waits = Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview);
         let name = if is_small {
             "no merge"
@@ -195,15 +194,14 @@ pub(crate) fn allows(state: TaskState, triggers: &[Trigger]) -> bool {
 }
 
 /// Whether the user rejected the task and nothing happened since.
-pub(crate) fn was_rejected(overview: &TaskOverview) -> bool {
-    overview.task.state == TaskState::Failed
-        && overview.previous_state == Some(TaskState::NeedsReview)
+pub(crate) fn was_rejected(overview: &Task) -> bool {
+    overview.state == TaskState::Failed && overview.previous_state == Some(TaskState::NeedsReview)
 }
 
 /// Whether dropping the task only cancels it, because it has never run. One that
 /// waits to run again has a worktree.
-pub(crate) fn is_cancelled_by_dropping(overview: &TaskOverview) -> bool {
-    overview.task.state == TaskState::Queued && overview.previous_state.is_none()
+pub(crate) fn is_cancelled_by_dropping(overview: &Task) -> bool {
+    overview.state == TaskState::Queued && overview.previous_state.is_none()
 }
 
 #[cfg(test)]

@@ -35,9 +35,9 @@ use crate::event::{
     AgentNote, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind, SignalsFound,
 };
 use crate::rust_tests::RustFile;
+use crate::status::CheckReport;
 use crate::store::EventStore;
 use crate::task::TaskId;
-use crate::task_log;
 use crate::transition::Trigger;
 
 /// What the signals of a task are found in.
@@ -53,7 +53,7 @@ pub struct Facts<'a> {
     pub risk: &'a Risk,
     /// The checks of earlier runs of the task, oldest first. Empty for the first
     /// run.
-    pub earlier: &'a [EarlierCheck],
+    pub earlier: &'a [CheckReport],
     /// The tests of every changed Rust file, from
     /// [`rust_tests::read`](crate::rust_tests::read).
     pub rust_files: &'a [RustFile],
@@ -63,28 +63,6 @@ pub struct Facts<'a> {
     /// The notes of this run and of earlier ones that no person has decided about yet,
     /// each with its run, oldest first.
     pub notes: &'a [(u32, AgentNote)],
-}
-
-/// A check that ended in an earlier run of a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EarlierCheck {
-    /// The run it belongs to, counted from 1.
-    pub run: u32,
-    /// Its position among the results of the run, from 1, which is that of its logs.
-    pub number: usize,
-    /// The recorded result.
-    pub result: CheckResult,
-    /// The command of the gate that ran, from the configuration recorded for the
-    /// run, or `None` for a task from before the configuration was recorded.
-    pub command: Option<String>,
-}
-
-impl EarlierCheck {
-    /// The step of its logs among those of the task, such as `run-2/check-4`.
-    #[must_use]
-    pub fn step(&self) -> String {
-        task_log::step_id(self.run, &task_log::check_step(self.number))
-    }
 }
 
 /// A check that has ended.

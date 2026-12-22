@@ -19,9 +19,6 @@ pub enum NookToml {
     /// No template was created, because `~/.nook/nook.toml` has an agent and a
     /// gate, and the template would replace them.
     NotNeeded,
-    /// Nothing was done, because the repository is registered under another
-    /// name than the one that was given.
-    Untouched,
 }
 
 /// The result of [`init`].
@@ -40,14 +37,13 @@ pub struct Initialized {
 ///
 /// It succeeds again if it is run for a registered repository without a name or
 /// with the name that the project has, so that a run that stopped between the
-/// two steps can be completed. If the project has another name, nothing is
-/// written, and the result says so with [`NookToml::Untouched`] next to
-/// [`Registration::AlreadyRegistered`]: it is for the caller to refuse that.
+/// two steps can be completed.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`project::worktree_root`], [`config::home_settings`]
-/// and [`project::register`]. Nothing is registered then.
+/// and [`project::register`]. Nothing is registered then. Also fails, and writes
+/// nothing, if the repository is registered under another name than `name`.
 pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Initialized, Error> {
     let root = project::worktree_root(dir)?;
     let home = config::home_settings(nook)?;
@@ -55,10 +51,12 @@ pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Ini
     if let Registration::AlreadyRegistered(project) = &registration
         && name.is_some_and(|name| name != project.display_name)
     {
-        return Ok(Initialized {
-            registration,
-            nook_toml: Ok(NookToml::Untouched),
-        });
+        return Err(Error::other(format!(
+            "{} is already registered as the project \"{}\"; to change the name, run \
+             `nook project rename <name>`",
+            project.git_dir.display(),
+            project.display_name
+        )));
     }
     let path = root.join("nook.toml");
     let nook_toml = if home.has_agent_and_gate() && path.symlink_metadata().is_err() {
@@ -149,10 +147,16 @@ mod tests {
         };
         let registry = std::fs::read(nook.projects_file()).unwrap();
 
-        let done = init(&nook, repo.path(), Some(display("Other"))).unwrap();
+        let refused = init(&nook, repo.path(), Some(display("Other"))).unwrap_err();
 
-        assert_eq!(done.registration, Registration::AlreadyRegistered(project));
-        assert_eq!(done.nook_toml.unwrap(), NookToml::Untouched);
+        assert_eq!(
+            refused.to_string(),
+            format!(
+                "{} is already registered as the project \"Shop\"; to change the name, run \
+                 `nook project rename <name>`",
+                project.git_dir.display()
+            )
+        );
         assert_eq!(std::fs::read(nook.projects_file()).unwrap(), registry);
         assert!(!repo.path().join("nook.toml").exists());
     }

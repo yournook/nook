@@ -37,7 +37,7 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
     let Initialized {
         registration,
         nook_toml,
-    } = init::init(&nook, &dir, name.clone())?;
+    } = init::init(&nook, &dir, name)?;
     let (Registration::Added(project)
     | Registration::Restored(project)
     | Registration::AlreadyRegistered(project)) = &registration;
@@ -50,15 +50,7 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
                 "registered {git_dir} again as the project \"{shown}\", with the tasks it had"
             );
         }
-        Registration::AlreadyRegistered(project) => {
-            if name.is_some_and(|name| name != project.display_name) {
-                anyhow::bail!(
-                    "{} is already registered as the project \"{}\"; \
-                     to change the name, run `nook project rename <name>`",
-                    project.git_dir.display(),
-                    project.display_name
-                );
-            }
+        Registration::AlreadyRegistered(_) => {
             println!("{git_dir} is already registered as the project \"{shown}\"");
         }
     }
@@ -73,7 +65,6 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
             one_line(&path.to_string_lossy())
         ),
         NookToml::Kept(path) => println!("kept the existing {}", one_line(&path.to_string_lossy())),
-        NookToml::Untouched => unreachable!("a different name was refused above"),
     }
     Ok(())
 }

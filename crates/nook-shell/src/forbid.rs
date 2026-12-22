@@ -118,6 +118,7 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             name: "gh",
             commands: &["gh"],
             reads: &[
+                &["help"],
                 &["status"],
                 &["*", "view"],
                 &["*", "list"],
@@ -135,7 +136,7 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
         Builtin {
             name: "nook",
             commands: &["nook"],
-            reads: &[&["status"], &["task", "log"], &["task", "diff"]],
+            reads: &[&["help"], &["status"], &["task", "log"], &["task", "diff"]],
             reason: "An agent could approve its own task.",
             instead: "Use only `nook status`, `nook task log`, and `nook task diff`. Leave the \
                       rest to the user, and say what is to be done.",
@@ -305,6 +306,7 @@ impl Forbidden<'_> {
 
     /// Whether the words after the program say that it only reads. An option in front of
     /// them that is not known here may take one of them as its value, so then they do not.
+    /// The same goes for an option that asks for help or for the version.
     fn only_reads(&self, words: &[Word]) -> bool {
         let mut names = Vec::new();
         let mut words = words.iter();
@@ -313,6 +315,13 @@ impl Forbidden<'_> {
                 word if ["-R", "--repo"].contains(&word.text()) => drop(words.next()),
                 word if word.text().starts_with("--") && word.text().contains('=') => {}
                 Word::Known(name) if !name.starts_with('-') => names.push(name.as_str()),
+                // With a word after it, `-h` can mean something else, as in `gh repo edit -h url`.
+                Word::Known(name)
+                    if ["--help", "--version"].contains(&name.as_str())
+                        || (name == "-h" && words.as_slice().is_empty()) =>
+                {
+                    return !self.reads.is_empty();
+                }
                 _ => break,
             }
         }

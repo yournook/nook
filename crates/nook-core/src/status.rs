@@ -13,8 +13,8 @@ use crate::Error;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::event::{
-    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, NoteIssue,
-    PullRequest, PushFailed, Risk, Signal,
+    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, LeftProcess,
+    NoteIssue, PullRequest, PushFailed, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -127,6 +127,9 @@ pub struct TaskDetails {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// The steps of every run that left something running, in the order in which they
+    /// ended.
+    pub left_running: Vec<LeftRunning>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -286,6 +289,19 @@ pub enum UnfinishedState {
     DidNotRun,
 }
 
+/// What still ran when a step had ended. Nook did not stop it, and does not look again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftRunning {
+    /// The step, as in [`StepLog`].
+    pub step: String,
+    /// The run that the step belongs to, counted from 1.
+    pub run: u32,
+    /// What a person calls the step, as in [`StepLog`].
+    pub name: String,
+    /// The processes. Empty if Nook could not find out which ones.
+    pub processes: Vec<LeftProcess>,
+}
+
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
@@ -362,6 +378,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         signals: found.signals,
         decision: found.decision,
         diff: found.diff,
+        left_running: history.left_running,
         logs,
     }
 }

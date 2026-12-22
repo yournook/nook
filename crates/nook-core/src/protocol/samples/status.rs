@@ -7,6 +7,7 @@ use crate::commit::event::samples::sample_diff;
 use crate::event::{Decider, Decision, Verdict};
 use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
+use crate::left::event::samples::sample_process;
 use crate::limit::GateLimit;
 use crate::note::LastMessage;
 use crate::note::event::samples::sample_note;
@@ -19,7 +20,8 @@ use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
 use crate::status::{
-    AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck,
+    UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -94,6 +96,12 @@ fn sample_details() -> TaskDetails {
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
         issue: Some(sample_issue()),
+        left_running: vec![LeftRunning {
+            step: "run-2/check-1".to_owned(),
+            run: 2,
+            name: "test".to_owned(),
+            processes: vec![sample_process()],
+        }],
         logs: vec![
             StepLog {
                 step: "check-1".to_owned(),

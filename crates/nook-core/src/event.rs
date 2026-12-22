@@ -30,6 +30,7 @@ pub use crate::config::event::*;
 pub use crate::decision::event::*;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
+pub use crate::left::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
 pub use crate::prepared::event::*;
@@ -72,6 +73,7 @@ pub enum Event {
     PushFailed(PushFailed),
     IssueOpened(IssueOpened),
     RefsRead(RefsRead),
+    ProcessesLeft(ProcessesLeft),
 }
 
 /// An event as stored.

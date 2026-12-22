@@ -32,6 +32,7 @@ mod github;
 pub mod init;
 pub mod issue;
 pub mod judgment;
+mod left;
 pub mod limit;
 pub mod lock;
 pub mod logging;

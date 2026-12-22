@@ -12,6 +12,9 @@ use nook_core::activity::Activity;
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
 
+/// What is said of a step that left something running, if its processes are not known.
+pub const NOT_FOUND: &str = "something that Nook could not find";
+
 /// How long ago `since` was, in the largest whole unit: `40s`, `12m`, `5h`,
 /// `3d`. A time in the future is `0s`.
 #[must_use]

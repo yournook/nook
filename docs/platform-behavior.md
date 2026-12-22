@@ -5,6 +5,7 @@ experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
 sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 and
 15 are about terminals and section 14 about pipes. These were measured by hand.
+Section 16 is about what a step leaves running, and the tests of `nook` check it.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -520,3 +521,49 @@ notification of section 13, so that one setting of tmux is enough for both. Use 
 program such as `pbcopy`: over SSH it would write the clipboard of the wrong machine.
 Set no limit of our own, because the lowest one depends on what is in between. Say that
 the text was sent, and not that it was copied.
+
+## 16. What a step leaves running (#258)
+
+Tests: `crates/nook-cli/tests/left.rs`, on the real `nook`. The macOS part ran on
+macOS 26.7.4. The Linux part runs in CI.
+
+A process that moves to another group or session cannot be found through the group of
+its step. So each step inherits the write end of a pipe, and so does everything that it
+starts, whatever its group, session, or parent. Nobody writes to the pipe. When the group
+has been stopped, Nook reads the pipe:
+
+- At its end, no process has the write end, so nothing is left.
+- Otherwise something still runs. Nook looks for the processes that have the write end,
+  and reads the pipe once more afterwards. If it is at its end by then, the process was
+  only on its way out, and nothing is said.
+
+The descriptor has a number from 10 on, because scripts use the lower ones for files of
+their own.
+
+**Finding the processes.**
+
+| | How |
+| --- | --- |
+| macOS | `lsof -F pfdn` lists the open files of all processes. The two ends of a pipe have a device each, and each is named `->` and the device of the other. `ps` has the commands. |
+| Linux | Both ends of a pipe are links to the same name in `/proc/<pid>/fd`, such as `pipe:[4026]`. The command is in `/proc/<pid>/cmdline`. |
+
+Neither shows the files of a process of another user, unless Nook runs as root. Then
+Nook says that something runs that it could not find. `lsof` gets 20 seconds, because it
+can hang on a network drive that does not answer.
+
+**What is not noticed.**
+
+- A program that closes the descriptors that it does not know. Many daemons do that when
+  they start, and so do some libraries for every program that they start, such as
+  `subprocess` of Python by default.
+- What a step left when the daemon stopped or crashed during it. The next daemon stops
+  the group, but the pipe is gone.
+
+**Decisions.**
+
+- Accept that a program that closes every descriptor is not noticed. To find it, Nook would
+  have to list all processes again and again while a step runs and follow who started
+  whom, and it would still miss one whose parent ended in between. The pipe never names a
+  process that does not belong to the step.
+- Have no setting for programs that may stay. Nook only says what runs. It does not
+  stop it, and the state of the task stays the same, so there is nothing to allow.

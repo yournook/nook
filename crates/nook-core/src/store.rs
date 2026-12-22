@@ -48,8 +48,9 @@ const WAL_RETRY: Duration = Duration::from_millis(5);
 
 const SCHEMA: &str = include_str!("store/schema.sql");
 
-/// The version of [`SCHEMA`] and of the events in it. 33 added [`Event::RefsRead`].
-const VERSION: u32 = 33;
+/// The version of [`SCHEMA`] and of the events in it. 34 added
+/// [`Event::ProcessesLeft`].
+const VERSION: u32 = 34;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of

@@ -10,7 +10,7 @@
 //! killed.
 
 use std::io;
-use std::process::{ExitStatus, Stdio};
+use std::process::ExitStatus;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -23,6 +23,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
+use crate::left::Trace;
 use crate::spawn;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
@@ -57,6 +58,8 @@ pub struct Spawned {
     /// The ID of the process group, which is the ID of the process.
     pub pgid: u32,
     exit: oneshot::Receiver<io::Result<ExitStatus>>,
+    /// What tells whether something that it started still runs.
+    pub(crate) trace: Option<Trace>,
 }
 
 impl Spawned {
@@ -98,17 +101,16 @@ impl ProcessGroup {
             )
         };
         let may_lead_session = terminal.is_some();
-        let child = match terminal {
-            // The new session is a new process group already. Asking for both fails.
-            Some(terminal) => spawn::spawn_on_terminal(command, terminal),
-            None => spawn::spawn(command.process_group(0).stdin(Stdio::null())),
-        };
-        let mut child = child.map_err(spawn_error)?;
+        let (mut child, pipe) = spawn::spawn_leader(command, terminal).map_err(spawn_error)?;
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
             .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
+        // Without it, the process runs as well.
+        let trace = Trace::new(pipe)
+            .inspect_err(|error| tracing::warn!(%error, "what a process leaves is not noticed"))
+            .ok();
         let (sender, exit) = oneshot::channel();
         tokio::spawn(async move {
             // The receiver is gone when nobody waits for the process.
@@ -119,7 +121,7 @@ impl ProcessGroup {
             may_lead_session,
         };
         let pgid = group.id();
-        Ok((group, Spawned { pgid, exit }))
+        Ok((group, Spawned { pgid, exit, trace }))
     }
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
@@ -317,7 +319,7 @@ fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
 /// The IDs of all processes, on Linux without those that have exited. One of them
 /// keeps its session until its parent reaps it, which may never happen. On macOS,
 /// `getsid` does not find it.
-fn process_ids() -> io::Result<Vec<i32>> {
+pub(crate) fn process_ids() -> io::Result<Vec<i32>> {
     #[cfg(target_os = "linux")]
     let ids = std::fs::read_dir("/proc")?
         .filter_map(|entry| {

@@ -179,6 +179,14 @@ $ nook status --json
       "reason": "checks failed: \"clippy\" exited with code 101",
       "waiting_check": null,
       "activity": null
+    },
+    {
+      "id": 21,
+      "branch": "nook/21",
+      "state": "passed",
+      "reason": "every check passed",
+      "waiting_check": null,
+      "activity": null
     }
   ]
 }
@@ -228,6 +236,7 @@ $ nook status 1 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -277,6 +286,7 @@ $ nook status 2 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -335,6 +345,7 @@ $ nook status 3 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -429,6 +440,7 @@ $ nook status 4 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -523,6 +535,7 @@ $ nook status 5 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -656,6 +669,7 @@ $ nook status 6 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -754,6 +768,7 @@ $ nook status 7 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -826,6 +841,7 @@ $ nook status 8 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -941,6 +957,7 @@ $ nook status 9 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1069,6 +1086,7 @@ $ nook status 10 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1197,6 +1215,7 @@ $ nook status 11 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1313,6 +1332,7 @@ $ nook status 12 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1443,6 +1463,7 @@ $ nook status 13 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1580,6 +1601,7 @@ $ nook status 14 --json
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -1697,6 +1719,7 @@ $ nook status 15 --json
     },
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -1795,6 +1818,7 @@ $ nook status 16 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1910,6 +1934,7 @@ $ nook status 17 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2030,6 +2055,7 @@ $ nook status 18 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2166,6 +2192,7 @@ $ nook status 19 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2309,6 +2336,7 @@ $ nook status 20 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2341,6 +2369,144 @@ $ nook status 20 --json
         "ended": true,
         "stdout": "/home/dev/.nook/projects/app/logs/20/check-3.stdout",
         "stderr": "/home/dev/.nook/projects/app/logs/20/check-3.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 21 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 21,
+    "branch": "nook/21",
+    "state": "passed",
+    "reason": "every check passed",
+    "waiting_check": null,
+    "activity": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-21",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "back_in_run": null,
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "left_running": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "processes": []
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "processes": [
+          {
+            "pid": 4242,
+            "command": "java GradleDaemon"
+          },
+          {
+            "pid": 97,
+            "command": "node\n\u001b[31mred"
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "step": "agent",
+        "run": 1,
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/check-2.stderr"
       }
     ]
   }

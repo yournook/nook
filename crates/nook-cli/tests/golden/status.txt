@@ -18,6 +18,7 @@ ID  STATE         BRANCH         REASON
 18  verifying     nook/18        the agent exited with code 0
 19  error         nook/19        stopped by the user
 20  failed        nook/20        checks failed: "clippy" exited with code 101
+21  passed        nook/21        every check passed
 
 2 closed tasks, see `nook status --closed`
 
@@ -413,4 +414,29 @@ logs
   fmt     /home/dev/.nook/projects/app/logs/20/check-1.{stdout,stderr}
   clippy  /home/dev/.nook/projects/app/logs/20/check-2.{stdout,stderr}
   test    /home/dev/.nook/projects/app/logs/20/check-3.{stdout,stderr}
+
+$ nook status 21
+task 21 passed
+  reason    every check passed
+  branch    nook/21
+  worktree  /home/dev/.nook/worktrees/app/nook-21
+  commit    c0ffee
+
+checks
+  fmt   passed in 0.3s
+  test  passed in 12.3s
+
+still ran after its step had ended
+  fmt   ?     something that Nook could not find
+  test  4242  java GradleDaemon
+  test  97    node \u{1b}[31mred
+
+changed files (2)
+  +10 -2  src/lib.rs
+  binary  logo.png
+
+logs
+  agent  /home/dev/.nook/projects/app/logs/21/agent.{stdout,stderr}
+  fmt    /home/dev/.nook/projects/app/logs/21/check-1.{stdout,stderr}
+  test   /home/dev/.nook/projects/app/logs/21/check-2.{stdout,stderr}
 

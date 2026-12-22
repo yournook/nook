@@ -1,7 +1,6 @@
 //! `nook task delete-logs`: delete the logs of closed tasks.
 
-use clap::builder::TypedValueParser;
-use clap::{ArgGroup, Args, value_parser};
+use clap::{ArgGroup, Args};
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
@@ -20,7 +19,6 @@ use crate::current_project;
 #[command(group = ArgGroup::new("target").required(true).args(["task_id", "all"]))]
 pub struct DeleteLogsArgs {
     /// The ID of the closed task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: Option<TaskId>,
     /// Delete the logs of every closed task of the current project.
     #[arg(long)]

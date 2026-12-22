@@ -1,8 +1,7 @@
 //! `nook task recheck`: run the checks of a task again.
 
 use anyhow::bail;
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::limit::{self, GateLimit};
@@ -44,7 +43,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct RecheckArgs {
     /// The ID of the task to check again.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Run again only the gates that did not finish, with twice their last limit.
     #[arg(long)]

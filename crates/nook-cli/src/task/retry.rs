@@ -1,7 +1,7 @@
 //! `nook task retry`: run the agent of a task again.
 
-use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Args, value_parser};
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
@@ -35,7 +35,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct RetryArgs {
     /// The ID of the task to run again.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// What to add to what you asked for. The agent gets the first prompt, with the
     /// text of the issue if there is one, then what you added in earlier retries,

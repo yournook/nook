@@ -1,7 +1,7 @@
 //! `nook task approve` and `nook task reject`: decide about a task that needs review.
 
-use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Args, value_parser};
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 use nook_client as client;
 use nook_core::event::Verdict;
 use nook_core::paths::NookDir;
@@ -23,7 +23,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct ApproveArgs {
     /// The ID of the task to approve.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Why you approve the task.
     #[arg(long, value_parser = NonEmptyStringValueParser::new())]
@@ -41,7 +40,6 @@ pub struct ApproveArgs {
 #[derive(Debug, Args)]
 pub struct RejectArgs {
     /// The ID of the task to reject.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Why you reject the task.
     #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]

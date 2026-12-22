@@ -5,8 +5,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use anyhow::{Context, bail};
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
@@ -33,7 +32,6 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 #[derive(Debug, Args)]
 pub struct LogArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// `setup`, `agent`, the name of a check, or the ID of a step such as
     /// `check-1`, or `run-2/check-1` for the second run [default: list the

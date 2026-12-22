@@ -2,8 +2,7 @@
 
 use std::path::Path;
 
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
@@ -30,7 +29,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct CleanArgs {
     /// The ID of the task to clean.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
 }
 

@@ -4,8 +4,7 @@ use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_core::config::OnFail;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
@@ -44,7 +43,6 @@ const JSON_VERSION: u32 = 2;
 #[derive(Debug, Args)]
 pub struct StatusArgs {
     /// The ID of the task to show.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: Option<TaskId>,
     /// List the closed tasks instead. The reason of a dropped one is your note.
     #[arg(long, conflicts_with = "task_id")]

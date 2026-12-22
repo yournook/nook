@@ -45,6 +45,16 @@ impl TryFrom<u64> for TaskId {
     }
 }
 
+/// Reads a task ID as the command line gives it.
+impl FromStr for TaskId {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let id = text.parse::<u64>().map_err(|error| error.to_string())?;
+        Self::try_from(id).map_err(str::to_owned)
+    }
+}
+
 impl From<TaskId> for u64 {
     fn from(id: TaskId) -> Self {
         id.get()
@@ -392,8 +402,20 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::{LONGEST_TITLE, TaskState, TaskTitle};
+    use super::{LONGEST_TITLE, TaskId, TaskState, TaskTitle};
     use strum::VariantArray as _;
+
+    #[test]
+    fn a_task_id_is_read_as_a_number_other_than_0() {
+        assert_eq!("12".parse(), Ok(TaskId(12)));
+        for (text, error) in [
+            ("0", "0 is not a task ID"),
+            ("x", "invalid digit found in string"),
+            ("", "cannot parse integer from empty string"),
+        ] {
+            assert_eq!(text.parse::<TaskId>(), Err(error.to_owned()), "{text:?}");
+        }
+    }
 
     #[test]
     fn state_names_round_trip() {

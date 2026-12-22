@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Args, value_parser};
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
@@ -31,7 +31,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct DropArgs {
     /// The ID of the task to drop.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Why you drop it.
     #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]

@@ -1,8 +1,7 @@
 //! `nook task message`: print the last message of the agent of a task.
 
 use anyhow::bail;
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_client::text::{lines, one_line};
 use nook_core::paths::NookDir;
@@ -22,7 +21,6 @@ use crate::{current_project, terminal};
 #[derive(Debug, Args)]
 pub struct MessageArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// The number of the run [default: the latest run that has a last message].
     #[arg(long, value_name = "N")]

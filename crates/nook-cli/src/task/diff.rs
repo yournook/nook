@@ -1,8 +1,7 @@
 //! `nook task diff`: print what a task changed.
 
 use anyhow::bail;
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
@@ -22,7 +21,6 @@ use crate::{current_project, status};
 #[derive(Debug, Args)]
 pub struct DiffArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Print the changed files with their line counts instead.
     #[arg(long)]

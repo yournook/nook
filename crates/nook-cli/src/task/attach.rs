@@ -1,7 +1,6 @@
 //! `nook task attach`: talk to the agent of a task.
 
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
@@ -24,7 +23,6 @@ use crate::{current_project, session};
 #[derive(Debug, Args)]
 pub struct AttachArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
 }
 

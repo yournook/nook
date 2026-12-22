@@ -1,8 +1,8 @@
 //! `nook task pr`, `nook task merge`, and `nook task close-pr`: the pull request of a task.
 
 use anyhow::bail;
-use clap::builder::{NonEmptyStringValueParser, TypedValueParser};
-use clap::{Args, ValueEnum, value_parser};
+use clap::builder::NonEmptyStringValueParser;
+use clap::{Args, ValueEnum};
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
@@ -33,7 +33,6 @@ use crate::{current_project, status, terminal};
 #[derive(Debug, Args)]
 pub struct PrArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// The title of a new pull request [default: the title of `nook run --title`,
     /// or else the first line of what you wrote for the task].
@@ -66,7 +65,6 @@ pub struct PrArgs {
 #[derive(Debug, Args)]
 pub struct MergeArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// The number of the pull request that you want to merge.
     #[arg(long, value_name = "NUMBER")]
@@ -108,7 +106,6 @@ impl From<Method> for MergeMethod {
 #[derive(Debug, Args)]
 pub struct ClosePrArgs {
     /// The ID of the task.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
     /// Why you close it. It becomes a comment on the pull request.
     #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]

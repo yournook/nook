@@ -1,8 +1,7 @@
 //! `nook task stop`: stop an active task.
 
 use anyhow::bail;
-use clap::builder::TypedValueParser;
-use clap::{Args, value_parser};
+use clap::Args;
 use nook_client as client;
 use nook_client::text::one_line;
 use nook_core::paths::NookDir;
@@ -24,7 +23,6 @@ use crate::current_project;
 #[derive(Debug, Args)]
 pub struct StopArgs {
     /// The ID of the task to stop.
-    #[arg(value_parser = value_parser!(u64).try_map(TaskId::try_from))]
     task_id: TaskId,
 }
 

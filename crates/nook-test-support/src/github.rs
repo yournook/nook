@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -56,6 +57,52 @@ status() {
     printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' \
         "$head" "$(part "checks-$head" null)"
 }
+pulls() {
+    none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
+    separator=''
+    base=$(in_app rev-parse refs/heads/main)
+    for pull in "$dir"/pulls/*.json; do
+        pull=${pull%.json}
+        number=${pull##*/}
+        case "$request" in
+        *"p$number: pullRequest(number: $number)"*)
+            printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
+            separator=','
+            ;;
+        esac
+    done
+}
+# A cursor is the number of the page after it.
+issues() {
+    label=$(printf '%s' "$request" | sed 's/.*labels: \[\\"\([^"\\]*\)\\"\].*/\1/')
+    case "$request" in
+    *'after: null'*) page=1 ;;
+    *) page=$(printf '%s' "$request" | sed 's/.*after: \\"\([0-9]*\)\\".*/\1/') ;;
+    esac
+    list="$dir/labeled/$label/$page.json"
+    if [ -e "$list" ]; then
+        list=$(cat "$list")
+    else
+        list='{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}'
+    fi
+    printf '"issues":{"issues":%s}' "$list"
+    if [ -e "$dir/broken-page" ] && [ "$(cat "$dir/broken-page")" = "$page" ]; then
+        errors='{"type":"FORBIDDEN","path":["issues","issues","nodes",0,"blockedBy"]}'
+    fi
+}
+named() {
+    for number in $(printf '%s' "$request" | grep -o 'i[0-9]*: issue(' | tr -dc '0-9\n'); do
+        echo "$number" >> "$dir/named"
+        issue="$dir/labeled/$number.json"
+        if [ -e "$issue" ]; then
+            printf ',"i%s":%s' "$number" "$(cat "$issue")"
+        else
+            printf ',"i%s":null' "$number"
+            missing=$(printf '{"type":"NOT_FOUND","path":["named","i%s"]}' "$number")
+            errors="$errors${errors:+,}$missing"
+        fi
+    done
+}
 [ "$1 $2 $3" = 'api --hostname github.com' ]
 case "$4" in
 graphql)
@@ -75,21 +122,44 @@ graphql)
         exit
         ;;
     esac
-    none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
-    separator=''
-    base=$(in_app rev-parse refs/heads/main)
-    printf '{"data":{"repository":{'
-    for pull in "$dir"/pulls/*.json; do
-        pull=${pull%.json}
-        number=${pull##*/}
+    for name in issue fields; do
         case "$request" in
-        *"p$number: pullRequest(number: $number)"*)
-            printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
-            separator=','
-            ;;
+        *"fragment $name on "*"fragment $name on "*) refuse "Fragment $name is there twice" ;;
+        *"...$name "*"fragment $name on "*) ;;
+        *"...$name "*) refuse "Fragment $name is missing" ;;
         esac
     done
-    printf '}}}'
+    errors=''
+    before=''
+    printf '{"data":{'
+    case "$request" in
+    *'issues: repository('*)
+        issues
+        before=','
+        ;;
+    esac
+    case "$request" in
+    *'named: repository('*)
+        printf '%s"named":{"nameWithOwner":"yournook/app"' "$before"
+        named
+        printf '}'
+        before=','
+        ;;
+    esac
+    case "$request" in
+    *'repository: repository('*)
+        printf '%s"repository":{' "$before"
+        pulls
+        printf '}'
+        ;;
+    esac
+    if [ -z "$errors" ]; then
+        printf '}}'
+        exit
+    fi
+    printf '},"errors":[%s]}' "$errors"
+    echo 'gh: No access' >&2
+    exit 1
     ;;
 'repos/yournook/app/actions/jobs/'*'/logs')
     job=${4%/logs}
@@ -241,6 +311,69 @@ pub enum Merge {
     Squash,
     /// With every commit made again.
     Rebase,
+}
+
+/// An issue for [`FakeGitHub::set_labeled_issues`].
+#[derive(Debug, Clone, Copy)]
+pub struct LabeledIssue {
+    /// Its number.
+    pub number: u64,
+    /// `owner/name` of its repository, which is another one if it was moved.
+    pub repository: &'static str,
+    /// Its title.
+    pub title: &'static str,
+    /// Its text.
+    pub body: &'static str,
+    /// Its labels.
+    pub labels: &'static [&'static str],
+    /// The repositories and the numbers of the issues that block it.
+    pub blocked_by: &'static [(&'static str, u64)],
+    /// Whether it is open.
+    pub is_open: bool,
+    /// Whether the list has it, if it is open.
+    pub is_listed: bool,
+    /// The second of its last change.
+    pub changed: u8,
+}
+
+impl LabeledIssue {
+    /// The open issue `number` of `yournook/app` with the label `nook`.
+    #[must_use]
+    pub const fn new(number: u64) -> Self {
+        Self {
+            number,
+            repository: "yournook/app",
+            title: "Fix it",
+            body: "",
+            labels: &["nook"],
+            blocked_by: &[],
+            is_open: true,
+            is_listed: true,
+            changed: 0,
+        }
+    }
+
+    fn json(&self) -> Value {
+        let whole =
+            |nodes: Vec<Value>| json!({ "pageInfo": { "hasNextPage": false }, "nodes": nodes });
+        let labels = self.labels.iter().map(|name| json!({ "name": name }));
+        let blockers = self.blocked_by.iter().map(|(repository, number)| {
+            json!({ "number": number, "repository": { "nameWithOwner": repository } })
+        });
+        json!({
+            "number": self.number,
+            "url": format!("https://github.com/{}/issues/{}", self.repository, self.number),
+            "title": self.title,
+            "state": if self.is_open { "OPEN" } else { "CLOSED" },
+            "authorAssociation": "MEMBER",
+            "updatedAt": format!("2026-01-01T00:00:{:02}Z", self.changed),
+            "author": { "login": "mika" },
+            "repository": { "nameWithOwner": self.repository },
+            "labels": whole(labels.collect()),
+            "blockedBy": whole(blockers.collect()),
+            "body": self.body,
+        })
+    }
 }
 
 /// A repository `yournook/app` on a GitHub that is a directory, with a `gh` and an
@@ -414,6 +547,61 @@ impl FakeGitHub {
             let file = pages.join(format!("issue-{}.json", entry["number"]));
             fs::write(file, entry.to_string()).expect("the issue should be written");
         }
+    }
+
+    /// Replaces the issues that GitHub lists by their labels, in this order, and shows by
+    /// their numbers. As on GitHub, there are 100 on a page.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn set_labeled_issues(&self, issues: &[LabeledIssue]) {
+        let dir = self.dir.join("labeled");
+        if dir.exists() {
+            fs::remove_dir_all(&dir).expect("the old issues should be removed");
+        }
+        fs::create_dir(&dir).expect("the directory should be created");
+        for issue in issues {
+            let file = dir.join(format!("{}.json", issue.number));
+            fs::write(file, issue.json().to_string()).expect("the issue should be written");
+        }
+        let labels: BTreeSet<&str> = { issues.iter() }
+            .flat_map(|issue| issue.labels)
+            .copied()
+            .collect();
+        for label in labels {
+            let listed: Vec<Value> = { issues.iter() }
+                .filter(|issue| issue.is_open && issue.is_listed && issue.labels.contains(&label))
+                .map(LabeledIssue::json)
+                .collect();
+            let pages = dir.join(label);
+            fs::create_dir(&pages).expect("the directory should be created");
+            let count = listed.len().div_ceil(100);
+            for (page, nodes) in (1..).zip(listed.chunks(100)) {
+                let next = (page < count).then(|| (page + 1).to_string());
+                let info = json!({ "hasNextPage": next.is_some(), "endCursor": next });
+                let text = json!({ "pageInfo": info, "nodes": nodes }).to_string();
+                fs::write(pages.join(format!("{page}.json")), text)
+                    .expect("the page should be written");
+            }
+        }
+    }
+
+    /// Lets GitHub not read a part of this page of the issues with a label, until it is
+    /// `None`. It still sends the rest, and answers everything else in the request.
+    pub fn break_issue_page(&self, page: Option<u64>) {
+        self.set("broken-page", page.map(|page| page.to_string()).as_deref());
+    }
+
+    /// The numbers of the issues that were asked for one by one, with their texts.
+    ///
+    /// # Panics
+    ///
+    /// Panics if one is not a number.
+    #[must_use]
+    pub fn named_issues(&self) -> Vec<u64> {
+        let number = |line: String| line.parse().expect("it should be a number");
+        self.lines("named").into_iter().map(number).collect()
     }
 
     /// Closes issue `number`, for those who ask for it by its number.
@@ -652,7 +840,8 @@ impl FakeGitHub {
         commit
     }
 
-    /// Lets every question about pull requests fail with `why`, until it is `None`.
+    /// Lets every question about pull requests and labeled issues fail with `why`, until it
+    /// is `None`.
     pub fn fail(&self, why: Option<&str>) {
         self.set("fails", why);
     }

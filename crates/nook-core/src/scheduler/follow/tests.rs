@@ -33,6 +33,7 @@ mod asked;
 mod branch;
 mod end;
 mod fix;
+mod issues;
 
 const LONG: Duration = Duration::from_secs(60);
 

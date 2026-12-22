@@ -46,7 +46,7 @@ use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
-pub(crate) use answer::{BATCH, kept_of_comment};
+pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request};
 pub use readiness::{Checks, Open, Readiness};

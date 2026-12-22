@@ -11,6 +11,7 @@ use crate::Error;
 use crate::error::describe;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::scheduler::Scheduler;
+use crate::store::EventStore;
 use crate::usage::Meter;
 
 /// Runs requests and returns their replies.
@@ -103,6 +104,7 @@ impl Engine {
             Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
             Request::ListTasks { project } => Response::Tasks {
                 tasks: s.tasks(&project).await?,
+                issues: s.with_store(&project, EventStore::issue_sync).await?,
             },
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))

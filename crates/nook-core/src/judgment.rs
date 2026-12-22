@@ -178,6 +178,7 @@ mod tests {
                 protect: Vec::new(),
                 risk: Vec::new(),
                 auto_pull_request: true,
+                issue_label: None,
                 worktree: Worktree {
                     base: None,
                     setup: None,

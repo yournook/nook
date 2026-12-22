@@ -40,7 +40,7 @@ impl Fixture {
         sync.expect("the issues are read")
     }
 
-    fn questions(&self) -> usize {
+    pub(super) fn questions(&self) -> usize {
         let requests = self.github.requests().into_iter();
         { requests.filter(|request| request.contains("graphql")) }.count()
     }

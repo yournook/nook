@@ -2789,10 +2789,18 @@ mod tests {
                 },
                 ..task(1, TaskState::Passed, "recorded", 60)
             };
-            let shown = screen(&mut of_pull_request(overview));
+            let mut app = of_pull_request(overview);
+            let shown = screen(&mut app);
             for text in ["the issue changed", "it lost the label"] {
                 assert_eq!(shown.contains(text), lost_label, "{text:?}\n{shown}");
             }
+
+            // It comes after what was asked, and its text is beside the list.
+            press(&mut app, KeyCode::Char('g'));
+            press(&mut app, KeyCode::Char('j'));
+            let chosen = screen(&mut app);
+            let is_beside = chosen.contains("╭─ the issue changed ─");
+            assert_eq!(is_beside, lost_label, "{chosen}");
         }
     }
 

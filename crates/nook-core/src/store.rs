@@ -535,8 +535,8 @@ impl EventStore {
         self.record_if(id, vec![event], |_| true)
     }
 
-    /// Appends events that do not change the state of the task in one transaction, if
-    /// `may` allows it for the task as it is then.
+    /// Appends events in one transaction, if `may` allows it for the task as it is then. If
+    /// one of them changes the state, `may` has to check the state that it starts from.
     pub(crate) fn record_if(
         &mut self,
         id: TaskId,

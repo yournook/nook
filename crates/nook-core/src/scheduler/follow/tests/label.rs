@@ -2,18 +2,20 @@
 //! of the issue as a shell script, so what it did says which text it got.
 
 use nook_test_support::LabeledIssue;
+use tokio::time::timeout;
 
 use super::issues::SYNC;
 use super::*;
 use crate::issue::Issue;
 
-/// Waits for [`Fixture::free`], or until the test is over.
-const HOLD: &str = r#"until [ -e "$home/go" ]; do [ -d "$home" ] || exit 1; sleep 0.02; done"#;
+/// Waits for [`Fixture::free`], or until the test is gone, with the script that
+/// [`Fixture::holding`] writes.
+const HOLD: &str = r#". "$home/hold""#;
 
 /// Its agent says which text it got, once it may go on.
 const OLD: LabeledIssue = LabeledIssue {
     title: "true Fix it",
-    body: r#"until [ -e "$home/go" ]; do [ -d "$home" ] || exit 1; sleep 0.02; done
+    body: r#". "$home/hold"
 echo old | tee "$home/said" > code"#,
     ..LabeledIssue::new(7)
 };
@@ -50,10 +52,18 @@ fn read(issue: &LabeledIssue) -> Issue {
 }
 
 impl Fixture {
+    /// With `settings` for every project, and the script that [`HOLD`] runs.
+    fn holding(settings: &str) -> Self {
+        let fixture = Self::with_settings(settings);
+        let waits = wait_while("[ ! -e \"$home/go\" ]");
+        fs::write(fixture.home.path().join("hold"), waits).unwrap();
+        fixture
+    }
+
     /// With one slot, which task 1 has until [`Fixture::free`], so that no other task
     /// starts.
     async fn with_a_full_queue(settings: &str) -> Self {
-        let fixture = Self::with_settings(settings);
+        let fixture = Self::holding(settings);
         let config = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
         let config = config.replace("max_parallel = 10", "max_parallel = 1");
         fixture.repo.write("nook.toml", &config);
@@ -202,7 +212,7 @@ async fn a_task_that_has_not_started_is_dropped_with_its_issue() {
 
 #[tokio::test]
 async fn a_task_that_has_started_goes_on_with_the_old_text_and_shows_the_change() {
-    let mut fixture = Fixture::with_settings(SYNC);
+    let mut fixture = Fixture::holding(SYNC);
     let [closed, gone, changed] = [8, 9, 10].map(|number| LabeledIssue { number, ..OLD });
     fixture.follow(&[OLD, closed, gone, changed]).await;
     assert_eq!(fixture.tasks().len(), 4);
@@ -408,4 +418,30 @@ async fn the_command_reads_the_texts_of_all_issues_at_once() {
     let (sync, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
     assert_eq!(sync.left_out.len(), 120);
     assert_eq!(tasks, []);
+    // One round for the list, and three for the texts, 50 at a time. The list has two pages.
+    assert_eq!(fixture.questions(), 4 * 2);
+}
+
+#[tokio::test]
+async fn the_command_ends_although_the_list_goes_on_lacking_an_open_issue() {
+    let fixture = Fixture::new();
+    let mut issues: Vec<_> = (1..=102)
+        .map(|number| LabeledIssue {
+            number,
+            ..of_a_stranger(OLD)
+        })
+        .collect();
+    fixture.github.set_labeled_issues(&issues);
+    fixture.scheduler.sync_issues(project()).await.unwrap();
+
+    // The first answer of a round says what became of the issue, and then the second page
+    // of the list lacks it again. So no round settles it.
+    issues[101].is_listed = false;
+    fixture.github.set_labeled_issues(&issues);
+    let questions = fixture.questions();
+    let synced = timeout(LONG, fixture.scheduler.sync_issues(project())).await;
+    let (sync, _) = synced.expect("the command should end").unwrap();
+    assert_eq!(sync.problem, None);
+    // Three rounds, and one more for each whole 50 of the 101 issues in the list.
+    assert_eq!(fixture.questions() - questions, 5 * 2);
 }

@@ -17,7 +17,7 @@ use crate::Error;
 use crate::config::load_project;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{IssueChange, StateChanged};
+use crate::event::{Event, IssueChange, StateChanged};
 use crate::github::{GitHub, is_member};
 use crate::issue::Issue;
 use crate::issue::answer::{named, read_named};
@@ -240,10 +240,8 @@ impl Round<'_> {
     /// nothing in git yet.
     fn drop_unstarted(&mut self, id: TaskId, reason: String) -> Result<(), Error> {
         let change = StateChanged::new(TaskState::Queued, Trigger::Drop, reason)?;
-        if let Err(error) = self.store.change_state(id, change) {
-            let has_started = !self.store.task(id)?.has_never_started();
-            return if has_started { Ok(()) } else { Err(error) };
-        }
+        let dropped = vec![Event::StateChanged(change)];
+        self.store.record_if(id, dropped, Task::has_never_started)?;
         self.scheduler.0.ended.send_replace(());
         Ok(())
     }

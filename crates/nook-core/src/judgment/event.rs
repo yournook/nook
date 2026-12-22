@@ -49,6 +49,11 @@ pub enum Subject {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         line: Option<u32>,
     },
+    /// Every test that moved to another file with the same code.
+    MovedTests {
+        /// The tests, ordered by where they were. Never empty.
+        tests: Vec<MovedTest>,
+    },
     /// A check that ran.
     Check {
         /// The name of the gate.
@@ -78,10 +83,43 @@ impl fmt::Display for Subject {
                 path,
                 line: Some(line),
             } => write!(f, "{path}:{line}"),
+            Self::MovedTests { tests } => write!(f, "moved tests ({})", tests.len()),
             Self::Check { name } => write!(f, "check {name:?}"),
             Self::Ref { name, .. } => f.write_str(name),
             Self::Note { run } => write!(f, "note of run {run}"),
         }
+    }
+}
+
+/// A test that is in another file than before.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct MovedTest {
+    /// Its name after the modules in the file where it was, such as `tests::adds`.
+    pub name: String,
+    /// Where it was in the base commit.
+    pub from: Place,
+    /// Where it is in the commit of the task.
+    pub to: Place,
+}
+
+impl fmt::Display for MovedTest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} from {} to {}", self.name, self.from, self.to)
+    }
+}
+
+/// A line of a file.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Place {
+    /// The path of the file, relative to the repository root.
+    pub path: String,
+    /// The line, from 1.
+    pub line: u32,
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.path, self.line)
     }
 }
 
@@ -117,7 +155,8 @@ pub enum SignalKind {
     /// A check had another outcome in an earlier run of the task, on the same
     /// commit, with the same command and the same environment.
     ResultChanged,
-    /// A Rust test was removed, runs less often, or asserts less.
+    /// A Rust test was removed, runs less often, or asserts less, or tests moved to other
+    /// files.
     TestWeakened,
     /// The tests of a changed Rust file could not be read, so a weakened one may
     /// have been missed.
@@ -150,7 +189,7 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{Signal, SignalKind, SignalsFound, Subject};
+    use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -166,6 +205,19 @@ pub(crate) mod samples {
             Some(Subject::File {
                 path: "src/lib.rs".to_owned(),
                 line: None,
+            }),
+            Some(Subject::MovedTests {
+                tests: vec![MovedTest {
+                    name: "tests::adds".to_owned(),
+                    from: Place {
+                        path: "src/lib.rs".to_owned(),
+                        line: 12,
+                    },
+                    to: Place {
+                        path: "src/add.rs".to_owned(),
+                        line: 7,
+                    },
+                }],
             }),
             Some(Subject::Check {
                 name: "test".to_owned(),
@@ -198,7 +250,7 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::{Signal, SignalKind, SignalsFound, Subject};
+    use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
     use crate::store::fixture::{Fixture, created};
 
     #[test]
@@ -215,11 +267,21 @@ mod tests {
             path: "a.rs".to_owned(),
             line,
         };
+        let place = |path: &str, line| Place {
+            path: path.to_owned(),
+            line,
+        };
+        let moved = MovedTest {
+            name: "adds".to_owned(),
+            from: place("a.rs", 7),
+            to: place("b.rs", 2),
+        };
         let found = SignalsFound {
             signals: vec![
                 signal(None),
                 signal(Some(file(None))),
                 signal(Some(file(Some(7)))),
+                signal(Some(Subject::MovedTests { tests: vec![moved] })),
                 signal(Some(Subject::Check {
                     name: "test".to_owned(),
                 })),
@@ -252,6 +314,11 @@ mod tests {
                 { "kind": "nothing_changed", "detail": "look" },
                 signal(serde_json::json!({ "type": "file", "path": "a.rs" })),
                 signal(serde_json::json!({ "type": "file", "path": "a.rs", "line": 7 })),
+                signal(serde_json::json!({ "type": "moved_tests", "tests": [{
+                    "name": "adds",
+                    "from": { "path": "a.rs", "line": 7 },
+                    "to": { "path": "b.rs", "line": 2 },
+                }] })),
                 signal(serde_json::json!({ "type": "check", "name": "test" })),
                 signal(serde_json::json!({
                     "type": "ref", "name": "refs/heads/main", "old": "ba5e", "new": null,

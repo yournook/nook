@@ -469,9 +469,14 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
         fit(&item.text, room)
     };
     ui.put_linked(&mut row, &text, style, in_text);
-    // What a note says is on the next line.
-    let is_note = |signal: &&Signal| matches!(signal.subject, Some(Subject::Note { .. }));
-    if let Some(signal) = item.signal().filter(|signal| !is_note(signal)) {
+    // What a note says is on the next line, and so is how many tests moved.
+    let is_below = |signal: &&Signal| {
+        matches!(
+            signal.subject,
+            Some(Subject::Note { .. } | Subject::MovedTests { .. })
+        )
+    };
+    if let Some(signal) = item.signal().filter(|signal| !is_below(signal)) {
         row.take_left(2);
         ui.put(row, &signal.detail, dim);
     }

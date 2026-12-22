@@ -53,8 +53,9 @@ const SCHEMA: &str = include_str!("store/schema.sql");
 const ISSUES: &str = include_str!("store/issues.sql");
 
 /// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
-/// [`Event::RefsRead`], and 34 added [`ISSUES`].
-const VERSION: u32 = 34;
+/// [`Event::RefsRead`], 34 added [`ISSUES`], and 35
+/// [`Subject::MovedTests`](crate::event::Subject::MovedTests).
+const VERSION: u32 = 35;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of

@@ -1,16 +1,28 @@
-//! A Rust test was removed, runs less often, or asserts less.
+//! A Rust test was removed, runs less often, or asserts less, or tests moved to other
+//! files.
 //!
 //! A test is known by its file, its modules, and its name. One that is gone from
 //! there is no signal if the same file has a new test with the same code, which
-//! is then the same test with another name or in another module. A test that
-//! moved to another file is a signal, because nothing here shows that the other
-//! file is compiled. The signal names the place it moved to.
+//! is then the same test with another name or in another module.
+//!
+//! A test that moved to another file is a signal, because nothing here shows that the
+//! other file is compiled. All tests that moved with their name and their code, and are
+//! not weaker, are one signal together, so that they do not hide the others. Every other
+//! test that is gone has a signal of its own, which names the place of a new one with the
+//! same name.
+//!
+//! That the other file is compiled cannot be told for certain. A `mod` line can be under a
+//! condition, come from a macro, or name another path, and `Cargo.toml` decides which files
+//! are the roots. A gate is any command: it can leave out tests, and its output need not
+//! name them, or not say which file they are in.
 //!
 //! Tests under different conditions can have the same name, so those with the same
 //! conditions are compared first.
 
+use std::collections::BTreeSet;
+
 use super::Facts;
-use crate::event::{Signal, SignalKind, Subject};
+use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
 use crate::rust_tests::RustTest;
 
 /// A test and the path of its file.
@@ -53,6 +65,8 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         }
         added.extend(unmatched.into_iter().map(|test| (path, test)));
     }
+    // First, so that no other test with the same name takes the place of one.
+    signals.extend(moved(&mut gone, &mut added));
     for (path, old) in gone {
         let same_name = |(_, new): &Located<'_>| new.short_name() == old.short_name();
         let moved = added.iter().position(same_name).map(|at| added.remove(at));
@@ -66,6 +80,47 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         signals.push(signal((path, old), detail));
     }
     signals
+}
+
+/// The signal for the tests in `gone` that are in `added` with the same code and are not
+/// weaker there, if there are any. Takes them out of both.
+fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Signal> {
+    let place = |(path, test): Located<'_>| Place {
+        path: path.to_owned(),
+        line: test.line,
+    };
+    let mut tests = Vec::new();
+    gone.retain(|&(path, old)| {
+        let is_it = |(_, new): &Located<'_>| {
+            new.short_name() == old.short_name()
+                && new.code == old.code
+                && weaker(old, new).is_none()
+        };
+        let Some(at) = added.iter().position(is_it) else {
+            return true;
+        };
+        tests.push(MovedTest {
+            name: old.name.clone(),
+            from: place((path, old)),
+            to: place(added.remove(at)),
+        });
+        false
+    });
+    if tests.is_empty() {
+        return None;
+    }
+    let files: BTreeSet<&str> = tests.iter().map(|test| &*test.to.path).collect();
+    let files = match files.len() {
+        1 => "another file".to_owned(),
+        count => format!("{count} other files"),
+    };
+    let count = tests.len();
+    let plural = if count == 1 { "" } else { "s" };
+    Some(Signal {
+        kind: SignalKind::TestWeakened,
+        detail: format!("{count} test{plural} moved to {files} with the same code"),
+        subject: Some(Subject::MovedTests { tests }),
+    })
 }
 
 fn signal((path, test): Located<'_>, detail: String) -> Signal {
@@ -117,12 +172,11 @@ mod tests {
     use super::super::Facts;
     use super::super::tests::facts;
     use super::detect;
-    use crate::event::{DiffSummary, Subject};
+    use crate::event::{DiffSummary, Signal, Subject};
     use crate::rust_tests::{RustFile, tests_in};
 
-    /// The line and the detail of each signal for files given as path, content
-    /// before, and content after.
-    fn found(files: &[(&str, &str, &str)]) -> Vec<(u32, String)> {
+    /// The signals for files given as path, content before, and content after.
+    fn signals(files: &[(&str, &str, &str)]) -> Vec<Signal> {
         let files: Vec<RustFile> = files
             .iter()
             .map(|(path, before, after)| RustFile {
@@ -135,13 +189,17 @@ mod tests {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
         };
-        let signals = facts(&changes, |facts| {
+        facts(&changes, |facts| {
             detect(&Facts {
                 rust_files: &files,
                 ..*facts
             })
-        });
-        signals
+        })
+    }
+
+    /// The line and the detail of each signal, which are all about one test.
+    fn found(files: &[(&str, &str, &str)]) -> Vec<(u32, String)> {
+        signals(files)
             .into_iter()
             .map(|signal| match signal.subject {
                 Some(Subject::File {
@@ -370,10 +428,35 @@ mod tests {
         );
     }
 
+    /// The detail of each signal, and after that of moved tests one line for each.
+    fn told(files: &[(&str, &str, &str)]) -> Vec<String> {
+        let mut told = Vec::new();
+        for signal in signals(files) {
+            told.push(signal.detail);
+            if let Some(Subject::MovedTests { tests }) = signal.subject {
+                told.extend(tests.iter().map(ToString::to_string));
+            }
+        }
+        told
+    }
+
     #[test]
-    fn a_test_that_moved_to_another_file_names_both_places() {
-        let weaker = "\nmod tests { #[test] fn adds() { assert!(a); } }";
-        for (after, rest) in [(TEST, ""), (weaker, ", which has 1 assertion instead of 2")] {
+    fn a_test_that_moved_and_is_weaker_or_has_other_code_names_both_places() {
+        for (after, rest) in [
+            (
+                "\nmod tests { #[test] fn adds() { assert!(a); } }",
+                ", which has 1 assertion instead of 2",
+            ),
+            (
+                "#[test] #[ignore]\nfn adds() { assert!(a); assert_eq!(b, c); }",
+                ", which is now ignored",
+            ),
+            (
+                "#[cfg(any())] #[test]\nfn adds() { assert!(a); assert_eq!(b, c); }",
+                ", which now runs only under a condition",
+            ),
+            ("#[test]\nfn adds() { assert!(a); assert_eq!(b, d); }", ""),
+        ] {
             let found = found(&[("a.rs", TEST, ""), ("b.rs", "", after)]);
             let detail = format!(
                 "the test adds was removed from a.rs:2 \
@@ -381,6 +464,86 @@ mod tests {
             );
             assert_eq!(found, [(2, detail)]);
         }
+    }
+
+    #[test]
+    fn tests_that_moved_with_the_same_code_are_one_signal_that_names_each() {
+        let two = "mod tests {\n#[test] fn a() { f() }\n#[test] fn b() { g() }\n}";
+        assert_eq!(
+            told(&[("a.rs", two, ""), ("b.rs", "", two)]),
+            [
+                "2 tests moved to another file with the same code",
+                "tests::a from a.rs:2 to b.rs:2",
+                "tests::b from a.rs:3 to b.rs:3",
+            ]
+        );
+        assert_eq!(
+            told(&[
+                ("a.rs", two, ""),
+                ("b.rs", "", "#[test] fn b() { g() }"),
+                ("c.rs", "", "\n#[test] fn a() {\n    f()\n}"),
+            ]),
+            [
+                "2 tests moved to 2 other files with the same code",
+                "tests::a from a.rs:2 to c.rs:2",
+                "tests::b from a.rs:3 to b.rs:1",
+            ]
+        );
+        assert_eq!(
+            told(&[("a.rs", TEST, ""), ("b.rs", "", TEST)]),
+            [
+                "1 test moved to another file with the same code",
+                "adds from a.rs:2 to b.rs:2",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_test_that_moved_is_told_from_others_with_the_same_name() {
+        let (f, g) = ("#[test] fn a() { f() }", "#[test] fn a() { g() }");
+        assert_eq!(
+            told(&[
+                ("a.rs", f, ""),
+                ("b.rs", g, ""),
+                ("c.rs", "", g),
+                ("d.rs", "", f)
+            ]),
+            [
+                "2 tests moved to 2 other files with the same code",
+                "a from a.rs:1 to d.rs:1",
+                "a from b.rs:1 to c.rs:1",
+            ]
+        );
+        // The one with other code does not take the place of the one that moved.
+        assert_eq!(
+            told(&[("a.rs", f, ""), ("b.rs", g, ""), ("c.rs", "", g)]),
+            [
+                "1 test moved to another file with the same code",
+                "a from b.rs:1 to c.rs:1",
+                "the test a was removed from a.rs:1",
+            ]
+        );
+    }
+
+    #[test]
+    fn one_place_stands_for_only_one_test_that_moved() {
+        assert_eq!(
+            told(&[("a.rs", TEST, ""), ("b.rs", TEST, ""), ("c.rs", "", TEST)]),
+            [
+                "1 test moved to another file with the same code",
+                "adds from a.rs:2 to c.rs:2",
+                "the test adds was removed from b.rs:2",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_test_with_another_name_in_another_file_did_not_move() {
+        let renamed = TEST.replace("adds", "sums");
+        assert_eq!(
+            told(&[("a.rs", TEST, ""), ("b.rs", "", &renamed)]),
+            ["the test adds was removed from a.rs:2"]
+        );
     }
 
     #[test]

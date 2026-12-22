@@ -13,9 +13,9 @@ use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule, OtherTask,
-    PlannedCheck, PullRequest, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
-    TaskCreated, Verdict,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule, MovedTest,
+    OtherTask, Place, PlannedCheck, PullRequest, Risk, Signal, SignalKind, SignalsFound,
+    StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -575,6 +575,22 @@ fn signals() -> Vec<Signal> {
         signal(None, "nothing changed compared to the base commit ba5e"),
         signal(Some(file(None)), "about a file"),
         signal(Some(file(Some(12))), "about a line"),
+        signal(
+            Some(Subject::MovedTests {
+                tests: vec![MovedTest {
+                    name: "tests::adds".to_owned(),
+                    from: Place {
+                        path: "src/lib.rs".to_owned(),
+                        line: 12,
+                    },
+                    to: Place {
+                        path: "src/\u{202e}x.rs".to_owned(),
+                        line: 7,
+                    },
+                }],
+            }),
+            "about a moved test",
+        ),
         signal(
             Some(Subject::Check {
                 name: "fmt".to_owned(),

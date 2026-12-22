@@ -46,12 +46,23 @@ unicode-segmentation = "1"
 unicode-width = "0.2"
 
 # The tests of the terminal UI draw thousands of screens, and without optimization they
-# take three times as long. Dependencies are built once, so a change builds as fast.
-[profile.dev.package."*"]
-opt-level = 1
-
-[profile.dev.package.nook-tui]
-opt-level = 1
+# take twice as long. Only the terminal UI and the libraries that it draws with are
+# optimized, because with every library a clean build took 36 s instead of 22 s.
+[profile.dev.package]
+compact_str.opt-level = 1
+hashbrown.opt-level = 1
+itertools.opt-level = 1
+kasuari.opt-level = 1
+lru.opt-level = 1
+nook-tui.opt-level = 1
+ratatui.opt-level = 1
+ratatui-core.opt-level = 1
+ratatui-widgets.opt-level = 1
+unicode-segmentation.opt-level = 1
+unicode-truncate.opt-level = 1
+unicode-width.opt-level = 1
+vt100.opt-level = 1
+vte.opt-level = 1
 
 # A release build is made once for each release, so it may take longer: 103 s instead of
 # 43 s for 28 % less. The names of functions stay, for a backtrace in a bug report.

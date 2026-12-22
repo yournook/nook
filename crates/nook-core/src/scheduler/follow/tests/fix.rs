@@ -381,3 +381,18 @@ async fn only_a_task_that_was_done_again_after_the_close_may_go_to_another_pull_
     assert_eq!(fixture.task().pull_request.unwrap().number, 2);
     assert!(!is_left(&fixture));
 }
+
+#[tokio::test]
+async fn a_cancelled_check_is_not_given_to_an_agent() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.github.set_checks(1, &[("test", Some("CANCELLED"))]);
+
+    let plan = fixture.plan().await;
+
+    assert_eq!(plan.unwrap_err().to_string(), NOTHING_TO_FIX);
+    assert!(!fixture.task().can_be_fixed());
+    let task = fixture.task();
+    let problems = task.pull_request_problems();
+    let words: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    assert_eq!(words, ["CI cancelled: test"]);
+}

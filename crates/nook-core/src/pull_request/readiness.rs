@@ -548,6 +548,22 @@ mod tests {
     }
 
     #[test]
+    fn a_cancelled_check_needs_the_user_until_a_failed_one_is_fixed() {
+        let words = |status: &PullRequestStatus| -> Vec<String> {
+            match of(status) {
+                Readiness::NeedsYou(problems) => problems.iter().map(ToString::to_string).collect(),
+                other => panic!("{other:?}"),
+            }
+        };
+        let cancelled = with_check(decided(), PullRequestCheckOutcome::Cancelled);
+        assert_eq!(words(&cancelled), ["CI cancelled: test"]);
+
+        let mut both = with_check(cancelled, PullRequestCheckOutcome::Failed);
+        both.checks[1].name = "lint".to_owned();
+        assert_eq!(words(&both), ["CI failed: lint"]);
+    }
+
+    #[test]
     fn something_wrong_with_commits_from_elsewhere_needs_the_user() {
         let failed = with_check(decided(), PullRequestCheckOutcome::Failed);
         let failed = elsewhere(failed);

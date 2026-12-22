@@ -5,7 +5,7 @@ If it is clear what is wrong with a task, `t` says what it is and what the agent
 | What is wrong | What the agent gets |
 |---|---|
 | A gate did not pass | The end of its log |
-| A check of the pull request failed | The end of its log |
+| A check of the pull request failed | The end of its log. A cancelled one has to run again on GitHub, and no agent gets it |
 | The pull request conflicts with its base branch | The commit to merge and the files in conflict |
 | A review requests changes | The comments of the pull request |
 | The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |

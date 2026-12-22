@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
 use crate::Error;
-use crate::branch::{default_branch, resolve_branch};
+use crate::branch::{default_branch_at, resolve_branch};
 use crate::event::millis;
 use crate::git::git;
 use crate::paths::NookDir;
@@ -316,7 +316,16 @@ pub struct LoadedConfig {
 /// if a file is not valid, if the one of the repository is not a regular file, if
 /// `~/.nook/nook.toml` cannot be read, and if git cannot be run.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
-    let config_commit = resolve_branch(repo, branch)?;
+    load_at(nook, repo, branch, resolve_branch(repo, branch)?)
+}
+
+/// As [`load`], from `config_commit`, which `branch` points to.
+fn load_at(
+    nook: &NookDir,
+    repo: &Path,
+    branch: &str,
+    config_commit: String,
+) -> Result<LoadedConfig, Error> {
     let project = project_settings(repo, &config_commit)?;
     let config = Config::merge(home_settings(nook)?, project);
     tracing::debug!(%branch, %config_commit, "loaded the configuration");
@@ -332,11 +341,11 @@ pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, E
 /// # Errors
 ///
 /// Returns the errors of [`Registry::load`], [`Registry::find_by_name`],
-/// [`default_branch`], and [`load`].
+/// [`default_branch`](crate::branch::default_branch), and [`load`].
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
-    let branch = default_branch(&project.git_dir)?;
-    let loaded = load(nook, &project.git_dir, &branch)?;
+    let (branch, commit) = default_branch_at(&project.git_dir)?;
+    let loaded = load_at(nook, &project.git_dir, &branch, commit)?;
     Ok((project, loaded))
 }
 

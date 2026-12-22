@@ -180,6 +180,8 @@ impl Running {
             interrupted,
             (host, changes),
         );
+        // A run that is over is kept until it is taken out.
+        while self.tasks.try_join_next().is_some() {}
         self.tasks.spawn(run);
     }
 }
@@ -769,6 +771,35 @@ mod tests {
         );
         let store = EventStore::open(&nook, &project).unwrap();
         assert_eq!(store.tasks().unwrap(), []);
+    }
+
+    /// A daemon that runs tasks all day keeps only the runs that may still go on.
+    #[tokio::test]
+    async fn the_runs_that_are_over_are_not_kept() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml(
+            "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+        );
+        repo.commit("initial commit");
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        for _ in 0..4 {
+            let prompt = "a prompt".to_owned();
+            let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
+            let id = request.await.unwrap().id;
+            scheduler.wait(&project, id).await.unwrap();
+            block_until("the run is over", || {
+                scheduler.is_over(&project, id).unwrap()
+            });
+        }
+
+        let kept = scheduler.running().as_ref().unwrap().tasks.len();
+        assert!(kept <= 2, "{kept} runs are kept");
     }
 
     /// Blocks until `is_so`, and panics if that takes too long.

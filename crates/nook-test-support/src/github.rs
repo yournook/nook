@@ -80,7 +80,7 @@ issues() {
     *) page=$(printf '%s' "$request" | sed 's/.*after: \\"\([0-9]*\)\\".*/\1/') ;;
     esac
     list="$dir/labeled/$label/$page.json"
-    if [ -e "$list" ]; then
+    if [ "$repository" = yournook/app ] && [ -e "$list" ]; then
         list=$(cat "$list")
     else
         list='{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}'
@@ -94,7 +94,11 @@ named() {
     for number in $(printf '%s' "$request" | grep -o 'i[0-9]*: issue(' | tr -dc '0-9\n'); do
         echo "$number" >> "$dir/named"
         issue="$dir/labeled/$number.json"
-        if [ -e "$issue" ]; then
+        if [ -e "$dir/broken-issue" ] && [ "$(cat "$dir/broken-issue")" = "$number" ]; then
+            printf ',"i%s":null' "$number"
+            broken=$(printf '{"type":"FORBIDDEN","path":["named","i%s"]}' "$number")
+            errors="$errors${errors:+,}$broken"
+        elif [ -e "$issue" ]; then
             printf ',"i%s":%s' "$number" "$(cat "$issue")"
         else
             printf ',"i%s":null' "$number"
@@ -129,6 +133,8 @@ graphql)
         *"...$name "*) refuse "Fragment $name is missing" ;;
         esac
     done
+    repository=$(printf '%s' "$request" |
+        sed 's/.*"name":"\([^"]*\)","owner":"\([^"]*\)".*/\2\/\1/' | tr '[:upper:]' '[:lower:]')
     errors=''
     before=''
     printf '{"data":{'
@@ -140,7 +146,7 @@ graphql)
     esac
     case "$request" in
     *'named: repository('*)
-        printf '%s"named":{"nameWithOwner":"yournook/app"' "$before"
+        printf '%s"named":{"nameWithOwner":"%s"' "$before" "$repository"
         named
         printf '}'
         before=','
@@ -550,7 +556,8 @@ impl FakeGitHub {
     }
 
     /// Replaces the issues that GitHub lists by their labels, in this order, and shows by
-    /// their numbers. As on GitHub, there are 100 on a page.
+    /// their numbers. As on GitHub, there are 100 on a page. A repository other than
+    /// `yournook/app` lists none.
     ///
     /// # Panics
     ///
@@ -591,6 +598,15 @@ impl FakeGitHub {
     /// `None`. It still sends the rest, and answers everything else in the request.
     pub fn break_issue_page(&self, page: Option<u64>) {
         self.set("broken-page", page.map(|page| page.to_string()).as_deref());
+    }
+
+    /// Lets GitHub not read the labeled issue `number` for those who ask for it by its
+    /// number, until it is `None`. It does not say that there is no such issue.
+    pub fn break_issue(&self, number: Option<u64>) {
+        self.set(
+            "broken-issue",
+            number.map(|number| number.to_string()).as_deref(),
+        );
     }
 
     /// The numbers of the issues that were asked for one by one, with their texts.

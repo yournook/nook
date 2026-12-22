@@ -307,6 +307,53 @@ async fn an_issue_that_the_list_lacks_is_asked_for_by_its_number() {
 }
 
 #[tokio::test]
+async fn an_issue_that_github_cannot_read_is_not_gone() {
+    let mut fixture = Fixture::with_settings(SYNC);
+    fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+    fixture.round().await;
+    fixture.round().await;
+    fixture.github.set_labeled_issues(&[]);
+    fixture.round().await;
+
+    fixture.github.break_issue(Some(7));
+    fixture.round().await;
+    assert_eq!(fixture.issues(), ["#7 open Fix it (missing)"]);
+    assert_eq!(fixture.sync().problem.as_deref(), Some("No access"));
+
+    // Now GitHub says that it does not have it.
+    fixture.github.break_issue(None);
+    fixture.memory = Some(Memory::default());
+    fixture.round().await;
+    assert_eq!(fixture.issues(), ["#7 gone Fix it"]);
+    assert_eq!(fixture.sync().problem, None);
+}
+
+#[tokio::test]
+async fn issues_are_not_read_from_the_repository_of_an_older_pull_request() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set(SYNC);
+    fixture.github.set_labeled_issues(&[LOGIN]);
+    fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);
+    let set_url = ["remote", "set-url", "origin"];
+    let other = "https://github.com/yournook/other.git";
+    fixture.repo.git(&[&set_url[..], &[other]].concat());
+
+    fixture.round().await;
+    // The pull request is still followed where it was opened.
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    assert_eq!(fixture.issues(), Vec::<String>::new());
+    let sync = fixture.sync();
+    assert_eq!(sync.repository.as_deref(), Some("yournook/other"));
+    assert!(sync.last_read.is_some());
+    assert_eq!(sync.problem, None);
+
+    let app = "https://github.com/yournook/app.git";
+    fixture.repo.git(&[&set_url[..], &[app]].concat());
+    fixture.round().await;
+    assert_eq!(fixture.issues().len(), 1);
+}
+
+#[tokio::test]
 async fn pull_requests_and_issues_need_one_request_and_fail_on_their_own() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.set(SYNC);

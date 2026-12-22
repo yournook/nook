@@ -100,7 +100,6 @@ impl Reading {
     pub(super) fn parts(&self) -> Vec<Part<'static>> {
         let label = &self.sync.label;
         match &self.next {
-            Next::First if self.named.is_empty() => vec![list(label, None)],
             Next::First => vec![list(label, None), named(&self.named)],
             Next::After(cursor) => vec![list(label, Some(cursor))],
             Next::Nothing => Vec::new(),
@@ -115,7 +114,7 @@ impl Reading {
             Err(error) => self.fail(detail_of(error)),
         }
         // They are as new as the list and have the texts, so they come after it.
-        if is_first && !self.named.is_empty() {
+        if is_first {
             match read_named(answers, &self.repository, &self.named) {
                 Ok(issues) => {
                     for (number, issue) in issues {

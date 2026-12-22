@@ -1,0 +1,94 @@
+//! Takes a shell command line apart into the commands that it runs.
+//!
+//! `cd app && git push`, `sh -c "git push"`, and `env X=1 git push` all run `git push`,
+//! and `echo "git push"` does not. [`take_apart`] tells them apart. It decides nothing
+//! about what it finds, and it uses no network, no files, and no process.
+//!
+//! It never guesses. What depends on something that only happens when the line runs is a
+//! [`Part::Unknown`] or a [`Word::Unknown`]. It rather names a command that may not run,
+//! such as one after `false &&` or in a function that nothing calls, than leave one out.
+//!
+//! It reads the syntax of `sh` and `bash`. It looks into the programs in `programs.rs`,
+//! such as `sudo` and `find -exec`. Any other program that runs a command, such as `ssh`
+//! or `make`, is only named itself, with its words.
+
+mod programs;
+mod syntax;
+
+/// Something that a command line does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// It runs a command. The first word is the program, and is always known. Variables
+    /// that are set for it, as in `X=1 git push`, and redirections are left out.
+    ///
+    /// A program that runs another command is a part, and so is the command that it runs.
+    Command(Vec<Word>),
+    /// It may run something that cannot be known before.
+    Unknown {
+        reason: Reason,
+        /// What is not known, for people to read.
+        text: String,
+    },
+}
+
+/// A word of a command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Word {
+    /// The word as the program gets it, without its quotes.
+    Known(String),
+    /// A word that depends on a variable, the output of a command, the names of files, or
+    /// the input of `xargs`, as it is written. It can become several words, or none.
+    Unknown(String),
+}
+
+/// Why something cannot be known before it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    /// The name of the program is put together when it runs, as in `$X push`.
+    ProgramName,
+    /// A script is put together when it runs, as in `eval "$X"` and `sh -c "$X"`.
+    Script,
+    /// A shell reads the script from a file.
+    ScriptFile,
+    /// A shell reads the script from its standard input.
+    StandardInput,
+    /// A program that runs another command has an option that is not known here, so it is
+    /// not clear where that command starts.
+    Option,
+    /// The text is not complete, or not in a syntax that is known here. The commands that
+    /// were found in it all the same are parts of their own.
+    Syntax,
+    /// Commands are nested too deeply.
+    TooDeep,
+}
+
+/// How deeply commands, quotes, and expansions can be nested in each other. It limits the
+/// stack, and the time for a line such as `sudo sudo sudo …`.
+const LEVELS: usize = 32;
+
+/// Everything that the command line runs, or may run.
+#[must_use]
+pub fn take_apart(line: &str) -> Vec<Part> {
+    let mut parts = Vec::new();
+    syntax::read(line, LEVELS, &mut parts);
+    parts
+}
+
+impl Word {
+    fn text(&self) -> &str {
+        match self {
+            Self::Known(text) | Self::Unknown(text) => text,
+        }
+    }
+}
+
+/// Whether the word, as it is written, sets a variable, as in `a=1`, `a+=1`, and `a[0]=1`.
+fn is_assignment(written: &str) -> bool {
+    written.split_once('=').is_some_and(|(name, _)| {
+        let name = name.trim_end_matches('+').split('[').next().unwrap_or("");
+        name.starts_with(|first: char| !first.is_ascii_digit())
+            && name
+                .chars()
+                .all(|char| char == '_' || char.is_ascii_alphanumeric())
+    })
+}

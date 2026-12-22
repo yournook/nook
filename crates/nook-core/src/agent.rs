@@ -131,8 +131,9 @@ pub async fn run(
 /// `untouched` and `unchanged` are awaited once the agent has ended and no process of it
 /// is left. If the user sent the agent no message, `untouched` gives the change that had
 /// ended the task, if everything is as it was before the conversation, and the task goes
-/// back to that. Otherwise `unchanged` gives a trigger, if there is nothing to check.
-/// Either is what happens to the task, however the agent ended.
+/// back to that, or to Error if `untouched` gives an error. Otherwise `unchanged` gives a
+/// trigger, if there is nothing to check. Either is what happens to the task, however the
+/// agent ended.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -149,7 +150,7 @@ pub(crate) async fn converse(
     run: AgentRun<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
-    untouched: impl Future<Output = Option<StateChanged>>,
+    untouched: impl Future<Output = Option<Result<StateChanged, Error>>>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, str::to_owned)?;
@@ -171,7 +172,10 @@ pub(crate) async fn converse(
         && let Some(stop) = untouched.await
     {
         tracing::info!(task = %id, reason, "nothing happened in the conversation");
-        return store.change_state(id, StateChanged::back_to(stop));
+        return match stop {
+            Ok(stop) => store.change_state(id, StateChanged::back_to(stop)),
+            Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error)),
+        };
     }
     if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");

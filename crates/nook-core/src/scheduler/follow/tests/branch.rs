@@ -35,16 +35,10 @@ impl Fixture {
     async fn start_another(&self, script: &str) -> TaskId {
         let started = self.home.path().join("started");
         let go = self.home.path().join("go");
-        // It also ends if the test fails, because the directory is deleted then.
-        let waits = format!(
-            "[ -e '{}' ] && [ ! -e '{}' ]",
-            started.display(),
-            go.display()
-        );
         let script = format!(
             "touch '{}'; {}; {script}",
             started.display(),
-            wait_while(&waits)
+            wait_until_exists(&format!("'{}'", go.display()))
         );
         let scheduler = &self.scheduler;
         let requested = scheduler.request(NewTask::new(project(), Work::Prompt(script)));

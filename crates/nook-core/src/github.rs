@@ -363,7 +363,7 @@ mod tests {
     use std::process::Command;
     use std::time::Duration;
 
-    use nook_test_support::{TempHome, write_executable};
+    use nook_test_support::{TempHome, run_until_stopped, write_executable};
     use serde_json::{Value, json};
     use tokio::runtime::Builder;
     use tokio::task::spawn_blocking;
@@ -398,9 +398,9 @@ mod tests {
         // More than fits into the pipe.
         let input = vec![b'x'; 1 << 20];
         let work = move || {
-            let mut sleep = Command::new("sleep");
-            sleep.arg("30");
-            run(sleep, &input, Duration::from_millis(100))
+            let mut program = Command::new("/bin/sh");
+            program.args(["-c", &format!("exec {}", run_until_stopped())]);
+            run(program, &input, Duration::from_millis(100))
         };
         let result = runtime.block_on(async { spawn_blocking(work).await });
         assert_eq!(result.unwrap().unwrap_err().kind(), ErrorKind::TimedOut);

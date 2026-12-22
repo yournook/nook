@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::agent::write_executable;
 use crate::git::git;
 use crate::repo::TestRepo;
-use crate::shell::test_is_there;
+use crate::shell::wait_while_exists;
 
 /// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
 /// request as GitHub does. The title is the last field of the request.
@@ -114,7 +114,7 @@ graphql)
     request=$(cat)
     if [ -e "$dir/hangs" ]; then
         touch "$dir/hanging"
-        while [ -e "$dir/hangs" ]; do {test_is_there} || exit 1; sleep 0.02; done
+        {wait_while_it_hangs}
     fi
     if [ -e "$dir/fails" ]; then
         cat "$dir/fails" >&2
@@ -301,9 +301,7 @@ const PROFILE: &str = "PATH='{dir}/bin':$PATH\nGIT_SSH_COMMAND='{dir}/bin/ssh'\n
                        GIT_SSH_VARIANT=simple\nexport PATH GIT_SSH_COMMAND GIT_SSH_VARIANT\n";
 
 /// Waits while a test holds pushes, and notes that one has arrived.
-const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n\
-                           while [ -e '{dir}/holds-pushes' ]; do\n\
-                           {test_is_there} || exit 1; sleep 0.02; done\n";
+const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n{wait_while_pushes_are_held}\n";
 
 /// Notes every ref that a push changed.
 const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
@@ -418,8 +416,13 @@ impl FakeGitHub {
             (hooks.join("pre-receive"), PRE_RECEIVE),
             (hooks.join("post-receive"), POST_RECEIVE),
         ] {
-            let text = text.replace("{dir}", path);
-            write_executable(&file, &text.replace("{test_is_there}", &test_is_there()));
+            let hangs = wait_while_exists("\"$dir/hangs\"");
+            let holds = wait_while_exists("'{dir}/holds-pushes'");
+            let text = text
+                .replace("{wait_while_it_hangs}", &hangs)
+                .replace("{wait_while_pushes_are_held}", &holds)
+                .replace("{dir}", path);
+            write_executable(&file, &text);
         }
         let profile = PROFILE.replace("{dir}", path);
         fs::write(home.join(".profile"), profile).expect("the profile should be written");

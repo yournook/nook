@@ -22,7 +22,9 @@ use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
-use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_while, write_executable};
+use nook_test_support::{
+    TempHome, TestRepo, git, keep_printing, wait_until, wait_until_exists, write_executable,
+};
 
 /// What the agent runs. Alone, it runs the first line of what it is asked now as a shell
 /// script, because nook adds more lines. In a conversation, it records what it was told
@@ -38,9 +40,7 @@ git log --format=%s > "$records/commits-$NOOK_TASK_ID"
 printf '%s' "$2" > "$records/part-$NOOK_TASK_ID"
 mv "$records/part-$NOOK_TASK_ID" "$records/told-$NOOK_TASK_ID"
 if [ -e "$records/works" ]; then
-    for step in 1 2 3 4 5; do
-        for part in 1 2 3 4 5 6 7 8 9 10; do printf .; sleep 0.1; done
-    done
+    {move_the_screen}
     printf 'May I?'
 fi
 read -r line
@@ -67,7 +67,8 @@ impl Fixture {
         let records = home.path().join("records");
         fs::create_dir(&records).expect("the directory should be created");
         let records = records.display();
-        let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{AGENT}");
+        let script = AGENT.replace("{move_the_screen}", &keep_printing(".", 50));
+        let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
         write_executable(&agent, &script);
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
@@ -499,7 +500,7 @@ fn an_agent_that_asks_waits_for_the_user_until_it_gets_an_answer() {
     assert!(listed.contains("waits for you"), "{listed}");
 
     let end = fixture.record("end");
-    let waits = wait_while(&format!("[ ! -e '{}' ]", end.display()));
+    let waits = wait_until_exists(&format!("'{}'", end.display()));
     fixture.send(1, &waits);
     read_until(false);
     let listed = fixture.nook(&["status"], 0);
@@ -550,8 +551,8 @@ fn a_conversation_starts_at_once_and_the_queue_waits_for_both() {
     let fixture = Fixture::new(1, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let wait = fixture.record("end");
-    let is_missing = format!("[ ! -e '{}' ]", wait.display());
-    let waits = format!("{WORKS}; {}", wait_while(&is_missing));
+    let waits = wait_until_exists(&format!("'{}'", wait.display()));
+    let waits = format!("{WORKS}; {waits}");
     fixture.nook(&["run", "--wait", WORKS], 0);
     fixture.nook(&["run", &waits], 0);
     fixture.nook(&["run", WORKS], 0);
@@ -578,7 +579,7 @@ fn a_task_in_any_other_state_is_refused_and_the_state_is_named() {
     let fixture = Fixture::new(1, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let wait = fixture.record("end");
-    let waits = wait_while(&format!("[ ! -e '{}' ]", wait.display()));
+    let waits = wait_until_exists(&format!("'{}'", wait.display()));
     fixture.nook(&["run", "--wait", WORKS], 0);
     fixture.nook(&["task", "clean", "1"], 0);
     fixture.nook(&["run", &waits], 0);

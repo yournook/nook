@@ -25,7 +25,6 @@ use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_test_support::{
     TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
-    wait_while,
 };
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
@@ -822,7 +821,10 @@ async fn a_check_has_the_task_variables() {
 async fn a_shutdown_during_a_check_moves_the_task_to_error() {
     for command in [
         format!(": > ready; exec {}", run_until_stopped()),
-        format!("trap 'exit 0' TERM; : > ready; {}", wait_while(":")),
+        format!(
+            "trap 'exit 0' TERM; {} & : > ready; wait",
+            run_until_stopped()
+        ),
     ] {
         let mut fixture = Fixture::new();
         let ready = fixture.task.worktree.join("ready");

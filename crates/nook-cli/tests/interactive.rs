@@ -21,8 +21,9 @@ use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped,
-    stderr_of, test_is_there, wait_until, wait_while, write_executable,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, keep_printing,
+    run_until_stopped, stderr_of, test_is_there, wait_for_window_size, wait_until,
+    wait_until_exists, wait_until_written, wait_while_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -46,8 +47,7 @@ fn leaves_jobs() -> String {
          bash -c 'set -m; (trap \"\" HUP TERM; eval \"$runs\") & echo $! > \"$1/job\"' \
          bash \"$records\"\n\
          echo $$ > \"$records/agent\"\n\
-         echo waiting\n{}\n",
-        wait_while(":")
+         echo waiting\n{runs}\n"
     )
 }
 
@@ -301,7 +301,7 @@ fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
          printf '\\033[3;9Hsecond\\033[5;1H\\033[7mdone\\033[m> '\n\
          read -r line\n\
          echo \"$line\" > added\n",
-        wait_while("[ ! -e \"$records/detached\" ]")
+        wait_until_exists("\"$records/detached\"")
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
@@ -344,8 +344,8 @@ fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
 fn the_agent_gets_the_size_of_the_window_and_its_changes() {
     let script = format!(
         "{}\necho 'first size'\n{}\necho 'second size'\nread -r line\ntouch added\n",
-        wait_while("[ \"$(stty size)\" != '30 90' ]"),
-        wait_while("[ \"$(stty size)\" != '20 60' ]")
+        wait_for_window_size(30, 90),
+        wait_for_window_size(20, 60)
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
@@ -410,7 +410,7 @@ fn a_client_that_leaves_right_after_typing_still_reaches_the_agent() {
 /// client has to end by `leave`, and the terminal has to be given back.
 #[track_caller]
 fn assert_can_leave_a_busy_agent(leave: impl FnOnce(&Terminal)) {
-    let script = format!("echo waiting\n{}\n", wait_while(":"));
+    let script = format!("echo waiting\n{}\n", run_until_stopped());
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
     let mut terminal = fixture.terminal(&["run", "--interactive"]);
@@ -449,7 +449,7 @@ fn a_job_that_nobody_reaps_does_not_spoil_a_session() {
          \"$records/parent\" &\n{}\n\
          touch added\n",
         run_until_stopped(),
-        wait_while("[ ! -s \"$records/parent\" ]")
+        wait_until_written("\"$records/parent\"")
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
@@ -623,13 +623,13 @@ fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
     let script = format!(
         "count=0\n\
          while [ ! -e \"$records/end\" ]; do\n\
-         {} || exit 1\n\
+         {test_is_there} || exit 1\n\
          count=$((count + 1)); echo $count > added; echo $count > \"new-$count\"\n\
          git add --all; git commit -q -m \"$count\"; git status > \"$records/status\"\n\
          rm \"new-$count\"; git checkout -q -- .\n\
          done\n\
          echo $count > \"$records/count\"\n",
-        test_is_there()
+        test_is_there = test_is_there()
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
@@ -690,9 +690,12 @@ fn the_timeout_stops_every_process_of_the_session() {
 #[test]
 fn an_agent_that_goes_on_printing_does_not_time_out() {
     // Runs for longer than the timeout.
-    let script = "touch \"$records/started\"\nfor i in $(seq 50); do echo \"$i\"; sleep 0.1; done\ntouch added\n";
+    let script = format!(
+        "touch \"$records/started\"\n{}\ntouch added\n",
+        keep_printing("still here\n", 50)
+    );
     let config = format!("timeout = \"4s\"\n{INTERACTIVE}{PASSING}");
-    let fixture = Fixture::new(script, &config);
+    let fixture = Fixture::new(&script, &config);
     let _stop = StopDaemon(&fixture.home);
 
     fixture.start();
@@ -722,8 +725,8 @@ fn stopping_the_daemon_stops_every_process_of_the_session() {
 #[test]
 fn an_agent_that_exits_with_code_0_because_the_daemon_stops_has_not_succeeded() {
     let script = format!(
-        "trap 'exit 0' TERM\necho > \"$records/agent\"\n{}\n",
-        wait_while(":")
+        "trap 'exit 0' TERM\n{} &\necho > \"$records/agent\"\nwait\n",
+        run_until_stopped()
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));
     let _stop = StopDaemon(&fixture.home);
@@ -861,7 +864,7 @@ fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
     let gate = format!(
         "[[gate]]\nname = \"test\"\ncommand = '''r=../../../../records; \
          if test -e $r/hold; then touch $r/held; {}; fi; test -e $r/held'''\n",
-        wait_while("test -e $r/hold")
+        wait_while_exists("$r/hold")
     );
     let fixture = Fixture::new("touch added\n", &format!("{INTERACTIVE}{gate}"));
     let _stop = StopDaemon(&fixture.home);

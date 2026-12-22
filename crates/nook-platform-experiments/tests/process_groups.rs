@@ -8,22 +8,24 @@ use std::time::Duration;
 use nook_platform_experiments::{
     KillOnDrop, Signal, live_process, os_version, report, signal, term_group,
 };
-use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
+use nook_test_support::{
+    TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+};
 
 const EXPERIMENT: &str = "process-groups";
 const DEADLINE: Duration = Duration::from_secs(10);
 
 /// Starts a child in each of the ways in `WAYS`, and writes its PID to a file
-/// named after the way.
+/// named after the way. `$runs` runs until it is stopped.
 const LEADER: &str = r#"
 dir=$1
-sleep 600 & echo $! > "$dir/child"
-sh -c 'sleep 600 & echo $! > "$1/grandchild"; wait' sh "$dir" &
-sh -c 'trap "" TERM; echo $$ > "$1/ignores_term_shell"; sleep 600 & echo $! > "$1/ignores_term"; wait' sh "$dir" &
-( sleep 600 & echo $! > "$dir/double_fork" ) &
-nohup sleep 600 > /dev/null 2>&1 & echo $! > "$dir/nohup"
-perl -e 'use POSIX; POSIX::setsid() or die; exec "sleep", "600"' & echo $! > "$dir/setsid"
-perl -e 'setpgrp(0, 0) or die; exec "sleep", "600"' & echo $! > "$dir/setpgid"
+eval "$runs" & echo $! > "$dir/child"
+sh -c 'eval "$runs" & echo $! > "$1/grandchild"; wait' sh "$dir" &
+sh -c 'trap "" TERM; echo $$ > "$1/ignores_term_shell"; eval "$runs" & echo $! > "$1/ignores_term"; wait' sh "$dir" &
+( eval "$runs" & echo $! > "$dir/double_fork" ) &
+nohup sh -c "$runs" > /dev/null 2>&1 & echo $! > "$dir/nohup"
+perl -e 'use POSIX; POSIX::setsid() or die; exec $ENV{runs}' & echo $! > "$dir/setsid"
+perl -e 'setpgrp(0, 0) or die; exec $ENV{runs}' & echo $! > "$dir/setpgid"
 wait
 "#;
 
@@ -82,6 +84,7 @@ fn term_then_kill_to_the_group_leaves_only_processes_that_left_it() {
     let mut leader = Command::new("sh")
         .args(["-c", LEADER, "sh"])
         .arg(dir.path())
+        .env("runs", format!("exec {}", run_until_stopped()))
         .stdin(Stdio::null())
         .process_group(0)
         .spawn()

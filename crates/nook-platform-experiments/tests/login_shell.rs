@@ -7,7 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use nook_platform_experiments::{KillOnDrop, os_version, report, version_of};
-use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
+use nook_test_support::{
+    TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+};
 
 const EXPERIMENT: &str = "login-shell";
 
@@ -313,7 +315,7 @@ fn a_profile_that_reads_stdin_or_the_terminal_does_not_wait() {
 #[test]
 fn a_profile_that_hangs_needs_a_timeout() {
     let home = TempHome::new();
-    write_profile(home.path(), "sleep 600");
+    write_profile(home.path(), &run_until_stopped());
     for shell in shells() {
         let run = run_login_shell(&shell, home.path(), &print_marker_then_env(), HANG_DEADLINE);
         report(

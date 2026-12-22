@@ -12,8 +12,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until, wait_while,
-    write_executable,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
+    wait_until_exists, wait_with_traps, write_executable,
 };
 
 /// The rows and the columns of the terminal of the user.
@@ -47,7 +47,7 @@ impl Fixture {
              command = \"{}; test -e added\"\n\
              [pull_request]\nauto = false\n",
             agent.display(),
-            wait_while(&format!("[ ! -e {records}/checked ]"))
+            wait_until_exists(&format!("{records}/checked"))
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -144,7 +144,7 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
 
 /// An agent that waits for the record `name`, as a line of its script.
 fn wait_for(name: &str) -> String {
-    wait_while(&format!("[ ! -e \"$records/{name}\" ]")) + "\n"
+    wait_until_exists(&format!("\"$records/{name}\"")) + "\n"
 }
 
 #[test]
@@ -219,7 +219,8 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
 fn the_agent_has_the_size_of_its_area_in_the_ui() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
                   trap report WINCH\nreport\n";
-    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
+    let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
+    let fixture = Fixture::new(&format!("{script}{waits}\n"));
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
 
@@ -308,7 +309,8 @@ fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() 
 fn d_switches_to_the_changes_on_a_narrow_screen() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
                   trap report WINCH\nreport\necho hello > added\n";
-    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
+    let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
+    let fixture = Fixture::new(&format!("{script}{waits}\n"));
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
     terminal.resize(24, 80);

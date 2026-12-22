@@ -232,20 +232,6 @@ fn activity(task: &TaskReport, now: SystemTime) -> Option<String> {
     (!facts.is_empty()).then(|| facts.join(" · "))
 }
 
-/// How many runs a task had, and which one its state is from if that is not the last.
-fn runs_line(details: &TaskDetails) -> Option<String> {
-    let runs = details.runs;
-    match details.back_in_run {
-        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
-        None => (runs > 1).then(|| runs.to_string()),
-    }
-}
-
-fn agent_line(agent: &str, interactive: bool) -> String {
-    let how = if interactive { " (interactive)" } else { "" };
-    format!("{agent}{how}")
-}
-
 /// What GitHub says about a pull request, with what needs the user first, and then whether
 /// it can be merged, in the words of the card.
 fn pull_request_line(
@@ -268,45 +254,19 @@ fn pull_request_line(
     state.to_owned()
 }
 
-/// The pull request of a task, what GitHub says about it, and why it says nothing newer.
-fn pull_request_facts(details: &TaskDetails) -> Vec<(&'static str, String)> {
-    let problems = details.pull_request_problems();
-    let readiness = details.pull_request_readiness();
-    let open = details.pull_request.as_ref();
-    let status = details.pull_request_status.as_ref();
-    let unreachable = details.pull_request_unreachable.as_ref();
-    let line = |status| pull_request_line(status, &problems, &readiness);
-    let facts = [
-        open.map(|open| ("pull request", open.url.clone())),
-        status.map(|status| ("on GitHub", line(status))),
-        details
-            .about_other_commits()
-            .map(|said| ("other commits", said.to_owned())),
-        unreachable.map(|unreachable| ("no answer", unreachable.detail.clone())),
-        details.push_failed.as_ref().map(|failed| {
-            let name = if open.is_some() {
-                "not pushed"
-            } else {
-                "no pull request"
-            };
-            (name, failed.detail.clone())
-        }),
-    ];
-    facts.into_iter().flatten().collect()
-}
-
 fn details(details: &TaskDetails, now: SystemTime) -> String {
+    // Every field, so that the compiler asks about each new one.
     let TaskDetails {
         task,
-        worktree,
-        agent,
-        interactive,
+        worktree: _,
+        agent: _,
+        interactive: _,
         prompt: _,
-        issue,
-        scope,
+        issue: _,
+        scope: _,
         agent_prompt: _,
         agent_runs,
-        commit,
+        commit: _,
         runs: _,
         back_in_run: _,
         settled_in_run: _,
@@ -323,50 +283,13 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         push_failed: _,
         logs,
     } = details;
-    let agent = agent.as_ref().map(|agent| agent_line(agent, *interactive));
-    let mut facts = vec![["reason", &task.reason], ["branch", &task.branch]];
-    let waiting = task.waiting_check.as_ref().map(ToString::to_string);
-    if let Some(waiting) = &waiting {
-        facts.insert(0, ["waiting", waiting]);
-    }
-    let activity = activity(task, now);
-    if let Some(activity) = &activity {
-        facts.insert(0, ["activity", activity]);
-    }
-    let worktree = worktree.to_string_lossy();
-    if task.state != TaskState::Queued && !task.state.is_closed() {
-        facts.push(["worktree", &worktree]);
-    }
-    if let Some(agent) = &agent {
-        facts.push(["agent", agent]);
-    }
-    let issue = issue
-        .as_ref()
-        .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url));
-    if let Some(issue) = &issue {
-        facts.push(["issue", issue]);
-    }
-    let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
-    let patterns = patterns.join(", ");
-    if !patterns.is_empty() {
-        facts.push(["scope", &patterns]);
-    }
-    if let Some(commit) = commit {
-        facts.push(["commit", commit]);
-    }
-    let on_github = pull_request_facts(details);
-    facts.extend(on_github.iter().map(|(name, text)| [*name, text]));
-    let runs = runs_line(details);
-    if let Some(runs) = &runs {
-        facts.push(["runs", runs]);
-    }
-    let facts: Vec<_> = facts.iter().map(|fact| fact.map(one_line)).collect();
+    let facts = facts(details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
-    text.push_str(&agent_sections(agent_runs));
-    text.push_str(&check_sections(details));
+    text += &agent_sections(agent_runs);
+    text += &check_sections(details);
     if let Some(risk) = risk {
-        let _ = write!(text, "\n{}", risk_rules(risk));
+        text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
     if !signals.is_empty() {
         let rows: Vec<_> = signals
@@ -385,36 +308,121 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
                 [signal.kind.as_str().to_owned(), one_line(&detail) + &output]
             })
             .collect();
-        let _ = write!(text, "\nsignals\n{}", table("  ", &rows));
+        text += &section("signals", &rows);
     }
     if let Some(decision) = decision {
-        let _ = write!(text, "\ndecision\n{}", decision_rows(decision));
+        text += &section("decision", &decision_rows(decision));
     }
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));
     }
-    text.push_str(&log_section(logs));
+    if !logs.is_empty() {
+        let rows: Vec<_> = logs
+            .iter()
+            .map(|log| {
+                let name = one_line(&log.name);
+                let name = if log.run > 1 {
+                    format!("{name} (run {})", log.run)
+                } else {
+                    name
+                };
+                [name, log_files(log)]
+            })
+            .collect();
+        text += &section("logs", &rows);
+    }
     text
 }
 
-/// The files of the logs of every run, if there are any.
-fn log_section(logs: &[StepLog]) -> String {
-    if logs.is_empty() {
-        return String::new();
-    }
-    let rows: Vec<_> = logs
-        .iter()
-        .map(|log| {
-            let name = one_line(&log.name);
-            let name = if log.run > 1 {
-                format!("{name} (run {})", log.run)
-            } else {
-                name
-            };
-            [name, log_files(log)]
-        })
-        .collect();
-    format!("\nlogs\n{}", table("  ", &rows))
+/// The facts at the top of the details, in one table.
+fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
+    let TaskDetails {
+        task,
+        worktree,
+        agent,
+        interactive,
+        issue,
+        scope,
+        commit,
+        runs,
+        back_in_run,
+        pull_request,
+        pull_request_status,
+        pull_request_unreachable,
+        push_failed,
+        ..
+    } = details;
+    let problems = details.pull_request_problems();
+    let readiness = details.pull_request_readiness();
+    let has_worktree = task.state != TaskState::Queued && !task.state.is_closed();
+    let how = if *interactive { " (interactive)" } else { "" };
+    let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
+    let not_pushed = if pull_request.is_some() {
+        "not pushed"
+    } else {
+        "no pull request"
+    };
+    // Which run the state is from, if that is not the last.
+    let runs = match back_in_run {
+        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
+        None => (*runs > 1).then(|| runs.to_string()),
+    };
+    let facts = [
+        ("activity", activity(task, now)),
+        (
+            "waiting",
+            task.waiting_check.as_ref().map(ToString::to_string),
+        ),
+        ("reason", Some(task.reason.clone())),
+        ("branch", Some(task.branch.clone())),
+        (
+            "worktree",
+            has_worktree.then(|| worktree.to_string_lossy().into_owned()),
+        ),
+        ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
+        (
+            "issue",
+            issue
+                .as_ref()
+                .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
+        ),
+        ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
+        ("commit", commit.clone()),
+        // The pull request, what GitHub says about it, and why it says nothing newer.
+        (
+            "pull request",
+            pull_request.as_ref().map(|open| open.url.clone()),
+        ),
+        (
+            "on GitHub",
+            pull_request_status
+                .as_ref()
+                .map(|status| pull_request_line(status, &problems, &readiness)),
+        ),
+        (
+            "other commits",
+            details.about_other_commits().map(str::to_owned),
+        ),
+        (
+            "no answer",
+            pull_request_unreachable
+                .as_ref()
+                .map(|unreachable| unreachable.detail.clone()),
+        ),
+        (
+            not_pushed,
+            push_failed.as_ref().map(|failed| failed.detail.clone()),
+        ),
+        ("runs", runs),
+    ];
+    { facts.into_iter() }
+        .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
+        .collect()
+}
+
+/// A part of the details: a blank line, the title, and the rows, indented.
+fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
+    format!("\n{title}\n{}", table("  ", rows))
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
@@ -435,7 +443,7 @@ fn agent_sections(runs: &[AgentReport]) -> String {
                 [format!("run {}", run.run), agent]
             })
             .collect();
-        let _ = write!(text, "\nagents\n{}", table("  ", &rows));
+        text += &section("agents", &rows);
     }
     for run in runs {
         let of_run = if several {
@@ -476,7 +484,7 @@ fn agent_sections(runs: &[AgentReport]) -> String {
 }
 
 /// What a person decided, why, and about which commit.
-fn decision_rows(decision: &Decision) -> String {
+fn decision_rows(decision: &Decision) -> Vec<[String; 2]> {
     let (verdict, reason) = match &decision.verdict {
         Verdict::Approved { reason } => ("approved", reason.as_deref()),
         Verdict::Rejected { reason } => ("rejected", Some(reason.as_str())),
@@ -489,7 +497,7 @@ fn decision_rows(decision: &Decision) -> String {
         rows.push(["reason".to_owned(), one_line(reason)]);
     }
     rows.push(["commit".to_owned(), one_line(&decision.commit)]);
-    table("  ", &rows)
+    rows
 }
 
 /// What became of the checks, in the order they run, as one section for a task that ran
@@ -516,7 +524,7 @@ fn check_sections(details: &TaskDetails) -> String {
         } else {
             "checks".to_owned()
         };
-        let _ = write!(text, "\n{title}\n{}", table("  ", &rows));
+        text += &section(&title, &rows);
     }
     text
 }
@@ -539,17 +547,14 @@ fn unfinished_state(details: &TaskDetails, check: &UnfinishedCheck) -> String {
 }
 
 /// The level of the risk and the rules that match, each with its files.
-fn risk_rules(risk: &Risk) -> String {
-    let rows: Vec<_> = risk
-        .rules
-        .iter()
+fn risk_rules(risk: &Risk) -> Vec<[String; 2]> {
+    { risk.rules.iter() }
         .map(|rule| {
             let files: Vec<_> = rule.files.iter().map(|file| one_line(file)).collect();
             let detail = format!("{}: {}", one_line(&rule.reason), files.join(", "));
             [rule.level.to_string(), detail]
         })
-        .collect();
-    format!("risk {}\n{}", risk.level, table("  ", &rows))
+        .collect()
 }
 
 /// The log of the latest check called `name`, if it still exists.

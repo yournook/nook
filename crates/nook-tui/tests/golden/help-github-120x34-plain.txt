@@ -21,8 +21,8 @@
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
-          │                        │ #pull-requests                                                          │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui             │
+          │                        │ /pull-requests.md                                                       │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
@@ -186,11 +186,11 @@
 22:109-109 bold
 23:10-10 bold
 23:35-35 dim
-23:37-98 underlined
+23:37-95 underlined
 23:109-109 bold
 24:10-10 bold
 24:35-35 dim
-24:37-50 underlined
+24:37-53 underlined
 24:109-109 bold
 25:10-10 bold
 25:35-35 dim

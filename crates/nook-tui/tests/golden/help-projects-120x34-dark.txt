@@ -22,7 +22,7 @@
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md#projects │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/projects.md │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │

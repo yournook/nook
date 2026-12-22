@@ -16,6 +16,7 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security Policy](SECURITY.md)
 - [Security Model](docs/security-model.md)
+- [The Rules of a Task](docs/task-model.md)
 - [License](LICENSE)
 
 ## License

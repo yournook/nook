@@ -371,7 +371,7 @@ mod tests {
     };
     use crate::fix::Fault;
     use crate::task::{TaskId, TaskState};
-    use crate::transition::Trigger;
+    use crate::transition::{Trigger, transitions};
 
     fn history(events: Vec<Event>) -> History {
         let recorded = (1..).zip(events).map(|(seq, event)| RecordedEvent {
@@ -405,6 +405,36 @@ mod tests {
             commit: "c0de".to_owned(),
         }));
         assert!(!history(events).replaces_closed);
+    }
+
+    /// The proofs in `formal/` take this for granted, because the transition table does not
+    /// say it.
+    #[test]
+    fn only_a_run_that_began_from_passed_passes_without_a_change() {
+        let mut starts = 0;
+        for (from, trigger, _) in transitions() {
+            let Some(from) = from else { continue };
+            for fix in [Vec::new(), vec![Fault::Closed]] {
+                let mut change = changed(from, trigger);
+                if !change.starts_run() {
+                    continue;
+                }
+                starts += 1;
+                change.retry = Some(Retry {
+                    prompt: None,
+                    agent: "fake".to_owned(),
+                    interactive: None,
+                    fix,
+                });
+                let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
+                assert_eq!(
+                    if_unchanged == Some(Trigger::NothingChanged),
+                    from == TaskState::Passed,
+                    "{from} on {trigger}"
+                );
+            }
+        }
+        assert_ne!(starts, 0);
     }
 
     #[test]

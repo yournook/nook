@@ -99,6 +99,7 @@ use crate::changes::ChangesSoFar;
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
+use crate::issue::known::IssueSync;
 use crate::issue::{NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
@@ -119,7 +120,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 53;
+pub const PROTOCOL_VERSION: u32 = 54;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -493,6 +494,8 @@ pub enum Response {
     Tasks {
         /// Every task of the project, ordered by ID.
         tasks: Vec<TaskReport>,
+        /// How far Nook has read the issues of the project, or `None` if it does not.
+        issues: Option<IssueSync>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskCleaned(Ended<Outcome>),

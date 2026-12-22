@@ -1,10 +1,11 @@
 //! The examples of the messages of `status`.
 
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::event::{Decider, Decision, Verdict};
+use crate::issue::known::IssueSync;
 use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
 use crate::limit::GateLimit;
@@ -149,6 +150,12 @@ pub(crate) fn all() -> Samples {
         responses: vec![
             Response::Tasks {
                 tasks: vec![sample_task()],
+                issues: Some(IssueSync {
+                    repository: Some("yournook/app".to_owned()),
+                    label: "nook".to_owned(),
+                    last_read: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
+                    problem: Some("no answer after 60 seconds".to_owned()),
+                }),
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

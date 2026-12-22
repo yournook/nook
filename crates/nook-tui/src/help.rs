@@ -7,9 +7,8 @@ use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
 use crate::theme::Hue;
 
-/// The page that has more about every topic. It is on GitHub until the website has
-/// pages of its own.
-const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/terminal-ui.md";
+/// Where the documentation is. It is on GitHub until the website has pages of its own.
+const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Topic {
@@ -35,8 +34,9 @@ pub(crate) struct Meaning {
 /// and 24 rows.
 pub(crate) struct Page {
     pub(crate) title: &'static str,
-    /// The heading of [`DOCS`] that has more about it, as GitHub links to it.
-    anchor: &'static str,
+    /// The page below [`DOCS`] that has more about it. If only a part of the page is
+    /// about it, the heading of that part follows, as GitHub links to it.
+    address: &'static str,
     /// An empty row separates two of them.
     pub(crate) groups: &'static [&'static [Meaning]],
 }
@@ -51,7 +51,7 @@ const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
 
 const COLUMNS: Page = Page {
     title: "The columns",
-    anchor: "the-board",
+    address: "terminal-ui/board.md",
     groups: &[
         &[
             colored("Queued", "Waits until a slot is free.", Hue::Dim),
@@ -81,7 +81,7 @@ const COLUMNS: Page = Page {
 
 const PROJECTS: Page = Page {
     title: "The projects",
-    anchor: "projects",
+    address: "terminal-ui/projects.md",
     groups: &[
         &[
             says("? ▸ · ✓", "Tasks that need you, work, wait, or are ready."),
@@ -102,7 +102,7 @@ const PROJECTS: Page = Page {
 
 const CARD: Page = Page {
     title: "The line on a card",
-    anchor: "the-marks-on-a-card",
+    address: "terminal-ui/board.md#the-marks-on-a-card",
     groups: &[
         &[
             says("agent", "It works on a branch of its own."),
@@ -127,7 +127,7 @@ const CARD: Page = Page {
 
 const GATES: Page = Page {
     title: "Gates",
-    anchor: "gates",
+    address: "terminal-ui/gates.md",
     groups: &[
         &[
             says(
@@ -156,7 +156,7 @@ const GATES: Page = Page {
 
 const DECISIONS: Page = Page {
     title: "Approve, reject, drop",
-    anchor: "what-you-can-do-with-a-task",
+    address: "terminal-ui/actions.md",
     groups: &[
         &[
             says(
@@ -190,7 +190,7 @@ const DECISIONS: Page = Page {
 
 const TALKING: Page = Page {
     title: "Talking to the agent",
-    anchor: "talking-with-the-agent",
+    address: "terminal-ui/talking.md",
     groups: &[
         &[
             says("i", "Opens the conversation, or types."),
@@ -219,7 +219,7 @@ const TALKING: Page = Page {
 
 const GITHUB: Page = Page {
     title: "GitHub",
-    anchor: "pull-requests",
+    address: "terminal-ui/pull-requests.md",
     groups: &[&[
         says("PR", "Nook pushes a task that passed, and opens one."),
         says("p", "Does so by hand, once you confirm."),
@@ -240,7 +240,7 @@ const GITHUB: Page = Page {
 
 const AGENTS: Page = Page {
     title: "Agents",
-    anchor: "agents",
+    address: "terminal-ui/agents.md",
     groups: &[
         &[
             says(
@@ -268,7 +268,7 @@ const AGENTS: Page = Page {
 
 const KEYS: Page = Page {
     title: "Keys",
-    anchor: "keys-outside-a-text-field",
+    address: "terminal-ui.md#keys-outside-a-text-field",
     groups: &[
         &[
             says("space", "Lists what you can do here."),
@@ -321,7 +321,7 @@ impl Topic {
     }
 
     pub(crate) fn url(self) -> String {
-        format!("{DOCS}#{}", self.page().anchor)
+        format!("{DOCS}{}", self.page().address)
     }
 
     /// The topic `steps` places on in the list, which has no end.
@@ -749,10 +749,11 @@ mod tests {
         }
     }
 
-    /// The headings of the page as GitHub links to them.
-    fn anchors() -> Vec<String> {
-        let page = include_str!("../../../docs/terminal-ui.md");
+    /// The headings of `page` as GitHub links to them. One that is a link has no text
+    /// below it, because its section has moved to another page.
+    fn anchors(page: &str) -> Vec<String> {
         let headings = page.lines().filter(|line| line.starts_with("##"));
+        let headings = headings.filter(|line| !line.contains('['));
         let anchor = |line: &str| {
             let title = line.trim_start_matches('#').trim().to_lowercase();
             let title = title.replace(' ', "-");
@@ -765,14 +766,22 @@ mod tests {
     }
 
     #[test]
-    fn every_topic_opens_a_heading_that_the_page_has() {
+    fn every_topic_opens_a_page_that_exists_at_a_heading_that_has_text() {
         let size = (80, 24);
-        let anchors = anchors();
         for topic in Topic::ALL {
             let url = topic.url();
-            let page = "https://github.com/yournook/nook/blob/main/docs/terminal-ui.md#";
-            let anchor = url.strip_prefix(page).unwrap_or_else(|| panic!("{url}"));
-            assert!(anchors.iter().any(|it| it == anchor), "{url}: {anchors:?}");
+            let docs = "https://github.com/yournook/nook/blob/main/docs/";
+            let address = url.strip_prefix(docs).unwrap_or_else(|| panic!("{url}"));
+            let (file, anchor) = match address.split_once('#') {
+                Some((file, anchor)) => (file, Some(anchor)),
+                None => (address, None),
+            };
+            let path = format!("{}/../../docs/{file}", env!("CARGO_MANIFEST_DIR"));
+            let page = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("{url}: {err}"));
+            if let Some(anchor) = anchor {
+                let anchors = anchors(&page);
+                assert!(anchors.iter().any(|it| it == anchor), "{url}: {anchors:?}");
+            }
 
             for way in ["enter", "link", "button"] {
                 let mut app = app(Scheme::Plain, vec![]);

@@ -21,8 +21,8 @@
           │                        │ ✓ decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
-          │                        │ #talking-with-the-agent                                                 │
+          │                        │                                                                         │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/talking.md  │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
@@ -284,16 +284,14 @@
 23:10-10 blue on panel
 23:11-34 on panel
 23:35-35 line on panel
-23:36-36 on panel
-23:37-98 blue on panel underlined
-23:99-108 on panel
+23:36-108 on panel
 23:109-109 blue on panel
 24:10-10 blue on panel
 24:11-34 on panel
 24:35-35 line on panel
 24:36-36 on panel
-24:37-59 blue on panel underlined
-24:60-108 on panel
+24:37-106 blue on panel underlined
+24:107-108 on panel
 24:109-109 blue on panel
 25:10-10 blue on panel
 25:11-34 on panel

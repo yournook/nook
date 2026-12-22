@@ -22,7 +22,7 @@
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
-          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md#agents   │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/agents.md   │
           │                        │                                                                         │
           │  enter read more   esc close   j k  topic                                                        │─────────╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │

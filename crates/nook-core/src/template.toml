@@ -102,6 +102,12 @@ timeout = "10m"
 # [pull_request]
 # auto = false
 
+# Nook reads the open issues on GitHub with this label once a minute, and what blocks
+# each of them. It starts no task from them. Without `sync`, it does not read them.
+# [github.issues]
+# sync = true
+# label = "nook"
+
 # Each task runs in a worktree of its own, on a new branch.
 # [worktree]
 # # The branch that a new task starts from. Without this key, the default branch.

@@ -28,7 +28,7 @@ pub use answers::{
     Allow, Change, FixedGh, Variation, assert_malformed_answers_refused, variations,
 };
 pub use git::{git, isolate_git, worktree_paths};
-pub use github::{FakeGitHub, Merge};
+pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
 pub use process::{

@@ -48,7 +48,7 @@ Each feature has a page of its own:
 | Key | What it does |
 |---|---|
 | `j`, `k`, `down`, `up`, `tab`, `shift+tab`, the wheel | Goes to the next or the previous topic |
-| `enter`, or a click on the link | Opens the part of this page about the topic in the browser |
+| `enter`, or a click on the link | Opens the documentation of the topic in the browser |
 | `?`, `q`, `esc` | Closes the help |
 
 A click on `✕` or outside closes it too. The screen behind it is as it was. In a text field, and while you type to the agent, `?` is a character like any other.

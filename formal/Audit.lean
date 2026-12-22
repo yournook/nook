@@ -1,0 +1,55 @@
+import Lean
+
+/-!
+Checks what `lake build` does not: that the rules are there, and that nothing in `Nook/` is, or
+rests on, an axiom of our own. A `sorry` is such an axiom too. Reads every file in `Nook/`, also
+one that no other file imports.
+-/
+
+open Lean
+
+/-- The theorems of the four rules. -/
+def rules : List Name :=
+  [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_or_fix,
+    `Nook.failed_or_error_needs_verdict, `Nook.new_needs_verdict,
+    `Nook.cleaned_and_merged_stay, `Nook.dropped_stays_until_person,
+    `Nook.needsReview_stays_until_person_or_merge]
+
+/-- The axioms of Lean itself. -/
+def standard : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- The modules in the directory. -/
+partial def modulesIn (directory : System.FilePath) (parent : Name) : IO (Array Name) := do
+  let mut modules := #[]
+  for entry in ← directory.readDir do
+    if ← entry.path.isDir then
+      modules := modules ++ (← modulesIn entry.path (.str parent entry.fileName))
+    else if entry.path.extension = some "lean" then
+      modules := modules.push (.str parent (entry.path.fileStem.getD ""))
+  return modules
+
+instance : MonadEnv (StateM Environment) := ⟨get, modify⟩
+
+def problems (env : Environment) (modules : Array Name) : Array String := Id.run do
+  let mut found := #[]
+  for rule in rules do
+    unless (env.find? rule matches some (.thmInfo _)) do
+      found := found.push s!"there is no theorem {rule}"
+  for (module, data) in env.header.moduleNames.zip env.header.moduleData do
+    if modules.contains module then
+      for name in data.constNames do
+        for used in ((collectAxioms name : StateM Environment _).run' env).run do
+          unless standard.contains used do
+            found := found.push s!"{name} rests on the axiom {used}"
+  return found
+
+def main : IO UInt32 := do
+  initSearchPath (← findSysroot)
+  let modules ← modulesIn "Nook" `Nook
+  let env ← importModules (modules.map ({ module := · })) {}
+  let found := problems env modules
+  for problem in found do
+    IO.eprintln problem
+  if found.isEmpty then
+    IO.println s!"{rules.length} theorems and all of {modules} rest on no axiom of our own"
+  return if found.isEmpty then 0 else 1

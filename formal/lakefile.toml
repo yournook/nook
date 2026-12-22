@@ -1,0 +1,7 @@
+name = "nook"
+defaultTargets = ["Nook"]
+
+[[lean_lib]]
+name = "Nook"
+# Every file in Nook/, also one that no other file imports.
+globs = ["Nook.+"]

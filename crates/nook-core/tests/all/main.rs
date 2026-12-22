@@ -38,5 +38,7 @@ mod serialize;
 mod store_processes;
 #[path = "../tampering.rs"]
 mod tampering;
+#[path = "../task_model.rs"]
+mod task_model;
 #[path = "../worktree.rs"]
 mod worktree;

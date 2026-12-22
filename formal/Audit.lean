@@ -8,12 +8,19 @@ one that no other file imports.
 
 open Lean
 
-/-- The theorems of the four rules. -/
+/-- The theorems of the four rules of a task and of the five rules of a project. -/
 def rules : List Name :=
   [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_or_fix,
     `Nook.failed_or_error_needs_verdict, `Nook.new_needs_verdict,
     `Nook.cleaned_and_merged_stay, `Nook.dropped_stays_until_person,
-    `Nook.needsReview_stays_until_person_or_merge]
+    `Nook.needsReview_stays_until_person_or_merge,
+    `Nook.prepares_only_after_dependencies, `Nook.no_run_without_preparation,
+    `Nook.waiting_task_starts,
+    `Nook.others_do_not_notice, `Nook.failure_takes_no_start_away,
+    `Nook.no_circle,
+    `Nook.nothing_starts_while_stopped,
+    `Nook.at_most_limit_active, `Nook.conversation_needs_no_slot,
+    `Nook.new_conversation_needs_no_slot]
 
 /-- The axioms of Lean itself. -/
 def standard : List Name := [``propext, ``Classical.choice, ``Quot.sound]

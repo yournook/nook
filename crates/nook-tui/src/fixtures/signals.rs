@@ -1,7 +1,7 @@
 //! What asks for a decision of the user.
 
 use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{MatchedRiskRule, Risk, Signal, SignalKind, Subject};
+use nook_core::event::{MatchedRiskRule, MovedTest, Place, Risk, Signal, SignalKind, Subject};
 use nook_core::task::{Task, TaskState};
 
 use super::*;
@@ -20,6 +20,28 @@ pub(crate) fn file(path: &str) -> Subject {
         path: path.to_owned(),
         line: None,
     }
+}
+
+/// The signal for two tests that moved to other files.
+pub(crate) fn moved_tests() -> Signal {
+    let place = |path: &str, line| Place {
+        path: path.to_owned(),
+        line,
+    };
+    let test = |name: &str, line, to: &str| MovedTest {
+        name: name.to_owned(),
+        from: place("src/store.rs", line),
+        to: place(to, 8),
+    };
+    let tests = vec![
+        test("adds", 12, "src/add.rs"),
+        test("reads", 20, "src/read.rs"),
+    ];
+    signal(
+        SignalKind::TestWeakened,
+        Some(Subject::MovedTests { tests }),
+        "2 tests moved to 2 other files with the same code",
+    )
 }
 
 /// A task that needs a decision for four reasons, with its results.

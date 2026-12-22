@@ -302,10 +302,11 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
     if !signals.is_empty() {
         let rows: Vec<_> = signals
             .iter()
-            .map(|signal| {
-                let detail = match &signal.subject {
-                    Some(subject) => format!("{subject}: {}", signal.detail),
-                    None => signal.detail.clone(),
+            .flat_map(|signal| {
+                let (detail, moved) = match &signal.subject {
+                    Some(Subject::MovedTests { tests }) => (signal.detail.clone(), &**tests),
+                    Some(subject) => (format!("{subject}: {}", signal.detail), &[][..]),
+                    None => (signal.detail.clone(), &[][..]),
                 };
                 let log = match &signal.subject {
                     Some(Subject::Check { name }) => check_log(details, name),
@@ -313,7 +314,11 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
                 };
                 let output =
                     log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
-                [signal.kind.as_str().to_owned(), one_line(&detail) + &output]
+                let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
+                let below = moved
+                    .iter()
+                    .map(|test| [String::new(), format!("  {}", one_line(&test.to_string()))]);
+                [row].into_iter().chain(below)
             })
             .collect();
         text += &section("signals", &rows);

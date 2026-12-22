@@ -7,23 +7,13 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::base_branch;
-#[cfg(doc)]
-use crate::config::ConfigError;
 use crate::config::load_project;
-use crate::conversation::{self, ConversationError};
+use crate::conversation;
 use crate::event::{Retry, StateChanged};
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::retry::History;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
 use crate::transition::Trigger;
 
 impl Scheduler {
@@ -44,16 +34,12 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
-    /// project or task, [`ConversationError::NoConversation`] if the task has not stopped or is
-    /// closed, [`ConversationError::NeverPrepared`] if its worktree was never ready,
-    /// [`ConfigError::NoInteractiveArgs`] or [`ConfigError::PromptNotPassed`] if the agent cannot
-    /// run interactively or would not get the reasons, [`TaskGitError::WorktreeGone`],
-    /// [`TaskGitError::NotOnTaskBranch`], and [`BranchError::BranchNotFound`] as for
-    /// [`retry`](Self::retry), and the errors of
+    /// Fails once the scheduler is closed, if there is no such project or task, if the
+    /// task has not stopped or is closed, if its worktree was never ready, if the agent
+    /// cannot run interactively or would not get the reasons, if the worktree or the
+    /// branch is not as [`retry`](Self::retry) needs it, and as
     /// [`config::load`](crate::config::load),
-    /// [`Config::agent`](crate::config::Config::agent) and of the event store.
+    /// [`Config::agent`](crate::config::Config::agent), and the event store do.
     ///
     /// # Panics
     ///
@@ -79,7 +65,10 @@ impl Scheduler {
             conversation::ensure_stopped(&task)?;
             let history = History::read(&store.events(id)?);
             if !history.is_ready() {
-                return Err(ConversationError::NeverPrepared { id }.into());
+                return Err(Error::other(format!(
+                    "the worktree of task {id} was never ready, so there is nothing to talk about \
+                     yet; retry the task instead"
+                )));
             }
             let agent = loaded.config.agent(history.agent.as_deref())?;
             agent.check_interactive(true)?;
@@ -92,7 +81,7 @@ impl Scheduler {
         history.find_worktree(repo, &task, index, &base)?;
 
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let change = StateChanged::new(

@@ -68,8 +68,6 @@ use crate::rust_tests::{self, RustFile};
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
@@ -186,10 +184,9 @@ impl<'a> CheckRun<'a> {
 ///
 /// # Errors
 ///
-/// Returns the error of `changed_refs`, those of [`EventStore::record_checks_planned`], and
-/// those of [`EventStore::change_state`], among them [`TaskError::TaskStateMismatch`] if the
-/// task is not Verifying. A failure of a
-/// check is not an error here: the returned task tells it.
+/// Fails as `changed_refs`, [`EventStore::record_checks_planned`], and
+/// [`EventStore::change_state`] do, among other things if the task is not Verifying. A
+/// failure of a check is not an error here: the returned task tells it.
 pub async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -405,7 +402,7 @@ async fn run_one(
     )
     .await?;
     if ended.daemon_stopping {
-        return Err(Error::DaemonStopping);
+        return Err(Error::daemon_stopping());
     }
     ended.stopped?;
     let (outcome, exit_code, failure) = match ended.end? {
@@ -473,7 +470,7 @@ async fn wait_for_turn(
         }
         // The shutdown has stopped the check that had the turn.
         if supervisor.is_stopping() {
-            return Err(Error::DaemonStopping);
+            return Err(Error::daemon_stopping());
         }
     }
     Ok(place)

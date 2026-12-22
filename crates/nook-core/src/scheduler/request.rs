@@ -5,17 +5,13 @@ use tokio::task::spawn_blocking;
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
-#[cfg(doc)]
-use crate::config::ConfigError;
 use crate::config::load_project;
 use crate::event::TaskCreated;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
-use crate::task::{Task, TaskError, TaskTitle};
+use crate::task::{Task, TaskTitle};
 use crate::transition::Trigger;
 
 /// What the agent of a new task is started for.
@@ -52,12 +48,10 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskError::PromptEmpty`] if `prompt` is blank,
-    /// [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] if there is no such project, and the errors
-    /// of [`config::load`](crate::config::load),
-    /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`] and
-    /// [`EventStore::request_task`].
+    /// Fails if `prompt` is blank, once the scheduler is closed, if there is no such
+    /// project, and as [`config::load`](crate::config::load),
+    /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
+    /// [`EventStore::request_task`] do.
     ///
     /// # Panics
     ///
@@ -90,9 +84,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::request`] but the one about the prompt, [`ConfigError::NoInteractiveArgs`] if
-    /// the agent cannot run interactively, and [`ConfigError::PromptNotPassed`] if it
-    /// would not get the `prompt`.
+    /// Fails as [`Scheduler::request`] does, but not for a blank prompt. Also fails if
+    /// the agent cannot run interactively or would not get the `prompt`.
     ///
     /// # Panics
     ///
@@ -142,7 +135,7 @@ impl Scheduler {
             title,
         } = new;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
-            return Err(TaskError::PromptEmpty.into());
+            return Err(Error::other("the prompt is empty"));
         }
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let limit = loaded.config.max_parallel;
@@ -163,7 +156,7 @@ impl Scheduler {
         };
         let mut store = self.open_store(project)?;
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
@@ -227,14 +220,12 @@ mod tests {
 
     use super::{NewTask, Work};
     use crate::Error;
-    use crate::branch::BranchError;
     use crate::issue::Issue;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
     use crate::scheduler::Scheduler;
     use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskState};
-    use crate::worktree::WorktreeError;
 
     /// The project `app`, whose agent and gate do nothing.
     struct Fixture {
@@ -352,20 +343,14 @@ mod tests {
         let task = fixture.start(Some("mine"), "Fix the crash").await.unwrap();
         assert_eq!(task.branch, "mine");
         let again = fixture.start(Some("mine"), "Fix the crash").await;
-        assert!(
-            matches!(
-                again,
-                Err(Error::Worktree(WorktreeError::BranchInUse { .. }))
-            ),
-            "{again:?}"
+        assert_eq!(
+            again.unwrap_err().to_string(),
+            "the branch \"mine\" is already used by task 1"
         );
         let wrong = fixture.start(Some("a..b"), "Fix the crash").await;
-        assert!(
-            matches!(
-                wrong,
-                Err(Error::Branch(BranchError::InvalidBranchName { .. }))
-            ),
-            "{wrong:?}"
+        assert_eq!(
+            wrong.unwrap_err().to_string(),
+            "\"a..b\" is not a valid branch name"
         );
     }
 }

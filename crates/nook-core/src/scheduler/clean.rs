@@ -9,18 +9,9 @@ use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::branch::base_branch;
 use crate::config::load_project;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::ProjectName;
-use crate::pull_request::PullRequestError;
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
-#[cfg(doc)]
-use crate::worktree::WorktreeError;
 use crate::worktree::{self, Cleaned, Dropped};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
@@ -39,9 +30,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project,
-    /// [`PullRequestError::PushInProgress`] if the task is being pushed, and the
-    /// errors of [`config::load`](crate::config::load) and [`worktree::clean`].
+    /// Fails if there is no such project, if the task is being pushed, and as
+    /// [`config::load`](crate::config::load) and [`worktree::clean`] do.
     ///
     /// # Panics
     ///
@@ -75,14 +65,11 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no such
-    /// project or task, [`PullRequestError::PushInProgress`] if the task is being pushed,
-    /// [`WorktreeError::NotDroppable`] if the task is active or closed,
-    /// [`WorktreeError::CopiesEdited`] if a file that nook copied into the worktree was
-    /// edited, [`TaskGitError::WorktreeGone`] or [`TaskGitError::NotOnTaskBranch`] if the worktree
-    /// is not one of the repository or is on another branch, and the errors of
-    /// committing, of [`config::load`](crate::config::load), and of the event store.
+    /// Fails once the scheduler is closed, if there is no such project or task, if the
+    /// task is being pushed, if it is active or closed, if a file that nook copied into
+    /// the worktree was edited, if the worktree is not one of the repository or is on
+    /// another branch, if the changes cannot be committed, and as
+    /// [`config::load`](crate::config::load) and the event store do.
     ///
     /// # Panics
     ///
@@ -144,10 +131,8 @@ impl Scheduler {
                 Ok(pushing) if store.task(id)?.pull_request == seen.pull_request => {
                     return Ok(pushing);
                 }
-                Ok(_) => return Err(PullRequestError::PushInProgress { id }.into()),
-                Err(Error::PullRequest(PullRequestError::PushInProgress { .. }))
-                    if Instant::now() < deadline =>
-                {
+                Ok(_) => return Err(Error::PushInProgress { id }),
+                Err(Error::PushInProgress { .. }) if Instant::now() < deadline => {
                     sleep(PUSH_POLL);
                 }
                 Err(error) => return Err(error),

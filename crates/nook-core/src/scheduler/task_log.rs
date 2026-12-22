@@ -3,13 +3,9 @@
 use super::Scheduler;
 use crate::Error;
 use crate::lock::ProjectLock;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::TaskId;
-use crate::task_log::{self, TaskLogError};
+use crate::task_log;
 use crate::task_run::with_store;
 
 impl Scheduler {
@@ -19,10 +15,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there
-    /// is no such project or task, [`TaskLogError::NotClosed`] if the task `id` is not
-    /// Cleaned or Dropped, [`TaskLogError::DeleteTaskLogs`] if a directory cannot be
-    /// deleted, and the errors of reading the event store.
+    /// Fails if there is no such project or task, if the task `id` is not Cleaned or
+    /// Dropped, if a directory cannot be deleted, and if the event store cannot be read.
     ///
     /// # Panics
     ///
@@ -42,7 +36,10 @@ impl Scheduler {
             let closed = if let Some(id) = id {
                 let state = store.task(id)?.state;
                 if !state.is_closed() {
-                    return Err(TaskLogError::NotClosed { id, state }.into());
+                    return Err(Error::other(format!(
+                        "task {id} is {state}; only the logs of a cleaned or dropped task can be \
+                         deleted"
+                    )));
                 }
                 vec![id]
             } else {

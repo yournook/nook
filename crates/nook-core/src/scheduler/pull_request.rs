@@ -4,19 +4,13 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::event::PullRequest;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::ProjectName;
-use crate::pull_request::{Plan, PullRequestError, Push, Target};
+use crate::pull_request::{Plan, Push, Target};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
 
 /// Keeps other requests from pushing a task until it is dropped.
@@ -33,9 +27,9 @@ impl<'a> Pushing<'a> {
     ) -> Result<Self, Error> {
         let key = (project.clone(), id);
         let mut running = scheduler.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         if !running.pushing.insert(key.clone()) {
-            return Err(PullRequestError::PushInProgress { id }.into());
+            return Err(Error::PushInProgress { id });
         }
         Ok(Self { scheduler, key })
     }
@@ -57,16 +51,11 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
-    /// such project or task, the errors of
-    /// [`commit_to_push`](crate::pull_request::commit_to_push),
-    /// [`BranchError::BranchNotFound`] and [`BranchError::BranchMoved`] if the branch is gone or
-    /// has another commit than the one that was checked, [`Error::NoRemote`],
-    /// [`Error::SeveralPushUrls`], and [`Error::NotOnGitHub`] if there is no
-    /// repository to push to, [`Error::GitHubCliMissing`],
-    /// [`Error::GitHubLoginMissing`], [`Error::NoAccessToRepository`], and
-    /// [`Error::GitHub`] if GitHub cannot be asked, and the errors of
-    /// [`config::load`](crate::config::load) and of the event store.
+    /// Fails if there is no such project or task, as
+    /// [`commit_to_push`](crate::pull_request::commit_to_push) does, if the branch is
+    /// gone or has another commit than the one that was checked, if there is no
+    /// repository on GitHub to push to, if GitHub cannot be asked, and as
+    /// [`config::load`](crate::config::load) and the event store do.
     ///
     /// # Panics
     ///
@@ -90,11 +79,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Scheduler::plan_pull_request`],
-    /// [`PullRequestError::PushInProgress`] if the task is being pushed,
-    /// [`PullRequestError::PushTargetChanged`] if the push would not go to `target`,
-    /// [`PullRequestError::MissingTitle`] if the title is blank, [`PullRequestError::PushFailed`], and
-    /// [`PullRequestError::PullRequestNotOpened`] if only the push was done.
+    /// Fails as [`Scheduler::plan_pull_request`] does, if the task is being pushed, if
+    /// the push would not go to `target`, if the title is blank, if the push fails, and
+    /// if only the push was done.
     ///
     /// # Panics
     ///

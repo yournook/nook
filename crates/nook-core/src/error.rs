@@ -1,117 +1,100 @@
-//! Error type shared across nook.
-//!
-//! The errors of a feature are an enum of their own next to its code, and [`Error`]
-//! has one line for it. Only what several features report or look for is a variant
-//! here.
+//! The error type of nook.
 
 use std::error::Error as _;
+use std::fmt;
 use std::os::unix::process::ExitStatusExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 
 /// An error that nook reports to the user.
 ///
-/// A variant without a message of its own has that of the error in it, and the same
-/// sources.
+/// Only what some code tells apart is a variant of its own. All else is
+/// [`Error::Other`].
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
 pub enum Error {
-    // One line for each feature, sorted by name.
-    Branch(#[from] crate::branch::BranchError),
-    Changes(#[from] crate::changes::ChangesError),
-    Config(#[from] crate::config::ConfigError),
-    Conversation(#[from] crate::conversation::ConversationError),
-    Daemon(#[from] crate::daemon::DaemonError),
-    Decision(#[from] crate::decision::DecisionError),
-    Environment(#[from] crate::environment::EnvironmentError),
-    Fix(#[from] crate::fix::FixError),
-    Issue(#[from] crate::issue::IssueError),
-    Logging(#[from] crate::logging::LoggingError),
-    NoteIssue(#[from] crate::note_issue::NoteIssueError),
-    Prepare(#[from] crate::worktree::PrepareError),
-    Project(#[from] crate::project::ProjectError),
-    PullRequest(#[from] crate::pull_request::PullRequestError),
-    Recheck(#[from] crate::recheck::RecheckError),
-    Retry(#[from] crate::retry::RetryError),
-    Scheduler(#[from] crate::scheduler::SchedulerError),
-    Store(#[from] crate::store::StoreError),
-    Subscription(#[from] crate::subscription::SubscriptionError),
-    Supervisor(#[from] crate::supervisor::SupervisorError),
-    Task(#[from] crate::task::TaskError),
-    TaskGit(#[from] crate::task_git::TaskGitError),
-    TaskLog(#[from] crate::task_log::TaskLogError),
-    Terminal(#[from] crate::terminal::TerminalError),
-    Transition(#[from] crate::transition::TransitionError),
-    Worktree(#[from] crate::worktree::WorktreeError),
-
-    /// The home directory of the current user could not be determined.
-    #[error("could not find the home directory; set HOME to an absolute path")]
-    HomeDirNotFound,
-    /// The lock file of a project could not be created or locked.
-    #[error("could not lock {}", path.display())]
-    ProjectLock {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    /// The daemon is shutting down, so it starts no new process.
-    #[error("the daemon is stopping and accepts no new processes")]
-    DaemonStopping,
-    /// A git command could not be run or exited with an unexpected failure.
-    #[error("git {command} failed: {detail}")]
-    Git {
-        command: String,
-        detail: String,
-    },
-    /// The path cannot be stored because it is not valid UTF-8.
-    #[error("the path {} is not valid UTF-8", path.display())]
-    NonUtf8Path {
-        path: PathBuf,
-    },
-    /// The repository has no remote to push to.
+    #[error("no project named \"{name}\" is registered")]
+    ProjectNotFound { name: String },
     #[error(
-        "the repository has no remote \"origin\" to push to; add one with `git remote add origin <url>`"
+        "the repository {} is not registered with nook; run `nook init` in it, or \
+         `nook project relocate <project>` if it is the repository of a project and was moved",
+        repository.display()
     )]
-    NoRemote,
-    /// A push would go to more than one repository.
-    #[error("the remote \"origin\" has several push URLs, and Nook pushes to one repository only")]
-    SeveralPushUrls,
-    /// The remote is not a repository on GitHub.
-    #[error("the remote \"origin\" is not on github.com, so there is no pull request: {url}")]
-    NotOnGitHub {
-        url: String,
-    },
-    /// Nook asks GitHub with the GitHub CLI.
+    ProjectNotRegistered { repository: PathBuf },
+    #[error("a nook daemon is already running for {}", dir.display())]
+    DaemonAlreadyRunning { dir: PathBuf },
+    #[error("no task {id}")]
+    TaskNotFound { id: crate::task::TaskId },
+    /// A task is pushed for one request at a time.
+    #[error("task {id} is being pushed; try again when that is over")]
+    PushInProgress { id: crate::task::TaskId },
     #[error(
-        "the GitHub CLI `gh` was not found; install it from https://cli.github.com and run `gh auth login`"
+        "the local branch {branch:?} does not exist in this repository; if it is the \
+         worktree.base of nook.toml or ~/.nook/nook.toml, change it there"
     )]
-    GitHubCliMissing,
-    /// The GitHub CLI has no login.
-    #[error("you are not logged in to GitHub; run `gh auth login`")]
-    GitHubLoginMissing,
+    BranchNotFound { branch: String },
+    #[error(
+        "could not determine the default branch: none of origin/HEAD, \
+         init.defaultBranch, main or master exists as a local branch"
+    )]
+    DefaultBranchNotFound,
+    /// The event store could not be created or used, which can be over when it is tried
+    /// again, such as on a full disk.
+    #[error("{what}")]
+    EventStore {
+        what: String,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     /// GitHub does not tell whether the repository is missing or hidden.
     #[error(
         "GitHub has no repository {repository} that your login can see; `gh auth status` shows the login"
     )]
-    NoAccessToRepository {
-        repository: String,
-    },
+    NoAccessToRepository { repository: String },
     /// GitHub did not do what it was asked for.
     #[error("GitHub did not answer as expected: {detail}")]
-    GitHub {
-        detail: String,
-    },
+    GitHub { detail: String },
     /// The user interrupted a step of a task. `step` names it.
     #[error("{step} was interrupted by the user")]
-    Interrupted {
-        step: String,
+    Interrupted { step: String },
+    /// What only people read: `text` says what did not work, or why a request was refused
+    /// and what to do about it.
+    #[error("{text}")]
+    Other {
+        text: String,
+        source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
-    /// A file that Nook reads or writes for git could not be used.
-    #[error("could not use {}: {detail}", path.display())]
-    GitFile {
-        path: PathBuf,
-        detail: String,
-    },
+}
+
+impl Error {
+    pub(crate) fn other(text: impl Into<String>) -> Self {
+        Self::Other {
+            text: text.into(),
+            source: None,
+        }
+    }
+
+    /// `what` did not work because of `source`.
+    pub(crate) fn failed(
+        what: impl Into<String>,
+        source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Self {
+        Self::Other {
+            text: what.into(),
+            source: Some(source.into()),
+        }
+    }
+
+    /// `git command` could not run, or `detail` is what it said when it failed.
+    pub(crate) fn git(command: &str, detail: impl fmt::Display) -> Self {
+        Self::other(format!("git {command} failed: {detail}"))
+    }
+
+    pub(crate) fn non_utf8_path(path: &Path) -> Self {
+        Self::other(format!("the path {} is not valid UTF-8", path.display()))
+    }
+
+    pub(crate) fn daemon_stopping() -> Self {
+        Self::other("the daemon is stopping and accepts no new processes")
+    }
 }
 
 /// The error and each of its sources, joined with ": ".
@@ -148,24 +131,22 @@ mod tests {
     use std::io;
 
     use super::{Error, describe};
-    use crate::daemon::DaemonError;
-    use crate::pull_request::PullRequestError;
 
     #[test]
-    fn the_error_of_a_feature_adds_nothing_to_the_message_or_the_chain() {
-        let error = Error::from(DaemonError::DaemonLock {
-            path: "/n/daemon.lock".into(),
-            source: io::Error::other("the disk is full"),
-        });
+    fn a_source_is_not_in_the_message_but_in_the_chain() {
+        let error = Error::failed(
+            "could not lock /n/daemon.lock",
+            io::Error::other("the disk is full"),
+        );
         assert_eq!(error.to_string(), "could not lock /n/daemon.lock");
         let source = error.source().unwrap();
         assert!(source.is::<io::Error>(), "{source:?}");
         assert!(source.source().is_none());
 
-        let nested = Error::from(PullRequestError::PullRequestNotOpened {
-            branch: "nook/1".to_owned(),
-            source: Box::new(error),
-        });
+        let nested = Error::failed(
+            "nook/1 was pushed, but no pull request was opened; try again to open it",
+            error,
+        );
         assert_eq!(
             describe(&nested),
             "nook/1 was pushed, but no pull request was opened; try again to open it: \

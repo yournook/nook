@@ -13,7 +13,6 @@
 //! However many clients ask, the changes are computed at most once in [`INTERVAL`],
 //! and Git is at rest for most of the time also if it is slow.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::fs::{self, File, OpenOptions};
@@ -24,7 +23,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub use error::ChangesError;
 use rustix::fs::OFlags;
 use serde::{Deserialize, Serialize};
 
@@ -33,8 +31,6 @@ use crate::bases::Bases;
 use crate::commits::{FILE_HEADER, name_in_header};
 use crate::error::describe;
 use crate::protocol::base64_text;
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
 use crate::task_git::{Differing, TaskGit};
 
 /// The shortest time between two computations.
@@ -155,8 +151,8 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Git`] if git fails, but not if only the files that are not
-    /// committed cannot be kept. Those then count as changes of the agent.
+    /// Fails if git fails, but not if only the files that are not committed cannot be
+    /// kept. Those then count as changes of the agent.
     pub(crate) fn open(
         mut git: TaskGit,
         base_commit: String,
@@ -193,7 +189,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns [`ChangesError::ReadChanges`] if the last computation failed.
+    /// Fails if the last computation failed.
     pub(crate) fn since(
         &mut self,
         known: Option<u64>,
@@ -209,10 +205,9 @@ impl Changes {
             }
         }
         match &self.latest {
-            Err(detail) => Err(ChangesError::ReadChanges {
-                detail: detail.clone(),
-            }
-            .into()),
+            Err(detail) => Err(Error::other(format!(
+                "could not read the changes: {detail}"
+            ))),
             Ok(_) if known.is_some_and(|known| known >= self.changed_at) => {
                 Ok((self.computed, None))
             }
@@ -226,7 +221,7 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Returns the errors of git, and [`TaskGitError::NotOnTaskBranch`].
+    /// Fails if git fails or the worktree is not on the branch of the task.
     pub(crate) fn is_untouched(&self, branch: &str) -> Result<bool, Error> {
         self.git.ensure_on_branch(branch)?;
         if self.git.head()? != self.head_at_start {
@@ -452,15 +447,13 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{
-        Change, Changes, ChangesError, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH,
-        rest_after,
+        Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
     };
-    use crate::Error;
     use crate::bases::Bases;
     use crate::event::{Event, RecordedEvent};
     use crate::pull_request::{Mergeability, PullRequestState, PullRequestStatus, Rules};
     use crate::task::TaskId;
-    use crate::task_git::{TaskGit, TaskGitError};
+    use crate::task_git::TaskGit;
 
     fn repo(home: &TempHome) -> TestRepo {
         // Both characters mean something in the variable that names more objects.
@@ -776,10 +769,10 @@ mod tests {
 
         repo.git(&["switch", "-q", "-c", "other"]);
         let elsewhere = changes.is_untouched("main");
-        assert!(matches!(
-            elsewhere,
-            Err(Error::TaskGit(TaskGitError::NotOnTaskBranch { .. }))
-        ));
+        assert_eq!(
+            elsewhere.unwrap_err().to_string(),
+            "the worktree is on refs/heads/other, not on the task's branch \"main\""
+        );
         repo.git(&["switch", "-q", "main"]);
         repo.git(&["commit", "-q", "--allow-empty", "-m", "no files"]);
         assert!(!is_untouched());
@@ -817,10 +810,11 @@ mod tests {
         changes.rests_until = None;
         for _ in 0..2 {
             let failure = changes.since(Some(1));
-            assert!(matches!(
-                failure,
-                Err(Error::Changes(ChangesError::ReadChanges { .. }))
-            ));
+            let message = failure.unwrap_err().to_string();
+            assert!(
+                message.starts_with("could not read the changes: git "),
+                "{message}"
+            );
         }
 
         fs::rename(&away, &head).unwrap();

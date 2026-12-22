@@ -7,23 +7,15 @@ use tokio::task::spawn_blocking;
 
 use super::Scheduler;
 use crate::Error;
-#[cfg(doc)]
-use crate::branch::BranchError;
 use crate::branch::ensure_at;
 use crate::config::load_project;
 use crate::event::StateChanged;
 use crate::limit::GateLimit;
 use crate::prepared;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::recheck::RecheckError;
 use crate::recheck::{self, Recheck};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, TaskGitError};
+use crate::task_git::{TaskGit, worktree_gone};
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -50,13 +42,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::DaemonStopping`] once the scheduler is closed,
-    /// [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is no
-    /// such project or task, [`RecheckError::NotRecheckable`], [`RecheckError::RejectedTask`],
-    /// [`RecheckError::NoMoreTime`], [`TaskError::CommitMissing`], [`BranchError::BranchNotFound`],
-    /// [`BranchError::BranchMoved`], [`TaskGitError::WorktreeGone`],
-    /// [`TaskGitError::WorktreeChanged`], [`RecheckError::NoFreeSlot`], the errors of
-    /// [`config::load`](crate::config::load) and of the event store.
+    /// Fails once the scheduler is closed, if there is no such project or task, if a
+    /// check above refuses, and as [`config::load`](crate::config::load) and the event
+    /// store do.
     ///
     /// # Panics
     ///
@@ -96,11 +84,7 @@ impl Scheduler {
         let repo = &registered.git_dir;
         ensure_at(repo, id, &task.branch, &recheck.commit, "rechecked")?;
         if !has_worktree(repo, &task)? || !task.worktree.exists() {
-            return Err(TaskGitError::WorktreeGone {
-                id,
-                path: task.worktree,
-            }
-            .into());
+            return Err(worktree_gone(id, &task.worktree));
         }
         // What the agent may have changed in the worktree is compared here, and
         // again when the run starts.
@@ -113,7 +97,7 @@ impl Scheduler {
             .ensure_matches(&recheck.commit, &prepared)?;
 
         let mut running = self.running();
-        let running = running.as_mut().ok_or(Error::DaemonStopping)?;
+        let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Queued tasks have waited longer, so they take free slots first.

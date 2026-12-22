@@ -8,18 +8,13 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
-use super::PrepareError;
-use super::WorktreeError;
 use crate::Error;
-use crate::branch::{BranchError, resolve_branch};
+use crate::branch::resolve_branch;
 use crate::event::{Event, StateChanged, WorktreePrepared, current_run};
 use crate::git::{failure, git, run, run_git, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, SetAside};
 use crate::store::EventStore;
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -107,14 +102,11 @@ impl fmt::Display for Outcome {
 ///
 /// # Errors
 ///
-/// Returns [`Error::ProjectLock`] if the project lock cannot be taken,
-/// [`TaskError::TaskNotFound`] if there is no such task,
-/// [`WorktreeError::NotCleanable`] if the task is Preparing, Running, Verifying,
-/// or already Cleaned, [`WorktreeError::WorktreeDirty`] if the worktree has
-/// uncommitted changes, [`PrepareError::RemovePrepared`] if a prepared file cannot be
-/// removed, [`BranchError::BranchNotFound`] if `base` is not a local branch, and
-/// [`Error::Git`] if git cannot be run or a git command fails. It also returns
-/// the errors of [`EventStore::change_state`].
+/// Fails if the project lock cannot be taken, if there is no such task, if it is
+/// Preparing, Running, Verifying, or already Cleaned, if the worktree has uncommitted
+/// changes, if a prepared file cannot be removed, if `base` is not a local branch, and if
+/// git cannot be run or a git command fails. Also fails as [`EventStore::change_state`]
+/// does.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,
@@ -155,10 +147,10 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
         Trigger::Clean
     };
     StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
-        WorktreeError::NotCleanable {
-            id,
-            state: task.state,
-        }
+        Error::other(format!(
+            "task {id} is {}; only a queued, passed, failed, or error task can be cleaned",
+            task.state
+        ))
     })?;
     Ok((task, trigger))
 }
@@ -184,7 +176,7 @@ fn remove_worktree_and_branch(
         Vec::new()
     };
     let base_commit = resolve_branch(repo, base)?;
-    let branch_commit = branch_commit.ok_or_else(|| BranchError::BranchNotFound {
+    let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
     let merged = git(
@@ -219,9 +211,9 @@ pub(super) fn remove_worktree(
     worktree: &Path,
     untracked_prepared: Vec<PathBuf>,
 ) -> Result<(), Error> {
-    let name = worktree.to_str().ok_or_else(|| Error::NonUtf8Path {
-        path: worktree.to_path_buf(),
-    })?;
+    let name = worktree
+        .to_str()
+        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let aside = SetAside::new(worktree, untracked_prepared)?;
     if let Err(error) = run_git(repo, &["worktree", "remove", name]) {
         aside.restore();
@@ -261,16 +253,16 @@ fn check_no_changes(
             .map(Path::to_path_buf)
             .collect())
     } else {
-        Err(WorktreeError::WorktreeDirty {
-            path: worktree.to_path_buf(),
-            // A path may contain control characters, even a newline.
-            changes: changes
-                .iter()
-                .map(|record| record.replace(char::is_control, "?"))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        }
-        .into())
+        // A path may contain control characters, even a newline.
+        let changes = changes
+            .iter()
+            .map(|record| record.replace(char::is_control, "?"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        Err(Error::other(format!(
+            "the worktree {} has uncommitted changes and was not removed:\n{changes}",
+            worktree.display()
+        )))
     }
 }
 
@@ -290,7 +282,7 @@ fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepar
 pub(super) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
-        Err(Error::Branch(BranchError::BranchNotFound { .. })) => Ok(None),
+        Err(Error::BranchNotFound { .. }) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -338,7 +330,6 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{branch_commit, delete_branch};
-    use crate::Error;
 
     #[test]
     fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {
@@ -351,7 +342,10 @@ mod tests {
 
         let deleted = delete_branch(repo.path(), "task", &compared);
 
-        assert!(matches!(deleted, Err(Error::Git { .. })), "{deleted:?}");
+        let message = deleted.unwrap_err().to_string();
+        let failed = format!("git update-ref --no-deref -d refs/heads/task {compared} failed: ");
+        assert!(message.starts_with(&failed), "{message}");
+        assert!(message.contains("but expected"), "{message}");
         let commit = branch_commit(repo.path(), "task").unwrap();
         assert_eq!(commit, Some(moved.clone()));
         delete_branch(repo.path(), "task", &moved).unwrap();

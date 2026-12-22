@@ -47,8 +47,7 @@ impl ProjectLock {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ProjectLock`] if the lock file cannot be created or
-    /// locked.
+    /// Fails if the lock file cannot be created or locked.
     pub fn acquire(path: &Path) -> Result<Self, Error> {
         let file = open(path)?;
         file.lock().map_err(lock_error(path))?;
@@ -91,8 +90,5 @@ fn open(path: &Path) -> Result<File, Error> {
 }
 
 fn lock_error(path: &Path) -> impl Fn(io::Error) -> Error {
-    move |source| Error::ProjectLock {
-        path: path.to_path_buf(),
-        source,
-    }
+    move |source| Error::failed(format!("could not lock {}", path.display()), source)
 }

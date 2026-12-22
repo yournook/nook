@@ -6,17 +6,14 @@
 //! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
-mod error;
 pub(crate) mod event;
 pub(crate) mod protocol;
 
 use std::path::{Path, PathBuf};
 
-pub use error::RetryError;
-
 use crate::Error;
 use crate::bases::Bases;
-use crate::branch::{BranchError, resolve_branch};
+use crate::branch::resolve_branch;
 use crate::config::{LoadedConfig, Worktree};
 use crate::event::{Event, RecordedEvent, StateChanged, WorktreePrepared, current_run};
 use crate::git::git_line;
@@ -26,8 +23,6 @@ use crate::recheck::earlier_checks;
 use crate::requests::Requests;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -207,10 +202,8 @@ impl History {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`TaskGit::reopen`], among them
-    /// [`TaskGitError::WorktreeGone`], [`TaskGitError::NotOnTaskBranch`] if another branch or
-    /// none is checked out, and [`BranchError::BranchNotFound`] or
-    /// [`RetryError::DroppedBranchGone`] if the task branch is gone.
+    /// Fails as [`TaskGit::reopen`] does, among other things if the worktree is gone, if
+    /// another branch or none is checked out, and if the task branch is gone.
     pub(crate) fn find_worktree(
         &self,
         repo: &Path,
@@ -227,13 +220,11 @@ impl History {
                 Ok(_) => Ok(Found::Branch {
                     base_commit: base_commit.clone(),
                 }),
-                Err(Error::Branch(BranchError::BranchNotFound { branch })) => {
-                    Err(RetryError::DroppedBranchGone {
-                        id: task.id,
-                        branch,
-                    }
-                    .into())
-                }
+                Err(Error::BranchNotFound { branch }) => Err(Error::other(format!(
+                    "the branch {branch:?} of the dropped task {} is gone, so the task cannot run \
+                     again",
+                    task.id
+                ))),
                 Err(error) => Err(error),
             };
         }
@@ -252,9 +243,11 @@ impl History {
         let base_head = resolve_branch(repo, base)?;
         git_line(repo, &["merge-base", &head, &base_head])?
             .map(|base_commit| Found::Worktree { base_commit })
-            .ok_or_else(|| Error::Git {
-                command: format!("merge-base {head} {base_head}"),
-                detail: "the branches have no common commit".to_owned(),
+            .ok_or_else(|| {
+                Error::git(
+                    &format!("merge-base {head} {base_head}"),
+                    "the branches have no common commit",
+                )
             })
     }
 }
@@ -274,10 +267,14 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
 ///
 /// # Errors
 ///
-/// Returns [`RetryError::NotRetryable`].
+/// Fails if the task is in another state.
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),
-        state => Err(RetryError::NotRetryable { id: task.id, state }.into()),
+        state => Err(Error::other(format!(
+            "task {} is {state}; only a task that failed, ended in an error, or was dropped can be \
+             retried",
+            task.id
+        ))),
     }
 }

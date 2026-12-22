@@ -6,8 +6,6 @@ use super::Scheduler;
 use crate::Error;
 use crate::decision;
 use crate::event::Verdict;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
 use crate::protocol::TaskDecided;
 use crate::task::TaskId;
@@ -20,8 +18,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] if there is no such project, and the
-    /// errors of [`decision::decide`].
+    /// Fails if there is no such project, and as [`decision::decide`] does.
     ///
     /// # Panics
     ///

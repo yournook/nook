@@ -10,8 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    Checks, GitHub, Open, PullRequestError, PullRequestState, PullRequestStatus, Readiness, Review,
-    repository_with,
+    Checks, GitHub, Open, PullRequestState, PullRequestStatus, Readiness, Review, repository_with,
 };
 use crate::Error;
 use crate::event::PullRequest;
@@ -102,15 +101,14 @@ pub(crate) fn to_merge<'a>(
 ) -> Result<&'a PullRequest, Error> {
     let pull_request = pull_request
         .filter(|_| !state.is_closed())
-        .ok_or(PullRequestError::NoOpenPullRequest { id })?;
+        .ok_or_else(|| no_open_pull_request(id))?;
     let why = match readiness {
         Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
         Readiness::Open(open) if open.has_other_commits() => {
-            return Err(PullRequestError::OtherCommits {
-                number: pull_request.number,
-                url: pull_request.url.clone(),
-            }
-            .into());
+            return Err(Error::other(format!(
+                "pull request #{} has commits that no gate checked, so merge it at {}",
+                pull_request.number, pull_request.url
+            )));
         }
         Readiness::Open(open) => Some(stopped_by(open)),
         Readiness::NeedsYou(problems) => problems.first().map(ToString::to_string),
@@ -118,11 +116,15 @@ pub(crate) fn to_merge<'a>(
         Readiness::NotPushed => Some("it lacks the last commit of the task".to_owned()),
         Readiness::Merged => None,
     };
-    Err(PullRequestError::NotMergeable {
-        number: pull_request.number,
-        why: why.unwrap_or_default(),
-    }
-    .into())
+    Err(Error::other(format!(
+        "pull request #{} cannot be merged now: {}",
+        pull_request.number,
+        why.unwrap_or_default()
+    )))
+}
+
+pub(crate) fn no_open_pull_request(id: TaskId) -> Error {
+    Error::other(format!("task {id} has no open pull request"))
 }
 
 /// Why an open pull request that needs nothing of the user is not merged now.
@@ -146,7 +148,7 @@ pub(crate) fn to_close<'a>(
     let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
     pull_request
         .filter(|_| is_open && !state.is_closed())
-        .ok_or(PullRequestError::NoOpenPullRequest { id }.into())
+        .ok_or_else(|| no_open_pull_request(id))
 }
 
 /// What a merge of the pull request of `task` would be now.
@@ -157,7 +159,7 @@ pub(crate) fn merge_target(task: &TaskOverview) -> Result<MergeTarget, Error> {
     let status = task.pull_request_status.as_ref();
     let base = status.map(|status| status.base.clone());
     let (Some(repository), Some(base)) = (repository_with(pull_request), base) else {
-        return Err(PullRequestError::NoOpenPullRequest { id }.into());
+        return Err(no_open_pull_request(id));
     };
     Ok(MergeTarget {
         repository,
@@ -206,12 +208,10 @@ impl GitHub<'_> {
         self.send("POST", &format!("issues/{number}/comments"), &request)
             .map(|IgnoredAny| ())
             .map_err(|source| match source {
-                Error::GitHub { detail } => PullRequestError::PullRequestNotEnded {
-                    number,
-                    what: "closed",
-                    detail: format!("the reason could not be written there: {detail}"),
-                }
-                .into(),
+                Error::GitHub { detail } => Error::other(format!(
+                    "pull request #{number} was not closed: the reason could not be written there: \
+                     {detail}"
+                )),
                 other => other,
             })
     }
@@ -233,12 +233,9 @@ impl GitHub<'_> {
 /// what is missing.
 fn not_done(what: &'static str, number: u64, error: Error) -> Error {
     match error {
-        Error::GitHub { detail } => PullRequestError::PullRequestNotEnded {
-            number,
-            what,
-            detail,
+        Error::GitHub { detail } => {
+            Error::other(format!("pull request #{number} was not {what}: {detail}"))
         }
-        .into(),
         other => other,
     }
 }

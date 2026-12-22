@@ -36,9 +36,6 @@ use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged, curren
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-#[cfg(doc)]
-use crate::task_git::TaskGitError;
-use crate::task_log::TaskLogError;
 use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
@@ -62,11 +59,9 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 ///
 /// # Errors
 ///
-/// Returns [`TaskGitError::NotOnTaskBranch`] if the agent left another branch or no
-/// branch checked out, [`TaskGitError::NestedRepository`] if it left a new repository in
-/// the worktree, [`Error::Git`] if git cannot be run or a git command
-/// fails, [`TaskLogError::WriteTaskDiff`] if the diff cannot be written, and the errors
-/// of recording in the store.
+/// Fails if the agent left another branch or no branch checked out or a new repository in
+/// the worktree, if git cannot be run or a git command fails, if the diff cannot be
+/// written, and if the store cannot record it.
 ///
 /// # Panics
 ///
@@ -109,8 +104,12 @@ async fn commit_and_record(
             let base_commit = bases.merged(&git, &base_commit)?;
             let recorded = commit(&git, &task, run, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
-            write_private(&diff, &patch)
-                .map_err(|source| TaskLogError::WriteTaskDiff { path: diff, source })?;
+            write_private(&diff, &patch).map_err(|source| {
+                Error::failed(
+                    format!("could not write the diff {}", diff.display()),
+                    source,
+                )
+            })?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary))
         })
@@ -190,10 +189,7 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         .split_terminator('\0')
         .map(parse_numstat)
         .collect::<Option<_>>()
-        .ok_or_else(|| Error::Git {
-            command: "diff-tree".to_owned(),
-            detail: "unexpected output".to_owned(),
-        })?;
+        .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
     Ok(DiffSummary { base_commit, files })
 }
 

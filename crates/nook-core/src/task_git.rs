@@ -8,15 +8,12 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
-mod error;
-
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Read as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub use error::TaskGitError;
 use rustix::fs::OFlags;
 
 use crate::Error;
@@ -56,6 +53,16 @@ pub struct TaskGit {
     filled_in: Vec<PathBuf>,
 }
 
+/// The worktree of a task that was to run again is gone, or is no longer one of the
+/// repository.
+pub(crate) fn worktree_gone(id: TaskId, worktree: &Path) -> Error {
+    Error::other(format!(
+        "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
+         the task cannot run again",
+        worktree.display()
+    ))
+}
+
 impl TaskGit {
     /// Finds the repository of `worktree`, which no agent may have changed yet.
     /// `index` is where to keep the index, from
@@ -63,8 +70,7 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Git`] if `worktree` is in no repository or a file of it
-    /// cannot be read.
+    /// Fails if `worktree` is in no repository or a file of it cannot be read.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let dir = |which| {
             let args = ["rev-parse", "--path-format=absolute", which];
@@ -97,16 +103,10 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Returns [`TaskGitError::WorktreeGone`] if the worktree is not one of the
-    /// repository in this sense, and [`Error::Git`] if git cannot be run or a
-    /// file of the Git directory cannot be read.
+    /// Fails if the worktree is not one of the repository in this sense, if git cannot be
+    /// run, and if a file of the Git directory cannot be read.
     pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
-        let gone = || {
-            Error::from(TaskGitError::WorktreeGone {
-                id,
-                path: worktree.to_path_buf(),
-            })
-        };
+        let gone = || worktree_gone(id, worktree);
         let dir = |dir: &Path, which| {
             let args = ["rev-parse", "--path-format=absolute", which];
             git::run_git(dir, &args).map(|path| PathBuf::from(path.trim_end_matches('\n')))
@@ -172,11 +172,10 @@ impl TaskGit {
         if head.as_deref() == Some(&format!("refs/heads/{branch}")) {
             return Ok(());
         }
-        Err(TaskGitError::NotOnTaskBranch {
-            branch: branch.to_owned(),
-            head,
-        }
-        .into())
+        Err(Error::other(format!(
+            "the worktree is on {}, not on the task's branch {branch:?}",
+            head.as_deref().unwrap_or("a detached HEAD")
+        )))
     }
 
     /// Runs git and returns its standard output.
@@ -262,9 +261,7 @@ impl TaskGit {
     /// names an ignored file. It also covers a path that the agent has staged.
     pub(crate) fn leave_out(&self, prepared: &[PathBuf]) -> Result<(), Error> {
         for path in prepared {
-            let path = path
-                .to_str()
-                .ok_or_else(|| Error::NonUtf8Path { path: path.clone() })?;
+            let path = path.to_str().ok_or_else(|| Error::non_utf8_path(path))?;
             let tracked = self.run(&["ls-tree", "HEAD", "--", path])?;
             if tracked.is_empty() {
                 self.run(&[
@@ -405,7 +402,10 @@ impl TaskGit {
         let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
         let entries = self.run(&["ls-files", "--stage", "-z"])?;
         match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
-            Some((path, _)) => Err(TaskGitError::NestedRepository { path: path.into() }.into()),
+            Some((path, _)) => Err(Error::other(format!(
+                "{path} is a git repository of its own, so its files would not be in the commit; \
+                 add a submodule to the base branch first"
+            ))),
             None => Ok(()),
         }
     }
@@ -464,11 +464,11 @@ impl TaskGit {
             .iter()
             .map(|change| change.replace(char::is_control, "?"))
             .collect();
-        Err(TaskGitError::WorktreeChanged {
-            commit: commit.to_owned(),
-            changes: changes.join("\n"),
-        }
-        .into())
+        Err(Error::other(format!(
+            "the worktree does not match the commit {commit}, so a result would not belong to it \
+             (ignore the files that a check writes):\n{}",
+            changes.join("\n")
+        )))
     }
 
     /// Adds to `changes` how the submodule at `path` differs from `commit`. Git
@@ -621,8 +621,5 @@ fn alternate(path: &Path) -> String {
 }
 
 pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
-    Error::GitFile {
-        path: path.to_path_buf(),
-        detail: error.to_string(),
-    }
+    Error::other(format!("could not use {}: {error}", path.display()))
 }

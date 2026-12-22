@@ -38,7 +38,7 @@ pub(crate) const PATCH_OPTIONS: [&str; 6] = [
 ///
 /// # Errors
 ///
-/// Returns [`Error::Git`] only if git cannot be started.
+/// Fails only if git cannot be started.
 pub(crate) fn run(repo: &Path, args: &[&str]) -> Result<Output, Error> {
     let mut command = command(repo);
     command.args(args);
@@ -86,10 +86,7 @@ pub(crate) fn set_up_with_hooks(command: &mut Command, dir: &Path) {
 }
 
 fn start(args: &[&str], mut command: Command) -> Result<Output, Error> {
-    spawn::output(&mut command).map_err(|error| Error::Git {
-        command: args.join(" "),
-        detail: error.to_string(),
-    })
+    spawn::output(&mut command).map_err(|error| Error::git(&args.join(" "), error))
 }
 
 /// Runs git in `repo`. Returns `None` when git exits with status 1, which the
@@ -148,10 +145,7 @@ pub(crate) fn bytes_up_to(
     args: &[&str],
     mut command: Command,
 ) -> Result<Vec<u8>, Error> {
-    let io_error = |error: std::io::Error| Error::Git {
-        command: args.join(" "),
-        detail: error.to_string(),
-    };
+    let io_error = |error: std::io::Error| Error::git(&args.join(" "), error);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -173,10 +167,7 @@ pub(crate) fn bytes_up_to(
 }
 
 pub(crate) fn failure(args: &[&str], stderr: &[u8]) -> Error {
-    Error::Git {
-        command: args.join(" "),
-        detail: String::from_utf8_lossy(stderr).trim().to_owned(),
-    }
+    Error::git(&args.join(" "), String::from_utf8_lossy(stderr).trim())
 }
 
 /// The path in a record of `git status --porcelain -z`, if it is untracked.
@@ -204,7 +195,6 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::run_git;
-    use crate::Error;
 
     #[test]
     fn a_failure_says_only_what_went_wrong() {
@@ -214,10 +204,10 @@ mod tests {
 
         let failed = run_git(repo.path(), &["merge-base", "HEAD", "nonsense"]);
 
-        let Err(Error::Git { detail, .. }) = failed else {
-            panic!("{failed:?}");
-        };
-        assert_eq!(detail, "fatal: Not a valid object name nonsense");
+        assert_eq!(
+            failed.unwrap_err().to_string(),
+            "git merge-base HEAD nonsense failed: fatal: Not a valid object name nonsense"
+        );
     }
 
     /// The agent can write the commit graph, a cache in which Git looks up the parents of

@@ -4,16 +4,10 @@ use tokio::task::spawn_blocking;
 
 use super::{Controls, Scheduler};
 use crate::Error;
-#[cfg(doc)]
-use crate::changes::ChangesError;
 use crate::changes::ChangesSoFar;
-#[cfg(doc)]
-use crate::project::ProjectError;
 use crate::project::{ProjectName, Registry};
-#[cfg(doc)]
-use crate::task::TaskError;
 use crate::task::{TaskId, TaskState};
-use crate::terminal::{Attachment, TerminalError, TerminalSize};
+use crate::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
     /// Attaches a client to the terminal of the agent of an interactive task. The
@@ -24,11 +18,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
-    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
-    /// interactive, [`TerminalError::SessionEnded`] if it has ended,
-    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
-    /// reading the event store.
+    /// Fails if there is no such project or task, if the task is not interactive, if it
+    /// has ended, once the scheduler is closed, and if the event store cannot be read.
     ///
     /// # Panics
     ///
@@ -50,7 +41,7 @@ impl Scheduler {
                 })
                 .await?;
             if !interactive {
-                return Err(TerminalError::NotInteractive { id }.into());
+                return Err(not_interactive(id));
             }
             // A task leaves the queue while the lock is held, so one that is seen
             // as started here has its controls, or had them.
@@ -59,12 +50,16 @@ impl Scheduler {
                     .controls
                     .get(&(project.clone(), id))
                     .map(|controls| controls.terminal.clone()),
-                None => return Err(Error::DaemonStopping),
+                None => return Err(Error::daemon_stopping()),
             };
             match terminal {
                 Some(terminal) => return Ok(terminal.attach(size)),
                 None if state == TaskState::Queued => {}
-                None => return Err(TerminalError::SessionEnded { id, state }.into()),
+                None => {
+                    return Err(Error::other(format!(
+                        "task {id} is {state}; its session has ended"
+                    )));
+                }
             }
             recorded
                 .changed()
@@ -79,11 +74,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns [`ProjectError::ProjectNotFound`] and [`TaskError::TaskNotFound`] if there is
-    /// no such project or task, [`TerminalError::NotInteractive`] if the task is not
-    /// interactive, [`TerminalError::NoSession`] if its agent does not run,
-    /// [`Error::DaemonStopping`] once the scheduler is closed, and the errors of
-    /// reading the event store.
+    /// Fails if there is no such project or task, if the task is not interactive, if its
+    /// agent does not run, once the scheduler is closed, and if the event store cannot be
+    /// read.
     ///
     /// # Panics
     ///
@@ -108,8 +101,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`finish_session`](Self::finish_session), and
-    /// [`ChangesError::ReadChanges`] if the changes cannot be found out.
+    /// Fails as [`finish_session`](Self::finish_session) does, and if the changes cannot
+    /// be found out.
     ///
     /// # Panics
     ///
@@ -148,18 +141,23 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let store = self.open_store(project)?;
         let running = self.running();
-        let running = running.as_ref().ok_or(Error::DaemonStopping)?;
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let task = store.task(id)?;
         if !task.interactive {
-            return Err(TerminalError::NotInteractive { id }.into());
+            return Err(not_interactive(id));
         }
         match running.controls.get(&(project.clone(), id)) {
             Some(controls) if states.contains(&task.state) => Ok(with(controls)),
-            _ => Err(TerminalError::NoSession {
-                id,
-                state: task.state,
-            }
-            .into()),
+            _ => Err(Error::other(format!(
+                "task {id} is {}; no session runs",
+                task.state
+            ))),
         }
     }
+}
+
+fn not_interactive(id: TaskId) -> Error {
+    Error::other(format!(
+        "task {id} is not interactive, so there is no session to attach to"
+    ))
 }

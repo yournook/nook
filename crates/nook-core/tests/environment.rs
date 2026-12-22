@@ -12,12 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
 use std::time::{Duration, Instant};
 
-use nook_core::Error;
 use nook_core::config::{Config, ConfigFile, Settings};
 use nook_core::daemon::Daemon;
-use nook_core::environment::{
-    CheckVariables, Environment, EnvironmentError, TASK_VARIABLES, TaskVariables,
-};
+use nook_core::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
@@ -326,10 +323,12 @@ async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let error = result.unwrap_err();
 
     assert!(start.elapsed() < 2 * DEADLINE);
-    let Error::Environment(EnvironmentError::LoginShell { reason, .. }) = &error else {
-        panic!("expected LoginShell, got {error:?}");
-    };
-    assert!(reason.contains("did not finish within 2s"), "{reason}");
+    let message = error.to_string();
+    assert!(
+        message.starts_with("could not load the environment from the login shell ")
+            && message.contains(": it did not finish within 2s; "),
+        "{message}"
+    );
     wait_until(DEADLINE, || {
         match live_processes_in_group(pgid).as_slice() {
             [] => Ok(()),

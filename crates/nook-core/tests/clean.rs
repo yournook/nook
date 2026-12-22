@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::branch::{BranchError, BranchName, default_branch};
+use nook_core::branch::{BranchName, default_branch};
 use nook_core::config::{self};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
@@ -13,8 +13,8 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::{TransitionError, Trigger};
-use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, WorktreeError};
+use nook_core::transition::Trigger;
+use nook_core::worktree::{self, KeptBecause, Outcome, Preparation};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
@@ -140,9 +140,12 @@ impl Fixture {
     fn assert_dirty(&mut self, task: &Task, changes: &str) {
         let before = self.refs_and_worktrees();
         let error = self.clean(task).unwrap_err();
-        assert!(
-            matches!(&error, Error::Worktree(WorktreeError::WorktreeDirty { changes: actual, .. }) if actual == changes),
-            "got {error:?}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "the worktree {} has uncommitted changes and was not removed:\n{changes}",
+                task.worktree.display()
+            )
         );
         assert_eq!(self.refs_and_worktrees(), before);
         assert_eq!(&self.store.task(task.id).unwrap(), task);
@@ -269,10 +272,10 @@ fn a_worktree_with_uncommitted_changes_is_not_removed() {
     let error = fixture.clean(&task).unwrap_err();
 
     assert!(
-        matches!(error, Error::Worktree(WorktreeError::WorktreeDirty { .. })),
-        "got {error:?}"
+        error
+            .to_string()
+            .contains("has uncommitted changes and was not removed:\n")
     );
-    assert!(error.to_string().contains("uncommitted changes"));
     assert!(error.to_string().contains("new.txt"));
     assert_eq!(
         std::fs::read_to_string(task.worktree.join("nook.toml")).unwrap(),
@@ -320,12 +323,9 @@ fn cleaning_a_queued_task_cancels_it_for_good() {
     assert_eq!(fixture.refs_and_worktrees(), before);
     let error =
         StateChanged::new(TaskState::Cleaned, Trigger::SlotFreed, "go".to_owned()).unwrap_err();
-    assert!(
-        matches!(
-            error,
-            Error::Transition(TransitionError::InvalidTransition { .. })
-        ),
-        "got {error:?}"
+    assert_eq!(
+        error.to_string(),
+        "a cleaned task cannot take the trigger slot_freed"
     );
     assert_eq!(
         fixture.store.task(task.id).unwrap().state,
@@ -343,15 +343,9 @@ fn a_running_task_cannot_be_cleaned() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(
-        matches!(
-            error,
-            Error::Worktree(WorktreeError::NotCleanable {
-                state: TaskState::Running,
-                ..
-            })
-        ),
-        "got {error:?}"
+    assert_eq!(
+        error.to_string(),
+        "task 1 is running; only a queued, passed, failed, or error task can be cleaned"
     );
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
     assert_eq!(fixture.branch_commit("nook/1"), commit);
@@ -405,9 +399,9 @@ fn a_branch_that_existed_before_the_task_is_kept() {
     let task = fixture.task("feature/x");
     let base = fixture.base();
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
-    assert!(
-        matches!(error, Error::Worktree(WorktreeError::BranchExists { .. })),
-        "got {error:?}"
+    assert_eq!(
+        error.to_string(),
+        "the branch \"feature/x\" already exists, so the task was not started"
     );
     let task = fixture.advance(task.id, &TO_ERROR);
     let before = fixture.refs_and_worktrees();
@@ -430,9 +424,12 @@ fn an_unrelated_worktree_at_the_task_path_is_not_removed() {
     std::fs::create_dir_all(&task.worktree).unwrap();
     let base = fixture.base();
     let error = worktree::create(&fixture.lock(), fixture.repo.path(), &task, &base).unwrap_err();
-    assert!(
-        matches!(error, Error::Worktree(WorktreeError::WorktreeExists { .. })),
-        "got {error:?}"
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "{} already exists, so the task was not started",
+            task.worktree.display()
+        )
     );
     let task = fixture.advance(task.id, &TO_ERROR);
 
@@ -468,9 +465,9 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(
-        matches!(error, Error::Worktree(WorktreeError::NotCleanable { .. })),
-        "got {error:?}"
+    assert_eq!(
+        error.to_string(),
+        "task 1 is cleaned; only a queued, passed, failed, or error task can be cleaned"
     );
 }
 
@@ -491,7 +488,7 @@ fn a_missing_base_branch_changes_nothing() {
     .unwrap_err();
 
     assert!(
-        matches!(error, Error::Branch(BranchError::BranchNotFound { .. })),
+        matches!(error, Error::BranchNotFound { .. }),
         "got {error:?}"
     );
     assert_eq!(fixture.refs_and_worktrees(), before);
@@ -585,6 +582,16 @@ fn a_directory_in_place_of_a_shared_link_is_not_removed() {
     assert_eq!(read(target.join("work.txt")), "work");
 }
 
+/// The agent chooses the name, and the error is printed on a terminal.
+#[test]
+fn control_characters_in_the_name_of_a_changed_file_are_not_printed() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_FAILED);
+    std::fs::write(task.worktree.join("a\nb\u{1b}[2J"), "x").unwrap();
+
+    fixture.assert_dirty(&task, "?? a?b?[2J");
+}
+
 #[test]
 fn an_edited_untracked_copy_is_not_removed() {
     let mut fixture = Fixture::new();
@@ -635,7 +642,13 @@ fn prepared_files_are_put_back_when_git_refuses_to_remove_the_worktree() {
 
     let error = fixture.clean(&task).unwrap_err();
 
-    assert!(matches!(error, Error::Git { .. }), "got {error:?}");
+    let message = error.to_string();
+    let failed = format!("git worktree remove {worktree} failed: ");
+    assert!(message.starts_with(&failed), "{message}");
+    assert!(
+        message.contains("cannot remove a locked working tree"),
+        "{message}"
+    );
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
     assert_eq!(read(task.worktree.join(".env")), "SECRET=1");
     assert!(is_symlink(task.worktree.join("target")));

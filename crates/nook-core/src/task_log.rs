@@ -18,7 +18,6 @@
 //! that outlives the step would be killed by its next write, and on macOS Node.js
 //! loses what is still in its buffer when a script calls `process.exit()`.
 
-mod error;
 pub(crate) mod protocol;
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
@@ -27,7 +26,6 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use error::TaskLogError;
 use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -147,16 +145,15 @@ pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::DeleteTaskLogs`] if the directory cannot be deleted.
+/// Fails if the directory cannot be deleted.
 pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
     match fs::remove_dir_all(logs) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(source) => Err(TaskLogError::DeleteTaskLogs {
-            path: logs.to_path_buf(),
+        Err(source) => Err(Error::failed(
+            format!("could not delete the task logs {}", logs.display()),
             source,
-        }
-        .into()),
+        )),
     }
 }
 
@@ -236,7 +233,7 @@ impl Trimmer {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::OpenTaskLog`] if the directory or a file cannot be created.
+/// Fails if the directory or a file cannot be created.
 pub(crate) fn redirect(command: &mut Command, logs: &Path, name: &str) -> Result<Trimmer, Error> {
     let ([stdout, stderr], trimmer) = create(logs, name)?;
     command.stdout(stdout).stderr(stderr);
@@ -254,24 +251,22 @@ pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Er
         .recursive(true)
         .mode(0o700)
         .create(logs)
-        .map_err(|source| TaskLogError::OpenTaskLog {
-            path: logs.to_path_buf(),
-            source,
-        })?;
+        .map_err(|source| not_opened(logs, source))?;
     let open = |kind: &str| {
         let path = stream(logs, name, kind);
-        open(&path).map_err(|source| TaskLogError::OpenTaskLog { path, source })
+        open(&path).map_err(|source| not_opened(&path, source))
     };
-    let clone = |file: &File| {
-        file.try_clone()
-            .map_err(|source| TaskLogError::OpenTaskLog {
-                path: logs.to_path_buf(),
-                source,
-            })
-    };
+    let clone = |file: &File| file.try_clone().map_err(|source| not_opened(logs, source));
     let (stdout, stderr) = (open("stdout")?, open("stderr")?);
     let to_write = [clone(&stdout)?, clone(&stderr)?];
     Ok((to_write, Trimmer::start([stdout, stderr])))
+}
+
+fn not_opened(path: &Path, source: io::Error) -> Error {
+    Error::failed(
+        format!("could not open the task log {}", path.display()),
+        source,
+    )
 }
 
 /// The directory in `logs`, the directory of one run, for the files that the
@@ -285,19 +280,20 @@ pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
 ///
 /// # Errors
 ///
-/// Returns [`TaskLogError::CheckDirectory`] if the directory cannot be created, or the
-/// earlier one cannot be deleted.
+/// Fails if the directory cannot be created, or the earlier one cannot be deleted.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
     match fs::remove_dir_all(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => DirBuilder::new().mode(0o700).create(path),
     }
     .map_err(|source| {
-        TaskLogError::CheckDirectory {
-            path: path.to_path_buf(),
+        Error::failed(
+            format!(
+                "could not create the empty directory {} for a check",
+                path.display()
+            ),
             source,
-        }
-        .into()
+        )
     })
 }
 

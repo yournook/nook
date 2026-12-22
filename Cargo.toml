@@ -45,6 +45,14 @@ unicode-normalization = "0.1"
 unicode-segmentation = "1"
 unicode-width = "0.2"
 
+# The tests of the terminal UI draw thousands of screens, and without optimization they
+# take three times as long. Dependencies are built once, so a change builds as fast.
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.dev.package.nook-tui]
+opt-level = 1
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

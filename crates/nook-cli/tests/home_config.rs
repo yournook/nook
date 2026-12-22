@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Output;
@@ -13,6 +14,7 @@ use nook_core::event::{ConfigRecorded, Event};
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_shell::Decision;
 use nook_test_support::{
     AgentScript, FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until,
 };
@@ -174,6 +176,34 @@ fn the_gates_of_the_project_replace_those_for_every_project() {
     assert_eq!(config.gates.len(), 1);
     assert_eq!(config.gates[0].name, "project");
     assert_eq!(config.gates[0].file, ConfigFile::Project);
+}
+
+#[test]
+fn the_forbidden_commands_of_both_files_are_recorded_with_the_task() {
+    let fixture = Fixture::new(&changing());
+    let _stop = StopDaemon(&fixture.home);
+    let rule = |command| format!("[[forbid]]\ncommands = [\"{command}\"]\nreason = \"r\"\n");
+    fixture.write_home_config(&format!(
+        "{}{}{}[forbid_default]\ngh = false\n",
+        fixture.agent_entry(),
+        gate("test", "true"),
+        rule("terraform apply *"),
+    ));
+    fixture.repo.write_nook_toml(&rule("npm publish"));
+    fixture.repo.commit("add nook.toml");
+
+    let output = fixture.nook(&["run", "a prompt", "--wait"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
+    let forbid = fixture.recorded_config().forbid;
+    let is_forbidden = |line: &str| {
+        let decision = forbid.check(line, &BTreeMap::new());
+        matches!(decision, Decision::Forbidden(_))
+    };
+    for line in ["git push", "nook run", "terraform apply", "npm publish"] {
+        assert!(is_forbidden(line), "{line}");
+    }
+    assert!(!is_forbidden("gh pr merge"));
 }
 
 #[test]

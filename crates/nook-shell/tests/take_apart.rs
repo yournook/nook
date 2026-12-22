@@ -171,6 +171,18 @@ const CASES: &[(&str, &str)] = cases! {
     "find . -exec sh -c 'git push' {} \\;" => "[find][.][-exec][sh][-c][git push][{}][;] [sh][-c][git push][?{}] [git][push]",
     "find . -name a" => "[find][.][-name][a]",
 
+    // Programs that run code in their arguments, or on another machine.
+    "python -c 'a b'" => "[python][-c][a b] Script(python -c a b)",
+    "/usr/bin/python3 -W ignore -Bc a --help" => "[/usr/bin/python3][-W][ignore][-Bc][a][--help] Script(/usr/bin/python3 -W ignore -Bc a --help)",
+    "python3 a.py -c b; python3 -m pytest -c b; python3" => "[python3][a.py][-c][b] [python3][-m][pytest][-c][b] [python3]",
+    "python3 --new a" => "[python3][--new][a] Option(python3 --new a)",
+    "node -e a; node --eval=a; node -pe a; node --print a; node -r b -p a" => "[node][-e][a] Script(node -e a) [node][--eval=a] Script(node --eval=a) [node][-pe][a] Script(node -pe a) [node][--print][a] Script(node --print a) [node][-r][b][-p][a] Script(node -r b -p a)",
+    "node --test --max-old-space-size=9 a.js -e b" => "[node][--test][--max-old-space-size=9][a.js][-e][b]",
+    "ruby -I lib -ne a; ruby a.rb -e b" => "[ruby][-I][lib][-ne][a] Script(ruby -I lib -ne a) [ruby][a.rb][-e][b]",
+    "perl -MJSON -i -pe a; perl -E a; perl a.pl -e b" => "[perl][-MJSON][-i][-pe][a] Script(perl -MJSON -i -pe a) [perl][-E][a] Script(perl -E a) [perl][a.pl][-e][b]",
+    "ssh -p 22 host a b; ssh host 'a; b'" => "[ssh][-p][22][host][a][b] Script(ssh -p 22 host a b) [ssh][host][a; b] Script(ssh host a; b)",
+    "ssh host; ssh -N -L 1:a:2 host; ssh -V a b" => "[ssh][host] [ssh][-N][-L][1:a:2][host] [ssh][-V][a][b]",
+
     // What is not complete. The commands in it are found all the same.
     "git push; echo 'a" => "[git][push] Syntax(git push; echo 'a) [echo][a]",
     "git push \"a" => "Syntax(git push \"a) [git][push][a]",

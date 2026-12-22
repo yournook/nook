@@ -763,6 +763,7 @@ dependencies = [
  "clap",
  "nook-client",
  "nook-core",
+ "nook-shell",
  "nook-test-support",
  "nook-tui",
  "proptest",
@@ -794,6 +795,7 @@ dependencies = [
  "glob",
  "jiff",
  "nix",
+ "nook-shell",
  "nook-test-support",
  "proc-macro2",
  "proptest",
@@ -828,6 +830,7 @@ name = "nook-shell"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "serde",
 ]
 
 [[package]]

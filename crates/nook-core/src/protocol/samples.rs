@@ -57,6 +57,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("fix", fix::all()),
         ("issue", issue::all()),
         ("judgment", Samples::of_events(crate::judgment::event::samples::all())),
+        ("left", Samples::of_events(crate::left::event::samples::all())),
         ("note", Samples::of_events(crate::note::event::samples::all())),
         ("note_issue", note_issue::all()),
         ("prepared", Samples::of_events(crate::prepared::event::samples::all())),

@@ -17,13 +17,13 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::status::{
-    AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::{WAITS_FOR_YOU, age, one_line, quiet};
+use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, age, one_line, quiet};
 
 use crate::{Here, terminal};
 
@@ -37,8 +37,9 @@ const JSON_VERSION: u32 = 2;
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
 /// open or closed, shows the agent, the scope, what you wrote, the
 /// whole text that the agent got if it differs, the notes that it left for you,
-/// the check results, why the task needs review, the changed files, and the log
-/// files of that task. `nook task message` prints the last message of the agent.
+/// the check results, what a step left running, why the task needs review, the
+/// changed files, and the log files of that task. `nook task message` prints the
+/// last message of the agent.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, and why not later.
@@ -312,6 +313,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        left_running,
         logs,
     } = details;
     let facts = facts(details, now);
@@ -319,6 +321,10 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs);
     text += &check_sections(details);
+    if !left_running.is_empty() {
+        let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
+        text += &section("still ran after its step had ended", &rows);
+    }
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
@@ -355,15 +361,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
     if !logs.is_empty() {
         let rows: Vec<_> = logs
             .iter()
-            .map(|log| {
-                let name = one_line(&log.name);
-                let name = if log.run > 1 {
-                    format!("{name} (run {})", log.run)
-                } else {
-                    name
-                };
-                [name, log_files(log)]
-            })
+            .map(|log| [step_name(&log.name, log.run), log_files(log)])
             .collect();
         text += &section("logs", &rows);
     }
@@ -563,6 +561,34 @@ fn check_sections(details: &TaskDetails) -> String {
         text += &section(&title, &rows);
     }
     text
+}
+
+/// The step `name`, with its run if that is a later one.
+fn step_name(name: &str, run: u32) -> String {
+    let name = one_line(name);
+    if run > 1 {
+        format!("{name} (run {run})")
+    } else {
+        name
+    }
+}
+
+/// The step, the process ID, and the command of each process that a step left.
+fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
+    let name = step_name(&left.name, left.run);
+    if left.processes.is_empty() {
+        return vec![[name, "?".to_owned(), NOT_FOUND.to_owned()]];
+    }
+    let processes = left.processes.iter();
+    processes
+        .map(|process| {
+            [
+                name.clone(),
+                process.pid.to_string(),
+                one_line(&process.command),
+            ]
+        })
+        .collect()
 }
 
 /// Why `check` has no result.

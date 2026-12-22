@@ -14,11 +14,12 @@
     reason = "the functions here hold the lock"
 )]
 
-use std::io;
+use std::io::{self, PipeReader};
 use std::process::{Output, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use pty_process::{Pts, Pty};
+use rustix::io::{FdFlags, fcntl_dupfd_cloexec, fcntl_setfd};
 
 use crate::terminal::TerminalSize;
 
@@ -60,16 +61,29 @@ pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
     Ok((pty, pts))
 }
 
-/// Starts `command` as the leader of a new session on `terminal`, which is its
-/// standard input, output, and error.
-pub(crate) fn spawn_on_terminal(
-    command: tokio::process::Command,
-    terminal: Pts,
-) -> io::Result<tokio::process::Child> {
+/// Starts `command` as the leader of a new process group without input. With a `terminal`,
+/// it leads a new session as well, and the terminal is its standard input, output, and
+/// error.
+///
+/// It and everything that it starts inherit the write end of the pipe that is returned.
+pub(crate) fn spawn_leader(
+    mut command: tokio::process::Command,
+    terminal: Option<Pts>,
+) -> io::Result<(tokio::process::Child, PipeReader)> {
     let _starting = starting();
-    pty_process::Command::from(command)
-        .spawn(terminal)
-        .map_err(as_io)
+    let (reader, writer) = io::pipe()?;
+    // Scripts use the numbers below 10 for files of their own.
+    let writer = fcntl_dupfd_cloexec(&writer, 10)?;
+    // Under the lock, only this process can inherit it.
+    fcntl_setfd(&writer, FdFlags::empty())?;
+    let child = match terminal {
+        // The new session is a new process group already. Asking for both fails.
+        Some(terminal) => pty_process::Command::from(command)
+            .spawn(terminal)
+            .map_err(as_io),
+        None => command.process_group(0).stdin(Stdio::null()).spawn(),
+    }?;
+    Ok((child, reader))
 }
 
 fn as_io(error: pty_process::Error) -> io::Error {

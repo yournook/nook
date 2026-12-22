@@ -1,0 +1,16 @@
+# What a step leaves running
+
+When the setup, the agent, or a gate ends, Nook stops every process in its process group. A process that moved to another group or session goes on. If there is one, the details of the task have a section `still ran afterwards`, with one item for each step that left something. The item shows the process IDs and the commands:
+
+```
+4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon
+```
+
+`nook status <task-id>` has the same list, and `nook status <task-id> --json` has it as [`left_running`](../status-json/left-running.md).
+
+- **Nook does not stop them,** and the task passes or fails as it would without them. Some build tools leave a daemon running on purpose, so that the next build is faster.
+- **If you do not want a process,** stop it with `kill <pid>`, and change the gate so that it stops what it starts. Processes that pile up slow every other task down.
+- **It is what Nook saw when the step ended.** Nook does not look again, so a process can have ended since.
+- **`something that Nook could not find`** means that something still ran, but not which process, for example because it runs as another user.
+- **Nook does not notice every process.** A program that closes the files that it inherits, as many daemons do when they start, is not listed. The [platform notes](../platform-behavior.md#16-what-a-step-leaves-running-258) say why.
+- There is no setting for programs that may stay.

@@ -10,7 +10,7 @@ use ratatui::style::{Modifier, Style};
 
 use crate::canvas::{Border, Canvas};
 use crate::motion::Motion;
-use crate::text::{fit, fit_end, width};
+use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
 use crate::ui::Does;
 
@@ -258,4 +258,16 @@ pub(crate) fn cross(canvas: &mut Canvas<'_>, look: Look, frame: Rect) -> Rect {
     canvas.fill(area, ground);
     canvas.put(area.x, area.y, CROSS, style);
     area
+}
+
+/// The rows of `error`, and how many of the `rows` of a list are left for it. The
+/// error has the row below the list, and as many of the list as it needs, as long as
+/// one of them is left.
+pub(crate) fn error_below_list(error: Option<&str>, width: u16, rows: u16) -> (Vec<String>, u16) {
+    let Some(error) = error else {
+        return (Vec::new(), rows);
+    };
+    let error = wrap(error, usize::from(width), usize::from(rows.max(1)));
+    let taken = u16::try_from(error.len()).unwrap_or(1) - 1;
+    (error, rows - taken)
 }

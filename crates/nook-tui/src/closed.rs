@@ -214,6 +214,7 @@ fn closed_row(
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use nook_core::protocol::{Request, Response};
     use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::worktree::{DropOutcome, Ended};
@@ -223,7 +224,7 @@ mod tests {
     use ratatui::layout::Rect;
 
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+
     use crate::fixtures::*;
     use crate::theme::Scheme;
 
@@ -387,13 +388,8 @@ mod tests {
     /// What the daemon was asked to do, with how to answer.
     fn confirm(app: &mut App) -> (u64, crate::form::Purpose, Request) {
         press(app, KeyCode::Enter);
-        match app.asks.pop() {
-            Some(Ask::Do {
-                form,
-                project: _,
-                purpose,
-                request,
-            }) => (form, purpose, request),
+        match app.asks.pop().map(answers::asked) {
+            Some((form, Asked::Do(_, purpose, request))) => (form, purpose, *request),
             other => panic!("nothing was asked: {other:?}"),
         }
     }
@@ -406,14 +402,14 @@ mod tests {
         let (form, purpose, request) = confirm(&mut app);
         assert!(matches!(request, Request::RetryTask { task, .. } if task == id(3)));
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
-        let report = running.clone();
-        let result = Ok(Box::new(Response::Task(report.into())));
-        app.answered(Answer::Done {
-            project: app.spaces.shown().project.clone(),
+        let report = running.clone().into();
+        let result = Ok(Box::new(Response::Task(report)));
+        app.answered(answers::done(
             form,
+            app.spaces.shown().project.clone(),
             purpose,
             result,
-        });
+        ));
         put(&mut app, running);
         assert!(app.closed.is_none());
         assert_eq!(app.spaces.shown().selected, Some(id(3)));
@@ -453,12 +449,12 @@ mod tests {
                     saved: Some("0123456789abcdef".to_owned()),
                 },
             })));
-            app.answered(Answer::Done {
-                project: app.spaces.shown().project.clone(),
+            app.answered(answers::done(
                 form,
+                app.spaces.shown().project.clone(),
                 purpose,
                 result,
-            });
+            ));
             put(&mut app, closed);
             assert!(app.details.is_none());
             assert_eq!(app.spaces.shown().selected, Some(id(2)));

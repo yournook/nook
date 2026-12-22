@@ -20,7 +20,6 @@ use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
-use crate::asker::Answer;
 use crate::canvas::Canvas;
 use crate::field::Field;
 use crate::fixtures::*;
@@ -311,12 +310,12 @@ fn refuse(app: &mut App) {
     app.event(Event::Key(KeyCode::Enter.into()));
     let form = app.form.as_ref().expect("a dialog is open");
     assert!(form.sending, "{:?}", form.error);
-    app.answered(Answer::Done {
-        form: form.number,
-        project: app.spaces.shown().project.clone(),
-        purpose: form.purpose,
-        result: Err(why.to_owned()),
-    });
+    app.answered(answers::done(
+        form.number,
+        app.spaces.shown().project.clone(),
+        form.purpose,
+        Err(why.to_owned()),
+    ));
     // A dialog with a plan asks for it again.
     press_keys(app, "");
 }
@@ -390,10 +389,7 @@ fn a_long_reason_why_there_is_no_plan_is_whole() {
             app.settle_details();
             app.event(Event::Key(KeyCode::Char('p').into()));
             let form = app.form.as_ref().expect("a dialog is open").number;
-            app.answered(Answer::Plan {
-                form,
-                plan: Err(why.to_owned()),
-            });
+            app.answered(answers::plan(form, Err(why.to_owned())));
             app
         });
     }
@@ -1085,11 +1081,11 @@ fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
             press_keys(&mut app, "\n");
             let form = app.project_form.as_ref().map(|form| form.number);
             let project = app.spaces.shown().project.clone();
-            app.answered(Answer::Project {
-                form: form.unwrap_or_default(),
-                change: Change::Remove(project),
-                result: Err(refused.to_owned()),
-            });
+            app.answered(answers::project_changed(
+                form.unwrap_or_default(),
+                Change::Remove(project),
+                Err(refused.to_owned()),
+            ));
             app
         });
     }
@@ -1104,10 +1100,7 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
             app.open_project_form(Change::Add);
             let form = app.project_form.as_ref().map(|form| form.number);
             let found = Ok(Vec::new());
-            app.answered(Answer::Repositories {
-                form: form.unwrap_or_default(),
-                found,
-            });
+            app.answered(answers::repositories(form.unwrap_or_default(), found));
             app
         });
     }
@@ -1117,4 +1110,42 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
         app.open_project_form(Change::Add);
         app
     });
+}
+
+/// The narrowest screens on which a dialog has all of its columns, and one that takes
+/// some of them.
+const DIALOG_SIZES: [(u16, u16); 2] = [(60, 24), (80, 24)];
+
+#[test]
+fn every_dialog_has_its_place_on_a_small_screen() {
+    for size in DIALOG_SIZES {
+        for (name, make) in dialogs() {
+            golden_of(&format!("dialog-{name}"), &["dark"], size, || make(size));
+        }
+    }
+}
+
+#[test]
+fn a_long_error_has_rows_of_the_list_of_issues() {
+    for size in DIALOG_SIZES {
+        golden_of("dialog-error-new-task-issues", &["dark"], size, || {
+            let (_, make) = dialogs()
+                .into_iter()
+                .find(|(name, _)| *name == "new-task-issues")
+                .unwrap();
+            let mut app = make(size);
+            app.form.as_mut().unwrap().error = Some(REFUSED.to_owned());
+            app
+        });
+    }
+}
+
+#[test]
+fn every_dialog_says_why_the_daemon_refused() {
+    for size in DIALOG_SIZES {
+        for (name, make) in refused_dialogs() {
+            let name = format!("dialog-refused-{name}");
+            golden_of(&name, &["dark"], size, || make(size));
+        }
+    }
 }

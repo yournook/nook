@@ -2,15 +2,14 @@
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
-use ratatui::style::Modifier;
 
 use crate::app::App;
-use crate::canvas::{Canvas, THIN};
 use crate::form_view::centered;
-use crate::help::{HelpHits, Topic};
-use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, row_ground, titled};
+use crate::help::Topic;
+use crate::parts::{Button, columns};
 use crate::text::wrap_words;
-use crate::theme::{Hue, Theme};
+use crate::theme::Hue;
+use crate::ui::{Area, Does, Ui};
 
 /// How large the help is at most.
 const SIZE: (u16, u16) = (100, 22);
@@ -26,92 +25,51 @@ const TEXT_AT: u16 = 12;
 const FREE_ROWS: u16 = 3;
 
 /// Draws the help in the middle of `screen`, if it is open.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
+pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(topic) = app.help else {
         return;
     };
-    let look = app.look_on_top();
-    let theme = look.theme;
+    let theme = ui.theme();
     let frame = centered(
         screen,
         SIZE.0.min(screen.width.saturating_sub(4)),
         SIZE.1.min(screen.height.saturating_sub(FREE_ROWS)),
     );
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let mut canvas = canvas.within(frame);
-    let title = ("help", theme.bold(Hue::Blue));
-    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), title);
-    let mut hits = HelpHits {
-        frame,
-        cross: cross(&mut canvas, look, frame),
-        ..HelpHits::default()
-    };
-    let rule = frame.x + LIST_WIDTH;
-    for y in frame.y + 1..frame.bottom().saturating_sub(1) {
-        canvas.put(rule, y, "│", theme.fg(Hue::Line));
+    let mut ui = ui.within(frame);
+    let mut inside = ui.dialog(screen, frame, ("help", Hue::Blue));
+    let mut rule = inside;
+    rule.take_left(LIST_WIDTH - 1);
+    for row in rule.rows() {
+        ui.canvas.put(row.x, row.y, "│", theme.fg(Hue::Line));
     }
 
-    // The buttons are in the last row, and the link is above them.
-    let foot = Rect {
-        x: frame.x + 2,
-        y: frame.bottom().saturating_sub(2),
-        width: frame.width.saturating_sub(4),
-        height: 1,
-    };
-    let text = Rect {
-        x: rule + 2,
-        width: frame.right().saturating_sub(rule + 4),
-        ..foot
-    };
-    let url = topic.url();
-    let url = in_two(&url, usize::from(text.width));
-    let link_height = u16::try_from(url.len()).unwrap_or(0);
-    hits.link = Rect {
-        y: foot.y.saturating_sub(1 + link_height),
-        height: link_height,
-        ..text
-    };
-    // An empty row is at the top if there is room for it.
-    let top = frame.y + 1 + u16::from(frame.height == SIZE.1);
-    let body = Rect {
-        x: frame.x + 1,
-        y: top,
-        width: frame.width.saturating_sub(2),
-        height: hits.link.y.saturating_sub(top + 1),
-    };
-
-    let list = Rect {
-        width: LIST_WIDTH - 2,
-        height: foot.y.saturating_sub(top),
-        ..body
-    };
-    topics(&mut canvas, look, list, topic, &mut hits);
-    let text = Rect {
-        y: body.y,
-        height: body.height,
-        ..text
-    };
-    if !meanings(&mut canvas, theme, text, topic) {
-        edge_hint(&mut canvas, frame, "a larger window shows more", theme);
-    }
-
-    let mut link = theme.fg(Hue::Blue).add_modifier(Modifier::UNDERLINED);
-    if look.is_over(hits.link) {
-        link = link.add_modifier(Modifier::BOLD);
-    }
-    for (line, y) in url.iter().zip(hits.link.y..) {
-        canvas.put(text.x, y, line, link);
-    }
+    let mut foot = inside.take_bottom(1).inset();
     let all = [
         Button::new(KeyCode::Enter, "enter", "read more").filled(Hue::Blue),
         Button::new(KeyCode::Esc, "esc", "close"),
     ];
-    let used = buttons(&mut canvas, look, foot, &all, &mut app.hits.places);
+    let used = ui.buttons(foot, &all);
     let hint = "j k  topic";
     if used + columns(hint) < foot.width {
-        canvas.put(foot.x + used + 1, foot.y, hint, theme.fg(Hue::Dim));
+        foot.take_left(used + 1);
+        ui.put(foot, hint, theme.fg(Hue::Dim));
     }
-    app.hits.help = Some(hits);
+
+    // An empty row is at the top if there is room for it.
+    inside.take_top(u16::from(frame.height == SIZE.1));
+    topics(&mut ui, inside.take_left(LIST_WIDTH - 2), topic);
+    inside.take_left(3);
+    inside.take_right(1);
+    // The link is above the buttons, and an empty row is around it.
+    inside.take_bottom(1);
+    let url = topic.url();
+    let url = in_two(&url, inside.width.into());
+    let link = inside.take_bottom(u16::try_from(url.len()).unwrap_or(0));
+    ui.page_link(link, &url);
+    inside.take_bottom(1);
+    if !meanings(&mut ui, inside, topic) {
+        ui.hint(frame, "a larger window shows more");
+    }
 }
 
 /// `url`, which is ASCII, in rows of `room` columns. The first one ends before a part of
@@ -126,29 +84,24 @@ fn in_two(url: &str, room: usize) -> Vec<&str> {
 }
 
 /// The topics, with the one that is shown marked.
-fn topics(canvas: &mut Canvas<'_>, look: Look, area: Rect, shown: Topic, hits: &mut HelpHits) {
-    let theme = look.theme;
-    for (topic, y) in Topic::ALL.into_iter().zip(area.y..area.bottom()) {
-        let row = Rect {
-            y,
-            height: 1,
-            ..area
-        };
-        row_ground(canvas, look, row, topic == shown);
+fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
+    for (topic, row) in Topic::ALL.into_iter().zip(area.rows()) {
+        ui.row_ground(row, topic == shown);
         let style = if topic == shown {
-            theme.bold(Hue::Blue)
+            ui.theme().bold(Hue::Blue)
         } else {
-            theme.fg(Hue::Text)
+            ui.theme().fg(Hue::Text)
         };
-        canvas.put(row.x + 1, y, topic.page().title, style);
-        hits.topics.push((row, topic));
+        ui.put(row.inset(), topic.page().title, style);
+        ui.hits.push((row, Does::Topic(topic)));
     }
 }
 
 /// What the words, the marks, and the keys of `topic` mean. Returns whether `area` has
 /// room for all of it.
-fn meanings(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, topic: Topic) -> bool {
-    let mut canvas = canvas.within(area);
+fn meanings(ui: &mut Ui<'_>, area: Rect, topic: Topic) -> bool {
+    let theme = ui.theme();
+    let mut canvas = ui.canvas.within(area);
     let room = usize::from(area.width.saturating_sub(TEXT_AT));
     let mut y = area.y;
     for (at, group) in topic.page().groups.iter().enumerate() {

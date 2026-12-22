@@ -26,7 +26,7 @@ use vt100::{MouseProtocolMode, Parser};
 
 use crate::action::{Action, allows};
 use crate::app::{App, Bottom, Layout, waits_for_you};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
@@ -337,11 +337,12 @@ impl App {
         }
         let project = space.project.clone();
         self.bottom = Bottom::Message(format!("Starting a conversation about task {id}."));
-        self.asks.push(Ask::Talk {
+        let then = Then::Started {
             project: project.clone(),
             task: id,
-            request: Request::StartConversation { project, task: id },
-        });
+        };
+        let request = Request::StartConversation { project, task: id };
+        self.asks.push(Ask::daemon(request, then));
     }
 
     /// Takes in whether the daemon started a conversation about task `id` of
@@ -553,13 +554,13 @@ impl App {
             return;
         };
         talk.phase = Phase::Finishing;
-        self.asks.push(Ask::Finish {
-            talk: talk.number,
-            request: Request::FinishSession {
+        self.asks.push(Ask::daemon(
+            Request::FinishSession {
                 project: self.spaces.shown().project.clone(),
                 task: talk.task,
             },
-        });
+            Then::Finished { talk: talk.number },
+        ));
     }
 
     /// Takes in that the daemon was asked to end the session `number`.
@@ -653,14 +654,14 @@ impl App {
             matches!(state, TaskState::Running | TaskState::Verifying)
         });
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
-            self.asks.push(Ask::Changes {
-                talk: talk.number,
-                request: Request::ShowChanges {
+            self.asks.push(Ask::daemon(
+                Request::ShowChanges {
                     project: space.project.clone(),
                     task: talk.task,
                     known: talk.changes.known(),
                 },
-            });
+                Then::Changes { talk: talk.number },
+            ));
         }
     }
 
@@ -721,6 +722,7 @@ fn size_of(area: Rect) -> Option<TerminalSize> {
 
 #[cfg(test)]
 mod tests {
+    use crate::asker::{Then, Want};
     use std::time::{Duration, SystemTime};
 
     use nook_core::protocol::{Request, Response, SessionOutput};
@@ -734,7 +736,7 @@ mod tests {
 
     use super::{Answered, Phase, control};
     use crate::app::{App, Bottom};
-    use crate::asker::{Answer, Ask};
+    use crate::asker::Ask;
     use crate::fixtures::*;
     use crate::select::Place;
     use crate::session::{Command, Update, What};
@@ -969,7 +971,10 @@ mod tests {
     fn questions(app: &mut App) -> Vec<Option<u64>> {
         let asks = app.asks.drain(..);
         asks.filter_map(|ask| match ask {
-            Ask::Changes { request, .. } => {
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Changes { .. },
+            } => {
                 let Request::ShowChanges {
                     project,
                     task,
@@ -1237,7 +1242,13 @@ mod tests {
 
         let number = app.talk.as_ref().unwrap().number;
         let asks = std::mem::take(&mut app.asks);
-        let [Ask::Finish { talk, request }] = &asks[..] else {
+        let [
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Finished { talk },
+            },
+        ] = &asks[..]
+        else {
             panic!("{asks:?}");
         };
         assert_eq!(*talk, number);
@@ -1251,7 +1262,13 @@ mod tests {
         app.finish_answered(number, Err("the daemon does not run".to_owned()));
         assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
         press(&mut app, KeyCode::Char('f'));
-        assert!(app.asks.iter().any(|ask| matches!(ask, Ask::Finish { .. })));
+        assert!(app.asks.iter().any(|ask| matches!(
+            ask,
+            Ask {
+                then: Then::Finished { .. },
+                ..
+            }
+        )));
     }
 
     #[test]
@@ -1299,7 +1316,10 @@ mod tests {
     fn started(app: &mut App) -> Vec<TaskId> {
         let asks = app.asks.drain(..);
         let tasks = asks.filter_map(|ask| match ask {
-            Ask::Talk { task, request, .. } => {
+            Ask {
+                want: Want::Daemon(request),
+                then: Then::Started { task, .. },
+            } => {
                 let project = "app".parse().unwrap();
                 assert_eq!(request, Request::StartConversation { project, task });
                 Some(task)
@@ -1341,11 +1361,11 @@ mod tests {
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(6)], "once is enough");
 
-        app.answered(Answer::Started {
-            project: app.spaces.shown().project.clone(),
-            task: id(6),
-            result: Ok(()),
-        });
+        app.answered(answers::started(
+            app.spaces.shown().project.clone(),
+            id(6),
+            Ok(()),
+        ));
 
         assert_eq!(app.talk.as_ref().map(|talk| talk.task), Some(id(6)));
         put(&mut app, interactive(task(6, TaskState::Running, "", 0)));
@@ -1363,11 +1383,11 @@ mod tests {
         app.spaces.shown_mut().select(id(6));
         press(&mut app, KeyCode::Char('i'));
 
-        app.answered(Answer::Started {
-            project: app.spaces.shown().project.clone(),
-            task: id(6),
-            result: Err("add `interactive_args`".to_owned()),
-        });
+        app.answered(answers::started(
+            app.spaces.shown().project.clone(),
+            id(6),
+            Err("add `interactive_args`".to_owned()),
+        ));
 
         assert!(app.talk.is_none());
         let said = "No conversation about task 6: add `interactive_args`";
@@ -1384,11 +1404,11 @@ mod tests {
             press(app, KeyCode::Char('i'));
         };
         let accept = |app: &mut App| {
-            app.answered(Answer::Started {
-                project: app.spaces.shown().project.clone(),
-                task: id(6),
-                result: Ok(()),
-            });
+            app.answered(answers::started(
+                app.spaces.shown().project.clone(),
+                id(6),
+                Ok(()),
+            ));
         };
         let said = "The agent of task 6 waits for you. i opens the conversation.";
         let said = Bottom::Message(said.to_owned());
@@ -1556,7 +1576,16 @@ mod tests {
             mouse(&mut app, click, (column, row));
 
             let asks = &app.asks;
-            assert!(matches!(asks[..], [Ask::Finish { .. }]), "{asks:?}");
+            assert!(
+                matches!(
+                    asks[..],
+                    [Ask {
+                        then: Then::Finished { .. },
+                        ..
+                    }]
+                ),
+                "{asks:?}"
+            );
             assert_eq!(typed(&mut app), b"");
         }
     }

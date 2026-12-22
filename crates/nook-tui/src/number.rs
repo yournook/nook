@@ -8,23 +8,22 @@ use nook_client::text::one_line;
 use nook_core::event::NoteIssue;
 use nook_core::issue::Issue;
 use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::Modifier;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 use crate::app::{App, Bottom};
 use crate::asked::all_lines;
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::Canvas;
 use crate::details::{Details, KnownPullRequest, pull_request_text};
 use crate::dialog::{pager_rows, silence};
 use crate::doc::{Breaks, Doc, LineKind, Pager};
 use crate::form_view::{WIDTH, centered};
-use crate::input::{LETTER_HINT, WHEEL_ROWS};
+use crate::input::LETTER_HINT;
 use crate::issues::GITHUB;
-use crate::parts::{Button, Look, columns, cross, edge_hint, foot, titled};
-use crate::text::{fit, fit_end};
+use crate::parts::{Button, Look, columns};
+use crate::text::fit_end;
 use crate::theme::Hue;
-use crate::ui::{Area, Does};
+use crate::ui::{Area, Does, Ui};
 
 /// The rows on the screen that the dialog leaves free: the first one, the one for a
 /// message, and the last one.
@@ -63,14 +62,6 @@ pub(crate) struct NumberDialog {
     pub(crate) about: Numbered,
     lines: Vec<(LineKind, String)>,
     pager: Pager,
-}
-
-/// Where the parts of the dialog were drawn the last time, for the mouse.
-#[derive(Debug)]
-pub(crate) struct NumberDialogHits {
-    frame: Rect,
-    cross: Rect,
-    link: Rect,
 }
 
 impl Numbered {
@@ -147,30 +138,25 @@ pub(crate) fn link(
 }
 
 /// The same for a number in the `title` of `frame`, as [`titled`] has drawn it.
-pub(crate) fn link_in_title(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    (frame, title): (Rect, &str),
-    of: &Numbered,
-    hits: &mut Vec<(Rect, Does)>,
-) {
+pub(crate) fn link_in_title(ui: &mut Ui<'_>, (frame, title): (Rect, &str), of: &Numbered) {
     let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
-    link(canvas, look, (frame.x + 3, frame.y, &shown), of, hits);
+    link(
+        &mut ui.canvas,
+        ui.look,
+        (frame.x + 3, frame.y, &shown),
+        of,
+        ui.hits,
+    );
 }
 
 /// The same for `issue` in the lines of `pager` that name it, as they were drawn in `area`.
-pub(crate) fn link_lines(
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    (area, pager): (Rect, &mut Pager),
-    issue: &Numbered,
-    hits: &mut Vec<(Rect, Does)>,
-) {
+pub(crate) fn link_lines(ui: &mut Ui<'_>, area: Rect, pager: &mut Pager, issue: &Numbered) {
     let rows = pager.view(usize::from(area.width), usize::from(area.height), None);
     for (row, y) in rows.iter().zip(area.y..) {
         // The rest of a long line can be the title of the issue.
         if row.from == 0 && pager.doc.line_kind(row.line) == LineKind::Issue {
-            link(canvas, look, (area.x, y, &row.text), issue, hits);
+            let text = (area.x, y, row.text.as_str());
+            link(&mut ui.canvas, ui.look, text, issue, ui.hits);
         }
     }
 }
@@ -289,7 +275,7 @@ impl App {
     }
 
     /// Opens the page of what the dialog is about in the browser.
-    fn open_page_of_number(&mut self) {
+    pub(crate) fn open_page_of_number(&mut self) {
         let Some(number) = self.number.as_ref().map(|open| open.about.clone()) else {
             return;
         };
@@ -335,46 +321,33 @@ impl App {
         }
     }
 
-    pub(crate) fn number_mouse(&mut self, kind: MouseEventKind, position: Position) {
-        let (Some(open), Some(hits)) = (&mut self.number, &self.hits.number) else {
-            return;
-        };
-        match kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                if hits.link.contains(position) {
-                    self.open_page_of_number();
-                } else if hits.cross.contains(position) || !hits.frame.contains(position) {
-                    self.number = None;
-                }
-            }
-            MouseEventKind::ScrollUp => open.pager.scroll(-WHEEL_ROWS),
-            MouseEventKind::ScrollDown => open.pager.scroll(WHEEL_ROWS),
-            _ => {}
+    pub(crate) fn scroll_number(&mut self, rows: isize) {
+        if let Some(open) = &mut self.number {
+            open.pager.scroll(rows);
         }
     }
 }
 
 /// Draws the dialog in the middle of `screen`, if it is open.
-pub(crate) fn draw(app: &mut App, canvas: &mut Canvas<'_>, screen: Rect) {
+pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(mut open) = app.number.take() else {
         return;
     };
     if let Some(about) = app.about(&open.about) {
         // While the dialog is taken out, nothing covers what is drawn.
-        let look = app.look_on_top();
-        draw_dialog(app, &mut open, about, (canvas, look), screen);
+        ui.look = app.look_on_top();
+        draw_dialog(app, &mut open, about, ui, screen);
     }
     app.number = Some(open);
 }
 
 fn draw_dialog(
-    app: &mut App,
+    app: &App,
     open: &mut NumberDialog,
     About { lines, url }: About,
-    (canvas, look): (&mut Canvas<'_>, Look),
+    ui: &mut Ui<'_>,
     screen: Rect,
 ) {
-    let theme = look.theme;
     if lines != open.lines {
         // The task went on meanwhile. The user stays where they read.
         open.pager.replace(doc_of(&lines));
@@ -387,43 +360,19 @@ fn draw_dialog(
     let rows = u16::try_from(rows).unwrap_or(most);
     let height = (rows + OTHER_ROWS).min(screen.height);
     let frame = centered(screen, width, height);
-    let mut canvas = canvas.within(frame);
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let title = open.about.title();
-    let title = (title.as_str(), theme.bold(Hue::Blue));
-    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), title);
-    let cross = cross(&mut canvas, look, frame);
-
-    let inside = Rect {
-        x: frame.x + 1,
-        y: frame.y + 1,
-        width: width.saturating_sub(2),
-        height: rows,
-    };
-    let hint = pager_rows(&mut canvas, inside, &mut open.pager, (None, None), theme);
-    edge_hint(&mut canvas, frame, &hint, theme);
+    let mut ui = ui.within(frame);
+    let mut rest = ui.dialog(screen, frame, (&open.about.title(), Hue::Blue));
+    let text = rest.take_top(rows);
+    let hint = pager_rows(&mut ui, text, &mut open.pager, (None, None));
+    ui.hint(frame, &hint);
     if let Numbered::PullRequest(id, _) = open.about
         && let Some(overview) = app.spaces.shown().live.task(id)
         && let Some(issue) = Numbered::issue_of(overview)
     {
-        let text = (inside.inset(), &mut open.pager);
-        link_lines(&mut canvas, look, text, &issue, &mut app.hits.places);
+        link_lines(&mut ui, text.inset(), &mut open.pager, &issue);
     }
-
-    let page = fit(&url, room);
-    let link = Rect {
-        x: frame.x + 2,
-        y: inside.bottom() + 1,
-        width: columns(&page),
-        height: 1,
-    };
-    let style = theme.fg(Hue::Blue).add_modifier(Modifier::UNDERLINED);
-    let style = if look.is_over(link) {
-        style.add_modifier(Modifier::BOLD)
-    } else {
-        style
-    };
-    canvas.put(link.x, link.y, &page, style);
+    let mut link = rest.row(1).inset();
+    ui.page_link(link.take_left(columns(&url)), &[&url]);
 
     let all = [
         Button::new(KeyCode::Enter, "enter", "open on GitHub").filled(Hue::Blue),
@@ -434,28 +383,26 @@ fn draw_dialog(
     } else {
         "j k scroll  g G first, last"
     };
-    let last = Rect {
-        y: inside.bottom() + 3,
-        height: 1,
-        ..inside
-    };
-    foot(&mut canvas, look, last, &all, moves, &mut app.hits.places);
-    app.hits.number = Some(NumberDialogHits { frame, cross, link });
+    ui.foot(rest.row(3), &all, moves);
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
     use nook_core::event::PullRequest;
     use nook_core::protocol::Response;
     use nook_core::pull_request::PullRequestCheckOutcome;
     use ratatui::buffer::Buffer;
-    use ratatui::crossterm::event::{Event, MouseEvent};
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    use ratatui::layout::Position;
+    use ratatui::style::Modifier;
 
     use super::*;
-    use crate::asker::{Answer, Ask};
+
+    use crate::canvas::THIN;
     use crate::card;
     use crate::fixtures::*;
-    use crate::parts::control;
+    use crate::parts::{self, control};
     use crate::session::What;
     use crate::text::width;
     use crate::theme::{Depth, Scheme, Theme};
@@ -588,7 +535,7 @@ mod tests {
     }
 
     fn frame(app: &App) -> Rect {
-        app.hits.number.as_ref().unwrap().frame
+        app.hits.window().0
     }
 
     /// What is in the row `row` of the dialog, where 0 is its border.
@@ -604,10 +551,14 @@ mod tests {
     }
 
     fn opened(app: &mut App) -> Vec<String> {
-        let asks = app.asks.drain(..).filter_map(|ask| match ask {
-            Ask::Open { url } => Some(url),
-            _ => None,
-        });
+        let asks = app
+            .asks
+            .drain(..)
+            .map(answers::asked)
+            .filter_map(|ask| match ask {
+                (_, Asked::Open(url)) => Some(url),
+                _ => None,
+            });
         asks.collect()
     }
 
@@ -874,11 +825,11 @@ mod tests {
         };
         let mut app = board_of(overview, WIDE);
         press(&mut app, KeyCode::Char('p'));
-        let Some(Ask::Plan { form, .. }) = app.asks.pop() else {
+        let Some((form, Asked::PullRequest(..))) = app.asks.pop().map(answers::asked) else {
             panic!("no plan was asked for");
         };
         let plan = Ok(plan(11, Some(40)));
-        app.answered(Answer::Plan { form, plan });
+        app.answered(answers::plan(form, plan));
         let number = Numbered::PullRequest(id(11), 40);
         let places = said_at(&mut app, WIDE, &number);
         assert_eq!(places, ["pull request #40", "#40"]);
@@ -896,7 +847,7 @@ mod tests {
                 press(&mut app, KeyCode::Char('P'));
                 assert_eq!(app.number.as_ref().unwrap().about, number);
                 drawn(&mut app, size);
-                let (frame, cross) = (frame(&app), app.hits.number.as_ref().unwrap().cross);
+                let (frame, cross) = (frame(&app), app.hits.window().1);
                 click(&mut app, (frame.x, frame.y));
                 click(&mut app, (frame.right() - 1, frame.bottom() - 1));
                 assert!(app.number.is_some(), "a click inside does nothing");
@@ -922,7 +873,7 @@ mod tests {
         for size in [WIDE, NARROW] {
             for way in ["enter", "O", "link", "end of link", "button"] {
                 let mut app = shown(size);
-                let link = app.hits.number.as_ref().unwrap().link;
+                let link = app.hits.place(&Does::Page).unwrap();
                 assert_eq!(cells(&drawn(&mut app, size), link), PULL_REQUEST);
                 match way {
                     "enter" => press(&mut app, KeyCode::Enter),
@@ -1011,7 +962,7 @@ mod tests {
             assert!(!is(&mut app, first, Modifier::BOLD));
         }
         let mut app = shown(WIDE);
-        let link = app.hits.number.as_ref().unwrap().link;
+        let link = app.hits.place(&Does::Page).unwrap();
         let at = (link.x, link.y);
         assert_eq!(drawn(&mut app, WIDE)[at].modifier, Modifier::UNDERLINED);
         app.pointer = Some(Position::new(link.x, link.y));
@@ -1033,7 +984,7 @@ mod tests {
         let mut app = board(NARROW);
         press_keys(&mut app, "n\u{14}");
         drawn(&mut app, NARROW);
-        let cross = app.hits.form.as_ref().unwrap().cross;
+        let (_, cross) = app.hits.window();
         app.show_number(Numbered::Listed(issue(61)));
         let without = drawn(&mut app, NARROW);
         let frame = frame(&app);
@@ -1087,8 +1038,13 @@ mod tests {
             let mut hits = Vec::new();
             let mut canvas = Canvas::new(&mut buffer);
             let style = app.theme.fg(Hue::Line);
-            titled(&mut canvas, area, &THIN, style, (title, style));
-            link_in_title(&mut canvas, app.look(), (area, title), &of, &mut hits);
+            parts::titled(&mut canvas, area, &THIN, style, (title, style));
+            let mut ui = Ui {
+                canvas,
+                look: app.look(),
+                hits: &mut hits,
+            };
+            link_in_title(&mut ui, (area, title), &of);
             assert_eq!(hits.len(), 1, "{title}");
             let found = cells(&buffer, hits[0].0);
             assert_eq!(found, "issue #52", "{title}: {}", text(&buffer));

@@ -388,6 +388,16 @@ impl App {
         }
     }
 
+    /// Whether the open dialog has something that the user wrote.
+    #[cfg(test)]
+    pub(crate) fn has_dialog_text(&self) -> bool {
+        let task = self.form.as_ref().is_some_and(crate::form::Form::has_text);
+        task || self
+            .project_form
+            .as_ref()
+            .is_some_and(|form| form.has_text())
+    }
+
     /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
     /// They take the keys, and what is behind them cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {
@@ -802,6 +812,8 @@ fn contains(overview: &Task, needle: &str, now: SystemTime) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::fixtures::answers::Asked;
+
     use std::time::UNIX_EPOCH;
 
     use nook_core::activity::Activity;
@@ -812,7 +824,7 @@ mod tests {
     use ratatui::crossterm::event::{Event as Key, KeyCode};
 
     use super::{App, Bottom, Link, Update};
-    use crate::asker::{Answer, Ask};
+
     use crate::fixtures::*;
     use crate::form::Purpose;
     use crate::reader::Read;
@@ -1116,13 +1128,15 @@ mod tests {
     #[test]
     fn an_answer_for_a_hidden_project_names_it_and_one_for_the_shown_project_does_not() {
         let mut app = two_projects(&[(1, TaskState::Running)], &[(3, TaskState::Running)]);
-        let done = |project: &str| Answer::Done {
-            form: 0,
-            project: name(project),
-            purpose: Purpose::New,
-            result: Ok(Box::new(Response::Task(
-                task(3, TaskState::Running, "r", 1).into(),
-            ))),
+        let done = |project: &str| {
+            answers::done(
+                0,
+                name(project),
+                Purpose::New,
+                Ok(Box::new(Response::Task(
+                    task(3, TaskState::Running, "r", 1).into(),
+                ))),
+            )
         };
 
         app.answered(done("web"));
@@ -1132,12 +1146,12 @@ mod tests {
         let said = "Created task 3 on nook/3.";
         assert_eq!(app.bottom, Bottom::done(said));
 
-        let refused = Answer::Done {
-            form: 0,
-            project: name("web"),
-            purpose: Purpose::New,
-            result: Err("the daemon does not run".to_owned()),
-        };
+        let refused = answers::done(
+            0,
+            name("web"),
+            Purpose::New,
+            Err("the daemon does not run".to_owned()),
+        );
         app.answered(refused);
         let said = "web: No new task: the daemon does not run";
         assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
@@ -1152,11 +1166,7 @@ mod tests {
             .starting
             .insert(id(3));
 
-        let started = Answer::Started {
-            project: name("web"),
-            task: id(3),
-            result: Ok(()),
-        };
+        let started = answers::started(name("web"), id(3), Ok(()));
         app.answered(started);
 
         assert!(app.talk.is_none());
@@ -1180,16 +1190,18 @@ mod tests {
         press_keys(&mut app, "do it");
         app.event(Key::Key(KeyCode::Enter.into()));
 
-        let asked = app.asks.drain(..).find_map(|ask| match ask {
-            Ask::Do {
-                project, request, ..
-            } => Some((project, request)),
-            _ => None,
-        });
+        let asked = app
+            .asks
+            .drain(..)
+            .map(answers::asked)
+            .find_map(|ask| match ask {
+                (_, Asked::Do(project, _, request)) => Some((project, request)),
+                _ => None,
+            });
         let (project, request) = asked.expect("the daemon was asked");
         assert_eq!(project, name("web"));
         assert!(
-            matches!(request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
+            matches!(*request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
         );
     }
 }

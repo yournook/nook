@@ -1,0 +1,237 @@
+ nook app       6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+  ╭─ New task ─────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue               ctrl+t │m
+  │                                                      │h
+ ▌│ What should the agent do?                            │h
+  │                                                      │m
+  │                                                      │h
+ W│                                                      │
+  │                                                      │s
+  │                                                      │m
+  │                                                      │m
+  │                                                      │m
+ Q│                                                      │
+  │ agent    claude   codex   tests                      │m
+ R│ [ ] Talk with the agent instead of letting it work … │
+  │ branch   nook/<id>, unless you name one              │h
+  │ scope    any file, or patterns: src/** docs/*.md     │d
+  │                                                      │
+  │                                                      │
+  │  enter start   esc cancel   ctrl+j new line  tab ne… │
+  ╰──────────────────────────────────────────────────────╯
+
+  space keys   enter open   a approve   r reject   i talk
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-14 on panel
+0:15-15 on yellow
+0:16-16 ink on yellow bold
+0:17-17 on yellow
+0:18-21 ink on yellow bold
+0:22-22 on yellow
+0:23-25 ink on yellow bold
+0:26-26 on yellow
+0:27-27 on panel
+0:28-30 dim on panel
+0:31-31 on panel
+0:32-38 dim on panel
+0:39-40 on panel
+0:41-41 dim on panel
+0:42-42 on panel
+0:43-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:2-3 blue on panel
+2:4-4 on panel
+2:5-7 blue on panel bold
+2:8-8 on panel
+2:9-12 blue on panel bold
+2:13-13 on panel
+2:14-52 blue on panel
+2:53-53 on surface
+2:54-54 on surface bold
+2:55-55 on surface
+2:56-57 blue on panel
+2:58-58 dim
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-4 on blue
+3:5-9 ink on blue bold
+3:10-10 on blue
+3:11-12 ink on blue bold
+3:13-13 on blue
+3:14-14 on panel
+3:15-35 on surface
+3:36-49 on panel
+3:50-55 yellow on panel bold
+3:56-56 on panel
+3:57-57 blue on panel
+3:58-58 dim
+4:2-2 blue on panel
+4:3-56 on panel
+4:57-57 blue on panel
+4:58-58 dim
+5:0-0 on surface
+5:1-1 yellow on surface
+5:2-2 blue on panel
+5:3-56 on panel
+5:57-57 blue on panel
+5:58-58 dim on surface
+5:59-59 on surface
+6:2-2 blue on panel
+6:3-3 on panel
+6:4-55 on surface
+6:56-56 on panel
+6:57-57 blue on panel
+6:58-58 dim
+7:2-2 blue on panel
+7:3-3 on panel
+7:4-55 on surface
+7:56-56 on panel
+7:57-57 blue on panel
+7:58-58 dim
+8:1-1 blue bold
+8:2-2 blue on panel
+8:3-3 on panel
+8:4-55 on surface
+8:56-56 on panel
+8:57-57 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-55 on surface
+9:56-56 on panel
+9:57-57 blue on panel
+9:58-58 dim
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-55 on surface
+10:56-56 on panel
+10:57-57 blue on panel
+10:58-58 dim
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-55 on surface
+11:56-56 on panel
+11:57-57 blue on panel
+11:58-58 dim
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-55 on surface
+12:56-56 on panel
+12:57-57 blue on panel
+12:58-58 dim
+13:1-1 dim bold
+13:2-2 blue on panel
+13:3-56 on panel
+13:57-57 blue on panel
+14:2-2 blue on panel
+14:3-11 on panel
+14:12-12 on blue
+14:13-18 ink on blue bold
+14:19-19 on blue
+14:20-20 on panel
+14:21-27 on surface
+14:28-28 on panel
+14:29-35 on surface
+14:36-56 on panel
+14:57-57 blue on panel
+14:58-58 dim
+15:1-1 green bold
+15:2-2 blue on panel
+15:3-56 on panel
+15:57-57 blue on panel
+16:2-2 blue on panel
+16:3-11 on panel
+16:12-12 on surface
+16:13-22 dim on surface
+16:23-23 on surface
+16:24-29 dim on surface
+16:30-30 on surface
+16:31-33 dim on surface
+16:34-34 on surface
+16:35-38 dim on surface
+16:39-39 on surface
+16:40-42 dim on surface
+16:43-55 on surface
+16:56-56 on panel
+16:57-57 blue on panel
+16:58-58 dim
+17:2-2 blue on panel
+17:3-11 on panel
+17:12-12 on surface
+17:13-15 dim on surface
+17:16-16 on surface
+17:17-21 dim on surface
+17:22-22 on surface
+17:23-24 dim on surface
+17:25-25 on surface
+17:26-34 dim on surface
+17:35-35 on surface
+17:36-41 dim on surface
+17:42-42 on surface
+17:43-51 dim on surface
+17:52-55 on surface
+17:56-56 on panel
+17:57-57 blue on panel
+17:58-58 dim
+18:2-2 blue on panel
+18:3-56 on panel
+18:57-57 blue on panel
+19:2-2 blue on panel
+19:3-56 on panel
+19:57-57 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-15 ink on blue bold
+20:16-16 on blue
+20:17-17 on panel
+20:18-18 on surface
+20:19-21 yellow on surface bold
+20:22-29 on surface
+20:30-31 on panel
+20:32-37 dim on panel
+20:38-38 on panel
+20:39-41 dim on panel
+20:42-42 on panel
+20:43-46 dim on panel
+20:47-48 on panel
+20:49-51 dim on panel
+20:52-52 on panel
+20:53-55 dim on panel
+20:56-56 on panel
+20:57-57 blue on panel
+21:2-57 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-57 on surface
+23:58-59 on panel

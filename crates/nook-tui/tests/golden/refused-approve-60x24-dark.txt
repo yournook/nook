@@ -1,6 +1,5 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
+ ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
  ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
@@ -16,10 +15,11 @@
  ┃│                                                      │┃
  ┃│ the task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
- ┃│ c, look at the task again in its details, and then … │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
  ┃│  enter approve   esc cancel                          │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   a approve   r reject   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk
 --- styles
@@ -48,90 +48,83 @@
 0:52-52 on #1c1c2b
 0:53-58 hover on #1c1c2b
 0:59-59 on #1c1c2b
-1:1-2 yellow
-1:4-4 yellow bold
-1:6-7 yellow bold
-1:9-9 yellow bold
-1:12-14 yellow bold
-1:16-19 yellow bold
-1:21-28 yellow bold
-1:30-30 yellow bold
-1:32-33 yellow
-1:35-38 dim
-1:40-41 dim
-1:43-43 dim
-1:45-47 dim
-1:49-49 yellow
-1:50-50 on surface
-1:51-51 yellow on surface bold
-1:52-52 on surface
-1:53-53 yellow
-1:54-54 on surface
-1:55-55 on surface bold
-1:56-56 on surface
-1:57-58 yellow
+1:1-1 yellow
+1:2-3 green on panel
+1:4-4 on panel
+1:5-11 green on panel bold
+1:12-12 on panel
+1:13-16 green on panel bold
+1:17-17 on panel
+1:18-19 green on panel bold
+1:20-20 on panel
+1:21-24 green on panel bold
+1:25-25 on panel
+1:26-28 green on panel bold
+1:29-29 on panel
+1:30-30 green on panel bold
+1:31-31 on panel
+1:32-39 green on panel bold
+1:40-40 on panel
+1:41-52 green on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 green on panel
+1:58-58 yellow
 2:0-0 on #252536
 2:1-1 yellow
-2:2-3 green on panel
-2:4-4 on panel
-2:5-11 green on panel bold
+2:2-2 green on panel
+2:3-3 on panel
+2:4-6 on panel bold
+2:7-7 on panel
+2:8-11 on panel bold
 2:12-12 on panel
-2:13-16 green on panel bold
-2:17-17 on panel
-2:18-19 green on panel bold
-2:20-20 on panel
-2:21-24 green on panel bold
-2:25-25 on panel
-2:26-28 green on panel bold
-2:29-29 on panel
-2:30-30 green on panel bold
-2:31-31 on panel
-2:32-39 green on panel bold
-2:40-40 on panel
-2:41-52 green on panel
-2:53-53 on surface
-2:54-54 on surface bold
-2:55-55 on surface
-2:56-57 green on panel
+2:13-20 on panel bold
+2:21-21 on panel
+2:22-23 on panel bold
+2:24-24 on panel
+2:25-27 on panel bold
+2:28-28 on panel
+2:29-33 on panel bold
+2:34-34 on panel
+2:35-42 on panel bold
+2:43-56 on panel
+2:57-57 green on panel
 2:58-58 yellow
 2:59-59 on #252536
 3:1-1 yellow
 3:2-2 green on panel
-3:3-3 on panel
-3:4-6 on panel bold
-3:7-7 on panel
-3:8-11 on panel bold
-3:12-12 on panel
-3:13-20 on panel bold
-3:21-21 on panel
-3:22-23 on panel bold
-3:24-24 on panel
-3:25-27 on panel bold
-3:28-28 on panel
-3:29-33 on panel bold
-3:34-34 on panel
-3:35-42 on panel bold
-3:43-56 on panel
+3:3-56 on panel
 3:57-57 green on panel
 3:58-58 yellow
 4:1-1 yellow
 4:2-2 green on panel
-4:3-56 on panel
+4:3-3 on panel
+4:4-4 dim on panel
+4:5-5 on panel
+4:6-14 dim on panel
+4:15-15 on panel
+4:16-19 dim on panel
+4:20-20 on panel
+4:21-27 dim on panel
+4:28-29 on panel
+4:30-49 dim on panel
+4:50-56 on panel
 4:57-57 green on panel
 4:58-58 yellow
 5:1-1 yellow
 5:2-2 green on panel
 5:3-3 on panel
-5:4-4 dim on panel
+5:4-4 yellow on panel
 5:5-5 on panel
-5:6-14 dim on panel
+5:6-14 yellow on panel
 5:15-15 on panel
-5:16-19 dim on panel
+5:16-19 yellow on panel
 5:20-20 on panel
-5:21-27 dim on panel
+5:21-27 yellow on panel
 5:28-29 on panel
-5:30-49 dim on panel
-5:50-56 on panel
+5:30-50 yellow on panel
+5:51-56 on panel
 5:57-57 green on panel
 5:58-58 yellow
 6:1-1 yellow
@@ -139,14 +132,12 @@
 6:3-3 on panel
 6:4-4 yellow on panel
 6:5-5 on panel
-6:6-14 yellow on panel
-6:15-15 on panel
-6:16-19 yellow on panel
-6:20-20 on panel
-6:21-27 yellow on panel
-6:28-29 on panel
-6:30-50 yellow on panel
-6:51-56 on panel
+6:6-9 yellow on panel
+6:10-10 on panel
+6:11-14 yellow on panel
+6:15-29 on panel
+6:30-39 yellow on panel
+6:40-56 on panel
 6:57-57 green on panel
 6:58-58 yellow
 7:1-1 yellow
@@ -156,10 +147,12 @@
 7:5-5 on panel
 7:6-9 yellow on panel
 7:10-10 on panel
-7:11-14 yellow on panel
-7:15-29 on panel
-7:30-39 yellow on panel
-7:40-56 on panel
+7:11-13 yellow on panel
+7:14-14 on panel
+7:15-20 yellow on panel
+7:21-29 on panel
+7:30-37 yellow on panel
+7:38-56 on panel
 7:57-57 green on panel
 7:58-58 yellow
 8:1-1 yellow
@@ -167,69 +160,59 @@
 8:3-3 on panel
 8:4-4 yellow on panel
 8:5-5 on panel
-8:6-9 yellow on panel
-8:10-10 on panel
-8:11-13 yellow on panel
-8:14-14 on panel
-8:15-20 yellow on panel
-8:21-29 on panel
-8:30-37 yellow on panel
-8:38-56 on panel
+8:6-11 yellow on panel
+8:12-12 on panel
+8:13-19 yellow on panel
+8:20-29 on panel
+8:30-33 yellow on panel
+8:34-56 on panel
 8:57-57 green on panel
 8:58-58 yellow
 9:1-1 yellow
 9:2-2 green on panel
 9:3-3 on panel
-9:4-4 yellow on panel
-9:5-5 on panel
-9:6-11 yellow on panel
+9:4-6 on panel bold
+9:7-7 on panel
+9:8-11 on panel bold
 9:12-12 on panel
-9:13-19 yellow on panel
-9:20-29 on panel
-9:30-33 yellow on panel
-9:34-56 on panel
+9:13-15 on panel bold
+9:16-16 on panel
+9:17-22 on panel bold
+9:23-23 on panel
+9:24-25 on panel bold
+9:26-26 on panel
+9:27-27 on panel bold
+9:28-28 on panel
+9:29-30 on panel bold
+9:31-31 on panel
+9:32-32 on panel bold
+9:33-33 on panel
+9:34-37 on panel bold
+9:38-56 on panel
 9:57-57 green on panel
 9:58-58 yellow
 10:1-1 yellow
 10:2-2 green on panel
 10:3-3 on panel
-10:4-6 on panel bold
-10:7-7 on panel
-10:8-11 on panel bold
-10:12-12 on panel
-10:13-15 on panel bold
-10:16-16 on panel
-10:17-22 on panel bold
-10:23-23 on panel
-10:24-25 on panel bold
-10:26-26 on panel
-10:27-27 on panel bold
-10:28-28 on panel
-10:29-30 on panel bold
-10:31-31 on panel
-10:32-32 on panel bold
-10:33-33 on panel
-10:34-37 on panel bold
-10:38-56 on panel
+10:4-10 dim on panel
+10:11-11 on panel
+10:12-13 dim on panel
+10:14-14 on panel
+10:15-21 dim on panel
+10:22-22 on panel
+10:23-29 dim on panel
+10:30-30 on panel
+10:31-35 dim on panel
+10:36-36 on panel
+10:37-40 dim on panel
+10:41-41 on panel
+10:42-45 dim on panel
+10:46-56 on panel
 10:57-57 green on panel
 10:58-58 yellow
 11:1-1 yellow
 11:2-2 green on panel
-11:3-3 on panel
-11:4-10 dim on panel
-11:11-11 on panel
-11:12-13 dim on panel
-11:14-14 on panel
-11:15-21 dim on panel
-11:22-22 on panel
-11:23-29 dim on panel
-11:30-30 on panel
-11:31-35 dim on panel
-11:36-36 on panel
-11:37-40 dim on panel
-11:41-41 on panel
-11:42-45 dim on panel
-11:46-56 on panel
+11:3-56 on panel
 11:57-57 green on panel
 11:58-58 yellow
 12:1-1 yellow
@@ -239,39 +222,61 @@
 12:58-58 yellow
 13:1-1 yellow
 13:2-2 green on panel
-13:3-56 on panel
+13:3-3 on panel
+13:4-55 on surface
+13:56-56 on panel
 13:57-57 green on panel
 13:58-58 yellow
 14:1-1 yellow
 14:2-2 green on panel
-14:3-3 on panel
-14:4-55 on surface
-14:56-56 on panel
+14:3-56 on panel
 14:57-57 green on panel
 14:58-58 yellow
 15:1-1 yellow
 15:2-2 green on panel
-15:3-56 on panel
+15:3-3 on panel
+15:4-6 red on panel bold
+15:7-7 on panel
+15:8-11 red on panel bold
+15:12-12 on panel
+15:13-15 red on panel bold
+15:16-16 on panel
+15:17-23 red on panel bold
+15:24-24 on panel
+15:25-26 red on panel bold
+15:27-27 on panel
+15:28-34 red on panel bold
+15:35-35 on panel
+15:36-41 red on panel bold
+15:42-42 on panel
+15:43-47 red on panel bold
+15:48-48 on panel
+15:49-52 red on panel bold
+15:53-53 on panel
+15:54-55 red on panel bold
+15:56-56 on panel
 15:57-57 green on panel
 15:58-58 yellow
 16:1-1 yellow
 16:2-2 green on panel
 16:3-3 on panel
-16:4-6 red on panel bold
-16:7-7 on panel
-16:8-11 red on panel bold
+16:4-7 red on panel bold
+16:8-8 on panel
+16:9-11 red on panel bold
 16:12-12 on panel
-16:13-15 red on panel bold
-16:16-16 on panel
-16:17-23 red on panel bold
-16:24-24 on panel
-16:25-26 red on panel bold
-16:27-27 on panel
-16:28-34 red on panel bold
-16:35-35 on panel
-16:36-41 red on panel bold
-16:42-42 on panel
-16:43-47 red on panel bold
+16:13-17 red on panel bold
+16:18-18 on panel
+16:19-20 red on panel bold
+16:21-21 on panel
+16:22-28 red on panel bold
+16:29-29 on panel
+16:30-32 red on panel bold
+16:33-33 on panel
+16:34-38 red on panel bold
+16:39-39 on panel
+16:40-44 red on panel bold
+16:45-45 on panel
+16:46-47 red on panel bold
 16:48-48 on panel
 16:49-52 red on panel bold
 16:53-53 on panel
@@ -282,99 +287,89 @@
 17:1-1 yellow
 17:2-2 green on panel
 17:3-3 on panel
-17:4-7 red on panel bold
-17:8-8 on panel
-17:9-11 red on panel bold
-17:12-12 on panel
-17:13-17 red on panel bold
+17:4-5 red on panel bold
+17:6-6 on panel
+17:7-10 red on panel bold
+17:11-11 on panel
+17:12-13 red on panel bold
+17:14-14 on panel
+17:15-17 red on panel bold
 17:18-18 on panel
-17:19-20 red on panel bold
-17:21-21 on panel
-17:22-28 red on panel bold
+17:19-22 red on panel bold
+17:23-23 on panel
+17:24-28 red on panel bold
 17:29-29 on panel
-17:30-32 red on panel bold
-17:33-33 on panel
-17:34-38 red on panel bold
-17:39-39 on panel
-17:40-44 red on panel bold
+17:30-31 red on panel bold
+17:32-32 on panel
+17:33-35 red on panel bold
+17:36-36 on panel
+17:37-44 red on panel bold
 17:45-45 on panel
-17:46-47 red on panel bold
-17:48-48 on panel
-17:49-52 red on panel bold
-17:53-53 on panel
-17:54-55 red on panel bold
+17:46-48 red on panel bold
+17:49-49 on panel
+17:50-53 red on panel bold
+17:54-54 on panel
+17:55-55 red on panel bold
 17:56-56 on panel
 17:57-57 green on panel
 17:58-58 yellow
 18:1-1 yellow
 18:2-2 green on panel
 18:3-3 on panel
-18:4-5 red on panel bold
-18:6-6 on panel
-18:7-10 red on panel bold
-18:11-11 on panel
-18:12-13 red on panel bold
-18:14-14 on panel
-18:15-17 red on panel bold
-18:18-18 on panel
-18:19-22 red on panel bold
-18:23-23 on panel
-18:24-28 red on panel bold
-18:29-29 on panel
-18:30-31 red on panel bold
+18:4-8 red on panel bold
+18:9-9 on panel
+18:10-16 red on panel bold
+18:17-17 on panel
+18:18-20 red on panel bold
+18:21-21 on panel
+18:22-26 red on panel bold
+18:27-27 on panel
+18:28-31 red on panel bold
 18:32-32 on panel
-18:33-35 red on panel bold
-18:36-36 on panel
-18:37-44 red on panel bold
-18:45-45 on panel
-18:46-48 red on panel bold
-18:49-49 on panel
-18:50-53 red on panel bold
-18:54-54 on panel
-18:55-55 red on panel bold
+18:33-34 red on panel bold
+18:35-35 on panel
+18:36-37 red on panel bold
+18:38-38 on panel
+18:39-43 red on panel bold
+18:44-44 on panel
+18:45-51 red on panel bold
+18:52-52 on panel
+18:53-55 red on panel bold
 18:56-56 on panel
 18:57-57 green on panel
 18:58-58 yellow
 19:1-1 yellow
 19:2-2 green on panel
-19:3-3 on panel
-19:4-4 on green
-19:5-9 ink on green bold
-19:10-10 on green
-19:11-17 ink on green bold
-19:18-18 on green
-19:19-19 on panel
-19:20-20 on surface
-19:21-23 yellow on surface bold
-19:24-31 on surface
-19:32-56 on panel
+19:3-4 on panel
+19:5-10 red on panel bold
+19:11-11 on panel
+19:12-14 red on panel bold
+19:15-15 on panel
+19:16-17 red on panel bold
+19:18-18 on panel
+19:19-25 red on panel bold
+19:26-26 on panel
+19:27-29 red on panel bold
+19:30-56 on panel
 19:57-57 green on panel
 19:58-58 yellow
 20:1-1 yellow
-20:2-57 green on panel
+20:2-2 green on panel
+20:3-3 on panel
+20:4-4 on green
+20:5-9 ink on green bold
+20:10-10 on green
+20:11-17 ink on green bold
+20:18-18 on green
+20:19-19 on panel
+20:20-20 on surface
+20:21-23 yellow on surface bold
+20:24-31 on surface
+20:32-56 on panel
+20:57-57 green on panel
 20:58-58 yellow
 21:1-1 yellow
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-36 on surface
-21:37-37 on panel
-21:38-38 on surface
-21:39-39 yellow on surface bold
-21:40-47 on surface
-21:48-48 on panel
-21:49-49 on surface
-21:50-50 yellow on surface bold
-21:51-56 on surface
-21:57-57 on panel
+21:2-57 green on panel
 21:58-58 yellow
 22:1-58 yellow
 23:0-0 on #1c1c2b

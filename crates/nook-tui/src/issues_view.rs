@@ -5,14 +5,15 @@ use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 
 use crate::app::App;
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::Canvas;
 use crate::form::{Form, Row};
-use crate::form_view::{FormHits, WIDTH, field};
+use crate::form_view::{WIDTH, field};
 use crate::issues::Listing;
 use crate::number::{Numbered, link};
-use crate::parts::{Button, Look, buttons, columns, cross, edge_hint, row_ground, titled};
+use crate::parts::{Button, Look, buttons, columns, edge_hint, error_below_list, row_ground};
 use crate::text::{fit, wrap};
 use crate::theme::Hue;
+use crate::ui::{Does, Ui};
 
 /// How tall the dialog with the issues is.
 const HEIGHT: u16 = 19;
@@ -33,7 +34,7 @@ pub(crate) fn tabs(
     look: Look,
     row: Rect,
     from_issue: bool,
-    hits: &mut FormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let mut x = row.x;
@@ -53,7 +54,7 @@ pub(crate) fn tabs(
         };
         canvas.fill(area, style);
         canvas.put(x, row.y, name, style);
-        hits.tabs.push((area, issues));
+        hits.push((area, Does::Tab(issues)));
         x += area.width + 1;
     }
     let key = "ctrl+t";
@@ -67,7 +68,7 @@ pub(crate) fn tabs(
 pub(crate) fn draw(
     app: &mut App,
     form: &mut Form,
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     screen: Rect,
 ) -> Option<(u16, u16)> {
     let look = app.look_on_top();
@@ -83,15 +84,9 @@ pub(crate) fn draw(
         width,
         height,
     };
-    let mut canvas = canvas.within(frame);
-    canvas.fill(frame, theme.ground(Hue::Panel));
-    let heading = ("New task", theme.bold(Hue::Blue));
-    titled(&mut canvas, frame, &THIN, theme.edge(Hue::Blue), heading);
-    let mut hits = FormHits {
-        frame,
-        cross: cross(&mut canvas, look, frame),
-        ..FormHits::default()
-    };
+    let mut ui = ui.within(frame);
+    ui.form(screen, frame, ("New task", Hue::Blue), None);
+    let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {
         x: frame.x + 2,
         y: frame.y + y,
@@ -99,42 +94,41 @@ pub(crate) fn draw(
         height: 1,
     };
     let last = row(height - 2);
+    let (error, listed) = error_below_list(
+        form.error.as_deref(),
+        width - 4,
+        height.saturating_sub(OTHER_ROWS),
+    );
+    let errors_at = frame.y + height - 2 - u16::try_from(error.len()).unwrap_or(0);
     let mut cursor = None;
     {
         let mut canvas = canvas.within(Rect {
             height: height - 2,
             ..frame
         });
-        tabs(&mut canvas, look, row(1), true, &mut hits);
+        tabs(&mut canvas, look, row(1), true, hits);
         canvas.put(frame.x + 2, frame.y + 3, "find", theme.fg(Hue::Dim));
         let find = Rect {
             x: frame.x + 7,
             width: width - 9,
             ..row(3)
         };
-        hits.rows.push((find, Row::Find));
+        hits.push((find, Does::Row(Row::Find)));
         if height > 5 {
             let hint = "a word of the title, a label, or a number";
             cursor = field(&mut canvas, theme, find, &mut form.picker.find, hint);
         }
         let area = Rect {
-            height: height.saturating_sub(OTHER_ROWS),
+            height: listed,
             ..row(5)
         };
-        list(app, form, &mut canvas, look, area, &mut hits);
-        if let Some(error) = &form.error {
-            let error = fit(error, usize::from(width - 4));
-            let style = theme.bold(Hue::Red);
-            canvas.put(frame.x + 2, frame.y + height - 3, &error, style);
+        list(app, form, &mut canvas, look, area, hits);
+        let style = theme.bold(Hue::Red);
+        for (line, y) in error.iter().zip(errors_at..) {
+            canvas.put(frame.x + 2, y, line, style);
         }
     }
-    edge(
-        form,
-        &mut canvas,
-        frame,
-        look,
-        usize::from(height.saturating_sub(OTHER_ROWS)),
-    );
+    edge(form, canvas, frame, look, usize::from(listed));
 
     let verb = match &form.picker.listing {
         Some(Listing::Failed(_)) => Some("try again"),
@@ -146,13 +140,12 @@ pub(crate) fn draw(
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
     let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
     let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
-    let used = buttons(&mut canvas, look, last, &all, &mut app.hits.places);
+    let used = buttons(canvas, look, last, &all, hits);
     let hint = fit(
         "↑ ↓  choose",
         usize::from(last.width.saturating_sub(used + 1)),
     );
     canvas.put(last.x + used + 1, last.y, &hint, theme.fg(Hue::Dim));
-    app.hits.form = Some(hits);
     cursor
 }
 
@@ -163,7 +156,7 @@ fn list(
     canvas: &mut Canvas<'_>,
     look: Look,
     area: Rect,
-    hits: &mut FormHits,
+    hits: &mut Vec<(Rect, Does)>,
 ) {
     let theme = look.theme;
     let dim = theme.fg(Hue::Dim);
@@ -222,7 +215,7 @@ fn list(
             height: 1,
         };
         row_ground(&mut canvas, look, line, chosen);
-        hits.issues.push((line, index));
+        hits.push((line, Does::Pick(index)));
         let task = app.task_of(&open.issue);
         let style = |hue| {
             if chosen {
@@ -234,8 +227,7 @@ fn list(
         let number = format!("#{}", open.issue.number);
         canvas.put(area.x, y, &number, style(Hue::Yellow));
         let listed = Numbered::Listed(open.issue.clone());
-        let numbers = &mut app.hits.places;
-        link(&mut canvas, look, (area.x, y, &number), &listed, numbers);
+        link(&mut canvas, look, (area.x, y, &number), &listed, hits);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         let title_room = right_at.saturating_sub(area.x + title_at + 1);
         let title = fit(&open.issue.title, usize::from(title_room));

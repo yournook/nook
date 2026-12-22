@@ -6,17 +6,20 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use nook_core::protocol::Request;
 use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::{Task, TaskState};
 use nook_test_support::assert_golden;
+use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
+use ratatui::style::Modifier;
 
 use crate::app::{App, Link};
-use crate::asker::Ask;
+use crate::asker::{Ask, Then, Want};
 use crate::fixtures::*;
 use crate::parts::control;
-use crate::theme::Scheme;
+use crate::theme::{Depth, Scheme, Theme};
 
 /// A narrow list, the list, and the columns with the list of projects beside them.
 const SIZES: [(u16, u16); 3] = [(60, 24), (80, 24), (120, 34)];
@@ -26,13 +29,47 @@ const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234
                        !#$%&*+=?@^~<>()[]{}/|αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ";
 
 /// The name of a request, without what is in it.
-fn name_of(ask: &Ask) -> String {
-    let ask = format!("{ask:?}");
-    ask.split([' ', '(']).next().unwrap().to_owned()
+fn name_of(ask: &Ask) -> &'static str {
+    match (&ask.then, &ask.want) {
+        (Then::Agents { .. }, _) => "Agents",
+        (Then::Plan { .. }, Want::Daemon(Request::PlanMerge { .. })) => "MergePlan",
+        (Then::Plan { .. }, Want::Daemon(Request::PlanFix { .. })) => "FixPlan",
+        (Then::Plan { .. }, Want::Daemon(Request::DraftIssue { .. })) => "IssueDraft",
+        (Then::Plan { .. }, _) => "Plan",
+        (Then::Issues { .. }, _) => "Issues",
+        (Then::Repositories { .. }, _) => "Repositories",
+        (Then::Done { .. }, _) => "Do",
+        (Then::Project { .. }, _) => "Project",
+        (Then::Started { .. }, _) => "Talk",
+        (Then::Finished { .. }, _) => "Finish",
+        (Then::Changes { .. }, _) => "Changes",
+        (Then::Tried, Want::Open(_)) => "Open",
+        (Then::Tried, _) => "RefreshUsage",
+    }
+}
+
+/// The same of an app with a dialog about a task or a project, and what the dialog shows,
+/// because what is chosen in it is seen nowhere else.
+fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
+    let mut all = state_of(app, size);
+    if app.number.is_none() && (app.form.is_some() || app.project_form.is_some()) {
+        let terminal = render_at(app, now(), size);
+        all.push(format!("cursor {}", terminal.backend().cursor_position()));
+        let buffer = terminal.backend().buffer();
+        for (row, y) in text(buffer).lines().zip(0..) {
+            // Without colors, what is chosen is bold or reversed.
+            let cells = (0..size.0).map(|x| &buffer[(x, y)]);
+            let stands_out = Modifier::BOLD | Modifier::REVERSED;
+            let chosen = cells.filter(|cell| cell.modifier.intersects(stands_out));
+            let chosen: String = chosen.map(Cell::symbol).collect();
+            all.push(format!("row {y} {} [{}]", row.trim(), chosen.trim()));
+        }
+    }
+    all
 }
 
 /// What the user can see or notice of the state of `app`, one line for each part.
-fn state_of(app: &mut App) -> Vec<String> {
+fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     let mut all = vec![
         format!("bottom {:?}", app.bottom),
         format!("board {}", app.spaces.shown().project),
@@ -82,17 +119,24 @@ fn state_of(app: &mut App) -> Vec<String> {
     all
 }
 
-/// What `kind` at a cell changes in the `app`, if anything. `before` is its state.
-fn change(app: &mut App, before: &[String], kind: MouseEventKind, at: (u16, u16)) -> String {
+/// What `kind` at a cell does to the `app`.
+fn mouse(app: &mut App, kind: MouseEventKind, at: (u16, u16)) {
     app.event(Event::Mouse(MouseEvent {
         kind,
         column: at.0,
         row: at.1,
         modifiers: KeyModifiers::NONE,
     }));
-    let after = state_of(app).into_iter();
-    let new: Vec<String> = after.filter(|it| !before.contains(it)).collect();
-    new.join("; ")
+}
+
+/// What is new in the state `after`. Of the rows of a dialog the first two are enough.
+fn change(before: &[String], after: Vec<String>) -> String {
+    let mut rows = 0;
+    let new = after.into_iter().filter(|it| {
+        rows += usize::from(it.starts_with("row ") && !before.contains(it));
+        !before.contains(it) && (rows <= 2 || !it.starts_with("row "))
+    });
+    new.collect::<Vec<_>>().join("; ")
 }
 
 /// Every area that the last drawing noted for the mouse, whatever list it is in.
@@ -117,7 +161,17 @@ fn places(areas: &[Rect], x: u16, y: u16) -> Vec<bool> {
 
 /// Compares the map of the screen that `make` gives with the golden file `name`.
 fn map(name: &str, make: impl Fn((u16, u16)) -> App) {
-    for size in SIZES {
+    map_of(name, &SIZES, state_of, make);
+}
+
+/// The same for these `sizes`, with the `state` that a click can change.
+fn map_of(
+    name: &str,
+    sizes: &[(u16, u16)],
+    state: fn(&mut App, (u16, u16)) -> Vec<String>,
+    make: impl Fn((u16, u16)) -> App,
+) {
+    for &size in sizes {
         let fresh = || {
             let mut app = make(size);
             app.clipboard.copies = true;
@@ -126,7 +180,8 @@ fn map(name: &str, make: impl Fn((u16, u16)) -> App) {
             app
         };
         let mut app = fresh();
-        let before = state_of(&mut app);
+        let before = state(&mut app, size);
+        let has_dialog = app.form.is_some() || app.project_form.is_some();
         let areas = areas(&app);
         // What happens at a cell depends only on the areas that it is in, so one cell for
         // each set of areas is enough.
@@ -138,8 +193,10 @@ fn map(name: &str, make: impl Fn((u16, u16)) -> App) {
                 let symbol = known.entry(places(&areas, x, y)).or_insert_with(|| {
                     let click = MouseEventKind::Down(MouseButton::Left);
                     let done = [click, MouseEventKind::ScrollDown].map(|kind| {
-                        let done = change(&mut app, &before, kind, (x, y));
-                        if !done.is_empty() {
+                        mouse(&mut app, kind, (x, y));
+                        let done = change(&before, state(&mut app, size));
+                        // Something may have changed that `state` does not have.
+                        if !done.is_empty() || has_dialog {
                             app = fresh();
                         }
                         done
@@ -320,4 +377,36 @@ fn a_click_is_never_for_what_is_behind_a_question_or_a_number() {
         app.show_current_number();
         app
     });
+}
+
+#[test]
+fn a_click_in_a_dialog_is_for_the_row_the_choice_or_the_link_that_is_drawn_there() {
+    // The others have nothing else that can be clicked.
+    let have_places = [
+        "reject-text",
+        "retry",
+        "fix",
+        "fix-text",
+        "new-task-text",
+        "new-task-issues",
+        "new-task-from-issue",
+        "pull-request",
+        "pull-request-push",
+        "merge",
+        "issue",
+        "add-project-path",
+        "rename-project",
+        "remove-project",
+    ];
+    for (name, make) in dialogs() {
+        if have_places.contains(&name) {
+            let make = |size| {
+                let mut app = make(size);
+                app.theme = Theme::new(Scheme::Plain, Depth::Exact);
+                app
+            };
+            let name = format!("dialog-{name}");
+            map_of(&name, &[(60, 24)], state_with_dialog, make);
+        }
+    }
 }

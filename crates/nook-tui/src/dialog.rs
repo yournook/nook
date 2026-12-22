@@ -524,7 +524,7 @@ fn draw_text(
     let title = format!("{}{stream}", item.title);
     let mut inside = ui.titled(area, (&THIN, border), (&title, Hue::Blue));
     if let Some(number) = &item.number {
-        link_in_title(&mut ui.canvas, ui.look, (area, &title), number, ui.hits);
+        link_in_title(ui, (area, &title), number);
     }
     let room = inside.inset();
     if room.is_empty() {
@@ -573,9 +573,9 @@ fn draw_text(
     let text = inside.inset();
     ui.hits.push((text, Does::Text(Place::Text)));
     let marks = (search.as_deref(), span);
-    let hint = pager_rows(&mut ui.canvas, inside, pager, marks, theme);
+    let hint = pager_rows(ui, inside, pager, marks);
     if let Some(issue) = issue {
-        link_lines(&mut ui.canvas, ui.look, (text, pager), &issue, ui.hits);
+        link_lines(ui, text, pager, &issue);
     }
     ui.hint(area, &hint);
 }
@@ -629,12 +629,12 @@ pub(crate) fn still_in<'a>(
 /// side, and with what was looked for and what is selected. Returns which lines these
 /// are, or nothing if they are all.
 pub(crate) fn pager_rows(
-    canvas: &mut Canvas<'_>,
+    ui: &mut Ui<'_>,
     area: Rect,
     pager: &mut Pager,
     (search, span): (Option<&str>, Option<Span>),
-    theme: Theme,
 ) -> String {
+    let theme = ui.theme();
     let area = area.inset();
     if area.is_empty() {
         return String::new();
@@ -649,13 +649,20 @@ pub(crate) fn pager_rows(
                 height: 1,
                 ..area
             };
-            canvas.fill(row, theme.ground(ground));
+            ui.fill(row, ground);
         }
         if pager.points_at(row.line) && last != Some(row.line) {
-            canvas.put(area.x - 1, y, "▸", theme.bold(Hue::Yellow));
+            ui.canvas.put(area.x - 1, y, "▸", theme.bold(Hue::Yellow));
         }
         last = Some(row.line);
-        text_row(canvas, (area.x, y), row, span.as_ref(), style, theme);
+        text_row(
+            &mut ui.canvas,
+            (area.x, y),
+            row,
+            span.as_ref(),
+            style,
+            theme,
+        );
     }
     let total = pager.doc.len();
     match (rows.first(), rows.last()) {

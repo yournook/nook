@@ -1,0 +1,37 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa.........bbbbbbbbbbbbbbbb..........................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa...................cccccccccccccc.dddddddd..............aa
+aa........................................................aa
+aa........................................................aa
+aa..eeeeeeeeeeeee.ffffffffffff............................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: 
+b click: number Some(PullRequest(TaskId(12), 40))
+  wheel: 
+c click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how merge commit │┃]
+  wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  merge commit │┃]
+d click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how rebase │┃]
+  wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  rebase │┃]
+e click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
+  wheel: 
+f click: form None; selects Some(Text)
+  wheel: row 18 ┃│  enter merge   esc cancel   ← → another way          │┃ [┃│ enter merge esccancel│┃]

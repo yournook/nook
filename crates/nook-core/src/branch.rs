@@ -9,7 +9,6 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::Error;
-use crate::config::Config;
 use crate::git::git;
 use crate::issue::Issue;
 use crate::task::TaskId;
@@ -146,20 +145,6 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
     Ok(names.map(str::to_owned).collect())
 }
 
-/// The local branch that task branches start from: `worktree.base` if the
-/// configuration sets it, else the repository's default branch.
-///
-/// # Errors
-///
-/// Returns [`Error::DefaultBranchNotFound`] if no default branch can be determined.
-/// Also fails if git cannot be run.
-pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
-    match &config.worktree.base {
-        Some(base) => Ok(base.clone()),
-        None => default_branch(repo),
-    }
-}
-
 /// Returns the name of the repository's default branch.
 ///
 /// Only local refs are consulted and nothing is fetched. The candidates, in
@@ -171,6 +156,16 @@ pub fn base_branch(repo: &Path, config: &Config) -> Result<String, Error> {
 /// Returns [`Error::DefaultBranchNotFound`] if none of them exists. Also fails if
 /// git cannot be run.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
+    default_branch_at(repo).map(|(branch, _)| branch)
+}
+
+/// The default branch, as [`default_branch`] finds it, and the full hash of its commit.
+pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
+    let found = |name: String| {
+        resolve_branch(repo, &name)
+            .ok()
+            .map(|commit| (name, commit))
+    };
     let origin_head = git(
         repo,
         ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
@@ -181,18 +176,16 @@ pub fn default_branch(repo: &Path) -> Result<String, Error> {
             .strip_prefix("refs/remotes/origin/")
             .map(str::to_owned)
     });
+    if let Some(found) = origin_head.and_then(found) {
+        return Ok(found);
+    }
     let configured = git(repo, ["config", "--get", "init.defaultBranch"]).line()?;
     let fallbacks = ["main", "master"].map(str::to_owned);
-    for name in [origin_head, configured]
+    configured
         .into_iter()
-        .flatten()
         .chain(fallbacks)
-    {
-        if resolve_branch(repo, &name).is_ok() {
-            return Ok(name);
-        }
-    }
-    Err(Error::DefaultBranchNotFound)
+        .find_map(found)
+        .ok_or(Error::DefaultBranchNotFound)
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.

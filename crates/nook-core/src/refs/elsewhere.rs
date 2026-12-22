@@ -13,9 +13,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::Error;
 use crate::event::RefChange;
-use crate::task_git::dir_of;
+use crate::task_git::TaskGit;
 
 /// The worktrees of a repository, without the one of a task.
 #[derive(Debug)]
@@ -26,10 +25,10 @@ pub(super) struct OtherWorktrees {
 }
 
 impl OtherWorktrees {
-    /// Finds the worktrees that `repo` has now. `own` is the Git directory of the
-    /// worktree of the task.
-    pub(super) fn find(repo: &Path, own: &Path) -> Result<Self, Error> {
-        let common_dir = dir_of(repo, "--git-common-dir")?;
+    /// Finds the worktrees that the repository of `git` has now, without that of `git`,
+    /// which [`TaskGit::reopen`] found to be one of the repository.
+    pub(super) fn find(git: &TaskGit) -> Self {
+        let (common_dir, own) = (git.common_dir().to_path_buf(), git.git_dir());
         let linked = fs::read_dir(common_dir.join("worktrees"))
             .into_iter()
             .flatten()
@@ -38,10 +37,10 @@ impl OtherWorktrees {
             // `own` is one of these directories too, see `TaskGit::reopen`.
             .filter(|git_dir| git_dir.file_name() != own.file_name());
         let git_dirs = std::iter::once(common_dir.clone()).chain(linked).collect();
-        Ok(Self {
+        Self {
             common_dir,
             git_dirs,
-        })
+        }
     }
 
     /// Whether `change` is a branch that was moved only by commands that ran in

@@ -47,7 +47,6 @@ mod subscription;
 mod task_log;
 
 use std::collections::{HashMap, HashSet};
-use std::num::NonZeroUsize;
 use std::panic::resume_unwind;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -58,14 +57,14 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::changes;
-use crate::config::load_project;
+use crate::config::{LoadedConfig, load_project};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
-use crate::project::{ProjectName, Registry};
+use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -156,8 +155,15 @@ impl Drop for QueuePause<'_> {
 
 impl Running {
     /// Runs `task`, which is Preparing, Running for a conversation, or Verifying for a
-    /// recheck, on `scheduler`.
-    fn start(&mut self, scheduler: &Scheduler, project: &ProjectName, task: Task) {
+    /// recheck, on `scheduler` with `loaded`, the project and its configuration as they
+    /// were just read.
+    fn start(
+        &mut self,
+        scheduler: &Scheduler,
+        project: &ProjectName,
+        task: Task,
+        loaded: &(Project, LoadedConfig),
+    ) {
         let (interrupt, interrupted) = watch::channel(false);
         let (host, terminal) = terminal::channel();
         let changes = changes::Shared::default();
@@ -167,9 +173,13 @@ impl Running {
             changes: changes.clone(),
         };
         self.controls.insert((project.clone(), task.id), controls);
-        let run = scheduler
-            .clone()
-            .run(project.clone(), task, interrupted, (host, changes));
+        let run = scheduler.clone().run(
+            project.clone(),
+            task,
+            loaded.clone(),
+            interrupted,
+            (host, changes),
+        );
         self.tasks.spawn(run);
     }
 }
@@ -192,25 +202,25 @@ impl Scheduler {
         }))
     }
 
-    /// Starts `task`, which was just recorded, unless it is Queued. Returns the task as
-    /// it is then.
+    /// Starts `task`, which was just recorded, unless it is Queued. `loaded` is as for
+    /// [`Running::start`]. Returns the task as it is then.
     fn start_requested(
         &self,
         running: &mut Running,
         store: &mut EventStore,
         project: &ProjectName,
-        limit: NonZeroUsize,
+        loaded: &(Project, LoadedConfig),
         task: Task,
     ) -> Task {
         if task.state != TaskState::Queued {
-            running.start(self, project, task.clone());
+            running.start(self, project, task.clone(), loaded);
             return task;
         }
         // Usually the slots are full and there is nothing to start. There is if
         // the limit was raised or could not be read earlier, and the new task
         // may then start too.
         let current = self
-            .fill(running, store, project, limit)
+            .fill(running, store, project, loaded)
             .and_then(|()| store.task(task.id));
         current.unwrap_or_else(|error| {
             // The task is recorded, so the request did not fail.
@@ -358,26 +368,27 @@ impl Scheduler {
         if !store.has_queued()? {
             return Ok(());
         }
-        let limit = load_project(&self.0.nook, project)?.1.config.max_parallel;
+        let loaded = load_project(&self.0.nook, project)?;
         match self.running().as_mut() {
-            Some(running) => self.fill(running, &mut store, project, limit),
+            Some(running) => self.fill(running, &mut store, project, &loaded),
             None => Ok(()),
         }
     }
 
-    /// Starts queued tasks of `project` until `limit` are active.
+    /// Starts queued tasks of `project` until as many are active as `loaded`, which is
+    /// as for [`Running::start`], allows.
     fn fill(
         &self,
         running: &mut Running,
         store: &mut EventStore,
         project: &ProjectName,
-        limit: NonZeroUsize,
+        loaded: &(Project, LoadedConfig),
     ) -> Result<(), Error> {
         if running.closing.contains(project) {
             return Ok(());
         }
-        while let Some(task) = store.start_next(limit)? {
-            running.start(self, project, task);
+        while let Some(task) = store.start_next(loaded.1.config.max_parallel)? {
+            running.start(self, project, task, loaded);
         }
         Ok(())
     }
@@ -387,12 +398,13 @@ impl Scheduler {
         self,
         project: ProjectName,
         task: Task,
+        loaded: (Project, LoadedConfig),
         interrupted: watch::Receiver<bool>,
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
         if let Err(error) = self
-            .run_to_end(&project, &task, &interrupted, session)
+            .run_to_end(&project, &task, loaded, &interrupted, session)
             .await
         {
             tracing::error!(
@@ -430,6 +442,7 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         task: &Task,
+        (registered, loaded): (Project, LoadedConfig),
         interrupted: &watch::Receiver<bool>,
         (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
@@ -446,18 +459,18 @@ impl Scheduler {
                 line,
                 ..
             } = &*self.0;
-            TaskRun::load(
+            let run = TaskRun {
                 nook,
                 stores,
                 supervisor,
                 line,
-                environment,
                 interrupted,
                 project,
-            )
-            .await?
-            .run(&mut store, task, &mut host, &changes)
-            .await
+                git_dir: registered.git_dir,
+                environment: environment.with_overrides(&loaded.config.env),
+                loaded,
+            };
+            run.run(&mut store, task, &mut host, &changes).await
         };
         let Err(error) = steps.await else {
             return Ok(());
@@ -585,6 +598,7 @@ mod tests {
     use super::{STORE_RETRY, Scheduler};
     use crate::Error;
     use crate::branch::BranchName;
+    use crate::config::load_project;
     use crate::event::{Event, TaskCreated};
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
@@ -623,6 +637,7 @@ mod tests {
         let (first, second) = (request(), request());
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        let loaded = load_project(&nook, &project).unwrap();
 
         // A file where the directory of the database should be.
         let dir = nook.project_dir(&project);
@@ -631,7 +646,7 @@ mod tests {
         fs::write(&dir, "").unwrap();
         let id = first.id;
         let running = scheduler.running().as_mut().map(|running| {
-            running.start(&scheduler, &project, first);
+            running.start(&scheduler, &project, first, &loaded);
         });
         assert!(running.is_some(), "the scheduler is open");
         let early = timeout(STORE_RETRY / 2, scheduler.wait(&project, id)).await;

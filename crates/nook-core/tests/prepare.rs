@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, base_branch, default_branch};
+use nook_core::branch::{BranchName, default_branch};
 use nook_core::config::{self};
 use nook_core::environment::Environment;
 use nook_core::event::{Event, TaskCreated, WorktreePrepared};
@@ -69,8 +69,8 @@ impl Fixture {
                 .unwrap()
             })
             .unwrap();
-        let base = base_branch(repo.path(), &loaded.config).unwrap();
-        worktree::create(&nook.project_lock(&project), repo.path(), &task, &base).unwrap();
+        let base = loaded.base_branch();
+        worktree::create(&nook.project_lock(&project), repo.path(), &task, base).unwrap();
         Self {
             home,
             repo,

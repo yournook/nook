@@ -111,6 +111,7 @@ impl Fixture {
                     },
                     env: BTreeMap::new(),
                 },
+                branch: "main".to_owned(),
                 config_commit: "the base commit".to_owned(),
             },
         }

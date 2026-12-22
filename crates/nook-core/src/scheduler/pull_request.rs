@@ -2,7 +2,6 @@
 
 use super::Scheduler;
 use crate::Error;
-use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::event::PullRequest;
 use crate::project::ProjectName;
@@ -107,7 +106,7 @@ impl Scheduler {
             id,
             repo,
             lock: &self.0.nook.project_lock(project),
-            base: &base_branch(repo, &loaded.config)?,
+            base: loaded.base_branch(),
             environment: &self.0.environment,
         };
         let mut store = self.open_store(project)?;

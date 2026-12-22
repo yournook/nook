@@ -133,7 +133,8 @@ impl Scheduler {
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
         }
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let read = load_project(&self.0.nook, project)?;
+        let (registered, loaded) = &read;
         let limit = loaded.config.max_parallel;
         let agent = loaded.config.agent(agent.as_deref())?;
         if let Work::Conversation(prompt) = &work {
@@ -182,7 +183,7 @@ impl Scheduler {
                 Work::Conversation(None) => created.interactive(),
             })
         })?;
-        Ok(self.start_requested(running, &mut store, project, limit, task))
+        Ok(self.start_requested(running, &mut store, project, &read, task))
     }
 }
 

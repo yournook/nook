@@ -3,7 +3,7 @@
 
 use super::Scheduler;
 use crate::Error;
-use crate::branch::{base_branch, ensure_at};
+use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
 use crate::event::{Retry, StateChanged};
 use crate::limit::GateLimit;
@@ -46,7 +46,8 @@ impl Scheduler {
         id: TaskId,
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
-        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let read = load_project(&self.0.nook, project)?;
+        let (registered, loaded) = &read;
         let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
         // The lock is held to the end. It is taken before `running`, and never the
@@ -72,8 +73,7 @@ impl Scheduler {
             let prepared: Vec<_> = prepared::paths(worktree).collect();
             TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
         } else {
-            let base = base_branch(repo, &loaded.config)?;
-            history.find_worktree(repo, &task, index, &base)?;
+            history.find_worktree(repo, &task, index, loaded.base_branch())?;
         }
 
         let mut running = self.running();
@@ -99,11 +99,11 @@ impl Scheduler {
             }
             Runs::Checks(more_time) => {
                 // Queued tasks have waited longer, so they take free slots first.
-                self.fill(running, &mut store, project, limit)?;
+                self.fill(running, &mut store, project, &read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
                 store.change_state_in_slot(id, change, limit)?
             }
         };
-        Ok(self.start_requested(running, &mut store, project, limit, task))
+        Ok(self.start_requested(running, &mut store, project, &read, task))
     }
 }

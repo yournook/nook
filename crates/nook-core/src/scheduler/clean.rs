@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
-use crate::branch::base_branch;
 use crate::config::load_project;
 use crate::project::ProjectName;
 use crate::store::EventStore;
@@ -37,14 +36,14 @@ impl Scheduler {
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let base = base_branch(&registered.git_dir, &loaded.config)?;
+        let base = loaded.base_branch();
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let lock = self.0.nook.project_lock(project);
         let cleaned = {
             // `running` is not locked meanwhile, because git may take long.
             let _pause = QueuePause::new(self, project);
-            worktree::clean(&mut store, &lock, &registered.git_dir, id, &base)
+            worktree::clean(&mut store, &lock, &registered.git_dir, id, base)
         };
         self.after_closing(project);
         cleaned
@@ -79,7 +78,7 @@ impl Scheduler {
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let base = base_branch(&registered.git_dir, &loaded.config)?;
+        let base = loaded.base_branch();
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let place = worktree::Place {
@@ -87,7 +86,7 @@ impl Scheduler {
             repo: &registered.git_dir,
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
-            base: &base,
+            base,
         };
         let note = note.filter(|note| !note.trim().is_empty());
         let dropped = {

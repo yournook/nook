@@ -117,10 +117,13 @@ impl Scheduler {
             }
         };
         for project in registry.projects() {
+            // Reading the settings takes a while, and a first task that comes meanwhile is
+            // for the next round.
+            let has_database = self.0.nook.database(&project.name).exists();
             let loaded = load_project(&self.0.nook, &project.name);
             let label = loaded.map(|(_, loaded)| loaded.config.issue_label);
             // Without a task, only the issues are a reason to have a database.
-            if !self.0.nook.database(&project.name).exists() && !matches!(label, Ok(Some(_))) {
+            if !has_database && !matches!(label, Ok(Some(_))) {
                 continue;
             }
             let pace = memory.paces.entry(project.name.clone()).or_default();

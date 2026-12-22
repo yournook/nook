@@ -1,6 +1,10 @@
 //! Tests of reading the issues with a label, by what the database has of them after a round.
 
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::process::Command;
+
 use nook_test_support::LabeledIssue;
+use rustix::fs::OFlags;
 
 use super::*;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState};
@@ -167,6 +171,41 @@ async fn without_the_setting_nothing_is_asked_and_what_was_read_is_forgotten() {
     assert_eq!(fixture.github.requests(), requests);
     assert_eq!(fixture.issues(), Vec::<String>::new());
     assert_eq!(fixture.store().issue_sync().unwrap(), None);
+}
+
+/// The settings are a pipe, so that the round waits in the middle of reading them.
+#[tokio::test]
+async fn without_the_setting_a_first_task_during_a_round_is_not_asked_about_in_it() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let database = nook.database(&project());
+    let away = fixture.home.path().join("away");
+    fs::rename(&database, &away).unwrap();
+    let settings = nook.config_file();
+    let made = Command::new("mkfifo").arg(&settings).status().unwrap();
+    assert!(made.success());
+    let requests = fixture.github.requests();
+
+    let appears = spawn_blocking(move || {
+        let pipe = wait_until(LONG, || {
+            // Without a reader, this fails instead of waiting for one.
+            let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
+            let mut options = fs::OpenOptions::new();
+            options
+                .write(true)
+                .custom_flags(nonblocking)
+                .open(&settings)
+        });
+        fs::rename(&away, &database).unwrap();
+        fs::remove_file(&settings).unwrap();
+        drop(pipe);
+    });
+    fixture.round().await;
+    appears.await.unwrap();
+    assert_eq!(fixture.github.requests(), requests);
+
+    fixture.round().await;
+    assert_eq!(fixture.github.requests().len(), requests.len() + 1);
 }
 
 #[tokio::test]

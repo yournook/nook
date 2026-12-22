@@ -767,6 +767,37 @@ fn a_crash_while_the_agent_of_a_retry_runs_ends_in_an_error() {
     assert_after_crash(&fixture, TaskState::Running, TaskState::Error);
 }
 
+/// The retry takes its own snapshot of the refs after the tag exists. The branch of the
+/// task itself is no signal.
+#[test]
+fn a_tag_that_the_agent_created_before_a_crash_needs_a_person_after_a_retry() {
+    let fixture = failed();
+    let _stop = StopDaemon(&fixture.home);
+    let never = fixture.home.path().join("never");
+    let tags = writes("code", "good\n")
+        .step(Step::Commit {
+            message: "good".to_owned(),
+        })
+        .step(git_step(&["tag", "v1"]))
+        .step(Step::WaitForFile(never));
+    fixture.set_agent(&tags);
+    fixture.nook(&["task", "retry", "1"], 0);
+    wait_until(LONG, || {
+        let tag = fixture.repo.path().join(".git/refs/tags/v1");
+        tag.exists().then_some(()).ok_or_else(|| fixture.states())
+    });
+    fixture.kill_daemon();
+    fixture.nook(&["daemon", "start"], 0);
+    assert_eq!(fixture.wait_until_ended(1), TaskState::Error);
+
+    fixture.go(&agent_runs(writes("code", "good\n"), &[]));
+
+    let details = fixture.details(1);
+    assert_eq!(details["state"], "needs_review");
+    assert_eq!(kinds(&details), ["ref_changed"]);
+    assert_eq!(details["signals"][0]["subject"]["name"], "refs/tags/v1");
+}
+
 #[test]
 fn a_crash_during_a_recheck_ends_in_an_error() {
     let fixture = failed();

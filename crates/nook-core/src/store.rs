@@ -61,6 +61,8 @@ const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM 
                               WHERE task_id = ?1 ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
+const EVENTS_UP_TO: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                            WHERE seq <= ?1 ORDER BY seq";
 
 /// Opens the event stores of the projects of one daemon. They know together what the tasks
 /// are, and signal the same channel.
@@ -595,6 +597,20 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn last_seq(&self) -> Result<u64, Error> {
         Ok(self.folded()?.seq())
+    }
+
+    /// Every task as it was after the event `seq`, by its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if SQLite fails.
+    pub(crate) fn tasks_after(&self, seq: u64) -> Result<BTreeMap<TaskId, Task>, Error> {
+        let mut folded = Folded::default();
+        each_event(&self.conn, &self.path, EVENTS_UP_TO, [seq], |stored| {
+            folded.take(&stored, &self.path);
+            Ok(())
+        })?;
+        Ok(folded.tasks)
     }
 
     /// The last event and every task as of it.
@@ -1555,6 +1571,22 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
         assert_eq!(version, VERSION);
+    }
+
+    #[test]
+    fn the_tasks_after_an_event_leave_out_what_came_later() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap();
+        let seq = store.last_seq().unwrap();
+        let reason = "agent started";
+        let change = change(TaskState::Preparing, TaskState::Running, reason);
+        store.change_state(first.id, change).unwrap();
+        store.create_task(|_| created("nook/2")).unwrap();
+
+        let tasks = store.tasks_after(seq).unwrap();
+
+        assert_eq!(tasks.into_values().collect::<Vec<_>>(), [first]);
     }
 
     #[test]

@@ -414,7 +414,7 @@ impl TaskRun<'_> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let (refs, git) = (before.refs.clone(), before.git.clone());
         with_store(self.stores, self.project, move |store| {
-            refs.changes(store, &lock, &git_dir, &git)
+            refs.changes(store, &lock, &git_dir, Some(&git))
         })
         .await
         .inspect_err(|error| {

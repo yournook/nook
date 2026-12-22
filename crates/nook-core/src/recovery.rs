@@ -5,20 +5,24 @@
 //! single-instance lock, so a task found in one of them was left there by a
 //! daemon that stopped without finishing it. Its process group may still run
 //! without a supervisor (`docs/platform-behavior.md`, section 1), so recovery
-//! stops the group first and then marks the task Error. Queued tasks are left
-//! as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
+//! stops the group first, then records the refs that changed since the run read them, as
+//! that daemon would have (see [`refs`](crate::refs)), and marks the task Error. Queued
+//! tasks are left as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
 
 pub(crate) mod event;
 
 use std::io;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::paths::NookDir;
-use crate::project::{ProjectName, Registry};
+use crate::project::{Project, ProjectName, Registry};
+use crate::refs::{self, Snapshot};
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
 use crate::task::Task;
+use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -56,6 +60,8 @@ pub fn boot_id() -> io::Result<String> {
 /// to mark them Error in.
 struct Orphans {
     project: ProjectName,
+    /// The Git directory of its repository.
+    git_dir: PathBuf,
     store: EventStore,
     tasks: Vec<Task>,
 }
@@ -83,7 +89,7 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
         if !nook.database(&project.name).exists() {
             continue;
         }
-        match find_orphans(nook, &project.name, boot.as_deref()) {
+        match find_orphans(nook, &project, boot.as_deref()) {
             Ok((found, pgids)) => {
                 groups.extend(pgids.into_iter().filter_map(ProcessGroup::orphan));
                 orphans.push(found);
@@ -106,11 +112,20 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
     }
     for Orphans {
         project,
+        git_dir,
         mut store,
         tasks,
     } in orphans
     {
         for task in tasks {
+            if let Err(error) = record_ref_changes(nook, &project, &git_dir, &mut store, &task) {
+                tracing::error!(
+                    project = project.as_str(),
+                    task = %task.id,
+                    %error,
+                    "could not compare the refs of a task left active by an earlier daemon"
+                );
+            }
             let logs = nook.task_logs(&project, task.id);
             task_log::trim_existing(&task_log::run_dir(&logs, task.runs));
             // Usually gone already. A task that had none is no failure either.
@@ -138,14 +153,41 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
     Ok(())
 }
 
+/// Records the refs and the settings that changed since the last run of the active `task`
+/// read them, as that run would have when its agent or its checks ended. The tasks that
+/// are still active are expected to change their branches.
+fn record_ref_changes(
+    nook: &NookDir,
+    project: &ProjectName,
+    git_dir: &Path,
+    store: &mut EventStore,
+    task: &Task,
+) -> Result<(), Error> {
+    let run = store.history(task.id)?.runs.pop();
+    let Some(read) = run.and_then(|run| run.refs_read) else {
+        return Ok(());
+    };
+    let snapshot = Snapshot::kept(store, read)?;
+    let index = nook.task_index(project, task.id);
+    // The refs can still be compared if the agent removed the worktree.
+    let git = TaskGit::reopen(task.id, git_dir, &task.worktree, index)
+        .inspect_err(|error| {
+            tracing::warn!(task = %task.id, %error, "the settings cannot be compared");
+        })
+        .ok();
+    let lock = nook.project_lock(project);
+    let changes = snapshot.changes(store, &lock, git_dir, git.as_ref())?;
+    refs::note(store, task.id, changes)
+}
+
 /// The active tasks of `project` and the process groups to stop for them: the
 /// last group started for each task, if it was started in `boot`.
 fn find_orphans(
     nook: &NookDir,
-    project: &ProjectName,
+    project: &Project,
     boot: Option<&str>,
 ) -> Result<(Orphans, Vec<u32>), Error> {
-    let store = EventStore::open(nook, project)?;
+    let store = EventStore::open(nook, &project.name)?;
     let mut tasks = store.tasks()?;
     tasks.retain(|task| task.state.is_active());
     let mut pgids = Vec::new();
@@ -157,7 +199,8 @@ fn find_orphans(
         }
     }
     let orphans = Orphans {
-        project: project.clone(),
+        project: project.name.clone(),
+        git_dir: project.git_dir.clone(),
         store,
         tasks,
     };

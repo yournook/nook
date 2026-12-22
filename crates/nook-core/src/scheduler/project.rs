@@ -13,10 +13,6 @@ impl Scheduler {
     /// Fails once the scheduler is closed, if there is no such project, if a task has not
     /// ended or is being pushed, and if the event store cannot be read or the registry
     /// not be written.
-    ///
-    /// # Panics
-    ///
-    /// Panics if removing the project panics.
     pub async fn remove_project(&self, project: ProjectName) -> Result<(), Error> {
         self.blocking(move |this| this.remove_project_now(&project))
             .await

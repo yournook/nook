@@ -16,10 +16,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such project or task, if the task `id` is not Cleaned or
     /// Dropped, if a directory cannot be deleted, and if the event store cannot be read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if deleting the logs panics.
     pub async fn delete_logs(
         &self,
         project: ProjectName,

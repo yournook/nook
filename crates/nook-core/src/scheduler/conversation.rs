@@ -35,10 +35,6 @@ impl Scheduler {
     /// branch is not as [`retry`](Self::retry) needs it, and as
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), and the event store do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if starting the conversation panics.
     pub async fn start_conversation(
         &self,
         project: ProjectName,

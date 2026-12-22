@@ -30,10 +30,6 @@ impl Scheduler {
     ///
     /// Fails if there is no such project, if the task is being pushed, and as
     /// [`config::load`](crate::config::load) and [`worktree::clean`] do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if cleaning the task panics.
     pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         self.blocking(move |this| this.clean_now(&project, id))
             .await
@@ -66,10 +62,6 @@ impl Scheduler {
     /// the worktree was edited, if the worktree is not one of the repository or is on
     /// another branch, if the changes cannot be committed, and as
     /// [`config::load`](crate::config::load) and the event store do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if dropping the task panics.
     pub async fn drop_task(
         &self,
         project: ProjectName,

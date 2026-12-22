@@ -37,10 +37,6 @@ impl Scheduler {
     /// is on another branch, if the branch is gone, and as
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), and the event store do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if retrying the task panics.
     pub async fn retry(
         &self,
         project: ProjectName,

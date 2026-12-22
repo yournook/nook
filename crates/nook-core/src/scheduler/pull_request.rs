@@ -54,10 +54,6 @@ impl Scheduler {
     /// gone or has another commit than the one that was checked, if there is no
     /// repository on GitHub to push to, if GitHub cannot be asked, and as
     /// [`config::load`](crate::config::load) and the event store do.
-    ///
-    /// # Panics
-    ///
-    /// Panics if planning panics.
     pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
         self.blocking(move |this| {
             this.with_push(&project, id, |push, store, details| {
@@ -78,10 +74,6 @@ impl Scheduler {
     /// Fails as [`Scheduler::plan_pull_request`] does, if the task is being pushed, if
     /// the push would not go to `target`, if the title is blank, if the push fails, and
     /// if only the push was done.
-    ///
-    /// # Panics
-    ///
-    /// Panics if pushing panics.
     pub async fn open_pull_request(
         &self,
         project: ProjectName,

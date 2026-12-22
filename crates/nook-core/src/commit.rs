@@ -60,10 +60,6 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// Fails if the agent left another branch or no branch checked out or a new repository in
 /// the worktree, if git cannot be run or a git command fails, if the diff cannot be
 /// written, and if the store cannot record it.
-///
-/// # Panics
-///
-/// Panics if committing panics.
 pub async fn run(
     store: &mut EventStore,
     task: &Task,

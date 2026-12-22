@@ -17,10 +17,6 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project, and as [`decision::decide`] does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if deciding panics.
     pub async fn decide(
         &self,
         project: ProjectName,

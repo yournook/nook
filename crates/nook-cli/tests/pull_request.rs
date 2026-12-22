@@ -1110,7 +1110,9 @@ fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "no PR: the branch");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "so the task was not pushed");
+    // The reason wraps after these words in the details. A frame drawn before they
+    // were laid out could show it in one line, but a busy machine may never draw it.
+    terminal.wait_for_text(LONG, "so the task was not");
     terminal.wait_for_text(LONG, "p tries again");
 }
 

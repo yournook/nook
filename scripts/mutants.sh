@@ -138,6 +138,10 @@ EOF
 
 # Nothing reads debug info here, and linking is faster without it.
 export CARGO_PROFILE_DEV_DEBUG=0
+# cargo-mutants builds each job in its own copy of the tree, with a target directory
+# in it. One named here is shared by both jobs instead, which then rebuild each other's
+# crates: the first pass took 13 minutes instead of 5.
+unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
 
 # - --no-config ignores a .cargo/mutants.toml, with which an agent could leave
 #   out its own code, and --config-file ignores a .config/nextest.toml, which

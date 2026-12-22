@@ -1,9 +1,8 @@
 //! Logging setup driven by the `NOOK_LOG` environment variable.
 
 use std::env::{self, VarError};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, IsTerminal};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -13,6 +12,7 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
 use crate::Error;
+use crate::private;
 
 const LOG_ENV_VAR: &str = "NOOK_LOG";
 
@@ -88,20 +88,15 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
             source,
         )
     };
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(open_error)?;
-    }
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(path)
+    private::create_parent(path)
+        .and_then(|()| private::file().append(true).open(path))
         .map_err(open_error)
 }
 
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
 
     use nook_test_support::TempHome;
     use tracing::level_filters::LevelFilter;
@@ -145,8 +140,9 @@ mod tests {
             "{contents}"
         );
         assert!(!contents.contains('\u{1b}'), "{contents:?}");
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(mode(path.parent().unwrap()), 0o700);
     }
 
     #[test]

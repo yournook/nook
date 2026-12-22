@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::pull_request::{GitHub, nullable, repository_of};
+use crate::github::{GitHub, nullable, repository_of};
 use crate::text::{plain, plain_line};
 
 /// How many entries GitHub gives at once, which is the most it allows.
@@ -173,7 +173,7 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
     let mut has_more = true;
     for page in 1..=PAGES {
         let path = format!("issues?state=open&per_page={PAGE}&page={page}");
-        let entries: Vec<Entry> = github.api(&path, None)?;
+        let entries: Vec<Entry> = github.get(&path)?;
         has_more = entries.len() == PAGE;
         issues.extend(
             entries
@@ -200,7 +200,7 @@ pub(crate) fn named_issue(
         environment,
         repository: &repository,
     };
-    let entry: Entry = match github.api(&format!("issues/{number}"), None) {
+    let entry: Entry = match github.get(&format!("issues/{number}")) {
         // GitHub says the same for an issue that is missing.
         Err(Error::NoAccessToRepository { repository }) => {
             return Err(Error::other(format!(
@@ -349,12 +349,7 @@ mod tests {
     fn the_issue_of_a_task_is_kept_and_rebuilt() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
-        let issue = Issue {
-            number: 52,
-            url: "https://github.com/yournook/app/issues/52".to_owned(),
-            title: "Fix \"it\"".to_owned(),
-            body: "Now.\n\nAll.".to_owned(),
-        };
+        let issue = issue("Fix \"it\"", "Now.\n\nAll.");
         let from_issue = created("nook/1").with_issue(Some(issue.clone()));
         let id = store.create_task(|_| from_issue).unwrap().id;
         store.create_task(|_| created("nook/2")).unwrap();

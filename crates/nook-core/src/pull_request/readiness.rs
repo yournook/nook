@@ -26,18 +26,21 @@ pub enum Readiness<'a> {
     /// It needs the user, with the most important reason first.
     NeedsYou(Vec<Problem<'a>>),
     /// It is open, and nothing is wrong with it.
-    Open(Open<'a>),
+    Open(Open),
     /// It was merged, and the task with it.
     Merged,
 }
 
 /// An open pull request that needs nothing of the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Open<'a> {
+pub struct Open {
+    /// Whether its branch on GitHub has commits that Nook did not push, so no gate checked
+    /// them. GitHub may merge it, but Nook does not.
+    pub has_other_commits: bool,
     /// How its checks go.
     pub checks: Checks,
-    /// What stops a merge, other than the checks.
-    pub stops: Vec<Stop<'a>>,
+    /// What else stops a merge, in words.
+    pub stops: Vec<String>,
 }
 
 /// How the checks of an open pull request go.
@@ -53,27 +56,13 @@ pub enum Checks {
     None,
 }
 
-/// What stops the merge of a pull request, though nothing is wrong with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Stop<'a> {
-    /// Its branch on GitHub has commits that Nook did not push, so no gate checked them.
-    /// GitHub may merge it, but Nook does not. It is always the first of the stops.
-    OtherCommits,
-    /// It is a draft.
-    Draft,
-    /// The repository requires an approval that it does not have.
-    NeedsApproval,
-    /// The repository requires it to be up to date with this base branch.
-    Behind(&'a str),
-    /// Another rule of the repository.
-    Blocked,
-}
-
-impl Open<'_> {
+impl Open {
     /// Whether Nook can let GitHub merge it now.
     #[must_use]
     pub fn can_be_merged(&self) -> bool {
-        self.stops.is_empty() && matches!(self.checks, Checks::Passed | Checks::None)
+        !self.has_other_commits
+            && self.stops.is_empty()
+            && matches!(self.checks, Checks::Passed | Checks::None)
     }
 
     /// Whether GitHub has yet to decide something about it.
@@ -81,42 +70,24 @@ impl Open<'_> {
     pub fn waits(&self) -> bool {
         matches!(self.checks, Checks::Run | Checks::Undecided)
     }
-
-    /// Whether it has commits that Nook did not push.
-    #[must_use]
-    pub fn has_other_commits(&self) -> bool {
-        self.stops.first() == Some(&Stop::OtherCommits)
-    }
 }
 
 /// What a card says about the pull request after its number.
-impl fmt::Display for Open<'_> {
+impl fmt::Display for Open {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let checks = match self.checks {
             Checks::Run => Some("▸ checks run"),
             Checks::Undecided => Some("▸ waits for GitHub"),
-            _ if self.stops.is_empty() => Some("✓ ready to merge"),
+            _ if self.can_be_merged() => Some("✓ ready to merge"),
             Checks::Passed => Some("✓ checks passed"),
             // It has no checks that could have passed.
             Checks::None => None,
         };
-        let mut words: Vec<String> = self.stops.iter().map(ToString::to_string).collect();
         // The checks are those of the other commits, and a narrow card cuts the end.
-        let at = usize::from(self.has_other_commits());
-        words.splice(at..at, checks.map(str::to_owned));
+        let other = self.has_other_commits.then_some("has other commits");
+        let stops = self.stops.iter().map(String::as_str);
+        let words: Vec<&str> = other.into_iter().chain(checks).chain(stops).collect();
         f.write_str(&words.join(", "))
-    }
-}
-
-impl fmt::Display for Stop<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::OtherCommits => f.write_str("has other commits"),
-            Self::Draft => f.write_str("draft"),
-            Self::NeedsApproval => f.write_str("needs an approval"),
-            Self::Behind(base) => write!(f, "behind {base}"),
-            Self::Blocked => f.write_str("blocked by a rule"),
-        }
     }
 }
 
@@ -145,6 +116,7 @@ pub(crate) fn readiness<'a>(
     // One that is closed or merged needs the user.
     let Some(status) = status else {
         return Readiness::Open(Open {
+            has_other_commits: false,
             checks: Checks::Undecided,
             stops: Vec::new(),
         });
@@ -165,21 +137,19 @@ pub(crate) fn readiness<'a>(
     } else {
         Checks::Passed
     };
-    let mut stops = Vec::new();
-    if has_other_commits(pull_request, status) {
-        stops.push(Stop::OtherCommits);
-    }
-    if status.is_draft {
-        stops.push(Stop::Draft);
-    }
-    match status.rules {
-        Rules::NeedsApproval => stops.push(Stop::NeedsApproval),
-        Rules::Behind => stops.push(Stop::Behind(&status.base)),
+    let rule = match status.rules {
+        Rules::NeedsApproval => Some("needs an approval".to_owned()),
+        Rules::Behind => Some(format!("behind {}", status.base)),
         // A check that is required and runs blocks it too, and is shown as running.
-        Rules::Blocked if checks != Checks::Run => stops.push(Stop::Blocked),
-        Rules::Unknown | Rules::Met | Rules::Blocked => {}
-    }
-    Readiness::Open(Open { checks, stops })
+        Rules::Blocked if checks != Checks::Run => Some("blocked by a rule".to_owned()),
+        Rules::Unknown | Rules::Met | Rules::Blocked => None,
+    };
+    let draft = status.is_draft.then(|| "draft".to_owned());
+    Readiness::Open(Open {
+        has_other_commits: has_other_commits(pull_request, status),
+        checks,
+        stops: draft.into_iter().chain(rule).collect(),
+    })
 }
 
 /// Whether `pull_request` is open and its branch has commits that Nook did not push.
@@ -225,15 +195,14 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
+    use crate::pull_request::event::samples::sample_pull_request;
     use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
     use crate::task::TaskId;
 
     fn pull_request() -> PullRequest {
         PullRequest {
-            number: 40,
-            url: "https://github.com/yournook/app/pull/40".to_owned(),
-            title: "Fix it".to_owned(),
             commit: "c0de".to_owned(),
+            ..sample_pull_request()
         }
     }
 
@@ -280,7 +249,7 @@ mod tests {
         )
     }
 
-    fn open(status: &PullRequestStatus) -> Open<'_> {
+    fn open(status: &PullRequestStatus) -> Open {
         match of(status) {
             Readiness::Open(open) => open,
             other => panic!("not open: {other:?}"),
@@ -569,13 +538,13 @@ mod tests {
             let status = elsewhere(status);
             assert_eq!(said(&status), words);
             let open = open(&status);
-            assert!(open.has_other_commits(), "{words}");
+            assert!(open.has_other_commits, "{words}");
             assert!(!open.can_be_merged(), "{words}");
             assert_eq!(open.waits(), waits, "{words}");
         }
         // Another stop is no such commit.
-        assert!(!open(&rules(Rules::Behind)).has_other_commits());
-        assert!(!open(&decided()).has_other_commits());
+        assert!(!open(&rules(Rules::Behind)).has_other_commits);
+        assert!(!open(&decided()).has_other_commits);
     }
 
     #[test]

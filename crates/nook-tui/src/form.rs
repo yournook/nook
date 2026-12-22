@@ -13,12 +13,12 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{
     ClosePullRequest, DecideTask, DropTask, FixTask, MergePullRequest, OpenIssue, OpenPullRequest,
     OpenedPullRequest, RecheckTask, Request, Response, RetryTask, Run, RunInteractive, StopTask,
-    TaskDecided, TaskDropped,
+    TaskDecided,
 };
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::worktree::DropOutcome;
+use nook_core::worktree::{DropOutcome, Ended};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::Position;
 
@@ -1430,7 +1430,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
                 task.id, pull_request.number
             ));
         }
-        Response::TaskDropped(TaskDropped { task, outcome, .. }) => (task.as_ref(), Some(outcome)),
+        Response::TaskDropped(Ended { task, outcome, .. }) => (task.as_ref(), Some(outcome)),
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {

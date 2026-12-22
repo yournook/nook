@@ -37,8 +37,13 @@ impl Fixture {
 
     /// Like [`new`](Self::new), with more `settings` in the `nook.toml`.
     fn with(settings: &str, checks: &[&str]) -> Self {
+        Self::in_directory("repo", settings, checks)
+    }
+
+    /// Like [`with`](Self::with), with the repository in the directory `name`.
+    fn in_directory(name: &str, settings: &str, checks: &[&str]) -> Self {
         let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
+        let repo = TestRepo::init(home.path().join(name));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         let mut config = "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
@@ -550,6 +555,25 @@ async fn a_submodule_that_was_filled_in_cannot_be_emptied() {
             assert!(reason.contains(" D sub/"), "{reason}");
         }
     }
+}
+
+/// Git separates directories of objects with colons.
+#[tokio::test]
+async fn a_submodule_can_be_in_a_repository_with_a_colon_in_its_path() {
+    let fixture = Fixture::in_directory("a:b", "", &["test -e sub/file"]);
+    let (origin, commit) = other_repository(&fixture, "origin");
+    add_submodule(&fixture.repo, "sub", &commit);
+    let origin = origin.path().display();
+
+    // Where `git submodule` puts it.
+    let script = format!(
+        "modules=\"$(git rev-parse --path-format=absolute --git-dir)/modules\"; \
+         mkdir \"$modules\"; \
+         git clone -q --separate-git-dir \"$modules/sub\" '{origin}' sub; echo changed > code"
+    );
+    let task = fixture.run(&script).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
 }
 
 /// `ignore = all` keeps the submodule out of most of what Git prints.

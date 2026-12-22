@@ -98,7 +98,7 @@ pub(crate) fn read(
     if !changes.files.iter().any(|file| is_rust(&file.path)) {
         return Ok(Vec::new());
     }
-    let output = git.run(&[
+    let output = git.git([
         "diff-tree",
         "-r",
         "-z",
@@ -107,7 +107,8 @@ pub(crate) fn read(
         "--no-renames",
         &changes.base_commit,
         commit,
-    ])?;
+    ]);
+    let output = output.text()?;
     let mut fields = output.split_terminator('\0');
     let mut files = Vec::new();
     while let (Some(entry), Some(path)) = (fields.next(), fields.next()) {

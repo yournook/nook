@@ -18,6 +18,8 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [Security Model](docs/security-model.md)
 - [How the Agents Behave](docs/agent-behavior.md)
 - [The Rules of a Task](docs/task-model.md)
+- [Go Projects](docs/presets/go.md)
+- [JavaScript and TypeScript Projects](docs/presets/javascript.md)
 - [License](LICENSE)
 
 ## License

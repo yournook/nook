@@ -141,6 +141,7 @@ mod tests {
     use crate::Error;
     use crate::config::{Config, ConfigFile, Kind, Settings};
     use crate::paths::NookDir;
+    use crate::pattern::PathPattern;
     use crate::project::{DisplayName, Registration, Registry};
 
     /// Takes what was found, without asking.
@@ -256,6 +257,61 @@ mod tests {
         let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
         assert_eq!(added, [true, false]);
         assert_eq!(both.risk.len(), 1);
+    }
+
+    /// What the rules of the kind `name` say about a changed file: whether only a new one is
+    /// free, whether it is protected at all, and whether it is a high risk.
+    fn said_about(name: &str, path: &str) -> &'static str {
+        let temp = TempHome::new();
+        let proposal = Proposal {
+            root: temp.path().to_owned(),
+            found: Vec::new(),
+        };
+        let config = read(&proposal.draft(&[Preset::named(name).unwrap()]));
+        let matches = |paths: &[PathPattern]| paths.iter().any(|pattern| pattern.matches(path));
+        let mut protect = config.protect.iter().filter(|rule| matches(&rule.paths));
+        let is_risk = config.risk.iter().any(|rule| matches(&rule.paths));
+        match (protect.next(), is_risk) {
+            (Some(rule), false) if rule.added => "protected",
+            (Some(_), false) => "test",
+            (None, true) => "high risk",
+            (None, false) => "free",
+            (Some(_), true) => "both",
+        }
+    }
+
+    #[test]
+    fn the_rules_of_javascript_and_go_are_about_these_files() {
+        for (name, path, expected) in [
+            ("javascript", "tsconfig.json", "protected"),
+            ("javascript", "packages/a/tsconfig.build.json", "protected"),
+            ("javascript", "eslint.config.mjs", "protected"),
+            ("javascript", ".eslintrc", "protected"),
+            ("javascript", "biome.json", "protected"),
+            ("javascript", "next.config.ts", "protected"),
+            ("javascript", "src/a.test.tsx", "test"),
+            ("javascript", "src/__tests__/a.js", "test"),
+            ("javascript", "test/a.js", "test"),
+            ("javascript", "package.json", "high risk"),
+            ("javascript", "package-lock.json", "high risk"),
+            ("javascript", "pnpm-lock.yaml", "high risk"),
+            ("javascript", "yarn.lock", "high risk"),
+            ("javascript", "bun.lock", "high risk"),
+            ("javascript", "prisma/migrations/1/a.sql", "high risk"),
+            ("javascript", ".github/workflows/ci.yml", "high risk"),
+            ("javascript", "src/latest.ts", "free"),
+            ("javascript", "app/page.tsx", "free"),
+            ("go", ".golangci.yml", "protected"),
+            ("go", "internal/a_test.go", "test"),
+            ("go", "internal/testdata/a.golden", "test"),
+            ("go", "go.sum", "high risk"),
+            ("go", "go.mod", "high risk"),
+            ("go", "db/migrations/1.sql", "high risk"),
+            ("go", ".github/workflows/ci.yml", "high risk"),
+            ("go", "internal/a.go", "free"),
+        ] {
+            assert_eq!(said_about(name, path), expected, "{name}: {path}");
+        }
     }
 
     #[test]

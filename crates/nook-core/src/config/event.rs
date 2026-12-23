@@ -98,7 +98,7 @@ pub(crate) mod samples {
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
-    fn sample_config() -> ConfigRecorded {
+    pub(crate) fn sample_config() -> ConfigRecorded {
         ConfigRecorded {
             config_commit: "c0f1".to_owned(),
             max_parallel: NonZeroUsize::MIN,

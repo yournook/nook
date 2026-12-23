@@ -56,6 +56,8 @@ mod note;
 mod notify;
 #[path = "../output.rs"]
 mod output;
+#[path = "../presets.rs"]
+mod presets;
 #[path = "../projects.rs"]
 mod projects;
 #[path = "../protect.rs"]

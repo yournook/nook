@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use common::KillOnDrop;
+use common::{KillOnDrop, with_small_files};
 use nook_test_support::{
     AgentScript, FakeAgent, FakeClaude, Step, TempHome, TestRepo, isolate_git,
     live_processes_in_group, wait_until,
@@ -281,15 +281,11 @@ fn background_steps_run_in_the_child() {
     assert_eq!(script.children().len(), 1);
 }
 
-/// Runs `program`, whose files can have at most `blocks` blocks of 512 or 1024 bytes, which
-/// depends on the shell. A write beyond that ends the program while it has the file open, so
-/// what a test could read at that moment stays there.
+/// Runs `program` until it writes more than `blocks` blocks, see [`with_small_files`].
 #[track_caller]
 fn end_in_the_middle_of_a_write(program: &Path, cwd: &Path, blocks: u32) {
-    let output = isolate_git(&mut Command::new("/bin/sh"))
-        .arg("-c")
-        .arg(format!("ulimit -f {blocks} && exec \"$0\" \"an argument\""))
-        .arg(program)
+    let output = with_small_files(program, blocks)
+        .arg("an argument")
         .current_dir(cwd)
         .stdin(Stdio::null())
         .output()

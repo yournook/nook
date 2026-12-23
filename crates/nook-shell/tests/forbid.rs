@@ -308,12 +308,19 @@ fn every_line_has_the_expected_answer() {
 #[test]
 fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
     let rules = rules();
-    let text = |line: &str| refusal(&rules, line).to_string();
+    let text = |line: &str| {
+        let refusal = refusal(&rules, line);
+        format!(
+            "Forbidden by the rule \"{}\": {}\nReason: {}\nInstead: {}",
+            refusal.rule, refusal.command, refusal.reason, refusal.instead
+        )
+    };
     assert_eq!(
         text("cargo test && git -C a push origin main"),
         "Forbidden by the rule \"git push\": git -C a push origin main\n\
          Reason: It leaves the machine before the checks.\n\
-         Instead: Commit your changes. Nook pushes what passed the checks."
+         Instead: Do not push. Commit your changes, and Nook pushes this branch after the \
+         checks passed."
     );
     assert_eq!(
         text("npm publish"),
@@ -330,6 +337,19 @@ fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
     );
     assert!(text("gh pr merge").contains("`gh pr view`"));
     assert!(text("nook task approve 1").contains("`nook task log`"));
+}
+
+#[test]
+fn a_refusal_names_how_the_user_gets_it_done() {
+    for (line, action) in [
+        ("git push", "`nook task pr`"),
+        ("gh pr merge", "merge it with `m`"),
+        ("nook task approve 1", "`a` to approve"),
+        ("npm publish", "Nook has no action for it"),
+    ] {
+        let by_user = refusal(&rules(), line).by_user;
+        assert!(by_user.contains(action), "{line}: {by_user}");
+    }
 }
 
 #[test]

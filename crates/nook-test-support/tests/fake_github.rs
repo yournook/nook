@@ -1,0 +1,198 @@
+//! What a test reads of the fake GitHub while its `gh` still runs, and the other way round.
+
+mod common;
+
+use std::fs::{self, File};
+use std::io::Read as _;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+use common::with_small_files;
+use nook_test_support::{FakeGitHub, Merge, TempHome, TestRepo, git};
+use serde_json::{Value, json};
+
+const ISSUES: &str = "repos/yournook/app/issues";
+const PULLS: &str = "repos/yournook/app/pulls";
+const COMMENTS: &str = "repos/yournook/app/issues/1/comments";
+const MERGE: &str = "repos/yournook/app/pulls/1/merge";
+
+struct Fixture {
+    home: TempHome,
+    github: FakeGitHub,
+    /// The last commit of `main` and of the branch `work`.
+    head: String,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let home = TempHome::new();
+        let github = FakeGitHub::new(home.path());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("code", "base\n");
+        let head = repo.commit("init");
+        github.be_origin_of(&repo);
+        let branch = ["update-ref", "refs/heads/work", &head];
+        git(&github.repository(), &branch);
+        Self { home, github, head }
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.home.path().join("github").join(name)
+    }
+
+    /// Lets `gh`, a command that runs it, send `request` with `method` to `path`.
+    fn send(&self, mut gh: Command, method: &str, path: &str, request: &Value) -> Output {
+        let input = self.home.path().join("input");
+        fs::write(&input, request.to_string()).unwrap();
+        gh.args(["api", "--hostname", "github.com", path])
+            .args(["--method", method, "--input", "-"])
+            .stdin(File::open(input).unwrap())
+            .output()
+            .expect("gh should run")
+    }
+
+    #[track_caller]
+    fn sent(&self, method: &str, path: &str, request: &Value) {
+        let output = self.send(Command::new(self.file("bin/gh")), method, path, request);
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    /// Like [`Fixture::sent`], but `gh` ends in the middle of the first file that is larger
+    /// than a block, if there is one.
+    fn send_with_small_files(&self, method: &str, path: &str, request: &Value) -> Output {
+        let gh = with_small_files(&self.file("bin/gh"), 1);
+        self.send(gh, method, path, request)
+    }
+
+    #[track_caller]
+    fn sent_in_part(&self, method: &str, path: &str, request: &Value) {
+        let output = self.send_with_small_files(method, path, request);
+        assert!(!output.status.success(), "no write failed: {output:?}");
+    }
+
+    /// Checks that `change` replaces the files `names`: who has opened one before still
+    /// reads all of the old text.
+    #[track_caller]
+    fn assert_replaces(&self, names: &[&str], change: impl FnOnce(&FakeGitHub)) {
+        let open = |name: &&str| {
+            fs::write(self.file(name), "before").unwrap();
+            File::open(self.file(name)).unwrap()
+        };
+        let opened: Vec<File> = names.iter().map(open).collect();
+
+        change(&self.github);
+
+        for (name, mut opened) in names.iter().zip(opened) {
+            let mut text = String::new();
+            opened.read_to_string(&mut text).unwrap();
+            assert_eq!(text, "before", "{name} was written in place");
+            let now = fs::read_to_string(self.file(name)).unwrap();
+            assert_ne!(now, "before", "{name} was not written");
+        }
+    }
+}
+
+fn pull_request(body: &str) -> Value {
+    json!({ "base": "main", "body": body, "draft": false, "head": "work", "title": "t" })
+}
+
+/// Larger than a block.
+fn long() -> String {
+    "long ".repeat(1000)
+}
+
+#[test]
+fn what_an_issue_or_a_pull_request_was_opened_with_is_there_only_once_it_is_whole() {
+    let fixture = Fixture::new();
+    let github = &fixture.github;
+
+    let issue = json!({ "body": long(), "title": "t" });
+    fixture.sent_in_part("POST", ISSUES, &issue);
+    assert_eq!(github.opened_issues(), Vec::<Value>::new());
+    fixture.sent("POST", ISSUES, &issue);
+    assert_eq!(github.opened_issues(), [issue]);
+
+    let request = pull_request(&long());
+    fixture.sent_in_part("POST", PULLS, &request);
+    assert_eq!(github.pull_requests(), Vec::<String>::new());
+    fixture.sent("POST", PULLS, &request);
+    assert_eq!(github.pull_requests(), [request.to_string()]);
+}
+
+#[test]
+fn a_comment_or_a_merge_is_there_only_once_it_is_whole() {
+    let fixture = Fixture::new();
+    let github = &fixture.github;
+    assert_eq!(github.open("work"), 1);
+
+    fixture.sent("POST", COMMENTS, &json!({ "body": "short" }));
+    fixture.sent_in_part("POST", COMMENTS, &json!({ "body": long() }));
+    assert_eq!(github.comments(1), ["short"]);
+
+    let merge = |text: &str| json!({ "commit_message": text, "merge_method": "squash", "sha": fixture.head });
+    fixture.sent("PUT", MERGE, &merge("short"));
+    fixture.sent_in_part("PUT", MERGE, &merge(&long()));
+    assert_eq!(github.merges(), [merge("short")]);
+}
+
+#[test]
+fn github_lists_a_pull_request_only_once_it_is_whole() {
+    let mut cut = 0;
+    // What GitHub says about the pull request is a bit longer than such a request. So for
+    // one of the two sizes of a block, the request still fits and the other file does not.
+    for block in [512, 1024] {
+        let fixture = Fixture::new();
+        let request = |title: &str| json!({ "head": "work", "title": title });
+        let title = "t".repeat(block - request("").to_string().len());
+        fixture.send_with_small_files("POST", PULLS, &request(&title));
+
+        let output = Command::new(fixture.file("bin/gh"))
+            .args(["api", "--hostname", "github.com"])
+            .arg(format!("{PULLS}?state=open&head=yournook%3Awork"))
+            .output()
+            .expect("gh should run");
+
+        assert!(output.status.success(), "{output:?}");
+        let listed: Vec<Value> = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|error| panic!("{error}: {output:?}"));
+        match &listed[..] {
+            [] => cut += fixture.github.pull_requests().len(),
+            [listed] => assert_eq!(listed["title"], title),
+            more => panic!("{more:?}"),
+        }
+    }
+    assert_eq!(cut, 1, "gh never ended in the middle of the file");
+}
+
+#[test]
+fn gh_replaces_a_file_and_never_writes_into_it() {
+    let fixture = Fixture::new();
+
+    fixture.assert_replaces(&["pulls/1.head", "pulls/1.request"], |_| {
+        fixture.sent("POST", PULLS, &pull_request(""));
+    });
+    fixture.assert_replaces(&["pulls/1.merged-head", "pulls/1.state"], |_| {
+        let merge = json!({ "merge_method": "squash", "sha": fixture.head });
+        fixture.sent("PUT", MERGE, &merge);
+    });
+    fixture.assert_replaces(&["pulls/1.state"], |_| {
+        let path = format!("{PULLS}/1");
+        fixture.sent("PATCH", &path, &json!({ "state": "closed" }));
+    });
+}
+
+/// A daemon asks `gh` again and again while a test changes what GitHub says.
+#[test]
+fn a_test_replaces_a_file_that_gh_may_be_reading() {
+    let fixture = Fixture::new();
+    assert_eq!(fixture.github.open("work"), 1);
+    let checks = format!("pulls/1.checks-{}", fixture.head);
+
+    fixture.assert_replaces(&[&checks], |github| github.set_checks(1, &[("test", None)]));
+    fixture.assert_replaces(&["logs/100"], |github| github.set_job_log(100, "log"));
+    fixture.assert_replaces(&["fails"], |github| github.fail(Some("why")));
+    fixture.assert_replaces(&["pulls/1.state"], |github| github.close(1));
+    fixture.assert_replaces(&["pulls/1.merged-head", "pulls/1.state"], |github| {
+        github.merge(1, Merge::Squash);
+    });
+}

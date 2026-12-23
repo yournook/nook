@@ -22,7 +22,7 @@ command = "claude"
 
 | Kind | Agent | What Nook does for it |
 |---|---|---|
-| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Is asked before each operation, and still allows every one. [Keeps what the agent did](#what-an-agent-did). |
+| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `nook init` and `nook status` say what to add. Until the first release, its usage is shown without the kind too.
@@ -58,9 +58,12 @@ commands = ["terraform apply *", "npm publish *"]
 reason = "Changes something outside the worktree"
 ```
 
-- **So far, Nook only records the rules.** They are stored with each task when it starts. Nook does not stop a command because of them yet.
-- **Pushes and decisions are stopped without a rule.** For every agent, and also in a script, a `git push` to another machine fails, and the daemon refuses each request that changes something, such as `nook task approve`. The error tells the agent to end its work, because Nook pushes after the checks passed. `git fetch`, pushes to local repositories, and `nook status` work. [The security model](../security-model.md#what-nook-protects) says how, and what gets around it.
-- **It prevents mistakes.** It is not a boundary for security, because a script can run the same command without being seen. [The security model](../security-model.md#what-nook-does-not-protect-against) says how to restrict an agent.
+- **An agent with `kind = "claude-code"` is refused such a command before it runs.** It is told why and what to do instead, and goes on. This alone does not change the result of the task. Without a kind, no rule refuses anything.
+- **It holds in a conversation too,** also if you ask the agent for it. The agent then names what does it in Nook, such as `p` for the pull request.
+- **A task keeps the rules that it started with.** A rule that you add while its agent runs is for later runs.
+- **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task, and those in the Git directory of the repository. No setting turns this off.
+- **Pushes and decisions are stopped without a rule.** For every agent, and also in a script, a `git push` to another machine fails, and the daemon refuses each request that changes something, such as `nook task approve`. No setting turns this off. The error says that Nook pushes after the checks passed, or that a person has to do this. `git fetch` and `nook status` work. [The security model](../security-model.md#what-an-agent-is-refused) says what gets around it.
+- **It prevents mistakes.** It is not a boundary for security, because a script can run the same command without being seen. [The security model](../security-model.md#what-an-agent-is-refused) says what is blocked and what is not seen.
 - **A command is its first words.** `terraform apply *` and `terraform apply` mean the same, and both match `terraform apply -auto-approve`. A `*` can only be the last word. Words are compared as a whole, so `git push` does not match `git stash push`.
 - **Options in front of a word do not count.** `terraform apply` also matches `terraform -chdir=infra apply`. If an option has its value in a word of its own, the rule does not match. Only the options of Git are known, so `git push` also matches `git -C path push`, and an alias for it.
 - **Variables and redirections are not compared.** A rule cannot name `X=1` in front of a command, or `> file` behind it.

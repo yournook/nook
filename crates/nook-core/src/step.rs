@@ -58,8 +58,9 @@ impl Surroundings<'_> {
     /// write to the log files of `step`.
     ///
     /// With a `host`, it runs on a terminal, which the clients of the host see and
-    /// type on. All of its output then goes to the log file for the standard output,
-    /// because a terminal does not tell the two apart.
+    /// type on, and gets the `TERM` of that terminal. All of its output then goes to
+    /// the log file for the standard output, because a terminal does not tell the two
+    /// apart.
     pub(crate) fn apply<'h>(
         &self,
         mut command: Command,
@@ -67,13 +68,6 @@ impl Surroundings<'_> {
         host: Option<&'h mut Host>,
     ) -> Result<StepCommand<'h>, Error> {
         let ([stdout, stderr], trimmer) = task_log::create(self.logs, step)?;
-        let terminal = if let Some(host) = host {
-            command.env("TERM", TERM);
-            Some(host.open(self.logs, stdout)?)
-        } else {
-            command.stdout(stdout).stderr(stderr);
-            None
-        };
         command.current_dir(&self.task.worktree);
         self.environment.apply(
             &mut command,
@@ -85,6 +79,15 @@ impl Surroundings<'_> {
                 check: self.check,
             },
         );
+        let terminal = if let Some(host) = host {
+            // After the environment, which clears what the command had. A `TERM` in it
+            // is about another terminal.
+            command.env("TERM", TERM);
+            Some(host.open(self.logs, stdout)?)
+        } else {
+            command.stdout(stdout).stderr(stderr);
+            None
+        };
         Ok(StepCommand {
             step: step.to_owned(),
             command,

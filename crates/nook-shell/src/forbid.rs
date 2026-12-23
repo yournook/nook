@@ -4,7 +4,6 @@
 //! run the same command without being seen here.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
@@ -64,7 +63,10 @@ pub struct Refusal {
     /// The name of the default, or the command as the user wrote it in the rule.
     pub rule: String,
     pub reason: String,
+    /// What the agent does instead.
     pub instead: String,
+    /// How the user gets it done, for an agent whose user asked for it.
+    pub by_user: String,
 }
 
 /// What a default forbids, and what it says about it.
@@ -75,6 +77,7 @@ struct Builtin {
     reads: &'static [&'static [&'static str]],
     reason: &'static str,
     instead: &'static str,
+    by_user: &'static str,
 }
 
 /// One command that is forbidden.
@@ -84,6 +87,7 @@ struct Forbidden<'a> {
     reads: &'a [&'a [&'a str]],
     reason: &'a str,
     instead: &'a str,
+    by_user: &'a str,
 }
 
 /// What a rule says about a part of a command line.
@@ -109,7 +113,10 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             ],
             reads: &[],
             reason: "It leaves the machine before the checks.",
-            instead: "Commit your changes. Nook pushes what passed the checks.",
+            instead: "Do not push. Commit your changes, and Nook pushes this branch after the \
+                      checks passed.",
+            by_user: "When the user ends this conversation with `f`, Nook runs the checks. If it \
+                      does not push on its own then, the user can press `p` or run `nook task pr`.",
         },
     ),
     (
@@ -129,6 +136,9 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             reason: "It opens, merges, or closes things on GitHub.",
             instead: "Use only what reads, such as `gh pr view`, `list`, `diff`, `status`, or \
                       `checks`. Leave the rest to the user, and say what is to be done.",
+            by_user: "Once this conversation is over and the checks passed, the user can open the \
+                      pull request of this task with `p`, merge it with `m`, and close it with \
+                      `X`, or with `nook task pr`, `merge`, and `close-pr`.",
         },
     ),
     (
@@ -140,11 +150,16 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             reason: "An agent could approve its own task.",
             instead: "Use only `nook status`, `nook task log`, and `nook task diff`. Leave the \
                       rest to the user, and say what is to be done.",
+            by_user: "The user can do it in the terminal UI, such as `f` to end this conversation \
+                      and run the checks and `a` to approve the task, or run the command in \
+                      another terminal.",
         },
     ),
 ];
 
 const LEAVE_IT: &str = "Go on without it, and tell the user what is to be done.";
+const NOTHING_IN_NOOK: &str =
+    "Nook has no action for it, so the user has to run it in another terminal.";
 const WRITE_IT_PLAINLY: &str = "It is not clear what this runs. Write it as a plain command of its \
                                 own, without variables, `eval`, or another program around it.";
 
@@ -200,6 +215,7 @@ impl Rules {
                     rule: one.rule.to_owned(),
                     reason: one.reason.to_owned(),
                     instead: instead.to_owned(),
+                    by_user: one.by_user.to_owned(),
                 });
             }
             if verdicts.contains(&Verdict::Unclear) {
@@ -221,6 +237,7 @@ impl Rules {
                     reads: default.reads,
                     reason: default.reason,
                     instead: default.instead,
+                    by_user: default.by_user,
                 })
             });
         let own = self.own.iter().flat_map(|rule| {
@@ -230,6 +247,7 @@ impl Rules {
                 reads: &[],
                 reason: &rule.reason,
                 instead: LEAVE_IT,
+                by_user: NOTHING_IN_NOOK,
             })
         });
         defaults.chain(own).collect()
@@ -359,16 +377,6 @@ fn shortened(text: &str) -> String {
     match text.char_indices().nth(SHOWN) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text,
-    }
-}
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Forbidden by the rule \"{}\": {}\nReason: {}\nInstead: {}",
-            self.rule, self.command, self.reason, self.instead
-        )
     }
 }
 

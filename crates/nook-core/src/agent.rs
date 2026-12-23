@@ -14,7 +14,9 @@ pub(crate) mod event;
 use std::path::Path;
 
 use nook_agent::{Arg, Start, StartContext};
+use nook_shell::Rules;
 use tokio::process::Command;
+use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config::{self, PROMPT};
@@ -22,7 +24,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{AgentExtended, AgentNote, AgentPrompted, AgentUnheard, StateChanged};
 use crate::note;
-use crate::operation::{Asking, Hooks};
+use crate::operation::{Asking, Guard, Hooks};
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
@@ -111,7 +113,8 @@ pub async fn run(
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let (ended, unheard) = match command(store, &run, &run.agent.args, prompt.as_deref(), None) {
+    let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
+    let (ended, unheard) = match command {
         Ok((command, asking)) => {
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
             let unheard = unheard(&run, asking.as_ref(), &ended);
@@ -175,10 +178,10 @@ pub(crate) async fn converse(
     let prompt = begin(store, &run, str::to_owned)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(prompt.is_some());
-    let command = run
-        .agent
-        .interactive_args()
-        .and_then(|args| command(store, &run, args, prompt.as_deref(), Some(&mut host)));
+    let command = match run.agent.interactive_args() {
+        Ok(args) => command(store, &run, args, prompt.as_deref(), Some(&mut host)).await,
+        Err(error) => Err(error),
+    };
     let (ended, unheard) = match command {
         Ok((command, asking)) => {
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
@@ -295,7 +298,7 @@ fn finish(
 ///
 /// An agent whose kind says what it does can do so as long as the caller keeps the
 /// [`Asking`].
-fn command<'h, 'a>(
+async fn command<'h, 'a>(
     store: &mut EventStore,
     run: &AgentRun<'a>,
     args: &[String],
@@ -316,9 +319,13 @@ fn command<'h, 'a>(
         None => Start::unchanged(args),
     };
     let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
-    let asking = asks
-        .then(|| run.hooks.begin(run.project, run.task, run.logs))
-        .transpose()?;
+    let asking = if asks {
+        let rules = store.history(run.task.id)?.forbidden();
+        let guard = guard(rules, run, host.is_some()).await?;
+        Some(run.hooks.begin(run.project, run.task, run.logs, guard)?)
+    } else {
+        None
+    };
     if let Some(asking) = &asking {
         start.env.extend(asking.variables());
     }
@@ -346,6 +353,15 @@ fn command<'h, 'a>(
         .apply(command, "agent", host)?;
     command.is_agent = true;
     Ok((command, asking))
+}
+
+/// What the agent of `run` must not do, by `rules`. `talks` says whether the user talks to it.
+async fn guard(rules: Rules, run: &AgentRun<'_>, talks: bool) -> Result<Guard, Error> {
+    let nook = run.hooks.dir().to_owned();
+    let (worktree, environment) = (run.task.worktree.clone(), run.environment.clone());
+    spawn_blocking(move || Guard::new(rules, &nook, &worktree, &environment, talks))
+        .await
+        .expect("asking Git does not panic")
 }
 
 /// How the agent ended and why.
@@ -398,7 +414,7 @@ mod tests {
     use std::time::Duration;
 
     use nook_agent::Kind;
-    use nook_test_support::{FakeAgent, OTHER_AGENT, TempHome};
+    use nook_test_support::{FakeAgent, OTHER_AGENT, TempHome, TestRepo};
 
     use super::{AgentRun, converse};
     use crate::config::{Agent, ConfigFile};
@@ -420,8 +436,9 @@ mod tests {
         ] {
             let (fixture, home) = (Fixture::new(), TempHome::new());
             let mut store = fixture.open();
+            let repo = TestRepo::init(home.path().join("repo"));
             let created = TaskCreated {
-                worktree: home.path().to_owned(),
+                worktree: repo.path().to_owned(),
                 interactive: true,
                 ..created("nook/1")
             };

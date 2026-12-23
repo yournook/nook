@@ -332,6 +332,9 @@ mod tests {
         fn new() -> Self {
             let home = TempHome::new();
             let repo = TestRepo::init(home.path().join("repo"));
+            // An update makes a merge commit, which needs an author, also where Git has none.
+            repo.git(&["config", "user.name", "Dev"]);
+            repo.git(&["config", "user.email", "dev@example.com"]);
             let base = repo.write("code", "mine\n").commit("base");
             let first = repo.write("first", "1\n").commit("task 1");
             let second = repo.write("code", "better\n").commit("task 1 again");

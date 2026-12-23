@@ -477,6 +477,7 @@ impl Request {
             | Self::Interrupt { .. }
             | Self::StopTask { .. }
             | Self::ChangeTask { .. }
+            | Self::UpdateTask { .. }
             | Self::CleanTask { .. }
             | Self::DropTask { .. }
             | Self::DecideTask { .. }
@@ -955,7 +956,13 @@ mod tests {
             "hear_agent",
         ];
         assert_eq!(for_agents, expected.map(str::to_owned).into());
-        for name in ["run", "decide_task", "merge_pull_request", "attach"] {
+        for name in [
+            "run",
+            "decide_task",
+            "update_task",
+            "merge_pull_request",
+            "attach",
+        ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }
     }

@@ -20,8 +20,8 @@ use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
 use nook_core::status::{
-    AgentReport, LeftRunning, Operations, StepLog, TaskDetails, TaskReport, UnfinishedCheck,
-    UnfinishedState,
+    AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
+    UnfinishedCheck, UnfinishedState,
 };
 use nook_core::task::TaskId;
 use serde::Serialize;
@@ -344,6 +344,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         scope: _,
         agent_prompt: _,
         agent_runs,
+        start: _,
         commit: _,
         runs: _,
         back_in_run: _,
@@ -423,6 +424,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         interactive,
         issue,
         scope,
+        start,
         commit,
         runs,
         back_in_run,
@@ -456,6 +458,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         queue,
         ("reason", Some(task.reason.clone())),
         ("branch", Some(task.branch.clone())),
+        ("start", start.as_ref().and_then(StartedAt::describe)),
         (
             "worktree",
             has_worktree.then(|| worktree.to_string_lossy().into_owned()),

@@ -445,7 +445,14 @@ impl Scheduler {
             );
         }
         if let Some(running) = self.running().as_mut() {
-            running.controls.remove(&(project.clone(), task.id));
+            let key = (project.clone(), task.id);
+            // A task that waits again because of a conflict can run again before this, with
+            // controls of its own.
+            let is_of_this_run =
+                |it: &Controls| it.interrupt.subscribe().same_channel(&interrupted);
+            if running.controls.get(&key).is_some_and(is_of_this_run) {
+                running.controls.remove(&key);
+            }
         }
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
@@ -500,6 +507,7 @@ impl Scheduler {
                 project,
                 git_dir: registered.git_dir,
                 environment: environment.with_overrides(&loaded.config.env),
+                daemon_environment: environment,
                 loaded,
             };
             run.run(&mut store, task, &mut host, &changes).await

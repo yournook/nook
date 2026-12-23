@@ -4,7 +4,7 @@
 {"type":"wait","project":"app","task":7}
 {"type":"interrupt","project":"app","task":7}
 {"type":"stop_task","project":"app","task":7}
-{"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","waiting_check":null,"held_back_by":[{"task":5,"state":"needs_review"}],"priority":"low","turn":{"since_ms":1700000000100,"place":2,"taken_over":{"priority":"urgent","from":9},"stuck_behind":[{"task":4,"state":"dropped"}]},"activity":null}
+{"type":"task","id":7,"branch":"nook/7","state":"failed","reason":"checks failed: \"test\" exited with code 1","waiting_check":null,"held_back_by":[{"task":5,"state":"needs_review"}],"priority":"low","turn":{"since_ms":1700000000100,"place":2,"taken_over":{"priority":"urgent","from":9},"stuck_behind":[{"task":4,"state":"dropped"}],"conflict":{"tasks":[{"task":5,"state":"merged","commit":"c5"},{"task":6,"state":"passed","commit":"c6"}],"files":["src/lib.rs"]}},"activity":null}
 {"type":"interrupt_requested"}
 {"type":"event","seq":1,"task":7,"recorded_at_ms":1700000000001,"kind":"task_created","data":{"branch":"nook/7","worktree":"/n/worktrees/app/nook-7","state":"queued","reason":"waiting for one of 1 slots","prompt":"fix \"it\"","agent":"plain","scope":["src/**"],"interactive":true,"issue":{"number":52,"url":"https://github.com/yournook/app/issues/52","title":"Fix it","body":"Now."},"title":"Fix \"it\"","by_label":true,"after":[5,6],"priority":"low"}}
 {"type":"event","seq":2,"task":7,"recorded_at_ms":1700000000002,"kind":"state_changed","data":{"from":"queued","to":"preparing","reason":"a slot became free"}}

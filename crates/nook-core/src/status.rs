@@ -102,6 +102,8 @@ pub struct TaskDetails {
     /// Every run of the agent, in order. A recheck has none. The fields above are
     /// those of the last one.
     pub agent_runs: Vec<AgentReport>,
+    /// Where the task branch started, once Nook has created it.
+    pub start: Option<StartedAt>,
     /// The commit to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
     /// How many runs the task has had, as in [`Task::runs`].
@@ -222,6 +224,29 @@ impl TaskDetails {
                 })
             })
             .collect()
+    }
+}
+
+/// The commit at which a task branch started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartedAt {
+    pub commit: String,
+    /// The tasks whose changes the commit has, because this one needs them.
+    pub contains: Vec<TaskId>,
+}
+
+impl StartedAt {
+    /// Says whose changes the task started with, such as `1f3c5a7 with the changes of task 1,
+    /// task 2`, or `None` if it started at the base branch without needing any.
+    #[must_use]
+    pub fn describe(&self) -> Option<String> {
+        let tasks: Vec<_> = self
+            .contains
+            .iter()
+            .map(|id| format!("task {id}"))
+            .collect();
+        let commit = self.commit.get(..7).unwrap_or(&self.commit);
+        (!tasks.is_empty()).then(|| format!("{commit} with the changes of {}", tasks.join(", ")))
     }
 }
 
@@ -429,6 +454,10 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         scope: history.scope,
         agent_prompt,
         agent_runs,
+        start: history.base_commit.map(|commit| StartedAt {
+            commit,
+            contains: history.contains,
+        }),
         commit: found.commit,
         checks: history.checks,
         unfinished_checks,
@@ -582,7 +611,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{OperationsLog, TaskDetails, details};
+    use super::{OperationsLog, StartedAt, TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -758,6 +787,21 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn a_start_names_the_tasks_whose_changes_it_has_if_there_are_any() {
+        let described = |contains: &[u64]| {
+            let contains = contains.iter().map(|&id| TaskId::new(id).unwrap());
+            let start = StartedAt {
+                commit: "1f3c5a7d9b".to_owned(),
+                contains: contains.collect(),
+            };
+            start.describe()
+        };
+        assert_eq!(described(&[]), None);
+        let both = "1f3c5a7 with the changes of task 1, task 2";
+        assert_eq!(described(&[1, 2]).as_deref(), Some(both));
     }
 
     #[test]

@@ -57,6 +57,7 @@ mod retry;
 pub mod rust_tests;
 pub mod scheduler;
 mod spawn;
+pub mod start;
 pub mod status;
 mod step;
 pub mod store;

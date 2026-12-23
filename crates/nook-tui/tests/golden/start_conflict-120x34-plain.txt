@@ -1,0 +1,170 @@
+ nook app  ? help                                                                               1 need you  0/4 running
+                     │
+  Projects           │ Queued 0   Working              0   Needs you                1   Ready                        2
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │                                    ┏━ ? 4 ━━━━━━━━━━━━━━ 40s ━┓ ╭─ ✓ 3 ────────────────── 50s ─╮
+▌   ?1  ✓2           │                                    ┃ Task number 4            ┃ │ Task number 3                │
+                     │                                    ┃ the changes of task 2 a… ┃ │ every gate passed            │
+                     │                                    ┗ ·agent ·gates ?you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+                     │
+                     │                                                                 ╭─ ✓ 2 ─────────────────── 1m ─╮
+                     │                                                                 │ Task number 2                │
+                     │                                                                 │ every gate passed            │
+                     │                                                                 ╰ ✓agent ✓gates -you ·PR ──────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │╭─ 4 Task number 4 ──────────────────────────────────────────────────────────────────────────────╮
+                     ││ the changes of task 2 and task 3 conflict in src/lib.rs                                        │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Task number 4 with a second line                                                               │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:95-95 reversed
+0:96-96 bold | reversed
+0:97-97 reversed
+0:98-101 bold | reversed
+0:102-102 reversed
+0:103-105 bold | reversed
+0:106-106 reversed
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:84-84 bold
+2:88-92 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:58-59 bold
+4:61-61 bold
+4:63-63 dim
+4:65-78 bold
+4:80-82 dim
+4:84-85 bold
+4:87-88 dim
+4:90-90 bold
+4:92-92 dim
+4:94-111 dim
+4:113-115 dim
+4:117-118 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:21-21 dim
+5:58-58 bold
+5:60-63 bold
+5:65-70 bold
+5:72-72 bold
+5:85-85 bold
+5:87-87 dim
+5:118-118 dim
+6:21-21 dim
+6:58-58 bold
+6:85-85 bold
+6:87-87 dim
+6:89-93 dim
+6:95-98 dim
+6:100-105 dim
+6:118-118 dim
+7:21-21 dim
+7:58-58 bold
+7:60-65 dim
+7:67-72 dim
+7:74-77 bold
+7:79-81 dim
+7:83-85 bold
+7:87-87 dim
+7:103-106 dim
+7:108-110 dim
+7:112-118 dim
+8:21-21 dim
+9:21-21 dim
+9:87-88 dim
+9:90-90 bold
+9:92-92 dim
+9:94-112 dim
+9:114-115 dim
+9:117-118 dim
+10:21-21 dim
+10:87-87 dim
+10:118-118 dim
+11:21-21 dim
+11:87-87 dim
+11:89-93 dim
+11:95-98 dim
+11:100-105 dim
+11:118-118 dim
+12:21-21 dim
+12:87-87 dim
+12:103-106 dim
+12:108-110 dim
+12:112-118 dim
+13:21-21 dim
+14:21-21 dim
+15:21-21 dim
+16:21-21 dim
+17:21-21 dim
+18:21-21 dim
+19:21-21 dim
+20:21-21 dim
+21:21-21 dim
+22:21-21 dim
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-25 bold
+26:27-30 bold
+26:32-37 bold
+26:39-39 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-34 dim
+30:36-36 dim
+30:38-41 dim
+30:43-43 dim
+30:45-50 dim
+30:52-55 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:45-45 bold

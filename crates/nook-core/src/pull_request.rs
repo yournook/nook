@@ -777,6 +777,7 @@ mod tests {
             scope: Vec::new(),
             agent_prompt: None,
             agent_runs,
+            start: None,
             commit: None,
             runs,
             back_in_run: None,

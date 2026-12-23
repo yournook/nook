@@ -7,8 +7,9 @@
 //! once, when the task is created. After that the branch and the directory are
 //! both read from the stored task and neither is derived from the other.
 //!
-//! Only local refs are used and nothing is fetched, so creating a worktree
-//! works offline and never moves a branch.
+//! The branch starts at the local base branch, which works offline. For a task that needs
+//! the changes of others, [`crate::start`] says where it starts, which may need GitHub. No
+//! other branch ever moves.
 //!
 //! A new worktree then gets prepared, in this order: the files of
 //! `worktree.copy` are copied from the original repository, the directories of
@@ -77,6 +78,18 @@ pub use protocol::Ended;
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire(lock)?;
     let base_commit = resolve_branch(repo, base)?;
+    create_from(repo, task, &base_commit)?;
+    Ok(base_commit)
+}
+
+/// Creates the branch and the worktree of `task` like [`create`], starting at `commit`.
+pub(crate) fn create_at(lock: &Path, repo: &Path, task: &Task, commit: &str) -> Result<(), Error> {
+    let _lock = ProjectLock::acquire(lock)?;
+    create_from(repo, task, commit)
+}
+
+/// The caller holds the [`ProjectLock`].
+fn create_from(repo: &Path, task: &Task, commit: &str) -> Result<(), Error> {
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
     if git(repo, ["rev-parse", "--verify", "--quiet", &branch_ref])
@@ -91,9 +104,9 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     // The commit hash, not the branch name, so the start point cannot move
     // or be ambiguous.
     let new = ["-b", &task.branch];
-    add(repo, &new, &task.worktree, &base_commit)?;
-    tracing::debug!(branch = %task.branch, %base_commit, "created the worktree {}", task.worktree.display());
-    Ok(base_commit)
+    add(repo, &new, &task.worktree, commit)?;
+    tracing::debug!(branch = %task.branch, commit, "created the worktree {}", task.worktree.display());
+    Ok(())
 }
 
 /// Creates a worktree for the branch of `task`, whose earlier worktree was removed

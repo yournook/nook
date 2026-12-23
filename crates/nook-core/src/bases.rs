@@ -11,6 +11,10 @@
 //! base branch on GitHub, whatever the agent did, so a change of the agent is always
 //! counted. If the agent merges something that GitHub has not named, that counts as a
 //! change of the task too.
+//!
+//! A task can also start at the commit of an earlier task, see [`crate::start`]. If that one
+//! was merged with a squash, its commit is not on the base branch. What counts then is
+//! whether the base branch has its changes.
 
 use std::path::Path;
 
@@ -59,12 +63,26 @@ impl Bases {
                 continue;
             };
             let is_newer = ["merge-base", "--is-ancestor", &newest, &common];
-            if git.git(is_newer).succeeds()? {
+            if git.git(is_newer).succeeds()? || has_changes_of(git, &common, &newest)? {
                 newest = common;
             }
         }
         Ok(newest)
     }
+}
+
+/// Whether a merge of `other` into `commit` would change nothing. That is so if `other` was
+/// merged with a squash or a rebase: a task that started at a commit of an earlier task then
+/// finds the changes in the base branch, but not the commit.
+fn has_changes_of(git: &TaskGit, commit: &str, other: &str) -> Result<bool, Error> {
+    let merge = ["merge-tree", "--write-tree", "--no-messages", commit, other];
+    let tree = format!("{commit}^{{tree}}");
+    let tree = git.git(["rev-parse", "--verify", &tree]).line()?;
+    // It is `None` if there is a conflict.
+    Ok(git
+        .git(merge)
+        .line()?
+        .is_some_and(|merged| Some(merged) == tree))
 }
 
 /// Whether the repository `repo` has `commit`.

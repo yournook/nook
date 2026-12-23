@@ -14,6 +14,14 @@ pub struct WorktreeCreated {
     /// The commit that the task branch started at, which the changes of every run
     /// are counted against.
     pub base_commit: String,
+    /// The tasks whose changes that commit has, because this one needs them. Empty in
+    /// events older than this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contains: Vec<TaskId>,
+    /// The commit of the base branch that GitHub named, if the task started with it because
+    /// the branch here did not have it. `None` in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_github: Option<String>,
 }
 
 impl EventStore {
@@ -37,12 +45,15 @@ pub(crate) mod samples {
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
+    use crate::task::TaskId;
 
     pub(crate) fn all() -> Vec<Response> {
         vec![sample_recorded(
             20,
             Event::WorktreeCreated(WorktreeCreated {
                 base_commit: "ba5e".to_owned(),
+                contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
+                from_github: Some("ba5e2".to_owned()),
             }),
         )]
     }

@@ -73,6 +73,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
         ("shared", shared()),
+        ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),
         ("subscription", crate::subscription::protocol::samples::all()),
         ("task", task::all()),

@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::activity::Activity;
 use crate::dependency::Holder;
-use crate::event::{CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, unix_millis};
+use crate::event::{
+    CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, unix_millis,
+};
 use crate::issue::Issue;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
@@ -367,6 +369,17 @@ impl Task {
     #[must_use]
     pub fn stuck_behind(&self) -> &[Holder] {
         self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
+    }
+
+    /// The conflict between the changes that it needs, if one was found and is not solved.
+    pub(crate) fn conflict(&self) -> Option<&StartConflict> {
+        self.turn.as_ref()?.conflict.as_deref()
+    }
+
+    /// The conflict that a person has to solve now, see [`Turn::open_conflict`].
+    #[must_use]
+    pub fn open_conflict(&self) -> Option<&StartConflict> {
+        self.turn.as_ref()?.open_conflict(&self.held_back_by)
     }
 
     /// Whether the task takes one of the slots of its project.

@@ -31,7 +31,7 @@ use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{
     FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
-    run_until_stopped, wait_until,
+    run_until_stopped, wait_until, wait_until_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 59] = [
+const CAUSED_BY: [Row; 60] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -52,7 +52,8 @@ const CAUSED_BY: [Row; 59] = [
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
     (Some(Queued), Trigger::Cancel, "cancelled before it started", "queued_tasks_start_or_are_cancelled"),
     (Some(Preparing), Trigger::PreparationSucceeded, "the worktree is ready", "a_task_passes"),
-    (Some(Preparing), Trigger::PreparationFailed, "setup exited", "setup_fails"),
+    (Some(Preparing), Trigger::ChangesConflict, "the changes of task 1 and task 2 conflict in answer", "tasks_that_conflict_keep_another_from_starting"),
+    (Some(Preparing), Trigger::PreparationFailed,"setup exited", "setup_fails"),
     (Some(Preparing), Trigger::Interrupted, "setup was interrupted", "setup_is_interrupted"),
     (Some(Preparing), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_during_setup"),
     (Some(Running), Trigger::AgentSucceeded, "the agent exited with code 0", "a_task_passes"),
@@ -993,12 +994,15 @@ fn queued_tasks_start_or_are_cancelled() {
 
 #[test]
 fn tasks_wait_for_others() {
-    let agent = FakeAgent::new()
-        .write("ready", "")
-        .step(Step::WaitForFile(PathBuf::from("go")));
     let config = format!("interactive_args = [\"{{prompt}}\"]\n{PASSING}");
-    let fixture = Fixture::new(&agent, &config);
+    let fixture = Fixture::new(&FakeAgent::new(), &config);
     let _stop = StopDaemon(&fixture.home);
+    // Task 3 starts with the files of task 1, so each adds one of its own.
+    let script = format!(
+        "#!/bin/sh\nset -eu\n: > \"added-${{PWD##*/}}\"\n: > ready\n{}\n",
+        wait_until_exists("go")
+    );
+    write_executable(&fixture.home.path().join("agent.sh"), &script);
     let go = |id| {
         fixture.wait_until_ready(id);
         fs::write(fixture.worktree(id).join("go"), "").expect("the gate should open");
@@ -1029,6 +1033,45 @@ fn tasks_wait_for_others() {
     go(3);
     fixture.wait_for_state(3, Passed);
     fixture.assert_caused("tasks_wait_for_others");
+}
+
+#[test]
+fn tasks_that_conflict_keep_another_from_starting() {
+    let answer = |text| FakeAgent::new().write("answer", text);
+    let fixture = Fixture::new(&answer("one\n"), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let _ = answer("two\n").write_to(fixture.home.path());
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let _ = answer("three\n").write_to(fixture.home.path());
+
+    fixture.nook(&["run", "a prompt", "--after", "1", "--after", "2"], 0);
+
+    fixture.wait_for_state(3, Waiting);
+    let says = "the changes of task 1 and task 2 conflict in answer";
+    fixture.assert_status(3, Waiting, says);
+    let shown = |args: &[&str]| {
+        String::from_utf8(fixture.nook(args, 0).stdout).expect("the output is UTF-8")
+    };
+    let list = shown(&["status"]);
+    assert!(list.contains(&format!("{says} · needs you\n")), "{list}");
+    let details = shown(&["status", "3"]);
+    let ways_out = "correct task 1 or task 2, or run `nook task change 3` with --not-after 1 or \
+                    --not-after 2, or give it up with `nook task drop 3`\n";
+    assert!(details.contains(ways_out), "{details}");
+
+    fixture.nook(&["task", "change", "3", "--not-after", "1"], 0);
+
+    fixture.wait_for_state(3, Passed);
+    let start = &fixture.details(3)["start"];
+    assert_eq!(start["contains"], serde_json::json!([2]));
+    assert_eq!(start["commit"], fixture.details(2)["commit"]);
+    let details = shown(&["status", "3"]);
+    assert!(
+        details.contains(" with the changes of task 2\n"),
+        "{details}"
+    );
+    fixture.assert_caused("tasks_that_conflict_keep_another_from_starting");
 }
 
 /// Starts a task and returns the `nook run --wait` that waits for it, once a

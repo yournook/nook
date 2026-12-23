@@ -275,7 +275,12 @@ fn close_worktree(
     remove_worktree(place.repo, &task.worktree, &unchanged)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.
-        store.record_worktree_created(task.id, WorktreeCreated { base_commit })?;
+        let created = WorktreeCreated {
+            base_commit,
+            contains: Vec::new(),
+            from_github: None,
+        };
+        store.record_worktree_created(task.id, created)?;
     }
     Ok(DropOutcome::WorktreeRemoved {
         saved: recorded.created.then_some(recorded.commit),

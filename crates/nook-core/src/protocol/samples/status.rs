@@ -26,8 +26,8 @@ use crate::pull_request::event::samples::{
 };
 use crate::queue::{Next, Priority};
 use crate::status::{
-    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, StepLog, TaskDetails,
-    TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, StartedAt, StepLog,
+    TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -80,6 +80,10 @@ fn sample_details() -> TaskDetails {
                 }),
             },
         }],
+        start: Some(StartedAt {
+            commit: "ba5e".to_owned(),
+            contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
+        }),
         commit: Some("c0ffee".to_owned()),
         runs: 2,
         back_in_run: Some(1),

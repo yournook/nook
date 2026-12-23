@@ -6,6 +6,7 @@ use std::time::SystemTime;
 
 use nook_client::text::{age, one_line};
 use nook_core::dependency::{self, Holder};
+use nook_core::event::StartConflict;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
@@ -48,8 +49,12 @@ fn priority(task: &TaskReport) -> String {
     )
 }
 
-/// The tasks that this one waits for, and whether it needs the user because of them.
+/// The tasks that this one waits for, or that conflict, and whether it needs the user because
+/// of them.
 pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
+    if let Some(conflict) = open_conflict(task) {
+        return Some(format!("{conflict} · needs you"));
+    }
     let stuck_behind = stuck_behind(task);
     let needs_you = if stuck_behind.is_empty() {
         ""
@@ -62,6 +67,10 @@ pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
 
 fn stuck_behind(task: &TaskReport) -> &[Holder] {
     task.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
+}
+
+fn open_conflict(task: &TaskReport) -> Option<&StartConflict> {
+    task.turn.as_ref()?.open_conflict(&task.held_back_by)
 }
 
 /// The rows of the details about when the task starts.
@@ -83,9 +92,13 @@ pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Optio
     ]
 }
 
-/// What the user can do about a task that waits for one that was dropped or cleaned.
+/// What the user can do about a task that waits for one that was dropped or cleaned, or for
+/// changes that conflict.
 fn ways_out(task: &TaskReport) -> Option<String> {
     let id = task.id;
+    if let Some(conflict) = open_conflict(task) {
+        return Some(conflict.ways_out(id));
+    }
     let stuck_behind = stuck_behind(task);
     if stuck_behind.is_empty() {
         return None;
@@ -136,6 +149,7 @@ mod tests {
                         from: id(5),
                     }),
                     stuck_behind: Vec::new(),
+                    conflict: None,
                 }),
                 activity: None,
             };

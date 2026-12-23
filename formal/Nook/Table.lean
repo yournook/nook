@@ -3,8 +3,7 @@ The states of a task, what can happen to it, and the transition table.
 
 This is `next` in `crates/nook-core/src/transition.rs`, which also says what each state and
 each trigger means. `WriteTable.lean` writes the table into `table.txt`, and a Rust test
-compares that file with the code. The state `waiting` and the triggers `runWaiting`,
-`dependenciesMet`, and `dependencyOpen` are not in the code yet. That test names their entries.
+compares that file with the code.
 -/
 
 namespace Nook
@@ -63,6 +62,8 @@ inductive Trigger where
   /-- A queued task depends on one that is not Passed or Merged: it got another dependency, a
   person asked for another run of it, or a dependency that was Passed runs again. -/
   | dependencyOpen
+  /-- The changes of the tasks that it depends on conflict, so it has nowhere to start. -/
+  | changesConflict
   deriving DecidableEq, Repr
 
 /-- The state that a trigger moves a task to, or `none` if the table does not allow it. The
@@ -83,6 +84,7 @@ def next : Option State → Trigger → Option State
 
   | some .preparing, .preparationSucceeded => some .running
   | some .preparing, .preparationFailed => some .error
+  | some .preparing, .changesConflict => some .waiting
   | some .preparing, .interrupted => some .error
   | some .preparing, .daemonCrashed => some .error
 
@@ -149,7 +151,8 @@ def Trigger.all : List Trigger :=
     .agentSucceeded, .agentFailed, .agentTimedOut, .interrupted, .settingsChanged, .commitFailed,
     .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .approve, .reject, .clean, .drop,
     .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
-    .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen]
+    .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen,
+    .changesConflict]
 
 /-- So `table.txt` leaves out no state. -/
 theorem State.mem_all (state : State) : state ∈ State.all := by

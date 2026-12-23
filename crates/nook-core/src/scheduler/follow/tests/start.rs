@@ -1,0 +1,407 @@
+//! Tests of where a task starts that needs the changes of others.
+
+use tokio::sync::watch;
+
+use super::*;
+use crate::event::{Event, Verdict};
+use crate::fix::Fault;
+use crate::scheduler::Controls;
+use crate::{changes, terminal};
+
+const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
+
+impl Fixture {
+    /// Requests a task that needs those in `after`, and whose agent runs `script`.
+    async fn request_after(&self, after: &[u64], script: &str) -> TaskId {
+        let new = NewTask {
+            after: after.iter().copied().map(id).collect(),
+            ..NewTask::new(project(), Work::Prompt(script.to_owned()))
+        };
+        self.scheduler.request(new).await.unwrap().id
+    }
+
+    /// Runs such a task, which passes. Returns its details.
+    async fn pass_after(&self, after: &[u64], script: &str) -> TaskDetails {
+        let id = self.request_after(after, script).await;
+        let task = self.scheduler.wait(&project(), id).await.unwrap();
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        self.details_of(id.get()).await
+    }
+
+    async fn details_of(&self, number: u64) -> TaskDetails {
+        let project = project();
+        let details = self.scheduler.task_details(&project, id(number));
+        details.await.unwrap()
+    }
+
+    /// Task 1, which changed the protected file and was approved.
+    async fn with_a_guarded_change() -> Self {
+        let fixture = Self::new();
+        let task = fixture.run("echo mine > code; echo mine > guarded").await;
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+        fixture.approve(1).await;
+        fixture
+    }
+
+    async fn approve(&self, number: u64) {
+        let verdict = Verdict::Approved { reason: None };
+        let decided = self.scheduler.decide(project(), id(number), None, verdict);
+        decided.await.unwrap();
+    }
+
+    /// Merges pull request `number`, and lets Nook hear of it. Returns the commit of `main`
+    /// on GitHub.
+    async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
+        self.github.merge(number, how);
+        self.round().await;
+        let task = self.store().task(id(number)).unwrap();
+        assert_eq!(task.state, TaskState::Merged, "{how:?}");
+        self.github.branch("main").unwrap()
+    }
+
+    /// Waits until the task cannot start because of a conflict. Returns the reason.
+    async fn conflict_of(&self, number: u64) -> String {
+        let store = self.store();
+        let found = spawn_blocking(move || {
+            wait_until(LONG, || {
+                let task = store.task(id(number)).unwrap();
+                match task.open_conflict() {
+                    Some(conflict) => Ok(conflict.to_string()),
+                    None => Err((task.state, task.reason)),
+                }
+            })
+        });
+        found.await.unwrap()
+    }
+
+    /// Every ref under `prefix`, with its commit.
+    fn refs(&self, prefix: &str) -> String {
+        let format = "--format=%(refname:short) %(objectname)";
+        self.repo.git(&["for-each-ref", format, prefix])
+    }
+
+    /// The parents of `commit`.
+    fn parents(&self, commit: &str) -> String {
+        self.repo.git(&["log", "-1", "--format=%P", commit])
+    }
+
+    fn file_at(&self, commit: &str, path: &str) -> String {
+        self.repo.git(&["show", &format!("{commit}:{path}")])
+    }
+}
+
+/// The files that the task changed itself.
+fn changed(details: &TaskDetails) -> Vec<&str> {
+    let files = &details.diff.as_ref().unwrap().files;
+    files.iter().map(|file| file.path.as_str()).collect()
+}
+
+/// The commit that the task started at, and the tasks whose changes that has.
+fn start(details: &TaskDetails) -> (&str, Vec<u64>) {
+    let start = details.start.as_ref().unwrap();
+    let contains = start.contains.iter().map(|id| id.get()).collect();
+    (&start.commit, contains)
+}
+
+#[tokio::test]
+async fn a_task_starts_at_the_commit_of_one_that_is_not_merged() {
+    let fixture = Fixture::with_a_guarded_change().await;
+    let main = fixture.repo.head();
+
+    let second = fixture.pass_after(&[1], "echo more > added").await;
+
+    let first = fixture.task().commit.unwrap();
+    assert_eq!(start(&second), (&*first, vec![1]));
+    assert_eq!(changed(&second), ["added"]);
+    assert_eq!(second.signals, []);
+    let patch = fixture.diff();
+    assert!(!patch.contains("guarded"), "{patch}");
+    let commit = second.commit.unwrap();
+    assert_eq!(fixture.file_at(&commit, "code"), "mine");
+    assert_eq!(fixture.repo.head(), main);
+}
+
+#[tokio::test]
+async fn a_task_has_a_merged_change_that_the_branch_here_does_not_have() {
+    for how in EVERY_WAY {
+        let mut fixture = Fixture::with_a_guarded_change().await;
+        let main = fixture.repo.head();
+        fixture.push(id(1)).await;
+        let on_github = fixture.merge_and_ask(1, how).await;
+
+        let second = fixture.pass_after(&[1], "echo more > added").await;
+
+        assert_eq!(start(&second), (&*on_github, vec![1]), "{how:?}");
+        assert_eq!(changed(&second), ["added"], "{how:?}");
+        assert_eq!(second.signals, [], "{how:?}");
+        let commit = second.commit.unwrap();
+        assert_eq!(fixture.file_at(&commit, "guarded"), "mine", "{how:?}");
+        let expected = format!("main {main}\nnook/2 {commit}");
+        assert_eq!(fixture.refs("refs/heads"), expected, "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_task_starts_at_the_branch_here_if_that_has_the_merged_change() {
+    for how in EVERY_WAY {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        fixture.merge_and_ask(1, how).await;
+        let remote = fixture.github.repository();
+        let pull = ["pull", "-q", "--ff-only", remote.to_str().unwrap(), "main"];
+        fixture.repo.git(&pull);
+        fixture.repo.write("local", "x\n");
+        let main = fixture.repo.commit("not on GitHub yet");
+
+        let second = fixture.pass_after(&[1], "echo more > added").await;
+
+        assert_eq!(start(&second), (&*main, vec![1]), "{how:?}");
+        assert_eq!(changed(&second), ["added"], "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_change_that_was_merged_into_another_branch_comes_from_its_task() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    let first = fixture.task();
+    let elsewhere = PullRequestStatus {
+        base: "release".to_owned(),
+        ..first.pull_request_status.unwrap()
+    };
+    let observed = Event::PullRequestObserved(Box::new(elsewhere));
+    fixture.store().record(id(1), observed).unwrap();
+
+    let second = fixture.pass_after(&[1], "echo more > added").await;
+
+    assert_eq!(start(&second), (&*first.commit.unwrap(), vec![1]));
+}
+
+/// What a user sees on GitHub if they push the second task while the first is open, and
+/// merge that one then: the files in the diff of the second, before and after, and whether
+/// it has a conflict.
+#[tokio::test]
+async fn how_the_first_is_merged_decides_what_the_pull_request_of_the_second_shows() {
+    let both = "added\ncode\nguarded";
+    for (how, shown, conflicts) in [
+        (Merge::Commit, "added\ncode", false),
+        (Merge::Squash, both, true),
+        (Merge::Rebase, both, true),
+    ] {
+        let mut fixture = Fixture::with_a_guarded_change().await;
+        fixture.push(id(1)).await;
+        let script = "echo more > added; echo ours > code";
+        fixture.pass_after(&[1], script).await;
+        fixture.push(id(2)).await;
+        let on_github = fixture.github.repository();
+        let files = || {
+            let diff = ["diff", "--name-only", "main...nook/2"];
+            nook_test_support::git(&on_github, &diff)
+        };
+        assert_eq!(files(), both, "{how:?}");
+
+        let main = fixture.merge_and_ask(1, how).await;
+
+        assert_eq!(files(), shown, "{how:?}");
+        let second = fixture.store().task(id(2)).unwrap();
+        let problems = second.pull_request_problems();
+        assert_eq!(!problems.is_empty(), conflicts, "{how:?}: {problems:?}");
+        if !conflicts {
+            continue;
+        }
+
+        // The fix merges the base branch. The change of the first task that is in there still
+        // does not count as one of the second.
+        let merge = format!("git merge -q {main} || true; echo ours > code; git commit -qam Merge");
+        let scheduler = &fixture.scheduler;
+        let faults: Vec<Fault> = scheduler.plan_fix(project(), id(2)).await.unwrap().faults();
+        let fix = scheduler.fix(project(), id(2), faults, merge, None);
+        fix.await.unwrap();
+        let task = scheduler.wait(&project(), id(2)).await.unwrap();
+        assert_eq!(task.state, TaskState::Passed, "{how:?}: {}", task.reason);
+        let second = fixture.details_of(2).await;
+        assert_eq!(second.diff.as_ref().unwrap().base_commit, main, "{how:?}");
+        assert_eq!(changed(&second), ["added", "code"], "{how:?}");
+        fixture.push(id(2)).await;
+        assert_eq!(files(), "added\ncode", "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_task_starts_at_a_merge_of_the_changes_that_it_needs() {
+    for how in EVERY_WAY {
+        let mut fixture = Fixture::with_pull_request("echo one > one").await;
+        let one = fixture.task().commit.unwrap();
+        let two = fixture.pass_after(&[], "echo two > two").await;
+        let two = two.commit.unwrap();
+
+        // The order of the numbers counts, not that of the user.
+        let third = fixture.pass_after(&[2, 1], "echo three > three").await;
+        let (commit, contains) = start(&third);
+        assert_eq!(contains, [1, 2]);
+        assert_eq!(fixture.parents(commit), format!("{one} {two}"));
+        assert_eq!(changed(&third), ["three"]);
+
+        // One of them is merged.
+        let main = fixture.merge_and_ask(1, how).await;
+        let fourth = fixture.pass_after(&[1, 2], "echo four > four").await;
+        let (commit, _) = start(&fourth);
+        assert_eq!(fixture.parents(commit), format!("{main} {two}"), "{how:?}");
+        assert_eq!(changed(&fourth), ["four"], "{how:?}");
+        assert_eq!(fixture.file_at(commit, "one"), "one", "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_merged_task_does_not_conflict_with_one_that_was_made_on_top_of_it() {
+    for how in EVERY_WAY {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        let second = fixture.pass_after(&[1], "echo ours > code").await;
+        fixture.merge_and_ask(1, how).await;
+
+        let third = fixture.pass_after(&[1, 2], "echo more > added").await;
+
+        let second = second.commit.unwrap();
+        assert_eq!(start(&third), (&*second, vec![1, 2]), "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn tasks_that_conflict_keep_another_from_starting_until_one_is_corrected() {
+    let mut fixture = Fixture::with_pull_request("echo one > code").await;
+    fixture.pass_after(&[], "echo two > code").await;
+    fixture.pass_after(&[], "echo alone > alone").await;
+    let refs = fixture.refs("refs");
+    let worktrees = fixture.repo.git(&["worktree", "list"]);
+    let script = "echo more > added";
+
+    fixture.request_after(&[1, 2, 3], script).await;
+
+    let says = "the changes of task 1 and task 2 conflict in code";
+    assert_eq!(fixture.conflict_of(4).await, says);
+    let task = fixture.store().task(id(4)).unwrap();
+    assert_eq!((task.state, &*task.reason), (TaskState::Waiting, says));
+    assert_eq!(fixture.refs("refs"), refs);
+    assert_eq!(fixture.repo.git(&["worktree", "list"]), worktrees);
+    assert!(!task.worktree.exists());
+
+    // One that still has the same commit solves nothing.
+    fixture.talk().await;
+    fixture.say("true").await;
+    assert_eq!(fixture.conflict_of(4).await, says);
+
+    // After a merge it is another conflict, with the base branch.
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    let store = fixture.store();
+    let merged = "the changes of task 1 (merged) and task 2 conflict in code";
+    let found = spawn_blocking(move || {
+        wait_until(LONG, || {
+            let reason = store.task(id(4)).unwrap().reason;
+            (reason == merged).then_some(()).ok_or(reason)
+        });
+    });
+    found.await.unwrap();
+
+    let started = fixture.scheduler.start_conversation(project(), id(2));
+    started.await.unwrap();
+    let length = NonZeroU16::new(80).unwrap();
+    let size = TerminalSize {
+        rows: length,
+        cols: length,
+    };
+    let attached = fixture.scheduler.attach(project(), id(2), size);
+    let corrected = b"echo one > code; echo two > other\r".to_vec();
+    attached.await.unwrap().keyboard.send(corrected).await;
+
+    let task = fixture.scheduler.wait(&project(), id(4)).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let fourth = fixture.details_of(4).await;
+    assert_eq!(changed(&fourth), ["added"]);
+    let commit = fourth.commit.unwrap();
+    assert_eq!(fixture.file_at(&commit, "other"), "two");
+    assert_eq!(fixture.file_at(&commit, "alone"), "alone");
+}
+
+#[tokio::test]
+async fn a_conflict_does_not_name_a_task_that_has_no_part_in_it() {
+    let fixture = Fixture::new();
+    for script in ["echo alone > alone", "echo one > code", "echo two > code"] {
+        fixture.pass_after(&[], script).await;
+    }
+
+    fixture.request_after(&[1, 2, 3], "true").await;
+
+    let says = "the changes of task 2 and task 3 conflict in code";
+    assert_eq!(fixture.conflict_of(4).await, says);
+}
+
+/// The run that finds a conflict is over a moment after it recorded that, and the task may
+/// run again by then.
+#[tokio::test]
+async fn a_run_that_is_over_leaves_the_controls_of_a_later_one_alone() {
+    let fixture = Fixture::new();
+    let go = fixture.home.path().join("go");
+    let wait = wait_until_exists(&format!("'{}'", go.display()));
+    let task = fixture.request_after(&[], &wait).await;
+    let later = Controls {
+        interrupt: watch::channel(false).0,
+        terminal: terminal::channel().1,
+        changes: changes::Shared::default(),
+    };
+    let insert = |controls| {
+        let mut running = fixture.scheduler.running();
+        let running = running.as_mut().unwrap();
+        running.controls.insert((project(), task), controls)
+    };
+    let _of_this_run = insert(later).unwrap();
+    let mut ended = fixture.scheduler.0.ended.subscribe();
+
+    fs::write(go, "").unwrap();
+    ended.changed().await.unwrap();
+
+    assert!(!fixture.scheduler.is_over(&project(), task).unwrap());
+}
+
+#[tokio::test]
+async fn the_settings_that_an_earlier_task_changes_apply_after_the_merge() {
+    let fixture = Fixture::new();
+    let script = r#"printf '[[gate]]\nname = "new"\ncommand = "false"\n' >> nook.toml"#;
+    let task = fixture.run(script).await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    fixture.approve(1).await;
+
+    let second = fixture.pass_after(&[1], "echo more > added").await;
+
+    let checks: Vec<_> = { second.checks.iter() }
+        .map(|check| &*check.result.name)
+        .collect();
+    assert_eq!(checks, ["test"]);
+    let commit = second.commit.unwrap();
+    assert!(fixture.file_at(&commit, "nook.toml").contains("new"));
+}
+
+#[tokio::test]
+async fn a_change_that_cannot_be_fetched_ends_in_an_error_and_a_retry_gets_it() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let on_github = fixture.merge_and_ask(1, Merge::Squash).await;
+    let refs = fixture.refs("refs");
+    let (repository, away) = (
+        fixture.github.repository(),
+        fixture.home.path().join("away"),
+    );
+    fs::rename(&repository, &away).unwrap();
+
+    let second = fixture.request_after(&[1], "echo more > added").await;
+    let task = fixture.scheduler.wait(&project(), second).await.unwrap();
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert_eq!(fixture.refs("refs"), refs);
+    assert!(!task.worktree.exists());
+
+    fs::rename(&away, &repository).unwrap();
+    let retried = fixture.scheduler.retry(project(), second, None, None);
+    retried.await.unwrap();
+    let task = fixture.scheduler.wait(&project(), second).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let second = fixture.details_of(2).await;
+    assert_eq!(start(&second), (&*on_github, vec![1]));
+}

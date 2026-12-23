@@ -32,7 +32,7 @@ pub(crate) struct Standing {
     /// Where the task is on the board, or `None` for one that is not there. A task that
     /// passed needs the user as long as its pull request does, one that runs as long as
     /// its agent waits for them, and one that waits as long as it is behind a task that was
-    /// dropped or cleaned.
+    /// dropped or cleaned, or as long as the changes that it needs conflict.
     pub(crate) group: Option<Group>,
     /// The three states of a task that works share one, and its card says which of them it
     /// is. Color is never the only difference.
@@ -59,7 +59,9 @@ impl Standing {
         // `▸` is what Nook runs now.
         let (group, mark, hue, steps) = match overview.state {
             // It would wait forever.
-            TaskState::Waiting if !overview.stuck_behind().is_empty() => {
+            TaskState::Waiting
+                if !overview.stuck_behind().is_empty() || overview.open_conflict().is_some() =>
+            {
                 (Some(NeedsYou), "?", Yellow, ["·", "·", "?"])
             }
             TaskState::Waiting | TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
@@ -179,6 +181,9 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         // The column of the tasks that wait is narrow, so the tasks come before the words,
         // and the ones that the user gave up before all others.
         TaskState::Waiting => {
+            if let Some(conflict) = overview.open_conflict() {
+                return (conflict.to_string(), String::new());
+            }
             let stuck_behind = overview.stuck_behind();
             let whole = dependency::describe_stuck(&overview.held_back_by, stuck_behind);
             let end = { whole.find(" stuck behind") }.unwrap_or("waits for".len());

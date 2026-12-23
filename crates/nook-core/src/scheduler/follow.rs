@@ -33,7 +33,6 @@ use crate::bases::{has_commit, is_ancestor};
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
-use crate::git::git;
 use crate::github::GitHub;
 use crate::private;
 use crate::project::{ProjectName, Registry};
@@ -41,6 +40,7 @@ use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
 };
+use crate::start::merge;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree;
@@ -410,16 +410,35 @@ impl Round<'_> {
         self.find_conflict(&mut status, known);
         self.keep_logs(github, task.id, &mut status, known);
 
-        if status.state == PullRequestState::Merged {
+        let is_known = known == Some(&status) && task.pull_request_unreachable.is_none();
+        if status.state != PullRequestState::Merged {
+            return self.record_status(task.id, pull_request, status, is_known);
+        }
+        let recorded = {
+            // A task that needs this one starts at the commit of the base branch that is
+            // recorded last, so none starts before that.
+            let _pause = QueuePause::new(self.scheduler, self.project);
             // Closed first, so that no client shows a merged task that is open.
             self.close(task.id, pull_request, &status.commit);
-        }
-        if known == Some(&status) && task.pull_request_unreachable.is_none() {
+            self.record_status(task.id, pull_request, status, is_known)
+        };
+        self.scheduler.start_queued_of_now(self.project);
+        recorded
+    }
+
+    fn record_status(
+        &mut self,
+        id: TaskId,
+        pull_request: &PullRequest,
+        status: PullRequestStatus,
+        is_known: bool,
+    ) -> Result<(), Error> {
+        if is_known {
             return Ok(());
         }
         let event = Event::PullRequestObserved(Box::new(status));
         self.store
-            .record_about_pull_request(task.id, pull_request, event)
+            .record_about_pull_request(id, pull_request, event)
     }
 
     /// When GitHub first named `commit` as the last one of the pull request of `task`.
@@ -478,9 +497,9 @@ impl Round<'_> {
         }
         let environment = &self.scheduler.0.environment;
         let files = pull_request::fetch(self.repo, environment, &conflict.base_commit)
-            .and_then(|()| files_in_conflict(self.repo, &head, &conflict.base_commit));
+            .and_then(|()| merge(self.repo, &head, &conflict.base_commit));
         match files {
-            Ok(files) => conflict.files = Some(files),
+            Ok(merged) => conflict.files = Some(merged.files),
             Err(error) => tracing::warn!(
                 project = self.project.as_str(),
                 error = describe(&error),
@@ -567,31 +586,6 @@ fn detail_of(error: Error) -> String {
         Error::GitHub { detail } => detail,
         error => describe(&error),
     }
-}
-
-/// The files that a merge of `base` into `head` leaves in conflict. Changes nothing but
-/// the objects of the repository.
-fn files_in_conflict(repo: &Path, head: &str, base: &str) -> Result<Vec<String>, Error> {
-    let mut merge = git(
-        repo,
-        [
-            "merge-tree",
-            "--write-tree",
-            "--name-only",
-            "--no-messages",
-            "-z",
-            head,
-            base,
-        ],
-    );
-    let output = merge.output()?;
-    // It ends with 1 if there is a conflict.
-    if !matches!(output.status.code(), Some(0 | 1)) {
-        return Err(merge.failure(&output));
-    }
-    let output = String::from_utf8_lossy(&output.stdout);
-    let files = output.split('\0').skip(1).filter(|file| !file.is_empty());
-    Ok(files.map(str::to_owned).collect())
 }
 
 /// Writes the end of `log` to `path`.

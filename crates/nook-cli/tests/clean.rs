@@ -201,6 +201,12 @@ fn only_the_logs_of_cleaned_tasks_can_be_deleted() {
         let store = EventStore::open(&nook, &project()).expect("the store should open");
         [1, 2, 3, 4].map(|id| store.events(TaskId::new(id).unwrap()).unwrap())
     };
+    // Nook tries to push task 4 after `--wait` has ended, and records why it cannot.
+    wait_until(LONG, || {
+        let store = EventStore::open(&nook, &project()).expect("the store should open");
+        let task = store.task(TaskId::new(4).unwrap()).unwrap();
+        task.push_failed.ok_or("no push yet")
+    });
     let before = events();
     assert_eq!(logged(), [1, 2, 3, 4]);
 

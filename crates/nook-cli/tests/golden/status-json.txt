@@ -602,11 +602,13 @@ $ nook status 4 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -865,11 +867,13 @@ $ nook status 6 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -1071,11 +1075,13 @@ $ nook status 8 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -1690,11 +1696,13 @@ $ nook status 12 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -1838,11 +1846,13 @@ $ nook status 13 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -1936,11 +1946,13 @@ $ nook status 14 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2074,11 +2086,13 @@ $ nook status 15 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2244,11 +2258,13 @@ $ nook status 16 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2377,11 +2393,13 @@ $ nook status 17 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2515,11 +2533,13 @@ $ nook status 18 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2669,11 +2689,13 @@ $ nook status 19 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2830,11 +2852,13 @@ $ nook status 20 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -2971,11 +2995,13 @@ $ nook status 21 --json
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }

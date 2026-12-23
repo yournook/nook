@@ -44,6 +44,8 @@ Most tests begin with the same few repositories, and to start git takes much lon
 - `TestRepo::init` and the repository of `FakeGitHub::new`.
 - `TestRepo::git(&["config", "user.…", value])` and `TestRepo::commit` up to the first commit. Tests share a step only if everything in their repositories is the same up to there: the names, the modes and the contents of all files, and the message.
 
+A copied commit starts one git, `git update-index --refresh`. The copied index has the inodes and the times of the files of another test, and a command that does not refresh it, such as `git apply --index`, would take the files as changed. The same modification times are not enough, because git compares the inodes too.
+
 A first commit with the path of a `TempHome` in a file, such as an agent in `nook.toml`, is made by git, because no other test has the same one.
 
 What git did is in `<test binary>.repositories`, next to the test binary in `target`, because nextest runs every test in a process of its own. A binary that was built again begins with none. `NOOK_TEST_REPOSITORIES` names another directory, for a test that has to see git do these steps.

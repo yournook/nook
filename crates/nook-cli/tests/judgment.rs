@@ -259,7 +259,7 @@ fn git_step(args: &[&str]) -> Step {
 }
 
 /// Runs the hook for the start of an agent. Git runs an alias with `!` in a shell.
-fn says_it_started() -> Step {
+pub(crate) fn says_it_started() -> Step {
     let nook = env!("CARGO_BIN_EXE_nook");
     let alias = format!(
         "alias.start=!echo '{{\"hook_event_name\":\"SessionStart\"}}' | '{nook}' hook claude-code"

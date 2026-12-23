@@ -382,6 +382,7 @@ pub(crate) fn changed(
     results.details.commit = Some("c0de".to_owned());
     let files = files.iter().map(|&(path, lines)| FileChange {
         path: path.to_owned(),
+        is_new: false,
         added: lines.map(|(added, _)| added),
         deleted: lines.map(|(_, deleted)| deleted),
     });

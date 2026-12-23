@@ -39,6 +39,7 @@ mod tests {
         // A changed file mode changes no line.
         changes.files.push(FileChange {
             path: "run.sh".to_owned(),
+            is_new: false,
             added: Some(0),
             deleted: Some(0),
         });

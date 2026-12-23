@@ -231,6 +231,8 @@ fn a_task_that_has_ended_is_refused_and_unchanged() {
     let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), PASSING);
     let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "a prompt", "--wait"], 0);
+    // Nook tries to push the task after `--wait` has ended, and records why it cannot.
+    wait_until(LONG, || fixture.task(1).push_failed.ok_or("no push yet"));
     let before = fixture.events(1);
 
     let output = fixture.nook(&["task", "stop", "1"], 1);

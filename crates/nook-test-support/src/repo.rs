@@ -136,13 +136,23 @@ impl TestRepo {
             return run();
         };
         let git_dir = self.path.join(".git");
+        let mut ran_here = false;
         let built = once(&name, |new| {
             run();
             copy(&git_dir, new);
+            ran_here = true;
         });
+        if ran_here {
+            return;
+        }
         // Git makes its objects read-only, so they cannot be written again.
         fs::remove_dir_all(&git_dir).expect("Git directory should be removed");
         copy(&built, &git_dir);
+        if git_dir.join("index").exists() {
+            // It has the inodes and times of the files of the other test, so a command that
+            // does not refresh it, such as `git apply --index`, would take these as changed.
+            git(&self.path, &["update-index", "--refresh"]);
+        }
     }
 
     /// A name for `step` in a repository with these files. None after the first commit,

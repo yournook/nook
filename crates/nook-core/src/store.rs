@@ -60,11 +60,11 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Event::ProcessesLeft`], 37 added [`TaskCreated::after`] and
 /// [`TaskState::Waiting`], 38 added [`Event::IssueChanged`] and
 /// [`Event::IssueUpdated`], 39 added [`Event::AgentExtended`] and
-/// [`Agent::kind`](crate::config::Agent::kind), 40 added [`TaskCreated::priority`] and
-/// [`Event::Rescheduled`], 41 added
+/// [`Agent::kind`](crate::config::Agent::kind), 40 added
+/// [`TaskCreated::priority`] and [`Event::Rescheduled`], 41 added
 /// [`FileChange::is_new`](crate::event::FileChange::is_new) and
-/// [`Protect::added`](crate::config::Protect::added), and
-/// 42 added [`Event::OperationRefused`], [`Event::SessionReported`], and
+/// [`Protect::added`](crate::config::Protect::added), and 42 added
+/// [`Event::OperationRefused`], [`Event::SessionReported`], and
 /// [`Event::AgentUnheard`].
 const VERSION: u32 = 42;
 
@@ -1290,11 +1290,13 @@ mod tests {
             files: vec![
                 FileChange {
                     path: "src/lib.rs".to_owned(),
+                    is_new: false,
                     added: Some(10),
                     deleted: Some(2),
                 },
                 FileChange {
                     path: "logo.png".to_owned(),
+                    is_new: true,
                     added: None,
                     deleted: None,
                 },

@@ -15,11 +15,13 @@ sub slurp {
     return scalar <$file> // '';
 }
 
+# The file gets its name once it is whole, because a test may read it at any moment.
 sub spew {
     my ($path, $value) = @_;
-    open my $file, '>', $path or die "$path: $!";
+    open my $file, '>', "$path.$$" or die "$path: $!";
     print $file $json->encode($value);
     close $file or die "$path: $!";
+    rename "$path.$$", $path or die "$path: $!";
 }
 
 # Only the last --settings counts.

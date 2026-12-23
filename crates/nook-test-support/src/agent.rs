@@ -18,7 +18,8 @@ pub enum Step {
     /// Records the environment.
     RecordEnv,
     /// Writes a file, creating its parent directories. Replaces an existing
-    /// file, which is how an agent edits one.
+    /// file, which is how an agent edits one. The file is there only once it is
+    /// whole. It is a new file, so the mode of an existing one is not kept.
     Write { path: String, contents: String },
     /// Deletes a file.
     Delete { path: String },
@@ -239,20 +240,27 @@ pub(crate) fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
+/// Adds what writes the output of `command` to `path`, a word of the shell. The file is
+/// written among the records and then renamed, because a test may read `path` at any moment.
+fn write_whole(command: &str, path: &str, out: &mut String) {
+    // A background process has the `$$` of the script, so the place in the script is in the
+    // name too.
+    let partial = format!("\"$records/partial.$$.{}\"", out.len());
+    let _ = writeln!(out, "{command} > {partial}\nmv -f -- {partial} {path}");
+}
+
 fn render(step: &Step, out: &mut String) {
     match step {
-        Step::RecordArgs => out.push_str(
-            "if [ \"$#\" -gt 0 ]; then printf '%s\\0' \"$@\" > \"$records/args\"; else : > \"$records/args\"; fi\n",
-        ),
-        Step::RecordCwd => out.push_str("pwd -P > \"$records/cwd\"\n"),
-        Step::RecordEnv => out.push_str("env > \"$records/env\"\n"),
+        Step::RecordArgs => {
+            let print = "if [ \"$#\" -gt 0 ]; then printf '%s\\0' \"$@\"; fi";
+            write_whole(print, "\"$records/args\"", out);
+        }
+        Step::RecordCwd => write_whole("pwd -P", "\"$records/cwd\"", out),
+        Step::RecordEnv => write_whole("env", "\"$records/env\"", out),
         Step::Write { path, contents } => {
             let path = quote(path);
-            let _ = writeln!(
-                out,
-                "mkdir -p -- \"$(dirname -- {path})\"\nprintf '%s' {} > {path}",
-                quote(contents)
-            );
+            let _ = writeln!(out, "mkdir -p -- \"$(dirname -- {path})\"");
+            write_whole(&format!("printf '%s' {}", quote(contents)), &path, out);
         }
         Step::Delete { path } => {
             let _ = writeln!(out, "rm -f -- {}", quote(path));
@@ -294,6 +302,7 @@ fn render(step: &Step, out: &mut String) {
             for step in steps {
                 render(step, out);
             }
+            // One short write adds the line, so a reader sees all of it or nothing.
             out.push_str(") &\necho \"$!\" >> \"$records/children\"\n");
         }
         Step::IgnoreSigterm => out.push_str("trap '' TERM\n"),

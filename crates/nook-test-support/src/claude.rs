@@ -1,4 +1,4 @@
-//! A script that asks hooks before each operation as Claude Code does.
+//! A script that runs hooks as Claude Code does.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,8 +9,10 @@ use crate::agent::{quote, write_executable};
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/claude.pl");
 
-/// A fake Claude Code. For each of its calls, it runs the `PreToolUse` hooks of its last
-/// `--settings`. It runs the command of a `Bash` that no hook blocks, and nothing else.
+/// A fake Claude Code. It runs the hooks of its last `--settings`, unless `disableAllHooks` is
+/// in there: `SessionStart`, and for each of its calls `PreToolUse` and, if that blocked
+/// nothing, `PostToolUse` or `PostToolUseFailure`. The calls are `call-1`, `call-2`, and so
+/// on. It runs the command of a `Bash` that no hook blocks, and nothing else.
 #[derive(Debug)]
 pub struct FakeClaude {
     dir: PathBuf,

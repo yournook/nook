@@ -16,7 +16,7 @@ use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, TaskCreat
 use nook_core::operation::Hooks;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
+use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
@@ -138,7 +138,7 @@ impl Fixture {
             prompt: Some("a prompt"),
             environment: &environment,
             logs: &logs,
-            hooks: &Hooks::new(&self.nook),
+            hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
         };
         let task = agent::run(
             &supervisor,

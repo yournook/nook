@@ -143,7 +143,10 @@ impl Task {
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
             | Event::IssueOpened(_)
-            | Event::ConfigRecorded(_) => {}
+            | Event::ConfigRecorded(_)
+            | Event::OperationRefused(_)
+            | Event::SessionReported(_)
+            | Event::AgentUnheard(_) => {}
         }
     }
 

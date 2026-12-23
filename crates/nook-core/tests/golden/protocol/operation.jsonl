@@ -1,9 +1,15 @@
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"command","command":"git push"}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"edit","paths":["/w/a"]}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"read","path":"/w/a"}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"web","target":"https://example.com"}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"subagent","description":"Look around"}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"skill","name":"hello"}}
-{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"other","name":"mcp__db__drop","input":{"id":7}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"started"}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"command","command":"git push"}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"edit","paths":["/w/a"]}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"read","path":"/w/a"}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"web","target":"https://example.com"}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"subagent","description":"Look around"}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"skill","name":"hello"}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"asks","call":"toolu_1","operation":{"kind":"other","name":"mcp__db__drop","input":{"id":7}}}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"ended","call":"toolu_1","end":"succeeded"}}
+{"type":"hear_agent","secret":"5ec7e7","message":{"session":"caca5620","said":"ended","call":"toolu_1","end":"failed"}}
 {"type":"operation_answered","answer":"allow"}
 {"type":"operation_answered","answer":"refuse","reason":"It leaves the machine.","instead":"Commit it."}
+{"type":"event","seq":29,"task":7,"recorded_at_ms":1700000000029,"kind":"operation_refused","data":{"operation":{"kind":"command","command":"git push"},"refusal":{"reason":"It leaves the machine.","instead":"Commit it."}}}
+{"type":"event","seq":30,"task":7,"recorded_at_ms":1700000000030,"kind":"session_reported","data":{"session":"caca5620"}}
+{"type":"event","seq":31,"task":7,"recorded_at_ms":1700000000031,"kind":"agent_unheard","data":{"agent":"Claude Code"}}

@@ -67,7 +67,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
-use crate::operation::Hooks;
+use crate::operation::{Answer, Hooks, Message};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
@@ -201,9 +201,10 @@ impl Scheduler {
     /// `[env]` of each project is applied to.
     #[must_use]
     pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
+        let stores = Stores::new(nook.clone());
         Self(Arc::new(Inner {
-            stores: Stores::new(nook.clone()),
-            hooks: Hooks::new(&nook),
+            hooks: Hooks::new(&nook, stores.clone()),
+            stores,
             nook,
             supervisor,
             environment,
@@ -216,9 +217,19 @@ impl Scheduler {
         }))
     }
 
-    /// Where the agents ask before each operation.
+    /// Where the agents say what they do.
     pub(crate) fn hooks(&self) -> &Hooks {
         &self.0.hooks
+    }
+
+    /// Keeps and answers what an agent says, as [`Hooks::hear`] does.
+    pub(crate) async fn hear_agent(
+        &self,
+        secret: String,
+        message: Message,
+    ) -> Result<Answer, Error> {
+        self.blocking(move |this| this.hooks().hear(&secret, message))
+            .await
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for

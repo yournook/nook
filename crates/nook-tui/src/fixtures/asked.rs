@@ -5,7 +5,7 @@ use nook_core::event::AgentExtended;
 use nook_core::fix::Fault;
 use nook_core::note::FORM;
 use nook_core::requests::Requests;
-use nook_core::status::AgentReport;
+use nook_core::status::{AgentReport, Operations};
 use nook_core::task::TaskId;
 
 use super::*;
@@ -25,6 +25,8 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         last_message: None,
         note: None,
         issue: None,
+        session: None,
+        operations: Operations::default(),
     }
 }
 

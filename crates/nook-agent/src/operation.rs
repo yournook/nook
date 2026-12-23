@@ -1,7 +1,50 @@
-//! What an agent is about to do, in one form for all agents, and what Nook says to it.
+//! What an agent says about its operations, in one form for all agents, and what Nook says to
+//! it.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::text::cut;
+
+/// The most characters that Nook keeps of a text of an operation.
+const MOST_KEPT: usize = 4096;
+
+/// What an agent tells Nook through its hook.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    /// The ID that the agent gives its conversation, if it says one.
+    pub session: Option<String>,
+    #[serde(flatten)]
+    pub said: Said,
+}
+
+/// What a [`Message`] says. Only [`Said::Asks`] waits for an [`Answer`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "said", rename_all = "snake_case")]
+pub enum Said {
+    /// The agent has started.
+    Started,
+    /// It is about to do this.
+    Asks {
+        /// The ID that the agent gives the operation, if it says one.
+        call: Option<String>,
+        operation: Operation,
+    },
+    /// An operation is over.
+    Ended {
+        /// The ID that the operation had when the agent asked.
+        call: String,
+        end: OperationEnd,
+    },
+}
+
+/// How an operation ended, as the agent says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OperationEnd {
+    Succeeded,
+    Failed,
+}
 
 /// One operation of an agent, before it happens. The texts are as the agent gave them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,9 +66,46 @@ pub enum Operation {
     Other {
         /// What the agent calls it.
         name: String,
-        /// Everything that the agent said about it.
+        /// Everything that the agent said about it. Null in what Nook keeps.
+        #[serde(default, skip_serializing_if = "Value::is_null")]
         input: Value,
     },
+}
+
+impl Operation {
+    /// The operation as Nook keeps it. The input of one that Nook does not know is left out,
+    /// because the content of a file can be in it. Long texts are cut off.
+    #[must_use]
+    pub fn to_keep(&self) -> Self {
+        let mut kept = self.clone();
+        match &mut kept {
+            Self::Command { command: text }
+            | Self::Read { path: text }
+            | Self::Web { target: text }
+            | Self::Subagent { description: text }
+            | Self::Skill { name: text } => cut(text, MOST_KEPT),
+            Self::Edit { paths } => paths.iter_mut().for_each(|path| cut(path, MOST_KEPT)),
+            Self::Other { name, input } => {
+                cut(name, MOST_KEPT);
+                *input = Value::Null;
+            }
+        }
+        kept
+    }
+
+    /// What kind of operation it is, and what it is about in the words of the agent.
+    #[must_use]
+    pub fn describe(&self) -> (&'static str, String) {
+        match self {
+            Self::Command { command } => ("command", command.clone()),
+            Self::Edit { paths } => ("edit", paths.join(", ")),
+            Self::Read { path } => ("read", path.clone()),
+            Self::Web { target } => ("web", target.clone()),
+            Self::Subagent { description } => ("subagent", description.clone()),
+            Self::Skill { name } => ("skill", name.clone()),
+            Self::Other { name, .. } => ("other", name.clone()),
+        }
+    }
 }
 
 /// What Nook says to an operation.
@@ -49,13 +129,14 @@ pub struct Refusal {
     pub instead: String,
 }
 
-/// How an agent asks Nook before each operation: it runs `nook hook <kind>`, which reads the
-/// operation from its input and tells the agent the answer.
+/// How an agent talks to Nook: it runs `nook hook <kind>`, which reads a message from its
+/// input and tells the agent the answer. The agent does so when it starts, before each
+/// operation, and, if it can, after it. So one that ends without a message ran no hook.
 #[derive(Debug, Clone, Copy)]
 pub struct Hook {
-    /// Reads what the agent sent, or says in a sentence why that is not possible. The
-    /// operation is then refused, so this never guesses.
-    pub read: fn(&[u8]) -> Result<Operation, String>,
+    /// Reads what the agent sent, or says in a sentence why that is not possible. That is
+    /// then refused like an operation, so this never guesses.
+    pub read: fn(&[u8]) -> Result<Message, String>,
     /// How the agent is told the answer. It must never give the agent a permission that it
     /// does not have.
     pub tell: fn(&Answer) -> Told,

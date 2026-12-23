@@ -1,24 +1,38 @@
-//! What an agent asks Nook before each of its operations.
+//! What an agent tells Nook about its operations, and what Nook answers and keeps.
 //!
-//! An agent whose kind has a [`Hook`] runs `nook hook` before each operation, which sends
-//! [`Request::AskOperation`](crate::protocol::Request::AskOperation) to the daemon. Each run
-//! of such an agent has a secret of its own in its environment. The secret alone says which
-//! task asks, so no task can speak for another one, and it is worth nothing after the run.
+//! An agent whose kind has a [`Hook`] runs `nook hook` when it starts, before each operation,
+//! and after it, which sends [`Request::HearAgent`](crate::protocol::Request::HearAgent) to the
+//! daemon. Each run of such an agent has a secret of its own in its environment. The secret
+//! alone says which task talks, so no task can speak for another one, and it is worth nothing
+//! after the run.
+//!
+//! Every operation goes into a file next to the logs of the run ([`log`]), and a refused one is
+//! an event too. All of it is what the agent says, so it never decides about a task. Only that
+//! an agent said nothing at all does: its hook did not run, and a person has to look.
+
+pub(crate) mod event;
+pub mod log;
 
 use std::collections::{BTreeMap, HashMap};
+use std::fmt;
 use std::fs::File;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::SystemTime;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-pub use nook_agent::{Answer, Hook, Operation, Refusal};
+pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said};
 
 use crate::Error;
+use crate::error::describe;
+use crate::event::{OperationRefused, SessionReported};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::task::TaskId;
+use crate::store::{EventStore, Stores};
+use crate::task::{Task, TaskId};
+use log::{Line, LoggedOperation, OperationLog};
 
 /// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";
@@ -34,17 +48,34 @@ pub struct Hooks {
     /// The program that the agents run, as it was when the daemon started: Linux gives no
     /// useful path anymore after an update has replaced it.
     program: Option<PathBuf>,
-    runs: Mutex<HashMap<String, (ProjectName, TaskId)>>,
+    stores: Stores,
+    /// Each with its secret.
+    runs: Mutex<HashMap<String, Arc<Mutex<Run>>>>,
     refused: OnceLock<String>,
 }
 
+/// A run of an agent that can ask.
+#[derive(Debug)]
+struct Run {
+    project: ProjectName,
+    task: TaskId,
+    /// Counted from 1.
+    number: u32,
+    log: OperationLog,
+    /// The ID that the agent gave its conversation last.
+    session: Option<String>,
+    /// Whether the agent has said anything.
+    is_heard: bool,
+}
+
 impl Hooks {
-    /// No run yet. The agents will ask the daemon of `nook`.
+    /// No run yet. The agents will ask the daemon of `nook`, which records in `stores`.
     #[must_use]
-    pub fn new(nook: &NookDir) -> Self {
+    pub fn new(nook: &NookDir, stores: Stores) -> Self {
         Self {
             dir: nook.root().to_owned(),
             program: std::env::current_exe().ok(),
+            stores,
             runs: Mutex::default(),
             refused: OnceLock::new(),
         }
@@ -62,27 +93,94 @@ impl Hooks {
         program.ok_or_else(|| Error::other("could not find the nook executable"))
     }
 
-    /// Lets the agent of the task `id` ask until the returned value is dropped.
-    pub(crate) fn begin(&self, project: &ProjectName, id: TaskId) -> Result<Asking<'_>, Error> {
+    /// Lets the agent of `task` ask until the returned value is dropped. Its operations go
+    /// into `logs`, the directory of the run.
+    pub(crate) fn begin(
+        &self,
+        project: &ProjectName,
+        task: &Task,
+        logs: &Path,
+    ) -> Result<Asking<'_>, Error> {
         let secret = new_secret()
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
-        self.runs().insert(secret.clone(), (project.clone(), id));
+        let run = Arc::new(Mutex::new(Run {
+            project: project.clone(),
+            task: task.id,
+            number: task.runs,
+            log: OperationLog::create(logs)?,
+            session: None,
+            is_heard: false,
+        }));
+        lock(&self.runs).insert(secret.clone(), run.clone());
         Ok(Asking {
             hooks: self,
             secret,
+            run,
         })
     }
 
-    /// Answers the agent whose run has `secret`.
+    /// Keeps what the agent whose run has `secret` says, and answers it. What asks nothing is
+    /// answered with [`Answer::Allow`]. This blocks.
+    ///
+    /// What cannot be kept is only logged: it decides nothing, and the agent can go on.
     ///
     /// # Errors
     ///
     /// Fails if no agent that runs now has this secret.
-    pub fn ask(&self, secret: &str, operation: &Operation) -> Result<Answer, Error> {
-        let run = self.runs().get(secret).cloned();
-        let (project, id) =
-            run.ok_or_else(|| Error::other("no agent that runs now has this secret"))?;
-        tracing::debug!(project = project.as_str(), task = %id, "an agent asks");
+    pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
+        let run = lock(&self.runs).get(secret).cloned();
+        let run = run.ok_or_else(|| Error::other("no agent that runs now has this secret"))?;
+        // Locked to the end, so that the operations are kept in the order of their answers.
+        let mut run = lock(&run);
+        run.is_heard = true;
+        let (task, number, at) = (run.task, run.number, SystemTime::now());
+        if let Some(session) = message.session
+            && run.session.as_ref() != Some(&session)
+        {
+            run.session = Some(session.clone());
+            let reported = SessionReported { session };
+            self.record(&run, |store| store.record_session(task, reported));
+        }
+        let (line, answer) = match message.said {
+            Said::Started => return Ok(Answer::Allow),
+            Said::Ended { call, end } => {
+                let ended = Line::Ended {
+                    run: number,
+                    at,
+                    call,
+                    end,
+                };
+                (ended, Answer::Allow)
+            }
+            Said::Asks { call, operation } => {
+                let answer = self.answer(&operation)?;
+                let operation = operation.to_keep();
+                if let Answer::Refuse(refusal) = &answer {
+                    let refused = OperationRefused {
+                        operation: operation.clone(),
+                        refusal: refusal.clone(),
+                    };
+                    self.record(&run, |store| store.record_operation_refused(task, refused));
+                }
+                let line = Line::Operation(LoggedOperation {
+                    run: number,
+                    at,
+                    call,
+                    operation,
+                    answer: answer.clone(),
+                    end: None,
+                });
+                (line, answer)
+            }
+        };
+        if let Err(error) = run.log.add(&line) {
+            run.not_kept(&error);
+        }
+        Ok(answer)
+    }
+
+    /// What Nook says to `operation`.
+    fn answer(&self, operation: &Operation) -> Result<Answer, Error> {
         let Some(text) = self.refused.get() else {
             return Ok(Answer::Allow);
         };
@@ -97,8 +195,23 @@ impl Hooks {
         }))
     }
 
-    fn runs(&self) -> MutexGuard<'_, HashMap<String, (ProjectName, TaskId)>> {
-        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Records something about `run` in the store of its project.
+    fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) {
+        let store = self.stores.open(&run.project);
+        if let Err(error) = store.and_then(|mut store| record(&mut store)) {
+            run.not_kept(&describe(&error));
+        }
+    }
+}
+
+impl Run {
+    fn not_kept(&self, error: &dyn fmt::Display) {
+        tracing::error!(
+            project = self.project.as_str(),
+            task = %self.task,
+            %error,
+            "could not keep what an agent said"
+        );
     }
 }
 
@@ -107,6 +220,7 @@ impl Hooks {
 pub(crate) struct Asking<'a> {
     hooks: &'a Hooks,
     secret: String,
+    run: Arc<Mutex<Run>>,
 }
 
 impl Asking<'_> {
@@ -118,12 +232,22 @@ impl Asking<'_> {
             (DIR.to_owned(), dir),
         ])
     }
+
+    /// Whether the agent has said anything so far.
+    pub(crate) fn is_heard(&self) -> bool {
+        lock(&self.run).is_heard
+    }
 }
 
 impl Drop for Asking<'_> {
     fn drop(&mut self) {
-        self.hooks.runs().remove(&self.secret);
+        lock(&self.hooks.runs).remove(&self.secret);
     }
+}
+
+/// A holder that panics leaves nothing half done.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// 32 random bytes of the system as text.
@@ -131,4 +255,91 @@ fn new_secret() -> std::io::Result<String> {
     let mut bytes = [0; 32];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(STANDARD.encode(bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::{Answer, Hooks, Message, Operation, SECRET, Said, log};
+    use crate::event::{Event, OperationRefused, SessionReported};
+    use crate::logging::logged;
+    use crate::store::Stores;
+    use crate::store::fixture::{Fixture, created};
+    use crate::task::{Task, TaskId};
+
+    fn command(command: &str) -> Operation {
+        Operation::Command {
+            command: command.to_owned(),
+        }
+    }
+
+    /// Lets the agent of `task` ask in the conversation `session` before it runs each command.
+    /// Whatever has `push` in it is refused.
+    fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, PathBuf) {
+        let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+        hooks.refuse("push".to_owned());
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        let asking = hooks.begin(&fixture.project, task, &logs).unwrap();
+        let secret = &asking.variables()[SECRET];
+        let answers = asks.iter().map(|&(session, text)| {
+            let message = Message {
+                session: Some(session.to_owned()),
+                said: Said::Asks {
+                    call: None,
+                    operation: command(text),
+                },
+            };
+            hooks.hear(secret, message).unwrap()
+        });
+        (answers.collect(), log::path(&logs))
+    }
+
+    #[test]
+    fn a_refused_operation_and_each_new_id_of_the_conversation_are_events() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+
+        let asks = [("a", "ls"), ("a", "git push"), ("b", "pwd")];
+        let (answers, file) = hear(&fixture, &task, &asks);
+
+        let [Answer::Allow, Answer::Refuse(refusal), Answer::Allow] = &answers[..] else {
+            panic!("{answers:?}");
+        };
+        let events = store.events(task.id).unwrap().into_iter().skip(1);
+        let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+        let reported = |session: &str| {
+            Event::SessionReported(SessionReported {
+                session: session.to_owned(),
+            })
+        };
+        let refused = Event::OperationRefused(OperationRefused {
+            operation: command("git push"),
+            refusal: refusal.clone(),
+        });
+        assert_eq!(events, [reported("a"), refused, reported("b")]);
+        let logged = log::read(&file).unwrap().operations.into_iter();
+        let logged: Vec<_> = logged.map(|line| (line.operation, line.answer)).collect();
+        let asked = asks.map(|(_, text)| command(text));
+        assert_eq!(logged, asked.into_iter().zip(answers).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn an_agent_goes_on_if_what_it_says_cannot_be_recorded_and_the_log_tells() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        // Nothing can be recorded about a task that is not in the store.
+        let unknown = Task {
+            id: TaskId::new(9).unwrap(),
+            ..task
+        };
+
+        let ((answers, file), text) = logged(|| hear(&fixture, &unknown, &[("a", "ls")]));
+
+        assert_eq!(answers, [Answer::Allow]);
+        assert_eq!(log::read(&file).unwrap().operations.len(), 1);
+        assert!(text.contains("could not keep what an agent said"), "{text}");
+    }
 }

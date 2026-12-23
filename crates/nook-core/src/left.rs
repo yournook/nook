@@ -13,6 +13,7 @@ pub(crate) mod event;
 use std::io::{self, PipeReader, Read};
 use std::os::fd::AsRawFd;
 
+use nook_agent::text::cut;
 use rustix::io::ioctl_fionbio;
 
 use crate::event::LeftProcess;
@@ -48,18 +49,10 @@ impl Trace {
             Vec::new()
         });
         for process in &mut processes {
-            cut(&mut process.command);
+            cut(&mut process.command, MAX_COMMAND);
         }
         // Whatever ended meanwhile was not left, but on its way out.
         self.is_open().then_some(processes)
-    }
-}
-
-/// Cuts off what `command` has after [`MAX_COMMAND`] characters.
-fn cut(command: &mut String) {
-    if let Some((end, _)) = command.char_indices().nth(MAX_COMMAND) {
-        command.truncate(end);
-        command.push('…');
     }
 }
 
@@ -181,18 +174,22 @@ fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
 
 #[cfg(test)]
 mod tests {
+    use nook_test_support::run_until_stopped;
+
     use super::*;
+    use crate::spawn::spawn_leader;
 
-    #[test]
-    fn only_what_a_command_has_after_500_characters_is_cut_off() {
-        let whole = "é".repeat(500);
-        let mut command = whole.clone();
-        cut(&mut command);
-        assert_eq!(command, whole);
+    #[tokio::test]
+    async fn a_process_that_still_runs_is_left() {
+        let mut command = tokio::process::Command::new("/bin/sh");
+        command.args(["-c", &format!("exec {}", run_until_stopped())]);
+        command.kill_on_drop(true);
+        let (child, reader) = spawn_leader(command, None).unwrap();
 
-        command.push_str("xy");
-        cut(&mut command);
-        assert_eq!(command, format!("{whole}…"));
+        let left = Trace::new(reader).unwrap().left().await.unwrap();
+
+        let ids: Vec<u32> = left.iter().map(|process| process.pid).collect();
+        assert!(ids.contains(&child.id().unwrap()), "{left:?}");
     }
 
     #[cfg(not(target_os = "linux"))]

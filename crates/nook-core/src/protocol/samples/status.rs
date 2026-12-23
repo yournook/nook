@@ -26,8 +26,8 @@ use crate::pull_request::event::samples::{
 };
 use crate::queue::{Next, Priority};
 use crate::status::{
-    AgentReport, CheckReport, LeftRunning, StartedAt, StepLog, TaskDetails, TaskReport,
-    UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, StartedAt, StepLog,
+    TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -70,6 +70,15 @@ fn sample_details() -> TaskDetails {
             }),
             note: Some(sample_note()),
             issue: Some(sample_issue_opened().issue),
+            session: Some("caca5620".to_owned()),
+            operations: Operations {
+                refused: 1,
+                log: Some(OperationsLog {
+                    total: 12,
+                    is_cut: true,
+                    file: "/n/projects/app/logs/7/agent.operations".into(),
+                }),
+            },
         }],
         start: Some(StartedAt {
             commit: "ba5e".to_owned(),

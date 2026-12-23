@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::operation::{Answer, Operation, Refusal};
+use crate::operation::{Answer, Message, Operation, OperationEnd, Refusal, Said, event};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 
@@ -30,19 +30,33 @@ pub(crate) fn all() -> Samples {
             input: json!({ "id": 7 }),
         },
     ];
-    let requests = operations.map(|operation| Request::AskOperation {
-        secret: text("5ec7e7"),
+    let asks = operations.map(|operation| Said::Asks {
+        call: Some(text("toolu_1")),
         operation,
     });
+    let ends = [OperationEnd::Succeeded, OperationEnd::Failed].map(|end| Said::Ended {
+        call: text("toolu_1"),
+        end,
+    });
+    let said = [Said::Started].into_iter().chain(asks).chain(ends);
+    let requests = said.map(|said| Request::HearAgent {
+        secret: text("5ec7e7"),
+        message: Message {
+            session: Some(text("caca5620")),
+            said,
+        },
+    });
+    let mut responses = vec![
+        Response::OperationAnswered(Answer::Allow),
+        Response::OperationAnswered(Answer::Refuse(Refusal {
+            reason: text("It leaves the machine."),
+            instead: text("Commit it."),
+        })),
+    ];
+    responses.extend(event::samples::all());
     Samples {
-        requests: requests.into(),
-        responses: vec![
-            Response::OperationAnswered(Answer::Allow),
-            Response::OperationAnswered(Answer::Refuse(Refusal {
-                reason: text("It leaves the machine."),
-                instead: text("Commit it."),
-            })),
-        ],
+        requests: requests.collect(),
+        responses,
         ..Samples::default()
     }
 }

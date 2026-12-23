@@ -349,6 +349,41 @@ fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
     assert_eq!(first, second);
 }
 
+/// The daemon keeps the default branch, but not longer than the configuration of the user
+/// says the same, also if that did not exist at first.
+#[test]
+fn the_next_task_starts_at_the_default_branch_that_the_user_sets_meanwhile() {
+    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    for branch in ["one", "two"] {
+        fixture.repo.git(&["branch", branch]);
+        fixture.repo.git(&["switch", "-q", branch]);
+        fixture.repo.write("file", branch).commit(branch);
+        fixture.repo.git(&["switch", "-q", "main"]);
+    }
+    let _stop = StopDaemon(&fixture.home);
+    let config = fixture.home.path().join(".gitconfig");
+
+    for (number, branch) in ["main", "one", "two"].iter().enumerate() {
+        if number > 0 {
+            let content = format!("[init]\ndefaultBranch = {branch}\n");
+            fs::write(&config, content).expect("the file should be written");
+        }
+        let output = fixture
+            .nook_run(&["--wait"])
+            .env("GIT_CONFIG_GLOBAL", &config)
+            .output()
+            .expect("nook should run");
+
+        // The agent changed nothing, so the branch of the task is where it started.
+        assert_eq!(output.status.code(), Some(6), "{}", stderr_of(&output));
+        let task = format!("nook/{}", number + 1);
+        assert_eq!(
+            fixture.repo.git(&["rev-parse", &task]),
+            fixture.repo.git(&["rev-parse", branch])
+        );
+    }
+}
+
 #[test]
 fn the_help_documents_the_exit_codes() {
     let home = TempHome::new();

@@ -243,6 +243,7 @@ pub async fn run(
             rust_files: &rust_files,
             ref_changes: &ref_changes,
             notes: &history.unread_notes,
+            unheard: &history.unheard,
         });
         judgment::judge(store, id, risk, signals)?
     } else {

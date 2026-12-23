@@ -11,7 +11,7 @@ use nook_core::event::{
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::Priority;
-use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
+use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::transitions;
@@ -325,6 +325,8 @@ pub(crate) fn results(overview: &Task) -> Results {
         last_message: None,
         note: None,
         issue: None,
+        session: None,
+        operations: Operations::default(),
     };
     let details = TaskDetails {
         task: overview.clone().into(),

@@ -30,7 +30,8 @@ while (@args) {
     $settings = shift @args if $arg eq '--settings';
 }
 $settings = slurp($settings) unless $settings =~ /^\s*\{/;
-my $groups = $json->decode($settings)->{hooks}{PreToolUse} // [];
+$settings = $json->decode($settings);
+my $groups = $settings->{disableAllHooks} ? {} : $settings->{hooks} // {};
 
 # Why the hook blocks the operation, or nothing.
 sub refusal {
@@ -44,20 +45,41 @@ sub refusal {
     return;
 }
 
+# Runs the hooks of the event with this input, and returns why the first one blocks, if one
+# does.
+sub run_hooks {
+    my ($event, %input) = @_;
+    spew("$dir/input.json", {
+        session_id => 'fake',
+        hook_event_name => $event,
+        cwd => getcwd(),
+        %input,
+    });
+    my $tool = $input{tool_name} // '';
+    my @hooks = map { @{ $_->{hooks} } }
+        grep { my $only = $_->{matcher} // '*'; $only eq '*' || $tool =~ /^(?:$only)$/ }
+        @{ $groups->{$event} // [] };
+    my ($refusal) = map { refusal($_) } @hooks;
+    return $refusal;
+}
+
+run_hooks('SessionStart', source => 'startup');
 my @results;
 for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     my ($tool, $input) = @$call;
-    spew("$dir/input.json", {
-        session_id => 'fake',
-        hook_event_name => 'PreToolUse',
-        cwd => getcwd(),
+    my %call = (
         tool_name => $tool,
         tool_input => $input,
-    });
-    my @hooks = map { @{ $_->{hooks} } }
-        grep { my $only = $_->{matcher} // '*'; $only eq '*' || $tool =~ /^(?:$only)$/ } @$groups;
-    my ($refusal) = map { refusal($_) } @hooks;
-    system '/bin/sh', '-c', $input->{command} if $tool eq 'Bash' && !defined $refusal;
+        tool_use_id => 'call-' . (@results + 1),
+    );
+    my $refusal = run_hooks('PreToolUse', %call);
     push @results, [$tool, $refusal];
+    next if defined $refusal;
+    my $status = $tool eq 'Bash' ? system('/bin/sh', '-c', $input->{command}) : 0;
+    if ($status == 0) {
+        run_hooks('PostToolUse', %call, tool_response => 'what the tool printed');
+    } else {
+        run_hooks('PostToolUseFailure', %call, error => 'what the tool printed');
+    }
 }
 spew("$dir/results.json", \@results);

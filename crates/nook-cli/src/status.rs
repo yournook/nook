@@ -20,8 +20,8 @@ use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
 use nook_core::status::{
-    AgentReport, LeftRunning, StartedAt, StepLog, TaskDetails, TaskReport, UnfinishedCheck,
-    UnfinishedState,
+    AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
+    UnfinishedCheck, UnfinishedState,
 };
 use nook_core::task::TaskId;
 use serde::Serialize;
@@ -41,10 +41,10 @@ const JSON_VERSION: u32 = 2;
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
 /// open or closed, shows the agent, the scope, what you wrote, the
 /// whole text that the agent got if it differs, the arguments and variables that Nook added
-/// for its kind, the notes that it left for you,
-/// the check results, what a step left running, why the task needs review, the
-/// changed files, and the log files of that task. `nook task message` prints the
-/// last message of the agent.
+/// for its kind, how many operations the agent told Nook about and how many of them were
+/// refused, the notes that it left for you, the check results, what a step left running,
+/// why the task needs review, the changed files, and the log files of that task.
+/// `nook task message` prints the last message of the agent.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -550,6 +550,17 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
+        let session = run.session.as_deref().map(one_line);
+        let told = [
+            ("operations", operations(&run.operations)),
+            ("conversation", session),
+        ];
+        let rows: Vec<_> = { told.into_iter() }
+            .filter_map(|(name, told)| Some([name.to_owned(), told?]))
+            .collect();
+        if !rows.is_empty() {
+            text += &section(&format!("told by the agent{of_run}"), &rows);
+        }
     }
     for run in runs {
         let Some(note) = &run.note else { continue };
@@ -571,6 +582,17 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         );
     }
     text
+}
+
+/// How many operations there were, as far as that is known, and how many Nook refused.
+fn operations(operations: &Operations) -> Option<String> {
+    let total = operations.log.as_ref().map(|log| {
+        let at_least = if log.is_cut { "at least " } else { "" };
+        format!("{at_least}{}", log.total)
+    });
+    let refused = (operations.refused > 0).then(|| format!("{} refused", operations.refused));
+    let known: Vec<_> = total.into_iter().chain(refused).collect();
+    (!known.is_empty()).then(|| known.join(", "))
 }
 
 /// What a person decided, why, and about which commit.
@@ -760,12 +782,12 @@ mod tests {
 
     use nook_core::activity::Activity;
     use nook_core::queue::Priority;
-    use nook_core::status::{AgentReport, TaskReport};
+    use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
-    use super::{activity, agent_sections, issues_text, pull_request_line, rows};
+    use super::{activity, agent_sections, issues_text, operations, pull_request_line, rows};
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -864,6 +886,8 @@ mod tests {
                 is_complete: true,
             }),
             issue: None,
+            session: None,
+            operations: Operations::default(),
         };
 
         let only = agent_sections(&[left(1, false)]);
@@ -902,11 +926,32 @@ mod tests {
             last_message: None,
             note: None,
             issue: None,
+            session: None,
+            operations: Operations::default(),
         };
         assert_eq!(
             agent_sections(&[run]),
             "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  --settings\n  a\\u{1b}[2J\n  \
              the variable AGENT_CONFIG\n"
+        );
+    }
+
+    #[test]
+    fn the_number_of_operations_says_what_is_not_known() {
+        let counted = |total: Option<(usize, bool)>, refused| {
+            let log = total.map(|(total, is_cut)| OperationsLog {
+                total,
+                is_cut,
+                file: "agent.operations".into(),
+            });
+            operations(&Operations { refused, log })
+        };
+        assert_eq!(counted(None, 0), None);
+        assert_eq!(counted(None, 2).as_deref(), Some("2 refused"));
+        assert_eq!(counted(Some((0, false)), 0).as_deref(), Some("0"));
+        assert_eq!(
+            counted(Some((12, true)), 1).as_deref(),
+            Some("at least 12, 1 refused")
         );
     }
 

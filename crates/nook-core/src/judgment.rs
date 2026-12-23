@@ -14,6 +14,7 @@
 //! always give the same signals. A new kind is a new module, a line in that
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
+mod agent_unheard;
 pub(crate) mod event;
 mod gate_not_passed;
 mod high_risk;
@@ -32,7 +33,8 @@ pub use risk::risk;
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
 use crate::event::{
-    AgentNote, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind, SignalsFound,
+    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind,
+    SignalsFound,
 };
 use crate::rust_tests::RustFile;
 use crate::status::CheckReport;
@@ -63,6 +65,9 @@ pub struct Facts<'a> {
     /// The notes of this run and of earlier ones that no person has decided about yet,
     /// each with its run, oldest first.
     pub notes: &'a [(u32, AgentNote)],
+    /// The runs whose agent never told Nook anything although its kind does, and that no
+    /// person has decided about yet, oldest first.
+    pub unheard: &'a [(u32, AgentUnheard)],
 }
 
 /// A check that has ended.
@@ -98,6 +103,7 @@ const DETECTORS: &[Detector] = &[
     tests_not_compared::detect,
     ref_changed::detect,
     note_left::detect,
+    agent_unheard::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -138,7 +144,8 @@ pub(crate) fn judge(
         | SignalKind::TestWeakened
         | SignalKind::TestsNotCompared
         | SignalKind::RefChanged
-        | SignalKind::NoteLeft => true,
+        | SignalKind::NoteLeft
+        | SignalKind::AgentUnheard => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -202,6 +209,7 @@ mod tests {
             rust_files: &[],
             ref_changes: &[],
             notes: &[],
+            unheard: &[],
         })
     }
 

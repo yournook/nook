@@ -126,7 +126,12 @@ If the command fails, for example because the task does not exist, it prints not
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "start": {

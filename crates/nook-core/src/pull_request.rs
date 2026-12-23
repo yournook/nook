@@ -771,6 +771,7 @@ mod tests {
             interactive: false,
             prompt: None,
             issue,
+            issue_change: crate::event::IssueChange::default(),
             scope: Vec::new(),
             agent_prompt: None,
             agent_runs,

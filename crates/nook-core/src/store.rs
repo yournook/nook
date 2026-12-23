@@ -57,9 +57,10 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Event::RefsRead`], 34 added [`ISSUES`], 35
 /// [`Subject::MovedTests`](crate::event::Subject::MovedTests), 36
 /// [`Event::ProcessesLeft`], 37 added [`TaskCreated::after`] and
-/// [`TaskState::Waiting`], and 38 added [`Event::AgentExtended`] and
+/// [`TaskState::Waiting`], 38 added [`Event::IssueChanged`] and
+/// [`Event::IssueUpdated`], and 39 added [`Event::AgentExtended`] and
 /// [`Agent::kind`](crate::config::Agent::kind).
-const VERSION: u32 = 38;
+const VERSION: u32 = 39;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -638,8 +639,8 @@ impl EventStore {
         self.record_if(id, vec![event], |_| true)
     }
 
-    /// Appends events that do not change the state of the task in one transaction, if
-    /// `may` allows it for the task as it is then.
+    /// Appends events in one transaction, if `may` allows it for the task as it is then. If
+    /// one of them changes the state, `may` has to check the state that it starts from.
     pub(crate) fn record_if(
         &mut self,
         id: TaskId,

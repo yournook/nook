@@ -7,7 +7,8 @@ use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
 use crate::event::{Decider, Decision, Verdict};
-use crate::issue::known::IssueSync;
+use crate::issue::event::samples::sample_change;
+use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
 use crate::left::event::samples::sample_process;
@@ -104,6 +105,7 @@ fn sample_details() -> TaskDetails {
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
         issue: Some(sample_issue()),
+        issue_change: sample_change(),
         left_running: vec![LeftRunning {
             step: "run-2/check-1".to_owned(),
             run: 2,
@@ -128,6 +130,20 @@ fn sample_details() -> TaskDetails {
                 stderr: "/n/projects/app/logs/7/run-2/check-1.stderr".into(),
             },
         ],
+    }
+}
+
+pub(crate) fn sample_sync() -> IssueSync {
+    IssueSync {
+        repository: Some("yournook/app".to_owned()),
+        label: "nook".to_owned(),
+        last_read: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
+        problem: Some("no answer after 60 seconds".to_owned()),
+        left_out: vec![LeftOut {
+            number: 7,
+            title: "Fix it".to_owned(),
+            reason: "it is blocked by #4".to_owned(),
+        }],
     }
 }
 
@@ -165,12 +181,7 @@ pub(crate) fn all() -> Samples {
         responses: vec![
             Response::Tasks {
                 tasks: vec![sample_task()],
-                issues: Some(IssueSync {
-                    repository: Some("yournook/app".to_owned()),
-                    label: "nook".to_owned(),
-                    last_read: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
-                    problem: Some("no answer after 60 seconds".to_owned()),
-                }),
+                issues: Some(sample_sync()),
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

@@ -179,7 +179,8 @@ mod tests {
                 forbid: nook_shell::Rules::default(),
                 risk: Vec::new(),
                 auto_pull_request: true,
-                issue_label: None,
+                issue_label: "nook".to_owned(),
+                reads_issues: false,
                 worktree: Worktree {
                     base: None,
                     setup: None,

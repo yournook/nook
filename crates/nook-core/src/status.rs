@@ -15,7 +15,7 @@ use crate::config::OnFail;
 use crate::dependency::Holder;
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal,
+    IssueChange, LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -79,9 +79,10 @@ pub struct TaskDetails {
     /// What the user wrote for the last run of the agent, or `None` for a task
     /// older than this field and for an interactive run without a prompt.
     pub prompt: Option<String>,
-    /// The issue on GitHub that the user started the task from, with its text as they
-    /// read it then.
+    /// The issue on GitHub that the task was made from, with its text as the agent gets it.
     pub issue: Option<Issue>,
+    /// What became of the issue on GitHub since, if Nook follows it.
+    pub issue_change: IssueChange,
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
@@ -161,6 +162,13 @@ impl TaskDetails {
             self.pull_request.as_ref(),
             self.pull_request_status.as_ref(),
         )
+    }
+
+    /// How the issue on GitHub differs from what the task got, as long as that matters.
+    #[must_use]
+    pub fn about_issue(&self) -> Option<String> {
+        let is_open = !self.task.state.is_closed();
+        is_open.then(|| self.issue_change.describe()).flatten()
     }
 
     /// What the user has to know about the commits of the pull request that Nook did not
@@ -368,6 +376,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
         issue: task.issue.clone(),
+        issue_change: task.issue_change,
         runs,
         back_in_run: history.back_in_run,
         settled_in_run: (found.run != runs).then_some(found.run),

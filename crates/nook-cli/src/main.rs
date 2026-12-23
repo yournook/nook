@@ -3,6 +3,7 @@
 mod board;
 mod daemon;
 mod init;
+mod issue;
 mod project;
 mod run;
 mod session;
@@ -52,6 +53,11 @@ enum Command {
     Task {
         #[command(subcommand)]
         action: task::TaskCommand,
+    },
+    /// Make tasks of the issues on GitHub that have the label of the current project.
+    Issue {
+        #[command(subcommand)]
+        action: issue::IssueCommand,
     },
     /// Manage the nook daemon.
     Daemon {
@@ -117,6 +123,7 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Status(args)) => status::status(args)?,
         Some(Command::Project { action }) => project::run(action)?,
         Some(Command::Task { action }) => task::run(action)?,
+        Some(Command::Issue { action }) => issue::run(action)?,
         Some(Command::Daemon { action }) => daemon::run(action)?,
     }
     Ok(ExitCode::SUCCESS)

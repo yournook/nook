@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use crate::dependency;
-use crate::event::{CheckOutcome, Event, RecordedEvent, StateChanged, TaskCreated};
+use crate::event::{CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated};
 use crate::task::{Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -71,6 +71,8 @@ impl Task {
             pull_request_unreachable: None,
             push_failed: None,
             issue: created.issue,
+            by_label: created.by_label,
+            issue_change: IssueChange::default(),
             given_title: created.title,
             note: None,
             activity: None,
@@ -113,6 +115,11 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
+            Event::IssueChanged(change) => self.issue_change = *change,
+            Event::IssueUpdated(issue) => {
+                self.prompt = Some(issue.text());
+                self.issue = Some(issue.clone());
+            }
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)

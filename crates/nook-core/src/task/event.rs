@@ -45,6 +45,10 @@ pub struct TaskCreated {
     /// older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
+    /// Whether the label of the issue made the task, so that the issue also changes and
+    /// drops it until it starts. `false` in events older than this field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_label: bool,
     /// The tasks that have to be done before this one starts. Empty in events older than
     /// this field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -160,6 +164,7 @@ pub(crate) mod samples {
                     interactive: true,
                     issue: Some(sample_issue()),
                     title: Some("Fix \"it\"".parse().unwrap()),
+                    by_label: true,
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
                 }),
             ),

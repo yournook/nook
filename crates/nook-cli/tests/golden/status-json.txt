@@ -249,6 +249,11 @@ $ nook status 1 --json
     "interactive": false,
     "prompt": "fix the login",
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -304,6 +309,11 @@ $ nook status 2 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -368,6 +378,11 @@ $ nook status 3 --json
     "interactive": false,
     "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_runs": [
@@ -440,6 +455,11 @@ $ nook status 4 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -548,6 +568,11 @@ $ nook status 5 --json
     "interactive": false,
     "prompt": "explain the login",
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": "explain the login",
     "agent_runs": [
@@ -640,6 +665,11 @@ $ nook status 6 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -811,6 +841,11 @@ $ nook status 7 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -875,6 +910,11 @@ $ nook status 8 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -953,6 +993,11 @@ $ nook status 9 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1102,6 +1147,11 @@ $ nook status 10 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1256,6 +1306,11 @@ $ nook status 11 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1410,6 +1465,11 @@ $ nook status 12 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1540,6 +1600,11 @@ $ nook status 13 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1668,6 +1733,11 @@ $ nook status 14 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1794,6 +1864,11 @@ $ nook status 15 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -1925,6 +2000,11 @@ $ nook status 16 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2046,6 +2126,11 @@ $ nook status 17 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2159,6 +2244,11 @@ $ nook status 18 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2301,6 +2391,11 @@ $ nook status 19 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2443,6 +2538,11 @@ $ nook status 20 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2592,6 +2692,11 @@ $ nook status 21 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [
@@ -2744,6 +2849,11 @@ $ nook status 22 --json
     "interactive": false,
     "prompt": null,
     "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
     "scope": [],
     "agent_prompt": null,
     "agent_runs": [

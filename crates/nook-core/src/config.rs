@@ -88,9 +88,10 @@ pub struct Config {
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes a task that passed and opens its pull request on its own.
     pub auto_pull_request: bool,
-    /// The label of the open issues that Nook keeps reading from GitHub, or `None` if it
-    /// reads none on its own.
-    pub issue_label: Option<String>,
+    /// The label of the open issues on GitHub that become tasks.
+    pub issue_label: String,
+    /// Whether Nook keeps reading them on its own.
+    pub reads_issues: bool,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
@@ -954,7 +955,10 @@ mod tests {
 
     #[test]
     fn issues_are_read_only_if_a_file_turns_it_on_and_the_project_has_the_last_word() {
-        let print = |config: &Config| format!("{:?}", config.issue_label);
+        let print = |config: &Config| {
+            let label = config.reads_issues.then_some(&config.issue_label);
+            format!("{label:?}")
+        };
         assert_merged(&[
             (
                 "[github.issues]\nsync = true",

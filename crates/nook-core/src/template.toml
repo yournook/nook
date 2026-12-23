@@ -84,8 +84,9 @@ timeout = "10m"
 # [pull_request]
 # auto = false
 
-# Nook reads the open issues on GitHub with this label once a minute, and what blocks
-# each of them. It starts no task from them. Without `sync`, it does not read them.
+# Nook reads the open issues on GitHub with this label once a minute, and starts a task
+# from each that a member of the repository wrote. Without `sync`, only
+# `nook issue sync` does so.
 # [github.issues]
 # sync = true
 # label = "nook"

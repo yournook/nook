@@ -1,7 +1,8 @@
 //! The examples of the messages of `issue`.
 
-use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues};
+use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues, event};
 use crate::protocol::samples::Samples;
+use crate::protocol::samples::status::{sample_sync, sample_task};
 use crate::protocol::{Request, Response};
 
 pub(crate) fn sample_issue() -> Issue {
@@ -24,6 +25,18 @@ fn sample_open_issues() -> OpenIssues {
 }
 
 pub(crate) fn all() -> Samples {
+    let mut responses = vec![
+        Response::OpenIssues(sample_open_issues()),
+        Response::Issue(NamedIssue {
+            issue: sample_issue(),
+            is_closed: true,
+        }),
+        Response::IssuesSynced {
+            issues: sample_sync(),
+            tasks: vec![sample_task()],
+        },
+    ];
+    responses.extend(event::samples::all());
     Samples {
         requests: vec![
             Request::ListIssues {
@@ -33,14 +46,11 @@ pub(crate) fn all() -> Samples {
                 project: "app".parse().unwrap(),
                 number: 52,
             },
+            Request::SyncIssues {
+                project: "app".parse().unwrap(),
+            },
         ],
-        responses: vec![
-            Response::OpenIssues(sample_open_issues()),
-            Response::Issue(NamedIssue {
-                issue: sample_issue(),
-                is_closed: true,
-            }),
-        ],
+        responses,
         ..Samples::default()
     }
 }

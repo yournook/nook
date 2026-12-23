@@ -34,6 +34,7 @@ pub(crate) mod samples {
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
     use crate::event::CheckStarted;
+    use crate::issue::event::samples::sample_change;
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::{Request, Response};
@@ -78,6 +79,8 @@ pub(crate) mod samples {
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
             issue: Some(sample_issue()),
+            by_label: true,
+            issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
             note: Some("the docs".to_owned()),
             activity: None,

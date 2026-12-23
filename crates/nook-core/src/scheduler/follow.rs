@@ -4,7 +4,8 @@
 //! [`INTERVAL`] and after each push. Its request limit is therefore far away, however many
 //! tasks there are. While GitHub does not answer, it is asked less and less often, and the
 //! last answer stays. The same request asks for the [`issues`] of a project that wants
-//! them. A project without them and without an open pull request asks for nothing.
+//! them, which become tasks by their [`label`]. A project without them and without an open
+//! pull request asks for nothing.
 //!
 //! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
 //! the user is derived from the last answer, see
@@ -15,6 +16,7 @@
 //! step can be done again.
 
 mod issues;
+mod label;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io;
@@ -121,7 +123,10 @@ impl Scheduler {
             // for the next round.
             let has_database = self.0.nook.database(&project.name).exists();
             let loaded = load_project(&self.0.nook, &project.name);
-            let label = loaded.map(|(_, loaded)| loaded.config.issue_label);
+            let label = loaded.map(|(_, loaded)| {
+                let config = loaded.config;
+                config.reads_issues.then_some(config.issue_label)
+            });
             // Without a task, only the issues are a reason to have a database.
             if !has_database && !matches!(label, Ok(Some(_))) {
                 continue;
@@ -241,6 +246,7 @@ impl Round<'_> {
                 Some((PullRequestState::Closed, _)) => {}
             }
         }
+        let _alone = self.scheduler.follow_issues_alone();
         let mut reading = self.start_reading(label)?;
         if open.is_empty() && reading.is_none() {
             return Ok(());
@@ -291,9 +297,9 @@ impl Round<'_> {
                 }
             }
         }
-        if let Some(reading) = &reading {
+        if let Some(reading) = &mut reading {
             has_failed |= reading.has_failed();
-            reading.save(&mut self.store)?;
+            self.finish(reading)?;
         }
         pace.failures = if has_failed { pace.failures + 1 } else { 0 };
         pace.pause = 2_u32.saturating_pow(pace.failures).min(LONGEST_PAUSE) - 1;

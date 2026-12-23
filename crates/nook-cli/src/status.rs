@@ -44,8 +44,8 @@ const JSON_VERSION: u32 = 2;
 /// last message of the agent.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
-/// last, and why not later. After that, it says which agents of the project lack a `kind`
-/// that Nook knows.
+/// last, why not later, and which of them have no task yet. After that, it says which agents
+/// of the project lack a `kind` that Nook knows.
 ///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
@@ -130,7 +130,7 @@ pub fn status(
         } else {
             let mut text = list(&here.registry.label(&here.project), &tasks);
             if let Some(issues) = issues {
-                let _ = write!(text, "\n{}\n", issues_line(&issues, SystemTime::now()));
+                let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             if let Ok((_, loaded)) = load_project(&here.nook, &here.name()) {
@@ -207,17 +207,26 @@ fn list(project: &str, tasks: &[TaskReport]) -> String {
     text
 }
 
-/// When the issues on GitHub were read last, and why not later.
-fn issues_line(issues: &IssueSync, now: SystemTime) -> String {
+/// When the issues on GitHub were read last, and why not later. After that, those that have
+/// no task, and why.
+pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     let read = match issues.last_read {
         Some(time) => format!("read {} ago", age(time, now)),
         None => "not read yet".to_owned(),
     };
     let problem = { issues.problem.as_ref() }
         .map_or_else(String::new, |problem| format!(", {}", one_line(problem)));
+    let left_out = issues.left_out.iter().map(|issue| {
+        [
+            format!("#{}", issue.number),
+            one_line(&issue.title),
+            format!("no task: {}", one_line(&issue.reason)),
+        ]
+    });
     format!(
-        "issues labeled \"{}\": {read}{problem}",
-        one_line(&issues.label)
+        "issues labeled \"{}\": {read}{problem}\n{}",
+        one_line(&issues.label),
+        table("  ", &left_out.collect::<Vec<_>>())
     )
 }
 
@@ -231,7 +240,8 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
     rows(&tasks.iter().collect::<Vec<_>>(), SystemTime::now())
 }
 
-fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
+/// `tasks` as a table with a header.
+pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let rows = tasks.iter().map(|task| {
         [
@@ -312,6 +322,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         interactive: _,
         prompt: _,
         issue: _,
+        issue_change: _,
         scope: _,
         agent_prompt: _,
         agent_runs,
@@ -434,6 +445,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
                 .as_ref()
                 .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
         ),
+        ("issue now", details.about_issue()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.
@@ -725,9 +737,9 @@ mod tests {
     use nook_core::status::{AgentReport, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
-    use nook_core::issue::known::IssueSync;
+    use nook_core::issue::known::{IssueSync, LeftOut};
 
-    use super::{activity, agent_sections, issues_line, pull_request_line, rows};
+    use super::{activity, agent_sections, issues_text, pull_request_line, rows};
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -771,28 +783,40 @@ mod tests {
     }
 
     #[test]
-    fn the_line_about_the_issues_says_when_they_were_read_and_why_not() {
+    fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
         let read = UNIX_EPOCH + Duration::from_hours(1);
-        let line = |last_read, problem: Option<&str>| {
+        let text = |last_read, problem: Option<&str>, left_out| {
             let issues = IssueSync {
                 repository: None,
                 label: "nook".to_owned(),
                 last_read,
                 problem: problem.map(str::to_owned),
+                left_out,
             };
-            issues_line(&issues, read + Duration::from_mins(4))
+            issues_text(&issues, read + Duration::from_mins(4))
         };
         assert_eq!(
-            line(Some(read), None),
-            "issues labeled \"nook\": read 4m ago"
+            text(Some(read), Some("no\nanswer"), Vec::new()),
+            "issues labeled \"nook\": read 4m ago, no answer\n"
         );
         assert_eq!(
-            line(Some(read), Some("no\nanswer")),
-            "issues labeled \"nook\": read 4m ago, no answer"
+            text(None, Some("no answer"), Vec::new()),
+            "issues labeled \"nook\": not read yet, no answer\n"
         );
+        let left_out = |number, title: &str| LeftOut {
+            number,
+            title: title.to_owned(),
+            reason: "it is blocked by #4".to_owned(),
+        };
         assert_eq!(
-            line(None, Some("no answer")),
-            "issues labeled \"nook\": not read yet, no answer"
+            text(
+                Some(read),
+                None,
+                vec![left_out(7, "Fix it"), left_out(12, "Go")]
+            ),
+            "issues labeled \"nook\": read 4m ago\n  \
+             #7   Fix it  no task: it is blocked by #4\n  \
+             #12  Go      no task: it is blocked by #4\n"
         );
     }
 

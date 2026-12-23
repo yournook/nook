@@ -1,15 +1,20 @@
 //! Tests of `nook init`.
 
+#[path = "common/cargo.rs"]
+mod cargo;
 mod common;
 
 use std::path::Path;
 use std::process::Output;
 
-use common::StopDaemon;
+use cargo::{tools, write_small_crate};
+use common::{LONG, StopDaemon};
 use nook_core::config;
 use nook_core::paths::NookDir;
 use nook_core::project::{Project, Registry};
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_test_support::{
+    FakeAgent, TempHome, Terminal, TerminalOptions, TestRepo, git, write_executable,
+};
 use serde_json::Value;
 
 /// `nook init` with `args`, in `dir`.
@@ -226,30 +231,189 @@ fn a_linked_worktree_registers_the_main_folder() {
     assert!(worktree.join("nook.toml").is_file());
 }
 
+/// The names of the gates that Nook reads from the `nook.toml` of `repo` once it is committed.
+fn gates_once_committed(home: &TempHome, repo: &TestRepo) -> Vec<String> {
+    repo.commit("add nook.toml");
+    let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
+        .expect("the file should be valid")
+        .config;
+    // After `--`, a prompt that starts with a dash is not read as an option.
+    let args = &config.agents[0].args;
+    let end = ["--", "{prompt}"].map(str::to_owned);
+    assert!(args.ends_with(&end), "{args:?}");
+    config.gates.into_iter().map(|gate| gate.name).collect()
+}
+
+const NO_GATE: &str =
+    "It has no gate, so a person has to look at every task until you write one.\n";
+const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.\n";
+
 #[test]
-fn the_template_is_a_valid_config_once_committed() {
+fn without_a_terminal_the_file_is_for_what_was_found() {
+    let home = TempHome::new();
+    let rust = repo(&home, "rust");
+    rust.write("Cargo.toml", "");
+    let stdout = succeed(&init(&home, rust.path(), &[]));
+    let about = format!("nook.toml\nkind of project: Rust\n{ONLY_THE_TOP}Review it");
+    assert!(stdout.contains(&about), "{stdout}");
+    assert_eq!(
+        gates_once_committed(&home, &rust),
+        ["fmt", "clippy", "test"]
+    );
+
+    let other = repo(&home, "other");
+    other.write("api/Cargo.toml", "");
+    let stdout = succeed(&init(&home, other.path(), &[]));
+    let about = format!("kind of project: none that Nook knows\n{ONLY_THE_TOP}{NO_GATE}");
+    assert!(stdout.contains(&about), "{stdout}");
+    assert_eq!(gates_once_committed(&home, &other), [""; 0]);
+}
+
+#[test]
+fn a_preset_that_is_given_decides_in_place_of_what_was_found() {
+    let home = TempHome::new();
+    let rust = repo(&home, "rust");
+    rust.write("Cargo.toml", "");
+    let stdout = succeed(&init(&home, rust.path(), &["--preset", "none"]));
+    let about = format!("nook.toml\nkind of project: none that Nook knows\n{NO_GATE}Review it");
+    assert!(stdout.contains(&about), "{stdout}");
+    assert_eq!(gates_once_committed(&home, &rust), [""; 0]);
+
+    let other = repo(&home, "other");
+    let both = ["--preset", "rust", "--preset", "none"];
+    let stdout = succeed(&init(&home, other.path(), &both));
+    let kinds = "kind of project: Rust and none that Nook knows\nReview it";
+    assert!(stdout.contains(kinds), "{stdout}");
+    assert_eq!(
+        gates_once_committed(&home, &other),
+        ["fmt", "clippy", "test"]
+    );
+}
+
+#[test]
+fn an_unknown_preset_lists_the_known_ones_and_registers_nothing() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");
-    succeed(&init(&home, repo.path(), &[]));
-    repo.commit("add nook.toml");
+    let stderr = fail(&init(&home, repo.path(), &["--preset", "cobol"]));
+    let expected = "unknown kind of project \"cobol\", expected one of: rust, none";
+    assert!(stderr.contains(expected), "{stderr}");
+    assert_eq!(projects(&home), []);
+    assert!(!repo.path().join("nook.toml").exists());
+}
 
-    let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
-        .expect("the template should be valid")
-        .config;
-    let checks: Vec<&str> = config
-        .gates
-        .iter()
-        .map(|check| check.command.as_str())
-        .collect();
-    assert_eq!(checks, ["cargo test", "cargo clippy -- -D warnings"]);
-    // After `--`, a prompt that starts with a dash is not read as an option.
-    assert!(
-        config.agents[0]
-            .args
-            .ends_with(&["--", "{prompt}"].map(str::to_owned)),
-        "{:?}",
-        config.agents[0].args
+/// `nook init` in `dir` on a terminal that is large enough for the whole file.
+fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
+    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
+    command.arg("init").current_dir(dir);
+    let terminal = Terminal::spawn(command, &TerminalOptions::default().size(400, 160));
+    terminal.wait_for_text(LONG, "nook.toml? [Y/n, or other kinds: rust, none]");
+    terminal
+}
+
+#[test]
+fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
+    for (answer, is_created) in [
+        ("\n", true),
+        ("Yes\n", true),
+        ("n\n", false),
+        ("no\n", false),
+    ] {
+        let home = TempHome::new();
+        let repo = repo(&home, "repo");
+        repo.write("Cargo.toml", "");
+        let mut terminal = init_on_a_terminal(&home, repo.path());
+        let shown = terminal.screen_text();
+        for part in [
+            "command = \"cargo test --workspace\"",
+            "kind of project: Rust",
+        ] {
+            assert!(shown.contains(part), "{shown}");
+        }
+        assert!(shown.contains(ONLY_THE_TOP), "{shown}");
+        assert_eq!(projects(&home), []);
+        assert!(!repo.path().join("nook.toml").exists());
+
+        terminal.send(answer.as_bytes());
+
+        assert!(terminal.wait_for_exit(LONG).success());
+        only_project(&home);
+        let is_there = repo.path().join("nook.toml").exists();
+        assert_eq!(is_there, is_created, "{answer:?}");
+        let shown = terminal.screen_text();
+        let declined = shown.contains("created no nook.toml");
+        assert_eq!(declined, !is_created, "{shown}");
+    }
+}
+
+#[test]
+fn on_a_terminal_another_kind_can_be_chosen() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    let mut terminal = init_on_a_terminal(&home, repo.path());
+    let shown = terminal.screen_text();
+    assert!(shown.contains("kind of project: none"), "{shown}");
+
+    terminal.send(b"cobol\n");
+    terminal.wait_for_text(LONG, "unknown kind of project \"cobol\"");
+    terminal.send(b"none, Rust\n");
+    terminal.wait_for_text(LONG, "kind of project: none that Nook knows and Rust");
+    terminal.send(b"y\n");
+
+    assert!(terminal.wait_for_exit(LONG).success());
+    assert_eq!(
+        gates_once_committed(&home, &repo),
+        ["fmt", "clippy", "test"]
     );
+}
+
+#[test]
+fn on_a_terminal_the_end_of_the_input_is_no_answer() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    let mut terminal = init_on_a_terminal(&home, repo.path());
+
+    terminal.send(b"\x04");
+
+    assert!(!terminal.wait_for_exit(LONG).success());
+    assert_eq!(projects(&home), []);
+    assert!(!repo.path().join("nook.toml").exists());
+}
+
+#[test]
+fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
+    write_small_crate(&repo);
+    let agent = FakeAgent::new()
+        .write(
+            "src/lib.rs",
+            "pub fn triple(x: i32) -> i32 {\n    x * 3\n}\n\n\
+             #[test]\nfn triples() {\n    assert_eq!(triple(2), 6);\n}\n",
+        )
+        .write_to(home.path());
+    // The file runs `claude`, so that is the name of the fake agent on the PATH.
+    let bin = home.path().join("bin");
+    std::fs::create_dir(&bin).expect("the directory should be created");
+    write_executable(
+        &bin.join("claude"),
+        &format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display()),
+    );
+    write_home_config(&home, &tools(&format!("{}:", bin.display())));
+    succeed(&init(&home, repo.path(), &[]));
+    repo.commit("start");
+    let _stop = StopDaemon(&home);
+
+    let run = run_nook(&home, repo.path(), &["run", "a prompt", "--wait"]);
+
+    let status = run_nook(&home, repo.path(), &["status", "1", "--json"]);
+    let json: Value = serde_json::from_slice(&status.stdout).expect("the output is JSON");
+    let task = &json["task"];
+    assert_eq!(task["state"], "passed", "{}{task:#}", succeed(&run));
+    let checks = task["checks"].as_array().expect("there are checks");
+    let names: Vec<_> = checks.iter().map(|check| &check["name"]).collect();
+    assert_eq!(names, ["fmt", "clippy", "test"]);
 }
 
 const AGENT: &str = "[[agent]]\nname = \"a\"\ncommand = \"a\"\n";

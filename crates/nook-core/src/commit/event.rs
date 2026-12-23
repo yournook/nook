@@ -32,6 +32,10 @@ pub struct DiffSummary {
 pub struct FileChange {
     /// The path of the file, relative to the repository root.
     pub path: String,
+    /// Whether the base does not have the file. Events older than this field do not tell, so
+    /// their files count as changed.
+    #[serde(default)]
+    pub is_new: bool,
     /// Lines added, or `None` for a binary file.
     pub added: Option<u64>,
     /// Lines deleted, or `None` for a binary file.
@@ -70,6 +74,7 @@ pub(crate) mod samples {
             base_commit: "ba5e".to_owned(),
             files: vec![FileChange {
                 path: "src/lib.rs".to_owned(),
+                is_new: true,
                 added: Some(10),
                 deleted: Some(2),
             }],

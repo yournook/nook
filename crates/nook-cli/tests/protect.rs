@@ -98,6 +98,35 @@ fn a_protected_file_that_is_added_changed_deleted_or_renamed_needs_review() {
 }
 
 #[test]
+fn a_rule_for_files_that_were_there_lets_a_new_one_pass() {
+    let changed = "docs/spec/a.md";
+    let rename = ["mv", changed, "docs/spec/z.md"].map(str::to_owned);
+    let cases = [
+        (FakeAgent::new().write("docs/spec/b.md", "x\n"), None),
+        (FakeAgent::new().write(changed, "x\n"), Some(changed)),
+        (FakeAgent::new().step(delete(changed)), Some(changed)),
+        (
+            FakeAgent::new().step(Step::Git(rename.to_vec())),
+            Some(changed),
+        ),
+    ];
+    thread::scope(|scope| {
+        for (agent, path) in cases {
+            scope.spawn(move || {
+                let (state, signals) = run(&agent, &format!("{SPECS}added = false\n"), "");
+                let expected: Vec<_> = path
+                    .map(|path| signal(path, "people approve specs"))
+                    .into_iter()
+                    .collect();
+                assert_eq!(signals, json!(expected), "{agent:?}");
+                let needs_review = path.is_some();
+                assert_eq!(state == "needs_review", needs_review, "{agent:?}: {state}");
+            });
+        }
+    });
+}
+
+#[test]
 fn a_changed_nook_toml_needs_review_without_any_rule() {
     let agent = FakeAgent::new().write("nook.toml", "max_parallel = 1\n");
     let (state, signals) = run(&agent, "", "");

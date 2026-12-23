@@ -806,6 +806,7 @@ dependencies = [
  "jiff",
  "nix",
  "nook-agent",
+ "nook-presets",
  "nook-shell",
  "nook-test-support",
  "proc-macro2",
@@ -834,6 +835,14 @@ dependencies = [
  "pty-process",
  "tokio",
  "vt100",
+]
+
+[[package]]
+name = "nook-presets"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

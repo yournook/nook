@@ -1,0 +1,293 @@
+//! The text of a new `nook.toml`.
+
+use std::path::Path;
+
+use crate::{Gate, Preset, Rule};
+
+/// The file, with the name of a part in braces where the kinds of the project decide.
+const TEMPLATE: &str = include_str!("template.toml");
+
+// What the file has as a comment in place of a part that no kind says something about.
+const NO_GATE: &str = r#"#
+# There is no gate yet, so a person has to look at every task. Write one such as this:
+# [[gate]]
+# name = "test"
+# command = "make test"
+# timeout = "10m""#;
+const REVIEW_GATE: &str = r#"[[gate]]
+name = "coverage"
+command = "scripts/coverage.sh"
+timeout = "30m"
+on_fail = "review"
+exclusive = true"#;
+const PROTECT: &str = r#"# [[protect]]
+# paths = ["docs/spec/**", "scripts/ci/**"]
+# reason = "Specs are approved by humans""#;
+const RISK: &str = r#"# [[risk.rule]]
+# paths = [".github/**"]
+# level = "high"
+# reason = "CI change""#;
+const SETUP: &str = r#"# setup = "npm ci""#;
+const COPY: &str = r#"# copy = [".env"]"#;
+
+/// A `nook.toml` that is not written yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    /// The whole content.
+    pub text: String,
+    /// Whether it has a gate. Without one, a person has to look at every task.
+    pub has_gate: bool,
+}
+
+/// The `nook.toml` for the project with the top directory `dir`, which is of all the kinds
+/// `presets`. It has only what applies to that project.
+///
+/// `agent` gives the text of an `[[agent]]` that may run the commands it gets, with any
+/// further arguments.
+#[must_use]
+pub fn draft(
+    dir: &Path,
+    presets: &[&'static Preset],
+    agent: impl FnOnce(&[&str]) -> String,
+) -> Draft {
+    let gates = gates(dir, presets);
+    let has_gate = !gates.is_empty();
+    let commands = distinct(gates.iter().map(|(_, gate)| gate.agent_runs));
+
+    let review_gates = distinct(presets.iter().filter_map(|preset| preset.review_gate));
+    let review_gates = or_example(review_gates, REVIEW_GATE);
+
+    let protect = presets.iter().flat_map(|preset| {
+        let tests = (!preset.tests.is_empty()).then(|| {
+            let reason = "A changed test can hide a mistake";
+            format!("{}\nadded = false", rule("protect", preset.tests, reason))
+        });
+        let rules = preset.protect.iter();
+        let rules = rules.map(|Rule { paths, reason }| rule("protect", paths, reason));
+        rules.chain(tests)
+    });
+
+    let risk = presets.iter().flat_map(|preset| preset.risk);
+    let risk = risk.map(|Rule { paths, reason }| {
+        format!("{}\nlevel = \"high\"", rule("risk.rule", paths, reason))
+    });
+
+    let setup = presets.iter().flat_map(|preset| preset.setup);
+    let setup = setup.filter(|setup| (setup.applies)(dir));
+    let setup = distinct(setup.map(|setup| setup.command)).join(" && ");
+    let setup = (!setup.is_empty()).then(|| format!("setup = {setup:?}"));
+
+    let copy = presets.iter().flat_map(|preset| preset.copy).copied();
+    let copy = distinct(copy.filter(|file| dir.join(file).is_file()));
+    let copy = (!copy.is_empty()).then(|| format!("copy = {copy:?}"));
+
+    let text = TEMPLATE
+        .replace("{agent}", &agent(&commands))
+        .replace("{gates}", &or_example(gates.iter().map(gate), NO_GATE))
+        .replace("{review_gate}", &commented(&review_gates))
+        .replace("{protect}", &or_example(protect, PROTECT))
+        .replace("{risk}", &or_example(risk, RISK))
+        .replace("{setup}", setup.as_deref().unwrap_or(SETUP))
+        .replace("{copy}", copy.as_deref().unwrap_or(COPY));
+    Draft { text, has_gate }
+}
+
+/// The gates that apply, each with a name that no other one has.
+fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)> {
+    let gates = presets.iter().flat_map(|preset| {
+        let gates = preset.gates.iter().filter(|gate| (gate.applies)(dir));
+        gates.map(|gate| (preset.name, gate))
+    });
+    let gates: Vec<_> = gates.collect();
+    let named = gates.iter().map(|&(preset, gate)| {
+        let same = gates.iter().filter(|(_, other)| other.name == gate.name);
+        let name = if same.count() > 1 {
+            format!("{preset}-{}", gate.name)
+        } else {
+            gate.name.to_owned()
+        };
+        (name, gate)
+    });
+    named.collect()
+}
+
+fn gate((name, gate): &(String, &Gate)) -> String {
+    format!(
+        "[[gate]]\nname = {name:?}\ncommand = {:?}\ntimeout = {:?}",
+        gate.command, gate.timeout
+    )
+}
+
+fn rule(table: &str, paths: &[&str], reason: &str) -> String {
+    format!("[[{table}]]\npaths = {paths:?}\nreason = {reason:?}")
+}
+
+/// `parts` with an empty line between them, or `example` if there is none.
+fn or_example<T: Into<String>>(parts: impl IntoIterator<Item = T>, example: &str) -> String {
+    let parts: Vec<String> = parts.into_iter().map(Into::into).collect();
+    if parts.is_empty() {
+        example.to_owned()
+    } else {
+        parts.join("\n\n")
+    }
+}
+
+fn commented(text: &str) -> String {
+    let lines = text.lines().map(|line| format!("# {line}"));
+    let lines: Vec<_> = lines.collect();
+    lines.join("\n")
+}
+
+/// `items` in their order, each only once.
+fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut distinct = Vec::new();
+    for item in items {
+        if !distinct.contains(&item) {
+            distinct.push(item);
+        }
+    }
+    distinct
+}
+
+#[cfg(test)]
+mod tests {
+    use toml::{Table, Value};
+
+    use super::draft;
+    use crate::{Gate, Preset, Rule, Setup};
+
+    static WEB: Preset = Preset {
+        name: "web",
+        title: "Web",
+        found_by: &["web.json"],
+        setup: &[
+            Setup {
+                command: "web install --as \"ci\"",
+                applies: |_| true,
+            },
+            Setup {
+                command: "web build",
+                applies: |dir| dir.join("build").exists(),
+            },
+        ],
+        gates: &[
+            Gate {
+                name: "lint",
+                command: "web run lint",
+                timeout: "3m",
+                agent_runs: "web run",
+                applies: |dir| dir.join("lint").exists(),
+            },
+            Gate {
+                name: "test",
+                command: "web run test",
+                timeout: "4m",
+                agent_runs: "web run",
+                applies: |_| true,
+            },
+        ],
+        review_gate: None,
+        tests: &["**/*.test.web"],
+        protect: &[Rule {
+            paths: &["web.lint"],
+            reason: "lint",
+        }],
+        risk: &[],
+        copy: &[".env", ".env.local"],
+    };
+
+    /// The file for a project with `files`, and whether it says that it has a gate.
+    fn file(files: &[&str], presets: &[&'static Preset]) -> (Table, bool) {
+        let dir = tempfile::tempdir().unwrap();
+        for file in files {
+            std::fs::write(dir.path().join(file), "").unwrap();
+        }
+        let draft = draft(dir.path(), presets, |commands| {
+            format!("[[agent]]\nargs = {commands:?}\n")
+        });
+        assert!(!draft.text.contains("}\n"), "{}", draft.text);
+        (draft.text.parse().expect(&draft.text), draft.has_gate)
+    }
+
+    /// The values of `key` in each table of the list `list`.
+    fn each<'a>(file: &'a Table, list: &str, key: &str) -> Vec<&'a str> {
+        let tables = file[list].as_array().unwrap().iter();
+        tables.map(|table| table[key].as_str().unwrap()).collect()
+    }
+
+    fn preset(name: &str) -> &'static Preset {
+        Preset::named(name).unwrap()
+    }
+
+    #[test]
+    fn a_rust_project_has_the_gates_of_cargo_and_mutants_only_as_a_comment() {
+        let (file, has_gate) = file(&[], &[preset("rust")]);
+        assert!(has_gate);
+        assert_eq!(
+            each(&file, "gate", "command"),
+            [
+                "cargo fmt --all --check",
+                "cargo clippy --workspace --all-targets -- -D warnings",
+                "cargo test --workspace",
+            ]
+        );
+        let allowed = ["cargo fmt", "cargo clippy", "cargo test"].map(Value::from);
+        assert_eq!(file["agent"][0]["args"], Value::from(allowed.to_vec()));
+        assert_eq!(file["risk"]["rule"][0]["level"].as_str(), Some("high"));
+        assert_eq!(file["worktree"], Value::Table(Table::new()));
+
+        let gate = preset("rust").review_gate.unwrap();
+        let gate: Table = gate.parse().unwrap();
+        assert_eq!(each(&gate, "gate", "name"), ["mutants"]);
+        assert_eq!(each(&gate, "gate", "on_fail"), ["review"]);
+    }
+
+    #[test]
+    fn a_project_of_no_known_kind_has_no_gate_and_no_rule() {
+        let (file, has_gate) = file(&[".env"], &[preset("none")]);
+        assert!(!has_gate);
+        let keys: Vec<_> = file.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["agent", "worktree"]);
+        assert_eq!(file["worktree"], Value::Table(Table::new()));
+    }
+
+    #[test]
+    fn a_file_has_only_what_the_project_has() {
+        let (without, _) = file(&[], &[&WEB]);
+        assert_eq!(each(&without, "gate", "name"), ["test"]);
+        let setup = &without["worktree"]["setup"];
+        assert_eq!(setup.as_str(), Some("web install --as \"ci\""));
+        assert_eq!(without["worktree"].get("copy"), None);
+
+        let (with, _) = file(&["lint", "build", ".env.local"], &[&WEB]);
+        assert_eq!(each(&with, "gate", "name"), ["lint", "test"]);
+        let setup = &with["worktree"]["setup"];
+        assert_eq!(setup.as_str(), Some("web install --as \"ci\" && web build"));
+        assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn only_the_rule_for_the_test_files_ignores_new_ones() {
+        let (file, _) = file(&[], &[&WEB]);
+        assert_eq!(each(&file, "protect", "reason")[0], "lint");
+        assert_eq!(file["protect"][0].get("added"), None);
+        assert_eq!(
+            file["protect"][1]["paths"][0].as_str(),
+            Some("**/*.test.web")
+        );
+        assert_eq!(file["protect"][1]["added"].as_bool(), Some(false));
+    }
+
+    #[test]
+    fn two_kinds_are_put_together_without_a_name_or_a_command_twice() {
+        let (file, _) = file(&["lint", ".env"], &[preset("rust"), &WEB]);
+        assert_eq!(
+            each(&file, "gate", "name"),
+            ["fmt", "clippy", "rust-test", "lint", "web-test"]
+        );
+        let allowed = ["cargo fmt", "cargo clippy", "cargo test", "web run"].map(Value::from);
+        assert_eq!(file["agent"][0]["args"], Value::from(allowed.to_vec()));
+        assert_eq!(file["worktree"]["copy"], Value::from(vec![".env"]));
+        assert_eq!(file["protect"].as_array().unwrap().len(), 3);
+    }
+}

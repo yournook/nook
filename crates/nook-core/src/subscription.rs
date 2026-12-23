@@ -575,6 +575,7 @@ mod tests {
                 if let Some(id) = pick(*task) {
                     let file = FileChange {
                         path: "a".to_owned(),
+                        is_new: false,
                         added: Some(1),
                         deleted: Some(0),
                     };

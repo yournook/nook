@@ -1255,11 +1255,13 @@ mod tests {
             files: vec![
                 FileChange {
                     path: "src/lib.rs".to_owned(),
+                    is_new: false,
                     added: Some(10),
                     deleted: Some(2),
                 },
                 FileChange {
                     path: "logo.png".to_owned(),
+                    is_new: true,
                     added: None,
                     deleted: None,
                 },

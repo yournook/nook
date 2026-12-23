@@ -241,13 +241,14 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
     Ok(Changed { projects, added })
 }
 
-/// Registers the repository in `folder` as `nook init` does.
+/// Registers the repository in `folder` as `nook init` does without a terminal: a new
+/// `nook.toml` is for the kinds of project that Nook found.
 fn add(nook: &NookDir, folder: &Path) -> Result<Added, String> {
     let Initialized {
         registration,
         nook_toml,
         kind_hints,
-    } = init::init(nook, folder, None).map_err(said)?;
+    } = init::init(nook, folder, None, |it| Ok(Some(it.draft(&it.found)))).map_err(said)?;
     let (project, how) = match registration {
         Registration::Added(project) => (project, How::New),
         Registration::Restored(project) => (project, How::Again),

@@ -1,24 +1,53 @@
 //! What `nook init` does, without saying it: register a repository and give it
 //! a `nook.toml`.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
+pub use nook_presets::{Draft, Preset};
+
 use crate::Error;
-use crate::config;
+use crate::config::{self, Kind};
 use crate::paths::NookDir;
 use crate::project::{self, DisplayName, Registration};
 
 /// What happened to the `nook.toml` of a repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NookToml {
-    /// A template was created at this path. It is to be reviewed and committed
-    /// to the default branch.
+    /// One was created at this path. It is to be reviewed and committed to the
+    /// default branch.
     Created(PathBuf),
     /// Something of that name existed at this path, and nothing was written.
     Kept(PathBuf),
-    /// No template was created, because `~/.nook/nook.toml` has an agent and a
-    /// gate, and the template would replace them.
+    /// None was created, because `~/.nook/nook.toml` has an agent and a gate, and
+    /// those of the new file would replace them.
     NotNeeded,
+    /// None was created, because the user did not want it.
+    Declined,
+}
+
+/// A repository without a `nook.toml`, for which one can be created.
+#[derive(Debug)]
+pub struct Proposal {
+    root: PathBuf,
+    /// The kinds of project that the files in its top directory show. Never empty.
+    pub found: Vec<&'static Preset>,
+}
+
+impl Proposal {
+    /// Where the file will be.
+    #[must_use]
+    pub fn path(&self) -> PathBuf {
+        self.root.join(config::CONFIG_FILE)
+    }
+
+    /// The file if the project is of all the kinds `presets`.
+    #[must_use]
+    pub fn draft(&self, presets: &[&'static Preset]) -> Draft {
+        nook_presets::draft(&self.root, presets, |commands| {
+            Kind::of_template().template(commands)
+        })
+    }
 }
 
 /// The result of [`init`].
@@ -36,7 +65,10 @@ pub struct Initialized {
 
 /// Registers the repository that contains `dir`, as [`project::register`] does,
 /// and creates its `nook.toml` if it is missing and `~/.nook/nook.toml` does not
-/// already have an agent and a gate. The template would replace those.
+/// already have an agent and a gate. Those of the new file would replace them.
+///
+/// Before anything is written, and only if a file is to be created, `choose` says
+/// which one, or `None` for none.
 ///
 /// It succeeds again if it is run for a registered repository without a name or
 /// with the name that the project has, so that a run that stopped between the
@@ -44,12 +76,30 @@ pub struct Initialized {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`project::worktree_root`], [`config::home_settings`]
-/// and [`project::register`]. Nothing is registered then. Also fails, and writes
-/// nothing, if the repository is registered under another name than `name`.
-pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Initialized, Error> {
+/// Returns the errors of [`project::worktree_root`], [`config::home_settings`],
+/// `choose`, and [`project::register`]. Nothing is registered then. Also fails, and
+/// writes nothing, if the repository is registered under another name than `name`.
+pub fn init(
+    nook: &NookDir,
+    dir: &Path,
+    name: Option<DisplayName>,
+    choose: impl FnOnce(&Proposal) -> io::Result<Option<Draft>>,
+) -> Result<Initialized, Error> {
     let root = project::worktree_root(dir)?;
     let home = config::home_settings(nook)?;
+    let path = root.join(config::CONFIG_FILE);
+    let is_missing = path.symlink_metadata().is_err();
+    let is_needed = is_missing && !home.has_agent_and_gate();
+    let draft = if is_needed {
+        let proposal = Proposal {
+            found: Preset::found_in(&root),
+            root: root.clone(),
+        };
+        choose(&proposal)
+            .map_err(|source| Error::failed("could not ask about the nook.toml", source))?
+    } else {
+        None
+    };
     let registration = project::register(nook, dir, name.clone())?;
     if let Registration::AlreadyRegistered(project) = &registration
         && name.is_some_and(|name| name != project.display_name)
@@ -61,17 +111,17 @@ pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Ini
             project.display_name
         )));
     }
-    let path = root.join("nook.toml");
-    let nook_toml = if home.has_agent_and_gate() && path.symlink_metadata().is_err() {
-        Ok(NookToml::NotNeeded)
-    } else {
-        config::create_template(&root).map(|created| {
+    let nook_toml = match draft {
+        Some(draft) => config::create(&root, &draft.text).map(|created| {
             if created {
                 NookToml::Created(path)
             } else {
                 NookToml::Kept(path)
             }
-        })
+        }),
+        None if is_needed => Ok(NookToml::Declined),
+        None if is_missing => Ok(NookToml::NotNeeded),
+        None => Ok(NookToml::Kept(path)),
     };
     Ok(Initialized {
         registration,
@@ -82,11 +132,27 @@ pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Ini
 
 #[cfg(test)]
 mod tests {
+    use std::io;
+    use std::path::Path;
+
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{NookToml, init};
+    use super::{Draft, Initialized, NookToml, Preset, Proposal};
+    use crate::Error;
+    use crate::config::{Config, ConfigFile, Kind, Settings};
     use crate::paths::NookDir;
     use crate::project::{DisplayName, Registration, Registry};
+
+    /// Takes what was found, without asking.
+    fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Initialized, Error> {
+        super::init(nook, dir, name, |it| Ok(Some(it.draft(&it.found))))
+    }
+
+    /// The configuration of a project whose `nook.toml` is `draft`.
+    fn read(draft: &Draft) -> Config {
+        let settings = Settings::parse(ConfigFile::Project, &draft.text).unwrap();
+        Config::merge(Settings::default(), settings)
+    }
 
     fn repository(temp: &TempHome) -> TestRepo {
         let repo = TestRepo::init(temp.path().join("repo"));
@@ -118,6 +184,78 @@ mod tests {
         assert_eq!(second.nook_toml.unwrap(), NookToml::Kept(path.clone()));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), template);
         assert_eq!(Registry::load(&nook).unwrap().projects().count(), 1);
+    }
+
+    #[test]
+    fn without_an_answer_nothing_is_written_and_without_the_file_the_project_is_registered() {
+        let temp = TempHome::new();
+        let nook = NookDir::new(temp.nook_dir());
+        let repo = repository(&temp);
+        let init = |answer| super::init(&nook, repo.path(), None, |_| answer);
+
+        let failed = init(Err(io::ErrorKind::UnexpectedEof.into())).unwrap_err();
+        assert_eq!(failed.to_string(), "could not ask about the nook.toml");
+        assert!(!nook.projects_file().exists());
+
+        let declined = init(Ok(None)).unwrap();
+        assert!(matches!(declined.registration, Registration::Added(_)));
+        assert_eq!(declined.nook_toml.unwrap(), NookToml::Declined);
+        assert!(!repo.path().join("nook.toml").exists());
+    }
+
+    static OTHER: Preset = Preset {
+        name: "other",
+        title: "Other",
+        found_by: &[],
+        setup: &[nook_presets::Setup {
+            command: "other install",
+            applies: |_| true,
+        }],
+        gates: &[nook_presets::Gate {
+            name: "test",
+            command: "other test",
+            timeout: "5m",
+            agent_runs: "other test",
+            applies: |_| true,
+        }],
+        review_gate: None,
+        tests: &["tests/**"],
+        protect: &[],
+        risk: &[],
+        copy: &[],
+    };
+
+    #[test]
+    fn nook_reads_the_file_of_every_kind_and_its_agent_may_run_the_gates() {
+        let temp = TempHome::new();
+        let [rust, none] = ["rust", "none"].map(|name| Preset::named(name).unwrap());
+        let proposal = Proposal {
+            root: temp.path().to_owned(),
+            found: Vec::new(),
+        };
+        let gates_of = |presets: &[&'static Preset]| {
+            let config = read(&proposal.draft(presets));
+            assert_eq!(config.agents.len(), 1);
+            let agent = &config.agents[0];
+            assert_eq!(agent.kind, Some(Kind::of_template()));
+            assert_eq!(config.kind_hints(), [""; 0]);
+            for gate in &config.gates {
+                let command: Vec<_> = gate.command.split(' ').take(2).collect();
+                let command = command.join(" ");
+                let is_allowed = agent.args.iter().any(|arg| arg.contains(&command));
+                assert!(is_allowed, "{command}: {agent:?}");
+            }
+            config.gates.into_iter().map(|gate| gate.name)
+        };
+        assert!(gates_of(&[none]).eq([""; 0]));
+        assert!(gates_of(&[rust]).eq(["fmt", "clippy", "test"]));
+        assert!(gates_of(&[rust, &OTHER]).eq(["fmt", "clippy", "rust-test", "other-test"]));
+
+        let both = read(&proposal.draft(&[rust, &OTHER]));
+        assert_eq!(both.worktree.setup.as_deref(), Some("other install"));
+        let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
+        assert_eq!(added, [true, false]);
+        assert_eq!(both.risk.len(), 1);
     }
 
     #[test]

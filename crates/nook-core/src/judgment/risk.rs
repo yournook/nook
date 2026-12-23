@@ -86,6 +86,7 @@ mod tests {
             files: ["Cargo.lock", "src/a.rs", "src/b.rs"]
                 .map(|path| FileChange {
                     path: path.to_owned(),
+                    is_new: false,
                     added: Some(1),
                     deleted: Some(0),
                 })
@@ -154,6 +155,7 @@ mod tests {
             files: ["Cargo.toml", "docs/a.md", "src/a.rs"]
                 .map(|path| FileChange {
                     path: path.to_owned(),
+                    is_new: false,
                     added: Some(1),
                     deleted: Some(0),
                 })

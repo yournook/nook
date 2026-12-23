@@ -338,13 +338,15 @@ async fn the_diff_summary_counts_the_lines_of_every_file_against_the_base() {
         .commit("by the agent")
         .write("edited", "1\ntwo\n3\n4\n")
         .write("with space \u{e9}", "1\n")
+        .write(":new", "1\n")
         .step(delete("deleted"))
         .step(delete("image"));
 
     fixture.run(agent).await.unwrap();
 
-    let file = |path: &str, added, deleted| FileChange {
+    let file = |path: &str, is_new, added, deleted| FileChange {
         path: path.to_owned(),
+        is_new,
         added,
         deleted,
     };
@@ -353,11 +355,12 @@ async fn the_diff_summary_counts_the_lines_of_every_file_against_the_base() {
         [DiffSummary {
             base_commit: fixture.base.clone(),
             files: vec![
-                file("committed", Some(3), Some(0)),
-                file("deleted", Some(0), Some(2)),
-                file("edited", Some(2), Some(1)),
-                file("image", None, None),
-                file("with space \u{e9}", Some(1), Some(0)),
+                file(":new", true, Some(1), Some(0)),
+                file("committed", true, Some(3), Some(0)),
+                file("deleted", false, Some(0), Some(2)),
+                file("edited", false, Some(2), Some(1)),
+                file("image", false, None, None),
+                file("with space \u{e9}", true, Some(1), Some(0)),
             ],
         }]
     );

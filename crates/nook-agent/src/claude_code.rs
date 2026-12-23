@@ -50,8 +50,14 @@ impl Adapter for ClaudeCode {
     fn template(&self, commands: &[&str]) -> String {
         let rules = commands
             .iter()
-            .map(|command| format!("{:?}", format!("Bash({command} *)")));
-        TEMPLATE.replace("{allowed}", &rules.collect::<Vec<_>>().join(", "))
+            .map(|command| format!(", {:?}", format!("Bash({command} *)")));
+        // Without a value, the option is only an example of how to allow a command.
+        let allowed = if commands.is_empty() {
+            r#"# "--allowedTools", "Bash(make test *)","#.to_owned()
+        } else {
+            format!("\"--allowedTools\"{},", rules.collect::<String>())
+        };
+        TEMPLATE.replace("{allowed}", &allowed)
     }
 
     fn usage(&self) -> Option<UsageQuery> {
@@ -287,23 +293,27 @@ mod tests {
 
     #[test]
     fn the_template_allows_the_commands_of_the_gates_and_nothing_else_of_the_shell() {
-        let text = ClaudeCode.template(&["cargo test", "npm run \"a b\""]);
-        let root: toml::Table = text.parse().unwrap();
-        let agent = &root["agent"][0];
-        assert_eq!(agent["kind"].as_str(), Some(ClaudeCode.name()));
-        assert_eq!(agent["command"].as_str(), Some(ClaudeCode.program()));
-        let args = agent["args"].as_array().unwrap();
-        let args: Vec<_> = args.iter().map(|arg| arg.as_str().unwrap()).collect();
-        let allowed = args.iter().position(|arg| *arg == "--allowedTools");
+        let args_after_the_mode = |commands: &[&str]| {
+            let root: toml::Table = ClaudeCode.template(commands).parse().unwrap();
+            let agent = &root["agent"][0];
+            assert_eq!(agent["kind"].as_str(), Some(ClaudeCode.name()));
+            assert_eq!(agent["command"].as_str(), Some(ClaudeCode.program()));
+            let args = agent["args"].as_array().unwrap().iter();
+            let args = args.map(|arg| arg.as_str().unwrap().to_owned());
+            let after = args.skip_while(|arg| arg != "acceptEdits").skip(1);
+            after.collect::<Vec<_>>()
+        };
         assert_eq!(
-            args[allowed.unwrap() + 1..],
+            args_after_the_mode(&["cargo test", "npm run \"a b\""]),
             [
+                "--allowedTools",
                 "Bash(cargo test *)",
                 "Bash(npm run \"a b\" *)",
                 "--",
                 "{prompt}"
             ]
         );
+        assert_eq!(args_after_the_mode(&[]), ["--", "{prompt}"]);
     }
 
     #[test]

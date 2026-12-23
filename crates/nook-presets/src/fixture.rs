@@ -1,0 +1,39 @@
+//! Small projects for the tests of the kinds.
+
+use toml::{Table, Value};
+
+use crate::{Preset, draft};
+
+/// The file of the kind `preset` for a project with `files`, each a name and its content. The
+/// `args` of its agent are the commands that the agent may run.
+pub(crate) fn file(preset: &str, files: &[(&str, &str)]) -> Table {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, content) in files {
+        std::fs::write(dir.path().join(name), content).unwrap();
+    }
+    let presets = [Preset::named(preset).unwrap()];
+    let draft = draft(dir.path(), &presets, |commands| {
+        format!("[[agent]]\nargs = {commands:?}\n")
+    });
+    draft.text.parse().expect(&draft.text)
+}
+
+/// The commands that the agent may run.
+pub(crate) fn allowed(file: &Table) -> Vec<&str> {
+    let args = file["agent"][0]["args"].as_array().unwrap().iter();
+    args.map(|arg| arg.as_str().unwrap()).collect()
+}
+
+/// The name and the command of each gate.
+pub(crate) fn gates(file: &Table) -> Vec<(&str, &str)> {
+    let gates = file.get("gate").and_then(Value::as_array);
+    let gates = gates.into_iter().flatten().map(|gate| {
+        let name = gate["name"].as_str().unwrap();
+        (name, gate["command"].as_str().unwrap())
+    });
+    gates.collect()
+}
+
+pub(crate) fn setup(file: &Table) -> Option<&str> {
+    file["worktree"].get("setup")?.as_str()
+}

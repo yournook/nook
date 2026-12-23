@@ -296,7 +296,7 @@ fn an_unknown_preset_lists_the_known_ones_and_registers_nothing() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");
     let stderr = fail(&init(&home, repo.path(), &["--preset", "cobol"]));
-    let expected = "unknown kind of project \"cobol\", expected one of: rust, none";
+    let expected = "unknown kind of project \"cobol\", expected one of: rust, go, javascript, none";
     assert!(stderr.contains(expected), "{stderr}");
     assert_eq!(projects(&home), []);
     assert!(!repo.path().join("nook.toml").exists());
@@ -307,7 +307,10 @@ fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
     command.arg("init").current_dir(dir);
     let terminal = Terminal::spawn(command, &TerminalOptions::default().size(400, 160));
-    terminal.wait_for_text(LONG, "nook.toml? [Y/n, or other kinds: rust, none]");
+    terminal.wait_for_text(
+        LONG,
+        "nook.toml? [Y/n, or other kinds: rust, go, javascript, none]",
+    );
     terminal
 }
 

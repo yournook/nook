@@ -146,6 +146,17 @@ fn code_that_is_nested_as_deep_as_allowed_is_read() {
 }
 
 #[test]
+fn a_file_with_so_many_errors_that_the_parser_is_stopped_says_on_which_line() {
+    let good = "var x = 1\n".repeat(999);
+    let errors = ")".repeat(5000);
+    let source = format!("package a\n{good}{errors}\n");
+    assert_eq!(
+        CALLS.tests_in(&source),
+        Err("it is not valid Calls near line 1001".to_owned())
+    );
+}
+
+#[test]
 fn text_of_as_many_bytes_as_allowed_is_read() {
     let too_much = || Err("its tests take too much memory".to_owned());
     let read = |calls: &str| {

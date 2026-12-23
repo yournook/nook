@@ -53,6 +53,9 @@ pub enum Trigger {
     PreparationSucceeded,
     /// Creating the worktree or running setup failed.
     PreparationFailed,
+    /// The changes of the tasks that it needs conflict, so there is no commit that it could
+    /// start at.
+    ChangesConflict,
     /// The agent exited with code 0.
     AgentSucceeded,
     /// The agent could not be started, exited with a non-zero code, or was
@@ -133,11 +136,11 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Verifying, Waiting,
     };
     use Trigger::{
-        AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, DaemonCrashed, DependenciesMet, DependencyOpen, Drop,
-        Fix, FixAtLimit, Interrupted, Merge, NothingChanged, NothingFixed, PreparationFailed,
-        PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting,
-        SettingsChanged, SignalsFound, SlotFreed, Talk,
+        AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, ChangesConflict, CheckFailed,
+        CheckNotStarted, ChecksPassed, Clean, CommitFailed, DaemonCrashed, DependenciesMet,
+        DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge, NothingChanged, NothingFixed,
+        PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
+        RunAtLimit, RunWaiting, SettingsChanged, SignalsFound, SlotFreed, Talk,
     };
 
     let accepted = match from {
@@ -146,7 +149,11 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         Some(Queued) => matches!(trigger, SlotFreed | DependencyOpen | Cancel | Drop),
         Some(Preparing) => matches!(
             trigger,
-            PreparationSucceeded | PreparationFailed | Interrupted | DaemonCrashed
+            PreparationSucceeded
+                | PreparationFailed
+                | ChangesConflict
+                | Interrupted
+                | DaemonCrashed
         ),
         Some(Running) => matches!(
             trigger,
@@ -193,7 +200,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     }
     Ok(match trigger {
         Run | Retry | Fix | SlotFreed => Preparing,
-        RunWaiting | DependencyOpen => Waiting,
+        RunWaiting | DependencyOpen | ChangesConflict => Waiting,
         RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet => Queued,
         PreparationSucceeded | Talk => Running,
         AgentSucceeded | Recheck => Verifying,
@@ -420,7 +427,7 @@ mod tests {
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
     /// issue #108, the merge of issue #111, the fix of issue #145, and the waiting for
     /// other tasks of issue #320.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 59] = [
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 60] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (None, Trigger::RunWaiting, Waiting),
@@ -428,6 +435,7 @@ mod tests {
         (Some(Waiting), Trigger::Cancel, Cleaned),
         (Some(Waiting), Trigger::Drop, Dropped),
         (Some(Queued), Trigger::DependencyOpen, Waiting),
+        (Some(Preparing), Trigger::ChangesConflict, Waiting),
         (Some(Queued), Trigger::SlotFreed, Preparing),
         (Some(Queued), Trigger::Cancel, Cleaned),
         (Some(Preparing), Trigger::PreparationSucceeded, Running),

@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::dependency::{self, Holder};
-use crate::event::{Rescheduled, unix_millis};
+use crate::event::{Rescheduled, StartConflict, unix_millis};
 use crate::task::{Task, TaskId, TaskState};
 
 /// How much the user wants a task to start before others, from the lowest to the highest.
@@ -67,7 +67,7 @@ pub struct TakenOver {
 }
 
 /// Where a task that waits to start is among the others. Only `since` comes from an event of
-/// the task itself.
+/// the task itself, and `conflict`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Turn {
     /// When its run was asked for. It has waited since, in Waiting or in Queued.
@@ -75,7 +75,8 @@ pub struct Turn {
     pub since: SystemTime,
     /// Its place in the order in which the tasks start, from 1, if every task passes before
     /// the next one starts. `None` if it waits for a task that has ended and is not done,
-    /// directly or through others, because nobody knows when that changes.
+    /// directly or through others, or until a `conflict` is solved, because nobody knows
+    /// when that changes.
     pub place: Option<u32>,
     /// The priority that counts instead of its own, if a task that waits for it has a
     /// higher one.
@@ -83,6 +84,9 @@ pub struct Turn {
     /// The Dropped and Cleaned tasks that it waits for, directly or through others. It does
     /// not start unless a person does something, so it needs them if there are any.
     pub stuck_behind: Vec<Holder>,
+    /// Why it waits although every task that it needs is done: their changes conflict. It
+    /// starts by itself once a person has solved that.
+    pub conflict: Option<Box<StartConflict>>,
 }
 
 impl Turn {
@@ -92,7 +96,15 @@ impl Turn {
             place: None,
             taken_over: None,
             stuck_behind: Vec::new(),
+            conflict: None,
         }
+    }
+
+    /// The conflict that a person has to solve now, for a task that `held_back_by` holds
+    /// back. While one of the tasks in it runs again, somebody already does.
+    #[must_use]
+    pub fn open_conflict(&self, held_back_by: &[Holder]) -> Option<&StartConflict> {
+        { self.conflict.as_deref() }.filter(|_| held_back_by.is_empty())
     }
 }
 
@@ -224,7 +236,8 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
 
 /// The tasks that start by themselves, in that order, see [`Turn::place`].
 fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
-    let pending = tasks.values().filter(|task| task.state.is_pending());
+    let pending =
+        { tasks.values() }.filter(|task| task.state.is_pending() && task.conflict().is_none());
     let mut open: Vec<_> = pending.collect();
     open.sort_by_key(|task| rank(task));
     let (mut order, mut before) = (Vec::new(), BTreeSet::new());

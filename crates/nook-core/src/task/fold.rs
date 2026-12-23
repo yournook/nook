@@ -18,7 +18,10 @@ pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent)
     tasks.extend(after.map(|task| (task.id, task)));
     if matches!(
         recorded.event,
-        Event::TaskCreated(_) | Event::StateChanged(_) | Event::Rescheduled(_)
+        Event::TaskCreated(_)
+            | Event::StateChanged(_)
+            | Event::Rescheduled(_)
+            | Event::StartConflicted(_)
     ) {
         arrange(tasks);
     }
@@ -116,6 +119,11 @@ impl Task {
                 self.priority = rescheduled.priority;
                 self.after.clone_from(&rescheduled.after);
             }
+            Event::StartConflicted(conflict) => {
+                if let Some(turn) = &mut self.turn {
+                    turn.conflict = Some(Box::new(conflict.clone()));
+                }
+            }
             Event::IssueChanged(change) => self.issue_change = *change,
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
@@ -160,8 +168,10 @@ impl Task {
         }
         if !change.to.is_pending() {
             self.turn = None;
-        } else if change.starts_run() {
+        } else if change.starts_run() || change.from == TaskState::Preparing {
             self.turn = Some(Turn::new(at));
+        } else if let Some(turn) = &mut self.turn {
+            turn.conflict = None;
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

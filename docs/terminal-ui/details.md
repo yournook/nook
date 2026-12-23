@@ -57,4 +57,5 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
 - **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
+- **Where it started.** For a task that needs others, the last line names the commit that its branch started at and [the tasks whose changes that has](../task-model.md#where-a-task-starts).
 - **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.

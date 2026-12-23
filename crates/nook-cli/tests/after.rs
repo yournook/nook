@@ -13,7 +13,7 @@ use nook_core::store::EventStore;
 use nook_core::task::TaskState::{
     self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting,
 };
-use nook_test_support::{FakeAgent, TempHome, TestRepo, wait_until, wait_until_exists};
+use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_exists, write_executable};
 use serde_json::{Value, json};
 
 /// The registered project `app`, with three slots unless a test says otherwise. The agent of task 1 waits for the file
@@ -31,7 +31,7 @@ impl Fixture {
 
     fn with_slots(slots: u32) -> Self {
         let home = TempHome::new();
-        let agent = FakeAgent::new().write("added", "x\n").write_to(home.path());
+        write_agent(&home, "");
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
@@ -42,7 +42,7 @@ impl Fixture {
              [worktree]\nsetup = '''{wait}'''\n\
              [[gate]]\nname = \"test\"\n\
              command = '''test $NOOK_TASK_ID != 1 || test -e fixed'''\n",
-            agent.path().display(),
+            home.path().join("agent.sh").display(),
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -65,8 +65,7 @@ impl Fixture {
 
     /// Lets the agent of every later run also write the file `fixed`.
     fn fix(&self) {
-        let agent = FakeAgent::new().write("added", "x\n").write("fixed", "x\n");
-        let _ = agent.write_to(self.home.path());
+        write_agent(&self.home, "echo x > fixed");
     }
 
     /// Makes the file `name` in the home directory.
@@ -143,6 +142,13 @@ impl Fixture {
     fn refusal(&self, args: &[&str]) -> String {
         String::from_utf8(self.nook(args, 1).stderr).expect("the output is UTF-8")
     }
+}
+
+/// Writes an agent that adds a file named after its worktree, and then does `more`. A task
+/// starts with the files of those that it needs, so one that adds the same changes nothing.
+fn write_agent(home: &TempHome, more: &str) {
+    let text = format!("#!/bin/sh\nset -eu\necho x > \"added-${{PWD##*/}}\"\n{more}\n");
+    write_executable(&home.path().join("agent.sh"), &text);
 }
 
 #[test]

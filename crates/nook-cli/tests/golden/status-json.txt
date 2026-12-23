@@ -16,7 +16,8 @@ $ nook status --json
         "since_ms": 1700000000000,
         "place": 1,
         "taken_over": null,
-        "stuck_behind": []
+        "stuck_behind": [],
+        "conflict": null
       },
       "activity": null
     },
@@ -282,7 +283,8 @@ $ nook status --json
             "task": 8,
             "state": "cleaned"
           }
-        ]
+        ],
+        "conflict": null
       },
       "activity": null
     }
@@ -311,7 +313,8 @@ $ nook status 1 --json
       "since_ms": 1700000000000,
       "place": 1,
       "taken_over": null,
-      "stuck_behind": []
+      "stuck_behind": [],
+      "conflict": null
     },
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
@@ -342,6 +345,7 @@ $ nook status 1 --json
         "issue": null
       }
     ],
+    "start": null,
     "commit": null,
     "runs": 1,
     "back_in_run": null,
@@ -404,6 +408,7 @@ $ nook status 2 --json
         "issue": null
       }
     ],
+    "start": null,
     "commit": null,
     "runs": 1,
     "back_in_run": null,
@@ -475,6 +480,7 @@ $ nook status 3 --json
         "issue": null
       }
     ],
+    "start": null,
     "commit": null,
     "runs": 1,
     "back_in_run": null,
@@ -554,6 +560,10 @@ $ nook status 4 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -671,6 +681,10 @@ $ nook status 5 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -770,6 +784,10 @@ $ nook status 6 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -950,6 +968,7 @@ $ nook status 7 --json
         "issue": null
       }
     ],
+    "start": null,
     "commit": null,
     "runs": 1,
     "back_in_run": null,
@@ -1021,6 +1040,10 @@ $ nook status 8 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1108,6 +1131,10 @@ $ nook status 9 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1264,6 +1291,10 @@ $ nook status 10 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1425,6 +1456,10 @@ $ nook status 11 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1586,6 +1621,10 @@ $ nook status 12 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1725,6 +1764,10 @@ $ nook status 13 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1862,6 +1905,10 @@ $ nook status 14 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -1997,6 +2044,10 @@ $ nook status 15 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2137,6 +2188,10 @@ $ nook status 16 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2267,6 +2322,10 @@ $ nook status 17 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2389,6 +2448,10 @@ $ nook status 18 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2540,6 +2603,10 @@ $ nook status 19 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2691,6 +2758,10 @@ $ nook status 20 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2849,6 +2920,10 @@ $ nook status 21 --json
         "issue": null
       }
     ],
+    "start": {
+      "commit": "ba5e",
+      "contains": []
+    },
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
@@ -2989,7 +3064,8 @@ $ nook status 22 --json
           "task": 8,
           "state": "cleaned"
         }
-      ]
+      ],
+      "conflict": null
     },
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
@@ -3020,6 +3096,7 @@ $ nook status 22 --json
         "issue": null
       }
     ],
+    "start": null,
     "commit": null,
     "runs": 1,
     "back_in_run": null,

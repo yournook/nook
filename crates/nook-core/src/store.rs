@@ -61,10 +61,12 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`TaskState::Waiting`], 38 added [`Event::IssueChanged`] and
 /// [`Event::IssueUpdated`], 39 added [`Event::AgentExtended`] and
 /// [`Agent::kind`](crate::config::Agent::kind), 40 added
-/// [`TaskCreated::priority`] and [`Event::Rescheduled`], and 41 added
+/// [`TaskCreated::priority`] and [`Event::Rescheduled`], 41 added
 /// [`FileChange::is_new`](crate::event::FileChange::is_new) and
-/// [`Protect::added`](crate::config::Protect::added).
-const VERSION: u32 = 41;
+/// [`Protect::added`](crate::config::Protect::added), and 42 added
+/// [`Event::StartConflicted`] and
+/// [`WorktreeCreated::contains`](crate::event::WorktreeCreated::contains).
+const VERSION: u32 = 42;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -294,14 +296,15 @@ impl Folded {
     }
 
     /// What `events` of the task `id` mean for those that wait or are queued: one that
-    /// waits is queued once all that it needs is done, and one that is queued waits again
-    /// if a part of that is not done anymore.
+    /// waits is queued once all that it needs is done and does not conflict, and one that is
+    /// queued waits again if a part of that is not done anymore.
     fn settle(&self, id: TaskId, events: &[Event]) -> Result<Vec<(TaskId, Event)>, Error> {
-        let (mut new_state, mut new_after) = (None, None);
+        let (mut new_state, mut new_after, mut new_conflict) = (None, None, None);
         for event in events {
             match event {
                 Event::StateChanged(change) => new_state = Some(change.to),
                 Event::Rescheduled(rescheduled) => new_after = Some(&rescheduled.after),
+                Event::StartConflicted(conflict) => new_conflict = Some(conflict),
                 _ => {}
             }
         }
@@ -312,13 +315,19 @@ impl Folded {
             let state = self.tasks.get(&other).map(|task| task.state);
             new_state.filter(|_| other == id).or(state)
         };
+        let now = |other: TaskId| {
+            let commit = self.tasks.get(&other)?.commit.as_deref();
+            Some((state_of(other)?, commit))
+        };
         let mut settled = Vec::new();
         for task in self.tasks.values() {
             let state = state_of(task.id).unwrap_or(task.state);
             let after = { new_after.filter(|_| task.id == id) }.unwrap_or(&task.after);
             let is_met = dependency::holders(after, state_of).next().is_none();
+            let conflict = { new_conflict.filter(|_| task.id == id) }.or_else(|| task.conflict());
+            let is_solved = conflict.is_none_or(|conflict| !conflict.holds(after, now));
             let (trigger, reason) = match state {
-                TaskState::Waiting if is_met => {
+                TaskState::Waiting if is_met && is_solved => {
                     (Trigger::DependenciesMet, "every task that it needs is done")
                 }
                 TaskState::Queued if !is_met => {

@@ -6,6 +6,7 @@ use crate::dependency::Holder;
 use crate::protocol::Request;
 use crate::protocol::samples::Samples;
 use crate::queue::{Priority, Reschedule, TakenOver, Turn, event};
+use crate::start::event::samples::sample_conflict;
 use crate::task::{TaskId, TaskState};
 
 /// A turn of which everything is known.
@@ -21,6 +22,7 @@ pub(crate) fn sample_turn() -> Turn {
             task: TaskId::new(4).unwrap(),
             state: TaskState::Dropped,
         }],
+        conflict: Some(Box::new(sample_conflict())),
     }
 }
 

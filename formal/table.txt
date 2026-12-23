@@ -31,6 +31,7 @@ new nothing_fixed -
 new run_waiting waiting
 new dependencies_met -
 new dependency_open -
+new changes_conflict -
 waiting run -
 waiting run_at_limit -
 waiting slot_freed -
@@ -64,6 +65,7 @@ waiting nothing_fixed -
 waiting run_waiting -
 waiting dependencies_met queued
 waiting dependency_open -
+waiting changes_conflict -
 queued run -
 queued run_at_limit -
 queued slot_freed preparing
@@ -97,6 +99,7 @@ queued nothing_fixed -
 queued run_waiting -
 queued dependencies_met -
 queued dependency_open waiting
+queued changes_conflict -
 preparing run -
 preparing run_at_limit -
 preparing slot_freed -
@@ -130,6 +133,7 @@ preparing nothing_fixed -
 preparing run_waiting -
 preparing dependencies_met -
 preparing dependency_open -
+preparing changes_conflict waiting
 running run -
 running run_at_limit -
 running slot_freed -
@@ -163,6 +167,7 @@ running nothing_fixed failed
 running run_waiting -
 running dependencies_met -
 running dependency_open -
+running changes_conflict -
 verifying run -
 verifying run_at_limit -
 verifying slot_freed -
@@ -196,6 +201,7 @@ verifying nothing_fixed -
 verifying run_waiting -
 verifying dependencies_met -
 verifying dependency_open -
+verifying changes_conflict -
 needs_review run -
 needs_review run_at_limit -
 needs_review slot_freed -
@@ -229,6 +235,7 @@ needs_review nothing_fixed -
 needs_review run_waiting -
 needs_review dependencies_met -
 needs_review dependency_open -
+needs_review changes_conflict -
 passed run -
 passed run_at_limit -
 passed slot_freed -
@@ -262,6 +269,7 @@ passed nothing_fixed -
 passed run_waiting -
 passed dependencies_met -
 passed dependency_open -
+passed changes_conflict -
 failed run -
 failed run_at_limit -
 failed slot_freed -
@@ -295,6 +303,7 @@ failed nothing_fixed -
 failed run_waiting -
 failed dependencies_met -
 failed dependency_open -
+failed changes_conflict -
 error run -
 error run_at_limit -
 error slot_freed -
@@ -328,6 +337,7 @@ error nothing_fixed -
 error run_waiting -
 error dependencies_met -
 error dependency_open -
+error changes_conflict -
 cleaned run -
 cleaned run_at_limit -
 cleaned slot_freed -
@@ -361,6 +371,7 @@ cleaned nothing_fixed -
 cleaned run_waiting -
 cleaned dependencies_met -
 cleaned dependency_open -
+cleaned changes_conflict -
 dropped run -
 dropped run_at_limit -
 dropped slot_freed -
@@ -394,6 +405,7 @@ dropped nothing_fixed -
 dropped run_waiting -
 dropped dependencies_met -
 dropped dependency_open -
+dropped changes_conflict -
 merged run -
 merged run_at_limit -
 merged slot_freed -
@@ -427,3 +439,4 @@ merged nothing_fixed -
 merged run_waiting -
 merged dependencies_met -
 merged dependency_open -
+merged changes_conflict -

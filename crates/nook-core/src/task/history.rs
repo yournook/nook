@@ -57,7 +57,9 @@ pub(crate) struct History {
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or created it before this was recorded.
     pub(crate) base_commit: Option<String>,
-    /// The commits of the base branch that the task may have merged since.
+    /// The tasks whose changes that commit has, because this one needs them.
+    pub(crate) contains: Vec<TaskId>,
+    /// The commits of the base branch that the task started with or may have merged since.
     pub(crate) bases: Bases,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
@@ -162,6 +164,8 @@ impl History {
             Event::ConfigRecorded(config) => self.config = Some(config),
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
+                self.contains = created.contains;
+                self.bases.add(created.from_github);
                 if self.readiness == Readiness::Removed {
                     self.readiness = Readiness::Unprepared;
                 }
@@ -227,7 +231,8 @@ impl History {
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
             | Event::IssueChanged(_)
-            | Event::Rescheduled(_) => {}
+            | Event::Rescheduled(_)
+            | Event::StartConflicted(_) => {}
         }
     }
 

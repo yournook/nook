@@ -38,6 +38,25 @@ The proofs hold only with these details:
 - **A conversation is one until its run ends.** Its gates take no slot either. If they did, they could exceed `max_parallel`, because nobody checks for a free slot when the agent ends. A recheck is no conversation, also if the run before it was one.
 - **A lower `max_parallel` stops nothing.** The tasks that run go on, so for a while there may be more than the new limit allows. No other task starts until there are fewer.
 
+## Where a task starts
+
+A task that needs no other one starts at the default branch here. One that needs others starts with their changes:
+
+| The tasks that it needs | Where it starts |
+| --- | --- |
+| All are merged, and the default branch here has their changes | At the default branch here |
+| All are merged, and the default branch here is behind | At the commit of the default branch that GitHub named when the last of them was merged |
+| One is not merged | At the commit of that task that passed |
+| Several, and at least one is not merged | At a commit in which Nook merges them, in the order of their numbers |
+
+- **No branch of yours moves.** If the commit from GitHub is not here, Nook fetches that one commit, without a branch. A merge makes only Git objects. If it fails, no branch and no directory is left, and `git gc` removes the objects later.
+- **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
+- **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
+- **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
+- **The pull request compares with the default branch.** While the earlier task is not merged, the pull request of the later one shows the changes of both. After a merge commit it shows only its own. After a squash or a rebase it goes on to show both, and it has a conflict if both tasks changed the same lines. [A fix](terminal-ui/fix.md) solves that. So merge the earlier one first, with a merge commit if you can.
+
+If the changes conflict, the task does not start. It goes back to Waiting and says which tasks conflict in which files. It starts by itself once one of these tasks has a new commit or is merged, if that solves the conflict. `nook task change --not-after` also takes one of them away.
+
 ## Which task is next
 
 Each time that a slot is free, Nook starts:

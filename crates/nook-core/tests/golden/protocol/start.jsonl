@@ -1,0 +1,1 @@
+{"type":"event","seq":34,"task":7,"recorded_at_ms":1700000000034,"kind":"start_conflicted","data":{"tasks":[{"task":5,"state":"merged","commit":"c5"},{"task":6,"state":"passed","commit":"c6"}],"files":["src/lib.rs"]}}

@@ -698,6 +698,10 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         TaskState::Waiting if !overview.stuck_behind().is_empty() => {
             ("stuck", "drop it, or free it with `nook task change`")
         }
+        TaskState::Waiting if overview.open_conflict().is_some() => (
+            "stuck",
+            "correct one of them, or free it with `nook task change`",
+        ),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),

@@ -42,6 +42,7 @@ pub use crate::queue::event::*;
 pub use crate::recovery::event::*;
 pub use crate::refs::event::*;
 pub use crate::retry::event::*;
+pub use crate::start::event::*;
 use crate::task::TaskId;
 #[cfg(doc)]
 use crate::task::TaskState;
@@ -81,6 +82,7 @@ pub enum Event {
     IssueChanged(IssueChange),
     IssueUpdated(Issue),
     Rescheduled(Rescheduled),
+    StartConflicted(StartConflict),
 }
 
 /// An event as stored.

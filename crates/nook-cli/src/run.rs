@@ -108,8 +108,9 @@ pub struct RunArgs {
     /// starts by itself once the other one ran again and passed. `nook status` shows
     /// what it waits for. The other task has to be one of the same project.
     ///
-    /// The branch of this task starts at the default branch, as always. It has the
-    /// changes of the other task only if they were merged into that.
+    /// The branch of this task starts with the changes of the other one, also if they
+    /// are not merged yet. The changes of several tasks are merged for it. If they
+    /// conflict, this task waits until you have corrected one of them.
     #[arg(long, value_name = "TASK_ID")]
     after: Vec<TaskId>,
     /// How much you want the task to start before others.

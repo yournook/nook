@@ -37,11 +37,28 @@ In a `FakeAgent`, `Step::WaitForFile` and `Step::RunUntilStopped` do the same.
 
 `tests/waits.rs` reads the test code of all crates. It fails on a loop of the shell with `sleep`, on a loop or a `sleep` of 5 seconds or more that goes on when the test is gone, and names the functions above.
 
+## Repositories that tests share
+
+Most tests begin with the same few repositories, and to start git takes much longer than to copy files. So git does a step once for a test binary, and every other test copies what it did. A test notices nothing of this. The steps are:
+
+- `TestRepo::init` and the repository of `FakeGitHub::new`.
+- `TestRepo::git(&["config", "user.…", value])` and `TestRepo::commit` up to the first commit. Tests share a step only if everything in their repositories is the same up to there: the names, the modes and the contents of all files, and the message.
+
+A first commit with the path of a `TempHome` in a file, such as an agent in `nook.toml`, is made by git, because no other test has the same one.
+
+What git did is in `<test binary>.repositories`, next to the test binary in `target`, because nextest runs every test in a process of its own. A binary that was built again begins with none. `NOOK_TEST_REPOSITORIES` names another directory, for a test that has to see git do these steps.
+
+`tests/git_processes.rs` counts the processes of git that the tests of `nook-core` and `nook-cli` start, by subcommand and by who started them:
+
+```console
+cargo test -p nook-test-support --test git_processes -- --ignored --nocapture
+```
+
 ## What is here
 
 - `TempHome`: a temporary home with a path of at most 40 bytes under `/tmp`, so a Unix socket inside it fits on macOS. If `NOOK_TEST_TMP` names a directory, the home is in there instead. `scripts/mutants.sh` sets it, to delete the homes of the tests that it killed. `nook_dir()` gives `<home>/.nook`, which is not created; wrap it with `NookDir::new`. `command(program)` builds a command with `HOME`, `XDG_CONFIG_HOME` and Git set for the home and `NOOK_LOG` removed, to run the `nook` binary against it. It also sets `NOOK_STOP_WITH_PID` to the pid of the test process. A daemon that the command starts stops when that process is gone, so a test that is killed leaves no daemon behind. Stop the daemon in the test all the same. `register_project(name, repo)` adds an entry with the internal name `name` to `projects.toml`, in the format from before projects had a display name, for tests that need to know the project's directories under `.nook`. The home is also a good scratch directory for the rest of the test.
 - `isolate_git(&mut Command)` and `git(dir, args)`: Git without the developer's configuration. Inherited `GIT_*` variables are removed, the global and system configuration are ignored, and the author, committer, dates and locale are fixed.
-- `TestRepo`: a repository on `main` whose commit hashes are the same on every run. It writes files, `nook.toml`, commits and creates branches.
+- `TestRepo`: a repository on `main` whose commit hashes are the same on every run. It writes files, `nook.toml`, commits and creates branches. See [Repositories that tests share](#repositories-that-tests-share).
 - `FakeAgent` and `Step`: build a `#!/bin/sh` script from steps (record arguments, working directory and environment; write, edit, delete and commit files; run Git; print to stdout and stderr; sleep; wait for a file; run until it is stopped; start a background process; ignore `SIGTERM`; exit with a code). `write_to(dir)` writes `agent.sh` and a records directory next to it, outside the agent's working directory. `agent.sh` is a link to `launcher.sh`, which runs the steps from `agent.sh.body`, because macOS checks every new executable file when it first runs. An agent that waits for a file or runs until it is stopped ends when the test process is gone, but one in a `Step::Sleep` does not, so that takes less than 5 seconds. The returned `AgentScript` reads back what the agent recorded.
 - `wait_until_exists(path)` and the other shell commands of [How a script waits](#how-a-script-waits), for other scripts, such as a gate in `nook.toml`.
 - `end_with_the_parent()`: ends a process once its parent is gone, for a test that runs its own binary as another process.

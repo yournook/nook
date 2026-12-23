@@ -72,8 +72,7 @@ impl TaskGit {
     ///
     /// Fails if `worktree` is in no repository or a file of it cannot be read.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
-        let git_dir = dir_of(worktree, "--git-dir")?;
-        let common_dir = dir_of(worktree, "--git-common-dir")?;
+        let (git_dir, common_dir) = dirs_of(worktree)?;
         Self::with_dirs(worktree, git_dir, common_dir, index)
     }
 
@@ -117,8 +116,7 @@ impl TaskGit {
         if !worktree.is_dir() {
             return Err(gone());
         }
-        let git_dir = dir_of(worktree, "--git-dir")?;
-        let common_dir = dir_of(worktree, "--git-common-dir")?;
+        let (git_dir, common_dir) = dirs_of(worktree)?;
         let canonical = |path: &Path| path.canonicalize().map_err(|_| gone());
         let repository = canonical(&dir_of(repo, "--git-common-dir")?)?;
         let common = canonical(&common_dir)?;
@@ -535,6 +533,20 @@ impl Drop for TaskGit {
 /// The Git directory of `dir` that `which` names, an option of `git rev-parse`.
 pub(crate) fn dir_of(dir: &Path, which: &str) -> Result<PathBuf, Error> {
     git(dir, ["rev-parse", "--path-format=absolute", which]).path()
+}
+
+/// The Git directory of `dir` itself, and the one that it shares with other worktrees.
+fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
+    let (own, common) = ("--git-dir", "--git-common-dir");
+    let both = git(dir, ["rev-parse", "--path-format=absolute", own, common]).text();
+    let both = both.unwrap_or_default();
+    let lines: Vec<&str> = both.split_terminator('\n').collect();
+    if let [own, common] = lines[..] {
+        return Ok((own.into(), common.into()));
+    }
+    // Git failed, or a path has a line break in it, so that nothing tells where the first
+    // one ends.
+    Ok((dir_of(dir, own)?, dir_of(dir, common)?))
 }
 
 /// The paths and commits of other repositories in the output of `git ls-files

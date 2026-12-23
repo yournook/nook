@@ -42,7 +42,9 @@ pub fn isolate_git(command: &mut Command) -> &mut Command {
 #[track_caller]
 pub fn git(dir: &Path, args: &[&str]) -> String {
     let mut command = Command::new("git");
-    isolate_git(&mut command).arg("-C").arg(dir).args(args);
+    isolate_git(&mut command).arg("-C").arg(dir);
+    // Else git starts another process after a commit, to see if there is something to pack.
+    command.args(["-c", "maintenance.auto=false"]).args(args);
     let output = command.output().expect("git should run");
     assert!(
         output.status.success(),

@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::agent::write_executable;
 use crate::git::git;
 use crate::repo::TestRepo;
+use crate::shared::{copy, once};
 use crate::shell::wait_while_exists;
 
 /// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
@@ -409,7 +410,10 @@ impl FakeGitHub {
         for part in ["bin", "pulls", "issues", "opened", "logs"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
-        git(&dir, &["init", "-q", "--bare", "-b", "main", "app.git"]);
+        let empty = once("init-bare", |new| {
+            git(new, &["init", "-q", "--bare", "-b", "main"]);
+        });
+        copy(&empty, &dir.join("app.git"));
         let hooks = dir.join("app.git/hooks");
         fs::create_dir_all(&hooks).expect("the directory should be created");
         let path = dir.to_str().expect("the path should be UTF-8");
@@ -434,17 +438,30 @@ impl FakeGitHub {
         github
     }
 
-    /// Makes this the `origin` of `repo`, and pushes its `main`.
+    /// Makes this the `origin` of `repo`, which is on `main`, as if `main` had been pushed
+    /// before. It is no push that [`pushes`](Self::pushes) has.
+    ///
+    /// It writes what `git remote add` and `git push` write, and starts no process.
     ///
     /// # Panics
     ///
-    /// Panics if git fails.
+    /// Panics if a file cannot be written.
     pub fn be_origin_of(&self, repo: &TestRepo) {
-        repo.git(&["remote", "add", "origin", Self::URL]);
+        let local = repo.path().join(".git");
+        let config = local.join("config");
+        let mut text = fs::read_to_string(&config).expect("the config should be read");
+        text += "[remote \"origin\"]\n\turl = ";
+        text += Self::URL;
+        text += "\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n";
+        fs::write(config, text).expect("the config should be written");
         let remote = self.repository();
-        let remote = remote.to_str().expect("the path should be UTF-8");
-        repo.git(&["push", "-q", remote, "main"]);
-        repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        copy(&local.join("objects"), &remote.join("objects"));
+        let main = repo.head() + "\n";
+        let tracking = local.join("refs/remotes/origin");
+        fs::create_dir_all(&tracking).expect("the directory should be created");
+        for file in [remote.join("refs/heads/main"), tracking.join("main")] {
+            fs::write(file, &main).expect("the ref should be written");
+        }
     }
 
     /// The directory of the repository.

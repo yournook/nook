@@ -1,18 +1,26 @@
+use std::fs;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use crate::git::git;
+use crate::home::names_a_home;
+use crate::shared::{copy, once};
 
 /// A Git repository whose commit hashes are the same on every run.
 ///
 /// Every Git command it runs is isolated by [`isolate_git`](crate::isolate_git),
 /// and the default branch is `main`.
+///
+/// The steps up to the first commit are the same in many tests, so git does them once for
+/// a test binary, and the other tests get a copy of the files, see `shared.rs`.
 #[derive(Debug)]
 pub struct TestRepo {
     path: PathBuf,
 }
 
 impl TestRepo {
-    /// Creates `dir` if needed and runs `git init -b main` in it.
+    /// Creates `dir` if needed and makes it what `git init -b main` does.
     ///
     /// # Panics
     ///
@@ -21,8 +29,10 @@ impl TestRepo {
     #[track_caller]
     pub fn init(dir: impl Into<PathBuf>) -> Self {
         let path = dir.into();
-        std::fs::create_dir_all(&path).expect("repository directory should be created");
-        git(&path, &["init", "-q", "-b", "main"]);
+        let empty = once("init", |new| {
+            git(new, &["init", "-q", "-b", "main"]);
+        });
+        copy(&empty, &path);
         Self { path }
     }
 
@@ -39,7 +49,16 @@ impl TestRepo {
     /// Panics with git's standard error if git fails.
     #[track_caller]
     pub fn git(&self, args: &[&str]) -> String {
-        git(&self.path, args)
+        match args {
+            // Sets an option before the first commit, as many tests do.
+            ["config", name, _] if name.starts_with("user.") => {
+                self.step(args, || {
+                    git(&self.path, args);
+                });
+                String::new()
+            }
+            _ => git(&self.path, args),
+        }
     }
 
     /// Writes `contents` to `rel_path`, creating parent directories.
@@ -82,8 +101,10 @@ impl TestRepo {
     /// Panics if there is nothing to commit.
     #[track_caller]
     pub fn commit(&self, message: &str) -> String {
-        self.git(&["add", "-A"]);
-        self.git(&["commit", "-q", "-m", message]);
+        self.step(&["commit", message], || {
+            git(&self.path, &["add", "-A"]);
+            git(&self.path, &["commit", "-q", "-m", message]);
+        });
         self.head()
     }
 
@@ -97,6 +118,74 @@ impl TestRepo {
     /// The hash of the current commit.
     #[track_caller]
     pub fn head(&self) -> String {
-        self.git(&["rev-parse", "HEAD"])
+        let read = |name: &str| fs::read_to_string(self.path.join(".git").join(name)).ok();
+        // Git also has other places for a branch, such as `packed-refs`.
+        read("HEAD")
+            .and_then(|head| read(head.strip_prefix("ref: ")?.trim_end()))
+            .map_or_else(
+                || self.git(&["rev-parse", "HEAD"]),
+                |commit| commit.trim_end().to_owned(),
+            )
     }
+
+    /// Lets `run` do `step`, which changes only the Git directory, or copies what it did
+    /// in another test that had the same files.
+    #[track_caller]
+    fn step(&self, step: &[&str], run: impl FnOnce()) {
+        let Some(name) = self.name_of(step) else {
+            return run();
+        };
+        let git_dir = self.path.join(".git");
+        let built = once(&name, |new| {
+            run();
+            copy(&git_dir, new);
+        });
+        // Git makes its objects read-only, so they cannot be written again.
+        fs::remove_dir_all(&git_dir).expect("Git directory should be removed");
+        copy(&built, &git_dir);
+    }
+
+    /// A name for `step` in a repository with these files. None after the first commit,
+    /// because the index then has the times of the files, and none if something names the
+    /// home of the test, because no other test has that.
+    #[track_caller]
+    fn name_of(&self, step: &[&str]) -> Option<String> {
+        if self.path.join(".git/index").exists() || names_a_home(step.concat().as_bytes()) {
+            return None;
+        }
+        let mut hasher = DefaultHasher::new();
+        step.hash(&mut hasher);
+        hash_files(&self.path, &mut hasher)?;
+        Some(format!("{:016x}", hasher.finish()))
+    }
+}
+
+/// Adds everything in `dir` to `hasher`. None if a file names the home of a test.
+#[track_caller]
+fn hash_files(dir: &Path, hasher: &mut DefaultHasher) -> Option<()> {
+    let entries = fs::read_dir(dir).expect("directory should be read");
+    let paths = entries.map(|entry| entry.expect("directory should be read").path());
+    let mut paths: Vec<PathBuf> = paths.collect();
+    paths.sort();
+    paths.len().hash(hasher);
+    for path in paths {
+        path.file_name().hash(hasher);
+        let metadata = fs::symlink_metadata(&path).expect("file should be there");
+        metadata.permissions().mode().hash(hasher);
+        if metadata.is_dir() {
+            hash_files(&path, hasher)?;
+            continue;
+        }
+        let contents = if metadata.is_symlink() {
+            let target = fs::read_link(&path).expect("link should be read");
+            target.into_os_string().into_encoded_bytes()
+        } else {
+            fs::read(&path).expect("file should be read")
+        };
+        if names_a_home(&contents) {
+            return None;
+        }
+        contents.hash(hasher);
+    }
+    Some(())
 }

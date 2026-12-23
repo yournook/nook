@@ -19,6 +19,7 @@ mod golden;
 mod home;
 mod process;
 mod repo;
+mod shared;
 mod shell;
 mod terminal;
 mod wait;

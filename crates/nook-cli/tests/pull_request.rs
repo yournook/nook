@@ -61,8 +61,6 @@ impl Fixture {
         ));
         repo.commit("initial commit");
         github.be_origin_of(&repo);
-        fs::remove_file(home.path().join("github/pushes")).unwrap();
-        fs::remove_file(home.path().join("github/push-arrived")).unwrap();
         home.register_project("app", repo.path());
         Self { home, repo, github }
     }

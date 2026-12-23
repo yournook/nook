@@ -738,14 +738,8 @@ mod tests {
     /// Run `run`, for which a person wrote `prompt`.
     fn asked(run: u32, prompt: &str) -> AgentReport {
         AgentReport {
-            run,
-            agent: Some("fake".to_owned()),
-            prompt: Some(prompt.to_owned()),
             agent_prompt: Some(format!("/skill {prompt}\n\nWhat Nook adds.")),
-            fix: Vec::new(),
-            last_message: None,
-            note: None,
-            issue: None,
+            ..AgentReport::new(run, Some("fake".to_owned()), Some(prompt.to_owned()))
         }
     }
 

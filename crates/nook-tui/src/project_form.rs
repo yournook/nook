@@ -53,6 +53,8 @@ pub(crate) struct Added {
     /// What happened to its `nook.toml`, or why it could not be written. The
     /// project is in the list also then.
     pub(crate) nook_toml: Result<NookToml, String>,
+    /// What to add to `nook.toml` for the agents whose kind is missing.
+    pub(crate) kind_hints: Vec<String>,
 }
 
 /// What the registry has after a change.
@@ -599,6 +601,9 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
             "{start} Review nook.toml and commit it to the default branch. \
              Nook reads it only from there."
         )),
+        Ok(_) if !added.kind_hints.is_empty() => {
+            Bottom::Message(format!("{start} Note: {}.", added.kind_hints.join("; ")))
+        }
         Ok(NookToml::Kept(_) | NookToml::NotNeeded) => Bottom::done(start),
         Err(error) => Bottom::Wrong(format!(
             "{start} Writing nook.toml failed: {}",
@@ -1311,6 +1316,7 @@ mod tests {
             project: name("shop"),
             how,
             nook_toml,
+            kind_hints: Vec::new(),
         }
     }
 
@@ -1359,6 +1365,22 @@ mod tests {
     }
 
     #[test]
+    fn a_project_that_is_added_says_which_agent_has_no_kind() {
+        let mut app = adding();
+        press(&mut app, KeyCode::Enter);
+        app.asks.clear();
+
+        let kept = NookToml::Kept(PathBuf::from("/code/shop/nook.toml"));
+        let added = Added {
+            kind_hints: vec!["add the kind of main".to_owned()],
+            ..added(How::New, Ok(kept))
+        };
+        adds(&mut app, added);
+
+        assert_eq!(said(&app), "Added shop. Note: add the kind of main.");
+    }
+
+    #[test]
     fn a_project_that_is_added_again_says_its_tasks_are_back() {
         let mut app = adding();
         press(&mut app, KeyCode::Enter);
@@ -1380,6 +1402,7 @@ mod tests {
                 project: name("docs"),
                 how: How::Already,
                 nook_toml: Ok(NookToml::NotNeeded),
+                kind_hints: Vec::new(),
             }),
         };
 
@@ -1469,6 +1492,7 @@ mod tests {
                 project: name("docs"),
                 how: How::Again,
                 nook_toml: Ok(NookToml::NotNeeded),
+                kind_hints: Vec::new(),
             }),
         };
         type_keys(&mut app, "wn");

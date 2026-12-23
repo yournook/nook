@@ -1,0 +1,114 @@
+//! What an adapter tells Nook about its kind of agent.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fmt::Debug;
+use std::path::Path;
+
+use crate::Report;
+
+/// Everything that Nook does for one kind of agent and not for another.
+///
+/// Two rules hold for every adapter:
+///
+/// - It never adds an argument, a variable, or a file that gives an agent more permissions
+///   than the user gave it. Only [`Adapter::template`] names permissions, in a file that the
+///   user reviews and commits.
+/// - It never changes the user's own settings of the agent. What it adds goes into the
+///   arguments, the environment, or files in [`StartContext::files`].
+///
+/// What an agent can do is what its adapter has besides the defaults here. An agent that
+/// cannot tell its usage has no [`Adapter::usage`], for example.
+pub trait Adapter: Debug + Sync {
+    /// The `kind` in `nook.toml`. It is stored with each task, so it never changes.
+    fn name(&self) -> &'static str;
+
+    /// What people call the agent.
+    fn title(&self) -> &'static str;
+
+    /// The program of the agent, as it is called when it is installed. An agent that runs it
+    /// without a `kind` gets a hint, see [`Kind::suggested`](crate::Kind::suggested).
+    fn program(&self) -> &'static str;
+
+    /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets
+    /// the agent edit files and run `commands`, those of the gates, with any further
+    /// arguments.
+    fn template(&self, commands: &[&str]) -> String;
+
+    /// How the agent is started. By default, it is as the user wrote it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with a sentence for the user if the agent must not start, for example because
+    /// their settings cannot be read. The task is then an Error.
+    fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
+        Ok(Start::unchanged(context.args))
+    }
+
+    /// How the agent tells how much of its plan is used, or `None` if it cannot.
+    fn usage(&self) -> Option<UsageQuery> {
+        None
+    }
+}
+
+/// What an adapter can look at before an agent starts.
+#[derive(Debug, Clone, Copy)]
+pub struct StartContext<'a> {
+    /// The arguments in `nook.toml`, where `{prompt}` still stands for the prompt, so that no
+    /// adapter takes the text of a prompt for an option.
+    pub args: &'a [String],
+    /// The variables that the agent gets, with the `[env]` of the project.
+    pub environment: &'a BTreeMap<OsString, OsString>,
+    /// The directory that the agent runs in.
+    pub worktree: &'a Path,
+    /// The directory below `~/.nook` for [`Start::files`]. It exists only if there are some.
+    pub files: &'a Path,
+}
+
+/// How an agent is started.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Start {
+    /// All arguments, in order. If the agent takes only the last of an argument, such as its
+    /// settings, an adapter that adds one leaves out that of the user and puts both into its
+    /// own.
+    pub args: Vec<Arg>,
+    /// Variables in addition to those of [`StartContext::environment`], or in their place.
+    pub env: BTreeMap<String, String>,
+    /// The names and the contents of files that Nook writes into [`StartContext::files`]
+    /// before the start.
+    pub files: Vec<(String, String)>,
+}
+
+impl Start {
+    /// The start with the arguments of the user and nothing else.
+    #[must_use]
+    pub fn unchanged(args: &[String]) -> Self {
+        Self {
+            args: args.iter().cloned().map(Arg::User).collect(),
+            ..Self::default()
+        }
+    }
+}
+
+/// An argument, and who it is from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Arg {
+    /// It is from `nook.toml`. The prompt replaces `{prompt}` in it.
+    User(String),
+    /// Nook added it, and the agent gets it as it is. The user sees it in the details of the
+    /// task.
+    Nook(String),
+}
+
+/// How an agent is asked how much of its plan is used. That must cost nothing and leave
+/// nothing behind.
+#[derive(Debug, Clone, Copy)]
+pub struct UsageQuery {
+    /// The arguments for the command of the agent, in place of those in `nook.toml`.
+    pub args: &'static [&'static str],
+    /// Variables in addition to those that the agent gets for a task.
+    pub env: &'static [(&'static str, &'static str)],
+    /// Reads what the agent printed, or says in a sentence for the user why there are no
+    /// numbers in it. It never guesses a number.
+    pub read: fn(&[u8]) -> Result<Report, String>,
+}

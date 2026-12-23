@@ -9,6 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+nook-agent.workspace = true
 pty-process.workspace = true
 rustix = { workspace = true, features = ["fs", "pty"] }
 serde_json.workspace = true

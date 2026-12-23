@@ -2,6 +2,7 @@
 
 use std::time::{Duration, UNIX_EPOCH};
 
+use crate::agent::event::samples::sample_extended;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
@@ -56,6 +57,7 @@ fn sample_details() -> TaskDetails {
             agent: Some("plain".to_owned()),
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
+            added: sample_extended(),
             fix: sample_faults(),
             last_message: Some(LastMessage {
                 text: "done".to_owned(),

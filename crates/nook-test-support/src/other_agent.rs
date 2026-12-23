@@ -1,0 +1,82 @@
+//! A kind of agent that exists only in the tests.
+
+use std::ffi::OsStr;
+
+use nook_agent::{Adapter, Arg, Limit, LimitKind, Report, Start, StartContext, UsageQuery};
+
+/// The adapter of an agent that takes only the last `--settings`, one of the settings from a
+/// file, and one from a variable. So it adds something in every way that there is.
+#[derive(Debug)]
+pub struct OtherAgent;
+
+pub static OTHER_AGENT: OtherAgent = OtherAgent;
+
+impl Adapter for OtherAgent {
+    fn name(&self) -> &'static str {
+        "other-agent"
+    }
+
+    fn title(&self) -> &'static str {
+        "The Other Agent"
+    }
+
+    fn program(&self) -> &'static str {
+        "other"
+    }
+
+    fn template(&self, commands: &[&str]) -> String {
+        format!("[[agent]]\nname = \"other\"\ncommand = \"other\"\nargs = {commands:?}\n")
+    }
+
+    /// Puts the `--settings` of the user into those of Nook, before all other arguments. A
+    /// `--settings` without a value is an error.
+    fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
+        let mut start = Start::default();
+        let mut settings = vec!["nook".to_owned()];
+        let mut args = context.args.iter();
+        while let Some(arg) = args.next() {
+            if arg == "--settings" {
+                let own = args.next().ok_or("--settings has no value")?;
+                settings.insert(0, own.clone());
+            } else {
+                start.args.push(Arg::User(arg.clone()));
+            }
+        }
+        let hooks = context.files.join("hooks").display().to_string();
+        let added = ["--settings".to_owned(), settings.join("+"), hooks];
+        start.args.splice(0..0, added.map(Arg::Nook));
+        let before = context.environment.get(OsStr::new("OTHER_CONFIG"));
+        let before = before.map_or("none".into(), |value| value.to_string_lossy());
+        let worktree = context.worktree.display();
+        let variable = format!("{before}+nook in {worktree}");
+        start.env.insert("OTHER_CONFIG".to_owned(), variable);
+        start
+            .files
+            .push(("hooks".to_owned(), "ask nook\n".to_owned()));
+        Ok(start)
+    }
+
+    /// The answer is `usage yes <percent>`: its argument, its variable, and the number.
+    fn usage(&self) -> Option<UsageQuery> {
+        Some(UsageQuery {
+            args: &["usage"],
+            env: &[("OTHER_QUIET", "yes")],
+            read: |output| {
+                let text = String::from_utf8_lossy(output);
+                let percent = text.trim().strip_prefix("usage yes ");
+                let percent = percent.and_then(|percent| percent.parse().ok());
+                Ok(Report {
+                    limits: vec![Limit {
+                        kind: LimitKind::Week,
+                        name: "week".to_owned(),
+                        percent: percent.ok_or_else(|| format!("not an answer: {text}"))?,
+                        resets_at: None,
+                        is_active: true,
+                        is_near: false,
+                    }],
+                    credits: None,
+                })
+            },
+        })
+    }
+}

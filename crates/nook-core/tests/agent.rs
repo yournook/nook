@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use nook_core::agent::{self, AgentRun};
-use nook_core::config;
+use nook_core::config::{self, Kind};
 use nook_core::environment::Environment;
-use nook_core::event::{AgentNote, Event, TaskCreated};
+use nook_core::event::{AgentExtended, AgentNote, Event, TaskCreated};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -15,7 +15,8 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    AgentScript, FakeAgent, Step, TempHome, kill_process_group, live_processes_in_group,
+    AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, kill_process_group,
+    live_processes_in_group,
 };
 
 /// Longer than any test should take, so an agent that is not stopped for
@@ -64,6 +65,7 @@ impl Fixture {
             script,
             agent: config::Agent {
                 name: "fake".to_owned(),
+                kind: None,
                 prompt: "{task}".to_owned(),
                 command: "agent.sh".to_owned(),
                 args: Vec::new(),
@@ -124,6 +126,17 @@ impl Fixture {
             .collect()
     }
 
+    /// What was recorded that Nook added to the start of the agent.
+    fn added(&self) -> Vec<AgentExtended> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::AgentExtended(added) => Some(added),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The process group recorded for the agent.
     fn pgid(&self) -> u32 {
         self.store
@@ -170,6 +183,72 @@ async fn the_prompt_reaches_the_agent_unchanged_in_each_argument() {
             _ => None,
         });
     assert_eq!(recorded, Some(whole));
+}
+
+#[tokio::test]
+async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_see_it() {
+    let agent = FakeAgent::new()
+        .step(Step::RecordArgs)
+        .step(Step::RecordEnv);
+    let mut fixture = Fixture::new(&agent);
+    fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+    fixture.agent.args = ["--settings", "mine {prompt}", "--", "{prompt}"]
+        .map(str::to_owned)
+        .to_vec();
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Verifying);
+    let hooks = fixture.logs.join("agent.files/hooks");
+    assert_eq!(std::fs::read_to_string(&hooks).unwrap(), "ask nook\n");
+    // The adapter gets the arguments as they are in nook.toml, and what it adds stays so.
+    let added = ["--settings", "mine {prompt}+nook", hooks.to_str().unwrap()];
+    let whole = format!("a prompt\n\n{FORM}");
+    assert_eq!(
+        fixture.script.args(),
+        [&added[..], &["--", whole.as_str()]].concat()
+    );
+    let worktree = fixture.task.worktree.display();
+    assert_eq!(
+        fixture.script.env()["OTHER_CONFIG"],
+        format!("none+nook in {worktree}")
+    );
+    let expected = AgentExtended {
+        args: added.map(str::to_owned).to_vec(),
+        variables: vec!["OTHER_CONFIG".to_owned()],
+    };
+    assert_eq!(fixture.added(), [expected]);
+}
+
+#[tokio::test]
+async fn an_agent_that_its_adapter_does_not_start_moves_the_task_to_error() {
+    let mut fixture = Fixture::new(&FakeAgent::new().write("started", ""));
+    fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+    fixture.agent.args = vec!["--settings".to_owned()];
+
+    let task = fixture.run_to_end().await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert_eq!(
+        task.reason,
+        "the agent cannot start: --settings has no value"
+    );
+    assert!(!task.worktree.join("started").exists());
+}
+
+#[tokio::test]
+async fn nothing_is_added_to_the_agent_of_the_template_or_to_one_without_a_kind() {
+    for kind in [None, Some(Kind::of_template())] {
+        let mut fixture = Fixture::new(&FakeAgent::new().step(Step::RecordArgs));
+        fixture.agent.kind = kind;
+        fixture.agent.args = vec!["--settings".to_owned(), "{}".to_owned()];
+
+        fixture.run_to_end().await;
+
+        assert_eq!(fixture.script.args(), ["--settings", "{}"]);
+        assert_eq!(fixture.added(), []);
+        assert!(!fixture.logs.join("agent.files").exists());
+    }
 }
 
 /// The last message of an agent, with a note.

@@ -8,7 +8,7 @@
 # 1. Each mutant is tried with the tests of its own crate only. Then the crates that
 #    depend on it do not have to be built.
 # 2. The mutants that the first pass did not catch are tried with the tests of all
-#    five packages, because tests in nook-cli cover much of nook-core. Only this pass
+#    six packages, because tests in nook-cli cover much of nook-core. Only this pass
 #    decides that a mutant was missed.
 # Each pass first runs its tests on the unchanged code. Otherwise, tests that fail for
 # another reason would count as catching every mutant.
@@ -313,7 +313,7 @@ if [ $# -eq 0 ] && [ "$from" != second ]; then
     # Only crates whose own tests are part of the second pass. The tests of another
     # crate could catch a mutant that the second pass would miss. nook-client is left
     # out because it has almost no tests of its own.
-    own=(nook-cli nook-core nook-shell nook-tui)
+    own=(nook-agent nook-cli nook-core nook-shell nook-tui)
     log="$files/first-pass.log"
     echo "First pass: the mutants in ${own[*]}, with the tests of their own crate. Its output is in $log"
     exec 9> "$run/alive"
@@ -339,7 +339,7 @@ if [ $# -eq 0 ] && [ "$from" != second ]; then
     if [ -d "$results" ]; then
         touch "$results/first-pass"
     fi
-    echo "Second pass: the mutants that are left, with the tests of all five packages"
+    echo "Second pass: the mutants that are left, with the tests of all six packages"
 fi
 
 [ $# -ne 0 ] || echo second > "$files/pass"
@@ -351,7 +351,7 @@ end="mutants.sh: the end of $log"
 : > "$log"
 exec 9> "$run/alive"
 "${mutants[@]}" --minimum-test-timeout "$second_minimum" \
-    --test-package nook-cli,nook-client,nook-core,nook-shell,nook-tui "${second[@]}" >> "$log" 2>&1 &
+    --test-package nook-agent,nook-cli,nook-client,nook-core,nook-shell,nook-tui "${second[@]}" >> "$log" 2>&1 &
 cargo=$!
 show "$log" "$end" &
 shown=$!

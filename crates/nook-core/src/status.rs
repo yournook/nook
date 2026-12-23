@@ -14,8 +14,8 @@ use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::Holder;
 use crate::event::{
-    AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, LeftProcess,
-    NoteIssue, PullRequest, PushFailed, Risk, Signal,
+    AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
+    LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -219,6 +219,8 @@ pub struct AgentReport {
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
+    /// What Nook added to the start of the agent because of its `kind`.
+    pub added: AgentExtended,
     /// What the agent was to fix, if the user let it fix something. The prompt is then the
     /// one that they confirmed.
     pub fix: Vec<Fault>,
@@ -239,6 +241,7 @@ impl AgentReport {
             agent,
             prompt,
             agent_prompt: None,
+            added: AgentExtended::default(),
             fix: Vec::new(),
             last_message: None,
             note: None,

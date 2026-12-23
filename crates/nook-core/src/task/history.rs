@@ -174,6 +174,11 @@ impl History {
                     last.agent_prompt = Some(prompted.prompt);
                 }
             }
+            Event::AgentExtended(added) => {
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.added = added;
+                }
+            }
             Event::NoteLeft(note) => {
                 self.unread_notes.push((number, note.clone()));
                 if let Some(last) = self.agent_runs.last_mut() {

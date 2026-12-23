@@ -16,8 +16,8 @@
 //! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
 //! does not know the kind never meets it.
 //!
-//! A new [`TaskState`], a new [`SignalKind`], and a new [`Subject`] need both too,
-//! because an older nook cannot read an event that names one.
+//! A new [`TaskState`], a new [`SignalKind`], a new [`Subject`], and a new kind of agent
+//! ([`Agent::kind`](crate::config::Agent::kind)) need both too, because an older nook cannot read an event that names one.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -74,6 +74,7 @@ pub enum Event {
     IssueOpened(IssueOpened),
     RefsRead(RefsRead),
     ProcessesLeft(ProcessesLeft),
+    AgentExtended(AgentExtended),
 }
 
 /// An event as stored.

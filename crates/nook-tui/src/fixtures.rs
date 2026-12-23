@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+use nook_core::event::{AgentExtended, CheckOutcome, CheckResult, DiffSummary, FileChange};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
@@ -311,6 +311,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         agent: Some("claude".to_owned()),
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
+        added: AgentExtended::default(),
         fix: Vec::new(),
         last_message: None,
         note: None,

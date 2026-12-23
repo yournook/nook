@@ -265,11 +265,7 @@ pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
 ///
 /// Fails if the directory cannot be created, or the earlier one cannot be deleted.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => DirBuilder::new().mode(0o700).create(path),
-    }
-    .map_err(|source| {
+    create_empty_dir(path).map_err(|source| {
         Error::failed(
             format!(
                 "could not create the empty directory {} for a check",
@@ -277,6 +273,45 @@ pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
             ),
             source,
         )
+    })
+}
+
+/// Creates the empty directory `path`, which only its owner can access, in place of an
+/// earlier one.
+fn create_empty_dir(path: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => DirBuilder::new().mode(0o700).create(path),
+    }
+}
+
+/// The directory in `logs`, the directory of one run, for the files that the adapter of the
+/// agent adds. It is deleted with the logs.
+pub(crate) fn agent_files(logs: &Path) -> PathBuf {
+    logs.join(format!("{}.files", Step::Agent.id()))
+}
+
+/// Writes `files`, each a name and its contents, into [`agent_files`] of `logs`, in place of
+/// those of an earlier start. Only their owner can access them.
+///
+/// # Errors
+///
+/// Fails if a directory or a file cannot be written.
+pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Result<(), Error> {
+    let dir = agent_files(logs);
+    let write = || {
+        private::create_dir(logs)?;
+        create_empty_dir(&dir)?;
+        files
+            .iter()
+            .try_for_each(|(name, text)| private::replace(&dir.join(name), text.as_bytes()))
+    };
+    write().map_err(|source| {
+        let message = format!(
+            "could not write the files for the agent in {}",
+            dir.display()
+        );
+        Error::failed(message, source)
     })
 }
 

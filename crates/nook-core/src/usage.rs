@@ -1,28 +1,29 @@
-//! How much of the plan of Claude Code is used.
+//! How much of the plan of an agent is used.
 //!
-//! Claude Code itself is asked, see `usage/claude.rs`. Nook never reads its login and
-//! never calls the API of Anthropic, whose terms do not let other products use these
-//! credentials.
+//! The agent itself is asked, see `usage/ask.rs`, in the way that the adapter of its kind
+//! knows. Nook never reads its login and never calls the API of its maker, whose terms may
+//! not let other products use these credentials.
 //!
 //! The [`Meter`] asks only while a client watches: when the first one comes, once per
 //! [`INTERVAL`], and when a client wants it. After a failure it asks again sooner, see
 //! [`pause_after`]. All clients get the same answers, and nothing is kept once the last
 //! one has left.
 
-mod claude;
+mod ask;
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+pub use nook_agent::{Limit, LimitKind, Report};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::sleep;
 
-pub(crate) use claude::Claude;
+pub(crate) use ask::Asker;
 
 use crate::event::unix_millis;
 
-/// How long to wait after an answer before Claude Code is asked again.
+/// How long to wait after an answer before the agent is asked again.
 const INTERVAL: Duration = Duration::from_mins(5);
 
 /// The same after a first failure. Each one that follows doubles it, up to [`INTERVAL`].
@@ -32,22 +33,19 @@ const FIRST_RETRY: Duration = Duration::from_mins(1);
 /// time, but a few failures in a row do not take the numbers away.
 const TRUE_FOR: Duration = Duration::from_mins(30);
 
-/// From which share on a limit is near, in percent.
-const NEAR: u32 = 80;
-
 /// What is known of the usage now, for a client that sent
 /// [`Request::WatchUsage`](crate::protocol::Request::WatchUsage).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
-    /// Whether Claude Code is being asked. Before the first answer, this is `true` only
-    /// once an agent that runs it was found.
+    /// Whether an agent is being asked. Before the first answer, this is `true` only once
+    /// one that can tell it was found.
     pub asking: bool,
     /// What came of the last time it was asked, or `None` before the first answer.
     pub answer: Option<Answer>,
 }
 
 impl Usage {
-    /// The last numbers and when Claude Code told them, unless they are too old by `now`
+    /// The last numbers and when the agent told them, unless they are too old by `now`
     /// to be true.
     #[must_use]
     pub fn numbers(&self, now: SystemTime) -> Option<(SystemTime, &Report)> {
@@ -85,99 +83,28 @@ pub struct Answer {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "finding", rename_all = "snake_case")]
 pub enum Finding {
-    /// Claude Code told it.
+    /// The agent told it.
     Reported(Report),
     /// It could not be found out.
     Unavailable {
         /// Why, in a sentence for a person.
         reason: String,
-        /// What Claude Code told the last time before that, if it did.
+        /// What the agent told the last time before that, if it did.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         earlier: Option<Earlier>,
     },
-    /// No agent of any project runs Claude Code, so nothing was asked.
+    /// No agent of any project can tell it, so nothing was asked.
     NotUsed,
 }
 
 /// The numbers from before a failure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Earlier {
-    /// When Claude Code told them.
+    /// When the agent told them.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
     /// What it told.
     pub report: Report,
-}
-
-/// What Claude Code told. Its texts have no control characters.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Report {
-    /// The limits of the plan, in the order of Claude Code.
-    pub limits: Vec<Limit>,
-    /// Whether credits pay for what goes over the limits, or `None` if the plan has no
-    /// credits.
-    pub credits: Option<bool>,
-}
-
-/// One limit of the plan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Limit {
-    /// Which one it is.
-    pub kind: LimitKind,
-    /// What it is called, such as `week (Fable)`.
-    pub name: String,
-    /// The share that is used.
-    pub percent: u32,
-    /// When it starts again from 0, if that is known.
-    #[serde(rename = "resets_at_ms", with = "maybe_unix_millis")]
-    pub resets_at: Option<SystemTime>,
-    /// Whether it is the one to show if there is room for only one.
-    pub is_active: bool,
-    /// Whether the user should notice it.
-    pub is_near: bool,
-}
-
-impl Limit {
-    /// Whether its window has ended by `now`, so that [`Limit::percent`] is old.
-    #[must_use]
-    pub fn is_over(&self, now: SystemTime) -> bool {
-        self.resets_at.is_some_and(|at| at <= now)
-    }
-}
-
-/// The limits that Nook tells apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LimitKind {
-    /// That of 5 hours.
-    FiveHours,
-    /// That of a week, for all models.
-    Week,
-    /// Any other, also one that Nook does not know.
-    Other,
-}
-
-/// Stores a time that may be missing like [`unix_millis`].
-mod maybe_unix_millis {
-    use std::time::SystemTime;
-
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-    use crate::event::{from_millis, to_millis};
-
-    #[expect(clippy::ref_option, reason = "serde calls it with a reference")]
-    pub(super) fn serialize<S: Serializer>(
-        time: &Option<SystemTime>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        time.map(to_millis).serialize(serializer)
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<SystemTime>, D::Error> {
-        Ok(Option::<i64>::deserialize(deserializer)?.map(from_millis))
-    }
 }
 
 /// Finds out the usage while a client watches it.
@@ -254,7 +181,7 @@ impl Meter {
         });
     }
 
-    /// Says that Claude Code is being asked, which also wakes the one that asks.
+    /// Says that an agent is being asked, which also wakes the one that asks.
     pub(crate) fn set_asking(&self) {
         self.usage
             .send_if_modified(|usage| !std::mem::replace(&mut usage.asking, true));
@@ -450,7 +377,7 @@ mod tests {
     }
 
     /// What a client sees of these findings, one after the other, and how long it was
-    /// from each answer until Claude Code was asked again.
+    /// from each answer until the agent was asked again.
     async fn after(findings: Vec<Finding>) -> (Vec<Answer>, Vec<Duration>) {
         let count = findings.len();
         let left = RefCell::new(findings.into_iter());

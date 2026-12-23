@@ -10,6 +10,7 @@ license = "Apache-2.0"
 repository = "https://github.com/yournook/nook"
 
 [workspace.dependencies]
+nook-agent = { path = "crates/nook-agent" }
 nook-client = { path = "crates/nook-client" }
 nook-core = { path = "crates/nook-core" }
 nook-shell = { path = "crates/nook-shell" }

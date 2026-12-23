@@ -5,9 +5,9 @@ The tasks of a project together: which one depends on which, how many run at onc
 the project is stopped.
 
 `Step` says what may happen to a project. What happens to one of its tasks goes through `step`,
-and `Project.mayEnter` is all that the project adds to it. The order of the queue is not here:
-any queued task that may start can be the next one. Where the code is stricter than `Step`, the
-rules hold all the more.
+and `Project.mayEnter` is all that the project adds to it. The order of the queue is not here
+but in `Order.lean`: any queued task that may start can be the next one. Where the code is
+stricter than `Step`, the rules hold all the more.
 -/
 
 namespace Nook

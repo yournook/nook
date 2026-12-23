@@ -5,8 +5,8 @@
 //! and [`keeps_the_rules`] fails with the first rule that this breaks.
 //!
 //! The tests run them for a small model and for the event store, which decides what starts and
-//! what waits. There are no stopped projects (#329) and no command that changes what a task
-//! depends on (#324) yet, so the store refuses those actions.
+//! what waits. There are no stopped projects (#329) yet, so the store refuses those actions.
+//! Which of the tasks that may start is first is tested in [`crate::queue`].
 
 mod tests;
 

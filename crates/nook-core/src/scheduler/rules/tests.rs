@@ -8,6 +8,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner
 
 use super::{Action, Fact, Subject, actions, keeps_the_rules};
 use crate::event::{Event, Retry, StateChanged, TaskCreated};
+use crate::queue::Reschedule;
 use crate::store::EventStore;
 use crate::store::fixture::Fixture;
 use crate::task::TaskState::{
@@ -401,6 +402,14 @@ impl Queue {
         }
     }
 
+    /// Returns `fact` if the change was made, which it is only while the task waits to start.
+    fn reschedule(&mut self, task: usize, change: &Reschedule, fact: Fact) -> Option<Fact> {
+        let before = self.store.task(id_of(task)).ok()?;
+        let after = self.store.reschedule(before.id, change).ok()?;
+        assert!(before.state.is_pending(), "{before:?}");
+        (before.after != after.after).then_some(fact)
+    }
+
     /// Ends what ran in the daemon that crashed, as the next one does.
     fn restart(&mut self) {
         self.store = self.fixture.open();
@@ -451,7 +460,8 @@ fn again(talks: bool) -> Retry {
 
 impl Subject for Queue {
     fn act(&mut self, action: &Action) -> Vec<Fact> {
-        let mut limit_changed = None;
+        // What no event of a task says to the rules. It happens before the rest.
+        let mut changed = None;
         match *action {
             Action::Create {
                 conversation,
@@ -487,16 +497,29 @@ impl Subject for Queue {
             }
             Action::Limit(limit) => {
                 self.limit = NonZeroUsize::new(limit).unwrap();
-                limit_changed = Some(Fact::Limit(limit));
+                changed = Some(Fact::Limit(limit));
             }
             Action::Restart => self.restart(),
-            Action::AddDependency { .. }
-            | Action::RemoveDependency { .. }
-            | Action::Stop
-            | Action::Resume => {}
+            Action::AddDependency { task, on } => {
+                let after = vec![id_of(on)];
+                let change = Reschedule {
+                    after,
+                    ..Reschedule::default()
+                };
+                changed = self.reschedule(task, &change, Fact::DependencyAdded { task, on });
+            }
+            Action::RemoveDependency { task, on } => {
+                let not_after = vec![id_of(on)];
+                let change = Reschedule {
+                    not_after,
+                    ..Reschedule::default()
+                };
+                changed = self.reschedule(task, &change, Fact::DependencyRemoved { task, on });
+            }
+            Action::Stop | Action::Resume => {}
         }
         while self.store.start_next(self.limit).unwrap().is_some() {}
-        limit_changed.into_iter().chain(self.facts()).collect()
+        changed.into_iter().chain(self.facts()).collect()
     }
 }
 

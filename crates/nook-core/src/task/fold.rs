@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use crate::dependency;
 use crate::event::{CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated};
+use crate::queue::{Turn, arrange};
 use crate::task::{Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -18,19 +18,9 @@ pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent)
     tasks.extend(after.map(|task| (task.id, task)));
     if matches!(
         recorded.event,
-        Event::TaskCreated(_) | Event::StateChanged(_)
+        Event::TaskCreated(_) | Event::StateChanged(_) | Event::Rescheduled(_)
     ) {
-        hold_back(tasks);
-    }
-}
-
-/// Finds what holds back each of `tasks` that waits, after the state of one has changed.
-pub(crate) fn hold_back(tasks: &mut BTreeMap<TaskId, Task>) {
-    let states: BTreeMap<_, _> = tasks.iter().map(|(&id, task)| (id, task.state)).collect();
-    let waiting = tasks.values_mut();
-    for task in waiting.filter(|task| task.state == TaskState::Waiting) {
-        let state_of = |id| states.get(&id).copied();
-        task.held_back_by = dependency::holders(&task.after, state_of).collect();
+        arrange(tasks);
     }
 }
 
@@ -47,6 +37,7 @@ impl Task {
     }
 
     fn new(created: TaskCreated, recorded: &RecordedEvent) -> Self {
+        let is_pending = created.state.is_pending();
         Self {
             id: recorded.task,
             branch: created.branch,
@@ -58,8 +49,11 @@ impl Task {
             talks: created.interactive,
             after: created.after,
             held_back_by: Vec::new(),
+            priority: created.priority,
+            turn: is_pending.then(|| Turn::new(recorded.recorded_at)),
             state_since: recorded.recorded_at,
             state_event: recorded.seq,
+            run_event: recorded.seq,
             runs: 1,
             previous_state: None,
             running_check: None,
@@ -84,6 +78,9 @@ impl Task {
             Event::StateChanged(change) => {
                 self.change_state(change, recorded.recorded_at);
                 self.state_event = recorded.seq;
+                if change.starts_run() {
+                    self.run_event = recorded.seq;
+                }
             }
             Event::CheckStarted(started) => {
                 self.leave_check();
@@ -115,6 +112,10 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
+            Event::Rescheduled(rescheduled) => {
+                self.priority = rescheduled.priority;
+                self.after.clone_from(&rescheduled.after);
+            }
             Event::IssueChanged(change) => self.issue_change = *change,
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
@@ -142,6 +143,7 @@ impl Task {
     pub(crate) fn lose_state(&mut self, reason: String) {
         self.leave_check();
         self.held_back_by.clear();
+        self.turn = None;
         self.previous_state = Some(self.state);
         self.state = TaskState::Error;
         self.reason = reason;
@@ -155,6 +157,11 @@ impl Task {
         if change.starts_run() {
             // Nobody talks in a recheck, also not in one after a conversation.
             self.talks = self.interactive && change.to != TaskState::Verifying;
+        }
+        if !change.to.is_pending() {
+            self.turn = None;
+        } else if change.starts_run() {
+            self.turn = Some(Turn::new(at));
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);
@@ -291,6 +298,7 @@ mod tests {
             again,
             Task {
                 runs: 2,
+                run_event: 9,
                 ..expected
             }
         );

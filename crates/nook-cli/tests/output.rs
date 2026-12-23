@@ -14,6 +14,7 @@ use std::process::{Child, Command, Output, Stdio};
 use common::{LONG, StopDaemon};
 use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
@@ -360,6 +361,7 @@ fn following_a_log_over_the_limit_prints_what_the_file_holds_in_the_end() {
             title: None,
             by_label: false,
             after: Vec::new(),
+            priority: Priority::Normal,
         })
         .expect("the task should be created");
     let path = fixture.log("agent.stdout");

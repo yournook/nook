@@ -9,6 +9,7 @@ use nook_core::dependency;
 use nook_core::issue::{Issue, NamedIssue};
 use nook_core::pattern::PathPattern;
 use nook_core::protocol::{Request, Response};
+use nook_core::queue::Priority;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState, TaskTitle};
@@ -18,6 +19,7 @@ use tokio::task::spawn_blocking;
 use nook_client as client;
 use nook_client::text::one_line;
 
+use crate::task::change::priority_parser;
 use crate::{Here, session};
 
 // The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
@@ -110,6 +112,15 @@ pub struct RunArgs {
     /// changes of the other task only if they were merged into that.
     #[arg(long, value_name = "TASK_ID")]
     after: Vec<TaskId>,
+    /// How much you want the task to start before others.
+    ///
+    /// Each time that a slot is free, the task with the highest priority starts, and of
+    /// these the one that was added first. A task takes over the highest priority of the
+    /// tasks that wait for it. A task that runs is never stopped for an urgent one, and
+    /// a low one can wait for a long time. `nook status` shows the order, and
+    /// `nook task change` changes the priority of a task that has not started.
+    #[arg(long, value_parser = priority_parser(), default_value = "normal")]
+    priority: Priority,
     /// Wait until the task ends and print the result.
     ///
     /// With --after, this also waits for the other tasks. Ctrl-C interrupts the
@@ -132,6 +143,7 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         scope,
         title,
         after,
+        priority,
         wait,
     } = args;
     if interactive {
@@ -153,6 +165,7 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         issue,
         title,
         after,
+        priority,
     });
     if !wait {
         let task = create(&mut here, &request)?;

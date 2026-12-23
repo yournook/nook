@@ -9,6 +9,7 @@ use std::process::Command;
 use common::{LONG, StopDaemon};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState;
 use nook_test_support::{
@@ -150,6 +151,7 @@ impl Fixture {
                     title: None,
                     by_label: false,
                     after: Vec::new(),
+                    priority: Priority::Normal,
                 }
             })
             .expect("the task should be created");

@@ -1,12 +1,13 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
+mod queue;
+
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::{OnFail, load_project};
-use nook_core::dependency;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
     Subject, Verdict,
@@ -17,6 +18,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
+use nook_core::queue::Next;
 use nook_core::status::{
     AgentReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
@@ -42,6 +44,10 @@ const JSON_VERSION: u32 = 2;
 /// the check results, what a step left running, why the task needs review, the
 /// changed files, and the log files of that task. `nook task message` prints the
 /// last message of the agent.
+///
+/// Below the list are the tasks that have not started, in the order in which they start if
+/// each one passes, with their priority, how long they have waited, and why the first one
+/// does not start yet. A task that waits for one that was dropped or cleaned needs you.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
@@ -76,6 +82,7 @@ struct Output<'a, T> {
 #[derive(Debug, Serialize)]
 struct List {
     tasks: Vec<TaskReport>,
+    next: Option<Next>,
     issues: Option<IssueSync>,
 }
 
@@ -116,19 +123,29 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, issues) = match here.connection.request(&request)? {
-            Response::Tasks { tasks, issues } => (tasks, issues),
+        let (mut tasks, next, issues) = match here.connection.request(&request)? {
+            Response::Tasks {
+                tasks,
+                next,
+                issues,
+            } => (tasks, next, issues),
             other => return Err(client::unexpected(other)),
         };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
         if json {
-            to_json(&here.project, List { tasks, issues })?
+            let list = List {
+                tasks,
+                next,
+                issues,
+            };
+            to_json(&here.project, list)?
         } else if closed {
             closed_list(&here.registry.label(&here.project), &tasks)
         } else {
-            let mut text = list(&here.registry.label(&here.project), &tasks);
+            let project = here.registry.label(&here.project);
+            let mut text = list(&project, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
@@ -184,8 +201,9 @@ pub fn indented(text: &str) -> String {
         .collect()
 }
 
-/// The open tasks, and how many are closed.
-fn list(project: &str, tasks: &[TaskReport]) -> String {
+/// The open tasks, the order in which they start, and how many are closed.
+fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
+    let now = SystemTime::now();
     let project = one_line(project);
     if tasks.is_empty() {
         return format!("the project \"{project}\" has no tasks\n");
@@ -194,8 +212,9 @@ fn list(project: &str, tasks: &[TaskReport]) -> String {
     let mut text = if open.is_empty() {
         format!("the project \"{project}\" has no open tasks\n")
     } else {
-        rows(&open, SystemTime::now())
+        rows(&open, now)
     };
+    text += &queue::order(tasks, next, now);
     if !closed.is_empty() {
         let plural = if closed.len() == 1 { "" } else { "s" };
         let _ = writeln!(
@@ -274,10 +293,8 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
 
 /// The other tasks or the gate of another task that the task waits for.
 fn waits_for(task: &TaskReport) -> Option<String> {
-    if !task.held_back_by.is_empty() {
-        return Some(dependency::describe(&task.held_back_by));
-    }
-    task.waiting_check.as_ref().map(ToString::to_string)
+    let gate = || task.waiting_check.as_ref().map(ToString::to_string);
+    queue::waits_for_tasks(task).or_else(gate)
 }
 
 /// What the agent or the gate that runs is doing, if there is something to say about it.
@@ -429,9 +446,13 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
+    let [priority, queue, needs_you] = queue::facts(task, now);
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
+        needs_you,
+        priority,
+        queue,
         ("reason", Some(task.reason.clone())),
         ("branch", Some(task.branch.clone())),
         (
@@ -734,6 +755,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
+    use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
@@ -752,6 +774,8 @@ mod tests {
             reason: "ready".to_owned(),
             waiting_check: None,
             held_back_by: Vec::new(),
+            priority: Priority::Normal,
+            turn: None,
             activity: Some(Activity {
                 last_output: Some(last_output),
                 waits_for_user,

@@ -1,7 +1,8 @@
 //! What a task needs: the tasks that have to be done before it starts.
 //!
-//! Only the IDs are recorded, with the creation of the task. What holds a task back comes
-//! from the states of the others whenever somebody asks, so it is never out of date.
+//! Only the IDs are recorded, with the creation of the task and when the user changes them.
+//! What holds a task back comes from the states of the others whenever somebody asks, so it
+//! is never out of date.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -17,6 +18,14 @@ pub struct Holder {
     pub task: TaskId,
     /// The state that it is in.
     pub state: TaskState,
+}
+
+impl Holder {
+    /// Whether the user gave the task up. Nothing that Nook does by itself makes it pass
+    /// anymore.
+    pub(crate) fn was_given_up(&self) -> bool {
+        matches!(self.state, TaskState::Cleaned | TaskState::Dropped)
+    }
 }
 
 impl fmt::Display for Holder {
@@ -54,6 +63,19 @@ pub fn describe(holders: &[Holder]) -> String {
     format!("waits for {}", holders.join(", "))
 }
 
+/// Says the same, and which tasks in `stuck_behind` the user gave up that only others wait
+/// for: `waits for task 2 (waiting), stuck behind task 1 (dropped)`.
+#[must_use]
+pub fn describe_stuck(holders: &[Holder], stuck_behind: &[Holder]) -> String {
+    let others = { stuck_behind.iter() }.filter(|holder| !holders.contains(holder));
+    let others: Vec<String> = others.map(ToString::to_string).collect();
+    let text = describe(holders);
+    if others.is_empty() {
+        return text;
+    }
+    format!("{text}, stuck behind {}", others.join(", "))
+}
+
 /// The tasks of the circle that there would be if `id` needed the tasks in `after`, from
 /// `id` on, each one before one that it needs. `after_of` gives what another task needs.
 pub(crate) fn circle<'a>(
@@ -79,7 +101,7 @@ pub(crate) fn circle<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{circle, describe, holders};
+    use super::{Holder, circle, describe, describe_stuck, holders};
     use crate::task::{TaskId, TaskState};
     use strum::VariantArray as _;
 
@@ -108,6 +130,24 @@ mod tests {
         assert_eq!(
             describe(&holders),
             "waits for task 2 (needs review), task 3 (cleaned, so it never passes), task 4 (error)"
+        );
+    }
+
+    #[test]
+    fn a_task_that_was_given_up_is_named_once() {
+        let holder = |id, state| Holder {
+            task: TaskId::new(id).unwrap(),
+            state,
+        };
+        let dropped = holder(1, TaskState::Dropped);
+        let waiting = holder(2, TaskState::Waiting);
+        assert_eq!(
+            describe_stuck(&[dropped], &[dropped]),
+            "waits for task 1 (dropped)"
+        );
+        assert_eq!(
+            describe_stuck(&[waiting], &[dropped]),
+            "waits for task 2 (waiting), stuck behind task 1 (dropped)"
         );
     }
 

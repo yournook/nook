@@ -12,6 +12,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_core::queue::Priority;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -887,6 +888,7 @@ impl App {
                         issue,
                         title: None,
                         after: Vec::new(),
+                        priority: Priority::Normal,
                     })
                 } else {
                     Request::Run(NewTask {
@@ -898,6 +900,7 @@ impl App {
                         issue,
                         title: None,
                         after: Vec::new(),
+                        priority: Priority::Normal,
                     })
                 });
             }
@@ -1587,6 +1590,7 @@ mod tests {
     use nook_core::pull_request::{
         MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     };
+    use nook_core::queue::Priority;
     use nook_core::scheduler::{NewTask, Work};
     use nook_core::status::TaskReport;
     use nook_core::task::{Task, TaskId, TaskState};
@@ -3315,6 +3319,7 @@ mod tests {
             issue: None,
             title: None,
             after: Vec::new(),
+            priority: Priority::Normal,
         });
         assert_eq!(asked.2, expected);
 
@@ -3385,6 +3390,7 @@ mod tests {
                 issue: None,
                 title: None,
                 after: Vec::new(),
+                priority: Priority::Normal,
             });
             assert_eq!(asked.2, expected);
 

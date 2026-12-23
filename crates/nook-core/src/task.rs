@@ -18,6 +18,7 @@ use crate::dependency::Holder;
 use crate::event::{CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, unix_millis};
 use crate::issue::Issue;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::queue::{Priority, Turn};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -265,11 +266,18 @@ pub struct Task {
     /// Waiting. No event says it: it comes from the other tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back_by: Vec<Holder>,
+    /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
+    pub priority: Priority,
+    /// Where it is among the tasks that wait to start, if it is one of them.
+    pub turn: Option<Turn>,
     /// When the task entered its current state, in milliseconds since the epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
     /// The sequence number of the event with which it did.
     pub state_event: u64,
+    /// The sequence number of the event that asked for its last run: its creation, or the
+    /// change of its state with which the run began or began to wait.
+    pub run_event: u64,
     /// How many runs the task has had, counting the one that runs or is to run: 1, and one
     /// more for each recheck, each retry, and each conversation, also if nothing happened
     /// in it.
@@ -344,6 +352,21 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
+    }
+
+    /// The priority that decides when the task starts: its own, or the one that it
+    /// [took over](crate::queue::TakenOver).
+    #[must_use]
+    pub fn effective_priority(&self) -> Priority {
+        let taken_over = self.turn.as_ref().and_then(|turn| turn.taken_over);
+        taken_over.map_or(self.priority, |taken_over| taken_over.priority)
+    }
+
+    /// The Dropped and Cleaned tasks that it waits for, directly or through others. As long
+    /// as there is one, the task needs a person.
+    #[must_use]
+    pub fn stuck_behind(&self) -> &[Holder] {
+        self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
     }
 
     /// Whether the task takes one of the slots of its project.
@@ -426,6 +449,7 @@ pub(crate) mod samples {
 
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
+    use crate::queue::Priority;
 
     /// A task in `state` of which nothing else is known.
     pub(crate) fn task(state: TaskState) -> Task {
@@ -436,6 +460,7 @@ pub(crate) mod samples {
             state,
             reason: "test".to_owned(),
             state_event: 1,
+            run_event: 1,
             runs: 1,
             checks_passed: None,
             prompt: None,
@@ -452,6 +477,8 @@ pub(crate) mod samples {
             talks: false,
             after: Vec::new(),
             held_back_by: Vec::new(),
+            priority: Priority::Normal,
+            turn: None,
             issue: None,
             by_label: false,
             issue_change: IssueChange::default(),

@@ -24,6 +24,7 @@ use nook_core::pull_request::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
@@ -59,12 +60,22 @@ impl Fixture {
     }
 
     /// The standard output of a command that succeeds, with a fixed home
-    /// directory in place of the temporary one.
+    /// directory in place of the temporary one, and with fixed times.
     fn stdout(&self, args: &[&str]) -> String {
         let output = self.nook(args);
         assert!(output.status.success(), "{}", stderr_of(&output));
         let home = self.home.path().to_str().expect("the path is UTF-8");
-        stdout_of(&output).replace(home, "/home/dev")
+        let mut text = stdout_of(&output).replace(home, "/home/dev");
+        for (before, time) in [("\"since_ms\": ", "1700000000000"), ("waited ", "5m")] {
+            let mut parts = text.split(before);
+            let mut fixed = parts.next().unwrap_or_default().to_owned();
+            for part in parts {
+                let after = part.trim_start_matches(|char: char| char.is_ascii_alphanumeric());
+                fixed.extend([before, time, after]);
+            }
+            text = fixed;
+        }
+        text
     }
 
     /// Records a task as the daemon would have. Call it while the daemon runs:
@@ -91,6 +102,7 @@ impl Fixture {
                     title: None,
                     by_label: false,
                     after,
+                    priority: Priority::Normal,
                 }
             })
             .expect("the task should be created")
@@ -784,6 +796,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
+    include_str!("../../../docs/status-json/turn.md"),
 );
 
 #[test]

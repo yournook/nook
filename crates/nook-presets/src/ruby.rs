@@ -464,6 +464,34 @@ mod tests {
     }
 
     #[test]
+    fn a_gem_that_extends_rails_is_tested_as_a_gem() {
+        // It has bin/rails, and only the application of its tests has config/application.rb.
+        let engine = file(
+            "ruby",
+            &[
+                ("Gemfile", "gemspec\n"),
+                ("Rakefile", "Rake::TestTask.new(:test)\n"),
+                ("bin/rails", ""),
+                ("test/dummy/config/application.rb", ""),
+            ],
+        );
+        assert_eq!(gates(&engine), [("test", "bundle exec rake test")]);
+    }
+
+    #[test]
+    fn rspec_runs_only_if_it_is_installed_and_has_specs() {
+        let gem = ("Gemfile", "gem 'rspec'\n");
+        let specs = ("spec/a_spec.rb", "");
+        let without_specs = file("ruby", &[gem]);
+        assert_eq!(gates(&without_specs), []);
+        // Minitest can have its tests in spec/ too.
+        let without_the_gem = file("ruby", &[("Gemfile", "gem 'minitest'\n"), specs]);
+        assert_eq!(gates(&without_the_gem), []);
+        let with_both = file("ruby", &[gem, specs]);
+        assert_eq!(gates(&with_both), [("rspec", "bundle exec rspec")]);
+    }
+
+    #[test]
     fn someone_can_name_the_kind_before_there_is_a_project() {
         let file = file("ruby", &[]);
         assert_eq!(setup(&file), None);

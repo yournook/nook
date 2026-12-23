@@ -163,6 +163,15 @@ fn a_task_takes_over_the_priority_of_one_that_waits_for_it_through_another() {
 }
 
 #[test]
+fn a_task_takes_over_nothing_from_one_with_the_same_priority() {
+    for priority in [Low, Normal, Urgent] {
+        let project = Project::new(&[(priority, &[]), (priority, &[2])]);
+        let turn = project.task(2).turn.unwrap();
+        assert_eq!(turn.taken_over, None, "{priority}");
+    }
+}
+
+#[test]
 fn a_change_moves_a_task_and_those_that_it_waits_for() {
     let tasks: [(Priority, &[u64]); 4] =
         [(Normal, &[]), (Low, &[]), (Normal, &[3]), (Urgent, &[4])];

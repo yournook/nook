@@ -104,3 +104,48 @@ fn ways_out(task: &TaskReport) -> Option<String> {
     };
     Some(format!("{free}, or give it up with `nook task drop {id}`"))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use nook_core::queue::Priority::{self, Low, Normal, Urgent};
+    use nook_core::queue::{TakenOver, Turn};
+    use nook_core::status::TaskReport;
+    use nook_core::task::{TaskId, TaskState};
+
+    use super::facts;
+
+    #[test]
+    fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
+        let said = |priority: Priority, taken_over: Option<Priority>| {
+            let id = |id| TaskId::new(id).expect("the ID is valid");
+            let task = TaskReport {
+                id: id(2),
+                branch: "nook/2".to_owned(),
+                state: TaskState::Queued,
+                reason: "waiting for one of 1 slots".to_owned(),
+                waiting_check: None,
+                held_back_by: Vec::new(),
+                priority,
+                turn: Some(Turn {
+                    since: UNIX_EPOCH,
+                    place: Some(1),
+                    taken_over: taken_over.map(|priority| TakenOver {
+                        priority,
+                        from: id(5),
+                    }),
+                    stuck_behind: Vec::new(),
+                }),
+                activity: None,
+            };
+            let [(name, said), ..] = facts(&task, UNIX_EPOCH);
+            assert_eq!(name, "priority");
+            said
+        };
+        assert_eq!(said(Normal, None), None);
+        assert_eq!(said(Low, None).as_deref(), Some("low"));
+        let taken_over = said(Normal, Some(Urgent));
+        assert_eq!(taken_over.as_deref(), Some("normal, urgent for task 5"));
+    }
+}

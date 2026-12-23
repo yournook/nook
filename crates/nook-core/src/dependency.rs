@@ -101,7 +101,7 @@ pub(crate) fn circle<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{circle, describe, holders};
+    use super::{Holder, circle, describe, describe_stuck, holders};
     use crate::task::{TaskId, TaskState};
     use strum::VariantArray as _;
 
@@ -130,6 +130,24 @@ mod tests {
         assert_eq!(
             describe(&holders),
             "waits for task 2 (needs review), task 3 (cleaned, so it never passes), task 4 (error)"
+        );
+    }
+
+    #[test]
+    fn a_task_that_was_given_up_is_named_once() {
+        let holder = |id, state| Holder {
+            task: TaskId::new(id).unwrap(),
+            state,
+        };
+        let dropped = holder(1, TaskState::Dropped);
+        let waiting = holder(2, TaskState::Waiting);
+        assert_eq!(
+            describe_stuck(&[dropped], &[dropped]),
+            "waits for task 1 (dropped)"
+        );
+        assert_eq!(
+            describe_stuck(&[waiting], &[dropped]),
+            "waits for task 2 (waiting), stuck behind task 1 (dropped)"
         );
     }
 

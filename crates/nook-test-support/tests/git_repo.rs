@@ -2,7 +2,7 @@ mod common;
 
 use std::path::Path;
 
-use nook_test_support::{FakeGitHub, TempHome, TestRepo, git};
+use nook_test_support::{FakeGitHub, TempHome, TestRepo, git, write_executable};
 
 /// Builds a repository with several commits and a branch, and returns the
 /// hash of its last commit.
@@ -138,6 +138,18 @@ fn a_change_of_one_repository_is_in_no_other() {
 }
 
 #[test]
+fn a_command_that_does_not_refresh_the_index_sees_no_change_after_a_first_commit() {
+    let home = TempHome::new();
+    // At least the second one is a copy, and the files of both exist at the same time.
+    for name in ["one", "two"] {
+        let repo = TestRepo::init(home.path().join(name));
+        repo.write("README", "hi\n").write("src/main.rs", "\n");
+        repo.commit("init");
+        assert_eq!(repo.git(&["diff-files"]), "", "{name}");
+    }
+}
+
+#[test]
 fn a_file_that_names_the_home_is_committed_as_it_is() {
     for _ in 0..2 {
         let home = TempHome::new();
@@ -150,9 +162,24 @@ fn a_file_that_names_the_home_is_committed_as_it_is() {
 }
 
 #[test]
-fn the_second_test_needs_no_git_for_what_the_first_one_did() {
+fn the_second_test_only_refreshes_the_index_of_what_the_first_one_did() {
     let setup = TempHome::new();
     let shared = setup.path().join("shared");
+    let all = std::env::var("PATH").unwrap();
+    let real = std::env::split_paths(&all)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .unwrap();
+    let only_refresh = setup.path().join("bin");
+    std::fs::create_dir(&only_refresh).unwrap();
+    let log = setup.path().join("log");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> '{}'\ncase \"$*\" in\n\
+         *' update-index --refresh') exec '{}' \"$@\" ;;\nesac\nexit 1\n",
+        log.display(),
+        real.display()
+    );
+    write_executable(&only_refresh.join("git"), &script);
     let begin = |name: &str, path: &str| {
         let output = common::run_test_in_child("first_steps_inner", |command| {
             command
@@ -162,8 +189,9 @@ fn the_second_test_needs_no_git_for_what_the_first_one_did() {
         });
         common::assert_child_passed(&output);
     };
-    begin("one", &std::env::var("PATH").unwrap());
-    begin("two", "/nonexistent");
+    begin("one", &all);
+    begin("two", only_refresh.to_str().unwrap());
+    assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
 
     let kept = || {
         let entries = std::fs::read_dir(&shared).unwrap();

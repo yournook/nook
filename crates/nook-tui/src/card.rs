@@ -30,8 +30,9 @@ const WIDTH_FOR_STEPS: u16 = 27;
 /// What the state of a task means on every screen.
 pub(crate) struct Standing {
     /// Where the task is on the board, or `None` for one that is not there. A task that
-    /// passed needs the user as long as its pull request does, and one that runs as long as
-    /// its agent waits for them.
+    /// passed needs the user as long as its pull request does, one that runs as long as
+    /// its agent waits for them, and one that waits as long as it is behind a task that was
+    /// dropped or cleaned.
     pub(crate) group: Option<Group>,
     /// The three states of a task that works share one, and its card says which of them it
     /// is. Color is never the only difference.
@@ -57,6 +58,10 @@ impl Standing {
         let approved = if reviewed { "✓" } else { "-" };
         // `▸` is what Nook runs now.
         let (group, mark, hue, steps) = match overview.state {
+            // It would wait forever.
+            TaskState::Waiting if !overview.stuck_behind().is_empty() => {
+                (Some(NeedsYou), "?", Yellow, ["·", "·", "?"])
+            }
             TaskState::Waiting | TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
             TaskState::Running if overview.waits_for_user() => {
                 (Some(NeedsYou), "?", Yellow, ["?", "·", "·"])
@@ -171,10 +176,13 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         TaskState::Failed | TaskState::Error if overview.note.is_some() => {
             format!("note · {}", overview.reason)
         }
-        // The column of the tasks that wait is narrow, so the tasks come before the words.
+        // The column of the tasks that wait is narrow, so the tasks come before the words,
+        // and the ones that the user gave up before all others.
         TaskState::Waiting => {
-            let whole = dependency::describe(&overview.held_back_by);
-            let (words, tasks) = whole.split_at("waits for".len());
+            let stuck_behind = overview.stuck_behind();
+            let whole = dependency::describe_stuck(&overview.held_back_by, stuck_behind);
+            let end = { whole.find(" stuck behind") }.unwrap_or("waits for".len());
+            let (words, tasks) = whole.split_at(end);
             return (words.to_owned(), tasks.to_owned());
         }
         TaskState::Queued
@@ -587,6 +595,23 @@ mod tests {
         assert_eq!(fitted(49), said);
         assert_eq!(fitted(45), "wait… task 12 (needs review), task 3 (failed)");
         assert_eq!(fitted(14), "task 12 (need…");
+    }
+
+    #[test]
+    fn a_task_behind_a_dropped_one_needs_the_user_also_through_another() {
+        let first = stuck(2, (1, TaskState::Dropped));
+        let second = stuck(3, (2, TaskState::Waiting));
+
+        assert_eq!(reason(&first, now()), "waits for task 1 (dropped)");
+        let said = "waits for task 2 (waiting), stuck behind task 1 (dropped)";
+        assert_eq!(reason(&second, now()), said);
+        // Without room for all of it, the task that was dropped is what counts.
+        let fitted = fit_reason(&second, now(), 36, true);
+        assert_eq!(fitted, "waits… stuck behind task 1 (dropped)");
+        for stuck in [first, second] {
+            assert_eq!(Standing::of(&stuck).group, Some(Group::NeedsYou));
+            assert_eq!(Standing::of(&stuck).mark, Mark::Still("?"));
+        }
     }
 
     #[test]

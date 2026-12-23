@@ -1,5 +1,6 @@
 //! `nook task`: manage the tasks of a project.
 
+pub mod change;
 pub mod log;
 pub mod pull_request;
 
@@ -191,6 +192,7 @@ pub enum TaskCommand {
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
     },
+    Change(change::ChangeArgs),
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
@@ -204,6 +206,10 @@ pub enum TaskCommand {
     /// was edited, because Nook does not commit those, or if another branch is
     /// checked out in it. Stop an active task first, and wait for one that is
     /// being pushed.
+    ///
+    /// The tasks that wait for it need you then: take the dependency away with
+    /// `nook task change`, or drop them too. They also go on once you retry this one
+    /// and it passes.
     ///
     /// `nook status --closed` lists the task, and `nook task retry` runs it again
     /// from its branch. Use `nook task clean` after you merged the branch.
@@ -220,8 +226,9 @@ pub enum TaskCommand {
     /// branch. `nook task drop` gives one up, and can be undone.
     ///
     /// A task that is waiting or queued for a retry is cancelled, and its worktree is
-    /// removed as for a finished one. A cleaned task never passes, so a task that was
-    /// created to start after it keeps waiting.
+    /// removed as for a finished one. A cleaned task never passes, so the tasks that wait
+    /// for it need you: take the dependency away with `nook task change`, or drop them
+    /// too.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
@@ -293,6 +300,7 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                 _ => println!("retrying task {id}"),
             }
         }
+        TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),

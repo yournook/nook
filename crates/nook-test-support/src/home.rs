@@ -8,6 +8,21 @@ use tempfile::TempDir;
 
 use crate::git::isolate_git;
 
+/// How the names of the homes begin.
+const PREFIX: &str = "nk";
+
+/// The directory that the homes are in.
+fn parent() -> PathBuf {
+    std::env::var_os("NOOK_TEST_TMP").map_or_else(|| "/tmp".into(), PathBuf::from)
+}
+
+/// Whether `text` has the path of a [`TempHome`] of any test in it.
+pub(crate) fn names_a_home(text: &[u8]) -> bool {
+    let home = parent().join(PREFIX).into_os_string();
+    let home = home.as_encoded_bytes();
+    text.windows(home.len()).any(|part| part == home)
+}
+
 /// A temporary home directory with a path short enough for a Unix socket.
 ///
 /// Socket paths are limited to about 104 bytes on macOS, and the default
@@ -29,10 +44,9 @@ impl TempHome {
     /// Panics if the directory cannot be created.
     #[must_use]
     pub fn new() -> Self {
-        let parent = std::env::var_os("NOOK_TEST_TMP").unwrap_or_else(|| "/tmp".into());
         let dir = tempfile::Builder::new()
-            .prefix("nk")
-            .tempdir_in(parent)
+            .prefix(PREFIX)
+            .tempdir_in(parent())
             .expect("temporary home should be created");
         let path = dir
             .path()

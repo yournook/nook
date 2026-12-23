@@ -591,6 +591,16 @@ async fn a_submodule_can_be_in_a_repository_with_a_colon_in_its_path() {
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
 }
 
+/// Git separates the directories that it prints with line breaks.
+#[tokio::test]
+async fn a_repository_can_have_a_line_break_in_its_path() {
+    let fixture = Fixture::in_directory("a\nb", "", &["grep changed code"]);
+
+    let task = fixture.run("echo changed > code").await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+}
+
 /// `ignore = all` keeps the submodule out of most of what Git prints.
 #[tokio::test]
 async fn another_commit_of_a_submodule_is_a_change_whatever_gitmodules_says() {

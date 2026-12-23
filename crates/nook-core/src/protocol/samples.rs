@@ -9,6 +9,7 @@ pub(crate) mod issue;
 mod note_issue;
 mod project;
 mod pull_request;
+pub(crate) mod queue;
 mod recheck;
 mod retry;
 pub(crate) mod status;
@@ -63,6 +64,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("prepared", Samples::of_events(crate::prepared::event::samples::all())),
         ("project", project::all()),
         ("pull_request", pull_request::all()),
+        ("queue", queue::all()),
         ("recheck", recheck::all()),
         ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
         ("refs", Samples::of_events(crate::refs::event::samples::all())),

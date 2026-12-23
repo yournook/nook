@@ -1,0 +1,65 @@
+ nook app  ? help                             3 need you  0/4 running  1 closed
+ Needs you 3
+ ▌? 3   Task number 3                     wa… stuck behind task 1 (dropped) 40s
+  ? 2   Task number 2                     waits for task 1 (dropped)        40s
+  ! 4   Task number 4                     setup exited with code 1          25m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:45-45 reversed
+0:46-46 bold | reversed
+0:47-47 reversed
+0:48-51 bold | reversed
+0:52-52 reversed
+0:53-55 bold | reversed
+0:56-56 reversed
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-18 bold
+2:20-20 bold
+2:76-78 dim
+3:2-2 bold
+3:4-4 dim
+3:8-11 bold
+3:13-18 bold
+3:20-20 bold
+3:76-78 dim
+4:2-2 bold
+4:4-4 dim
+4:8-11 bold
+4:13-18 bold
+4:20-20 bold
+4:76-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:37-37 bold
+23:45-45 bold

@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use crate::event::{AgentNote, StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::queue::Priority;
 use crate::store::EventStore;
 use crate::task::TaskState;
 
@@ -54,6 +55,7 @@ pub(crate) fn created(branch: &str) -> TaskCreated {
         title: None,
         by_label: false,
         after: Vec::new(),
+        priority: Priority::Normal,
     }
 }
 

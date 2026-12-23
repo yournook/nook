@@ -10,6 +10,7 @@ use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
@@ -587,6 +588,7 @@ fn a_task_in_any_other_state_is_refused() {
                 title: None,
                 by_label: false,
                 after: Vec::new(),
+                priority: Priority::Normal,
             }
         };
         let id = fixture

@@ -103,10 +103,19 @@ impl Engine {
                 Response::InterruptRequested
             }
             Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
-            Request::ListTasks { project } => Response::Tasks {
-                tasks: s.tasks(&project).await?,
-                issues: s.with_store(&project, EventStore::issue_sync).await?,
-            },
+            Request::ListTasks { project } => {
+                let tasks = s.tasks(&project).await?;
+                Response::Tasks {
+                    next: s.next_of(&project, &tasks).await?,
+                    tasks,
+                    issues: s.with_store(&project, EventStore::issue_sync).await?,
+                }
+            }
+            Request::ChangeTask {
+                project,
+                task,
+                change,
+            } => s.change_task(project, task, change).await?.into(),
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
             }

@@ -1,8 +1,8 @@
 //! Starting tasks within the limit of their project.
 //!
 //! At most `max_parallel` tasks of a project are active, that is Preparing,
-//! Running, or Verifying. The rest wait in Queued and start in the order they
-//! were queued. A conversation takes no slot and waits for none, because the user is
+//! Running, or Verifying. The rest wait in Queued and start in the order that
+//! [`crate::queue`] says. A conversation takes no slot and waits for none, because the user is
 //! there. A task that needs others waits in Waiting until they are done, see
 //! [`crate::dependency`], and is queued then. The event store is the only record of all
 //! this, so a restarted daemon goes on from it.
@@ -40,6 +40,7 @@ mod note_issue;
 mod project;
 mod pull_request;
 mod push;
+mod queue;
 mod recheck;
 mod request;
 mod retry;

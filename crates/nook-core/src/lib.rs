@@ -46,6 +46,7 @@ mod private;
 pub mod project;
 pub mod protocol;
 pub mod pull_request;
+pub mod queue;
 mod recheck;
 pub mod recovery;
 pub mod refs;

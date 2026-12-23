@@ -32,11 +32,28 @@ The proofs hold only with these details:
 
 - **A queued task can lose its turn.** A dependency that was Passed runs again if a person starts a conversation about it or a fix. A task that depends on it and is already Queued must not start then. So the dependencies are looked at when a task starts, not only when it leaves Waiting.
 - **A conversation or a recheck does not wait for dependencies.** Both are about a task that was prepared before, when its dependencies were done. A new conversation with dependencies does wait for them.
-- **A closed dependency can hold a task forever.** Cleaned does not count as Passed, and nothing leaves it. The task that depends on it waits until a person removes the dependency.
+- **A closed dependency can hold a task forever.** Cleaned does not count as Passed, and nothing leaves it. The task that depends on it waits until a person removes the dependency. So the tasks behind a Dropped or Cleaned one, also through others, are shown among those that need a person. They stay Waiting: what they need a person for comes from the other task, and it is over once a Dropped one is retried.
 - **A stop also applies to conversations.** Rule 4 is stronger than rule 5: in a stopped project, a conversation is refused.
 - **A stop applies between the steps of a run.** The agent of a task that is Preparing does not start, and neither does the next gate of a task that is Verifying. A task whose agent ends may still become Verifying, and its gates wait.
 - **A conversation is one until its run ends.** Its gates take no slot either. If they did, they could exceed `max_parallel`, because nobody checks for a free slot when the agent ends. A recheck is no conversation, also if the run before it was one.
 - **A lower `max_parallel` stops nothing.** The tasks that run go on, so for a while there may be more than the new limit allows. No other task starts until there are fewer.
+
+## Which task is next
+
+Each time that a slot is free, Nook starts:
+
+1. Of the tasks that wait for nothing but a slot,
+2. the one with the highest priority, `urgent`, `normal`, or `low`,
+3. and of these the one that was added first. A retry or a fix counts as added when it was asked for.
+
+`nook run --priority` sets the priority, and the default is `normal`. A task takes over the highest priority among the tasks that wait for it, directly or through others, so an urgent task does not wait behind a low one. `nook status` shows the order, and both priorities.
+
+- **An urgent task stops nothing.** It starts when a slot is free.
+- **A low task can wait for a long time.** Nook shows for how long, and does not raise its priority.
+- **`nook task change` changes a Waiting or Queued task:** its priority, and what it waits for. It keeps its age. If nothing holds it back anymore, it is Queued in the same transaction, and starts if there is a slot.
+- **Only the priority that the user gave is recorded.** What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
+
+The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).
 
 ## What is proved and what is tested
 
@@ -46,11 +63,14 @@ The proofs hold only with these details:
 | Single task, 1 to 4 | Yes | Through the table |
 | Project, 1: dependencies | Yes | Yes |
 | Project, 2: failures | Yes | Yes |
-| Project, 3: no circle | Yes | Yes, for a new task. What a task depends on cannot be changed later yet |
+| Project, 3: no circle | Yes | Yes |
 | Project, 4: stop | Yes | No, the scheduler has no stop yet |
 | Project, 5: slots | Yes | Yes |
+| Order: exactly one task is next, by priority and then by age | Yes | Yes, against the rules written a second time |
+| Order: a priority is taken over through others | Yes | Yes |
+| Order: a new or an urgent task changes none that runs | Yes | Yes |
 
-The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The change that adds stops to the scheduler, or a command that changes what a task depends on, adds those actions for the event store too, and updates this table.
+The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The change that adds stops to the scheduler adds those actions for the event store too, and updates this table. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
 
 ## What this does not say
 
@@ -59,7 +79,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
-- **The order of the queue.** The model lets any queued task that may start be the next one. The order decides which task is next, not whether it may start, so the rules hold for every order. They do not say that a task gets its turn at some point.
+- **That a task gets its turn.** The rules of a project hold for every order, because the model of a project lets any queued task that may start be the next one. [The order](#which-task-is-next) says which one it is. Neither says that a task starts at some point: a low one may never start as long as others come before it.
 - **What stops a project.** The model lets a stop happen at any time, for any reason. If a failure stopped the project, the other tasks could not start anymore, which rule 2 does not allow.
 
 ## Change the table

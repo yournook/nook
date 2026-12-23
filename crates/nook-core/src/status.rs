@@ -23,6 +23,7 @@ use crate::limit::{self, GateLimit};
 use crate::note::{self, LastMessage};
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::queue::{Priority, Turn};
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
@@ -44,6 +45,11 @@ pub struct TaskReport {
     /// The tasks that a Waiting task needs and that are not done, with their states as
     /// they are now. Empty for any other task.
     pub held_back_by: Vec<Holder>,
+    /// The priority that the user gave it.
+    pub priority: Priority,
+    /// Where a Waiting or Queued task is among those that start, and since when it waits.
+    /// `None` for any other task.
+    pub turn: Option<Turn>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
 }
@@ -57,6 +63,8 @@ impl From<Task> for TaskReport {
             reason: task.reason,
             waiting_check: task.waiting_check,
             held_back_by: task.held_back_by,
+            priority: task.priority,
+            turn: task.turn,
             activity: task.activity,
         }
     }

@@ -4,6 +4,7 @@ use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};
+use crate::queue::Priority;
 use crate::scheduler::{NewTask, Work};
 use crate::task::{TaskId, event};
 
@@ -21,6 +22,7 @@ pub(crate) fn all() -> Samples {
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
                 after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
+                priority: Priority::Urgent,
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -31,6 +33,7 @@ pub(crate) fn all() -> Samples {
                 issue: Some(sample_issue()),
                 title: Some("Fix \"it\"".parse().unwrap()),
                 after: Vec::new(),
+                priority: Priority::Low,
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -41,6 +44,7 @@ pub(crate) fn all() -> Samples {
                 issue: None,
                 title: None,
                 after: Vec::new(),
+                priority: Priority::Normal,
             }),
             Request::Wait {
                 project: "app".parse().unwrap(),

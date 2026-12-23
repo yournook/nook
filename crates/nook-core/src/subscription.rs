@@ -263,6 +263,7 @@ mod tests {
     use crate::pull_request::{
         Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
     };
+    use crate::queue::{Priority, Reschedule};
     use crate::store::EventStore;
     use crate::task::{Task, TaskId, TaskState};
 
@@ -319,6 +320,13 @@ mod tests {
             task: usize,
             answers: bool,
         },
+        /// Adds the dependency on another task or takes it away.
+        Change {
+            task: usize,
+            priority: Priority,
+            on: usize,
+            adds: bool,
+        },
     }
 
     fn operation() -> impl Strategy<Value = Operation> {
@@ -343,6 +351,13 @@ mod tests {
             2 => any::<usize>().prop_map(|task| Operation::FailToPush { task }),
             2 => (any::<usize>(), any::<bool>())
                 .prop_map(|(task, answers)| Operation::AskAboutPullRequest { task, answers }),
+            3 => (
+                any::<usize>(),
+                select(vec![Priority::Low, Priority::Normal, Priority::Urgent]),
+                any::<usize>(),
+                any::<bool>(),
+            )
+                .prop_map(|(task, priority, on, adds)| Operation::Change { task, priority, on, adds }),
         ]
     }
 
@@ -507,8 +522,38 @@ mod tests {
             title: None,
             by_label: false,
             after: first.into_iter().collect(),
+            priority: Priority::Urgent,
         });
         created.unwrap();
+    }
+
+    fn reschedule(store: &mut EventStore, id: TaskId, priority: Priority, on: TaskId, adds: bool) {
+        let (after, not_after) = if adds {
+            (vec![on], Vec::new())
+        } else {
+            (Vec::new(), vec![on])
+        };
+        let change = Reschedule {
+            priority: Some(priority),
+            after,
+            not_after,
+        };
+        // It is refused if the task has started, or would wait for itself.
+        let _ = store.reschedule(id, &change);
+    }
+
+    fn record_diff(store: &mut EventStore, id: TaskId, files: usize) {
+        let file = FileChange {
+            path: "a".to_owned(),
+            is_new: false,
+            added: Some(1),
+            deleted: Some(0),
+        };
+        let summary = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: vec![file; files],
+        };
+        store.record_diff_summary(id, summary).unwrap();
     }
 
     fn run(store: &mut EventStore, operation: &Operation) {
@@ -573,17 +618,7 @@ mod tests {
             }
             Operation::Diff { task, files } => {
                 if let Some(id) = pick(*task) {
-                    let file = FileChange {
-                        path: "a".to_owned(),
-                        is_new: false,
-                        added: Some(1),
-                        deleted: Some(0),
-                    };
-                    let summary = DiffSummary {
-                        base_commit: "ba5e".to_owned(),
-                        files: vec![file; *files],
-                    };
-                    store.record_diff_summary(id, summary).unwrap();
+                    record_diff(store, id, *files);
                 }
             }
             Operation::OpenPullRequest { task, number } => {
@@ -600,6 +635,16 @@ mod tests {
                 let task = tasks.get(task % tasks.len().max(1));
                 if let Some(task) = task {
                     ask(store, task, *answers);
+                }
+            }
+            Operation::Change {
+                task,
+                priority,
+                on,
+                adds,
+            } => {
+                if let (Some(id), Some(on)) = (pick(*task), pick(*on)) {
+                    reschedule(store, id, *priority, on, *adds);
                 }
             }
         }

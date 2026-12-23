@@ -695,6 +695,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting if !overview.stuck_behind().is_empty() => {
+            ("stuck", "drop it, or free it with `nook task change`")
+        }
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
@@ -3133,6 +3136,23 @@ mod tests {
             let shown = screen(&mut app);
 
             assert!(shown.contains(button), "{button:?} is not on\n{shown}");
+        }
+    }
+
+    #[test]
+    fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_next() {
+        let behind = stuck(2, (1, TaskState::Dropped));
+        let waits = Task {
+            turn: None,
+            ..stuck(2, (1, TaskState::Running))
+        };
+        let free = "drop it, or free it with `nook task change`";
+        let next = "next: the agent, once they are done";
+        for (overview, says, not) in [(behind, free, next), (waits, next, free)] {
+            let results = results(&overview);
+            let shown = screen(&mut opened(overview, results, &named));
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+            assert!(!shown.contains(not), "{not:?} is on:\n{shown}");
         }
     }
 

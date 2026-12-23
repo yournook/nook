@@ -16,6 +16,7 @@ use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
+use nook_core::queue::Priority;
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -420,6 +421,8 @@ fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
                             reason: "a slot was free".to_owned(),
                             waiting_check: None,
                             held_back_by: Vec::new(),
+                            priority: Priority::Normal,
+                            turn: None,
                             activity: None,
                         })),
                         Request::Interrupt { .. } => Some(Response::InterruptRequested),

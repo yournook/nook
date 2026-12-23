@@ -2,9 +2,22 @@
 
 #![allow(dead_code, reason = "each test binary uses a part of this module")]
 
+use std::path::Path;
 use std::process::{Command, Output};
 
-use nook_test_support::kill_process_group;
+use nook_test_support::{isolate_git, kill_process_group};
+
+/// Runs `program` with files of at most `blocks` blocks of 512 or 1024 bytes, which depends
+/// on the shell. A write beyond that ends the program while it has the file open, so what a
+/// test could read at that moment stays there.
+pub fn with_small_files(program: &Path, blocks: u32) -> Command {
+    let mut command = Command::new("/bin/sh");
+    isolate_git(&mut command)
+        .arg("-c")
+        .arg(format!("ulimit -f {blocks} && exec \"$0\" \"$@\""))
+        .arg(program);
+    command
+}
 
 /// Runs the test `name` of the current test binary in a child process, with
 /// the environment set by `configure`, and returns its output.

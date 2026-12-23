@@ -9,7 +9,7 @@ Helpers that make nook's tests deterministic. The crate is used as a dev-depende
 - No real agent. Use a `FakeAgent`, a shell script with known behavior.
 - No fixed sleeps to wait for a state. Use `wait_until`.
 - Never let a result depend on how long a fake agent sleeps. To act while an agent or its child is running, make it wait on a `Step::WaitForFile` gate, check that it is waiting, act, then create the file.
-- If a test reads a file while the script that writes it still runs, the script writes it under another name and renames it. Otherwise the test can read it empty or half written. `FakeAgent` and `FakeClaude` do this for their files.
+- If a test reads a file while the script that writes it still runs, the script writes it under another name and renames it. Otherwise the test can read it empty or half written. `FakeAgent`, `FakeClaude` and `FakeGitHub` do this for their files. The same holds for a file that a test writes while a script may read it. If a script adds lines to a file, the test leaves out a last line that has no newline yet.
 - Never write a loop that waits or a long `sleep` into a script by hand. See [How a script waits](#how-a-script-waits).
 - Run Git through `isolate_git`, `git` or `TestRepo`, never plain `git`, so the developer's Git setup cannot change the result.
 

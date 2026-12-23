@@ -5,11 +5,13 @@ use std::path::Path;
 
 use crate::go::GO;
 use crate::javascript::JAVASCRIPT;
+use crate::python::PYTHON;
+use crate::ruby::RUBY;
 use crate::rust::RUST;
 
 /// Every kind that Nook can find, in the order in which their gates run. JavaScript is last,
 /// because its build can write files that Git does not ignore, and no gate starts after that.
-const PRESETS: &[&Preset] = &[&RUST, &GO, &JAVASCRIPT];
+const PRESETS: &[&Preset] = &[&RUST, &GO, &RUBY, &PYTHON, &JAVASCRIPT];
 
 /// Stands for a project of no known kind. It adds nothing to the file, which then has examples.
 static NONE: Preset = Preset {
@@ -23,6 +25,7 @@ static NONE: Preset = Preset {
     protect: &[],
     risk: &[],
     copy: &[],
+    parallel: |_| Parallel::Safe,
 };
 
 /// A kind of project, and what its `nook.toml` has.
@@ -48,9 +51,32 @@ pub struct Preset {
     pub protect: &'static [Rule],
     /// The files whose change is a high risk.
     pub risk: &'static [Rule],
-    /// Files that Git does not track and a task needs. The `nook.toml` names those that
-    /// exist, because a missing one stops every task.
+    /// Files that a task needs and that Git often does not have. The `nook.toml` names those
+    /// that exist and that Git does not track, because a missing one stops every task.
     pub copy: &'static [&'static str],
+    /// Whether tasks of the project with this top directory can run at the same time.
+    pub parallel: fn(&Path) -> Parallel,
+}
+
+/// Whether tasks that run at the same time disturb each other, for example because their tests
+/// use one database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parallel {
+    /// They do not.
+    Safe,
+    /// They do not if they have the variables `env`, whose values differ between tasks. The
+    /// file has `why` as a comment.
+    With {
+        /// The names and the values, for `[env]`.
+        env: &'static [(&'static str, &'static str)],
+        /// Why, in one or more lines.
+        why: &'static str,
+    },
+    /// They do, so only one runs at a time. The file has `why` as a comment.
+    OneAtATime {
+        /// Why, in one or more lines.
+        why: &'static str,
+    },
 }
 
 /// A command that prepares a worktree.
@@ -162,17 +188,20 @@ mod tests {
 
         std::fs::write(dir.path().join("package.json"), "").unwrap();
         std::fs::write(dir.path().join("go.mod"), "").unwrap();
-        assert_eq!(found(), ["rust", "go", "javascript"]);
+        std::fs::write(dir.path().join("requirements.txt"), "").unwrap();
+        std::fs::write(dir.path().join("Gemfile"), "").unwrap();
+        assert_eq!(found(), ["rust", "go", "ruby", "python", "javascript"]);
     }
 
     #[test]
     fn every_kind_can_be_named_and_an_unknown_name_lists_them() {
-        for name in ["rust", "go", "javascript", "none"] {
+        for name in ["rust", "go", "ruby", "python", "javascript", "none"] {
             assert_eq!(Preset::named(name).unwrap().name, name);
         }
         assert_eq!(
             Preset::named("Rust").unwrap_err().to_string(),
-            "unknown kind of project \"Rust\", expected one of: rust, go, javascript, none"
+            "unknown kind of project \"Rust\", expected one of: rust, go, ruby, python, \
+             javascript, none"
         );
     }
 }

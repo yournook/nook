@@ -8,6 +8,7 @@ pub use nook_presets::{Draft, Preset};
 
 use crate::Error;
 use crate::config::{self, Kind};
+use crate::git::git;
 use crate::paths::NookDir;
 use crate::project::{self, DisplayName, Registration};
 
@@ -44,9 +45,20 @@ impl Proposal {
     /// The file if the project is of all the kinds `presets`.
     #[must_use]
     pub fn draft(&self, presets: &[&'static Preset]) -> Draft {
-        nook_presets::draft(&self.root, presets, |commands| {
-            Kind::of_template().template(commands)
-        })
+        nook_presets::draft(
+            &self.root,
+            presets,
+            |file| self.is_tracked(file),
+            |commands| Kind::of_template().template(commands),
+        )
+    }
+
+    /// Whether Git has `file`, so that every worktree has it too. Nook leaves a copied file out
+    /// of the commit of a task, so a change of a tracked one would get lost. If Git cannot say
+    /// it, the file is not taken for tracked, because a task that lacks a file fails.
+    fn is_tracked(&self, file: &str) -> bool {
+        let listed = git(&self.root, ["ls-files", "--error-unmatch", "--", file]).succeeds();
+        listed.unwrap_or(false)
     }
 }
 
@@ -224,6 +236,7 @@ mod tests {
         protect: &[],
         risk: &[],
         copy: &[],
+        parallel: |_| nook_presets::Parallel::Safe,
     };
 
     #[test]
@@ -281,7 +294,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rules_of_javascript_and_go_are_about_these_files() {
+    fn the_rules_of_each_kind_are_about_these_files() {
         for (name, path, expected) in [
             ("javascript", "tsconfig.json", "protected"),
             ("javascript", "packages/a/tsconfig.build.json", "protected"),
@@ -309,9 +322,63 @@ mod tests {
             ("go", "db/migrations/1.sql", "high risk"),
             ("go", ".github/workflows/ci.yml", "high risk"),
             ("go", "internal/a.go", "free"),
+            ("ruby", ".rubocop.yml", "protected"),
+            ("ruby", "engines/a/.rubocop_todo.yml", "protected"),
+            ("ruby", ".rspec", "protected"),
+            ("ruby", "config/brakeman.ignore", "protected"),
+            ("ruby", "test/models/a_test.rb", "test"),
+            ("ruby", "test/fixtures/a.yml", "test"),
+            ("ruby", "spec/rails_helper.rb", "test"),
+            ("ruby", "lib/a_spec.rb", "test"),
+            ("ruby", "Gemfile", "high risk"),
+            ("ruby", "Gemfile.lock", "high risk"),
+            ("ruby", "small.gemspec", "high risk"),
+            ("ruby", "db/migrate/1_a.rb", "high risk"),
+            ("ruby", "db/cache_migrate/1_a.rb", "high risk"),
+            ("ruby", ".github/workflows/ci.yml", "high risk"),
+            ("ruby", "app/models/latest.rb", "free"),
+            ("python", "ruff.toml", "protected"),
+            ("python", "mypy.ini", "protected"),
+            ("python", "pyrightconfig.json", "protected"),
+            ("python", "backend/pytest.ini", "protected"),
+            ("python", "test_small.py", "test"),
+            ("python", "small/a_test.py", "test"),
+            ("python", "shop/tests.py", "test"),
+            ("python", "conftest.py", "test"),
+            ("python", "tests/data/a.json", "test"),
+            ("python", "test/a.py", "test"),
+            ("python", "pyproject.toml", "high risk"),
+            ("python", "setup.cfg", "high risk"),
+            ("python", "uv.lock", "high risk"),
+            ("python", "poetry.lock", "high risk"),
+            ("python", "pdm.lock", "high risk"),
+            ("python", "Pipfile.lock", "high risk"),
+            ("python", "requirements-dev.txt", "high risk"),
+            ("python", "requirements/base.txt", "high risk"),
+            ("python", "shop/migrations/0001_initial.py", "high risk"),
+            ("python", "app/alembic/versions/1_a.py", "high risk"),
+            ("python", ".github/workflows/ci.yml", "high risk"),
+            ("python", "small/latest.py", "free"),
         ] {
             assert_eq!(said_about(name, path), expected, "{name}: {path}");
         }
+    }
+
+    #[test]
+    fn a_file_that_git_has_is_not_copied() {
+        let temp = TempHome::new();
+        let repo = TestRepo::init(temp.path().join("repo"));
+        repo.write("config/database.yml", "").commit("start");
+        repo.write("config/master.key", "secret");
+        let proposal = Proposal {
+            root: repo.path().to_owned(),
+            found: Vec::new(),
+        };
+
+        let draft = proposal.draft(&[Preset::named("ruby").unwrap()]);
+
+        assert_eq!(draft.copied, ["config/master.key"]);
+        assert_eq!(read(&draft).worktree.copy, [Path::new("config/master.key")]);
     }
 
     #[test]

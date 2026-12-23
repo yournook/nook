@@ -7,7 +7,9 @@
 //! `PATH` and a `SHELL` of the test's choosing, as `daemon_shutdown.rs` does.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fs::File;
+use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
 use std::time::{Duration, Instant};
@@ -203,6 +205,38 @@ async fn an_env_override_wins_over_the_login_shell() {
 
     assert_eq!(from_login, "from-profile");
     assert_eq!(from_config, "from-config");
+}
+
+#[tokio::test]
+async fn a_value_can_have_the_number_and_the_project_of_the_task_and_nothing_else() {
+    let home = TempHome::new();
+    let value = "nook-$NOOK_TASK_ID-$NOOK_PROJECT $NOOK_BRANCH $HOME";
+    let other = OsString::from_vec(b"\xff$NOOK_TASK_ID".to_vec());
+    let environment: Environment = [
+        ("PATH", OsString::from("/usr/bin:/bin")),
+        ("DATABASE", value.into()),
+        ("NO_TEXT", other),
+    ]
+    .into_iter()
+    .collect();
+    let project: ProjectName = "demo".parse().unwrap();
+    for (id, expected) in [
+        (1, "nook-1-demo $NOOK_BRANCH $HOME"),
+        (12, "nook-12-demo $NOOK_BRANCH $HOME"),
+    ] {
+        let task = TaskVariables {
+            id: TaskId::new(id).unwrap(),
+            worktree: home.path(),
+            project: &project,
+            branch: "nook/1",
+            check: None,
+        };
+        let database = output_of(&environment, &task, r#"printf %s "$DATABASE""#).await;
+        assert_eq!(database, expected);
+        let script = r#"printf %s "$NO_TEXT" | tail -c 13"#;
+        let no_text = output_of(&environment, &task, script).await;
+        assert_eq!(no_text, "$NOOK_TASK_ID");
+    }
 }
 
 #[tokio::test]

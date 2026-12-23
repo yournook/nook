@@ -1,6 +1,6 @@
 //! Rust projects, which Cargo builds.
 
-use crate::{Gate, Preset, Rule};
+use crate::{Gate, Parallel, Preset, Rule};
 
 pub(crate) static RUST: Preset = Preset {
     name: "rust",
@@ -61,4 +61,5 @@ exclusive = true"#,
         reason: "Dependency or lint change",
     }],
     copy: &[".env"],
+    parallel: |_| Parallel::Safe,
 };

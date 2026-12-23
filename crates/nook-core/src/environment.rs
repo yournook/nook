@@ -268,12 +268,28 @@ impl Environment {
     /// Makes `command` run with exactly this environment and the variables of
     /// `task`, which win over a variable of the same name. Those of
     /// [`CheckVariables`] are unset if the command is not a check.
+    ///
+    /// `$NOOK_TASK_ID` and `$NOOK_PROJECT` in a value stand for those of the task, so that
+    /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
+    /// value as it was written, because it must not differ between tasks.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
         let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
+        let number = task.id.to_string();
+        let of_the_task = |value: &OsString| match value.to_str() {
+            Some(text) => text
+                .replace("$NOOK_TASK_ID", &number)
+                .replace("$NOOK_PROJECT", task.project.as_str())
+                .into(),
+            None => value.clone(),
+        };
         command
             .env_clear()
-            .envs(&self.0)
-            .env(id, task.id.to_string())
+            .envs(
+                self.0
+                    .iter()
+                    .map(|(name, value)| (name, of_the_task(value))),
+            )
+            .env(id, &number)
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())
             .env(branch, task.branch);

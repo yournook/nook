@@ -1,7 +1,7 @@
 //! Go projects, which are a module.
 
 use crate::rules::{CI, MIGRATIONS};
-use crate::{Gate, Preset, Rule, Setup};
+use crate::{Gate, Parallel, Preset, Rule, Setup};
 
 pub(crate) static GO: Preset = Preset {
     name: "go",
@@ -64,6 +64,7 @@ test -z "$files""#,
         CI,
     ],
     copy: &[".env"],
+    parallel: |_| Parallel::Safe,
 };
 
 #[cfg(test)]

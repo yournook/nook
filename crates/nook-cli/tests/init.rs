@@ -296,7 +296,8 @@ fn an_unknown_preset_lists_the_known_ones_and_registers_nothing() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");
     let stderr = fail(&init(&home, repo.path(), &["--preset", "cobol"]));
-    let expected = "unknown kind of project \"cobol\", expected one of: rust, go, javascript, none";
+    let expected = "unknown kind of project \"cobol\", expected one of: rust, go, ruby, python, \
+                    javascript, none";
     assert!(stderr.contains(expected), "{stderr}");
     assert_eq!(projects(&home), []);
     assert!(!repo.path().join("nook.toml").exists());
@@ -309,7 +310,7 @@ fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     let terminal = Terminal::spawn(command, &TerminalOptions::default().size(400, 160));
     terminal.wait_for_text(
         LONG,
-        "nook.toml? [Y/n, or other kinds: rust, go, javascript, none]",
+        "nook.toml? [Y/n, or other kinds: rust, go, ruby, python, javascript, none]",
     );
     terminal
 }
@@ -347,6 +348,33 @@ fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
         let declined = shown.contains("created no nook.toml");
         assert_eq!(declined, !is_created, "{shown}");
     }
+}
+
+#[test]
+fn the_files_that_each_task_gets_a_copy_of_are_named_before_anything_is_written() {
+    let copies = "Git does not have .env, config/master.key. The worktree of each task gets a \
+                  copy, which the agent can read.\n";
+    let secrets = |repo: &TestRepo| {
+        repo.write("Gemfile", "").commit("start");
+        repo.write(".env", "").write("config/master.key", "");
+    };
+    let home = TempHome::new();
+    let quiet = repo(&home, "quiet");
+    secrets(&quiet);
+    for args in [&[][..], &["--preset", "ruby"][..]] {
+        let stdout = succeed(&init(&home, quiet.path(), args));
+        assert!(stdout.starts_with(copies), "{stdout}");
+        quiet.delete("nook.toml");
+    }
+
+    let asked = repo(&home, "asked");
+    secrets(&asked);
+    let mut terminal = init_on_a_terminal(&home, asked.path());
+    let shown = terminal.screen_text();
+    assert!(shown.contains(copies.trim_end()), "{shown}");
+    assert!(!asked.path().join("nook.toml").exists());
+    terminal.send(b"n\n");
+    assert!(terminal.wait_for_exit(LONG).success());
 }
 
 #[test]

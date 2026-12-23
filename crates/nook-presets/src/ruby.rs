@@ -1,0 +1,472 @@
+//! Ruby projects, which have a `Gemfile`, and what Rails needs on top.
+
+use std::path::Path;
+
+use crate::changed_files::changed_files;
+use crate::rules::CI;
+use crate::{Gate, Parallel, Preset, Rule, Setup};
+
+pub(crate) static RUBY: Preset = Preset {
+    name: "ruby",
+    title: "Ruby",
+    found_by: &["Gemfile"],
+    setup: &[
+        Setup {
+            command: "bundle install",
+            applies: |dir| dir.join("Gemfile").is_file(),
+        },
+        // The agent runs tests before any gate does, and the database of the task is new.
+        Setup {
+            command: "bin/rails db:create db:test:prepare",
+            applies: |dir| matches!(database(dir), Database::OfTheTask(_)),
+        },
+    ],
+    gates: &[
+        // RuboCop skips files that its settings exclude only with --force-exclusion if they are
+        // named.
+        Gate {
+            name: "rubocop",
+            command: changed_files!(
+                "*.rb | *.rake | *.ru | *.gemspec | Gemfile | */Gemfile | Rakefile | */Rakefile",
+                "bundle exec rubocop --force-exclusion"
+            ),
+            timeout: "10m",
+            agent_runs: "bundle exec rubocop",
+            applies: |dir| has_gem(dir, "rubocop"),
+        },
+        Gate {
+            name: "brakeman",
+            command: "bundle exec brakeman --no-pager",
+            timeout: "10m",
+            agent_runs: "bundle exec brakeman",
+            applies: |dir| has_gem(dir, "brakeman"),
+        },
+        // The schema in the database can be from before the last change of the task.
+        Gate {
+            name: "test",
+            command: "bin/rails db:test:prepare test",
+            timeout: "10m",
+            agent_runs: "bin/rails test",
+            applies: |dir| has_rails_tests(dir) && has_database(dir),
+        },
+        Gate {
+            name: "test",
+            command: "bin/rails test",
+            timeout: "10m",
+            agent_runs: "bin/rails test",
+            applies: |dir| has_rails_tests(dir) && !has_database(dir),
+        },
+        Gate {
+            name: "test",
+            command: "bundle exec rake test",
+            timeout: "10m",
+            agent_runs: "bundle exec rake test",
+            applies: has_rake_tests,
+        },
+        Gate {
+            name: "rspec",
+            command: "bin/rails db:test:prepare && bundle exec rspec",
+            timeout: "10m",
+            agent_runs: "bundle exec rspec",
+            applies: |dir| has_rspec(dir) && has_database(dir),
+        },
+        Gate {
+            name: "rspec",
+            command: "bundle exec rspec",
+            timeout: "10m",
+            agent_runs: "bundle exec rspec",
+            applies: |dir| has_rspec(dir) && !has_database(dir),
+        },
+    ],
+    review_gate: None,
+    tests: &["**/test/**", "**/spec/**", "**/*_test.rb", "**/*_spec.rb"],
+    // Each of them can turn a gate off, also when a task adds it.
+    protect: &[Rule {
+        paths: &[
+            "**/.rubocop.yml",
+            "**/.rubocop_todo.yml",
+            "**/.rspec",
+            "config/brakeman.ignore",
+            "config/brakeman.yml",
+        ],
+        reason: "Decides how the gates judge a change",
+    }],
+    risk: &[
+        Rule {
+            paths: &["**/Gemfile", "**/Gemfile.lock", "**/*.gemspec"],
+            reason: "Dependency change",
+        },
+        // Rails keeps those of a further database in a directory such as db/cache_migrate.
+        Rule {
+            paths: &["**/db/migrate/**", "**/db/*_migrate/**"],
+            reason: "Changes a database",
+        },
+        CI,
+    ],
+    copy: &[
+        ".env",
+        ".env.local",
+        ".env.test",
+        ".env.test.local",
+        "config/database.yml",
+        "config/master.key",
+        "config/credentials/development.key",
+        "config/credentials/test.key",
+    ],
+    parallel: |dir| match database(dir) {
+        Database::None => Parallel::Safe,
+        Database::OfTheTask(env) => Parallel::With { env, why: OWN },
+        Database::Shared => Parallel::OneAtATime { why: SHARED },
+    },
+};
+
+const OWN: &str = "\
+Tasks run at the same time, and their tests would change and delete the same rows. So each
+task has a database of its own. Rails takes its name from DATABASE_URL and everything else
+from config/database.yml. RAILS_ENV is there because Rails reads DATABASE_URL only for the
+environment that it runs in, and `bin/rails db:test:prepare` alone runs in development.";
+
+const SHARED: &str = "\
+The tests use a database server, and Nook does not know how to give each task a database of
+its own there. The tests of two tasks would disturb each other. If you put $NOOK_TASK_ID
+into the name of the database, you can delete this line.";
+
+type Variables = &'static [(&'static str, &'static str)];
+
+/// The database that the tests use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Database {
+    /// None, or a file in the worktree.
+    None,
+    /// One on a server, which these variables give a name of its own for each task.
+    OfTheTask(Variables),
+    /// One on a server, whose name is the same for all tasks.
+    Shared,
+}
+
+/// The adapters of Rails whose database can be named with `DATABASE_URL`, which starts with
+/// the name of the adapter.
+const SERVERS: [(&str, Variables); 3] = [
+    (
+        "postgresql",
+        &[
+            ("RAILS_ENV", "test"),
+            (
+                "DATABASE_URL",
+                "postgresql:///nook-$NOOK_TASK_ID-$NOOK_PROJECT",
+            ),
+        ],
+    ),
+    (
+        "mysql2",
+        &[
+            ("RAILS_ENV", "test"),
+            ("DATABASE_URL", "mysql2:///nook-$NOOK_TASK_ID-$NOOK_PROJECT"),
+        ],
+    ),
+    (
+        "trilogy",
+        &[
+            ("RAILS_ENV", "test"),
+            (
+                "DATABASE_URL",
+                "trilogy:///nook-$NOOK_TASK_ID-$NOOK_PROJECT",
+            ),
+        ],
+    ),
+];
+
+fn database(dir: &Path) -> Database {
+    if !has_rails_tests(dir) && !has_rake_tests(dir) && !has_rspec(dir) {
+        return Database::None;
+    }
+    if !is_rails(dir) {
+        let has_driver = ["pg", "mysql2", "trilogy"]
+            .iter()
+            .any(|gem| has_gem(dir, gem));
+        return if has_driver {
+            Database::Shared
+        } else {
+            Database::None
+        };
+    }
+    match std::fs::read_to_string(dir.join("config/database.yml")) {
+        Ok(settings) => database_in(&settings),
+        Err(_) => Database::None,
+    }
+}
+
+/// The database of the tests by the text of a `config/database.yml`. It can have ERB, so it is
+/// not read as YAML. What this does not understand is taken for shared, which is never wrong.
+fn database_in(text: &str) -> Database {
+    let own = section(text, |line| line.starts_with("test:"));
+    let inherited = own.iter().find_map(|line| line.strip_prefix("<<: *"));
+    let inherited = inherited.map(|name| {
+        let anchor = format!("&{name}");
+        section(text, |line| line.ends_with(&anchor))
+    });
+    let settings = [&own[..], inherited.as_deref().unwrap_or_default()].concat();
+    let values = |key: &str| {
+        let values = settings.iter().filter_map(|line| line.strip_prefix(key));
+        let values = values.map(|value| value.trim().trim_matches(['"', '\'']));
+        values.collect::<Vec<_>>()
+    };
+    let adapters = values("adapter:");
+    if !adapters.is_empty() && adapters.iter().all(|adapter| *adapter == "sqlite3") {
+        return Database::None;
+    }
+    // DATABASE_URL names only one database, and none that has a URL in the file.
+    let names = own.iter().filter(|line| line.starts_with("database:"));
+    if names.count() > 1 || !values("url:").is_empty() {
+        return Database::Shared;
+    }
+    let server = SERVERS
+        .iter()
+        .find(|(name, _)| adapters.first() == Some(name));
+    server.map_or(Database::Shared, |(_, env)| Database::OfTheTask(env))
+}
+
+/// The lines below the first one that `starts`, without their indentation, up to the next one
+/// that has none.
+fn section(text: &str, starts: impl Fn(&str) -> bool) -> Vec<&str> {
+    let lines = text.lines().map(str::trim_end);
+    let lines = lines.skip_while(|line| !starts(line)).skip(1);
+    let lines = lines.take_while(|line| line.is_empty() || line.starts_with([' ', '#']));
+    lines.map(str::trim_start).collect()
+}
+
+/// Whether this is a Rails application, and not only a gem that extends Rails.
+fn is_rails(dir: &Path) -> bool {
+    dir.join("bin/rails").is_file() && dir.join("config/application.rb").is_file()
+}
+
+/// Whether Rails has a database, so that it knows the task `db:test:prepare`.
+fn has_database(dir: &Path) -> bool {
+    is_rails(dir) && dir.join("config/database.yml").is_file()
+}
+
+fn has_rails_tests(dir: &Path) -> bool {
+    is_rails(dir) && dir.join("test").is_dir()
+}
+
+fn has_rake_tests(dir: &Path) -> bool {
+    let rakefile = std::fs::read_to_string(dir.join("Rakefile")).unwrap_or_default();
+    !is_rails(dir) && rakefile.contains("TestTask")
+}
+
+fn has_rspec(dir: &Path) -> bool {
+    has_gem(dir, "rspec") && dir.join("spec").is_dir()
+}
+
+/// Whether Bundler installs the gem `name` or one that extends it, such as `rspec-rails`.
+fn has_gem(dir: &Path, name: &str) -> bool {
+    let is_it = |gem: &str| {
+        let rest = gem.strip_prefix(name);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+    };
+    if let Ok(lock) = std::fs::read_to_string(dir.join("Gemfile.lock")) {
+        let mut gems = lock
+            .lines()
+            .filter_map(|line| line.split_whitespace().next());
+        return gems.any(is_it);
+    }
+    // A gem often has no lock file in Git, and its gemspec has some of what it needs.
+    let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let mut files = files.map(|file| file.path()).filter(|path| {
+        path.file_name().is_some_and(|name| name == "Gemfile")
+            || path.extension().is_some_and(|end| end == "gemspec")
+    });
+    files.any(|path| {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let lines = text.lines().map(str::trim_start);
+        let mut lines = lines.filter(|line| !line.starts_with('#'));
+        lines.any(|line| line.split(['"', '\'']).any(is_it))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use toml::{Table, Value};
+
+    use crate::fixture::{allowed, file, gates, setup};
+
+    const LOCK: &str = "GEM\n  remote: https://rubygems.org/\n  specs:\n    \
+                        brakeman (7.1.0)\n    rubocop (1.80.0)\n      rubocop-ast (>= 1.0)\n\n\
+                        DEPENDENCIES\n  brakeman\n  rubocop\n";
+    const WITH_RSPEC: &str = "GEM\n  specs:\n    rspec-core (3.13.0)\n    rspec-rails (8.0.0)\n";
+    const POSTGRESQL: &str = "default: &default\n  adapter: postgresql\n  encoding: unicode\n\n\
+                              development:\n  <<: *default\n  database: shop_development\n\n\
+                              # Erased by the tests.\ntest:\n  <<: *default\n  \
+                              database: shop_test\n\n\
+                              production:\n  primary: &primary\n    <<: *default\n    \
+                              database: shop\n  cache:\n    <<: *primary\n    database: cache\n";
+
+    /// The file for a Rails application with `files` on top.
+    fn rails(files: &[(&str, &str)]) -> Table {
+        let base = [
+            ("Gemfile", ""),
+            ("bin/rails", ""),
+            ("config/application.rb", ""),
+        ];
+        file("ruby", &[&base, files].concat())
+    }
+
+    fn database_url(file: &Table) -> Option<&str> {
+        file.get("env")?.get("DATABASE_URL")?.as_str()
+    }
+
+    fn runs_alone(file: &Table) -> bool {
+        file.get("max_parallel").and_then(Value::as_integer) == Some(1)
+    }
+
+    #[test]
+    fn rails_with_its_own_tests_has_every_gate_and_a_database_for_each_task() {
+        let file = rails(&[
+            ("Gemfile.lock", LOCK),
+            ("config/database.yml", POSTGRESQL),
+            ("test/models/a_test.rb", ""),
+            ("config/master.key", "secret"),
+            (".env", ""),
+        ]);
+        let prepared = "bundle install && bin/rails db:create db:test:prepare";
+        assert_eq!(setup(&file), Some(prepared));
+        let gates = gates(&file);
+        let (rubocop, command) = gates[0];
+        assert_eq!(rubocop, "rubocop");
+        assert!(command.contains("|| bundle exec rubocop --force-exclusion \"$@\""));
+        assert_eq!(
+            gates[1..],
+            [
+                ("brakeman", "bundle exec brakeman --no-pager"),
+                ("test", "bin/rails db:test:prepare test"),
+            ]
+        );
+        assert_eq!(
+            allowed(&file),
+            [
+                "bundle exec rubocop",
+                "bundle exec brakeman",
+                "bin/rails test"
+            ]
+        );
+        assert_eq!(file["env"]["RAILS_ENV"].as_str(), Some("test"));
+        let url = "postgresql:///nook-$NOOK_TASK_ID-$NOOK_PROJECT";
+        assert_eq!(database_url(&file), Some(url));
+        assert!(!runs_alone(&file));
+        // Git has none of the files here.
+        let copied = vec![".env", "config/database.yml", "config/master.key"];
+        assert_eq!(file["worktree"]["copy"], Value::from(copied));
+    }
+
+    #[test]
+    fn rails_with_rspec_runs_that_after_the_schema_is_loaded() {
+        let with_rspec = rails(&[
+            ("Gemfile.lock", WITH_RSPEC),
+            ("config/database.yml", POSTGRESQL),
+            ("spec/a_spec.rb", ""),
+        ]);
+        let command = "bin/rails db:test:prepare && bundle exec rspec";
+        assert_eq!(gates(&with_rspec), [("rspec", command)]);
+        assert_eq!(allowed(&with_rspec), ["bundle exec rspec"]);
+        assert!(database_url(&with_rspec).is_some());
+
+        let with_both = rails(&[
+            ("Gemfile.lock", WITH_RSPEC),
+            ("spec/a_spec.rb", ""),
+            ("test/a_test.rb", ""),
+        ]);
+        let without_a_database = [("test", "bin/rails test"), ("rspec", "bundle exec rspec")];
+        assert_eq!(gates(&with_both), without_a_database);
+        assert_eq!(setup(&with_both), Some("bundle install"));
+        assert!(!runs_alone(&with_both));
+    }
+
+    #[test]
+    fn the_adapter_of_the_tests_decides_how_tasks_get_along() {
+        let own = |adapter| format!("{adapter}:///nook-$NOOK_TASK_ID-$NOOK_PROJECT");
+        for (settings, url, alone) in [
+            ("test:\n  adapter: mysql2\n", Some(own("mysql2")), false),
+            ("test:\n  adapter: 'trilogy'\n", Some(own("trilogy")), false),
+            // A file in the worktree, whatever the other environments use.
+            (
+                "a: &a\n  adapter: sqlite3\ntest:\n  <<: *a\n  database: storage/a\n\
+                 production:\n  adapter: postgresql\n",
+                None,
+                false,
+            ),
+            (
+                "test:\n  primary:\n    adapter: sqlite3\n    database: a\n  \
+                 cache:\n    adapter: sqlite3\n    database: b\n",
+                None,
+                false,
+            ),
+            // DATABASE_URL cannot name these.
+            (
+                "a: &a\n  adapter: postgresql\ntest:\n  primary:\n    <<: *a\n    \
+                 database: a\n  cache:\n    <<: *a\n    database: b\n",
+                None,
+                true,
+            ),
+            (
+                "test:\n  adapter: postgresql\n  url: <%= ENV['TEST_DATABASE'] %>\n",
+                None,
+                true,
+            ),
+            ("test:\n  adapter: <%= ENV['ADAPTER'] %>\n", None, true),
+            ("development:\n  adapter: postgresql\n", None, true),
+        ] {
+            let file = rails(&[("config/database.yml", settings), ("test/a_test.rb", "")]);
+            assert_eq!(database_url(&file), url.as_deref(), "{settings}");
+            assert_eq!(runs_alone(&file), alone, "{settings}");
+            let prepares = setup(&file).unwrap().contains("db:create");
+            assert_eq!(prepares, url.is_some(), "{settings}");
+        }
+    }
+
+    #[test]
+    fn a_project_without_a_linter_has_only_its_tests() {
+        let lock = ("Gemfile.lock", "GEM\n  specs:\n    minitest (5.25.0)\n");
+        let with_tests = rails(&[lock, ("test/a_test.rb", "")]);
+        assert_eq!(gates(&with_tests), [("test", "bin/rails test")]);
+
+        let settings = ("config/database.yml", POSTGRESQL);
+        let without = rails(&[lock, settings]);
+        assert_eq!(gates(&without), []);
+        assert_eq!(setup(&without), Some("bundle install"));
+        assert_eq!(database_url(&without), None);
+    }
+
+    #[test]
+    fn a_gem_is_tested_without_rails_and_says_in_its_gemspec_what_it_needs() {
+        let gemfile = (
+            "Gemfile",
+            "source 'https://rubygems.org'\ngemspec\n# gem 'brakeman'\ngem 'pg_query'\n",
+        );
+        let gemspec = (
+            "small.gemspec",
+            "Gem::Specification.new do |s|\n  s.add_development_dependency \"rspec\"\n  \
+             s.add_development_dependency 'rubocop-performance'\nend\n",
+        );
+        let with_rspec = file("ruby", &[gemfile, gemspec, ("spec/a_spec.rb", "")]);
+        let names: Vec<_> = gates(&with_rspec).iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["rubocop", "rspec"]);
+        assert!(!runs_alone(&with_rspec));
+
+        let rakefile = ("Rakefile", "Rake::TestTask.new(:test)\n");
+        for (gemfile, alone) in [("gem \"minitest\"\n", false), ("gem \"pg\"\n", true)] {
+            let with_rake = file("ruby", &[("Gemfile", gemfile), rakefile]);
+            assert_eq!(gates(&with_rake), [("test", "bundle exec rake test")]);
+            assert_eq!(runs_alone(&with_rake), alone, "{gemfile}");
+        }
+
+        // Without tests there is nothing that could disturb another task.
+        assert!(!runs_alone(&file("ruby", &[("Gemfile", "gem \"pg\"\n")])));
+    }
+
+    #[test]
+    fn someone_can_name_the_kind_before_there_is_a_project() {
+        let file = file("ruby", &[]);
+        assert_eq!(setup(&file), None);
+        assert_eq!(gates(&file), []);
+    }
+}

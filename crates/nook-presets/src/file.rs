@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{Gate, Preset, Rule};
+use crate::{Gate, Parallel, Preset, Rule};
 
 /// The file, with the name of a part in braces where the kinds of the project decide.
 const TEMPLATE: &str = include_str!("template.toml");
@@ -29,6 +29,9 @@ const RISK: &str = r#"# [[risk.rule]]
 # reason = "CI change""#;
 const SETUP: &str = r#"# setup = "npm ci""#;
 const COPY: &str = r#"# copy = [".env"]"#;
+const MAX_PARALLEL: &str = "# max_parallel = 3";
+const ENV: &str = r#"# [env]
+# RUST_BACKTRACE = "1""#;
 
 /// A `nook.toml` that is not written yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,17 +40,21 @@ pub struct Draft {
     pub text: String,
     /// Whether it has a gate. Without one, a person has to look at every task.
     pub has_gate: bool,
+    /// The files that each worktree gets a copy of. They often have secrets, which the agent
+    /// can then read.
+    pub copied: Vec<&'static str>,
 }
 
 /// The `nook.toml` for the project with the top directory `dir`, which is of all the kinds
 /// `presets`. It has only what applies to that project.
 ///
-/// `agent` gives the text of an `[[agent]]` that may run the commands it gets, with any
-/// further arguments.
+/// `is_tracked` tells whether Git has a file. `agent` gives the text of an `[[agent]]` that may
+/// run the commands it gets, with any further arguments.
 #[must_use]
 pub fn draft(
     dir: &Path,
     presets: &[&'static Preset],
+    is_tracked: impl Fn(&str) -> bool,
     agent: impl FnOnce(&[&str]) -> String,
 ) -> Draft {
     let gates = gates(dir, presets);
@@ -78,10 +85,14 @@ pub fn draft(
     let setup = (!setup.is_empty()).then(|| format!("setup = {setup:?}"));
 
     let copy = presets.iter().flat_map(|preset| preset.copy).copied();
-    let copy = distinct(copy.filter(|file| dir.join(file).is_file()));
-    let copy = (!copy.is_empty()).then(|| format!("copy = {copy:?}"));
+    let copied = distinct(copy.filter(|file| dir.join(file).is_file() && !is_tracked(file)));
+    let copy = (!copied.is_empty()).then(|| format!("copy = {copied:?}"));
+
+    let (max_parallel, env) = parallel(dir, presets);
 
     let text = TEMPLATE
+        .replace("{max_parallel}", &max_parallel)
+        .replace("{env}", &env)
         .replace("{agent}", &agent(&commands))
         .replace("{gates}", &or_example(gates.iter().map(gate), NO_GATE))
         .replace("{review_gate}", &commented(&review_gates))
@@ -89,7 +100,42 @@ pub fn draft(
         .replace("{risk}", &or_example(risk, RISK))
         .replace("{setup}", setup.as_deref().unwrap_or(SETUP))
         .replace("{copy}", copy.as_deref().unwrap_or(COPY));
-    Draft { text, has_gate }
+    Draft {
+        text,
+        has_gate,
+        copied,
+    }
+}
+
+/// The lines for `max_parallel` and for `[env]`.
+fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
+    let mut alone = Vec::new();
+    let mut env = Vec::new();
+    for preset in presets {
+        match (preset.parallel)(dir) {
+            Parallel::Safe => {}
+            Parallel::With { env: pairs, why } => {
+                env.push(commented(why));
+                env.extend(
+                    pairs
+                        .iter()
+                        .map(|(name, value)| format!("{name} = {value:?}")),
+                );
+            }
+            Parallel::OneAtATime { why } => alone.push(commented(why)),
+        }
+    }
+    let max_parallel = if alone.is_empty() {
+        MAX_PARALLEL.to_owned()
+    } else {
+        format!("{}\nmax_parallel = 1", alone.join("\n"))
+    };
+    let env = if env.is_empty() {
+        ENV.to_owned()
+    } else {
+        format!("[env]\n{}", env.join("\n"))
+    };
+    (max_parallel, env)
 }
 
 /// The gates that apply, each with a name that no other one has.
@@ -160,7 +206,7 @@ mod tests {
     use toml::{Table, Value};
 
     use super::draft;
-    use crate::{Gate, Preset, Rule, Setup};
+    use crate::{Gate, Parallel, Preset, Rule, Setup};
 
     static WEB: Preset = Preset {
         name: "web",
@@ -199,7 +245,21 @@ mod tests {
             reason: "lint",
         }],
         risk: &[],
-        copy: &[".env", ".env.local"],
+        copy: &[".env", ".env.local", ".env.shared"],
+        parallel: |dir| {
+            if dir.join("one").exists() {
+                Parallel::OneAtATime {
+                    why: "The port is\nalways the same.",
+                }
+            } else if dir.join("port").exists() {
+                Parallel::With {
+                    env: &[("PORT", "80$NOOK_TASK_ID"), ("HOST", "here")],
+                    why: "Each task\nneeds a port.",
+                }
+            } else {
+                Parallel::Safe
+            }
+        },
     };
 
     /// The file for a project with `files`, and whether it says that it has a gate.
@@ -208,7 +268,8 @@ mod tests {
         for file in files {
             std::fs::write(dir.path().join(file), "").unwrap();
         }
-        let draft = draft(dir.path(), presets, |commands| {
+        let is_tracked = |file: &str| file == ".env.shared";
+        let draft = draft(dir.path(), presets, is_tracked, |commands| {
             format!("[[agent]]\nargs = {commands:?}\n")
         });
         assert!(!draft.text.contains("}\n"), "{}", draft.text);
@@ -251,7 +312,8 @@ mod tests {
     #[test]
     fn the_file_shows_the_review_gate_with_every_line_as_a_comment() {
         let dir = tempfile::tempdir().unwrap();
-        let text = draft(dir.path(), &[preset("rust")], |_| String::new()).text;
+        let rust = [preset("rust")];
+        let text = draft(dir.path(), &rust, |_| false, |_| String::new()).text;
         let gate = r#"
 # # Changes the code that the task added, and tells whether a test notices. It needs
 # # https://mutants.rs.
@@ -287,6 +349,39 @@ mod tests {
         let setup = &with["worktree"]["setup"];
         assert_eq!(setup.as_str(), Some("web install --as \"ci\" && web build"));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn only_an_existing_file_that_git_does_not_have_is_copied() {
+        let (file, _) = file(&[".env.shared", ".env.local"], &[&WEB]);
+        assert_eq!(file["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn what_tasks_need_to_run_at_the_same_time_is_in_the_file_with_the_reason() {
+        let text = |files: &[&str]| {
+            let dir = tempfile::tempdir().unwrap();
+            for file in files {
+                std::fs::write(dir.path().join(file), "").unwrap();
+            }
+            draft(dir.path(), &[&WEB], |_| false, |_| String::new()).text
+        };
+        let max_parallel = "\n# max_parallel = 3\n";
+        let env = "\n# [env]\n# RUST_BACKTRACE = \"1\"\n";
+
+        let safe = text(&[]);
+        assert!(safe.contains(max_parallel) && safe.contains(env), "{safe}");
+
+        let with = text(&["port"]);
+        let variables = "\n[env]\n# Each task\n# needs a port.\nPORT = \"80$NOOK_TASK_ID\"\n\
+                         HOST = \"here\"\n";
+        assert!(with.contains(variables), "{with}");
+        assert!(with.contains(max_parallel) && !with.contains(env), "{with}");
+
+        let alone = text(&["one"]);
+        let one = "\n# The port is\n# always the same.\nmax_parallel = 1\n";
+        assert!(alone.contains(one) && alone.contains(env), "{alone}");
+        assert!(!alone.contains(max_parallel), "{alone}");
     }
 
     #[test]

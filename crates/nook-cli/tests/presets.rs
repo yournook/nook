@@ -1,13 +1,19 @@
-//! The first tasks of a JavaScript and of a Go project, with the file that `nook init` wrote.
+//! The first tasks of small projects of each kind, with the file that `nook init` wrote.
 //!
-//! Scripts stand for `npm`, `go`, and `gofmt`, because a machine that builds Nook may not have
-//! them. Each one refuses arguments that the real program would not get.
+//! Scripts stand for `npm`, `go`, `gofmt`, `bundle`, `bin/rails`, and `uv`, because a machine
+//! that builds Nook may not have them. Each one refuses arguments that the real program would
+//! not get.
 
 mod common;
 
+use std::path::Path;
+use std::process::{Command, Stdio};
+
 use crate::judgment::says_it_started;
 use common::StopDaemon;
-use nook_test_support::{FakeAgent, TempHome, TestRepo, stderr_of, write_executable};
+use nook_test_support::{
+    FakeAgent, TempHome, TestRepo, stderr_of, wait_until_exists, write_executable,
+};
 use serde_json::Value;
 
 const NPM: &str = r#"#!/bin/sh
@@ -34,56 +40,212 @@ grep -l '^  ' "$2"
 exit 0
 "#;
 
+const BUNDLE: &str = r#"#!/bin/sh
+case "$*" in
+    install) ;;
+    'exec rubocop --force-exclusion ./app/add.rb') ! grep "'" app/add.rb ;;
+    *) exit 64 ;;
+esac
+"#;
+
+const UV: &str = r#"#!/bin/sh
+case "$*" in
+    'sync --locked') mkdir .venv ;;
+    'run --locked ruff check') test -d .venv ;;
+    'run --locked ruff format --check --force-exclude ./add.py') ! grep "'" add.py ;;
+    'run --locked pytest') grep -q 'a + b' add.py ;;
+    *) exit 64 ;;
+esac
+"#;
+
+/// A repository with the `nook.toml` that `nook init` wrote for it. Its agent writes one file.
+struct Project {
+    home: TempHome,
+    repo: TestRepo,
+}
+
+impl Project {
+    /// `prepare` writes the files of the project.
+    fn new(prepare: impl FnOnce(&TempHome, &TestRepo), file: &str, content: &str) -> Self {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.git(&["config", "user.email", "dev@example.com"]);
+        prepare(&home, &repo);
+        let agent = FakeAgent::new()
+            .step(says_it_started())
+            .write(file, content)
+            .write_to(home.path());
+        let bin = home.path().join("bin");
+        std::fs::create_dir(&bin).expect("the directory should be created");
+        let claude = format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display());
+        for (name, script) in [
+            ("claude", &*claude),
+            ("npm", NPM),
+            ("go", GO),
+            ("gofmt", GOFMT),
+            ("bundle", BUNDLE),
+            ("uv", UV),
+        ] {
+            write_executable(&bin.join(name), script);
+        }
+        let path = std::env::var("PATH").expect("PATH is set");
+        let settings = format!("[env]\nPATH = '{}:{path}'\n", bin.display());
+        std::fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
+        std::fs::write(home.nook_dir().join("nook.toml"), settings).expect("it should be written");
+        let project = Self { home, repo };
+        let created = project.nook(&["init"]).output();
+        let created = created.expect("nook should run");
+        assert!(created.status.success(), "{}", stderr_of(&created));
+        project.repo.commit("start");
+        project
+    }
+
+    fn nook(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command.args(args).current_dir(self.repo.path());
+        command
+    }
+
+    /// The state of the task `id`, and the name and the outcome of each check.
+    fn ended(&self, id: &str) -> (String, Vec<String>) {
+        let status = self.nook(&["status", id, "--json"]).output();
+        let status = status.expect("nook should run");
+        let json: Value = serde_json::from_slice(&status.stdout).expect("the output is JSON");
+        let task = &json["task"];
+        let text = |value: &Value| value.as_str().expect("it is a text").to_owned();
+        let checks = task["checks"].as_array().expect("there are checks");
+        let checks = checks
+            .iter()
+            .map(|check| format!("{} {}", text(&check["name"]), text(&check["outcome"])));
+        (text(&task["state"]), checks.collect())
+    }
+}
+
 /// The state of a task that writes `content` to `file` in a project with `files`, and the name
-/// and the outcome of each check. The project gets its `nook.toml` from `nook init`.
+/// and the outcome of each check.
 fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec<String>) {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
-    for (name, content) in files {
-        repo.write(name, content);
-    }
-    let agent = FakeAgent::new()
-        .step(says_it_started())
-        .write(file, content)
-        .write_to(home.path());
-    let bin = home.path().join("bin");
-    std::fs::create_dir(&bin).expect("the directory should be created");
-    let claude = format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display());
-    for (name, script) in [
-        ("claude", &*claude),
-        ("npm", NPM),
-        ("go", GO),
-        ("gofmt", GOFMT),
-    ] {
-        write_executable(&bin.join(name), script);
-    }
-    let path = std::env::var("PATH").expect("PATH is set");
-    let settings = format!("[env]\nPATH = '{}:{path}'\n", bin.display());
-    std::fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
-    std::fs::write(home.nook_dir().join("nook.toml"), settings).expect("it should be written");
-    let nook = |args: &[&str]| {
-        let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
-        let output = command.args(args).current_dir(repo.path()).output();
-        output.expect("nook should run")
+    let write = |_: &TempHome, repo: &TestRepo| {
+        for (name, content) in files {
+            repo.write(name, content);
+        }
     };
-    let created = nook(&["init"]);
-    assert!(created.status.success(), "{}", stderr_of(&created));
-    repo.commit("start");
-    let _stop = StopDaemon(&home);
+    let project = Project::new(write, file, content);
+    let _stop = StopDaemon(&project.home);
+    let run = project.nook(&["run", "a prompt", "--wait"]).output();
+    run.expect("nook should run");
+    project.ended("1")
+}
 
-    nook(&["run", "a prompt", "--wait"]);
+/// `bin/rails` with a directory in place of the database server, in which each database is a
+/// directory. The tests of two tasks run at the same time, and those that find rows of others
+/// in their database fail.
+fn rails(server: &Path) -> String {
+    let server = server.display();
+    let wait = ["1", "2"].map(|id| wait_until_exists(&format!("'{server}/running-{id}'")));
+    let wait = wait.join("\n        ");
+    format!(
+        r#"#!/bin/sh
+test "$RAILS_ENV" = test || exit 64
+database='{server}'/"${{DATABASE_URL#postgresql:///}}"
+case "$*" in
+    'db:create db:test:prepare') mkdir -p "$database" ;;
+    'db:test:prepare test')
+        test -d "$database" || exit 65
+        mkdir "$database/rows"
+        added=$?
+        : > '{server}'/running-"$NOOK_TASK_ID"
+        {wait}
+        exit "$added" ;;
+    *) exit 64 ;;
+esac
+"#
+    )
+}
 
-    let status = nook(&["status", "1", "--json"]);
-    let json: Value = serde_json::from_slice(&status.stdout).expect("the output is JSON");
-    let task = &json["task"];
-    let text = |value: &Value| value.as_str().expect("it is a text").to_owned();
-    let checks = task["checks"].as_array().expect("there are checks");
-    let checks = checks
-        .iter()
-        .map(|check| format!("{} {}", text(&check["name"]), text(&check["outcome"])));
-    (text(&task["state"]), checks.collect())
+#[test]
+fn two_tasks_of_a_rails_project_are_tested_at_the_same_time_each_in_its_own_database() {
+    let write = |home: &TempHome, repo: &TestRepo| {
+        let server = home.path().join("server");
+        std::fs::create_dir(&server).expect("the directory should be created");
+        repo.write("Gemfile", "gem \"rails\"\ngem \"rubocop\"\n")
+            .write("config/application.rb", "")
+            .write(
+                "config/database.yml",
+                "test:\n  adapter: postgresql\n  database: small_test\n",
+            )
+            .write("test/add_test.rb", "")
+            .write("bin/README", "");
+        write_executable(&repo.path().join("bin/rails"), &rails(&server));
+    };
+    let project = Project::new(write, "app/add.rb", "NAME = \"add\"\n");
+    let _stop = StopDaemon(&project.home);
+    let started = project.nook(&["status"]).output();
+    assert!(started.expect("nook should run").status.success());
+
+    let runs = ["one", "two"].map(|prompt| {
+        let mut run = project.nook(&["run", prompt, "--wait"]);
+        let run = run.stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        run.expect("nook should run")
+    });
+    for mut run in runs {
+        run.wait().expect("nook should end");
+    }
+
+    for id in ["1", "2"] {
+        let (state, checks) = project.ended(id);
+        assert_eq!(checks, ["rubocop passed", "test passed"], "task {id}");
+        assert_eq!(state, "passed", "task {id}");
+    }
+}
+
+#[test]
+fn a_task_of_a_ruby_project_with_a_mistake_fails() {
+    let files = [("Gemfile", "gem \"rubocop\"\n")];
+    for (content, state, check) in [
+        ("NAME = \"add\"\n", "passed", "rubocop passed"),
+        ("NAME = 'add'\n", "failed", "rubocop failed"),
+    ] {
+        let (ended, found) = first_task(&files, "app/add.rb", content);
+        assert_eq!(found, [check]);
+        assert_eq!(ended, state);
+    }
+}
+
+#[test]
+fn a_task_of_a_python_project_passes_and_one_with_a_mistake_fails() {
+    // `old.py` is not formatted, but no task touches it.
+    let files = [
+        (
+            "pyproject.toml",
+            "[dependency-groups]\ndev = [\"pytest\", \"ruff\"]\n",
+        ),
+        ("uv.lock", ""),
+        ("old.py", "NAME = 'old'\n"),
+        (".gitignore", ".venv\n"),
+    ];
+    for (line, state, checks) in [
+        (
+            "return a + b",
+            "passed",
+            ["lint passed", "fmt passed", "test passed"],
+        ),
+        (
+            "return a + b + len('')",
+            "failed",
+            ["lint passed", "fmt failed", "test passed"],
+        ),
+        (
+            "return a - b",
+            "failed",
+            ["lint passed", "fmt passed", "test failed"],
+        ),
+    ] {
+        let content = format!("def add(a, b):\n    {line}\n");
+        let (ended, found) = first_task(&files, "add.py", &content);
+        assert_eq!(found, checks);
+        assert_eq!(ended, state);
+    }
 }
 
 #[test]

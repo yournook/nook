@@ -1,0 +1,65 @@
+# Python
+
+If the top directory of a repository has a `pyproject.toml`, a `requirements.txt`, or a `Pipfile.lock`, `nook init` writes a `nook.toml` for Python. `nook init --preset python` does so without asking. Nook looks only at the top directory, so it does not find a project in `backend/`.
+
+## Setup
+
+The lock file decides what prepares each worktree and runs the programs. If there are several, the first one in this table counts.
+
+| File | Setup | Programs run with |
+|---|---|---|
+| `uv.lock` | `uv sync --locked` | `uv run --locked` |
+| `poetry.lock`, or `[tool.poetry]` in the `pyproject.toml` | `poetry install` | `poetry run` |
+| `pdm.lock` | `pdm sync` | `pdm run` |
+| `Pipfile.lock` | `pipenv sync --dev` | `pipenv run` |
+| None of them | `python3 -m venv .venv`, then pip | `.venv/bin/` |
+
+- If an extra has a program of the gates, uv, Poetry, and PDM install all extras. If a dependency group other than `dev` has one, uv installs all groups.
+- pip installs `requirements.txt`, and `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt` if they exist. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
+- Git must ignore `.venv` and `__pycache__`. Otherwise they become a part of the change, or stop the gates that run after them.
+- Each worktree gets a copy of `.env` if it exists when you run `nook init` and Git does not have it. `nook init` says so before it writes the file. The agent can read the copy.
+
+## Gates
+
+A project gets only the gates for the programs that the setup installs. A program that only a tool such as pre-commit installs gets none.
+
+| Gate | If the project has | Command |
+|---|---|---|
+| `lint` | Ruff | `ruff check` |
+| `fmt` | Ruff and not Black | `ruff format --check --force-exclude` with the Python files that the task changed |
+| `mypy` | mypy | `mypy`, or `mypy .` if its settings name no files |
+| `pyright` | Pyright | `pyright` |
+| `test` | pytest, or an extension of it | `pytest` |
+| `test` | A `manage.py` and no pytest | `python manage.py test --noinput` |
+
+The gate `fmt` skips files that no task touched, because another version of Ruff can format them differently. A task that changes such a file has to format it. If your project uses Ruff only as a linter, delete the gate.
+
+## The test database
+
+Tasks run at the same time. If their tests use the same database on a server, they disturb each other. Nook looks for a driver, such as `psycopg`, `asyncpg`, or `mysqlclient`:
+
+| Project | In the `nook.toml` |
+|---|---|
+| No driver for a server | Nothing. SQLite is in memory or in the worktree. |
+| `pytest-postgresql` or `testcontainers` | Nothing, because the tests start a server of their own |
+| Django with `pytest-django` | A test database for each task, through `[env]` |
+| Any other with tests, such as FastAPI, or Django with `manage.py test` | `max_parallel = 1` |
+
+`pytest-django` adds the value of `TOX_PARALLEL_ENV` to the name of the test database, and deletes the database after the tests. It is meant for tox, and does the same here:
+
+```toml
+[env]
+TOX_PARALLEL_ENV = "nook-$NOOK_TASK_ID-$NOOK_PROJECT"
+```
+
+In other projects, only your own code knows the name of the database. With `max_parallel = 1`, one task runs at a time. To run several, read the name from a variable in your settings or in `conftest.py`, set that variable in `[env]` to a value with `$NOOK_TASK_ID`, and delete `max_parallel`.
+
+## Files that need a person
+
+| Files | Rule |
+|---|---|
+| `ruff.toml`, `mypy.ini`, `pyrightconfig.json`, `pytest.ini`, `pytest.toml`, the same names with a dot in front, and `tox.ini` | Protected |
+| `test_*.py`, `*_test.py`, `tests.py`, `conftest.py`, and everything in `test` and `tests` | Protected, but a task may add new ones |
+| `pyproject.toml`, `setup.cfg`, `setup.py`, the lock files, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
+
+The `pyproject.toml` is a high risk because it has the dependencies and often the settings of the gates. If your Alembic migrations are in another directory, add it to the rules.

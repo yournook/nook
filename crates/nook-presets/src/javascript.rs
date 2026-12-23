@@ -8,7 +8,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::rules::{CI, MIGRATIONS};
-use crate::{Gate, Preset, Rule, Setup};
+use crate::{Gate, Parallel, Preset, Rule, Setup};
 
 use Manager::{Bun, Npm, Pnpm, Yarn};
 
@@ -188,6 +188,7 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
         CI,
     ],
     copy: &[".env", ".env.local"],
+    parallel: |_| Parallel::Safe,
 };
 
 /// What installs the packages of a project and runs its scripts.

@@ -16,7 +16,7 @@ use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, TaskCreat
 use nook_core::operation::Hooks;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
+use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
@@ -138,7 +138,7 @@ impl Fixture {
             prompt: Some("a prompt"),
             environment: &environment,
             logs: &logs,
-            hooks: &Hooks::new(&self.nook),
+            hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
         };
         let task = agent::run(
             &supervisor,
@@ -550,6 +550,9 @@ async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
     }
     other.commit("the same files");
     let path = fixture.diff_path();
+    // `git apply` trusts the times in the index, which can be those of the files of an earlier
+    // test: `commit` copies what it did there.
+    other.git(&["update-index", "-q", "--refresh"]);
     other.git(&["apply", "--index", path.to_str().unwrap()]);
     let tree = format!("{}^{{tree}}", fixture.branch_head());
     assert_eq!(

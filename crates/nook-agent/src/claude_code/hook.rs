@@ -1,5 +1,5 @@
-//! How Claude Code asks Nook before each operation, see sections 1.1 to 1.4 of
-//! `docs/agent-behavior.md`.
+//! How Claude Code asks Nook before each operation, and how it says that it has started and
+//! how an operation ended, see sections 1.1 to 1.4 of `docs/agent-behavior.md`.
 
 use std::path::Path;
 
@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::text::shell_word;
-use crate::{Answer, Arg, Hook, Operation, Start, StartContext, Told};
+use crate::{Answer, Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext, Told};
 
 pub(super) const HOOK: Hook = Hook { read, tell };
 
@@ -19,6 +19,9 @@ const FILE: &str = "settings.json";
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
 
+/// The events that only tell Nook something. The agent goes on if their hook fails.
+const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
+
 /// Starts Claude Code with the hook in its settings. They are in a file, because the
 /// arguments are recorded and other users can list them, and the settings of the user can
 /// have secrets in them.
@@ -28,7 +31,7 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         Some(own) => read_settings(&own, context.worktree)?,
         None => Map::new(),
     };
-    add_hook(&mut settings, context.nook)?;
+    add_hooks(&mut settings, context.nook)?;
     let file = context.files.join(FILE);
     let file = file
         .to_str()
@@ -79,43 +82,80 @@ fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, Strin
         .map_err(|error| format!("the settings {name} are not a JSON object: {error}"))
 }
 
-/// Adds the hook to those that `settings` has already.
-fn add_hook(settings: &mut Map<String, Value>, nook: &Path) -> Result<(), String> {
+/// Adds the hooks to those that `settings` has already.
+fn add_hooks(settings: &mut Map<String, Value>, nook: &Path) -> Result<(), String> {
     let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
-    let hook = json!({
-        "matcher": "*",
-        "hooks": [{
-            "type": "command",
-            "command": format!("{} hook claude-code", shell_word(nook)),
-            "timeout": TIMEOUT,
-            // Otherwise the operation goes on if nook is missing, crashes, or hangs.
-            "onFailure": "block",
-        }],
+    let report = json!({
+        "type": "command",
+        "command": format!("{} hook claude-code", shell_word(nook)),
+        "timeout": TIMEOUT,
     });
+    let mut ask = report.clone();
+    // Otherwise the operation goes on if nook is missing, crashes, or hangs.
+    ask["onFailure"] = "block".into();
+    let ask = json!({ "matcher": "*", "hooks": [ask] });
+    let reports = REPORTS.map(|event| (event, json!({ "hooks": [report] })));
     let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
     let hooks = hooks
         .as_object_mut()
         .ok_or("`hooks` in its settings is not an object")?;
-    hooks
-        .entry("PreToolUse")
-        .or_insert_with(|| json!([]))
-        .as_array_mut()
-        .ok_or("`hooks.PreToolUse` in its settings is not a list")?
-        .push(hook);
+    for (event, hook) in [("PreToolUse", ask)].into_iter().chain(reports) {
+        hooks
+            .entry(event)
+            .or_insert_with(|| json!([]))
+            .as_array_mut()
+            .ok_or_else(|| format!("`hooks.{event}` in its settings is not a list"))?
+            .push(hook);
+    }
     Ok(())
 }
 
 /// What Claude Code sends to a hook, as far as Nook needs it.
 #[derive(Debug, Deserialize)]
+struct Input {
+    session_id: Option<String>,
+    #[serde(flatten)]
+    event: HookEvent,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "hook_event_name")]
+enum HookEvent {
+    SessionStart,
+    PreToolUse(Call),
+    PostToolUse { tool_use_id: String },
+    PostToolUseFailure { tool_use_id: String },
+}
+
+#[derive(Debug, Deserialize)]
 struct Call {
     cwd: String,
     tool_name: String,
     tool_input: Value,
+    tool_use_id: Option<String>,
 }
 
-fn read(input: &[u8]) -> Result<Operation, String> {
-    let input: Call = serde_json::from_slice(input)
+fn read(input: &[u8]) -> Result<Message, String> {
+    let input: Input = serde_json::from_slice(input)
         .map_err(|error| format!("what Claude Code sent has an unknown form: {error}"))?;
+    let ended = |call, end| Said::Ended { call, end };
+    let said = match input.event {
+        HookEvent::SessionStart => Said::Started,
+        HookEvent::PreToolUse(call) => Said::Asks {
+            call: call.tool_use_id.clone(),
+            operation: operation(call)?,
+        },
+        HookEvent::PostToolUse { tool_use_id } => ended(tool_use_id, OperationEnd::Succeeded),
+        HookEvent::PostToolUseFailure { tool_use_id } => ended(tool_use_id, OperationEnd::Failed),
+    };
+    Ok(Message {
+        session: input.session_id,
+        said,
+    })
+}
+
+/// The operation that `input` is about, in the common form.
+fn operation(input: Call) -> Result<Operation, String> {
     let tool = input.tool_name;
     let text = |field: &str| {
         let value = input.tool_input.get(field).and_then(Value::as_str);
@@ -185,7 +225,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{HOOK, start};
-    use crate::{Answer, Arg, Operation, Refusal, Start, StartContext, Told};
+    use crate::{
+        Answer, Arg, Message, Operation, OperationEnd, Refusal, Said, Start, StartContext, Told,
+    };
 
     fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
@@ -227,10 +269,22 @@ mod tests {
         }] })
     }
 
+    /// `hooks` with those that only tell Nook something. They must not block the agent.
+    fn with_reports(mut hooks: Value) -> Value {
+        let mut report = hook();
+        report.as_object_mut().unwrap().remove("matcher");
+        let command = report["hooks"][0].as_object_mut().unwrap();
+        command.remove("onFailure");
+        for event in ["SessionStart", "PostToolUse", "PostToolUseFailure"] {
+            hooks[event] = json!([report]);
+        }
+        hooks
+    }
+
     #[test]
-    fn the_hook_is_all_that_is_added_to_an_agent_without_settings() {
+    fn the_hooks_are_all_that_is_added_to_an_agent_without_settings() {
         let args = ["--print", "--", "{prompt}", "--settings", "x"];
-        let expected = json!({ "hooks": { "PreToolUse": [hook()] } });
+        let expected = json!({ "hooks": with_reports(json!({ "PreToolUse": [hook()] })) });
         assert_eq!(
             settings(&args, Path::new("/w")),
             (args.map(str::to_owned).to_vec(), expected)
@@ -245,6 +299,7 @@ mod tests {
         });
         let mut both = own.clone();
         both["hooks"]["PreToolUse"] = json!([{ "matcher": "Bash" }, hook()]);
+        both["hooks"] = with_reports(both["hooks"].take());
         let worktree = std::env::temp_dir().join(format!("nook-settings-{}", std::process::id()));
         fs::create_dir_all(&worktree).unwrap();
         fs::write(worktree.join("own.json"), own.to_string()).unwrap();
@@ -280,6 +335,10 @@ mod tests {
                 &["--settings", r#"{"hooks":{"PreToolUse":{}}}"#],
                 "`hooks.PreToolUse` in its settings is not a list",
             ),
+            (
+                &["--settings", r#"{"hooks":{"SessionStart":{}}}"#],
+                "`hooks.SessionStart` in its settings is not a list",
+            ),
         ] {
             let error = started(args, Path::new("/w")).unwrap_err();
             assert!(error.contains(reason), "{args:?}: {error}");
@@ -291,7 +350,65 @@ mod tests {
             "session_id": "s", "cwd": "/w", "hook_event_name": "PreToolUse",
             "tool_name": tool, "tool_input": input,
         });
-        (HOOK.read)(input.to_string().as_bytes())
+        match (HOOK.read)(input.to_string().as_bytes())?.said {
+            Said::Asks { operation, .. } => Ok(operation),
+            said => panic!("it asks nothing: {said:?}"),
+        }
+    }
+
+    #[test]
+    fn every_event_says_which_conversation_and_which_operation_it_is_about() {
+        let ended = |end| Said::Ended {
+            call: "t1".to_owned(),
+            end,
+        };
+        let asks = Said::Asks {
+            call: Some("t1".to_owned()),
+            operation: Operation::Read {
+                path: "/w/a".to_owned(),
+            },
+        };
+        for (event, said) in [
+            ("SessionStart", Said::Started),
+            ("PreToolUse", asks),
+            ("PostToolUse", ended(OperationEnd::Succeeded)),
+            ("PostToolUseFailure", ended(OperationEnd::Failed)),
+        ] {
+            let input = json!({
+                "session_id": "s", "cwd": "/w", "hook_event_name": event, "tool_name": "Read",
+                "tool_input": { "file_path": "/w/a" }, "tool_use_id": "t1",
+                "tool_response": "the content",
+            });
+            let session = Some("s".to_owned());
+            assert_eq!(
+                (HOOK.read)(input.to_string().as_bytes()),
+                Ok(Message { session, said }),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_kept_of_an_operation_has_no_input_and_no_long_text() {
+        let other = read("mcp__fs__write", &json!({ "content": "new" })).unwrap();
+        assert_eq!(
+            serde_json::to_value(other.to_keep()).unwrap(),
+            json!({ "kind": "other", "name": "mcp__fs__write" })
+        );
+        let long = "é".repeat(4097);
+        let kept = format!("{}…", "é".repeat(4096));
+        for (tool, field, kind) in [
+            ("Bash", "command", "command"),
+            ("Write", "file_path", "edit"),
+            ("Read", "file_path", "read"),
+            ("WebFetch", "url", "web"),
+            ("Agent", "description", "subagent"),
+            ("Skill", "skill", "skill"),
+            (&long, "any", "other"),
+        ] {
+            let operation = read(tool, &json!({ field: long })).unwrap();
+            assert_eq!(operation.to_keep().describe(), (kind, kept.clone()));
+        }
     }
 
     #[test]
@@ -371,7 +488,8 @@ mod tests {
             read("Grep", &json!({ "path": 7 })),
             Err("Claude Code sent a Grep without `path`".to_owned())
         );
-        for input in ["", "{", "{}", r#"{"cwd":"/w","tool_input":{}}"#] {
+        let nameless = r#"{"hook_event_name":"PreToolUse","cwd":"/w","tool_input":{}}"#;
+        for input in ["", "{", "{}", r#"{"hook_event_name":"Stop"}"#, nameless] {
             let error = (HOOK.read)(input.as_bytes()).unwrap_err();
             assert!(
                 error.starts_with("what Claude Code sent has an unknown form: "),

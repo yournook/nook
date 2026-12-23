@@ -13,6 +13,7 @@ pub(crate) mod event;
 use std::io::{self, PipeReader, Read};
 use std::os::fd::AsRawFd;
 
+use nook_agent::text::cut;
 use rustix::io::ioctl_fionbio;
 
 use crate::event::LeftProcess;
@@ -48,18 +49,10 @@ impl Trace {
             Vec::new()
         });
         for process in &mut processes {
-            cut(&mut process.command);
+            cut(&mut process.command, MAX_COMMAND);
         }
         // Whatever ended meanwhile was not left, but on its way out.
         self.is_open().then_some(processes)
-    }
-}
-
-/// Cuts off what `command` has after [`MAX_COMMAND`] characters.
-fn cut(command: &mut String) {
-    if let Some((end, _)) = command.char_indices().nth(MAX_COMMAND) {
-        command.truncate(end);
-        command.push('…');
     }
 }
 
@@ -179,23 +172,10 @@ fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
     Some(ids)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "linux")))]
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_what_a_command_has_after_500_characters_is_cut_off() {
-        let whole = "é".repeat(500);
-        let mut command = whole.clone();
-        cut(&mut command);
-        assert_eq!(command, whole);
-
-        command.push_str("xy");
-        cut(&mut command);
-        assert_eq!(command, format!("{whole}…"));
-    }
-
-    #[cfg(not(target_os = "linux"))]
     #[test]
     fn the_holders_of_a_pipe_are_told_from_those_of_other_pipes() {
         // Process 7 is Nook with the read ends of two pipes. 8 has the write end of the

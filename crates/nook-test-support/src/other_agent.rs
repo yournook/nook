@@ -3,7 +3,8 @@
 use std::ffi::OsStr;
 
 use nook_agent::{
-    Adapter, Arg, Hook, Limit, LimitKind, Report, Start, StartContext, Told, UsageQuery,
+    Adapter, Arg, Hook, Limit, LimitKind, Message, Report, Said, Start, StartContext, Told,
+    UsageQuery,
 };
 
 /// The adapter of an agent that takes only the last `--settings`, one of the settings from a
@@ -63,7 +64,14 @@ impl Adapter for OtherAgent {
     /// The agent speaks the common form itself, and gets the answer on the standard output.
     fn hook(&self) -> Option<Hook> {
         Some(Hook {
-            read: |input| serde_json::from_slice(input).map_err(|error| error.to_string()),
+            read: |input| {
+                let operation = serde_json::from_slice(input).map_err(|error| error.to_string())?;
+                let call = None;
+                Ok(Message {
+                    session: None,
+                    said: Said::Asks { call, operation },
+                })
+            },
             tell: |answer| Told {
                 stdout: serde_json::to_string(answer).expect("an answer is JSON"),
                 ..Told::default()

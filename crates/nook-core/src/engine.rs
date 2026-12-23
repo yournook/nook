@@ -227,8 +227,8 @@ impl Engine {
                 s.remove_project(project).await?;
                 Response::ProjectRemoved
             }
-            Request::AskOperation { secret, operation } => {
-                Response::OperationAnswered(s.hooks().ask(&secret, &operation)?)
+            Request::HearAgent { secret, message } => {
+                Response::OperationAnswered(s.hear_agent(secret, message).await?)
             }
         };
         Ok(Reply::One(response))

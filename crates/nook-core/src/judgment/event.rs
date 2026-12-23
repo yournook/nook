@@ -166,6 +166,9 @@ pub enum SignalKind {
     RefChanged,
     /// The agent left a note for the user, and nobody has decided about the task since.
     NoteLeft,
+    /// An agent whose kind tells Nook that it has started ended without doing so, and nobody
+    /// has decided about the task since.
+    AgentUnheard,
 }
 
 impl SignalKind {

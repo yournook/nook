@@ -20,7 +20,7 @@ use crate::Error;
 use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{AgentExtended, AgentNote, AgentPrompted, StateChanged};
+use crate::event::{AgentExtended, AgentNote, AgentPrompted, AgentUnheard, StateChanged};
 use crate::note;
 use crate::operation::{Asking, Hooks};
 use crate::project::ProjectName;
@@ -52,7 +52,7 @@ pub struct AgentRun<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: &'a Path,
-    /// Where the agent can ask before each operation while it runs, if its kind does so.
+    /// Where the agent can say what it does while it runs, if its kind does so.
     pub hooks: &'a Hooks,
 }
 
@@ -83,7 +83,10 @@ impl<'a> AgentRun<'a> {
 /// `unchanged` is awaited once the agent has exited with code 0 and no process of it is
 /// left. If the agent changed nothing and that needs no check, it gives what happens to
 /// the task instead. A task that would be Passed again goes on to Verifying if the agent
-/// left a note.
+/// left a note or was not heard.
+///
+/// If the agent never told Nook that it had started, although its kind does, that is
+/// recorded however the agent ended.
 ///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
@@ -107,23 +110,30 @@ pub async fn run(
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let ended = match command(store, &run, &run.agent.args, prompt.as_deref(), None) {
-        Ok((command, _asking)) => step::run(supervisor, store, id, command, timeout, cancel).await,
-        Err(error) => Err(error),
+    let (ended, unheard) = match command(store, &run, &run.agent.args, prompt.as_deref(), None) {
+        Ok((command, asking)) => {
+            let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
+            let unheard = unheard(&run, asking.as_ref(), &ended);
+            (ended, unheard)
+        }
+        Err(error) => (Err(error), None),
     };
     let note = match &ended {
         Ok(_) => read_note(&run, prompt.as_deref()),
         Err(_) => None,
     };
-    let has_note = note.is_some();
+    let needs_a_look = note.is_some() || unheard.is_some();
     if let Some(note) = note {
         store.record_note(id, note)?;
+    }
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
     }
     let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?}"));
     if trigger == Trigger::AgentSucceeded
         && let Some(instead) = unchanged.await
-        // A task that is Passed again would hide the note.
-        && !(has_note && instead == Trigger::NothingChanged)
+        // A task that is Passed again would hide it.
+        && !(needs_a_look && instead == Trigger::NothingChanged)
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
@@ -140,7 +150,8 @@ pub async fn run(
 /// ended the task, if everything is as it was before the conversation, and the task goes
 /// back to that, or to Error if `untouched` gives an error. Otherwise `unchanged` gives a
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
-/// agent ended.
+/// agent ended. That an agent was not heard is recorded as in [`run`], unless the task goes
+/// back, and a task that would be Passed again then goes on to Verifying.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -167,9 +178,13 @@ pub(crate) async fn converse(
         .agent
         .interactive_args()
         .and_then(|args| command(store, &run, args, prompt.as_deref(), Some(&mut host)));
-    let ended = match command {
-        Ok((command, _asking)) => step::run(supervisor, store, id, command, timeout, cancel).await,
-        Err(error) => Err(error),
+    let (ended, unheard) = match command {
+        Ok((command, asking)) => {
+            let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
+            let unheard = unheard(&run, asking.as_ref(), &ended);
+            (ended, unheard)
+        }
+        Err(error) => (Err(error), None),
     };
     let has_message = host.watch.end_session();
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
@@ -184,9 +199,17 @@ pub(crate) async fn converse(
             Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error)),
         };
     }
+    let is_unheard = unheard.is_some();
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
+    }
     if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");
-        trigger = instead;
+        trigger = match instead {
+            // A task that is Passed again would hide it.
+            Trigger::NothingChanged if is_unheard => Trigger::AgentSucceeded,
+            _ => instead,
+        };
     }
     finish(store, id, trigger, reason)
 }
@@ -222,6 +245,20 @@ fn begin(
     Ok(prompt)
 }
 
+/// What to record if the agent of `run`, which can talk through `asking`, has ended without a
+/// word. One that did not start had nothing to say.
+fn unheard(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+) -> Option<AgentUnheard> {
+    let is_unheard = ended.is_ok() && asking.is_some_and(|asking| !asking.is_heard());
+    let kind = run.agent.kind.filter(|_| is_unheard)?;
+    Some(AgentUnheard {
+        agent: kind.title().to_owned(),
+    })
+}
+
 /// The note that the agent of `run` left, which got `prompt`.
 fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     let path = task_log::agent_stdout(run.logs);
@@ -255,7 +292,7 @@ fn finish(
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
 /// the adapter of its kind adds, which is recorded. An agent without a kind gets nothing else.
 ///
-/// An agent whose kind asks before each operation can do so as long as the caller keeps the
+/// An agent whose kind says what it does can do so as long as the caller keeps the
 /// [`Asking`].
 fn command<'h, 'a>(
     store: &mut EventStore,
@@ -279,7 +316,7 @@ fn command<'h, 'a>(
     };
     let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
     let asking = asks
-        .then(|| run.hooks.begin(run.project, run.task.id))
+        .then(|| run.hooks.begin(run.project, run.task, run.logs))
         .transpose()?;
     if let Some(asking) = &asking {
         start.env.extend(asking.variables());

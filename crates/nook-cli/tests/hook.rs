@@ -12,14 +12,19 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::Instant;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::Attempt;
+use nook_client::text::one_line;
+use nook_core::event::Event;
 use nook_core::paths::NookDir;
+use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
-use nook_core::task::TaskId;
+use nook_core::store::EventStore;
+use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
     FakeClaude, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists,
 };
+use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
@@ -36,21 +41,33 @@ struct Fixture {
 
 impl Fixture {
     fn new(refused: &'static str) -> Self {
+        Self::with_hooks(refused, true)
+    }
+
+    /// The settings of the user turn every hook off if `runs_hooks` is false. The agent
+    /// `plain` is the same program without its kind.
+    fn with_hooks(refused: &'static str, runs_hooks: bool) -> Self {
         let home = TempHome::new();
         let claude = FakeClaude::write_to(&home.path().join("claude"));
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
-        let own = json!({ "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [{
-            "type": "command",
-            "command": format!("cat >> {}", home.path().join("own-hook").display()),
-        }] }] } });
-        let args = format!("['--settings', '{own}', '--', '{{prompt}}']");
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
-             args = {args}\ninteractive_args = {args}\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+        let own = json!({ "disableAllHooks": !runs_hooks, "hooks": { "PreToolUse": [{
+            "matcher": "Bash",
+            "hooks": [{
+                "type": "command",
+                "command": format!("cat >> {}", home.path().join("own-hook").display()),
+            }],
+        }] } });
+        let agent = format!(
+            "command = \"{}\"\nargs = ['--settings', '{own}', '--', '{{prompt}}']\n\
+             interactive_args = ['--settings', '{own}', '--', '{{prompt}}']\n",
             claude.path().display()
+        );
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\n{agent}\
+             [[agent]]\nname = \"plain\"\n{agent}\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -88,6 +105,75 @@ impl Fixture {
         self.run_with(Path::new(NOOK), calls)
     }
 
+    /// Runs `nook` with `args`, which must exit with `code`, and returns what it printed.
+    #[track_caller]
+    fn nook(&self, args: &[&str], code: i32) -> String {
+        let output = self.command(Path::new(NOOK)).args(args).output();
+        let output = output.expect("nook should run");
+        assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
+        stdout_of(&output) + &stderr_of(&output)
+    }
+
+    /// What `nook status 1 --json` says about the last run of the agent.
+    #[track_caller]
+    fn last_run(&self) -> Value {
+        let status = self.nook(&["status", "1", "--json"], 0);
+        let mut status: Value = serde_json::from_str(&status).expect("the status is JSON");
+        let runs = status["task"]["agent_runs"].as_array_mut();
+        { runs.and_then(Vec::pop) }.expect("the agent ran")
+    }
+
+    /// What `nook task log 1 --operations` says with these other arguments, without how
+    /// long ago each operation was.
+    #[track_caller]
+    fn operations(&self, args: &[&str]) -> Vec<String> {
+        let printed = self.nook(&[&["task", "log", "1", "--operations"], args].concat(), 0);
+        let lines = printed.lines().map(|line| {
+            let rest = line.split_once(" ago  ").map_or(line, |(_, rest)| rest);
+            rest.split_whitespace().collect::<Vec<_>>().join(" ")
+        });
+        lines.collect()
+    }
+
+    /// Starts a conversation about task 1 whose agent makes these calls, and waits until
+    /// the task has stopped.
+    #[track_caller]
+    fn talk(&self, calls: &[(&str, Value)]) -> Task {
+        self.claude.will_call(calls);
+        let nook = NookDir::new(self.home.nook_dir());
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
+            panic!("the daemon should answer");
+        };
+        let started = connection.request_task(&Request::StartConversation {
+            project: project(),
+            task: task_id(),
+        });
+        started.expect("the conversation should start");
+        wait_until(LONG, || {
+            let task = self.store().task(task_id()).expect("the task is read");
+            let state = task.state;
+            state.is_finished().then_some(task).ok_or(state)
+        })
+    }
+
+    fn store(&self) -> EventStore {
+        let nook = NookDir::new(self.home.nook_dir());
+        EventStore::open(&nook, &project()).expect("the store should open")
+    }
+
+    /// What the database has of what the agent of task 1 told Nook.
+    fn told_events(&self) -> Vec<Value> {
+        let events = self.store().events(task_id()).expect("the events are read");
+        let told = events
+            .into_iter()
+            .filter_map(|recorded| match recorded.event {
+                Event::OperationRefused(refused) => Some(json!(refused)),
+                Event::SessionReported(reported) => Some(json!(reported)),
+                _ => None,
+            });
+        told.collect()
+    }
+
     /// A command that puts the secret of its run into the file `name`.
     fn tell_secret(&self, name: &str) -> (&'static str, Value) {
         let path = self.home.path().join(name);
@@ -104,6 +190,14 @@ impl Fixture {
     fn has(&self, name: &str) -> bool {
         self.home.path().join(name).exists()
     }
+}
+
+fn project() -> ProjectName {
+    "app".parse().expect("the name is valid")
+}
+
+fn task_id() -> TaskId {
+    TaskId::new(1).expect("1 is a task ID")
 }
 
 fn bash(command: &str) -> (&'static str, Value) {
@@ -123,9 +217,17 @@ fn operation_in(refusal: Option<&String>) -> Value {
 
 /// Runs `nook hook` as Claude Code does before a command.
 fn ask(home: &TempHome, secret: &str, args: &[&str]) -> Output {
+    let call = json!({
+        "hook_event_name": "PreToolUse", "cwd": "/w", "tool_name": "Bash",
+        "tool_input": { "command": "true" },
+    });
+    hook(home, secret, args, &call)
+}
+
+/// Runs `nook hook` as Claude Code does, with `input`.
+fn hook(home: &TempHome, secret: &str, args: &[&str], message: &Value) -> Output {
     let input = home.path().join("input.json");
-    let call = json!({ "cwd": "/w", "tool_name": "Bash", "tool_input": { "command": "true" } });
-    fs::write(&input, call.to_string()).expect("the input should be written");
+    fs::write(&input, message.to_string()).expect("the input should be written");
     home.command(NOOK)
         .args(["hook", "claude-code"])
         .args(args)
@@ -206,24 +308,239 @@ fn a_refusal_stops_only_its_operation_also_in_a_conversation() {
         "{own}"
     );
 
-    fixture
-        .claude
-        .will_call(&[touch("forbidden-2"), touch("allowed-2")]);
-    let nook = NookDir::new(fixture.home.nook_dir());
-    let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
-        panic!("the daemon should answer");
-    };
-    let started = connection.request_task(&Request::StartConversation {
-        project: "app".parse().expect("the name is valid"),
-        task: TaskId::new(1).expect("1 is a task ID"),
-    });
-    started.expect("the conversation should start");
-    let results = wait_until(LONG, || fixture.claude.results());
+    fixture.talk(&[touch("forbidden-2"), touch("allowed-2")]);
+    let results = fixture.claude.results().expect("the agent has ended");
 
     assert_eq!(operation_in(results[0].1.as_ref())["kind"], "command");
     assert_eq!(results[1].1, None);
     assert!(!fixture.has("forbidden-2"));
     assert!(fixture.has("allowed-2"));
+}
+
+/// The lines of a file with operations, without the run, which is the first, and the times.
+fn lines_of_first_run(text: &str) -> Vec<Value> {
+    let lines = text.lines().map(|line| {
+        let mut line: Value = serde_json::from_str(line).expect("a line is JSON");
+        assert_eq!(line["run"].take(), json!(1));
+        assert!(
+            line["at_ms"].take().as_u64() > Some(1_700_000_000_000),
+            "{line}"
+        );
+        line
+    });
+    lines.collect()
+}
+
+#[test]
+fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
+    let fixture = Fixture::new("forbidden");
+    let _stop = StopDaemon(&fixture.home);
+    let path = |name: &str| fixture.home.path().join(name).display().to_string();
+    // The agent runs until the next daemon stops it.
+    let never = wait_until_exists(&format!("'{}'", path("never")));
+    let last = format!("touch '{}'; {never}", path("last"));
+    fixture.claude.will_call(&[
+        bash("true"),
+        (
+            "Write",
+            json!({ "file_path": "/w/a", "content": "new text" }),
+        ),
+        bash("echo forbidden"),
+        bash("exit 3"),
+        ("mcp__db__add", json!({ "row": "new text" })),
+        bash(&last),
+    ]);
+    fixture.nook(&["run", "do it"], 0);
+    wait_until(LONG, || {
+        fixture.has("last").then_some(()).ok_or("not there")
+    });
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
+    wait_until(LONG, || (!is_alive(daemon)).then_some(()).ok_or("alive"));
+
+    let run = fixture.last_run();
+
+    assert_eq!(run["session"], "fake");
+    let log = &run["operations"]["log"];
+    let file = log["file"].as_str().expect("the file is a path");
+    assert_eq!(
+        run["operations"],
+        json!({ "refused": 1, "log": { "total": 6, "is_cut": false, "file": file } })
+    );
+    let text = fs::read_to_string(file).expect("the file should be read");
+    // Neither the content of a file nor the output of a tool.
+    assert!(
+        !text.contains("new text") && !text.contains("printed"),
+        "{text}"
+    );
+    let asked = |call: &str, operation: Value| {
+        json!({
+            "type": "operation", "run": null, "at_ms": null, "call": call,
+            "operation": operation, "answer": "allow",
+        })
+    };
+    let command = |command: &str| json!({ "kind": "command", "command": command });
+    let ended = |call: &str, end: &str| json!({ "type": "ended", "run": null, "at_ms": null, "call": call, "end": end });
+    let refusal = json!({
+        "reason": "Nook refuses this for a test: \
+                   {\"kind\":\"command\",\"command\":\"echo forbidden\"}",
+        "instead": "Go on without it.",
+    });
+    let mut refused = asked("call-3", command("echo forbidden"));
+    refused["answer"] = "refuse".into();
+    refused["reason"] = refusal["reason"].clone();
+    refused["instead"] = refusal["instead"].clone();
+    assert_eq!(
+        lines_of_first_run(&text),
+        [
+            asked("call-1", command("true")),
+            ended("call-1", "succeeded"),
+            asked("call-2", json!({ "kind": "edit", "paths": ["/w/a"] })),
+            ended("call-2", "succeeded"),
+            refused,
+            asked("call-4", command("exit 3")),
+            ended("call-4", "failed"),
+            asked("call-5", json!({ "kind": "other", "name": "mcp__db__add" })),
+            ended("call-5", "succeeded"),
+            asked("call-6", command(&last)),
+        ]
+    );
+
+    assert_eq!(
+        fixture.operations(&[]),
+        [
+            "command succeeded true",
+            "edit succeeded /w/a",
+            "command refused echo forbidden (Nook refuses this for a test: \
+             {\"kind\":\"command\",\"command\":\"echo forbidden\"})",
+            "command failed exit 3",
+            "other succeeded mcp__db__add",
+            &format!("command allowed {}", one_line(&last)),
+        ]
+    );
+    let status = fixture.nook(&["status", "1"], 0);
+    let told = "\ntold by the agent\n  operations    6, 1 refused\n  conversation  fake\n";
+    assert!(status.contains(told), "{status}");
+
+    fixture.nook(&["task", "drop", "1"], 0);
+    assert!(Path::new(file).exists());
+    fixture.nook(&["task", "delete-logs", "1"], 0);
+
+    assert!(!Path::new(file).exists());
+    let kept = json!({ "refused": 1, "log": null });
+    assert_eq!(fixture.last_run()["operations"], kept);
+    let error = fixture.nook(&["task", "log", "1", "--operations"], 1);
+    assert!(error.contains("or its logs were deleted"), "{error}");
+    assert_eq!(
+        fixture.told_events(),
+        [
+            json!({ "session": "fake" }),
+            json!({ "operation": command("echo forbidden"), "refusal": refusal }),
+        ]
+    );
+}
+
+#[test]
+fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
+    const LIMIT: u64 = 64 * 1024 * 1024;
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
+    // As if there had been many before. The hole in the file takes no space on the disk.
+    let make_it_full = format!(
+        "perl -e 'open F, \"+<\", shift; seek F, {} - 1, 0; print F \"\\n\"' '{}'",
+        LIMIT - 100,
+        file.display()
+    );
+
+    fixture.run(&[
+        bash("true"),
+        bash(&make_it_full),
+        bash("true"),
+        bash("true"),
+    ]);
+
+    let size = fs::metadata(&file).expect("the file is there").len();
+    assert!((LIMIT - 100..=LIMIT).contains(&size), "{size}");
+    let operations = fixture.operations(&[]);
+    assert_eq!(
+        operations[2..],
+        ["there were more operations, but the list was full"],
+    );
+    let status = fixture.nook(&["status", "1"], 0);
+    assert!(status.contains("operations    at least 2\n"), "{status}");
+}
+
+#[test]
+fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not() {
+    let fixture = Fixture::with_hooks("", false);
+    let _stop = StopDaemon(&fixture.home);
+    let make = |name: &str| bash(&format!("echo x > {name}"));
+    let reason = |run: u32| {
+        format!(
+            "every check passed, but Claude Code never told Nook in run {run} that it had \
+             started, so Nook does not know what it did and could not have refused anything"
+        )
+    };
+
+    fixture.claude.will_call(&[make("first")]);
+    fixture.nook(&["run", "--wait", "do it"], 6);
+    let task = fixture.store().task(task_id()).expect("the task is read");
+    assert_eq!(task.reason, reason(1));
+    assert_eq!(
+        fixture.operations(&[]),
+        ["the agent told Nook about no operation"]
+    );
+    fixture.nook(&["task", "approve", "1"], 0);
+
+    let task = fixture.talk(&[make("second")]);
+    assert_eq!(
+        (task.state, task.reason),
+        (TaskState::NeedsReview, reason(2))
+    );
+
+    fixture.claude.will_call(&[make("third")]);
+    fixture.nook(&["run", "--wait", "--agent", "plain", "do it"], 0);
+    let error = fixture.nook(&["task", "log", "2", "--operations"], 1);
+    assert!(error.contains("has no `kind` that tells Nook"), "{error}");
+}
+
+#[test]
+fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations() {
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(&[bash("true \u{1b}[2J\u{202e}\r\nfalse")]);
+    fixture.talk(&[bash("echo x > second")]);
+
+    let first = "command failed true \\u{1b}[2J\\u{202e}\\u{d} false";
+    assert_eq!(fixture.operations(&["--run", "1"]), [first]);
+    let second = "command succeeded echo x > second";
+    assert_eq!(fixture.operations(&["--run", "2"]), [second]);
+    assert_eq!(fixture.operations(&[]), [second]);
+    let error = fixture.nook(&["task", "log", "1", "--operations", "--run", "3"], 1);
+    assert!(error.contains("task 1 has no run 3"), "{error}");
+    for args in [&["agent", "--operations"][..], &["--run", "1"]] {
+        fixture.nook(&[&["task", "log", "1"], args].concat(), 2);
+    }
+}
+
+#[test]
+fn a_message_that_asks_nothing_never_blocks_the_agent() {
+    let home = TempHome::new();
+    for event in ["SessionStart", "PostToolUse"] {
+        let message = json!({ "hook_event_name": event, "tool_use_id": "call-1" });
+
+        let output = hook(&home, "s", &[], &message);
+
+        // Claude Code would take 2 for a refusal.
+        assert_eq!(output.status.code(), Some(1), "{event}");
+        assert_eq!(stdout_of(&output), "");
+        let stderr = stderr_of(&output);
+        assert!(
+            stderr.contains("could not tell Nook what the agent did"),
+            "{stderr}"
+        );
+    }
 }
 
 #[test]
@@ -381,7 +698,8 @@ fn an_operation_is_refused_if_the_agent_says_too_little() {
     let nothing = hook("NOOK_HOOK_DIR", Stdio::null());
     assert_not_asked(&nothing, "what Claude Code sent has an unknown form: ");
     let input = home.path().join("input.json");
-    fs::write(&input, r#"{"cwd":"/w","tool_name":"X","tool_input":{}}"#).expect("it is written");
+    let call = r#"{"hook_event_name":"PreToolUse","cwd":"/w","tool_name":"X","tool_input":{}}"#;
+    fs::write(&input, call).expect("it is written");
     let input = || Stdio::from(fs::File::open(&input).expect("the input should open"));
     let without_secret = hook("NOOK_HOOK_DIR", input());
     assert_not_asked(&without_secret, "there is no NOOK_HOOK_SECRET");

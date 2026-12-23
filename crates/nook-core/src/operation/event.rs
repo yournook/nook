@@ -1,0 +1,102 @@
+//! What is recorded about what an agent tells Nook through its hook.
+
+use nook_agent::{Operation, Refusal};
+use serde::{Deserialize, Serialize};
+
+use crate::Error;
+use crate::event::Event;
+use crate::store::EventStore;
+use crate::task::TaskId;
+
+/// The data of [`Event::OperationRefused`]. The agent of the task was about to do something,
+/// and Nook refused it.
+///
+/// It is recorded before the agent is told, and stays when the logs are deleted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationRefused {
+    /// What Nook [keeps](Operation::to_keep) of the operation.
+    pub operation: Operation,
+    /// What the agent was told.
+    pub refusal: Refusal,
+}
+
+/// The data of [`Event::SessionReported`]. The agent of the task gave its conversation another
+/// ID than before in this run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionReported {
+    pub session: String,
+}
+
+/// The data of [`Event::AgentUnheard`]. The agent of the task has ended, and it never told
+/// Nook anything, not even that it had started, although agents of its kind do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentUnheard {
+    /// What people call the kind of the agent.
+    pub agent: String,
+}
+
+impl EventStore {
+    /// Records that an operation of the agent of a task was refused.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_operation_refused(
+        &mut self,
+        id: TaskId,
+        refused: OperationRefused,
+    ) -> Result<(), Error> {
+        self.record(id, Event::OperationRefused(refused))
+    }
+
+    /// Records the ID that the agent of a task gave its conversation.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_session(&mut self, id: TaskId, reported: SessionReported) -> Result<(), Error> {
+        self.record(id, Event::SessionReported(reported))
+    }
+
+    /// Records that the agent of a task ended without having told Nook anything.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_agent_unheard(&mut self, id: TaskId, unheard: AgentUnheard) -> Result<(), Error> {
+        self.record(id, Event::AgentUnheard(unheard))
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use nook_agent::{Operation, Refusal};
+
+    use super::{AgentUnheard, OperationRefused, SessionReported};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+
+    pub(crate) fn all() -> Vec<Response> {
+        let refused = OperationRefused {
+            operation: Operation::Command {
+                command: "git push".to_owned(),
+            },
+            refusal: Refusal {
+                reason: "It leaves the machine.".to_owned(),
+                instead: "Commit it.".to_owned(),
+            },
+        };
+        let reported = SessionReported {
+            session: "caca5620".to_owned(),
+        };
+        let unheard = AgentUnheard {
+            agent: "Claude Code".to_owned(),
+        };
+        vec![
+            sample_recorded(29, Event::OperationRefused(refused)),
+            sample_recorded(30, Event::SessionReported(reported)),
+            sample_recorded(31, Event::AgentUnheard(unheard)),
+        ]
+    }
+}

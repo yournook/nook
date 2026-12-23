@@ -22,13 +22,23 @@ command = "claude"
 
 | Kind | Agent | What Nook does for it |
 |---|---|---|
-| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Is asked before each operation, and still allows every one. |
+| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Is asked before each operation, and still allows every one. [Keeps what the agent did](#what-an-agent-did). |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `nook init` and `nook status` say what to add. Until the first release, its usage is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
 - **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run. If your `args` have `--settings` too, Nook puts both together.
 - **If Nook cannot be asked, Claude Code does not carry out the operation.** This happens, for example, when the daemon has stopped. The agent is told why.
+
+## What an agent did
+
+An agent with `kind = "claude-code"` tells Nook when it starts, and before and after each operation: a command, a change of a file, a read, a request to the web, a skill, or the start of another agent.
+
+- **`nook task log <id> --operations` prints them** in order, one on each line, with how each one ended. It takes the last run of the agent, and `--run 1` the first one. `nook status <id>` says how many there were and how many Nook refused, and names the conversation.
+- **It is what the agent says.** Nook decides nothing from it.
+- **An agent that never says that it has started needs a look.** Its hook did not run, for example because of `--safe-mode`, `disableAllHooks`, or a new version that ignores it. The task is Needs review, and the signal stays until you approve or reject the task. If nothing happened in a conversation, the task goes back to what it was.
+- **Nook keeps no content of files and no output of commands.** But [a command line can contain a secret](../security-model.md#what-nook-protects). `nook task delete-logs` deletes the list.
+- **The list has a limit of 64 MiB for each run.** If there was more, its end says so.
 
 ## Forbidden commands
 

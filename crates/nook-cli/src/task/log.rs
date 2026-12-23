@@ -1,18 +1,21 @@
-//! `nook task log`: print what a step of a task printed.
+//! `nook task log`: print what a step of a task printed, or what its agent did.
 
 use std::io::Read;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, bail};
-use clap::Args;
-use nook_client::text::one_line;
-use nook_core::status::StepLog;
+use clap::{ArgGroup, Args};
+use nook_client::text::{age, one_line};
+use nook_core::operation::log::{LoggedOperation, LoggedOperations, read};
+use nook_core::operation::{Answer, OperationEnd};
+use nook_core::status::{AgentReport, OperationsLog, StepLog};
 use nook_core::task::TaskId;
 use nook_core::task_log::SETTLED;
 
 use super::open;
 use crate::Here;
+use crate::status::table;
 use crate::terminal::{self, Copier};
 
 /// How often [`log`] looks for new output while it follows a step.
@@ -26,7 +29,13 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 /// If the output is a terminal, control characters are shown escaped,
 /// because the log comes from the agent. Otherwise every byte is printed as
 /// it is, for example into a pager: `nook task log 1 agent | less`.
+///
+/// With --operations, print what the agent told Nook that it was about to do:
+/// how long ago, what kind of operation, how it ended or that Nook refused it,
+/// and what it was about. Only an agent whose `kind` has hooks tells that. A
+/// command can have a secret in it. Control characters are always escaped.
 #[derive(Debug, Args)]
+#[command(group(ArgGroup::new("what").args(["step", "operations"])))]
 pub struct LogArgs {
     /// The ID of the task.
     task_id: TaskId,
@@ -34,8 +43,12 @@ pub struct LogArgs {
     /// `check-1`, or `run-2/check-1` for the second run [default: list the
     /// steps].
     step: Option<String>,
-    /// The number of the run [default: the latest run that has the step].
-    #[arg(long, value_name = "N", requires = "step")]
+    /// Print the operations of the agent instead.
+    #[arg(long)]
+    operations: bool,
+    /// The number of the run [default: the latest run that has the step or the
+    /// operations].
+    #[arg(long, value_name = "N", requires = "what")]
     run: Option<u32>,
     /// Print the standard error of the step instead.
     #[arg(long, requires = "step")]
@@ -50,11 +63,18 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     let LogArgs {
         task_id: id,
         step,
+        operations,
         run,
         stderr,
         follow,
     } = args;
     let details = here.details(id)?;
+    if operations {
+        let log = choose_operations(id, details.runs, &details.agent_runs, run)?;
+        let logged =
+            read(&log.file).with_context(|| format!("could not read {}", log.file.display()))?;
+        return terminal::print(&operations_text(&logged, SystemTime::now()));
+    }
     let logs = &details.logs;
     let Some(step) = step else {
         if logs.is_empty() {
@@ -89,6 +109,79 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     copier.finish()
 }
 
+/// The operations of the agent in `run`, or else in the latest one of `reports` that has
+/// some. The task `id` has had `runs` runs. The error says what there is instead.
+fn choose_operations(
+    id: TaskId,
+    runs: u32,
+    reports: &[AgentReport],
+    run: Option<u32>,
+) -> anyhow::Result<&OperationsLog> {
+    let of_run = in_run(id, runs, run)?;
+    let having = || {
+        let reports = reports.iter();
+        reports.filter_map(|report| Some((report.run, report.operations.log.as_ref()?)))
+    };
+    let chosen = having().rfind(|(number, _)| run.is_none_or(|run| run == *number));
+    if let Some((_, log)) = chosen {
+        return Ok(log);
+    }
+    let missing = format!("task {id} has no list of operations{of_run}");
+    let having: Vec<_> = having().map(|(run, _)| run.to_string()).collect();
+    if having.is_empty() {
+        bail!(
+            "{missing}: its agent has not started, has no `kind` that tells Nook what it does, \
+             or its logs were deleted"
+        );
+    }
+    bail!("{missing}; the runs with one are: {}", having.join(", "));
+}
+
+/// A row for each operation of `logged`: how long ago, what kind, what became of it, and
+/// what it was about, with the reason if Nook refused it.
+fn operations_text(logged: &LoggedOperations, now: SystemTime) -> String {
+    let row = |logged: &LoggedOperation| {
+        let (kind, about) = logged.operation.describe();
+        let (outcome, reason) = match (&logged.answer, logged.end) {
+            (Answer::Refuse(refusal), _) => ("refused", format!("  ({})", refusal.reason)),
+            (Answer::Allow, Some(OperationEnd::Succeeded)) => ("succeeded", String::new()),
+            (Answer::Allow, Some(OperationEnd::Failed)) => ("failed", String::new()),
+            (Answer::Allow, None) => ("allowed", String::new()),
+        };
+        [
+            format!("{} ago", age(logged.at, now)),
+            kind.to_owned(),
+            outcome.to_owned(),
+            one_line(&format!("{about}{reason}")),
+        ]
+    };
+    let rows: Vec<_> = logged.operations.iter().map(row).collect();
+    let mut text = table("", &rows);
+    if rows.is_empty() {
+        text += "the agent told Nook about no operation\n";
+    }
+    if logged.is_cut {
+        text += "there were more operations, but the list was full\n";
+    }
+    text
+}
+
+/// The words for `run` in an error about the task `id`, which has had `runs` runs. That
+/// there is no such run is an error itself.
+fn in_run(id: TaskId, runs: u32, run: Option<u32>) -> anyhow::Result<String> {
+    let Some(run) = run else {
+        return Ok(String::new());
+    };
+    if !(1..=runs).contains(&run) {
+        let existing: Vec<_> = (1..=runs).map(|run| run.to_string()).collect();
+        bail!(
+            "task {id} has no run {run}; its runs are: {}",
+            existing.join(", ")
+        );
+    }
+    Ok(format!(" in run {run}"))
+}
+
 /// The log of `step` in `run`, or else in the latest run that has it. `logs` are those
 /// of the task `id`, which has had `runs` runs. The error says what there is instead.
 fn choose<'a>(
@@ -98,19 +191,10 @@ fn choose<'a>(
     step: &str,
     run: Option<u32>,
 ) -> anyhow::Result<&'a StepLog> {
-    if let Some(run) = run
-        && !(1..=runs).contains(&run)
-    {
-        let existing: Vec<_> = (1..=runs).map(|run| run.to_string()).collect();
-        bail!(
-            "task {id} has no run {run}; its runs are: {}",
-            existing.join(", ")
-        );
-    }
+    let of_run = in_run(id, runs, run)?;
     if let Some(log) = find(logs, step, run) {
         return Ok(log);
     }
-    let of_run = run.map_or_else(String::new, |run| format!(" in run {run}"));
     let missing = format!("task {id} has no log of {step:?}{of_run}");
     if logs.is_empty() {
         bail!("{missing}: no step of it has a log");

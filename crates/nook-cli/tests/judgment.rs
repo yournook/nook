@@ -34,6 +34,9 @@ const MUST: &str = "[[gate]]\nname = \"must\"\ncommand = '\"$HOME/step.sh\" must
 const MAY: &str =
     "[[gate]]\nname = \"may\"\non_fail = \"review\"\ncommand = '\"$HOME/step.sh\" may'\n";
 
+/// Gives the agent a kind that tells Nook when it starts, which a [`FakeAgent`] does not.
+const KIND: &str = "kind = \"claude-code\"\n";
+
 /// Runs at the start of every step, with the name of the step. The test decides
 /// with files in the home directory whether the step waits and whether it fails.
 fn step() -> String {
@@ -60,18 +63,26 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `config` follows the agent in `nook.toml`.
+    /// `config` follows the agent in `nook.toml`. If it starts with [`KIND`], the agent has
+    /// that, and its command is a temporary path.
     fn new(config: &str) -> Self {
         let home = TempHome::new();
         write_executable(&home.path().join("step.sh"), &step());
+        let run = "\"$HOME/step.sh\" agent && exec \"$HOME/agent.sh\"";
+        // Nook adds arguments for the kind, which a shell does not know.
+        let with_kind = home.path().join("with-kind.sh");
+        write_executable(&with_kind, &format!("#!/bin/sh\n{run}\n"));
+        let agent = if config.starts_with(KIND) {
+            format!("command = \"{}\"", with_kind.display())
+        } else {
+            format!("command = \"/bin/sh\"\nargs = [\"-c\", '{run}', \"agent\", \"{{prompt}}\"]")
+        };
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         repo.write("src/lib.rs", LIB);
         repo.write_nook_toml(&format!(
-            "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-c\", '\"$HOME/step.sh\" agent && exec \"$HOME/agent.sh\"', \"agent\", \"{{prompt}}\"]\n\
-             {config}"
+            "max_parallel = 1\n[[agent]]\nname = \"fake\"\n{agent}\n{config}"
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -247,6 +258,20 @@ fn git_step(args: &[&str]) -> Step {
     Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
 }
 
+/// Runs the hook for the start of an agent. Git runs an alias with `!` in a shell.
+fn says_it_started() -> Step {
+    let nook = env!("CARGO_BIN_EXE_nook");
+    let alias = format!(
+        "alias.start=!echo '{{\"hook_event_name\":\"SessionStart\"}}' | '{nook}' hook claude-code"
+    );
+    git_step(&["-c", &alias, "start"])
+}
+
+/// Prints what nook told it, and talks about the form of a note, but leaves none.
+fn talks_about_notes() -> Step {
+    Step::Stdout(format!("a prompt\n\n{FORM}\nI left no <nook-note> here.\n"))
+}
+
 /// Says what it did, and then leaves `note` for the user.
 fn leaves_note(note: &str) -> Step {
     Step::Stdout(format!("Done.\n\n<nook-note>\n{note}\n</nook-note>\n"))
@@ -365,7 +390,7 @@ fn run_suspicious() -> Fixture {
 #[test]
 fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved() {
     let many = run_suspicious();
-    let few = Fixture::new("");
+    let few = Fixture::new(KIND);
     let (_stop_many, _stop_few) = (StopDaemon(&many.home), StopDaemon(&few.home));
     few.go(&agent_runs(FakeAgent::new(), &[]));
 
@@ -384,7 +409,14 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
                 ("note_left", ""),
             ][..],
         ),
-        (&few, &[("nothing_changed", ""), ("no_gate", "")][..]),
+        (
+            &few,
+            &[
+                ("nothing_changed", ""),
+                ("no_gate", ""),
+                ("agent_unheard", ""),
+            ][..],
+        ),
     ] {
         let details = fixture.details(1);
         assert_eq!(details["state"], "needs_review");
@@ -515,13 +547,13 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
         (
             SignalKind::NoteLeft,
             once(MUST, added().step(leaves_note("the mailer can hang"))),
-            // It prints what nook told it, and talks about the form.
-            once(
-                MUST,
-                added()
-                    .step(Step::Stdout(format!("a prompt\n\n{FORM}\n")))
-                    .step(Step::Stdout("I left no <nook-note> here.\n".to_owned())),
-            ),
+            once(MUST, added().step(talks_about_notes())),
+        ),
+        (
+            SignalKind::AgentUnheard,
+            once(&format!("{KIND}{MUST}"), added()),
+            // It says that it started, and nothing else.
+            once(&format!("{KIND}{MUST}"), added().step(says_it_started())),
         ),
     ]
 }

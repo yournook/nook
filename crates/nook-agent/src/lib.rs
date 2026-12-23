@@ -19,5 +19,5 @@ mod usage;
 
 pub use adapter::{Adapter, Arg, Start, StartContext, UsageQuery};
 pub use kind::{Kind, UnknownKind};
-pub use operation::{Answer, Hook, Operation, Refusal, Told};
+pub use operation::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 pub use usage::{Limit, LimitKind, Report};

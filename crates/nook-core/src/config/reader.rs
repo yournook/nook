@@ -269,12 +269,16 @@ impl Reader {
     }
 
     fn protect(&mut self, root: &Table) -> Vec<Protect> {
-        self.tables(Some(root), "", "protect", &["paths", "reason"])
+        self.tables(Some(root), "", "protect", &["paths", "added", "reason"])
             .into_iter()
-            .map(|(path, table)| Protect {
-                paths: self.required_patterns(table, &path, "paths"),
-                reason: self.required_text(Some(table), &path, "reason"),
-                file: self.file,
+            .map(|(path, table)| {
+                let added = self.get(Some(table), &path, "added", "a boolean", Value::as_bool);
+                Protect {
+                    paths: self.required_patterns(table, &path, "paths"),
+                    added: added.unwrap_or(true),
+                    reason: self.required_text(Some(table), &path, "reason"),
+                    file: self.file,
+                }
             })
             .collect()
     }

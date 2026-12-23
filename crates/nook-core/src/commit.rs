@@ -20,6 +20,7 @@
 
 pub(crate) mod event;
 
+use std::collections::HashSet;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -171,19 +172,30 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
         "diff-tree",
         "-r",
         "-z",
+        "--raw",
         "--numstat",
         "--no-renames",
         ALL_SUBMODULES,
         &base_commit,
         commit,
     ]);
-    let files = output
-        .entries()?
-        .iter()
-        .map(|entry| parse_numstat(entry))
-        .collect::<Option<_>>()
+    let files = parse_changes(&output.entries()?)
         .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
     Ok(DiffSummary { base_commit, files })
+}
+
+/// Parses `:<modes and objects> <status>` and `<path>` of every file, and after them the
+/// entries that [`parse_numstat`] reads.
+fn parse_changes(entries: &[String]) -> Option<Vec<FileChange>> {
+    let mut new = HashSet::new();
+    let mut entries = entries.iter().peekable();
+    while let Some(raw) = entries.next_if(|entry| entry.starts_with(':')) {
+        let path = entries.next()?;
+        if raw.ends_with(" A") {
+            new.insert(path.as_str());
+        }
+    }
+    entries.map(|entry| parse_numstat(entry, &new)).collect()
 }
 
 /// Writes a file that only its owner can access, and its directory if needed.
@@ -198,16 +210,18 @@ fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 /// Parses `<added>\t<deleted>\t<path>`, where both counts of a binary file
-/// are `-`.
-fn parse_numstat(entry: &str) -> Option<FileChange> {
+/// are `-`. `new` has the paths of the files that the base does not have.
+fn parse_numstat(entry: &str, new: &HashSet<&str>) -> Option<FileChange> {
     let count = |text: &str| match text {
         "-" => Some(None),
         number => number.parse().ok().map(Some),
     };
     let mut fields = entry.splitn(3, '\t');
+    let (added, deleted, path) = (fields.next()?, fields.next()?, fields.next()?);
     Some(FileChange {
-        added: count(fields.next()?)?,
-        deleted: count(fields.next()?)?,
-        path: fields.next()?.to_owned(),
+        path: path.to_owned(),
+        is_new: new.contains(path),
+        added: count(added)?,
+        deleted: count(deleted)?,
     })
 }

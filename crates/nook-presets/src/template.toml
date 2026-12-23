@@ -10,27 +10,35 @@
 
 # The first agent here is the default. `nook run --agent <name>` chooses another one.
 {agent}
-# A task passes only if the command of every gate exits with code 0. Replace
-# these with the commands of your project, and the commands in `args` as well.
-[[gate]]
-name = "test"
-command = "cargo test"
-timeout = "10m"
-# What happens if the gate does not pass: the task fails. This is the default.
-on_fail = "fail"
+# A task passes only if the command of every gate exits with code 0. A gate that does
+# not even pass before a task fails every task, so try each command on your default
+# branch. If you change one, change the commands in `args` as well.
+{gates}
 
-[[gate]]
-name = "clippy"
-command = "cargo clippy -- -D warnings"
-timeout = "10m"
+# With on_fail = "review", a gate that does not pass never fails the task. A
+# person has to look at it instead. Such gates run after the others, and only if
+# those passed. The default is "fail". $NOOK_DIFF is the diff of the task, and
+# $NOOK_CHECK_DIR is a directory outside the worktree for files that a gate writes.
+#
+# A gate that reached its `timeout` can go on with more time if you give it some, with
+# `c` in the terminal UI or `nook task recheck --more-time`. Then the next run gets the
+# $NOOK_CHECK_DIR of the stopped one in $NOOK_STOPPED_CHECK_DIR, if the commit, the
+# command, and the environment are the same. A gate that ignores it starts from the
+# beginning.
+#
+# With exclusive = true, a gate runs only while no other gate with it does, over all
+# projects. Until then it waits, and that time does not count toward its `timeout`.
+# This is for a gate that needs the machine for itself. Other programs, the agents,
+# and the gates without it still use the machine at the same time. The default is
+# false.
+{review_gate}
 
 # Files that only people should change, such as specs and the scripts of the gates.
-# A task that adds, changes, or deletes one needs a person to look at it. `*` stays
-# in one directory, and `**` covers everything below. The nook.toml and every
-# .gitattributes are always protected, and the rules in ~/.nook/nook.toml apply as well.
-# [[protect]]
-# paths = ["docs/spec/**", "scripts/ci/**"]
-# reason = "Specs are approved by humans"
+# A task that adds, changes, or deletes one needs a person to look at it. With
+# added = false, a task may add new ones. `*` stays in one directory, and `**` covers
+# everything below. The nook.toml and every .gitattributes are always protected, and
+# the rules in ~/.nook/nook.toml apply as well.
+{protect}
 
 # Commands that an agent must not run, each as its first words. `*` at the end stands
 # for any further words. Options in between do not count. `git push` is forbidden
@@ -49,34 +57,7 @@ timeout = "10m"
 # a task is the highest `level` among the rules that match a file it changed:
 # "low", "medium", or "high". With "high", a person has to look at the task. The
 # rules in ~/.nook/nook.toml apply as well.
-# [[risk.rule]]
-# paths = ["Cargo.lock", ".github/**"]
-# level = "high"
-# reason = "Dependency or CI change"
-
-# With on_fail = "review", a gate that does not pass never fails the task. A
-# person has to look at it instead. Such gates run after the others, and only if
-# those passed. This one changes the code that the task added, and tells whether a
-# test notices. It needs https://mutants.rs. $NOOK_DIFF is the diff of the task, and
-# $NOOK_CHECK_DIR is a directory outside the worktree for files that a gate writes.
-#
-# A gate that reached its `timeout` can go on with more time if you give it some, with
-# `c` in the terminal UI or `nook task recheck --more-time`. Then the next run gets the
-# $NOOK_CHECK_DIR of the stopped one in $NOOK_STOPPED_CHECK_DIR, if the commit, the
-# command, and the environment are the same. A gate that ignores it starts from the
-# beginning.
-#
-# With exclusive = true, a gate runs only while no other gate with it does, over all
-# projects. Until then it waits, and that time does not count toward its `timeout`.
-# This is for a gate that needs the machine for itself. Other programs, the agents,
-# and the gates without it still use the machine at the same time. The default is
-# false.
-# [[gate]]
-# name = "mutants"
-# command = 'cargo mutants --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
-# timeout = "30m"
-# on_fail = "review"
-# exclusive = true
+{risk}
 
 # Nook pushes a task that passed and opens its pull request on GitHub. With this, it
 # waits until you press `p` in the terminal UI or run `nook task pr <task-id>`. It is
@@ -92,17 +73,18 @@ timeout = "10m"
 # label = "nook"
 
 # Each task runs in a worktree of its own, on a new branch.
-# [worktree]
-# # The branch that a new task starts from. Without this key, the default branch.
+[worktree]
+# The branch that a new task starts from. Without this key, the default branch.
 # base = "develop"
-# # A shell command that prepares each new worktree before the agent starts, and how
-# # long it may take.
-# setup = "npm ci"
+# A shell command that prepares each new worktree before the agent starts, and how
+# long it may take.
+{setup}
 # setup_timeout = "10m"
-# # Files that Git does not track and that a task needs. Each worktree gets a copy.
-# copy = [".env"]
-# # Directories that all worktrees share through a link. A task can change what is in
-# # them, for the other tasks and for you.
+# Files that Git does not track and that a task needs. Each worktree gets a copy, which
+# the agent can read. If one is missing in your repository, no task can start.
+{copy}
+# Directories that all worktrees share through a link. A task can change what is in
+# them, for the other tasks and for you.
 # shared = ["node_modules"]
 
 # Variables for the setup command, the agents, and the gates, in addition to those of

@@ -1,5 +1,6 @@
 //! Repositories that many tests begin with. Each is built once for a test binary, and a
-//! test gets a copy of the files, which starts no process.
+//! test gets a copy of the files, which starts no process. Only a copied commit needs one,
+//! to refresh its index.
 //!
 //! They are in a directory next to the test binary and not in memory, because nextest,
 //! and with it `cargo mutants`, runs every test in a process of its own. A binary that was

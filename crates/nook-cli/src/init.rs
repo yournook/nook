@@ -1,18 +1,25 @@
 //! `nook init`: register the current repository as a project.
 
+use std::io::{self, IsTerminal, Write as _};
+
 use anyhow::Context;
 use clap::Args;
 use nook_client::text::one_line;
-use nook_core::init::{self, Initialized, NookToml};
+use nook_core::init::{self, Draft, Initialized, NookToml, Preset, Proposal};
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Registration};
 
+const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.";
+
 /// Register the current repository as a project.
 ///
-/// Creates a template nook.toml at the root of the working tree if there
-/// is none. An existing one is never changed. No template is created if
-/// ~/.nook/nook.toml, which applies to every project, already has an agent
-/// and a gate.
+/// Creates a nook.toml at the root of the working tree if there is none. An
+/// existing one is never changed. The new one has the gates for the kinds of
+/// project that the files in the top directory show. In a terminal, you see
+/// it first, and can choose another kind.
+///
+/// None is created if ~/.nook/nook.toml, which applies to every project,
+/// already has an agent and a gate.
 ///
 /// The project is shown under the name of the folder unless you give a
 /// name. The name can be changed later with `nook project rename`.
@@ -23,22 +30,45 @@ pub struct InitArgs {
     /// It may be any text without control characters, and other projects
     /// may have the same name.
     name: Option<DisplayName>,
+
+    /// Create the nook.toml for this kind of project, without asking.
+    ///
+    /// Repeat it to put several kinds together. With `none`, the file has only
+    /// examples of gates. An unknown name lists those that there are.
+    #[arg(long = "preset", value_name = "NAME", value_parser = Preset::named)]
+    presets: Vec<&'static Preset>,
 }
 
 /// Registers the current repository and creates its `nook.toml` if it is missing
-/// and `~/.nook/nook.toml` does not already have an agent and a gate. The
-/// template would replace those.
+/// and `~/.nook/nook.toml` does not already have an agent and a gate. Those of the
+/// new file would replace them.
 ///
 /// Running it again succeeds if it gives no name or the name that the project
 /// has, so that a run that stopped between the two steps can be completed.
-pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
+pub fn init(InitArgs { name, presets }: InitArgs) -> anyhow::Result<()> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let nook = NookDir::from_home()?;
+    let mut about_the_file = String::new();
     let Initialized {
         registration,
         nook_toml,
         kind_hints,
-    } = init::init(&nook, &dir, name)?;
+    } = init::init(&nook, &dir, name, |proposal| {
+        let draft = if !presets.is_empty() {
+            about_the_file = kinds(&presets);
+            Some(proposal.draft(&presets))
+        } else if io::stdin().is_terminal() && io::stdout().is_terminal() {
+            ask(proposal)?
+        } else {
+            about_the_file = format!("{}{ONLY_THE_TOP}\n", kinds(&proposal.found));
+            Some(proposal.draft(&proposal.found))
+        };
+        if draft.as_ref().is_some_and(|draft| !draft.has_gate) {
+            about_the_file += "It has no gate, so a person has to look at every task until you \
+                               write one.\n";
+        }
+        Ok(draft)
+    })?;
     let (Registration::Added(project)
     | Registration::Restored(project)
     | Registration::AlreadyRegistered(project)) = &registration;
@@ -60,8 +90,12 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
             "created no nook.toml, because ~/.nook/nook.toml has an agent and a gate\n\
              To change a setting for this project, commit a nook.toml to the default branch."
         ),
+        NookToml::Declined => {
+            println!("created no nook.toml\nTo create one later, run `nook init` again.");
+        }
         NookToml::Created(path) => println!(
             "created {}\n\
+             {about_the_file}\
              Review it, then commit it to the default branch. Nook reads it only from there.",
             one_line(&path.to_string_lossy())
         ),
@@ -71,4 +105,57 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
         println!("{}", one_line(&hint));
     }
     Ok(())
+}
+
+/// The line that says which kinds of project a file is for.
+fn kinds(presets: &[&Preset]) -> String {
+    let titles: Vec<_> = presets.iter().map(|preset| preset.title).collect();
+    format!("kind of project: {}\n", titles.join(" and "))
+}
+
+/// What the user answers to the question whether to create the file.
+enum Answer {
+    Create,
+    Decline,
+    /// Show the file for these kinds instead.
+    Other(Vec<&'static Preset>),
+}
+
+/// Shows the file, and lets the user take it, take none, or look at that for other kinds.
+fn ask(proposal: &Proposal) -> io::Result<Option<Draft>> {
+    let path = one_line(&proposal.path().to_string_lossy());
+    let mut presets = proposal.found.clone();
+    loop {
+        let draft = proposal.draft(&presets);
+        println!("{}\n{}{ONLY_THE_TOP}", draft.text, kinds(&presets));
+        match read_answer(&path)? {
+            Answer::Create => return Ok(Some(draft)),
+            Answer::Decline => return Ok(None),
+            Answer::Other(others) => presets = others,
+        }
+    }
+}
+
+/// Asks until there is an answer that Nook understands.
+fn read_answer(path: &str) -> io::Result<Answer> {
+    loop {
+        print!("Create {path}? [Y/n, or other kinds: {}] ", Preset::names());
+        io::stdout().flush()?;
+        let mut line = String::new();
+        if io::stdin().read_line(&mut line)? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        let line = line.trim().to_lowercase();
+        match line.as_str() {
+            "" | "y" | "yes" => return Ok(Answer::Create),
+            "n" | "no" => return Ok(Answer::Decline),
+            _ => {}
+        }
+        let names = line.split([' ', ',']).filter(|name| !name.is_empty());
+        match names.map(Preset::named).collect::<Result<Vec<_>, _>>() {
+            Ok(presets) if !presets.is_empty() => return Ok(Answer::Other(presets)),
+            Ok(_) => {}
+            Err(unknown) => println!("{unknown}"),
+        }
+    }
 }

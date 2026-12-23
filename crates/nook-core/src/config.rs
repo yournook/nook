@@ -35,11 +35,7 @@ pub(crate) mod event;
 mod reader;
 mod settings;
 
-const CONFIG_FILE: &str = "nook.toml";
-/// The template without its agent, which comes from the adapter in place of `{agent}`.
-const TEMPLATE: &str = include_str!("template.toml");
-/// How the commands of the gates in [`TEMPLATE`] start. Its agent may run them.
-const TEMPLATE_COMMANDS: [&str; 2] = ["cargo test", "cargo clippy"];
+pub(crate) const CONFIG_FILE: &str = "nook.toml";
 
 /// Replaced in [`Agent::args`] by the whole text for the agent.
 pub(crate) const PROMPT: &str = "{prompt}";
@@ -241,10 +237,18 @@ pub struct Gate {
 pub struct Protect {
     /// The patterns of the files. Never empty.
     pub paths: Vec<PathPattern>,
+    /// Whether a task that adds such a file counts too. Events older than this field have
+    /// only rules for which it does.
+    #[serde(default = "yes")]
+    pub added: bool,
     /// Why they are protected. Never empty.
     pub reason: String,
     /// The file that the entry is from.
     pub file: ConfigFile,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// How much harm a change does if it is wrong, from the least to the most.
@@ -480,11 +484,6 @@ fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
     Settings::parse(file, &text)
 }
 
-fn template() -> String {
-    let agent = Kind::of_template().template(&TEMPLATE_COMMANDS);
-    TEMPLATE.replace("{agent}", &agent)
-}
-
 /// The [`Config::kind_hints`] of a project with the settings `home` for every project and the
 /// `nook.toml` in `root`, the root of a working tree, which the user is about to commit. If
 /// that file cannot be read, only `home` counts.
@@ -494,14 +493,14 @@ pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
     Config::merge(home, project.unwrap_or_default()).kind_hints()
 }
 
-/// Creates a template `nook.toml` in `root`, the root of a working tree.
+/// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
 ///
 /// Returns `false`, and changes nothing, if something of that name exists.
 ///
 /// # Errors
 ///
 /// Fails if the file cannot be written.
-pub fn create_template(root: &Path) -> Result<bool, Error> {
+pub(crate) fn create(root: &Path, text: &str) -> Result<bool, Error> {
     let path = root.join(CONFIG_FILE);
     // `create_new` never opens an existing file, not even one that appears
     // at the same moment.
@@ -509,7 +508,7 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
         .write(true)
         .create_new(true)
         .open(&path)
-        .and_then(|mut file| file.write_all(template().as_bytes()));
+        .and_then(|mut file| file.write_all(text.as_bytes()));
     match created {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
@@ -577,6 +576,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
+    use nook_presets::Preset;
     use nook_shell::Decision;
     use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
@@ -1079,21 +1079,6 @@ mod tests {
     }
 
     #[test]
-    fn the_agent_in_the_template_has_a_kind_and_may_run_the_gates() {
-        let config = parse(&super::template()).unwrap();
-        assert_eq!(config.agents.len(), 1);
-        let agent = &config.agents[0];
-        assert_eq!(agent.kind, Some(Kind::of_template()));
-        assert_eq!(config.kind_hints(), [""; 0]);
-        assert_eq!(config.gates.len(), super::TEMPLATE_COMMANDS.len());
-        for (gate, command) in config.gates.iter().zip(super::TEMPLATE_COMMANDS) {
-            assert!(gate.command.starts_with(command), "{gate:?}");
-            let is_allowed = agent.args.iter().any(|arg| arg.contains(command));
-            assert!(is_allowed, "{command}: {agent:?}");
-        }
-    }
-
-    #[test]
     fn an_unknown_kind_is_an_error_that_lists_the_known_ones() {
         let kind = Kind::of_template();
         let with = |line: &str| {
@@ -1161,15 +1146,23 @@ mod tests {
         );
     }
 
+    /// The example of a new `nook.toml` that starts with `first`, up to the next line that is
+    /// no comment, with only the lines that set something.
+    fn example(first: &str) -> String {
+        let presets = [Preset::named("none").unwrap()];
+        let text = nook_presets::draft(Path::new("/none"), &presets, |_| String::new()).text;
+        let lines = text.lines().skip_while(|line| *line != first);
+        let lines = lines.map_while(|line| line.strip_prefix("# "));
+        let sets = lines.filter(|line| line.contains(" = ") || line.starts_with('['));
+        let sets: Vec<_> = sets.collect();
+        assert!(!sets.is_empty(), "no {first} in {text}");
+        sets.join("\n")
+    }
+
     #[test]
     fn the_worktree_and_the_variables_in_the_template_are_valid() {
-        let example = |section: &str| {
-            let start = super::TEMPLATE.find(section).unwrap();
-            let lines = super::TEMPLATE[start..].lines();
-            let lines = lines.map_while(|line| line.strip_prefix("# "));
-            lines.collect::<Vec<_>>().join("\n")
-        };
-        let examples = ["# max_parallel", "# [worktree]", "# [env]"].map(example);
+        let worktree = format!("[worktree]\n{}", example("# base = \"develop\""));
+        let examples = [example("# max_parallel = 3"), worktree, example("# [env]")];
         let config = parse(&examples.join("\n")).unwrap();
         assert_eq!(config.max_parallel.get(), 3);
         assert_eq!(config.worktree.base.as_deref(), Some("develop"));
@@ -1181,13 +1174,30 @@ mod tests {
     }
 
     #[test]
+    fn the_gates_in_the_template_are_valid() {
+        let gates = parse(&example("# [[gate]]")).unwrap().gates;
+        assert_eq!(gates.len(), 1);
+        assert_eq!(gates[0].on_fail, OnFail::Fail);
+    }
+
+    #[test]
     fn the_rule_for_protected_files_in_the_template_is_valid() {
-        let start = super::TEMPLATE.find("# [[protect]]").unwrap();
-        let lines = super::TEMPLATE[start..].lines();
-        let example = lines.map_while(|line| line.strip_prefix("# "));
-        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        let config = parse(&example("# [[protect]]")).unwrap();
         assert_eq!(config.protect.len(), 1);
         assert_eq!(config.protect[0].reason, "Specs are approved by humans");
+    }
+
+    #[test]
+    fn a_rule_for_protected_files_can_ignore_new_ones() {
+        let rule = |line: &str| {
+            let text = format!("[[protect]]\npaths = [\"a\"]\nreason = \"r\"\n{line}");
+            parse(&text).unwrap().protect[0].added
+        };
+        assert!(rule(""));
+        assert!(rule("added = true"));
+        assert!(!rule("added = false"));
+        let wrong = "[[protect]]\npaths = [\"a\"]\nreason = \"r\"\nadded = \"no\"";
+        assert_eq!(issue_paths(wrong), ["protect[0].added"]);
     }
 
     #[test]
@@ -1337,10 +1347,7 @@ mod tests {
 
     #[test]
     fn the_rule_for_forbidden_commands_in_the_template_is_valid() {
-        let start = super::TEMPLATE.find("# [[forbid]]").unwrap();
-        let lines = super::TEMPLATE[start..].lines();
-        let example = lines.map_while(|line| line.strip_prefix("# "));
-        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        let config = parse(&example("# [[forbid]]")).unwrap();
         let decision = config
             .forbid
             .check("terraform apply -auto-approve", &BTreeMap::new());
@@ -1380,10 +1387,7 @@ mod tests {
 
     #[test]
     fn the_risk_rule_in_the_template_is_valid() {
-        let start = super::TEMPLATE.find("# [[risk.rule]]").unwrap();
-        let lines = super::TEMPLATE[start..].lines();
-        let example = lines.map_while(|line| line.strip_prefix("# "));
-        let config = parse(&example.collect::<Vec<_>>().join("\n")).unwrap();
+        let config = parse(&example("# [[risk.rule]]")).unwrap();
         assert_eq!(config.risk.len(), 1);
         assert_eq!(config.risk[0].level, RiskLevel::High);
     }

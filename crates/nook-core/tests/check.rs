@@ -86,6 +86,7 @@ impl Fixture {
                 base_commit: "ba5e".to_owned(),
                 files: vec![FileChange {
                     path: "tracked".to_owned(),
+                    is_new: false,
                     added: Some(1),
                     deleted: Some(0),
                 }],

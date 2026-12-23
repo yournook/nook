@@ -122,6 +122,7 @@ pub(crate) mod samples {
             }],
             protect: vec![Protect {
                 paths: vec!["docs/spec/**".parse().unwrap()],
+                added: false,
                 reason: "people approve the specs".to_owned(),
                 file: ConfigFile::Project,
             }],
@@ -148,6 +149,15 @@ pub(crate) mod samples {
             },
             env: vec!["API_KEY".to_owned()],
         }
+    }
+
+    #[test]
+    fn a_recorded_rule_for_protected_files_from_before_added_also_protects_new_ones() {
+        let mut recorded = serde_json::to_value(sample_config()).unwrap();
+        let rule = recorded["protect"][0].as_object_mut().unwrap();
+        rule.remove("added").unwrap();
+        let old: ConfigRecorded = serde_json::from_value(recorded).unwrap();
+        assert!(old.protect[0].added);
     }
 
     #[test]

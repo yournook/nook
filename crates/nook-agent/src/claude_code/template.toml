@@ -13,7 +13,7 @@ args = [
     "--restricted",
     "--tools", "Read,Glob,Grep,Edit,Write,Bash",
     "--permission-mode", "acceptEdits",
-    "--allowedTools", {allowed},
+    {allowed}
     "--", "{prompt}",
 ]
 # The arguments for `nook run --interactive`, where you talk to the agent in your

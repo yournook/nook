@@ -20,7 +20,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while, write_executable,
+    FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while_exists, write_executable,
 };
 use proptest::prelude::*;
 use proptest::sample::{select, subsequence};
@@ -39,7 +39,7 @@ const MAY: &str =
 fn step() -> String {
     format!(
         "#!/bin/sh\necho \"$1\"\ntouch \"$HOME/at-$1\"\n{}\ntest ! -e \"$HOME/fail-$1\"\n",
-        wait_while("[ -e \"$HOME/hold-$1\" ]")
+        wait_while_exists("\"$HOME/hold-$1\"")
     )
 }
 

@@ -7,23 +7,25 @@ use nook_platform_experiments::{
     KillOnDrop, TerminalSession, live_process, live_processes_in_session, os_version, report,
     session_of, state_of, term_group,
 };
-use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
+use nook_test_support::{
+    TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+};
 
 const EXPERIMENT: &str = "terminal-leftovers";
 const DEADLINE: Duration = Duration::from_secs(10);
 
 /// An agent with a child and a shell with job control. Each process writes its
-/// PID to a file named after it.
+/// PID to a file named after it. `$runs` runs until it is stopped.
 const AGENT: &str = r#"
 dir=$1
-sleep 600 & echo $! > "$dir/child"
+eval "$runs" & echo $! > "$dir/child"
 bash -c '
     set -m
-    sleep 600 & echo $! > "$1/background_job"
-    (trap "" HUP; exec sleep 600) & echo $! > "$1/job_ignoring_hup"
-    sh -c "kill -STOP \$\$; exec sleep 600" & echo $! > "$1/stopped_job"
-    perl -e "use POSIX; fork and exit; POSIX::setsid() or die; print \$\$; close STDOUT; exec qw(sleep 600)" > "$1/setsid" &
-    sh -c "echo \$\$ > \"\$1/foreground_job\"; exec sleep 600" sh "$1"
+    eval "$runs" & echo $! > "$1/background_job"
+    (trap "" HUP; eval "$runs") & echo $! > "$1/job_ignoring_hup"
+    sh -c "kill -STOP \$\$; eval \"\$runs\"" & echo $! > "$1/stopped_job"
+    perl -e "use POSIX; fork and exit; POSIX::setsid() or die; print \$\$; close STDOUT; exec \$ENV{runs}" > "$1/setsid" &
+    sh -c "echo \$\$ > \"\$1/foreground_job\"; eval \"\$runs\"" sh "$1"
     exit
 ' bash "$dir"
 exit
@@ -54,6 +56,7 @@ async fn jobs_survive_the_group_and_the_terminal_but_are_found_by_session() {
     let dir = TempHome::new();
     let mut agent = Command::new("sh");
     agent.args(["-c", AGENT, "sh"]).arg(dir.path());
+    agent.env("runs", format!("exec {}", run_until_stopped()));
     let mut session = TerminalSession::start(agent, 24, 80);
     let sid = session.sid;
 

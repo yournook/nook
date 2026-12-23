@@ -323,7 +323,7 @@ async fn a_fix_waits_for_a_slot() {
     fixture.fail_check("it broke\n");
     fixture.plan().await.unwrap();
     let gate = fixture.home.path().join("go");
-    let waits = wait_while(&format!("[ ! -e '{}' ]", gate.display()));
+    let waits = wait_until_exists(&format!("'{}'", gate.display()));
     for _ in 0..10 {
         let scheduler = &fixture.scheduler;
         let requested = scheduler.request(NewTask::new(project(), Work::Prompt(waits.clone())));

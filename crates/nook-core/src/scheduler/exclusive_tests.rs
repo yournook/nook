@@ -1,11 +1,10 @@
 //! Exclusive checks of the tasks of two projects, which wait for each other.
 
 use std::fs;
-use std::process;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, git, write_executable};
+use nook_test_support::{TempHome, TestRepo, git, wait_until_written, write_executable};
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::Scheduler;
@@ -43,7 +42,7 @@ impl Fixture {
         let home = TempHome::new();
         let script = home.path().join("heavy.sh");
         let dir = home.path().display();
-        let test = process::id();
+        let waits = wait_until_written("\"$code\"");
         write_executable(
             &script,
             &format!(
@@ -54,10 +53,7 @@ impl Fixture {
                  set -C\n\
                  {{ echo $$ > \"$runs\"; }} 2>/dev/null || exit 9\n\
                  code='{dir}'/$NOOK_PROJECT-$NOOK_TASK_ID\n\
-                 while [ ! -s \"$code\" ]; do\n\
-                 kill -0 {test} 2>/dev/null || exit 1\n\
-                 sleep 0.01\n\
-                 done\n\
+                 {waits}\n\
                  exit \"$(cat \"$code\")\"\n"
             ),
         );

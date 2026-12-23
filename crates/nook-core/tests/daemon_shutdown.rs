@@ -3,8 +3,8 @@
 //! The `nook` binary cannot supervise a process group until the agent runner
 //! (#18) and the socket (#10) exist, because nothing can hand it a process to
 //! supervise. So the test runs this very test binary again as the daemon: the
-//! `supervising_daemon_fixture` test below starts a daemon, supervises
-//! `sleep 600`, and runs until it is told to stop. The real test sends that
+//! `supervising_daemon_fixture` test below starts a daemon, supervises a
+//! process, and runs until it is told to stop. The real test sends that
 //! process `SIGTERM` and checks what is left.
 
 use std::io::{BufRead, BufReader, Write};
@@ -14,10 +14,16 @@ use std::time::Duration;
 
 use nook_core::daemon::Daemon;
 use nook_core::paths::NookDir;
-use nook_test_support::{TempHome, kill_process_group, live_processes_in_group, wait_until};
+use nook_test_support::{
+    TempHome, end_with_the_parent, kill_process_group, live_processes_in_group, run_until_stopped,
+    wait_until,
+};
 use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_DAEMON_FIXTURE_HOME";
+/// What the fixture supervises. It ends with the real test and not with the fixture, so
+/// a fixture that ends without stopping it is noticed.
+const RUNS_VAR: &str = "NOOK_DAEMON_FIXTURE_RUNS";
 const FIXTURE: &str = "daemon_shutdown::supervising_daemon_fixture";
 const LONG: Duration = Duration::from_secs(30);
 const EXIT_DEADLINE: Duration = Duration::from_secs(10);
@@ -30,6 +36,7 @@ fn supervising_daemon_fixture() {
     let Some(home) = std::env::var_os(HOME_VAR) else {
         return;
     };
+    end_with_the_parent();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -38,12 +45,15 @@ fn supervising_daemon_fixture() {
         let daemon = Daemon::start(&NookDir::new(std::path::Path::new(&home).join(".nook")))
             .await
             .expect("the daemon should start");
-        let mut sleep = tokio::process::Command::new("sleep");
-        sleep.arg("600").stdout(Stdio::null()).stderr(Stdio::null());
+        let mut supervised = tokio::process::Command::new("/bin/sh");
+        supervised
+            .args(["-c", &format!("eval \"${RUNS_VAR}\"")])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         let pgid = daemon
             .supervisor()
-            .spawn(sleep, None)
-            .expect("sleep should start")
+            .spawn(supervised, None)
+            .expect("the process should start")
             .pgid;
         let mut stdout = std::io::stdout();
         writeln!(stdout, "pgid {pgid}").expect("stdout should be written");
@@ -82,6 +92,7 @@ fn sigterm_stops_the_daemon_and_its_process_group() {
             "--test-threads=1",
         ])
         .env(HOME_VAR, home.path())
+        .env(RUNS_VAR, format!("exec {}", run_until_stopped()))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()

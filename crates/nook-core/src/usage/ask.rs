@@ -186,7 +186,7 @@ mod tests {
     use nook_agent::Kind;
     use nook_test_support::{
         OTHER_AGENT, TempHome, TestRepo, live_processes_in_group, run_until_stopped, test_is_there,
-        wait_until, wait_while, write_executable,
+        wait_until, wait_until_exists, write_executable,
     };
     use tokio::io::repeat;
     use tokio::task::spawn_blocking;
@@ -411,7 +411,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_answer_that_takes_longer_than_a_minute_still_counts() {
-        let script = format!("{}\n{}", wait_while("[ ! -e \"$home/go\" ]"), answering());
+        let script = format!("{}\n{}", wait_until_exists("\"$home/go\""), answering());
         let fixture = Fixture::new(Some(&script));
 
         let time_passes = async {
@@ -441,9 +441,9 @@ mod tests {
     async fn one_that_nobody_waits_for_anymore_is_stopped_while_it_starts_children() {
         // It starts children all the time, so the kill comes while it starts one.
         let script = format!(
-            "while {}; do {} & done",
-            test_is_there(),
-            run_until_stopped()
+            "while {test_is_there}; do {} & done",
+            run_until_stopped(),
+            test_is_there = test_is_there()
         );
         let fixture = Fixture::new(Some(&script));
 

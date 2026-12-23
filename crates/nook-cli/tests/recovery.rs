@@ -5,7 +5,7 @@
 //! exactly the state the test needs. The crash test runs
 //! this very test binary as the daemon that starts an agent and is killed: the
 //! `crashing_daemon_fixture` test below starts a daemon, moves a task to
-//! Running, starts a sleeping fake agent for it, and runs until it is killed.
+//! Running, starts a fake agent for it, and runs until it is killed.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -24,11 +24,13 @@ use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, kill_process_group, live_processes_in_group, wait_until,
+    FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, kill_process_group,
+    live_processes_in_group, wait_until,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_RECOVERY_FIXTURE_HOME";
+const AGENT_VAR: &str = "NOOK_RECOVERY_FIXTURE_AGENT";
 const FIXTURE: &str = "recovery::crashing_daemon_fixture";
 const LONG: Duration = Duration::from_secs(30);
 
@@ -206,6 +208,7 @@ fn crashing_daemon_fixture() {
     let Some(home) = std::env::var_os(HOME_VAR) else {
         return;
     };
+    end_with_the_parent();
     let home = PathBuf::from(home);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -216,11 +219,8 @@ fn crashing_daemon_fixture() {
         let daemon = Daemon::start(&nook).await.expect("the daemon should start");
         let mut store = EventStore::open(&nook, &project()).expect("the store should open");
         let task = create_task(&mut store, Trigger::Run, &[Trigger::PreparationSucceeded]);
-        // Not `RunUntilStopped`: it has to outlive this process, which wrote it.
-        let agent = FakeAgent::new()
-            .step(Step::Sleep(Duration::from_secs(600)))
-            .write_to(&home.join("agent"));
-        let mut command = tokio::process::Command::new(agent.path());
+        let agent = std::env::var_os(AGENT_VAR).expect("the real test names the agent");
+        let mut command = tokio::process::Command::new(agent);
         command.stdout(Stdio::null()).stderr(Stdio::null());
         let pgid = daemon
             .supervisor()
@@ -247,6 +247,11 @@ fn crashing_daemon_fixture() {
 fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
     let home = TempHome::new();
     let nook = register_project(&home);
+    // It ends with the process that wrote it. That is this one, because it has to outlive
+    // the fixture.
+    let agent = FakeAgent::new()
+        .step(Step::RunUntilStopped)
+        .write_to(&home.path().join("agent"));
     let mut fixture = Command::new(std::env::current_exe().expect("the test binary has a path"))
         .args([
             FIXTURE,
@@ -256,6 +261,7 @@ fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
             "--test-threads=1",
         ])
         .env(HOME_VAR, home.path())
+        .env(AGENT_VAR, agent.path())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()

@@ -9,17 +9,43 @@ Helpers that make nook's tests deterministic. The crate is used as a dev-depende
 - No real agent. Use a `FakeAgent`, a shell script with known behavior.
 - No fixed sleeps to wait for a state. Use `wait_until`.
 - Never let a result depend on how long a fake agent sleeps. To act while an agent or its child is running, make it wait on a `Step::WaitForFile` gate, check that it is waiting, act, then create the file.
-- Never write a loop or a long `sleep` into a script by hand. A test that is killed stops nothing and deletes nothing, so a script has to end by itself when the test is gone. Use `Step::WaitForFile` and `Step::RunUntilStopped` in a `FakeAgent`, and `wait_while`, `run_until_stopped` or `test_is_there` in any other script.
+- Never write a loop that waits or a long `sleep` into a script by hand. See [How a script waits](#how-a-script-waits).
 - Run Git through `isolate_git`, `git` or `TestRepo`, never plain `git`, so the developer's Git setup cannot change the result.
+
+## How a script waits
+
+A script that a test runs as an agent, a gate, or `gh` waits with a function of this crate, which gives a shell command:
+
+| The script | Command |
+| --- | --- |
+| waits until a file or a directory is there | `wait_until_exists(path)` |
+| waits until it is gone | `wait_while_exists(path)` |
+| waits until a file is there and not empty | `wait_until_written(path)` |
+| waits until a file is not larger than a limit | `wait_while_larger(path, bytes)` |
+| waits until its terminal has a size | `wait_for_window_size(rows, columns)` |
+| waits until the next second of the clock | `wait_for_a_new_second()` |
+| prints a text again and again for a while | `keep_printing(text, times)` |
+| runs until it is stopped | `run_until_stopped()` |
+
+In a `FakeAgent`, `Step::WaitForFile` and `Step::RunUntilStopped` do the same.
+
+- **It starts no process while it waits.** Each command is one `perl`, or none if the file is as it should be already. A loop of the shell with `sleep 0.02` starts up to 50 processes a second, and many tests run at once.
+- **It ends when the test is gone.** `cargo mutants` and nextest kill a test that runs too long, and a killed test stops nothing and deletes nothing. So each command looks for the process that wrote it, and ends the script with code 1 if that is gone. To wait for a file alone is not enough, because nobody creates it anymore. Do not use these commands in a script that has to outlive the process that wrote it. If a test runs its own binary as another process, let the test write the script, and call `end_with_the_parent()` in the other process.
+- **`path` is a word of the shell** with its quotes, such as `'/a/file'` or `"$home/go"`.
+- **A trap runs only after the command in the foreground has ended.** If a trap has to run while the script waits, put the command into `wait_with_traps(command)`. If the trap ends the script, `run_until_stopped()` in the background and then `wait` is enough.
+- **A loop that works and does not wait**, such as one that makes commits, has `{test_is_there}` in it, filled in with `test_is_there()`.
+
+`tests/waits.rs` reads the test code of all crates. It fails on a loop of the shell with `sleep`, on a loop or a `sleep` of 5 seconds or more that goes on when the test is gone, and names the functions above.
 
 ## What is here
 
 - `TempHome`: a temporary home with a path of at most 40 bytes under `/tmp`, so a Unix socket inside it fits on macOS. If `NOOK_TEST_TMP` names a directory, the home is in there instead. `scripts/mutants.sh` sets it, to delete the homes of the tests that it killed. `nook_dir()` gives `<home>/.nook`, which is not created; wrap it with `NookDir::new`. `command(program)` builds a command with `HOME`, `XDG_CONFIG_HOME` and Git set for the home and `NOOK_LOG` removed, to run the `nook` binary against it. It also sets `NOOK_STOP_WITH_PID` to the pid of the test process. A daemon that the command starts stops when that process is gone, so a test that is killed leaves no daemon behind. Stop the daemon in the test all the same. `register_project(name, repo)` adds an entry with the internal name `name` to `projects.toml`, in the format from before projects had a display name, for tests that need to know the project's directories under `.nook`. The home is also a good scratch directory for the rest of the test.
 - `isolate_git(&mut Command)` and `git(dir, args)`: Git without the developer's configuration. Inherited `GIT_*` variables are removed, the global and system configuration are ignored, and the author, committer, dates and locale are fixed.
 - `TestRepo`: a repository on `main` whose commit hashes are the same on every run. It writes files, `nook.toml`, commits and creates branches.
-- `FakeAgent` and `Step`: build a `#!/bin/sh` script from steps (record arguments, working directory and environment; write, edit, delete and commit files; run Git; print to stdout and stderr; sleep; wait for a file; run until it is stopped; start a background process; ignore `SIGTERM`; exit with a code). `write_to(dir)` writes `agent.sh` and a records directory next to it, outside the agent's working directory. `agent.sh` is a link to `launcher.sh`, which runs the steps from `agent.sh.body`, because macOS checks every new executable file when it first runs. An agent that waits for a file or runs until it is stopped ends when the test process is gone, but one in a `Step::Sleep` does not. The returned `AgentScript` reads back what the agent recorded.
+- `FakeAgent` and `Step`: build a `#!/bin/sh` script from steps (record arguments, working directory and environment; write, edit, delete and commit files; run Git; print to stdout and stderr; sleep; wait for a file; run until it is stopped; start a background process; ignore `SIGTERM`; exit with a code). `write_to(dir)` writes `agent.sh` and a records directory next to it, outside the agent's working directory. `agent.sh` is a link to `launcher.sh`, which runs the steps from `agent.sh.body`, because macOS checks every new executable file when it first runs. An agent that waits for a file or runs until it is stopped ends when the test process is gone, but one in a `Step::Sleep` does not, so that takes less than 5 seconds. The returned `AgentScript` reads back what the agent recorded.
 - `OTHER_AGENT`: the adapter of a kind of agent that exists only in tests. It adds arguments, a variable and a file, and has a usage of its own, so a test can show that the core does what an adapter says without knowing the agent. `Kind::new(&OTHER_AGENT)` makes the kind.
-- `wait_while(condition)`, `run_until_stopped()` and `test_is_there()`: shell commands for other scripts, such as a gate in `nook.toml`. The first waits as long as a shell command succeeds, the second takes the place of a long `sleep`, and the third is for a loop of your own. All of them look for the process that wrote them, the test. So do not use them in a script that has to outlive that process.
+- `wait_until_exists(path)` and the other shell commands of [How a script waits](#how-a-script-waits), for other scripts, such as a gate in `nook.toml`.
+- `end_with_the_parent()`: ends a process once its parent is gone, for a test that runs its own binary as another process.
 - `assert_malformed_answers_refused(valid, allowed, reads)`, `variations(valid)`, `Allow`, `Change` and `FixedGh`: test that a reader of what `gh` prints refuses an answer that it cannot read. Give one complete, valid answer, and an `Allow` for each path where GitHub may send `null` or leave a key out, with the reason. The function changes every value of the answer to `null`, to a value of each other JSON type, and away, and fails for a change that `reads` accepts without an `Allow`, and for an `Allow` that `reads` refuses. `FixedGh` is a `gh` that prints what `print` was given, whatever it is asked. The tests are in `crates/nook-core/src/pull_request/malformed.rs`.
 - `wait_until(timeout, condition)`: polls a condition that returns `Result<T, E>` and returns the first `Ok`. When the time is up it fails with the last `Err`.
 - `live_processes_in_group(pgid)` and `kill_process_group(pgid)`: check that no process is left in a process group, and clean up after a test. Start the process under test with `CommandExt::process_group(0)` so its group is its own pid.

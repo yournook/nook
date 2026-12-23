@@ -4,15 +4,17 @@ use std::time::Duration;
 use nook_platform_experiments::{
     Process, TerminalSession, live_process, os_version, report, session_of, state_of,
 };
-use nook_test_support::wait_until;
+use nook_test_support::{run_until_stopped, wait_until};
 use tokio::time::timeout;
 
 const EXPERIMENT: &str = "terminal-spawn";
 const DEADLINE: Duration = Duration::from_secs(10);
 
+/// In `script`, `$runs` runs until it is stopped.
 fn sh(script: &str) -> TerminalSession {
     let mut command = Command::new("sh");
     command.args(["-c", script]);
+    command.env("runs", format!("exec {}", run_until_stopped()));
     TerminalSession::start(command, 24, 80)
 }
 
@@ -23,7 +25,7 @@ async fn a_process_gets_a_new_session_and_a_controlling_terminal() {
         for fd in 0 1 2; do test -t $fd && echo "fd $fd is a terminal"; done
         echo "through /dev/tty" > /dev/tty
         trap 'echo "caught SIGINT"' INT
-        sh -c 'echo ready; exec sleep 600'
+        sh -c 'echo ready; eval "$runs"'
         read -r line
         echo "read: $line"
         exit 3
@@ -97,7 +99,8 @@ async fn the_output_may_not_end_when_the_process_exits() {
     let mut session = TerminalSession::start(
         {
             let mut command = Command::new("bash");
-            command.args(["-c", "set -m; sleep 600 & echo started"]);
+            let script = format!("set -m; {} & echo started", run_until_stopped());
+            command.args(["-c", &script]);
             command
         },
         24,

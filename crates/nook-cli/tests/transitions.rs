@@ -88,7 +88,7 @@ const CAUSED_BY: [Row; 65] = [
     (Some(Failed), Trigger::FixAtLimit, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(NeedsReview), Trigger::Fix, "the user asked for a fix: conflict with the last changes of task 1", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(NeedsReview), Trigger::FixAtLimit, "the user asked for a fix: conflict with the last changes of task 1", "tasks_get_the_new_changes_of_an_earlier_one"),
-    (Some(NeedsReview), Trigger::Update,"the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
+    (Some(NeedsReview), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Passed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Failed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Running), Trigger::NothingFixed, "the agent changed nothing", "tasks_are_fixed_or_wait_for_a_slot"),
@@ -1111,7 +1111,7 @@ command = "test $NOOK_TASK_ID != 3"
     after(&outside, 6);
     after(&outside, 6);
     let list = shown(&["status"]);
-    let waits = "every check passed · PR waits for the merge of task 1\n";
+    let waits = "every check passed · it waits for the merge of task 1\n";
     assert!(list.contains(waits), "{list}");
     let commit = |id| {
         fixture

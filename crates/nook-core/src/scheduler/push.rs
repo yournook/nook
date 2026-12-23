@@ -112,14 +112,15 @@ impl Scheduler {
 
     /// Pushes the task `id`, unless that is done or going on, and records why if it fails.
     pub(super) fn push_unasked(&self, project: &ProjectName, id: TaskId) {
-        let Ok(pushing) = Pushing::new(self, project, id) else {
+        let Ok(mut pushing) = Pushing::new(self, project, id) else {
             return;
         };
         let pushed = match self.try_push_unasked(project, id) {
             Ok(Push::Over) => Ok(()),
             Ok(Push::NeedsUpdate { commit }) => {
                 // Without a free slot, the end of the run in one of them comes back here.
-                pushing.end_quietly();
+                pushing.looks_again = false;
+                drop(pushing);
                 self.update_unasked(project, id, commit)
             }
             Err(error) => Err(error),

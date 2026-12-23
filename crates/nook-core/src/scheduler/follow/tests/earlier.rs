@@ -4,6 +4,7 @@ use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::event::Event;
 use crate::fix::Fault;
+use tokio::time::timeout;
 
 const MORE: &str = "echo more > added";
 
@@ -95,7 +96,7 @@ impl Fixture {
 }
 
 /// What a card says about task 2 as long as task 1 is not merged.
-const WAITS: Option<&str> = Some("PR waits for the merge of task 1");
+const WAITS: Option<&str> = Some("it waits for the merge of task 1");
 
 /// How a card names the change of task 1.
 fn change((before, after): &(String, String)) -> String {
@@ -340,6 +341,30 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
     }
 }
 
+/// Only the person can say what is wrong with it then.
+#[tokio::test]
+async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture
+        .change_while_the_second_runs("echo ours > code", "echo better > code")
+        .await;
+    fixture.update_error(2).await;
+    fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+
+    let reason = "Not like this.".to_owned();
+    let rejected = Verdict::Rejected { reason };
+    let decided = fixture.scheduler.decide(project(), id(2), None, rejected);
+    let (task, ..) = decided.await.unwrap();
+
+    assert_eq!(task.state, TaskState::Failed);
+    assert!(fixture.second().update_conflict.is_some());
+    assert!(!fixture.second().can_be_fixed());
+    let refused = fixture.scheduler.plan_fix(project(), id(2)).await;
+    let says = "there is nothing left to fix about task 2, so no agent was started";
+    assert_eq!(refused.unwrap_err().to_string(), says);
+}
+
 #[tokio::test]
 async fn an_update_after_the_merge_that_conflicts_is_left_to_the_user() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -378,11 +403,19 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     let refused = fixture.update_error(2).await;
     assert!(refused.starts_with("all 10 slots"), "{refused}");
 
+    // Whether Nook would look for tasks to push at once. It takes the wake-up away.
+    let looks_again = async || {
+        let woken = fixture.scheduler.0.to_push.notified();
+        timeout(Duration::ZERO, woken).await.is_ok()
+    };
+    assert!(looks_again().await);
     // Nook has tried it once this returns.
     let (scheduler, name) = (fixture.scheduler.clone(), project());
     let pushed = spawn_blocking(move || scheduler.push_unasked(&name, id(2)));
     pushed.await.unwrap();
 
+    // It would find the same task again and again until a slot is free.
+    assert!(!looks_again().await);
     let task = fixture.second();
     assert_eq!((task.push_failed, task.runs), (None, 1));
     assert!(fixture.is_pushed_next());

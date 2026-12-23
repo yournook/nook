@@ -116,6 +116,26 @@ fn the_details_say_what_comes_next_for_a_later_task() {
 }
 
 #[test]
+fn the_details_say_once_where_the_task_stands_and_what_changed() {
+    let change = "task 1 has commit c0de0002 now, and this one has its commit c0de0001";
+    for (state, says) in [
+        // Nothing else is known about why it needs review.
+        (TaskState::NeedsReview, format!("undecided  {change}")),
+        (TaskState::Passed, format!("undecided  {change}")),
+        (
+            TaskState::Failed,
+            format!("failed  every gate passed · {change}"),
+        ),
+    ] {
+        let task = Task { state, ..behind() };
+        let mut app = details_after(Scheme::Plain, (200, 34), task, None);
+        let screen = text(&render(&mut app, 200, 34));
+        assert!(screen.contains(&says), "{state}: {says}\n{screen}");
+        assert_eq!(screen.matches(change).count(), 1, "{state}\n{screen}");
+    }
+}
+
+#[test]
 fn an_update_is_offered_only_if_it_can_bring_something_in() {
     let behind_in = |state| Task { state, ..behind() };
     for (task, is_offered) in [

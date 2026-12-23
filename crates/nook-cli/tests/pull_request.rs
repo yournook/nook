@@ -844,16 +844,16 @@ fn a_task_that_needs_one_that_is_not_merged_is_pushed_only_if_the_user_insists()
 
     let why = fixture.refused(&["task", "pr", "2"]);
 
-    let says = "it is too early for a pull request of task 2, so nothing was pushed: PR waits for \
+    let says = "it is too early for a pull request of task 2, so nothing was pushed: it waits for \
                 the merge of task 1; open it all the same with --early";
     assert!(why.contains(says), "{why}");
     fixture.assert_nothing_happened();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "PR waits for the merge of task 1");
+    terminal.wait_for_text(LONG, "it waits for the merge of task 1");
 
     let printed = fixture.nook(&["task", "pr", "2", "--early"]);
 
-    let early = "too early   PR waits for the merge of task 1\n";
+    let early = "too early   it waits for the merge of task 1\n";
     assert!(printed.contains(early), "{printed}");
     assert_eq!(fixture.github.pull_requests().len(), 1);
 }

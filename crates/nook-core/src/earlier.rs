@@ -24,8 +24,9 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::bases::{Bases, heads, is_ancestor};
 use crate::git::git;
-use crate::pull_request::{PullRequestState, fetch, lacks_commit};
-use crate::start::{Starts, commit_tree, merge};
+use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
+use crate::recheck;
+use crate::start::{commit_tree, merge};
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
@@ -99,6 +100,13 @@ impl Task {
         self.changed_earlier().next().is_some() || self.update_conflict.is_some()
     }
 
+    /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
+    /// Nook could not update the task after the merge and does not try that again.
+    #[must_use]
+    pub fn needs_update(&self) -> bool {
+        self.is_behind() || { self.push_failed.as_ref() }.is_some_and(|failed| failed.in_update)
+    }
+
     /// Whether an update can bring something in. After a squash only git can tell, so the
     /// merge of an earlier task is enough as long as there is no pull request.
     #[must_use]
@@ -137,7 +145,7 @@ impl Task {
             })
             .collect();
         (!waits_for.is_empty())
-            .then(|| format!("PR waits for the merge of {}", waits_for.join(" and ")))
+            .then(|| format!("it waits for the merge of {}", waits_for.join(" and ")))
     }
 
     /// What the user has to know about the earlier tasks, if the task has ended but is not
@@ -154,9 +162,8 @@ impl Task {
     /// Forgets a conflict with another commit of an earlier task than it has now.
     fn leave_old_conflict(&mut self) {
         let earlier = &self.earlier;
-        let is_now = |of: &Taken| {
-            { earlier.iter() }.any(|earlier| earlier.task == of.task && earlier.now == of.commit)
-        };
+        let is_now =
+            |of: &Taken| { earlier.iter() }.any(|it| (it.task, &it.now) == (of.task, &of.commit));
         self.update_conflict
             .take_if(|conflict| !conflict.built_on.of.iter().all(is_now));
     }
@@ -290,17 +297,12 @@ pub(crate) fn update(
     }))
 }
 
-impl Starts<'_> {
-    /// Whether a pull request of `commit` would show changes of an earlier task of `task` that
-    /// was merged: the base branch on GitHub has them, but not `old`, on which the branch is
+impl Push<'_> {
+    /// Whether the pull request would show changes of an earlier task that was merged as its
+    /// own: the base branch on GitHub has them, but not the commit on which the branch is
     /// built. That is so after a squash and a rebase.
-    pub(crate) fn shows_others(
-        &self,
-        store: &EventStore,
-        task: &Task,
-        commit: &str,
-        old: &str,
-    ) -> Result<bool, Error> {
+    pub(crate) fn shows_others(&self, store: &EventStore) -> Result<bool, Error> {
+        let task = store.task(self.id)?;
         for earlier in task.earlier.iter().filter(|earlier| earlier.is_merged()) {
             let status = store.task(earlier.task)?.pull_request_status;
             let status = status.filter(|status| status.base == self.base);
@@ -308,7 +310,11 @@ impl Starts<'_> {
                 continue;
             };
             fetch(self.repo, self.environment, &named)?;
-            if !is_ancestor(self.repo, &named, commit)? && !is_ancestor(self.repo, old, &named)? {
+            let history = store.history(self.id)?;
+            let (commit, changes) = recheck::verified(self.id, &history)?;
+            let has_only_its_own = is_ancestor(self.repo, &named, commit)?
+                || is_ancestor(self.repo, &changes.base_commit, &named)?;
+            if !has_only_its_own {
                 return Ok(true);
             }
         }
@@ -405,6 +411,23 @@ mod tests {
     }
 
     #[test]
+    fn a_task_needs_an_update_after_a_change_and_if_nook_could_not_make_one() {
+        let failed = |in_update| Task {
+            push_failed: Some(PushFailed {
+                commit: "c1".to_owned(),
+                detail: "git merge failed".to_owned(),
+                in_update,
+            }),
+            ..later(TaskState::Passed, vec![closed(1, None)])
+        };
+        let changed = later(TaskState::Passed, vec![earlier(1, Some("c1"), Some("c2"))]);
+        assert!(changed.needs_update());
+        assert!(failed(true).needs_update());
+        assert!(!failed(false).needs_update());
+        assert!(!later(TaskState::Passed, vec![closed(1, None)]).needs_update());
+    }
+
+    #[test]
     fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
         let task = |earlier| later(TaskState::Passed, vec![earlier]);
         let pushed = |earlier| Task {
@@ -434,11 +457,11 @@ mod tests {
         for (earlier, says) in [
             (
                 vec![merged(), closed(3, None)],
-                "PR waits for the merge of task 3",
+                "it waits for the merge of task 3",
             ),
             (
                 vec![closed(1, None), closed(3, Some(TaskState::Dropped))],
-                "PR waits for the merge of task 1 and task 3 (dropped)",
+                "it waits for the merge of task 1 and task 3 (dropped)",
             ),
         ] {
             assert_eq!(too_early(earlier).as_deref(), Some(says));
@@ -452,7 +475,7 @@ mod tests {
             pull_request_status: status,
             ..later(TaskState::Passed, vec![earlier])
         };
-        let waits = Some("PR waits for the merge of task 1".to_owned());
+        let waits = Some("it waits for the merge of task 1".to_owned());
         for (status, expected) in [
             (None, None),
             (Some(status(PullRequestState::Open)), None),
@@ -480,7 +503,7 @@ mod tests {
             commit: Some("c2".to_owned()),
             ..later(state, vec![closed(1, None)])
         };
-        let waits = Some("PR waits for the merge of task 1".to_owned());
+        let waits = Some("it waits for the merge of task 1".to_owned());
         assert_eq!(task(TaskState::Passed).about_earlier(), waits);
         assert_eq!(task(TaskState::NeedsReview).about_earlier(), None);
         let failed = PushFailed {

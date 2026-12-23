@@ -41,8 +41,6 @@ use crate::git::{Hooks, git, git_with_remote, without_logins};
 use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
-use crate::recheck;
-use crate::start::Starts;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::history::History;
@@ -324,22 +322,6 @@ impl Push<'_> {
             early,
         };
         Ok((task, target, open))
-    }
-
-    /// Whether the pull request would show changes of a merged earlier task as its own.
-    pub(crate) fn shows_others(&self, store: &EventStore) -> Result<bool, Error> {
-        let task = store.task(self.id)?;
-        if task.earlier.is_empty() {
-            return Ok(false);
-        }
-        let history = store.history(self.id)?;
-        let (commit, changes) = recheck::verified(self.id, &history)?;
-        let starts = Starts {
-            repo: self.repo,
-            base: self.base,
-            environment: self.environment,
-        };
-        starts.shows_others(store, &task, commit, &changes.base_commit)
     }
 
     fn github<'b>(&'b self, repository: &'b str) -> GitHub<'b> {

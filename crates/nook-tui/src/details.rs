@@ -25,7 +25,7 @@ use nook_core::status::{
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{Standing, has_other_commits, reason, update_failed, waits_on_pull_request};
+use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
@@ -678,16 +678,14 @@ impl Status {
             _ => reason(overview, now),
         };
         // It can have changed after the results were read, and is said here for every state.
-        let more = match overview.about_earlier() {
-            Some(about) if more.is_empty() => about,
-            Some(about) if !more.contains(&about) => format!("{more} · {about}"),
-            _ => more,
-        };
+        let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
+        let more = Some(more).filter(|more| !more.is_empty());
+        let said: Vec<String> = more.into_iter().chain(about).collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
             name,
-            more,
+            more: said.join(" · "),
             next,
         }
     }
@@ -736,10 +734,10 @@ fn next_for_pull_request(overview: &Task) -> String {
     if overview.update_conflict.is_some() {
         return "fix lets the agent merge the new changes".to_owned();
     }
-    if overview.is_behind() || update_failed(overview) {
+    if overview.needs_update() {
         return "U brings the new changes in".to_owned();
     }
-    if overview.about_earlier().is_some() && overview.push_failed.is_none() {
+    if overview.about_earlier().is_some() {
         return "next: a pull request, after the merge".to_owned();
     }
     let problems = overview.pull_request_problems();

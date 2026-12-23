@@ -73,7 +73,7 @@ impl Scheduler {
                 ));
                 let found = Event::UpdateConflicted(Box::new(conflict));
                 store.record_if(id, vec![found], |now| {
-                    now.state == task.state && now.commit == task.commit
+                    (now.state, &now.commit) == (task.state, &task.commit)
                 })?;
                 return Err(refused);
             }

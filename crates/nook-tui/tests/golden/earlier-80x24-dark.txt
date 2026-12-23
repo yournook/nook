@@ -3,7 +3,7 @@
  ▌? 4   Task number 4                     the last changes of task 1 confli… 1m
   ? 3   Task number 3                     task 1 has commit c0de0002 now, a… 1m
  Ready 1
-  ✓ 2   Task number 2                     PR waits for the merge of task 1   1m
+  ✓ 2   Task number 2                     it waits for the merge of task 1   1m
 
 
 

@@ -14,8 +14,9 @@ use crate::task::{Task, TaskId};
 pub(super) struct Pushing<'a> {
     scheduler: &'a Scheduler,
     key: (ProjectName, TaskId),
-    /// Whether the tasks to push are looked for again once it is dropped.
-    looks_again: bool,
+    /// Whether the tasks to push are looked for again once it is dropped. If something else
+    /// has to happen first, the same task would be found again at once, and without end.
+    pub(super) looks_again: bool,
 }
 
 impl<'a> Pushing<'a> {
@@ -35,12 +36,6 @@ impl<'a> Pushing<'a> {
             key,
             looks_again: true,
         })
-    }
-
-    /// Ends it without looking for the tasks to push again. The same task would be found, and
-    /// at once, as long as something else has to happen first.
-    pub(super) fn end_quietly(mut self) {
-        self.looks_again = false;
     }
 }
 

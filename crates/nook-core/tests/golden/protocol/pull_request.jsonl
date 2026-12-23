@@ -1,5 +1,5 @@
 {"type":"plan_pull_request","project":"app","task":7}
-{"type":"open_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":null,"early":"PR waits for the merge of task 5"},"title":"Fix it","draft":true}
+{"type":"open_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","base":"main","commit":"c0ffee","pull_request":null,"early":"it waits for the merge of task 5"},"title":"Fix it","draft":true}
 {"type":"plan_merge","project":"app","task":7}
 {"type":"merge_pull_request","project":"app","task":7,"target":{"repository":"yournook/app","number":40,"base":"main","commit":"c0ffee"},"method":"squash"}
 {"type":"close_pull_request","project":"app","task":7,"number":40,"reason":"Another way is better"}

@@ -88,9 +88,7 @@ impl Standing {
             }
             TaskState::Error => (Some(NeedsYou), "!", Red, ["!", "·", "?"]),
             TaskState::Passed
-                if overview.pull_request_problems().is_empty()
-                    && !overview.is_behind()
-                    && !update_failed(overview) =>
+                if overview.pull_request_problems().is_empty() && !overview.needs_update() =>
             {
                 (Some(Ready), "✓", Green, ["✓", gates, approved])
             }
@@ -109,12 +107,6 @@ impl Standing {
             steps: steps.map(mark_of),
         }
     }
-}
-
-/// Whether Nook could not bring the task up to date after the merge of an earlier one. It does
-/// not try that again.
-pub(crate) fn update_failed(overview: &Task) -> bool {
-    { overview.push_failed.as_ref() }.is_some_and(|failed| failed.in_update)
 }
 
 pub(crate) fn needs_you(overview: &Task) -> bool {
@@ -249,10 +241,7 @@ fn note_first(note: &str, reason: &str) -> String {
 
 /// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
-    // A push that failed although the user insisted says more than that it was early.
-    if let Some(about) = overview.about_earlier()
-        && (overview.is_behind() || overview.push_failed.is_none())
-    {
+    if let Some(about) = overview.about_earlier() {
         return about;
     }
     let Some(open) = &overview.pull_request else {

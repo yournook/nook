@@ -14,7 +14,7 @@ fn sample_target(pull_request: Option<u64>) -> Target {
         repository: "yournook/app".to_owned(),
         base: "main".to_owned(),
         commit: "c0ffee".to_owned(),
-        early: { pull_request.is_none() }.then(|| "PR waits for the merge of task 5".to_owned()),
+        early: { pull_request.is_none() }.then(|| "it waits for the merge of task 5".to_owned()),
         pull_request,
     }
 }

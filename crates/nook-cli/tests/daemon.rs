@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Stdio};
+use std::process::Child;
 use std::time::Duration;
 
 use nook_core::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
@@ -22,29 +22,20 @@ struct Daemon(Child);
 impl Daemon {
     /// Starts a daemon on `home` and waits until it holds the lock.
     fn start(home: &TempHome) -> Self {
-        let mut daemon = Self(
-            home.command(env!("CARGO_BIN_EXE_nook"))
-                .args(["daemon", "run"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .expect("nook should start"),
-        );
-        daemon.wait_until_ready(&lock_path(home));
+        let mut daemon = Self(home.start_daemon(env!("CARGO_BIN_EXE_nook")));
+        daemon.wait_until_ready(home);
         daemon
     }
 
     /// The daemon writes its process ID to the lock file once it holds the
     /// lock. The test does not probe the lock with `try_lock` to learn that,
     /// because a probe that succeeds would take the lock from the daemon.
-    fn wait_until_ready(&mut self, lock: &Path) {
+    fn wait_until_ready(&mut self, home: &TempHome) {
+        let lock = lock_path(home);
         let pid = self.0.id().to_string();
         wait_until(LONG, || {
-            if let Some(status) = self.0.try_wait().expect("the daemon should be waited for") {
-                return Err(format!("the daemon exited early with {status}"));
-            }
-            match std::fs::read_to_string(lock) {
+            home.assert_daemon_runs(&mut self.0);
+            match std::fs::read_to_string(&lock) {
                 Ok(content) if content.trim() == pid => Ok(()),
                 other => Err(format!("the lock file holds {other:?}")),
             }
@@ -56,9 +47,7 @@ impl Daemon {
     fn connect(&mut self, home: &TempHome) -> Client {
         let socket = socket_path(home);
         wait_until(LONG, || {
-            if let Some(status) = self.0.try_wait().expect("the daemon should be waited for") {
-                return Err(format!("the daemon exited early with {status}"));
-            }
+            home.assert_daemon_runs(&mut self.0);
             UnixStream::connect(&socket).map_err(|error| format!("cannot connect: {error}"))
         })
         .into()

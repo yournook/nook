@@ -10,7 +10,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use crate::action::{Action, is_cancelled_by_dropping};
+use crate::action::Action;
 use crate::app::App;
 use crate::canvas::Canvas;
 use crate::card::title;
@@ -432,7 +432,7 @@ fn is_cancelled(app: &App, task: TaskId) -> bool {
         .shown()
         .live
         .task(task)
-        .is_some_and(is_cancelled_by_dropping)
+        .is_some_and(Task::never_ran)
 }
 
 /// The keys of the row that has them, after the buttons.
@@ -709,10 +709,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Action::Fix | Action::PullRequest | Action::Merge => {}
         Action::Drop if is_cancelled(app, task) => {
             says.title = format!("Cancel task {task}?");
-            line(
-                "It waits for a slot and has never run, so there is nothing to remove.",
-                text,
-            );
+            line("It has never run, so there is nothing to remove.", text);
             line("", text);
             line(WHY, text);
         }

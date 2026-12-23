@@ -8,6 +8,8 @@
 
 #[path = "../act.rs"]
 mod act;
+#[path = "../after.rs"]
+mod after;
 #[path = "../autostart.rs"]
 mod autostart;
 #[path = "../board.rs"]
@@ -40,6 +42,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../left.rs"]
+mod left;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
 #[path = "../note.rs"]

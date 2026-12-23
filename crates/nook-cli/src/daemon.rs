@@ -29,8 +29,8 @@ pub enum DaemonCommand {
     Start,
     /// Stop the daemon and wait until it has stopped.
     ///
-    /// Active tasks are stopped and end in an error. Queued tasks stay queued
-    /// and start with the next daemon. Also stops a daemon of another version.
+    /// Active tasks are stopped and end in an error. Waiting and queued tasks stay
+    /// so, and go on with the next daemon. Also stops a daemon of another version.
     Stop,
 }
 

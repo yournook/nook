@@ -134,6 +134,7 @@ impl Fixture {
                 issue: None,
                 title: None,
                 by_label: false,
+                after: Vec::new(),
             }
         };
         let task = self.store().create_task(created);

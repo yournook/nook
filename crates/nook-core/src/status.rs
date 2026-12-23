@@ -12,9 +12,10 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::activity::Activity;
 use crate::config::OnFail;
+use crate::dependency::Holder;
 use crate::event::{
     AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary, IssueChange,
-    NoteIssue, PullRequest, PushFailed, Risk, Signal,
+    LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -40,6 +41,9 @@ pub struct TaskReport {
     pub reason: String,
     /// The check of a Verifying task that waits for that of another task, if one does.
     pub waiting_check: Option<Box<CheckWaiting>>,
+    /// The tasks that a Waiting task needs and that are not done, with their states as
+    /// they are now. Empty for any other task.
+    pub held_back_by: Vec<Holder>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
 }
@@ -52,6 +56,7 @@ impl From<Task> for TaskReport {
             state: task.state,
             reason: task.reason,
             waiting_check: task.waiting_check,
+            held_back_by: task.held_back_by,
             activity: task.activity,
         }
     }
@@ -128,6 +133,9 @@ pub struct TaskDetails {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// The steps of every run that left something running, in the order in which they
+    /// ended.
+    pub left_running: Vec<LeftRunning>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -294,6 +302,19 @@ pub enum UnfinishedState {
     DidNotRun,
 }
 
+/// What still ran when a step had ended. Nook did not stop it, and does not look again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftRunning {
+    /// The step, as in [`StepLog`].
+    pub step: String,
+    /// The run that the step belongs to, counted from 1.
+    pub run: u32,
+    /// What a person calls the step, as in [`StepLog`].
+    pub name: String,
+    /// The processes. Empty if Nook could not find out which ones.
+    pub processes: Vec<LeftProcess>,
+}
+
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
@@ -371,6 +392,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         signals: found.signals,
         decision: found.decision,
         diff: found.diff,
+        left_running: history.left_running,
         logs,
     }
 }
@@ -454,7 +476,7 @@ fn step_log(
     ended: &[&CheckResult],
     state: Option<TaskState>,
 ) -> StepLog {
-    use TaskState::{Preparing, Queued, Running, Verifying};
+    use TaskState::{Preparing, Running, Verifying};
 
     let LogFiles {
         step,
@@ -463,16 +485,18 @@ fn step_log(
     } = files;
     // A log can be newer than `state`, so a step has ended only if the task is
     // past it, not merely somewhere else.
-    let past = |active: &[TaskState]| state.is_none_or(|state| !active.contains(&state));
+    let past = |active: &[TaskState]| {
+        state.is_none_or(|state| !state.is_pending() && !active.contains(&state))
+    };
     let (name, ended) = match step {
-        Step::Setup => (Some("setup"), past(&[Queued, Preparing])),
-        Step::Agent => (Some("agent"), past(&[Queued, Preparing, Running])),
+        Step::Setup => (Some("setup"), past(&[Preparing])),
+        Step::Agent => (Some("agent"), past(&[Preparing, Running])),
         Step::Check(position) => {
             let is_next = position == ended.len() + 1;
             let ended = ended.get(position - 1).map(|check| &*check.name);
             (
                 ended.or(run.running.as_deref().filter(|_| is_next)),
-                ended.is_some() || past(&[Queued, Preparing, Running, Verifying]),
+                ended.is_some() || past(&[Preparing, Running, Verifying]),
             )
         }
     };

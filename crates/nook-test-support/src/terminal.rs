@@ -1,13 +1,19 @@
+use std::ffi::OsStr;
+use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use pty_process::Size;
 use pty_process::blocking::{Pty, open};
+use rustix::fs::OFlags;
+use rustix::pty::ptsname;
 use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
 
 use crate::wait_until;
@@ -122,6 +128,11 @@ impl Modes {
 pub struct Terminal {
     pty: Arc<Pty>,
     child: Child,
+    /// The end of the terminal that the program has, until the program has ended. If
+    /// the program were the last to close it, macOS would throw away what is not read
+    /// within less than a second, and on a busy machine the reader can be later. As
+    /// it is, the program ends only once everything is read.
+    kept_open: Option<File>,
     screen: Arc<Mutex<Parser<Replies>>>,
     output: Arc<Mutex<Vec<u8>>>,
     /// Set when the reader has read everything that the program printed.
@@ -216,6 +227,7 @@ impl Terminal {
         let (pty, pts) = open().expect("a terminal should open");
         pty.resize(Size::new(options.rows, options.cols))
             .expect("the terminal should be resized");
+        let kept_open = open_end_of_program(&pty);
         let child = pty_process::blocking::Command::from(command)
             .spawn(pts)
             .expect("the program should start on the terminal");
@@ -257,9 +269,12 @@ impl Terminal {
                     .lock()
                     .expect("the output is not poisoned")
                     .extend_from_slice(&chunk[..read]);
+                // A test that panics while it looks at the screen poisons it. The
+                // reader goes on, because a program cannot end on macOS while
+                // nobody reads its output, and the drop waits for its end.
                 target
                     .lock()
-                    .expect("the screen is not poisoned")
+                    .unwrap_or_else(PoisonError::into_inner)
                     .process(&chunk[..read]);
             };
             *why.lock().expect("the reason is not poisoned") = Some(end);
@@ -268,6 +283,7 @@ impl Terminal {
         Self {
             pty,
             child,
+            kept_open: Some(kept_open),
             screen,
             output,
             read_all,
@@ -444,6 +460,8 @@ impl Terminal {
                 None => Err(self.screen_text()),
             }
         });
+        // Without this, the reader does not get to the end of the output on Linux.
+        self.kept_open = None;
         // Something that the program started can keep the terminal open, and
         // then its last output may be on the way. It does not hold this up.
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -452,6 +470,18 @@ impl Terminal {
         }
         status
     }
+}
+
+/// Opens the end of `pty` that the program gets a second time.
+fn open_end_of_program(pty: &Pty) -> File {
+    let name = ptsname(pty, Vec::new()).expect("the terminal should have a name");
+    File::options()
+        .read(true)
+        .write(true)
+        // It must not become the terminal that controls the test.
+        .custom_flags(OFlags::NOCTTY.bits().cast_signed())
+        .open(OsStr::from_bytes(name.as_bytes()))
+        .expect("the terminal should open")
 }
 
 impl Drop for Terminal {

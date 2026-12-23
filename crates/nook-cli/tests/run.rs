@@ -419,6 +419,7 @@ fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
                             state: TaskState::Preparing,
                             reason: "a slot was free".to_owned(),
                             waiting_check: None,
+                            held_back_by: Vec::new(),
                             activity: None,
                         })),
                         Request::Interrupt { .. } => Some(Response::InterruptRequested),

@@ -4,11 +4,13 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
+use crate::dependency::Holder;
 use crate::event::{Decider, Decision, Verdict};
 use crate::issue::event::samples::sample_change;
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
+use crate::left::event::samples::sample_process;
 use crate::limit::GateLimit;
 use crate::note::LastMessage;
 use crate::note::event::samples::sample_note;
@@ -21,7 +23,8 @@ use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
 use crate::status::{
-    AgentReport, CheckReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck,
+    UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -32,6 +35,10 @@ pub(crate) fn sample_task() -> TaskReport {
         state: TaskState::Failed,
         reason: "checks failed: \"test\" exited with code 1".to_owned(),
         waiting_check: None,
+        held_back_by: vec![Holder {
+            task: TaskId::new(5).unwrap(),
+            state: TaskState::NeedsReview,
+        }],
         activity: None,
     }
 }
@@ -97,6 +104,12 @@ fn sample_details() -> TaskDetails {
         push_failed: Some(sample_push_failed()),
         issue: Some(sample_issue()),
         issue_change: sample_change(),
+        left_running: vec![LeftRunning {
+            step: "run-2/check-1".to_owned(),
+            run: 2,
+            name: "test".to_owned(),
+            processes: vec![sample_process()],
+        }],
         logs: vec![
             StepLog {
                 step: "check-1".to_owned(),

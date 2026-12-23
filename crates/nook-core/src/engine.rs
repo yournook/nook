@@ -175,7 +175,7 @@ impl Engine {
                 let opened = s.open_pull_request(project, task, target, title, draft);
                 let (task, pull_request) = opened.await?;
                 Response::PullRequest {
-                    task: task.into(),
+                    task: Box::new(task.into()),
                     pull_request: Box::new(pull_request),
                 }
             }

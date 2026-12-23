@@ -1,0 +1,65 @@
+ nook app  ? help                             1 need you  0/4 running  1 queued
+ Needs you 1
+ ▌✗ 6   Task number 6                     test: exit code 101               25m
+ Queued 1
+  · 7   Task number 7                     waits for task 6 (failed)         40s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   t fix   i talk   c recheck   D drop   n new
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:45-45 reversed
+0:46-46 bold | reversed
+0:47-47 reversed
+0:48-51 bold | reversed
+0:52-52 reversed
+0:53-55 bold | reversed
+0:56-56 reversed
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-18 bold
+2:20-20 bold
+2:76-78 dim
+3:1-6 bold | dim
+3:8-8 dim
+4:2-2 bold | dim
+4:4-4 dim
+4:42-46 dim
+4:48-50 dim
+4:52-55 dim
+4:57-57 dim
+4:59-66 dim
+4:76-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:36-36 bold
+23:45-45 bold
+23:57-57 bold
+23:66-66 bold

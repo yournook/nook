@@ -28,7 +28,7 @@ use crate::transition::Trigger;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DropOutcome {
-    /// The task was queued and had never run, so nothing existed in git.
+    /// The task was waiting or queued and had never run, so nothing existed in git.
     Cancelled,
     /// The worktree was removed.
     WorktreeRemoved {
@@ -117,13 +117,13 @@ pub(crate) fn drop_task(
     let task = store.task(id)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
         Error::other(format!(
-            "task {id} is {}; only a task that is queued, needs review, passed, failed, or ended \
-             in an error can be dropped",
+            "task {id} is {}; only a task that is waiting or queued, needs review, passed, \
+             failed, or ended in an error can be dropped",
             task.state
         ))
     })?;
     let history = store.history(id)?;
-    let outcome = if task.state == TaskState::Queued && task.runs == 1 {
+    let outcome = if task.never_ran() {
         DropOutcome::Cancelled
     } else {
         close_worktree(store, place, &task, &history)?
@@ -131,6 +131,31 @@ pub(crate) fn drop_task(
     let change = StateChanged::new(task.state, Trigger::Drop, outcome.reason(note))?;
     let task = store.change_state(id, change)?;
     Ok(Ended::new(task, outcome))
+}
+
+/// Removes the worktree that a retry made for the dropped task `id`, before the task goes
+/// back to `stop`, the change that dropped it. As in [`drop_task`], the branch stays and
+/// gets what is not committed, such as what the setup of the worktree left. Returns `stop`,
+/// whose reason then also says which commit has that.
+///
+/// The caller is the run of the task, whose processes have all ended.
+///
+/// # Errors
+///
+/// Fails as [`drop_task`] does, except for the state of the task.
+pub(crate) fn drop_again(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    id: TaskId,
+    stop: StateChanged,
+) -> Result<StateChanged, Error> {
+    let _lock = ProjectLock::acquire(place.lock)?;
+    let (task, history) = (store.task(id)?, store.history(id)?);
+    let outcome = close_worktree(store, place, &task, &history)?;
+    Ok(StateChanged {
+        reason: with_details(stop.reason, outcome.saved()),
+        ..stop
+    })
 }
 
 /// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as

@@ -32,6 +32,7 @@ pub(crate) mod samples {
     use super::{Snapshot, TaskActivity};
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
+    use crate::dependency::Holder;
     use crate::event::CheckStarted;
     use crate::issue::event::samples::sample_change;
     use crate::protocol::samples::Samples;
@@ -60,6 +61,12 @@ pub(crate) mod samples {
             state_event: 40,
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
+            talks: true,
+            after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
+            held_back_by: vec![Holder {
+                task: TaskId::new(5).unwrap(),
+                state: TaskState::NeedsReview,
+            }],
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),

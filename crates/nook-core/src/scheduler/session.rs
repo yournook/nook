@@ -9,7 +9,7 @@ use crate::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
     /// Attaches a client to the terminal of the agent of an interactive task. The
-    /// terminal gets the `size` of the client. Waits while the task is queued.
+    /// terminal gets the `size` of the client. Waits until the task has started.
     ///
     /// Any number of clients can be attached. All of them see the same and can
     /// type, and the last one that gives a size decides about it.
@@ -52,7 +52,7 @@ impl Scheduler {
             };
             match terminal {
                 Some(terminal) => return Ok(terminal.attach(size)),
-                None if state == TaskState::Queued => {}
+                None if state.is_pending() => {}
                 None => {
                     return Err(Error::other(format!(
                         "task {id} is {state}; its session has ended"

@@ -22,7 +22,7 @@ use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RefChange, WorktreeCreated};
+use crate::event::{CommitRecorded, DiffSummary, RefChange, StateChanged, WorktreeCreated};
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
@@ -153,13 +153,25 @@ impl TaskRun<'_> {
                 let untouched = async {
                     let stop = history.stopped.clone()?;
                     let is_untouched = self.is_untouched(task, changes, &before).await;
-                    is_untouched.then_some(stop)
+                    if !is_untouched {
+                        return None;
+                    }
+                    Some(if stop.to == TaskState::Dropped {
+                        self.drop_again(task, stop).await
+                    } else {
+                        Ok(stop)
+                    })
                 };
                 let supervisor = self.supervisor;
                 agent::converse(supervisor, store, run, host, cancel, untouched, unchanged).await?
             }
             None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
         };
+        if ended.state == TaskState::Dropped {
+            // Its worktree is gone, and with it the settings to compare. They were compared
+            // before it was removed.
+            return Ok(());
+        }
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
@@ -325,6 +337,25 @@ impl TaskRun<'_> {
             tracing::info!(task = %task.id, error = describe(&error), "the task changed");
             false
         })
+    }
+
+    /// Removes the worktree of `task`, which goes back to `stop`, as
+    /// [`worktree::drop_again`] does.
+    async fn drop_again(&self, task: &Task, stop: StateChanged) -> Result<StateChanged, Error> {
+        let (id, git_dir, loaded) = (task.id, self.git_dir.clone(), self.loaded.clone());
+        let lock = self.nook.project_lock(self.project);
+        let index = self.nook.task_index(self.project, id);
+        with_store(self.stores, self.project, move |store| {
+            let place = worktree::Place {
+                lock: &lock,
+                repo: &git_dir,
+                index,
+                loaded: &loaded,
+                base: loaded.base_branch(),
+            };
+            worktree::drop_again(store, &place, id, stop)
+        })
+        .await
     }
 
     async fn has_same_refs(&self, task: &Task, before: &Before) -> bool {

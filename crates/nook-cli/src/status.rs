@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
+use nook_core::dependency;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
     Subject, Verdict,
@@ -17,13 +18,13 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::status::{
-    AgentReport, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::{WAITS_FOR_YOU, age, one_line, quiet};
+use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, age, one_line, quiet};
 
 use crate::{Here, terminal};
 
@@ -37,8 +38,9 @@ const JSON_VERSION: u32 = 2;
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
 /// open or closed, shows the agent, the scope, what you wrote, the
 /// whole text that the agent got if it differs, the notes that it left for you,
-/// the check results, why the task needs review, the changed files, and the log
-/// files of that task. `nook task message` prints the last message of the agent.
+/// the check results, what a step left running, why the task needs review, the
+/// changed files, and the log files of that task. `nook task message` prints the
+/// last message of the agent.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet.
@@ -246,8 +248,8 @@ pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
 fn short_reason(task: &TaskReport, now: SystemTime) -> String {
-    if let Some(waiting) = &task.waiting_check {
-        return one_line(&waiting.to_string());
+    if let Some(waits) = waits_for(task) {
+        return one_line(&waits);
     }
     if task
         .activity
@@ -260,6 +262,14 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
         Some(quiet) => format!("{reason} · {quiet}"),
         None => reason,
     }
+}
+
+/// The other tasks or the gate of another task that the task waits for.
+fn waits_for(task: &TaskReport) -> Option<String> {
+    if !task.held_back_by.is_empty() {
+        return Some(dependency::describe(&task.held_back_by));
+    }
+    task.waiting_check.as_ref().map(ToString::to_string)
 }
 
 /// What the agent or the gate that runs is doing, if there is something to say about it.
@@ -323,6 +333,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        left_running,
         logs,
     } = details;
     let facts = facts(details, now);
@@ -330,16 +341,21 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs);
     text += &check_sections(details);
+    if !left_running.is_empty() {
+        let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
+        text += &section("still ran after its step had ended", &rows);
+    }
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
     if !signals.is_empty() {
         let rows: Vec<_> = signals
             .iter()
-            .map(|signal| {
-                let detail = match &signal.subject {
-                    Some(subject) => format!("{subject}: {}", signal.detail),
-                    None => signal.detail.clone(),
+            .flat_map(|signal| {
+                let (detail, moved) = match &signal.subject {
+                    Some(Subject::MovedTests { tests }) => (signal.detail.clone(), &**tests),
+                    Some(subject) => (format!("{subject}: {}", signal.detail), &[][..]),
+                    None => (signal.detail.clone(), &[][..]),
                 };
                 let log = match &signal.subject {
                     Some(Subject::Check { name }) => check_log(details, name),
@@ -347,7 +363,11 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
                 };
                 let output =
                     log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
-                [signal.kind.as_str().to_owned(), one_line(&detail) + &output]
+                let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
+                let below = moved
+                    .iter()
+                    .map(|test| [String::new(), format!("  {}", one_line(&test.to_string()))]);
+                [row].into_iter().chain(below)
             })
             .collect();
         text += &section("signals", &rows);
@@ -361,15 +381,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
     if !logs.is_empty() {
         let rows: Vec<_> = logs
             .iter()
-            .map(|log| {
-                let name = one_line(&log.name);
-                let name = if log.run > 1 {
-                    format!("{name} (run {})", log.run)
-                } else {
-                    name
-                };
-                [name, log_files(log)]
-            })
+            .map(|log| [step_name(&log.name, log.run), log_files(log)])
             .collect();
         text += &section("logs", &rows);
     }
@@ -396,7 +408,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     } = details;
     let problems = details.pull_request_problems();
     let readiness = details.pull_request_readiness();
-    let has_worktree = task.state != TaskState::Queued && !task.state.is_closed();
+    let has_worktree = !task.state.is_pending() && !task.state.is_closed();
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
     let not_pushed = if pull_request.is_some() {
@@ -411,10 +423,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     };
     let facts = [
         ("activity", activity(task, now)),
-        (
-            "waiting",
-            task.waiting_check.as_ref().map(ToString::to_string),
-        ),
+        ("waiting", waits_for(task)),
         ("reason", Some(task.reason.clone())),
         ("branch", Some(task.branch.clone())),
         (
@@ -572,6 +581,34 @@ fn check_sections(details: &TaskDetails) -> String {
     text
 }
 
+/// The step `name`, with its run if that is a later one.
+fn step_name(name: &str, run: u32) -> String {
+    let name = one_line(name);
+    if run > 1 {
+        format!("{name} (run {run})")
+    } else {
+        name
+    }
+}
+
+/// The step, the process ID, and the command of each process that a step left.
+fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
+    let name = step_name(&left.name, left.run);
+    if left.processes.is_empty() {
+        return vec![[name, "?".to_owned(), NOT_FOUND.to_owned()]];
+    }
+    let processes = left.processes.iter();
+    processes
+        .map(|process| {
+            [
+                name.clone(),
+                process.pid.to_string(),
+                one_line(&process.command),
+            ]
+        })
+        .collect()
+}
+
 /// Why `check` has no result.
 fn unfinished_state(details: &TaskDetails, check: &UnfinishedCheck) -> String {
     match check.state {
@@ -701,6 +738,7 @@ mod tests {
             state: TaskState::Running,
             reason: "ready".to_owned(),
             waiting_check: None,
+            held_back_by: Vec::new(),
             activity: Some(Activity {
                 last_output: Some(last_output),
                 waits_for_user,

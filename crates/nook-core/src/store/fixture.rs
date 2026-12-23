@@ -53,6 +53,7 @@ pub(crate) fn created(branch: &str) -> TaskCreated {
         issue: None,
         title: None,
         by_label: false,
+        after: Vec::new(),
     }
 }
 

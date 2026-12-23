@@ -10,6 +10,7 @@ $ nook status --json
       "state": "queued",
       "reason": "waiting for one of 3 slots",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -18,6 +19,7 @@ $ nook status --json
       "state": "preparing",
       "reason": "a slot was free",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -26,6 +28,7 @@ $ nook status --json
       "state": "running",
       "reason": "the worktree is ready",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -34,6 +37,7 @@ $ nook status --json
       "state": "verifying",
       "reason": "the agent exited with code 0",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -42,6 +46,7 @@ $ nook status --json
       "state": "passed",
       "reason": "every check passed",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -50,6 +55,7 @@ $ nook status --json
       "state": "failed",
       "reason": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -58,6 +64,7 @@ $ nook status --json
       "state": "error",
       "reason": "setup exited with code 1:\nno \u001b[31mlockfile\n",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -66,6 +73,7 @@ $ nook status --json
       "state": "cleaned",
       "reason": "cleaned by the user",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -74,6 +82,7 @@ $ nook status --json
       "state": "needs_review",
       "reason": "every check passed, but nothing changed compared to the base commit ba5e",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -82,6 +91,7 @@ $ nook status --json
       "state": "passed",
       "reason": "the empty change is intended",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -90,6 +100,7 @@ $ nook status --json
       "state": "failed",
       "reason": "not wanted:\n\u001b[31mred",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -98,6 +109,7 @@ $ nook status --json
       "state": "needs_review",
       "reason": "the gate \"mutants\" exited with code 2",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -106,6 +118,7 @@ $ nook status --json
       "state": "needs_review",
       "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -114,6 +127,7 @@ $ nook status --json
       "state": "passed",
       "reason": "every check passed",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -122,6 +136,7 @@ $ nook status --json
       "state": "merged",
       "reason": "PR #40",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -138,6 +153,7 @@ $ nook status --json
           "task": 19
         }
       },
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -154,6 +170,7 @@ $ nook status --json
           "task": 19
         }
       },
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -162,6 +179,7 @@ $ nook status --json
       "state": "verifying",
       "reason": "the agent exited with code 0",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -170,6 +188,7 @@ $ nook status --json
       "state": "error",
       "reason": "stopped by the user",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -178,6 +197,34 @@ $ nook status --json
       "state": "failed",
       "reason": "checks failed: \"clippy\" exited with code 101",
       "waiting_check": null,
+      "held_back_by": [],
+      "activity": null
+    },
+    {
+      "id": 21,
+      "branch": "nook/21",
+      "state": "passed",
+      "reason": "every check passed",
+      "waiting_check": null,
+      "held_back_by": [],
+      "activity": null
+    },
+    {
+      "id": 22,
+      "branch": "nook/22",
+      "state": "waiting",
+      "reason": "a task that it needs is not done",
+      "waiting_check": null,
+      "held_back_by": [
+        {
+          "task": 8,
+          "state": "cleaned"
+        },
+        {
+          "task": 11,
+          "state": "failed"
+        }
+      ],
       "activity": null
     }
   ],
@@ -195,6 +242,7 @@ $ nook status 1 --json
     "state": "queued",
     "reason": "waiting for one of 3 slots",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
@@ -234,6 +282,7 @@ $ nook status 1 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -249,6 +298,7 @@ $ nook status 2 --json
     "state": "preparing",
     "reason": "a slot was free",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": null,
@@ -288,6 +338,7 @@ $ nook status 2 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -312,6 +363,7 @@ $ nook status 3 --json
     "state": "running",
     "reason": "the worktree is ready",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
@@ -351,6 +403,7 @@ $ nook status 3 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -383,6 +436,7 @@ $ nook status 4 --json
     "state": "verifying",
     "reason": "the agent exited with code 0",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": null,
@@ -450,6 +504,7 @@ $ nook status 4 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -490,6 +545,7 @@ $ nook status 5 --json
     "state": "passed",
     "reason": "every check passed",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
@@ -549,6 +605,7 @@ $ nook status 5 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -581,6 +638,7 @@ $ nook status 6 --json
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": null,
@@ -687,6 +745,7 @@ $ nook status 6 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -751,6 +810,7 @@ $ nook status 7 --json
     "state": "error",
     "reason": "setup exited with code 1:\nno \u001b[31mlockfile\n",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": null,
@@ -790,6 +850,7 @@ $ nook status 7 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "setup",
@@ -814,6 +875,7 @@ $ nook status 8 --json
     "state": "cleaned",
     "reason": "cleaned by the user",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": null,
@@ -867,6 +929,7 @@ $ nook status 8 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -891,6 +954,7 @@ $ nook status 9 --json
     "state": "needs_review",
     "reason": "every check passed, but nothing changed compared to the base commit ba5e",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": null,
@@ -962,6 +1026,26 @@ $ nook status 9 --json
       {
         "kind": "nothing_changed",
         "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
           "type": "check",
           "name": "fmt"
         },
@@ -987,6 +1071,7 @@ $ nook status 9 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1019,6 +1104,7 @@ $ nook status 10 --json
     "state": "passed",
     "reason": "the empty change is intended",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": null,
@@ -1090,6 +1176,26 @@ $ nook status 10 --json
       {
         "kind": "nothing_changed",
         "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
           "type": "check",
           "name": "fmt"
         },
@@ -1120,6 +1226,7 @@ $ nook status 10 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1152,6 +1259,7 @@ $ nook status 11 --json
     "state": "failed",
     "reason": "not wanted:\n\u001b[31mred",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": null,
@@ -1223,6 +1331,26 @@ $ nook status 11 --json
       {
         "kind": "nothing_changed",
         "subject": {
+          "type": "moved_tests",
+          "tests": [
+            {
+              "name": "tests::adds",
+              "from": {
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              "to": {
+                "path": "src/‮x.rs",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "detail": "about a moved test"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
           "type": "check",
           "name": "fmt"
         },
@@ -1253,6 +1381,7 @@ $ nook status 11 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1285,6 +1414,7 @@ $ nook status 12 --json
     "state": "needs_review",
     "reason": "the gate \"mutants\" exited with code 2",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": null,
@@ -1374,6 +1504,7 @@ $ nook status 12 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1414,6 +1545,7 @@ $ nook status 13 --json
     "state": "needs_review",
     "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": null,
@@ -1509,6 +1641,7 @@ $ nook status 13 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1541,6 +1674,7 @@ $ nook status 14 --json
     "state": "passed",
     "reason": "every check passed",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": null,
@@ -1651,6 +1785,7 @@ $ nook status 14 --json
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -1666,6 +1801,7 @@ $ nook status 15 --json
     "state": "merged",
     "reason": "PR #40",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": null,
@@ -1773,6 +1909,7 @@ $ nook status 15 --json
     },
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": []
   }
 }
@@ -1796,6 +1933,7 @@ $ nook status 16 --json
         "task": 19
       }
     },
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": null,
@@ -1876,6 +2014,7 @@ $ nook status 16 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -1916,6 +2055,7 @@ $ nook status 17 --json
         "task": 19
       }
     },
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": null,
@@ -1996,6 +2136,7 @@ $ nook status 17 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2028,6 +2169,7 @@ $ nook status 18 --json
     "state": "verifying",
     "reason": "the agent exited with code 0",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": null,
@@ -2121,6 +2263,7 @@ $ nook status 18 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2169,6 +2312,7 @@ $ nook status 19 --json
     "state": "error",
     "reason": "stopped by the user",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": null,
@@ -2262,6 +2406,7 @@ $ nook status 19 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2310,6 +2455,7 @@ $ nook status 20 --json
     "state": "failed",
     "reason": "checks failed: \"clippy\" exited with code 101",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": null,
@@ -2410,6 +2556,7 @@ $ nook status 20 --json
     "pull_request_status": null,
     "pull_request_unreachable": null,
     "push_failed": null,
+    "left_running": [],
     "logs": [
       {
         "step": "agent",
@@ -2444,6 +2591,215 @@ $ nook status 20 --json
         "stderr": "/home/dev/.nook/projects/app/logs/20/check-3.stderr"
       }
     ]
+  }
+}
+
+$ nook status 21 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 21,
+    "branch": "nook/21",
+    "state": "passed",
+    "reason": "every check passed",
+    "waiting_check": null,
+    "held_back_by": [],
+    "activity": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-21",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null
+      }
+    ],
+    "commit": "c0ffee",
+    "runs": 1,
+    "back_in_run": null,
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 12340,
+        "commit": "c0ffee",
+        "config_commit": "c0f1",
+        "env_hash": "e1",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "ba5e",
+      "files": [
+        {
+          "path": "src/lib.rs",
+          "added": 10,
+          "deleted": 2
+        },
+        {
+          "path": "logo.png",
+          "added": null,
+          "deleted": null
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "left_running": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "processes": []
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "processes": [
+          {
+            "pid": 4242,
+            "command": "java GradleDaemon"
+          },
+          {
+            "pid": 97,
+            "command": "node\n\u001b[31mred"
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "step": "agent",
+        "run": 1,
+        "name": "agent",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/agent.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/agent.stderr"
+      },
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "fmt",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/check-1.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/check-1.stderr"
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "test",
+        "ended": true,
+        "stdout": "/home/dev/.nook/projects/app/logs/21/check-2.stdout",
+        "stderr": "/home/dev/.nook/projects/app/logs/21/check-2.stderr"
+      }
+    ]
+  }
+}
+
+$ nook status 22 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 22,
+    "branch": "nook/22",
+    "state": "waiting",
+    "reason": "a task that it needs is not done",
+    "waiting_check": null,
+    "held_back_by": [
+      {
+        "task": 8,
+        "state": "cleaned"
+      },
+      {
+        "task": 11,
+        "state": "failed"
+      }
+    ],
+    "activity": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-22",
+    "agent": null,
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": null,
+        "prompt": null,
+        "agent_prompt": null,
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null
+      }
+    ],
+    "commit": null,
+    "runs": 1,
+    "back_in_run": null,
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "left_running": [],
+    "logs": []
   }
 }
 

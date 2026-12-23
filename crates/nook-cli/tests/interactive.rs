@@ -148,15 +148,7 @@ impl Fixture {
         // Starts the daemon.
         let status = self.command(&["status"]).output().expect("nook should run");
         assert!(status.status.success(), "{status:?}");
-        let run = Request::Run(NewTask {
-            project: project(),
-            branch: None,
-            agent: None,
-            scope: Vec::new(),
-            work: Work::Conversation(None),
-            issue: None,
-            title: None,
-        });
+        let run = Request::Run(NewTask::new(project(), Work::Conversation(None)));
         match self.connection().request(&run) {
             Ok(Response::Task(task)) => assert_eq!(task.id, id()),
             other => panic!("expected a task, got {other:?}"),
@@ -916,4 +908,89 @@ fn a_retry_of_an_interactive_task_opens_another_session() {
     fixture.wait_for_end(TaskState::Passed);
     let args = fs::read_to_string(fixture.record("args")).expect("it was written");
     assert_eq!(args, "chat\n");
+}
+
+/// A project whose agent adds a file in the first run of a task, and runs `again` in each
+/// later one. It exits without a message. Nook copies `.env`, which is not ignored, into
+/// the worktree. `worktree` continues the `[worktree]` section.
+fn exits_without_a_message(again: &str, worktree: &str) -> Fixture {
+    let script = format!(
+        "if [ -e \"$records/again\" ]; then {again}; exit; fi\n\
+         touch \"$records/again\"\n\
+         echo x > added\n"
+    );
+    let config = format!("{INTERACTIVE}{PASSING}[worktree]\ncopy = [\".env\"]\n{worktree}");
+    let fixture = Fixture::new(&script, &config);
+    fixture.repo.write(".env", "TOKEN=1\n");
+    fixture
+}
+
+/// Runs the task of `fixture`, drops it, retries it, and waits until the retry has ended.
+/// Returns the task from after the drop and from after the retry.
+fn drop_and_retry(fixture: &Fixture) -> (Task, Task) {
+    let nook = |args: &[&str]| {
+        let output = fixture.command(args).output().expect("nook should run");
+        assert!(output.status.success(), "{output:?}");
+    };
+    fixture.start();
+    fixture.wait_for_end(TaskState::Passed);
+    nook(&["task", "drop", "1", "--note", "not now"]);
+    let dropped = fixture.task();
+    assert!(!fixture.worktree().exists());
+    nook(&["task", "retry", "1"]);
+    let retried = fixture.wait_until_finished();
+    assert_eq!(retried.runs, 2);
+    (dropped, retried)
+}
+
+#[test]
+fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
+    // Shows that the retry had a worktree.
+    let fixture = exits_without_a_message("cp added \"$records/found\"", "");
+    let _stop = StopDaemon(&fixture.home);
+
+    let (dropped, retried) = drop_and_retry(&fixture);
+
+    assert!(fixture.record("found").exists());
+    assert_eq!(retried.state, TaskState::Dropped, "{}", retried.reason);
+    assert_eq!(retried.reason, dropped.reason);
+    assert!(!fixture.worktree().exists());
+    let listed = fixture.repo.git(&["worktree", "list"]);
+    assert!(!listed.contains("nook-1"), "{listed}");
+    assert_eq!(fixture.repo.git(&["show", "nook/1:added"]), "x");
+    let events = fixture.store().events(id()).expect("they are read");
+    let changed = events
+        .iter()
+        .find(|recorded| matches!(recorded.event, Event::RefsChanged(_)));
+    assert!(changed.is_none(), "{changed:?}");
+}
+
+#[test]
+fn what_the_setup_of_such_a_retry_left_is_in_a_commit_on_the_branch() {
+    let setup = "setup = \"echo run >> ../../../../setups; cp ../../../../setups made\"\n";
+    let fixture = exits_without_a_message("true", setup);
+    let _stop = StopDaemon(&fixture.home);
+
+    let (dropped, retried) = drop_and_retry(&fixture);
+
+    assert_eq!(retried.state, TaskState::Dropped, "{}", retried.reason);
+    assert!(!fixture.worktree().exists());
+    assert_eq!(fixture.repo.git(&["show", "nook/1:made"]), "run\nrun");
+    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let saved = format!("(uncommitted changes are in commit {})", &head[..12]);
+    assert_eq!(retried.reason, format!("{} {saved}", dropped.reason));
+}
+
+#[test]
+fn such_a_retry_is_an_error_if_its_worktree_cannot_be_removed() {
+    let fixture = exits_without_a_message("echo TOKEN=2 > .env", "");
+    let _stop = StopDaemon(&fixture.home);
+
+    let (_, retried) = drop_and_retry(&fixture);
+
+    // As when the user drops a task with such a file. Another drop is possible.
+    assert_eq!(retried.state, TaskState::Error, "{}", retried.reason);
+    assert!(retried.reason.contains(".env"), "{}", retried.reason);
+    let copy = fs::read_to_string(fixture.worktree().join(".env")).expect("it is there");
+    assert_eq!(copy, "TOKEN=2\n");
 }

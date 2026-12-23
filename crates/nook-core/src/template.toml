@@ -63,6 +63,19 @@ timeout = "10m"
 # paths = ["docs/spec/**", "scripts/ci/**"]
 # reason = "Specs are approved by humans"
 
+# Commands that an agent must not run, each as its first words. `*` at the end stands
+# for any further words. Options in between do not count. `git push` is forbidden
+# without a rule, and so are `gh` and `nook`, except for what only reads. The rules in
+# ~/.nook/nook.toml apply as well, and only that file can turn a default off, with
+# git_push = false, gh = false, or nook = false under [forbid_default].
+#
+# This is there to prevent mistakes. It is not a boundary for security, because a script
+# can run the same command without being seen. So far, Nook only records the rules with
+# each task, and does not stop a command yet.
+# [[forbid]]
+# commands = ["terraform apply *", "npm publish *"]
+# reason = "Changes something outside the worktree"
+
 # How much harm a change does if it is wrong, even if every gate passes. The risk of
 # a task is the highest `level` among the rules that match a file it changed:
 # "low", "medium", or "high". With "high", a person has to look at the task. The
@@ -129,4 +142,4 @@ timeout = "10m"
 # RUST_BACKTRACE = "1"
 
 # [notify], [clipboard], and [screen] are about your own screen, so only
-# ~/.nook/nook.toml can have them.
+# ~/.nook/nook.toml can have them. The same goes for [forbid_default].

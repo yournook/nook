@@ -16,7 +16,7 @@ use crate::fix::Fault;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::requests::Requests;
-use crate::status::{AgentReport, CheckReport};
+use crate::status::{AgentReport, CheckReport, LeftRunning};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
 use crate::task_log;
@@ -65,6 +65,8 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// The process group that was started last.
     pub(crate) process_group: Option<ProcessGroupStarted>,
+    /// What the steps of every run left running, in the order in which they ended.
+    pub(crate) left_running: Vec<LeftRunning>,
     /// The notes that no person has decided about yet, each with its run, oldest first. A
     /// recheck or a retry does not read them.
     pub(crate) unread_notes: Vec<(u32, AgentNote)>,
@@ -201,6 +203,16 @@ impl History {
             Event::CheckResult(result) => {
                 run.running = None;
                 self.end_check(number, result);
+            }
+            Event::ProcessesLeft(left) => {
+                // Only a check has a name of its own.
+                let name = run.running.clone().unwrap_or_else(|| left.step.clone());
+                self.left_running.push(LeftRunning {
+                    step: task_log::step_id(number, &left.step),
+                    run: number,
+                    name,
+                    processes: left.processes,
+                });
             }
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,

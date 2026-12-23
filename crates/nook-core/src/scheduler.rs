@@ -2,12 +2,15 @@
 //!
 //! At most `max_parallel` tasks of a project are active, that is Preparing,
 //! Running, or Verifying. The rest wait in Queued and start in the order they
-//! were requested. The event store is the only record of the queue and of the
-//! slots, so a restarted daemon goes on from it.
+//! were queued. A conversation takes no slot and waits for none, because the user is
+//! there. A task that needs others waits in Waiting until they are done, see
+//! [`crate::dependency`], and is queued then. The event store is the only record of all
+//! this, so a restarted daemon goes on from it.
 //!
-//! When a task ends, the scheduler starts queued tasks until the slots are
-//! full again. The limit is read from both `nook.toml` files each time, so a
-//! change takes effect without a restart.
+//! When a task ends or is approved, the scheduler starts queued tasks until the slots
+//! are full again. The limit is read from both `nook.toml` files each time, so a
+//! change takes effect without a restart. After a lower limit, the tasks that run go on,
+//! and none starts until there are fewer.
 //!
 //! At most one exclusive check runs at a time, over the tasks of every project. The
 //! others wait in the order in which they got there, see [`crate::exclusive`], and
@@ -208,7 +211,7 @@ impl Scheduler {
         }))
     }
 
-    /// Starts `task`, which was just recorded, unless it is Queued. `loaded` is as for
+    /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
     /// [`Running::start`]. Returns the task as it is then.
     fn start_requested(
         &self,
@@ -218,7 +221,7 @@ impl Scheduler {
         loaded: &(Project, LoadedConfig),
         task: Task,
     ) -> Task {
-        if task.state != TaskState::Queued {
+        if !task.state.is_pending() {
             running.start(self, project, task.clone(), loaded);
             return task;
         }
@@ -381,8 +384,8 @@ impl Scheduler {
         }
     }
 
-    /// Starts queued tasks of `project` until as many are active as `loaded`, which is
-    /// as for [`Running::start`], allows.
+    /// Starts queued tasks of `project` until as many slots are in use as `loaded`, which
+    /// is as for [`Running::start`], allows.
     fn fill(
         &self,
         running: &mut Running,
@@ -525,7 +528,8 @@ impl Scheduler {
             TaskState::Running => Trigger::AgentFailed,
             TaskState::Verifying => Trigger::CheckNotStarted,
             // The step that failed has recorded it.
-            TaskState::Queued
+            TaskState::Waiting
+            | TaskState::Queued
             | TaskState::NeedsReview
             | TaskState::Passed
             | TaskState::Failed
@@ -638,7 +642,7 @@ mod tests {
         home.register_project("app", repo.path());
         let mut store = EventStore::open(&nook, &project).unwrap();
         let mut request = || {
-            let created = store.request_task(NonZeroUsize::MIN, |id, trigger| {
+            let created = store.request_task(NonZeroUsize::MIN, false, &[], |id, trigger| {
                 let branch = BranchName::for_task(id);
                 let worktree = nook.task_worktree(&project, &branch);
                 let branch = branch.as_str().to_owned();

@@ -45,8 +45,8 @@
 //! the same way.
 //!
 //! `attach` gives a client the terminal of an interactive agent. A refused one
-//! gets an error, and the connection stays usable. While the task is queued, there
-//! is no answer. An accepted one takes over the connection.
+//! gets an error, and the connection stays usable. While the task is waiting or
+//! queued, there is no answer. An accepted one takes over the connection.
 //!
 //! - The daemon sends `session_resized` and `session_output` messages from the
 //!   start of the session, in order, and goes on with new ones. The first one
@@ -120,7 +120,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 54;
+pub const PROTOCOL_VERSION: u32 = 57;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -172,7 +172,7 @@ pub enum Request {
         project: ProjectName,
         task: TaskId,
     },
-    /// Interrupts an active task and cancels a queued one. It answers
+    /// Interrupts an active task and cancels a waiting or queued one. It answers
     /// [`Response::InterruptRequested`]. The task may still be stopping then, or
     /// may have ended before the request.
     Interrupt {
@@ -180,8 +180,8 @@ pub enum Request {
         task: TaskId,
     },
     /// Stops an active task and waits until it has ended. It answers
-    /// [`Response::Task`] then. It is refused if the task is queued or has
-    /// ended.
+    /// [`Response::Task`] then. It is refused if the task is waiting or
+    /// queued, or has ended.
     StopTask {
         project: ProjectName,
         task: TaskId,
@@ -197,12 +197,13 @@ pub enum Request {
         task: TaskId,
     },
     /// Removes the worktree of a finished task, and its branch if that is
-    /// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
+    /// merged, or cancels a waiting or queued task. It answers
+    /// [`Response::TaskCleaned`].
     CleanTask {
         project: ProjectName,
         task: TaskId,
     },
-    /// Gives up a task that is queued or has ended: removes its worktree and keeps
+    /// Gives up a task that is waiting, queued, or has ended: removes its worktree and keeps
     /// its branch, with what was not committed yet. It answers
     /// [`Response::TaskDropped`].
     DropTask {
@@ -407,7 +408,7 @@ pub enum Request {
         task: Option<TaskId>,
     },
     /// Makes nook forget a project, whose repository and data stay. It is
-    /// refused while a task is queued or active. It answers
+    /// refused while a task is waiting, queued, or active. It answers
     /// [`Response::ProjectRemoved`].
     RemoveProject {
         /// The project to remove.
@@ -527,7 +528,7 @@ pub enum Response {
     /// The answer to [`Request::OpenPullRequest`].
     PullRequest {
         /// The task.
-        task: TaskReport,
+        task: Box<TaskReport>,
         /// The pull request that has its changes now.
         pull_request: Box<PullRequest>,
     },

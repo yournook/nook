@@ -16,7 +16,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::Error;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
-use crate::event::ProcessGroupStarted;
+use crate::event::{ProcessGroupStarted, ProcessesLeft};
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
 use crate::store::EventStore;
@@ -38,6 +38,8 @@ pub(crate) struct Surroundings<'a> {
 
 /// A command that is ready to run as a step, with what limits its logs.
 pub(crate) struct StepCommand<'h> {
+    /// The step within its run, which its log files are named after.
+    step: String,
     command: Command,
     trimmer: Trimmer,
     /// Only a step on a terminal has them.
@@ -82,6 +84,7 @@ impl Surroundings<'_> {
             },
         );
         Ok(StepCommand {
+            step: step.to_owned(),
             command,
             trimmer,
             terminal,
@@ -121,6 +124,8 @@ pub(crate) struct Ended {
 /// Its process group is recorded, so that the next daemon can stop it after a
 /// crash. If the group cannot be recorded, it is stopped again.
 ///
+/// What still runs although the group was stopped is recorded too, and goes on.
+///
 /// # Errors
 ///
 /// Fails if the boot ID cannot be read, and as [`Supervisor::spawn`] and
@@ -135,6 +140,7 @@ pub(crate) async fn run(
     cancel: impl Future<Output = ()>,
 ) -> Result<Ended, Error> {
     let StepCommand {
+        step,
         command,
         trimmer,
         terminal,
@@ -146,8 +152,8 @@ pub(crate) async fn run(
     // Taken before the process starts, because recording its group takes time
     // in which the step already runs.
     let started = Instant::now();
-    let spawned = supervisor.spawn(command, terminal)?;
-    let pgid = spawned.pgid;
+    let mut spawned = supervisor.spawn(command, terminal)?;
+    let (pgid, trace) = (spawned.pgid, spawned.trace.take());
     if let Err(error) = store.record_process_group(id, ProcessGroupStarted { pgid, boot_id }) {
         // Nobody reads the output, so the process could not finish its exit.
         drop(screen);
@@ -174,6 +180,18 @@ pub(crate) async fn run(
     };
     let recorded = screen.map_or(Ok(()), Screen::finish);
     trimmer.finish().await;
+    // A shutdown takes over the group, which can then still have processes.
+    if stopped.is_ok()
+        && !supervisor.is_stopping()
+        && let Some(trace) = trace
+        && let Some(processes) = trace.left().await
+    {
+        tracing::info!(task = %id, step, ?processes, "a step left processes");
+        // Not worth an end of the task.
+        if let Err(error) = store.record_processes_left(id, ProcessesLeft { step, processes }) {
+            tracing::error!(%error, "could not record the processes that a step left");
+        }
+    }
     Ok(Ended {
         end: end.and_then(|end| recorded.map(|()| end)),
         duration,

@@ -546,7 +546,7 @@ fn a_moved_branch_is_a_change_although_the_files_are_the_same() {
 }
 
 #[test]
-fn a_conversation_starts_at_once_and_the_queue_waits_for_both() {
+fn a_conversation_starts_at_once_and_takes_no_slot_from_the_queue() {
     let fixture = Fixture::new(1, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let wait = fixture.record("end");
@@ -564,13 +564,9 @@ fn a_conversation_starts_at_once_and_the_queue_waits_for_both() {
     assert_eq!(state(3), TaskState::Queued);
     fs::write(&wait, "").expect("the file is written");
     fixture.wait_until_stopped(2);
-    // Asks for free slots as the end of task 2 did, and is queued behind task 3.
-    fixture.nook(&["run", WORKS], 0);
-    assert_eq!([state(3), state(4)], [TaskState::Queued; 2]);
+    fixture.wait_until_stopped(3);
     assert_eq!(state(1), TaskState::Running);
     fixture.say(1, "true");
-    fixture.wait_until_stopped(3);
-    fixture.wait_until_stopped(4);
 }
 
 #[test]

@@ -42,6 +42,8 @@ impl Scheduler {
         // The decision is recorded, so it is no error if this cannot be found out.
         let is_pushed = { self.tasks_to_push_of(project) }.is_ok_and(|tasks| tasks.contains(&id));
         self.0.to_push.notify_one();
+        // An approval can be what other tasks waited for.
+        self.start_queued_of_now(project);
         Ok((task, is_pushed))
     }
 }

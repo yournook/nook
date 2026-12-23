@@ -37,7 +37,7 @@ pub(crate) struct Ask {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Want {
     /// What the daemon answers to this.
-    Daemon(Request),
+    Daemon(Box<Request>),
     /// The names of the agents of a project.
     Agents(ProjectName),
     /// The Git repositories that can be added as projects, below `home`. The one in
@@ -87,7 +87,7 @@ impl Ask {
     /// Asks the daemon.
     pub(crate) fn daemon(request: Request, then: Then) -> Self {
         Self {
-            want: Want::Daemon(request),
+            want: Want::Daemon(Box::new(request)),
             then,
         }
     }

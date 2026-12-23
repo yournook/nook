@@ -27,8 +27,8 @@ pub enum ProjectCommand {
     /// stay. Run `nook init` in the repository to get the project back with its
     /// tasks.
     ///
-    /// It is refused while a task of the project is queued, active, or being
-    /// pushed.
+    /// It is refused while a task of the project is waiting, queued, active, or
+    /// being pushed.
     Remove {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].

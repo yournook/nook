@@ -176,6 +176,7 @@ mod tests {
                 agents: Vec::new(),
                 gates: Vec::new(),
                 protect: Vec::new(),
+                forbid: nook_shell::Rules::default(),
                 risk: Vec::new(),
                 auto_pull_request: true,
                 issue_label: "nook".to_owned(),

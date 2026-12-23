@@ -85,6 +85,10 @@ pub struct NewTask {
     /// missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
+    /// The tasks of the project that have to be done, which is Passed or Merged, before
+    /// this one starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<TaskId>,
 }
 
 impl NewTask {
@@ -99,6 +103,7 @@ impl NewTask {
             work,
             issue: None,
             title: None,
+            after: Vec::new(),
         }
     }
 }
@@ -117,8 +122,9 @@ pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
 }
 
 impl Scheduler {
-    /// Creates the task `new`, and returns it without waiting for it: Preparing if a slot
-    /// is free, and Queued otherwise.
+    /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
+    /// that it needs is not done, Preparing if a slot is free or it needs none, and Queued
+    /// otherwise.
     ///
     /// # Errors
     ///
@@ -147,7 +153,10 @@ impl Scheduler {
             work,
             issue,
             title,
+            mut after,
         } = new;
+        after.sort_unstable();
+        after.dedup();
         let project = &project;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
@@ -187,7 +196,11 @@ impl Scheduler {
         if branch.is_none() {
             used.extend(names_of_tasks(&store)?);
         }
-        let task = store.request_task(limit, |id, trigger| {
+        let (talks, prompt) = match work {
+            Work::Prompt(prompt) => (false, Some(prompt)),
+            Work::Conversation(prompt) => (true, prompt),
+        };
+        let task = store.request_task(limit, talks, &after, |id, trigger| {
             let branch = branch.unwrap_or_else(|| {
                 let name = { issue.as_ref() }
                     .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
@@ -197,6 +210,8 @@ impl Scheduler {
                 })
             });
             let reason = match trigger {
+                Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
+                Trigger::Run if talks => "a conversation needs no slot".to_owned(),
                 Trigger::Run => "a slot was free".to_owned(),
                 _ => format!("waiting for one of {limit} slots"),
             };
@@ -211,11 +226,7 @@ impl Scheduler {
                 .with_scope(scope)
                 .with_issue(issue)
                 .with_title(title);
-            Ok(match work {
-                Work::Prompt(prompt) => created.with_prompt(prompt),
-                Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),
-                Work::Conversation(None) => created.interactive(),
-            })
+            Ok(TaskCreated { prompt, ..created })
         })?;
         Ok(self.start_requested(running, &mut store, project, &read, task))
     }

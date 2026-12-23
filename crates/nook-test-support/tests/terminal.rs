@@ -1,4 +1,8 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 use std::process::Command;
+use std::sync::mpsc;
+use std::thread;
 use std::time::Duration;
 
 use nook_test_support::{
@@ -145,6 +149,99 @@ fn the_exit_status_is_the_one_of_the_program() {
     let mut terminal = Terminal::spawn(sh("exit 7"), &TerminalOptions::default());
 
     assert_eq!(terminal.wait_for_exit(LONG).code(), Some(7));
+}
+
+/// Prints `last words` right before its end, after two lines were typed. The file
+/// tells that they are printed.
+fn last_words(printed: &Path) -> Command {
+    let script = "$| = 1; print 'ready'; <STDIN>; <STDIN>; print 'last words'; \
+                  open(my $file, '>', $ARGV[0]);";
+    let mut command = Command::new("perl");
+    command.args(["-e", script]).arg(printed);
+    command
+}
+
+/// Runs `then` while the readers of `terminals` cannot go on, because each needs the
+/// screen for what it has read.
+fn while_nobody_reads(terminals: &[Terminal], then: &dyn Fn()) {
+    match terminals.split_first() {
+        Some((first, rest)) => first.with_screen(|_| while_nobody_reads(rest, then)),
+        None => then(),
+    }
+}
+
+#[test]
+fn the_last_output_of_a_program_is_kept_however_late_it_is_read() {
+    let home = TempHome::new();
+    let printed = |number: usize| home.path().join(number.to_string());
+    let mut terminals: Vec<Terminal> = (0..20)
+        .map(|number| Terminal::spawn(last_words(&printed(number)), &TerminalOptions::default()))
+        .collect();
+    for terminal in &terminals {
+        terminal.wait_for_text(LONG, "ready");
+    }
+
+    while_nobody_reads(&terminals, &|| {
+        for terminal in &terminals {
+            // The terminal echoes the key. Once the reader has that, it waits for the
+            // screen.
+            terminal.send(b"\r");
+            wait_until(LONG, || {
+                let output = terminal.output();
+                if output == b"ready" {
+                    Err(output)
+                } else {
+                    Ok(())
+                }
+            });
+            terminal.send(b"\r");
+        }
+        for number in 0..terminals.len() {
+            wait_until(LONG, || printed(number).exists().then_some(()).ok_or(()));
+        }
+        // macOS throws the output of a program away if nobody reads it for a while
+        // after the end. This program is on a terminal that nobody reads, so it is
+        // gone when that has happened to it.
+        let (_pty, pts) = pty_process::blocking::open().expect("a terminal should open");
+        let mut unread = pty_process::blocking::Command::new("echo")
+            .arg("unread")
+            .spawn(pts)
+            .expect("echo should start");
+        wait_until(LONG, || {
+            let status = unread.try_wait().expect("echo can be waited for");
+            status.ok_or("echo has not ended")
+        });
+    });
+
+    for terminal in &mut terminals {
+        assert!(terminal.wait_for_exit(LONG).success());
+        let screen = terminal.screen_text();
+        assert!(screen.ends_with("last words"), "{screen:?}");
+    }
+}
+
+#[test]
+fn a_test_that_panics_on_the_screen_does_not_wait_forever_for_the_program() {
+    let home = TempHome::new();
+    let printed = home.path().join("printed");
+    let terminal = Terminal::spawn(last_words(&printed), &TerminalOptions::default());
+    terminal.wait_for_text(LONG, "ready");
+
+    let panicked = catch_unwind(AssertUnwindSafe(|| {
+        terminal.with_screen(|_| -> () { panic!("on purpose") });
+    }));
+    assert!(panicked.is_err());
+    terminal.send(b"\r\r");
+    wait_until(LONG, || printed.exists().then_some(()).ok_or(()));
+
+    let (dropped, is_dropped) = mpsc::channel();
+    thread::spawn(move || {
+        drop(terminal);
+        dropped.send(()).expect("the test waits");
+    });
+    is_dropped
+        .recv_timeout(LONG)
+        .expect("the program should end");
 }
 
 #[test]

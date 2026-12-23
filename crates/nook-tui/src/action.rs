@@ -198,12 +198,6 @@ pub(crate) fn was_rejected(overview: &Task) -> bool {
     overview.state == TaskState::Failed && overview.previous_state == Some(TaskState::NeedsReview)
 }
 
-/// Whether dropping the task only cancels it, because it has never run. One that
-/// waits to run again has a worktree.
-pub(crate) fn is_cancelled_by_dropping(overview: &Task) -> bool {
-    overview.state == TaskState::Queued && overview.previous_state.is_none()
-}
-
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;

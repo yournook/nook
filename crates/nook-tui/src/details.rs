@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
-use nook_client::text::{WAITS_FOR_YOU, one_line, quiet};
+use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, one_line, quiet};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::NoteIssue;
@@ -19,7 +19,9 @@ use nook_core::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
 };
-use nook_core::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
+use nook_core::status::{
+    CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
+};
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
@@ -79,6 +81,8 @@ enum ItemId {
     /// A step of a run, or a gate that has not started, which keeps its place when it
     /// does. A gate that kept its result has the step of an earlier run.
     Step(u32, String),
+    /// What a step left running.
+    Left(String),
     /// The note of a run that is no signal, or not anymore.
     Note(u32),
     /// The last message of the agent of a run.
@@ -153,6 +157,7 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+        Subject::MovedTests { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
             line.unwrap_or(&signal.detail).to_owned()
@@ -161,11 +166,11 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
 }
 
 /// What [`about_of`] says in at most `room` columns. The end of a path matters most, and
-/// the beginning of a note.
+/// the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match signal.subject {
-        Some(Subject::Note { .. }) => fit(&about, room),
+        Some(Subject::Note { .. } | Subject::MovedTests { .. }) => fit(&about, room),
         _ => fit_end(&about, room),
     })
 }
@@ -456,7 +461,8 @@ impl Details {
             | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
             (
-                TaskState::Queued
+                TaskState::Waiting
+                | TaskState::Queued
                 | TaskState::Preparing
                 | TaskState::Running
                 | TaskState::Verifying,
@@ -689,6 +695,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
@@ -752,14 +759,7 @@ fn sections(results: &Results) -> Vec<Section> {
         Tone::Busy,
         asked_items(details),
     )];
-    all.extend(details.about_issue().map(|now| {
-        let title = "the issue changed";
-        let item = Item {
-            title: title.to_owned(),
-            ..Item::new(ItemId::IssueNow, &now, Show::Text(now.clone()))
-        };
-        section(title, Tone::Waits, vec![item])
-    }));
+    all.extend(details.about_issue().as_deref().map(issue_now));
 
     if !details.signals.is_empty() {
         let title = if state == TaskState::NeedsReview {
@@ -825,6 +825,10 @@ fn sections(results: &Results) -> Vec<Section> {
     all.extend(details.risk.as_ref().map(risk));
     let last = details.checked_run();
     all.extend(gates(results, last));
+    if !details.left_running.is_empty() {
+        let left = details.left_running.iter().rev().map(left_running);
+        all.push(section("still ran afterwards", Tone::Busy, left.collect()));
+    }
     all.extend(decision(details));
     let messages = last_messages(details);
     if !messages.is_empty() {
@@ -842,6 +846,16 @@ fn sections(results: &Results) -> Vec<Section> {
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
     all.extend(earlier.filter_map(|run| gates(results, run)));
     all
+}
+
+/// How the issue on GitHub differs from what the task got.
+fn issue_now(now: &str) -> Section {
+    let title = "the issue changed";
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(ItemId::IssueNow, now, Show::Text(now.to_owned()))
+    };
+    section(title, Tone::Waits, vec![item])
 }
 
 fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
@@ -1349,6 +1363,12 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
             (name.clone(), Show::Text(text))
         }
+        Some(Subject::MovedTests { tests }) => {
+            let why = "Nook cannot tell whether the files that they are in now are compiled.";
+            let tests = tests.iter().map(ToString::to_string);
+            let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
+            ("moved tests".to_owned(), Show::Text(lines.join("\n\n")))
+        }
         Some(Subject::File { .. } | Subject::Check { .. } | Subject::Note { .. }) | None => {
             let text = Show::Text(signal.detail.clone());
             (kind_of(signal), text)
@@ -1441,13 +1461,45 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
     })
 }
 
+/// The step `name`, with its run if that is a later one.
+fn step_name(name: &str, run: u32) -> String {
+    if run > 1 {
+        format!("{name}  run {run}")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// The item of what a step left running.
+fn left_running(left: &LeftRunning) -> Item {
+    let name = step_name(&left.name, left.run);
+    let (right, processes) = match left.processes.len() {
+        0 => (String::new(), format!("{NOT_FOUND}\n")),
+        count => {
+            let lines = left.processes.iter().map(|process| {
+                // A command can have several lines.
+                format!("{}  {}\n", process.pid, one_line(&process.command))
+            });
+            let plural = if count == 1 { "" } else { "es" };
+            (format!("{count} process{plural}"), lines.collect())
+        }
+    };
+    let why = "Nook did not stop this, because build tools leave some processes on purpose. It \
+               can have ended since. If you do not need it, stop it yourself.";
+    Item {
+        right,
+        title: format!("what {name} left running"),
+        ..Item::new(
+            ItemId::Left(left.step.clone()),
+            name,
+            Show::Text(format!("{processes}\n{why}\n")),
+        )
+    }
+}
+
 /// The item of a step that has only a log.
 fn step(log: &StepLog) -> Item {
-    let name = if log.run > 1 {
-        format!("{}  run {}", log.name, log.run)
-    } else {
-        log.name.clone()
-    };
+    let name = step_name(&log.name, log.run);
     Item {
         mark: (!log.ended).then_some((Mark::Runs, Tone::Busy)),
         title: format!("log of {name}"),
@@ -1643,6 +1695,34 @@ mod tests {
             line: None,
         };
         assert_eq!(about(path, ""), "…fghijkl");
+    }
+
+    #[test]
+    fn tests_that_moved_are_one_reason_that_shows_each_of_them() {
+        let (overview, mut results) = several_signals();
+        results.details.signals = vec![moved_tests()];
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+        for says in [
+            "▸ test weakened",
+            "╭─ moved tests ─",
+            "adds from src/store.rs:12 to src/add.rs:8",
+            "reads from src/store.rs:20 to src/read.rs:8",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+        // The row of the kind does not repeat the line below it.
+        let row = shown.lines().find(|line| line.contains("▸ test weakened"));
+        assert!(!row.unwrap().contains("2 tests"), "{shown}");
+        let below = shown
+            .lines()
+            .any(|line| line.contains("   2 tests moved to"));
+        assert!(below, "{shown}");
+
+        press(&mut app, KeyCode::Char('a'));
+        let shown = screen(&mut app);
+        assert!(shown.contains("test weakened  2 tests moved to"), "{shown}");
     }
 
     #[test]

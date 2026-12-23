@@ -769,6 +769,7 @@ mod tests {
                 state: TaskState::Passed,
                 reason: String::new(),
                 waiting_check: None,
+                held_back_by: Vec::new(),
                 activity: None,
             },
             worktree: PathBuf::new(),
@@ -795,6 +796,7 @@ mod tests {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            left_running: Vec::new(),
             logs: Vec::new(),
         }
     }

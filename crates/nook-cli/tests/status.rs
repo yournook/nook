@@ -13,9 +13,9 @@ use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, MatchedRiskRule, OtherTask,
-    PlannedCheck, PullRequest, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject,
-    TaskCreated, Verdict,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
+    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest, Risk,
+    Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -72,6 +72,7 @@ impl Fixture {
     fn record(&self, task: Recorded) -> TaskId {
         let nook = NookDir::new(self.home.nook_dir());
         let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+        let after = task.after.iter().copied().filter_map(TaskId::new).collect();
         let id = store
             .create_task(|id| {
                 let branch = task
@@ -89,6 +90,7 @@ impl Fixture {
                     issue: task.issue.clone(),
                     title: None,
                     by_label: false,
+                    after,
                 }
             })
             .expect("the task should be created")
@@ -115,12 +117,9 @@ impl Fixture {
             store.record_diff_summary(id, diff).expect("recorded");
         }
         if !task.planned.is_empty() {
-            let planned = planned(task.planned);
-            store.record_checks_planned(id, planned).expect("recorded");
+            { store.record_checks_planned(id, planned(task.planned)) }.expect("recorded");
         }
-        for check in task.checks {
-            store.record_check(id, check).expect("recorded");
-        }
+        record_checks(&mut store, id, task.checks, &task.left);
         if let Some((number, name)) = task.started {
             let started = CheckStarted {
                 name: name.to_owned(),
@@ -263,9 +262,40 @@ impl Fixture {
             third_check(TaskState::Verifying, "the agent exited with code 0"),
             third_check(TaskState::Error, "stopped by the user"),
             second_check_failed(),
+            left_processes(),
+            Recorded {
+                // One passed, one was cleaned, and one failed.
+                after: &[5, 8, 11],
+                ..Recorded::new(TaskState::Waiting, "a task that it needs is not done")
+            },
         ]
         .map(|task| self.record(task))
         .to_vec()
+    }
+}
+
+/// Records `checks`, and what they left running by the number of the check.
+fn record_checks(
+    store: &mut EventStore,
+    id: TaskId,
+    checks: Vec<CheckResult>,
+    left: &[(u32, Vec<LeftProcess>)],
+) {
+    for (check, number) in checks.into_iter().zip(1..) {
+        for (_, processes) in left.iter().filter(|(of, _)| *of == number) {
+            let started = CheckStarted {
+                name: check.name.clone(),
+                number,
+                total: 4,
+            };
+            store.record_check_started(id, started).expect("recorded");
+            let left = ProcessesLeft {
+                step: format!("check-{number}"),
+                processes: processes.clone(),
+            };
+            store.record_processes_left(id, left).expect("recorded");
+        }
+        store.record_check(id, check).expect("recorded");
     }
 }
 
@@ -282,6 +312,8 @@ struct Recorded {
     /// Every check of the run, or none as in a task from before they were recorded.
     planned: &'static [(&'static str, OnFail)],
     checks: Vec<CheckResult>,
+    /// What those left running, by the number of the check.
+    left: Vec<(u32, Vec<LeftProcess>)>,
     /// The number and the name of the check that was started after those.
     started: Option<(u32, &'static str)>,
     /// The check that waits after those.
@@ -295,6 +327,8 @@ struct Recorded {
     on_github: Option<(PullRequestStatus, Option<PullRequestUnreachable>)>,
     /// The steps that have a log.
     steps: &'static [&'static str],
+    /// The tasks that it needs.
+    after: &'static [u64],
 }
 
 impl Recorded {
@@ -309,6 +343,7 @@ impl Recorded {
             files: None,
             planned: &[],
             checks: Vec::new(),
+            left: Vec::new(),
             started: None,
             waiting: None,
             risk: None,
@@ -316,6 +351,7 @@ impl Recorded {
             decision: None,
             on_github: None,
             steps: &[],
+            after: &[],
         }
     }
 }
@@ -417,6 +453,37 @@ fn waits_for(project: Option<&str>) -> Recorded {
         }),
         steps: &["agent", "check-1"],
         ..Recorded::new(TaskState::Verifying, "the agent exited with code 0")
+    }
+}
+
+fn left(pid: u32, command: &str) -> LeftProcess {
+    LeftProcess {
+        pid,
+        command: command.to_owned(),
+    }
+}
+
+/// A task whose first check left something that Nook could not find, and whose second one
+/// left two processes, one of which tries to control the terminal.
+fn left_processes() -> Recorded {
+    Recorded {
+        files: Some(changed_files()),
+        checks: vec![
+            check("fmt", CheckOutcome::Passed, Some(0), 340),
+            check("test", CheckOutcome::Passed, Some(0), 12_340),
+        ],
+        left: vec![
+            (1, Vec::new()),
+            (
+                2,
+                vec![
+                    left(4242, "java GradleDaemon"),
+                    left(97, "node\n\u{1b}[31mred"),
+                ],
+            ),
+        ],
+        steps: &["agent", "check-1", "check-2"],
+        ..Recorded::new(TaskState::Passed, "every check passed")
     }
 }
 
@@ -577,6 +644,22 @@ fn signals() -> Vec<Signal> {
         signal(Some(file(None)), "about a file"),
         signal(Some(file(Some(12))), "about a line"),
         signal(
+            Some(Subject::MovedTests {
+                tests: vec![MovedTest {
+                    name: "tests::adds".to_owned(),
+                    from: Place {
+                        path: "src/lib.rs".to_owned(),
+                        line: 12,
+                    },
+                    to: Place {
+                        path: "src/\u{202e}x.rs".to_owned(),
+                        line: 7,
+                    },
+                }],
+            }),
+            "about a moved test",
+        ),
+        signal(
             Some(Subject::Check {
                 name: "fmt".to_owned(),
             }),
@@ -699,6 +782,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/checks.md"),
     include_str!("../../../docs/status-json/issues.md"),
     include_str!("../../../docs/status-json/judgment.md"),
+    include_str!("../../../docs/status-json/left-running.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
 );
 
@@ -728,6 +812,7 @@ fn the_documented_json_examples_are_the_real_output() {
             check("test", CheckOutcome::Failed, Some(101), 12_340),
             check("e2e", CheckOutcome::TimedOut, None, 600_000),
         ],
+        left: vec![(1, vec![left(4242, "java GradleDaemon")])],
         on_github: Some((on_github(PullRequestState::Open), None)),
         steps: &["agent", "check-1", "check-2"],
         ..Recorded::new(

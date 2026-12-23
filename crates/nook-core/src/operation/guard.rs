@@ -48,6 +48,8 @@ enum Protected {
     Nook,
     /// The Git directory of the repository, or what points to it in the worktree.
     Git,
+    /// It could be any of them, because the path has too many links to follow.
+    Unknown,
 }
 
 impl Guard {
@@ -107,19 +109,25 @@ impl Guard {
     fn edit(&self, path: &str) -> Option<Refusal> {
         let (what, instead, by_user) = match self.protected(path)? {
             Protected::Nook => (
-                "the directory of Nook, with its settings and the results of all tasks",
+                "belongs to the directory of Nook, with its settings and the results of all tasks",
                 "Change only files in your worktree. Go on without it, and say what is to be done.",
                 "The user can change the settings in `~/.nook/nook.toml` with an editor.",
             ),
             Protected::Git => (
-                "the Git directory of the repository, with the settings and hooks of all tasks",
+                "belongs to the Git directory of the repository, with the settings and hooks of all \
+                 tasks",
                 "Use commands such as `git add` and `git commit`, and leave the settings and hooks \
                  of Git as they are.",
                 "Nook has no action for it, so the user has to change it after this conversation.",
             ),
+            Protected::Unknown => (
+                "has too many symbolic links to see where it leads",
+                "Name the file in your worktree by a path without these links.",
+                "Nook has no action for it, so the user has to change it after this conversation.",
+            ),
         };
         let shown: String = path.chars().take(SHOWN).collect();
-        let reason = format!("Nothing was changed, because `{shown}` belongs to {what}.");
+        let reason = format!("Nothing was changed, because `{shown}` {what}.");
         Some(self.refusal(reason, instead, by_user))
     }
 
@@ -143,7 +151,10 @@ impl Guard {
         // a link, these are two places.
         [&path, &without_parents(&path)]
             .into_iter()
-            .find_map(|path| self.innermost(&follow(PathBuf::new(), path, &mut 0)))
+            .find_map(|path| match follow(PathBuf::new(), path, &mut 0) {
+                Some(real) => self.innermost(&real),
+                None => Some(Protected::Unknown),
+            })
     }
 
     /// What the innermost place around `path`, which has no links in it, protects. The files
@@ -174,8 +185,9 @@ fn aliases(worktree: &Path, environment: &Environment) -> Result<BTreeMap<String
 }
 
 /// Where `path` leads from the directory `real`, if each link in it is followed. What does not
-/// exist stays as it is, because the operation may create it.
-fn follow(mut real: PathBuf, path: &Path, links: &mut usize) -> PathBuf {
+/// exist stays as it is, because the operation may create it. After more than [`LINKS`] links,
+/// it is not known where the path leads.
+fn follow(mut real: PathBuf, path: &Path, links: &mut usize) -> Option<PathBuf> {
     for part in path.components() {
         if part == Component::ParentDir {
             real.pop();
@@ -185,12 +197,13 @@ fn follow(mut real: PathBuf, path: &Path, links: &mut usize) -> PathBuf {
         real = match fs::read_link(&next) {
             Ok(target) if *links < LINKS => {
                 *links += 1;
-                follow(real, &target, links)
+                follow(real, &target, links)?
             }
-            _ => next,
+            Ok(_) => return None,
+            Err(_) => next,
         };
     }
-    real
+    Some(real)
 }
 
 /// `path`, in which each `..` takes away the name in front of it.
@@ -272,6 +285,15 @@ mod tests {
         fn link(&self, name: &str, target: impl AsRef<Path>) {
             symlink(target, self.worktree.join(name)).unwrap();
         }
+
+        /// The first of `count` links in the worktree, of which the last leads to `target`.
+        fn chain(&self, name: &str, count: usize, target: &str) -> String {
+            for at in 1..count {
+                self.link(&format!("{name}-{at}"), format!("{name}-{}", at + 1));
+            }
+            self.link(&format!("{name}-{count}"), target);
+            format!("{name}-1")
+        }
     }
 
     #[track_caller]
@@ -351,13 +373,34 @@ mod tests {
     }
 
     #[test]
-    fn one_path_is_enough_and_links_in_a_circle_come_to_an_end() {
+    fn an_edit_through_more_links_than_the_system_follows_is_refused() {
         let fixture = Fixture::new();
+        let to_nook = "../../../nook.toml";
+        let to_file = fixture.chain("most", 40, "file");
+        let to_settings = fixture.chain("most-to-nook", 40, to_nook);
         fixture.link("a", "b");
         fixture.link("b", "a");
+        let too_many = [
+            fixture.chain("more", 41, "file"),
+            fixture.chain("more-to-nook", 41, to_nook),
+            "a/file".to_owned(),
+        ];
         let guard = fixture.guard(false);
 
-        assert_eq!(guard.answer(&edit(&["a/file"])), Answer::Allow);
+        assert_eq!(guard.answer(&edit(&[&to_file])), Answer::Allow);
+        let known = refusal(guard.answer(&edit(&[&to_settings])));
+        assert!(known.reason.contains("directory of Nook"), "{known:?}");
+        for path in too_many {
+            let refusal = refusal(guard.answer(&edit(&[&path])));
+            assert!(refusal.reason.contains("symbolic links"), "{refusal:?}");
+        }
+    }
+
+    #[test]
+    fn one_path_is_enough() {
+        let fixture = Fixture::new();
+        let guard = fixture.guard(false);
+
         let both = guard.answer(&edit(&["file", "~/.nook/nook.toml"]));
 
         let Refusal { reason, instead } = refusal(both);

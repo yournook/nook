@@ -38,7 +38,7 @@ use crate::paths::NookDir;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
-use crate::usage::Claude;
+use crate::usage::Asker;
 
 /// How long to wait after a failed `accept` before trying again, so that a
 /// persistent failure such as running out of descriptors does not spin.
@@ -260,7 +260,7 @@ impl Daemon {
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
     /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
-    /// the usage of Claude Code while a client shows it, and serves clients until
+    /// how much of a plan is used while a client shows it, and serves clients until
     /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
     /// daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor down, lets the
     /// tasks it stopped record how they ended, and returns. Open connections end
@@ -276,15 +276,15 @@ impl Daemon {
         on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
-        // Dropping it kills a Claude Code that is being asked.
+        // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let meter = Arc::clone(self.engine.meter());
-        let claude = Claude {
+        let asker = Asker {
             nook: self.nook.clone(),
             environment: self.environment.clone(),
         };
         metering.spawn(async move {
-            let ask = || claude.ask(|| meter.set_asking());
+            let ask = || asker.ask(|| meter.set_asking());
             meter.run(ask).await;
         });
         let (terminate, interrupt) = &mut self.signals;

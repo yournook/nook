@@ -122,6 +122,7 @@ impl Fixture {
         let script = agent.write_to(self.home.path());
         let agent = config::Agent {
             name: "fake".to_owned(),
+            kind: None,
             prompt: "{task}".to_owned(),
             command: script.path().to_str().unwrap().to_owned(),
             args: Vec::new(),

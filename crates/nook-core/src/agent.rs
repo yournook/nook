@@ -13,16 +13,17 @@ pub(crate) mod event;
 
 use std::path::Path;
 
+use nook_agent::{Arg, Start, StartContext};
 use tokio::process::Command;
 
 use crate::Error;
 use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{AgentNote, AgentPrompted, StateChanged};
+use crate::event::{AgentExtended, AgentNote, AgentPrompted, StateChanged};
 use crate::note;
 use crate::project::ProjectName;
-use crate::step::{self, End, Ended, Surroundings};
+use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -53,11 +54,15 @@ pub struct AgentRun<'a> {
 }
 
 impl<'a> AgentRun<'a> {
-    fn surroundings(&self) -> Surroundings<'a> {
+    /// What the agent runs in, with `environment`.
+    fn surroundings<'b>(&self, environment: &'b Environment) -> Surroundings<'b>
+    where
+        'a: 'b,
+    {
         Surroundings {
             task: self.task,
             project: self.project,
-            environment: self.environment,
+            environment,
             logs: self.logs,
             check: None,
         }
@@ -80,10 +85,10 @@ impl<'a> AgentRun<'a> {
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
 ///
-/// The program is started directly, without a shell, with only the arguments
-/// of the configuration. The whole text that replaces `{prompt}` in them is
-/// recorded before the start. Its output goes to `agent.stdout` and `agent.stderr` in
-/// the log directory.
+/// The program is started directly, without a shell, with the arguments of the
+/// configuration and what the adapter of its kind adds. That and the whole text that
+/// replaces `{prompt}` are recorded before the start. Its output goes to `agent.stdout`
+/// and `agent.stderr` in the log directory.
 ///
 /// # Errors
 ///
@@ -99,8 +104,7 @@ pub async fn run(
 ) -> Result<Task, Error> {
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let command = command(&run, &run.agent.args, prompt.as_deref());
-    let ended = match run.surroundings().apply(command, "agent", None) {
+    let ended = match command(store, &run, &run.agent.args, prompt.as_deref(), None) {
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
@@ -156,10 +160,10 @@ pub(crate) async fn converse(
     let prompt = begin(store, &run, str::to_owned)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(prompt.is_some());
-    let command = run.agent.interactive_args().and_then(|args| {
-        let command = command(&run, args, prompt.as_deref());
-        run.surroundings().apply(command, "agent", Some(&mut host))
-    });
+    let command = run
+        .agent
+        .interactive_args()
+        .and_then(|args| command(store, &run, args, prompt.as_deref(), Some(&mut host)));
     let ended = match command {
         Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
@@ -245,14 +249,47 @@ fn finish(
     store.change_state(id, change)
 }
 
-/// The command of the agent with `args`, in which `prompt` replaces `{prompt}`.
-fn command(run: &AgentRun<'_>, args: &[String], prompt: Option<&str>) -> Command {
+/// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
+/// the adapter of its kind adds, which is recorded. An agent without a kind gets nothing else.
+fn command<'h>(
+    store: &mut EventStore,
+    run: &AgentRun<'_>,
+    args: &[String],
+    prompt: Option<&str>,
+    host: Option<&'h mut Host>,
+) -> Result<StepCommand<'h>, Error> {
+    let start = match run.agent.kind {
+        Some(kind) => {
+            kind.start(&StartContext {
+                args,
+                environment: run.environment.variables(),
+                worktree: &run.task.worktree,
+                files: &task_log::agent_files(run.logs),
+            })
+        }
+        .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
+        None => Start::unchanged(args),
+    };
+    let added = AgentExtended::of(&start);
+    if !added.is_empty() {
+        store.record_agent_extended(run.task.id, added)?;
+    }
+    if !start.files.is_empty() {
+        task_log::write_agent_files(run.logs, &start.files)?;
+    }
     let mut command = Command::new(&run.agent.command);
-    command.args(args.iter().filter_map(|arg| match prompt {
-        Some(prompt) => Some(arg.replace(PROMPT, prompt)),
-        None => (!arg.contains(PROMPT)).then(|| arg.clone()),
-    }));
-    command
+    command.args(
+        start
+            .args
+            .into_iter()
+            .filter_map(|arg| match (arg, prompt) {
+                (Arg::Nook(arg), _) => Some(arg),
+                (Arg::User(arg), Some(prompt)) => Some(arg.replace(PROMPT, prompt)),
+                (Arg::User(arg), None) => (!arg.contains(PROMPT)).then_some(arg),
+            }),
+    );
+    let environment = run.environment.with_overrides(&start.env);
+    run.surroundings(&environment).apply(command, "agent", host)
 }
 
 /// How the agent ended and why.

@@ -29,6 +29,9 @@ pub struct Initialized {
     /// What happened to its `nook.toml`. The registration stays if this step
     /// fails, so it is told apart from the errors that stop before it.
     pub nook_toml: Result<NookToml, Error>,
+    /// What to add to the agents of both files, see
+    /// [`Config::kind_hints`](config::Config::kind_hints).
+    pub kind_hints: Vec<String>,
 }
 
 /// Registers the repository that contains `dir`, as [`project::register`] does,
@@ -73,6 +76,7 @@ pub fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Ini
     Ok(Initialized {
         registration,
         nook_toml,
+        kind_hints: config::kind_hints_in(home, &root),
     })
 }
 

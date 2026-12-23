@@ -265,11 +265,7 @@ pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
 ///
 /// Fails if the directory cannot be created, or the earlier one cannot be deleted.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => DirBuilder::new().mode(0o700).create(path),
-    }
-    .map_err(|source| {
+    create_empty_dir(path).map_err(|source| {
         Error::failed(
             format!(
                 "could not create the empty directory {} for a check",
@@ -277,6 +273,45 @@ pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
             ),
             source,
         )
+    })
+}
+
+/// Creates the empty directory `path`, which only its owner can access, in place of an
+/// earlier one.
+fn create_empty_dir(path: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => DirBuilder::new().mode(0o700).create(path),
+    }
+}
+
+/// The directory in `logs`, the directory of one run, for the files that the adapter of the
+/// agent adds. It is deleted with the logs.
+pub(crate) fn agent_files(logs: &Path) -> PathBuf {
+    logs.join(format!("{}.files", Step::Agent.id()))
+}
+
+/// Writes `files`, each a name and its contents, into [`agent_files`] of `logs`, in place of
+/// those of an earlier start. Only their owner can access them.
+///
+/// # Errors
+///
+/// Fails if a directory or a file cannot be written.
+pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Result<(), Error> {
+    let dir = agent_files(logs);
+    let write = || {
+        private::create_dir(logs)?;
+        create_empty_dir(&dir)?;
+        files
+            .iter()
+            .try_for_each(|(name, text)| private::replace(&dir.join(name), text.as_bytes()))
+    };
+    write().map_err(|source| {
+        let message = format!(
+            "could not write the files for the agent in {}",
+            dir.display()
+        );
+        Error::failed(message, source)
     })
 }
 
@@ -298,6 +333,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{check_step, create_check_dir, run_dir, step_id};
+    use crate::error::describe;
 
     #[test]
     fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {
@@ -336,5 +372,20 @@ mod tests {
             assert_eq!(mode & 0o777, 0o700);
             fs::write(dir.join("left"), "").unwrap();
         }
+    }
+
+    #[test]
+    fn what_cannot_be_deleted_for_the_directory_of_a_check_is_an_error_that_says_why() {
+        let home = TempHome::new();
+        let path = home.path().join("check-1.files");
+        fs::write(&path, "not a directory").unwrap();
+
+        let error = describe(&create_check_dir(&path).unwrap_err());
+
+        let expected = format!(
+            "could not create the empty directory {} for a check: Not a directory",
+            path.display()
+        );
+        assert!(error.starts_with(&expected), "{error}");
     }
 }

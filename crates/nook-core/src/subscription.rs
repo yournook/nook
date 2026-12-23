@@ -103,6 +103,7 @@ impl LiveTasks {
             | Response::IssueOpened { .. }
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
+            | Response::OperationAnswered(_)
             | Response::Usage(_)
             | Response::RefreshRequested
             | Response::SessionResized(_)

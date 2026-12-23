@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::Path;
 
-use crate::Report;
+use crate::{Hook, Report};
 
 /// Everything that Nook does for one kind of agent and not for another.
 ///
@@ -45,6 +45,12 @@ pub trait Adapter: Debug + Sync {
         Ok(Start::unchanged(context.args))
     }
 
+    /// How the agent asks Nook before each operation, or `None` if it cannot. If it can,
+    /// [`Adapter::start`] makes it run `nook hook` with its [`Adapter::name`].
+    fn hook(&self) -> Option<Hook> {
+        None
+    }
+
     /// How the agent tells how much of its plan is used, or `None` if it cannot.
     fn usage(&self) -> Option<UsageQuery> {
         None
@@ -63,6 +69,8 @@ pub struct StartContext<'a> {
     pub worktree: &'a Path,
     /// The directory below `~/.nook` for [`Start::files`]. It exists only if there are some.
     pub files: &'a Path,
+    /// The absolute path of the program `nook`, for [`Adapter::hook`].
+    pub nook: &'a Path,
 }
 
 /// How an agent is started.

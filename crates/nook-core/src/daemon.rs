@@ -245,6 +245,13 @@ impl Daemon {
         }
     }
 
+    /// Refuses every operation of an agent whose JSON contains `text`, for a test.
+    #[must_use]
+    pub fn refuse_operations(self, text: String) -> Self {
+        self.scheduler.hooks().refuse(text);
+        self
+    }
+
     /// The environment loaded from the login shell at start, before a
     /// project's `[env]` and the task variables are applied.
     #[must_use]

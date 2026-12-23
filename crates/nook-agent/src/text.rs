@@ -47,6 +47,11 @@ pub fn short_line(raw: &str) -> String {
     line.chars().take(SHORT).collect()
 }
 
+/// `text` as one word of a shell.
+pub(crate) fn shell_word(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
 /// What follows the escape sequence whose escape character came before `rest`.
 fn after_escape(rest: &str) -> &str {
     if let Some(rest) = rest.strip_prefix('[') {

@@ -26,6 +26,7 @@ use crate::event::{CommitRecorded, DiffSummary, RefChange, StateChanged, Worktre
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
+use crate::operation::Hooks;
 use crate::paths::NookDir;
 use crate::prepared;
 use crate::project::ProjectName;
@@ -53,6 +54,7 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) supervisor: &'a Supervisor,
     /// Where the exclusive checks of every project wait for their turn.
     pub(crate) line: &'a Line,
+    pub(crate) hooks: &'a Hooks,
     /// Holds `true` once the user has interrupted the task.
     pub(crate) interrupted: &'a watch::Receiver<bool>,
     pub(crate) project: &'a ProjectName,
@@ -146,6 +148,7 @@ impl TaskRun<'_> {
             prompt: opening.as_deref().or(prompt.as_deref()),
             environment: &self.environment,
             logs: &self.logs(task),
+            hooks: self.hooks,
         };
         let cancel = self.interruption();
         let ended = match host {

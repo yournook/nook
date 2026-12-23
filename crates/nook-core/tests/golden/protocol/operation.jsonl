@@ -1,0 +1,9 @@
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"command","command":"git push"}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"edit","paths":["/w/a"]}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"read","path":"/w/a"}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"web","target":"https://example.com"}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"subagent","description":"Look around"}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"skill","name":"hello"}}
+{"type":"ask_operation","secret":"5ec7e7","operation":{"kind":"other","name":"mcp__db__drop","input":{"id":7}}}
+{"type":"operation_answered","answer":"allow"}
+{"type":"operation_answered","answer":"refuse","reason":"It leaves the machine.","instead":"Commit it."}

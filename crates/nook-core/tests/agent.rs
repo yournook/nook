@@ -1,6 +1,7 @@
 //! Running the agent of a task (#18), with shell scripts as fake agents.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::agent::{self, AgentRun};
@@ -8,6 +9,7 @@ use nook_core::config::{self, Kind};
 use nook_core::environment::Environment;
 use nook_core::event::{AgentExtended, AgentNote, Event, TaskCreated};
 use nook_core::note::FORM;
+use nook_core::operation::Hooks;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -16,7 +18,7 @@ use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
     AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, kill_process_group,
-    live_processes_in_group,
+    live_processes_in_group, write_executable,
 };
 
 /// Longer than any test should take, so an agent that is not stopped for
@@ -32,6 +34,7 @@ struct Fixture {
     script: AgentScript,
     agent: config::Agent,
     logs: PathBuf,
+    hooks: Arc<Hooks>,
 }
 
 impl Fixture {
@@ -43,7 +46,8 @@ impl Fixture {
         let worktree = home.path().join("worktree");
         std::fs::create_dir(&worktree).unwrap();
         let project: ProjectName = "app".parse().unwrap();
-        let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
+        let nook = NookDir::new(home.nook_dir());
+        let mut store = EventStore::open(&nook, &project).unwrap();
         let task = store
             .create_task(|id| {
                 TaskCreated::new(
@@ -74,6 +78,7 @@ impl Fixture {
                 file: config::ConfigFile::Project,
             },
             logs,
+            hooks: Arc::new(Hooks::new(&nook)),
         }
     }
 
@@ -100,6 +105,7 @@ impl Fixture {
                 prompt: Some(prompt),
                 environment: &environment,
                 logs: &self.logs,
+                hooks: &self.hooks,
             },
             cancel,
             std::future::ready(unchanged),
@@ -200,7 +206,11 @@ async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_se
 
     assert_eq!(task.state, TaskState::Verifying);
     let hooks = fixture.logs.join("agent.files/hooks");
-    assert_eq!(std::fs::read_to_string(&hooks).unwrap(), "ask nook\n");
+    let nook = std::env::current_exe().unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&hooks).unwrap(),
+        format!("{} hook other-agent\n", nook.display())
+    );
     // The adapter gets the arguments as they are in nook.toml, and what it adds stays so.
     let added = ["--settings", "mine {prompt}+nook", hooks.to_str().unwrap()];
     let whole = format!("a prompt\n\n{FORM}");
@@ -215,9 +225,54 @@ async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_se
     );
     let expected = AgentExtended {
         args: added.map(str::to_owned).to_vec(),
-        variables: vec!["OTHER_CONFIG".to_owned()],
+        variables: ["NOOK_HOOK_DIR", "NOOK_HOOK_SECRET", "OTHER_CONFIG"]
+            .map(str::to_owned)
+            .to_vec(),
     };
     assert_eq!(fixture.added(), [expected]);
+}
+
+#[tokio::test]
+async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
+    let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+    let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+    // It is started as its template says.
+    let kind = Kind::new(&OTHER_AGENT);
+    let template: toml::Table = kind.template(&["cargo test"]).parse().unwrap();
+    let template = &template["agent"][0];
+    assert_eq!(template["kind"].as_str(), Some(kind.name()));
+    assert_eq!(template["command"].as_str(), Some(kind.program()));
+    fixture.agent.kind = Some(kind);
+    fixture.agent.command = kind.program().to_owned();
+    let program = fixture.home.path().join(kind.program());
+    write_executable(&program, "#!/bin/sh\nexec agent.sh \"$@\"\n");
+
+    let hook = kind.hook().unwrap();
+    let operation = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
+    let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+    let asks = fixture.task.worktree.join("asks");
+    let while_it_runs = async {
+        while !asks.exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let answer = hooks.ask(&script.env()["NOOK_HOOK_SECRET"], &operation);
+        assert_eq!(
+            (hook.tell)(&answer.unwrap()).stdout,
+            r#"{"answer":"allow"}"#
+        );
+    };
+    fixture.run("a prompt", while_it_runs).await;
+
+    let env = fixture.script.env();
+    assert_eq!(
+        env["NOOK_HOOK_DIR"],
+        fixture.home.nook_dir().to_str().unwrap()
+    );
+    let ended = fixture.hooks.ask(&env["NOOK_HOOK_SECRET"], &operation);
+    assert_eq!(
+        ended.unwrap_err().to_string(),
+        "no agent that runs now has this secret"
+    );
 }
 
 #[tokio::test]
@@ -237,18 +292,19 @@ async fn an_agent_that_its_adapter_does_not_start_moves_the_task_to_error() {
 }
 
 #[tokio::test]
-async fn nothing_is_added_to_the_agent_of_the_template_or_to_one_without_a_kind() {
-    for kind in [None, Some(Kind::of_template())] {
-        let mut fixture = Fixture::new(&FakeAgent::new().step(Step::RecordArgs));
-        fixture.agent.kind = kind;
-        fixture.agent.args = vec!["--settings".to_owned(), "{}".to_owned()];
+async fn nothing_is_added_to_an_agent_without_a_kind() {
+    let agent = FakeAgent::new()
+        .step(Step::RecordArgs)
+        .step(Step::RecordEnv);
+    let mut fixture = Fixture::new(&agent);
+    fixture.agent.args = vec!["--settings".to_owned(), "{}".to_owned()];
 
-        fixture.run_to_end().await;
+    fixture.run_to_end().await;
 
-        assert_eq!(fixture.script.args(), ["--settings", "{}"]);
-        assert_eq!(fixture.added(), []);
-        assert!(!fixture.logs.join("agent.files").exists());
-    }
+    assert_eq!(fixture.script.args(), ["--settings", "{}"]);
+    assert!(!fixture.script.env().contains_key("NOOK_HOOK_SECRET"));
+    assert_eq!(fixture.added(), []);
+    assert!(!fixture.logs.join("agent.files").exists());
 }
 
 /// The last message of an agent, with a note.

@@ -101,6 +101,16 @@ impl Fixture {
         });
     }
 
+    /// Waits until Nook tried to push the task, which it does on its own once the task
+    /// has passed, and recorded why it cannot.
+    fn wait_for_push(&self, id: u64) {
+        wait_until(LONG, || {
+            let events = self.events(id);
+            let tried = events.iter().any(|e| matches!(e, Event::PushFailed(_)));
+            tried.then_some(()).ok_or(events)
+        });
+    }
+
     /// The events of a task without what differs between two tasks that went the
     /// same way: their number, their processes, the refs before their agents, and how
     /// long a check took.
@@ -189,6 +199,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     terminal.wait_for_text(LONG, "You have ");
     terminal.send(b"Fine");
     confirm(&terminal, "Approved task 1.");
+    fixture.wait_for_push(1);
     open(&terminal, "D", "Drop task 1?");
     terminal.send(b"Not worth it");
     confirm(&terminal, "Dropped task 1.");
@@ -203,6 +214,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     fixture.nook(&["task", "retry", "2", "--prompt", added, "--agent", "fake"]);
     fixture.wait_for(2, review, 3);
     fixture.nook(&["task", "approve", "2", "--reason", "Fine"]);
+    fixture.wait_for_push(2);
     fixture.nook(&["task", "drop", "2", "--note", "Not worth it"]);
     assert_eq!(fixture.comparable(1), fixture.comparable(2));
 
@@ -237,6 +249,7 @@ fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_say
     terminal.wait_for_text(LONG, "Too slow");
 
     fixture.nook(&["task", "approve", "1"]);
+    fixture.wait_for_push(1);
     let before = fixture.events(1);
     confirm(&terminal, "task 1 is passed");
 

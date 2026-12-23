@@ -36,15 +36,21 @@ enum Origin {
 impl Peer {
     pub(crate) fn of(stream: &UnixStream) -> Self {
         let credentials = stream.peer_cred().ok();
-        // Linux gives 0 for a process that cannot be seen from here.
-        let id = credentials.and_then(|credentials| credentials.pid());
-        Self(id.filter(|&id| id > 0))
+        // Linux gives 0 for a process that cannot be seen from here. No process has that ID,
+        // so it counts as one that has ended.
+        Self(credentials.and_then(|credentials| credentials.pid()))
+    }
+
+    /// The process `id`.
+    #[cfg(test)]
+    pub(crate) fn with_id(id: u32) -> Self {
+        Self(i32::try_from(id).ok())
     }
 
     /// This process.
     #[cfg(test)]
     pub(crate) fn own() -> Self {
-        Self(i32::try_from(std::process::id()).ok())
+        Self::with_id(std::process::id())
     }
 
     /// Fails if `request` is not for an agent, and one that `supervisor` runs has sent it.
@@ -63,17 +69,27 @@ impl Peer {
         if agents.is_empty() {
             return Ok(());
         }
-        let find = move || {
+        let look = move || {
             let parents = supervisor::parents()?;
-            Ok(origin(self.0, &agents, &parents, groups_of))
+            Ok(self.ensure_is_no_agent(&agents, &parents, groups_of))
         };
-        let origin = spawn_blocking(find)
+        spawn_blocking(look)
             .await
             .expect("looking for processes does not panic")
             .map_err(|error: std::io::Error| {
                 Error::failed("could not find out whether an agent asks for this", error)
-            })?;
-        match origin {
+            })?
+    }
+
+    /// Fails if this comes from one of `agents`, or has ended. The arguments are those of
+    /// [`origin`].
+    fn ensure_is_no_agent(
+        self,
+        agents: &[i32],
+        parents: &HashMap<i32, i32>,
+        groups_of: impl Fn(i32) -> [Option<i32>; 2],
+    ) -> Result<(), Error> {
+        match origin(self.0, agents, parents, groups_of) {
             Origin::Elsewhere => Ok(()),
             Origin::Agent => Err(Error::other(
                 "an agent cannot do this, a person has to; end your work, and Nook runs the \
@@ -129,12 +145,15 @@ fn origin(
 mod tests {
     use std::collections::HashMap;
 
-    use super::{Origin, origin};
+    use tokio::net::UnixStream;
 
-    /// The agent is process 10. Everything else leads a group and a session of its own,
-    /// except 30, whose parent has ended and which is in the group of the agent, and 31,
-    /// which is in its session.
-    fn origin_of(peer: Option<i32>) -> Origin {
+    use super::{Peer, groups_of};
+
+    /// Whether the process `peer` may ask for what is for a person, or why not. The agent is
+    /// process 10. Everything else leads a group and a session of its own, except 30, whose
+    /// parent has ended and which is in the group of the agent, and 31, which is in its
+    /// session.
+    fn ask(peer: Option<i32>) -> Result<(), String> {
         let parents = HashMap::from([
             (1, 0),
             (5, 1),
@@ -152,27 +171,51 @@ mod tests {
             (50, 51),
             (51, 50),
         ]);
-        origin(peer, &[10], &parents, |id| match id {
+        let groups_of = |id| match id {
             30 => [Some(10), Some(5)],
             31 => [Some(31), Some(10)],
             id => [Some(id), Some(id)],
-        })
+        };
+        let asked = Peer(peer).ensure_is_no_agent(&[10], &parents, groups_of);
+        asked.map_err(|error| error.to_string())
     }
 
     #[test]
-    fn what_an_agent_started_is_told_from_everything_else() {
+    fn what_an_agent_started_is_refused_and_everything_else_is_not() {
         for id in [10, 11, 12, 30, 31, 32] {
-            assert_eq!(origin_of(Some(id)), Origin::Agent, "{id}");
+            let error = ask(Some(id)).unwrap_err();
+            let refused = "an agent cannot do this, a person has to";
+            assert!(error.starts_with(refused), "{id}: {error}");
         }
         // 5 is the daemon, which started the agent.
         for id in [1, 5, 20, 21, 40, 50] {
-            assert_eq!(origin_of(Some(id)), Origin::Elsewhere, "{id}");
+            assert_eq!(ask(Some(id)), Ok(()), "{id}");
         }
     }
 
     #[test]
-    fn a_process_that_has_ended_or_was_never_known_comes_from_nowhere() {
-        assert_eq!(origin_of(Some(99)), Origin::Unknown);
-        assert_eq!(origin_of(None), Origin::Unknown);
+    fn a_process_that_has_ended_or_was_never_known_is_refused() {
+        for peer in [Some(99), Some(0), None] {
+            let error = ask(peer).unwrap_err();
+            let ended = "the program that asked for this has ended";
+            assert!(error.starts_with(ended), "{peer:?}: {error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_peer_is_the_process_at_the_other_end() {
+        let (stream, _other_end) = UnixStream::pair().unwrap();
+        let own = i32::try_from(std::process::id()).unwrap();
+        assert_eq!(Peer::of(&stream).0, Some(own));
+    }
+
+    #[test]
+    fn a_process_has_its_group_and_its_session_until_it_ends() {
+        let own = i32::try_from(std::process::id()).unwrap();
+        let group = nix::unistd::getpgrp().as_raw();
+        let session = nix::unistd::getsid(None).unwrap().as_raw();
+        assert_eq!(groups_of(own), [Some(group), Some(session)]);
+        // No system gives such a high ID.
+        assert_eq!(groups_of(i32::MAX), [None, None]);
     }
 }

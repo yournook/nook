@@ -919,6 +919,40 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
+        let mut for_agents = BTreeSet::new();
+        let mut for_people = BTreeSet::new();
+        for request in sample_requests() {
+            let json = serde_json::to_value(&request).unwrap();
+            let types = if request.is_for_agents() {
+                &mut for_agents
+            } else {
+                &mut for_people
+            };
+            types.insert(json["type"].as_str().unwrap().to_owned());
+        }
+
+        let expected = [
+            "hello",
+            "ping",
+            "show_changes",
+            "wait",
+            "list_tasks",
+            "show_task",
+            "list_issues",
+            "read_issue",
+            "subscribe",
+            "watch_usage",
+            "refresh_usage",
+            "hear_agent",
+        ];
+        assert_eq!(for_agents, expected.map(str::to_owned).into());
+        for name in ["run", "decide_task", "merge_pull_request", "attach"] {
+            assert!(for_people.contains(name), "{name}: {for_people:?}");
+        }
+    }
+
+    #[test]
     fn every_response_type_and_every_kind_of_event_has_a_sample() {
         let (mut types, mut kinds) = (BTreeSet::new(), BTreeSet::new());
         for response in sample_responses() {

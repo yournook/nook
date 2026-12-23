@@ -332,13 +332,7 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
             let entry = entry.ok()?;
             let id = entry.file_name().to_str()?.parse().ok()?;
             let stat = std::fs::read(entry.path().join("stat")).ok()?;
-            // The state follows the name, which can contain any byte.
-            let name_end = stat.iter().rposition(|&byte| byte == b')')?;
-            let after_name = String::from_utf8_lossy(stat.get(name_end + 1..)?);
-            let mut fields = after_name.split_whitespace();
-            let exited = matches!(fields.next()?, "Z" | "X");
-            let parent = fields.next()?.parse().ok()?;
-            (!exited).then_some((id, parent))
+            Some((id, parent_in(&stat)?))
         })
         .collect();
     #[cfg(not(target_os = "linux"))]
@@ -357,6 +351,19 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
             .collect()
     };
     Ok(parents)
+}
+
+/// The parent of the process whose `/proc/<id>/stat` on Linux is `stat`, or `None` if the
+/// process has exited.
+#[cfg(any(target_os = "linux", test))]
+fn parent_in(stat: &[u8]) -> Option<i32> {
+    // The state follows the name, which can contain any byte.
+    let after_name = stat.rsplit(|&byte| byte == b')').next()?;
+    let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
+    match fields.next()? {
+        "Z" | "X" => None,
+        _ => fields.next()?.parse().ok(),
+    }
 }
 
 /// Removes the groups that are gone from `groups`, polling until none is left
@@ -515,7 +522,7 @@ mod tests {
     };
     use tokio::process::Command;
 
-    use super::{ProcessGroup, Supervisor, terminate};
+    use super::{ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate};
 
     const LONG: Duration = Duration::from_secs(30);
 
@@ -532,6 +539,52 @@ mod tests {
         let mut command = Command::new("sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command
+    }
+
+    #[test]
+    fn every_process_that_runs_is_listed_with_its_parent() {
+        let own = i32::try_from(std::process::id()).unwrap();
+        let parent = i32::try_from(std::os::unix::process::parent_id()).unwrap();
+
+        let ids = process_ids().unwrap();
+        assert!(ids.contains(&own) && ids.contains(&parent), "{ids:?}");
+        let parents = parents().unwrap();
+        assert_eq!(parents.get(&own), Some(&parent));
+        assert!(parents.contains_key(&parent));
+        // `Peer::of` relies on it.
+        assert!(!parents.contains_key(&0));
+    }
+
+    #[test]
+    fn the_parent_is_read_from_the_file_of_linux_whatever_the_name_of_the_process() {
+        for (stat, parent) in [
+            (&b"12 (sh) S 7 12 12 0 -1"[..], Some(7)),
+            (b"12 (a b) R 3) S 7 12 12 0 -1", Some(7)),
+            (b"12 (\xff) R 7 12 12 0 -1", Some(7)),
+            (b"12 (sh) Z 7 12 12 0 -1", None),
+            (b"12 (sh) X 7 12 12 0 -1", None),
+            (b"", None),
+        ] {
+            let text = String::from_utf8_lossy(stat);
+            assert_eq!(parent_in(stat), parent, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_is_known_from_its_start_until_it_is_stopped() {
+        let supervisor = Supervisor::new();
+        let agent = || {
+            let spawned = supervisor.spawn_agent(endless_command(), None);
+            KillGroup(spawned.unwrap().pgid)
+        };
+        let (first, second) = (agent(), agent());
+        let check = supervisor.spawn(endless_command(), None).unwrap();
+        let _check = KillGroup(check.pgid);
+        let ids = [&first, &second].map(|group| i32::try_from(group.0).unwrap());
+
+        assert_eq!(supervisor.agents(), ids);
+        supervisor.stop(first.0).await.unwrap();
+        assert_eq!(supervisor.agents(), ids[1..]);
     }
 
     #[tokio::test]

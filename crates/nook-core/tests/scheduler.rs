@@ -23,7 +23,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -363,6 +363,25 @@ async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() 
             created: true
         }]
     );
+}
+
+/// No host has a name that ends in `.invalid`, so nothing is sent if Git does push.
+#[tokio::test]
+async fn the_git_of_an_agent_does_not_push() {
+    let fixture = Fixture::new(1);
+    fixture.let_agent_succeed();
+    let said = fixture.home.path().join("said");
+    let agent = format!(
+        "#!/bin/sh\ngit push https://nook.invalid/app HEAD 2> '{}'\necho x > added\n",
+        said.display()
+    );
+    write_executable(&fixture.home.path().join("agent.sh"), &agent);
+
+    fixture.request().await;
+    fixture.wait_for(&[TaskState::Passed]).await;
+
+    let said = std::fs::read_to_string(said).unwrap();
+    assert!(said.contains("An agent cannot push."), "{said}");
 }
 
 #[tokio::test]

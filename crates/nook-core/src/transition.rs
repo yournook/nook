@@ -115,9 +115,8 @@ pub enum Trigger {
     /// The agent that was to fix a Failed task ended well and changed nothing. The caller
     /// knows where it was started; the table does not.
     NothingFixed,
-    /// The branch of a task that has ended gets newer changes of the tasks that it needs, and
-    /// its checks run again, with a free slot. The user asked for it, or the task passed and
-    /// its pull request would show changes that were merged with a squash or a rebase.
+    /// The user asked that the branch of a task that has ended gets newer changes of the tasks
+    /// that it needs. Its checks run again, with a free slot.
     Update,
 }
 
@@ -182,7 +181,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(NeedsReview) => matches!(
             trigger,
-            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Fix | FixAtLimit | Update
+            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Update
         ),
         Some(Passed) => matches!(
             trigger,
@@ -443,7 +442,7 @@ mod tests {
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
     /// issue #108, the merge of issue #111, the fix of issue #145, and the waiting for
     /// other tasks of issue #320, and the update of issue #332.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 65] = [
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 63] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (None, Trigger::RunWaiting, Waiting),
@@ -504,8 +503,6 @@ mod tests {
         (Some(Failed), Trigger::Fix, Preparing),
         (Some(Failed), Trigger::FixAtLimit, Queued),
         (Some(Running), Trigger::NothingFixed, Failed),
-        (Some(NeedsReview), Trigger::Fix, Preparing),
-        (Some(NeedsReview), Trigger::FixAtLimit, Queued),
         (Some(NeedsReview), Trigger::Update, Verifying),
         (Some(Passed), Trigger::Update, Verifying),
         (Some(Failed), Trigger::Update, Verifying),

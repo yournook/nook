@@ -4,8 +4,6 @@ When a task passes, or you approve it, Nook pushes its branch and opens a pull r
 
 - If it fails, the task stays Passed and in Ready. The card says why, such as `no PR: nook/1 was not pushed`, the details have the whole reason, and Nook does not try again on its own. `p` does.
 - If the pull request was closed or merged, Nook does not open another one, unless you let the agent [do a closed one again](fix.md). `p` does.
-- If the task needs others, its pull request [waits for their merge](../task-model.md#the-pull-request-of-a-later-task), so that it shows only its own changes. The card says so. After a squash or a rebase, Nook first merges the default branch into the task and runs the gates again. `p` and `nook task pr --early` do not wait.
-- If a task that it needs [has a new commit](../task-model.md#when-an-earlier-task-changes), Nook does not push the task before you have looked at it.
 - A daemon that starts again goes on with a push that was cut short, and opens no second pull request.
 
 To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` for every project, or in the `nook.toml` of a repository for that one:

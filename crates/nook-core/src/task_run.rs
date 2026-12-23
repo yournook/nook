@@ -211,7 +211,7 @@ impl TaskRun<'_> {
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
         let before = self.look_before(task).await?;
-        if let Some(merged) = task.update.as_ref().and_then(|it| it.merged.clone()) {
+        if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
             let config = &loaded.config.worktree;
             self.bring_in(store, task, &history, config, &before, merged)
                 .await?;

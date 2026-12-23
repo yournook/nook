@@ -241,10 +241,7 @@ fn note_first(note: &str, reason: &str) -> String {
 
 /// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
-    // A push that failed although the user insisted says more than that it was early.
-    if let Some(about) = overview.about_earlier()
-        && (overview.is_behind() || overview.push_failed.is_none())
-    {
+    if let Some(about) = overview.about_earlier() {
         return about;
     }
     let Some(open) = &overview.pull_request else {

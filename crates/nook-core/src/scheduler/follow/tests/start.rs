@@ -8,7 +8,7 @@ use crate::fix::Fault;
 use crate::scheduler::Controls;
 use crate::{changes, terminal};
 
-pub(super) const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
+const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
 
 impl Fixture {
     /// Requests a task that needs those in `after`, and whose agent runs `script`.
@@ -51,7 +51,7 @@ impl Fixture {
 
     /// Merges pull request `number`, and lets Nook hear of it. Returns the commit of `main`
     /// on GitHub.
-    pub(super) async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
+    async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
         self.github.merge(number, how);
         self.round().await;
         let task = self.store().task(id(number)).unwrap();

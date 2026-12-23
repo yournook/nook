@@ -1,17 +1,18 @@
-//! Bringing newer changes of the earlier tasks into a task that started from them, see
-//! [`crate::earlier`].
+//! Bringing newer changes of the earlier tasks into a task that started from them, when a
+//! person asks for it, see [`crate::earlier`].
 //!
-//! The merge is made before the task runs again, because it can need GitHub and can find a
-//! conflict. Then no run starts, and the agent of the task can solve it with a fix.
+//! The merge is made before the task runs again, because it can find a conflict. Then no run
+//! starts, and nothing changes.
 
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::config::load_project;
-use crate::event::{Event, Verdict};
+use crate::earlier;
+use crate::event::Verdict;
 use crate::project::ProjectName;
 use crate::recheck;
-use crate::start::Starts;
+use crate::start::{Start, Starts};
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -23,23 +24,16 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if the task did not start from the changes of another one or has them all, if
-    /// they conflict, which is recorded so that a fix can solve it, if one of the earlier
-    /// tasks is not done, if the task is not Needs review, Passed, or Failed or a person
-    /// rejected it, and as [`Scheduler::recheck`] does.
+    /// they conflict, if one of the earlier tasks is not done, if the task is not Needs
+    /// review, Passed, or Failed or a person rejected it, and as [`Scheduler::recheck`] does.
     pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
-        let reason = "the user asked for the new changes of the tasks that it needs";
-        self.blocking(move |this| this.bring_up_to_date(&project, id, reason))
+        self.blocking(move |this| this.update_now(&project, id))
             .await
     }
 
-    pub(super) fn bring_up_to_date(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-        reason: &str,
-    ) -> Result<Task, Error> {
+    fn update_now(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let mut store = self.open_store(project)?;
+        let store = self.open_store(project)?;
         let (task, history) = (store.task(id)?, store.history(id)?);
         ensure_updatable(&task, &history)?;
         let (commit, changes) = recheck::verified(id, &history)?;
@@ -48,25 +42,18 @@ impl Scheduler {
             base: loaded.base_branch(),
             environment: &self.0.environment,
         };
-        let update = starts.update(&store, &task, commit, &changes.base_commit)?;
+        let built_on = match starts.find(&store, &task)? {
+            Start::At(built_on) => built_on,
+            Start::Conflict(conflict) => {
+                return Err(Error::other(format!("{conflict}; correct one of them")));
+            }
+        };
+        let update = earlier::update(starts.repo, id, built_on, commit, &changes.base_commit)?;
         let update = update.ok_or_else(|| {
             Error::other(format!(
                 "task {id} already has the last changes of the tasks that it needs"
             ))
         })?;
-        if update.conflicts() {
-            let refused = Error::other(format!(
-                "the changes of {} conflict with those of task {id} in {}; a fix, \
-                 `t` in the terminal UI, lets its agent solve that",
-                update.tasks(),
-                update.files.join(", ")
-            ));
-            let found = Event::UpdatePrepared(Box::new(update));
-            store.record_if(id, vec![found], |now| {
-                now.state == task.state && now.commit == task.commit
-            })?;
-            return Err(refused);
-        }
         self.run_again(project, id, |task, history, _, _| {
             ensure_updatable(task, history)?;
             let (now, _) = recheck::verified(id, history)?;
@@ -76,7 +63,7 @@ impl Scheduler {
                 )));
             }
             Ok(Again {
-                reason: reason.to_owned(),
+                reason: "the user asked for the new changes of the tasks that it needs".to_owned(),
                 runs: Runs::Update(update.clone()),
             })
         })

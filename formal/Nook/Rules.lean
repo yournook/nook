@@ -65,8 +65,7 @@ def Event.isVerdict : Event → Bool
   | _ => false
 
 /-- What happens only because a person asked for it. `interrupted` is not in it, because the
-daemon also interrupts tasks when it stops. `update` is in it, although Nook also updates a
-Passed task after a merge: no rule below is about a person and a Passed task. -/
+daemon also interrupts tasks when it stops. -/
 def Trigger.isByPerson : Trigger → Bool
   | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
   | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update => true

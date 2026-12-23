@@ -33,9 +33,7 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::dependency::{self, Holder};
 use crate::error::describe;
-use crate::event::{
-    Event, RecordedEvent, StateChanged, TaskCreated, Update, from_millis, to_millis,
-};
+use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
@@ -254,12 +252,6 @@ impl Folded {
 
     fn has_free_slot(&self, limit: NonZeroUsize) -> bool {
         self.used_slots() < limit.get()
-    }
-
-    /// Lets `change` start the checks of a task, unless `limit` slots are in use.
-    fn in_slot(&self, limit: NonZeroUsize, change: StateChanged) -> Result<StateChanged, Error> {
-        let is_free = self.has_free_slot(limit);
-        is_free.then_some(change).ok_or(Error::NoFreeSlot { limit })
     }
 
     /// Whether a task that is requested now and needs the tasks in `after` may start. A
@@ -616,11 +608,12 @@ impl EventStore {
     /// `change.from`, or if a closed task would become active while another active task
     /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
-        self.change_state_within(id, |_| Ok(change))
+        self.change_state_within(id, Vec::new(), |_| Ok(change))
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
-    /// transaction that fewer than `limit` slots are in use before it moves.
+    /// transaction that fewer than `limit` slots are in use before it moves. The `events`
+    /// come before the change.
     ///
     /// # Errors
     ///
@@ -628,23 +621,20 @@ impl EventStore {
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
+        events: Vec<Event>,
         change: StateChanged,
         limit: NonZeroUsize,
     ) -> Result<Task, Error> {
-        self.change_state_with(id, Vec::new(), |tasks| tasks.in_slot(limit, change))
-    }
-
-    /// Moves a task like [`EventStore::change_state_in_slot`], and records in the same
-    /// transaction the `update` that the run is to bring in.
-    pub(crate) fn start_update(
-        &mut self,
-        id: TaskId,
-        change: StateChanged,
-        update: Update,
-        limit: NonZeroUsize,
-    ) -> Result<Task, Error> {
-        let update = Event::UpdatePrepared(Box::new(update));
-        self.change_state_with(id, vec![update], |tasks| tasks.in_slot(limit, change))
+        self.change_state_within(id, events, |tasks| {
+            if tasks.has_free_slot(limit) {
+                Ok(change)
+            } else {
+                Err(Error::other(format!(
+                    "all {limit} slots of the project are in use, so the task was not rechecked; \
+                     try again when a task has ended"
+                )))
+            }
+        })
     }
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides
@@ -663,22 +653,14 @@ impl EventStore {
         talks: bool,
         init: impl FnOnce(bool) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tasks| {
+        self.change_state_within(id, Vec::new(), |tasks| {
             let after = &tasks.task(id)?.after;
             init(tasks.may_start(limit, talks, after))
         })
     }
 
-    fn change_state_within(
-        &mut self,
-        id: TaskId,
-        init: impl FnOnce(&Folded) -> Result<StateChanged, Error>,
-    ) -> Result<Task, Error> {
-        self.change_state_with(id, Vec::new(), init)
-    }
-
     /// Appends `events` and after them the change of the state that `init` returns.
-    fn change_state_with(
+    fn change_state_within(
         &mut self,
         id: TaskId,
         mut events: Vec<Event>,

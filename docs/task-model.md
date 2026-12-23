@@ -53,7 +53,7 @@ A task that needs no other one starts at the default branch here. One that needs
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
-- **The pull request waits for the merge of the earlier tasks.** It compares with the default branch, so before that it would show the changes of all of them. See [below](#the-pull-request-of-a-later-task).
+- **The pull request compares with the default branch.** Until the earlier tasks are merged, it shows their changes too.
 
 If the changes conflict, the task does not start. It goes back to Waiting and says which tasks conflict in which files. It starts by itself once one of these tasks has a new commit or is merged, if that solves the conflict. `nook task change --not-after` also takes one of them away.
 
@@ -65,23 +65,14 @@ An earlier task can get a new commit after it passed, for example from a retry o
 | --- | --- |
 | Has not started | It starts from the new commit |
 | Runs | It goes on. When its gates have run, it needs review, with a signal that names the commit that it has and the new one |
-| Needs review, Failed, or Passed | Its card and its details name both commits. If it passed, it moves to Needs you, and Nook does not push it |
+| Needs review, Failed, or Passed | Its card and its details name both commits. If it passed, it moves to Needs you |
 
 You have two ways to go on:
 
-- **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask, except after a merge, as below.
+- **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask.
 - **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
 
-If the new changes conflict with those of the task, the branch stays as it was, and the task says which files conflict. [A fix](terminal-ui/fix.md) lets the agent merge them.
-
-### The pull request of a later task
-
-Nook opens it once all the tasks that it needs are merged. Until then the card says which merge it waits for, and `p` and `nook task pr` say that it is too early. `p` can open it all the same, and so can `nook task pr --early`. It then shows the changes of the earlier tasks too. Nook never opens it against the branch of an earlier task.
-
-After a merge commit, the default branch has the commits of the earlier task, and the pull request shows only the later one's own changes. After a squash or a rebase it does not have them. Nook then merges the default branch into the later task by itself, with the commit that GitHub named, and runs the gates again. Once the task passes, its pull request opens.
-
-- **The signals are judged again too.** A task that you had approved because of a signal needs review again after such an update.
-- **If the update conflicts or fails,** the task stays Passed and moves to Needs you with the reason. Nook does not try again on its own.
+If the new changes conflict with those of the task, nothing changes, and Nook says which files conflict. In [a conversation](terminal-ui/talking.md), the agent can merge the branch of the earlier task. The task then counts as started from what it merged.
 
 ## Which task is next
 

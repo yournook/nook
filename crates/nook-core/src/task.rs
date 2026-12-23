@@ -17,8 +17,7 @@ use crate::activity::Activity;
 use crate::dependency::Holder;
 use crate::earlier::Earlier;
 use crate::event::{
-    CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, Update,
-    unix_millis,
+    CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, unix_millis,
 };
 use crate::issue::Issue;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
@@ -274,10 +273,6 @@ pub struct Task {
     /// as long as it has no branch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
-    /// Newer changes of those tasks that Nook merged with the commit and that the branch does
-    /// not have yet, or the conflict that keeps them out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub update: Option<Box<Update>>,
     /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
     /// Where it is among the tasks that wait to start, if it is one of them.
@@ -425,12 +420,10 @@ impl Task {
     }
 
     /// Whether something is wrong with the task that its agent can fix: a gate, unless a
-    /// person rejected the task, its pull request, or a conflict with newer changes that it
-    /// needs. [`crate::fix`] says what.
+    /// person rejected the task, or its pull request. [`crate::fix`] says what.
     #[must_use]
     pub fn can_be_fixed(&self) -> bool {
         match self.state {
-            TaskState::NeedsReview | TaskState::Passed if self.update_conflict().is_some() => true,
             TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
             TaskState::Passed => {
                 let problems = self.pull_request_problems();
@@ -503,7 +496,6 @@ pub(crate) mod samples {
             after: Vec::new(),
             held_back_by: Vec::new(),
             earlier: Vec::new(),
-            update: None,
             priority: Priority::Normal,
             turn: None,
             issue: None,

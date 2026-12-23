@@ -253,7 +253,7 @@ pub enum Request {
     /// Brings the last changes of the earlier tasks into the branch of a task that started
     /// from them, runs its checks again, and returns at once. It answers
     /// [`Response::Task`] with the task as it is then, which is Verifying. It is refused if
-    /// the task cannot be updated, also because of a conflict, which `PlanFix` then tells.
+    /// the task cannot be updated, also because of a conflict.
     UpdateTask {
         project: ProjectName,
         task: TaskId,

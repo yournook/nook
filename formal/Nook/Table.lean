@@ -115,8 +115,6 @@ def next : Option State → Trigger → Option State
   | some .needsReview, .merge => some .merged
   | some .needsReview, .recheck => some .verifying
   | some .needsReview, .talk => some .running
-  | some .needsReview, .fix => some .preparing
-  | some .needsReview, .fixAtLimit => some .queued
   | some .needsReview, .update => some .verifying
 
   | some .passed, .clean => some .cleaned

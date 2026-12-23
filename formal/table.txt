@@ -235,8 +235,8 @@ needs_review retry -
 needs_review retry_at_limit -
 needs_review talk running
 needs_review nothing_changed -
-needs_review fix preparing
-needs_review fix_at_limit queued
+needs_review fix -
+needs_review fix_at_limit -
 needs_review nothing_fixed -
 needs_review run_waiting -
 needs_review dependencies_met -

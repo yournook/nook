@@ -198,7 +198,7 @@ impl Starts<'_> {
                 let conflict = self.conflict(&parts[..number], part, merged.files)?;
                 return Ok(Start::Conflict(conflict));
             }
-            commit = self.commit_tree(id, &merged.tree, [&commit, &part.commit])?;
+            commit = commit_tree(self.repo, id, &merged.tree, [&commit, &part.commit])?;
         }
         let of = earlier.iter().map(|earlier| Taken {
             task: earlier.task,
@@ -209,21 +209,6 @@ impl Starts<'_> {
             of: of.collect(),
             from_github,
         }))
-    }
-
-    /// Makes a merge commit of `parents` with the files of `tree`, for the task `id`. No ref
-    /// points to it yet.
-    pub(crate) fn commit_tree(
-        &self,
-        id: TaskId,
-        tree: &str,
-        parents: [&str; 2],
-    ) -> Result<String, Error> {
-        let message = format!("Merge what task {id} needs");
-        let [first, second] = parents;
-        let commit_tree = ["commit-tree", tree, "-p", first, "-p", second, "-m"];
-        let made = git(self.repo, commit_tree).args([&message]).text()?;
-        Ok(made.trim().to_owned())
     }
 
     /// The conflict in `files` between `last` and what `before` have together: with those of
@@ -266,6 +251,21 @@ pub(crate) struct Merged {
     pub(crate) tree: String,
     /// The files in conflict.
     pub(crate) files: Vec<String>,
+}
+
+/// Makes a merge commit of `parents` with the files of `tree` in `repo`, for the task `id`. No
+/// ref points to it yet.
+pub(crate) fn commit_tree(
+    repo: &Path,
+    id: TaskId,
+    tree: &str,
+    parents: [&str; 2],
+) -> Result<String, Error> {
+    let message = format!("Merge what task {id} needs");
+    let [first, second] = parents;
+    let commit_tree = ["commit-tree", tree, "-p", first, "-p", second, "-m"];
+    let made = git(repo, commit_tree).args([&message]).text()?;
+    Ok(made.trim().to_owned())
 }
 
 /// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.

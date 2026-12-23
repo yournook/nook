@@ -32,7 +32,6 @@ mod tests {
             task: TaskId::new(id).unwrap(),
             had: had.map(str::to_owned),
             now: now.map(str::to_owned),
-            is_merged: false,
         };
         let started_from = [
             earlier(1, Some("c1c1c1c1c1"), Some("c2c2c2c2c2")),

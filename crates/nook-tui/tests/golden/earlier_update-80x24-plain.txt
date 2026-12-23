@@ -1,7 +1,7 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR               U brings the new changes in ┃
- ┃ ? undecided  task 1 has commit c0de0002 now, and this one has its commit … ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
+ ┃ ✗ failed  checks failed: "test" exited with code 1 · task 1 has commit c0… ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
  ┃│ ▸ Task number 3                                                   claude │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   U update   p pull request   D drop        ┃
+ ┃  space keys   q close   t fix   i talk   U update   c recheck   D drop     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   U update   p pull request   D drop
+  space keys   enter open   t fix   i talk   U update   c recheck   D drop
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -51,22 +51,23 @@
 1:77-78 bold
 2:1-1 bold
 2:11-11 dim
+2:13-13 bold
+2:15-19 bold
 2:21-21 dim
-2:23-23 dim
-2:25-27 dim
+2:23-23 bold
+2:25-27 bold
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:50-50 dim
-2:52-57 dim
-2:59-61 dim
-2:63-65 dim
-2:67-73 dim
-2:75-76 dim
+2:57-59 dim
+2:61-63 dim
+2:65-68 dim
+2:70-71 dim
+2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
-3:5-13 bold
+3:5-10 bold
 3:78-78 bold
 4:1-3 bold
 4:5-8 bold
@@ -134,9 +135,10 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:36-36 bold
-21:47-47 bold
-21:64-64 bold
+21:35-35 bold
+21:44-44 bold
+21:55-55 bold
+21:67-67 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -144,11 +146,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-44 dim
-23:48-48 dim
-23:50-53 dim
-23:55-61 dim
-23:65-65 dim
-23:67-70 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:45-45 dim
+23:47-52 dim
+23:56-56 dim
+23:58-64 dim
+23:68-68 dim
+23:70-73 dim

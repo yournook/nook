@@ -4,7 +4,7 @@
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ? 3 ━━━━━━━━━━━━━━━ 1m ━┓ ╭─ ✓ 2 ─────────────────── 1m ─╮
 ▌   ?1  ✓1           │                                    ┃ Task number 3            ┃ │ Task number 2                │
-                     │                                    ┃ task 1 has commit c0de0… ┃ │ it waits for the merge of t… │
+                     │                                    ┃ task 1 has commit c0de0… ┃ │ every gate passed            │
                      │                                    ┗ ✓agent ✓gates -you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
                      │
                      │
@@ -130,13 +130,9 @@
 6:84-84 on surface
 6:85-85 yellow on surface
 6:87-87 line
-6:89-90 dim
-6:92-96 dim
-6:98-100 dim
-6:102-104 dim
-6:106-110 dim
-6:112-113 dim
-6:115-116 dim
+6:89-93 dim
+6:95-98 dim
+6:100-105 dim
 6:118-118 line
 7:21-21 line
 7:58-58 yellow on surface

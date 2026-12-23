@@ -122,7 +122,6 @@ fn sample_details() -> TaskDetails {
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
-        update: None,
         issue: Some(sample_issue()),
         issue_change: sample_change(),
         left_running: vec![LeftRunning {

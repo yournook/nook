@@ -5,7 +5,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
-use crate::event::{Retry, StateChanged, Update};
+use crate::event::{Event, Retry, StateChanged, Update};
 use crate::limit::GateLimit;
 use crate::prepared;
 use crate::project::{ProjectName, Registry};
@@ -113,11 +113,12 @@ impl Scheduler {
                 // Queued tasks have waited longer, so they take free slots first.
                 self.fill(running, &mut store, project, &read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
-                store.change_state_in_slot(id, change, limit)?
+                store.change_state_in_slot(id, Vec::new(), change, limit)?
             }
             Runs::Update(update) => {
                 self.fill(running, &mut store, project, &read)?;
-                store.start_update(id, change(Trigger::Update, reason)?, update, limit)?
+                let update = vec![Event::UpdatePrepared(Box::new(update))];
+                store.change_state_in_slot(id, update, change(Trigger::Update, reason)?, limit)?
             }
         };
         Ok(self.start_requested(running, &mut store, project, &read, task))

@@ -29,33 +29,17 @@ pub struct Taken {
     pub commit: Option<String>,
 }
 
-/// The data of [`Event::UpdatePrepared`]. Nook merged newer changes of the earlier tasks
-/// with those of the task, without touching its branch.
+/// The data of [`Event::UpdatePrepared`], recorded when the checks of a task run again with
+/// newer changes of the earlier tasks. Nook merged those with the commit of the task, and the
+/// run moves the branch to the merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Update {
     /// The commit of the task that was merged.
     pub commit: String,
     /// What the branch is built on once it has the update.
     pub built_on: BuiltOn,
-    /// The merge, which the branch moves to. `None` if there is a conflict.
-    pub merged: Option<String>,
-    /// The files in conflict, by their paths in the repository.
-    pub files: Vec<String>,
-}
-
-impl Update {
-    /// Whether only an agent or a person can bring it in.
-    #[must_use]
-    pub fn conflicts(&self) -> bool {
-        self.merged.is_none()
-    }
-
-    /// The tasks whose changes it brings in, such as `task 1 and task 2`.
-    #[must_use]
-    pub fn tasks(&self) -> String {
-        let tasks = { self.built_on.of.iter() }.map(|of| format!("task {}", of.task));
-        tasks.collect::<Vec<_>>().join(" and ")
-    }
+    /// The merge.
+    pub merged: String,
 }
 
 impl EventStore {
@@ -82,13 +66,18 @@ pub(crate) mod samples {
     use crate::task::TaskId;
 
     pub(crate) fn all() -> Vec<Response> {
+        let update = Update {
+            commit: "c0ffee".to_owned(),
+            built_on: sample_built_on(),
+            merged: "m3r6e".to_owned(),
+        };
         vec![
             sample_recorded(35, Event::ChangesTaken(sample_built_on())),
-            sample_recorded(36, Event::UpdatePrepared(Box::new(sample_update()))),
+            sample_recorded(36, Event::UpdatePrepared(Box::new(update))),
         ]
     }
 
-    pub(crate) fn sample_built_on() -> BuiltOn {
+    fn sample_built_on() -> BuiltOn {
         BuiltOn {
             start: "ba5e2".to_owned(),
             of: vec![Taken {
@@ -96,16 +85,6 @@ pub(crate) mod samples {
                 commit: Some("c2".to_owned()),
             }],
             from_github: None,
-        }
-    }
-
-    /// One with a conflict.
-    pub(crate) fn sample_update() -> Update {
-        Update {
-            commit: "c0ffee".to_owned(),
-            built_on: sample_built_on(),
-            merged: None,
-            files: vec!["src/lib.rs".to_owned()],
         }
     }
 }

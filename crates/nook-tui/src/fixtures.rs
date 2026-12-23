@@ -105,7 +105,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         after: Vec::new(),
         held_back_by: Vec::new(),
         earlier: Vec::new(),
-        update: None,
         priority: Priority::Normal,
         turn: None,
         state_since: now() - Duration::from_secs(seconds),
@@ -358,7 +357,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         push_failed: overview.push_failed.clone(),
         issue: overview.issue.clone(),
         issue_change: overview.issue_change,
-        update: overview.update.clone(),
         left_running: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };

@@ -1,8 +1,7 @@
 //! Tests of a task that keeps in step with the earlier one whose changes it started from.
 
-use super::start::{EVERY_WAY, changed, start};
+use super::start::{changed, start};
 use super::*;
-use crate::fix::Fault;
 
 const MORE: &str = "echo more > added";
 
@@ -65,24 +64,6 @@ impl Fixture {
     async fn update_error(&self, number: u64) -> String {
         let refused = self.scheduler.update(project(), id(number)).await;
         refused.unwrap_err().to_string()
-    }
-
-    /// Why it is too early for a pull request of task 2, as the user is told before one is
-    /// opened.
-    async fn early(&self) -> Option<String> {
-        let plan = self.scheduler.plan_pull_request(project(), id(2));
-        plan.await.unwrap().target.early
-    }
-
-    fn is_pushed_next(&self) -> bool {
-        let next = self.scheduler.tasks_to_push_of(&project()).unwrap();
-        next.contains(&id(2))
-    }
-
-    /// The files in the diff of the pull request of task 2 on GitHub.
-    fn shown_on_github(&self) -> String {
-        let diff = ["diff", "--name-only", "main...nook/2"];
-        nook_test_support::git(&self.github.repository(), &diff)
     }
 }
 
@@ -163,29 +144,28 @@ async fn a_change_while_the_later_one_runs_is_a_signal_until_it_is_brought_in() 
 }
 
 #[tokio::test]
-async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+async fn a_change_after_the_later_one_passed_is_shown_until_it_is_brought_in() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;
+    assert_eq!(fixture.second().about_earlier(), None);
 
     let commits = fixture.change_the_first("echo better > code").await;
 
-    let says = Some(change(&commits));
     let task = fixture.second();
     assert_eq!(task.state, TaskState::Passed);
+    assert!(task.is_behind());
+    let says = Some(change(&commits));
     assert_eq!(fixture.details_of(2).await.task.about_earlier, says);
-    assert_eq!(fixture.early().await, says);
-    // Also once the change is merged.
-    fixture.push(id(1)).await;
-    fixture.merge_and_ask(1, Merge::Commit).await;
-    assert_eq!(fixture.second().about_earlier(), says);
-    assert!(!fixture.is_pushed_next());
 
     fixture.update().await;
 
-    assert_eq!(fixture.second().about_earlier(), None);
-    assert!(fixture.is_pushed_next());
-    fixture.push(id(2)).await;
-    assert_eq!(fixture.shown_on_github(), "added");
+    let second = fixture.details_of(2).await;
+    assert_eq!(second.task.about_earlier, None);
+    assert_eq!(second.signals.len(), 0);
+    assert_eq!(changed(&second), ["added"]);
+    let nothing = "task 2 already has the last changes of the tasks that it needs";
+    assert_eq!(fixture.update_error(2).await, nothing);
 }
 
 /// What a person approved is right for them with the changes that the earlier task had then.
@@ -199,143 +179,32 @@ async fn an_approval_settles_a_change_until_the_next_one() {
 
     fixture.approve(2).await;
 
-    let waits = Some("it waits for the merge of task 1".to_owned());
-    assert_eq!(fixture.second().about_earlier(), waits);
+    assert_eq!(fixture.second().about_earlier(), None);
+    assert!(!fixture.second().is_behind());
     let commits = fixture.change_the_first("echo best > code").await;
     assert_eq!(fixture.second().about_earlier(), Some(change(&commits)));
 }
 
 #[tokio::test]
-async fn the_pull_request_opens_after_the_merge_with_only_its_own_changes() {
-    for how in EVERY_WAY {
-        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-        fixture.pass_after(&[1], MORE).await;
-        let waits = Some("it waits for the merge of task 1".to_owned());
-        assert_eq!(fixture.second().about_earlier(), waits, "{how:?}");
-        assert_eq!(fixture.early().await, waits, "{how:?}");
-        assert!(!fixture.is_pushed_next(), "{how:?}");
-        let mut pushes = JoinSet::new();
-        pushes.spawn(fixture.scheduler.clone().push_passed_tasks());
-
-        fixture.merge_and_ask(1, how).await;
-
-        let task = fixture.until(|task| task.pull_request.is_some()).await;
-        assert_eq!(task.state, TaskState::Passed, "{how:?}");
-        assert_eq!(fixture.shown_on_github(), "added", "{how:?}");
-        let second = fixture.details_of(2).await;
-        assert_eq!(changed(&second), ["added"], "{how:?}");
-        assert_eq!(second.push_failed, None, "{how:?}");
-        // Only a branch that would show the changes of the first task is updated.
-        let runs = if how == Merge::Commit { 1 } else { 2 };
-        assert_eq!(second.runs, runs, "{how:?}");
-        fixture.round().await;
-        let problems = fixture.second().pull_request_problems().len();
-        assert_eq!(problems, 0, "{how:?}");
-    }
-}
-
-#[tokio::test]
-async fn a_user_who_opens_it_after_a_squash_is_told_to_update_first() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.pass_after(&[1], MORE).await;
-    fixture.merge_and_ask(1, Merge::Squash).await;
-
-    let early = fixture.early().await.unwrap();
-    assert!(early.contains("`nook task update 2`"), "{early}");
-    fixture.update().await;
-
-    assert_eq!(fixture.early().await, None);
-    let nothing = "task 2 already has the last changes of the tasks that it needs";
-    assert_eq!(fixture.update_error(2).await, nothing);
-}
-
-#[tokio::test]
-async fn an_update_that_conflicts_is_solved_by_the_agent() {
-    for is_over in [true, false] {
-        let fixture = Fixture::new();
-        fixture.pass_after(&[], "echo mine > code").await;
-        let ours = "echo ours > code";
-        if is_over {
-            fixture.pass_after(&[1], ours).await;
-            fixture.change_the_first("echo better > code").await;
-        } else {
-            let better = "echo better > code";
-            fixture.change_while_the_second_runs(ours, better).await;
-        }
-        let before = fixture.second();
-
-        let refused = fixture.update_error(2).await;
-
-        let says = "the changes of task 1 conflict with those of task 2 in code; \
-                    a fix, `t` in the terminal UI, lets its agent solve that";
-        assert_eq!(refused, says);
-        let task = fixture.second();
-        assert_eq!((task.state, &task.commit), (before.state, &before.commit));
-        assert!(task.can_be_fixed());
-        let plan = fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
-        let faults = plan.faults();
-        let tasks = "task 1".to_owned();
-        assert_eq!(faults, [Fault::EarlierConflict { tasks }]);
-        let start = task.update.unwrap().built_on.start;
-        let evidence = format!("run `git merge {start}`");
-        assert!(plan.prompt.contains(&evidence), "{}", plan.prompt);
-
-        let merge = format!("git merge -q {start} || true; {ours}; git commit -qam Merge");
-        let fix = fixture.scheduler.fix(project(), id(2), faults, merge, None);
-        fix.await.unwrap();
-        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
-
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        let second = fixture.details_of(2).await;
-        assert_eq!((second.signals.len(), second.update.as_ref()), (0, None));
-        assert_eq!(changed(&second), ["code"]);
-        assert!(!fixture.second().is_behind());
-    }
-}
-
-#[tokio::test]
-async fn an_update_after_the_merge_that_conflicts_is_left_to_the_user() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.pass_after(&[1], "echo ours > code").await;
-    fixture.github.merge(1, Merge::Squash);
-    fixture.commit_on_github(|clone| {
-        clone.write("code", "theirs\n");
-    });
-    let mut pushes = JoinSet::new();
-    pushes.spawn(fixture.scheduler.clone().push_passed_tasks());
-    fixture.round().await;
-
-    let task = fixture.until(|task| task.push_failed.is_some()).await;
-
-    assert_eq!(
-        (task.state, task.pull_request.as_ref()),
-        (TaskState::Passed, None)
-    );
-    let detail = task.push_failed.as_ref().unwrap().detail.clone();
-    assert!(detail.contains("`t` in the terminal UI"), "{detail}");
-    assert!(task.can_be_fixed());
-}
-
-#[tokio::test]
-async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.pass_after(&[1], MORE).await;
-    let go = fixture.home.path().join("go");
-    let wait = wait_until_exists(&format!("'{}'", go.display()));
-    for _ in 0..10 {
-        fixture.request_after(&[], &wait).await;
-    }
-    let mut pushes = JoinSet::new();
-    pushes.spawn(fixture.scheduler.clone().push_passed_tasks());
-    fixture.merge_and_ask(1, Merge::Squash).await;
+async fn an_update_that_conflicts_changes_nothing() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture
+        .change_while_the_second_runs("echo ours > code", "echo better > code")
+        .await;
+    let before = fixture.second();
 
     let refused = fixture.update_error(2).await;
-    assert!(refused.starts_with("all 10 slots"), "{refused}");
-    fs::write(go, "").unwrap();
 
-    let task = fixture.until(|task| task.pull_request.is_some()).await;
-    assert_eq!(task.push_failed, None);
-    assert_eq!(fixture.shown_on_github(), "added");
+    let says = "the last changes of task 1 conflict with those of task 2 in code, so it was not \
+                updated";
+    assert_eq!(refused, says);
+    let task = fixture.second();
+    assert_eq!(
+        (task.state, &task.commit, task.runs),
+        (before.state, &before.commit, before.runs)
+    );
+    assert!(task.is_behind());
 }
 
 #[tokio::test]

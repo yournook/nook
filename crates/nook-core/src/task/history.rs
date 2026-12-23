@@ -61,7 +61,8 @@ pub(crate) struct History {
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
     pub(crate) bases: Bases,
-    /// The last update with newer changes of earlier tasks, until the branch has it.
+    /// The update with newer changes of earlier tasks that the run brings in, until the branch
+    /// has it or the run has ended.
     pub(crate) update: Option<Update>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
@@ -270,6 +271,8 @@ impl History {
             self.found = std::mem::take(&mut self.before);
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
+            // Only the run that it started brings it in.
+            self.update = None;
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);

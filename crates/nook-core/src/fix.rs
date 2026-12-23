@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::config::OnFail;
 use crate::conversation::{comments, conflict_with, how_it_ended};
-use crate::event::{CheckOutcome, Update, Verdict};
+use crate::event::{CheckOutcome, Verdict};
 use crate::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestStatus,
 };
@@ -59,11 +59,6 @@ pub enum Fault {
         /// The name of the gate.
         name: String,
     },
-    /// Newer changes of the tasks that this one needs conflict with its own.
-    EarlierConflict {
-        /// The earlier tasks, such as `task 1 and task 2`.
-        tasks: String,
-    },
     /// The pull request conflicts with its base branch.
     Conflict {
         /// The base branch.
@@ -87,9 +82,6 @@ impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::GateNotPassed { name } => write!(f, "gate did not pass: {name}"),
-            Self::EarlierConflict { tasks } => {
-                write!(f, "conflict with the last changes of {tasks}")
-            }
             Self::Conflict { base } => write!(f, "conflict with {base}"),
             Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
             Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
@@ -139,11 +131,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     let decision = details.decision.as_ref();
     let was_rejected =
         decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
-    let has_faults = matches!(
-        details.task.state,
-        TaskState::NeedsReview | TaskState::Failed | TaskState::Passed
-    );
-    if !has_faults || was_rejected {
+    if !matches!(details.task.state, TaskState::Failed | TaskState::Passed) || was_rejected {
         return Vec::new();
     }
     let mut found: Vec<Fault> = failed_gates(details)
@@ -151,15 +139,6 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
             name: gate.result.name.clone(),
         })
         .collect();
-    found.extend(
-        update_conflict(details).map(|update| Fault::EarlierConflict {
-            tasks: update.tasks(),
-        }),
-    );
-    if details.task.state == TaskState::NeedsReview {
-        // A person decides about the task before anything else.
-        return found;
-    }
     for problem in details.pull_request_problems() {
         match problem {
             // There is nothing left to push to, and the user decides about the rest.
@@ -180,12 +159,6 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
         }
     }
     found
-}
-
-/// The newer changes that conflict with those of the task of `details`.
-fn update_conflict(details: &TaskDetails) -> Option<&Update> {
-    let update = details.update.as_deref();
-    update.filter(|update| update.conflicts())
 }
 
 /// The gates that failed the Failed task of `details`.
@@ -250,12 +223,7 @@ pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let uses_comments = found
         .iter()
         .any(|fault| matches!(fault, Fault::ChangesRequested { .. } | Fault::Closed));
-    let is_on_github = |fault: &Fault| {
-        !matches!(
-            fault,
-            Fault::GateNotPassed { .. } | Fault::EarlierConflict { .. }
-        )
-    };
+    let is_on_github = |fault: &Fault| !matches!(fault, Fault::GateNotPassed { .. });
     let pull_request = details.pull_request.as_ref().map(|open| open.number);
     let pull_request = pull_request.filter(|_| found.iter().any(is_on_github));
     let mut faults = Vec::new();
@@ -304,10 +272,7 @@ impl<'a> Evidence<'a> {
             // Standard output and standard error.
             Fault::GateNotPassed { .. } => 2,
             Fault::CheckFailed { .. } => 1,
-            Fault::EarlierConflict { .. }
-            | Fault::Conflict { .. }
-            | Fault::ChangesRequested { .. }
-            | Fault::Closed => 0,
+            Fault::Conflict { .. } | Fault::ChangesRequested { .. } | Fault::Closed => 0,
         });
         let status = details.pull_request_status.as_ref();
         Self {
@@ -335,21 +300,6 @@ impl<'a> Evidence<'a> {
                     .map_or_default(|check| check_log(check, self.limit));
                 let heading = format!("Fix the check that failed on GitHub: {name}");
                 (heading, body, lines)
-            }
-            Fault::EarlierConflict { tasks } => {
-                let files = update_conflict(self.details).map_or(&[][..], |update| &update.files);
-                let start = { update_conflict(self.details) }
-                    .map_or_default(|update| update.built_on.start.as_str());
-                let body = format!(
-                    "This task was made on top of the changes of {tasks}, which are others by \
-                     now. The last ones conflict with this branch in these files:\n\n- {}\n\nTo \
-                     solve it, run `git merge {start}`, which has the last changes of {tasks}. \
-                     The repository has it already, so fetch nothing. Do not rebase: Nook never \
-                     forces a push.",
-                    files.join("\n- ")
-                );
-                let heading = format!("Solve the conflict with the last changes of {tasks}");
-                (heading, body, files.to_vec())
             }
             Fault::Conflict { base } => {
                 let mergeability = self.status.map(|status| &status.mergeability);

@@ -17,6 +17,7 @@ use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
+use crate::queue::Priority;
 use crate::task::{TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
@@ -267,6 +268,7 @@ impl TaskCreated {
             title: None,
             by_label: false,
             after: Vec::new(),
+            priority: Priority::Normal,
         })
     }
 

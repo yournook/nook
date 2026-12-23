@@ -38,6 +38,7 @@ pub use crate::note_issue::event::*;
 pub use crate::prepared::event::*;
 pub use crate::pull_request::event::*;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
+pub use crate::queue::event::*;
 pub use crate::recovery::event::*;
 pub use crate::refs::event::*;
 pub use crate::retry::event::*;
@@ -78,6 +79,7 @@ pub enum Event {
     ProcessesLeft(ProcessesLeft),
     IssueChanged(IssueChange),
     IssueUpdated(Issue),
+    Rescheduled(Rescheduled),
 }
 
 /// An event as stored.

@@ -37,10 +37,12 @@ pub(crate) mod samples {
     use crate::issue::event::samples::sample_change;
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
+    use crate::protocol::samples::queue::sample_turn;
     use crate::protocol::{Request, Response};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
+    use crate::queue::Priority;
     use crate::subscription::Slots;
     use crate::task::{Task, TaskId, TaskState};
 
@@ -59,6 +61,7 @@ pub(crate) mod samples {
             state: TaskState::Verifying,
             reason: "the agent exited".to_owned(),
             state_event: 40,
+            run_event: 38,
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             talks: true,
@@ -67,6 +70,8 @@ pub(crate) mod samples {
                 task: TaskId::new(5).unwrap(),
                 state: TaskState::NeedsReview,
             }],
+            priority: Priority::Low,
+            turn: Some(sample_turn()),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),

@@ -221,7 +221,8 @@ impl History {
             Event::CheckWaiting(_)
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
-            | Event::IssueChanged(_) => {}
+            | Event::IssueChanged(_)
+            | Event::Rescheduled(_) => {}
         }
     }
 

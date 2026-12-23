@@ -8,6 +8,7 @@ use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
+use nook_core::queue::Priority;
 use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -43,6 +44,7 @@ mod left;
 mod note;
 mod project;
 mod pull_request;
+mod queue;
 mod retry;
 mod signals;
 mod talk;
@@ -99,8 +101,11 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         talks: false,
         after: Vec::new(),
         held_back_by: Vec::new(),
+        priority: Priority::Normal,
+        turn: None,
         state_since: now() - Duration::from_secs(seconds),
         state_event: 1,
+        run_event: 1,
         runs: 1,
         previous_state: None,
         running_check: None,

@@ -18,10 +18,12 @@ use crate::note_issue::event::samples::sample_issue_opened;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
+use crate::protocol::samples::queue::sample_turn;
 use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
+use crate::queue::{Next, Priority};
 use crate::status::{
     AgentReport, CheckReport, LeftRunning, StepLog, TaskDetails, TaskReport, UnfinishedCheck,
     UnfinishedState,
@@ -39,6 +41,8 @@ pub(crate) fn sample_task() -> TaskReport {
             task: TaskId::new(5).unwrap(),
             state: TaskState::NeedsReview,
         }],
+        priority: Priority::Low,
+        turn: Some(sample_turn()),
         activity: None,
     }
 }
@@ -179,6 +183,10 @@ pub(crate) fn all() -> Samples {
         responses: vec![
             Response::Tasks {
                 tasks: vec![sample_task()],
+                next: Some(Next {
+                    task: TaskId::new(8).unwrap(),
+                    reason: "all 2 slots are in use".to_owned(),
+                }),
                 issues: Some(sample_sync()),
             },
             Response::TaskDetails(Box::new(sample_details())),

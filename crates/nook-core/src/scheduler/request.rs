@@ -12,6 +12,7 @@ use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
 #[cfg(doc)]
 use crate::protocol::Request;
+use crate::queue::Priority;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskTitle};
 use crate::transition::Trigger;
@@ -89,6 +90,9 @@ pub struct NewTask {
     /// this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
+    /// How much the user wants it to start before others.
+    #[serde(default, skip_serializing_if = "Priority::is_normal")]
+    pub priority: Priority,
 }
 
 impl NewTask {
@@ -104,6 +108,7 @@ impl NewTask {
             issue: None,
             title: None,
             after: Vec::new(),
+            priority: Priority::Normal,
         }
     }
 }
@@ -154,6 +159,7 @@ impl Scheduler {
             issue,
             title,
             mut after,
+            priority,
         } = new;
         after.sort_unstable();
         after.dedup();
@@ -219,6 +225,7 @@ impl Scheduler {
             let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
             let created = TaskCreated {
                 by_label: by_label.is_some(),
+                priority,
                 ..created
             };
             let created = created

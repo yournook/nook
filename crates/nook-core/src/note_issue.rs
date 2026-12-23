@@ -238,6 +238,7 @@ mod tests {
                     title: None,
                     by_label: false,
                     after: Vec::new(),
+                    priority: crate::queue::Priority::Normal,
                 })
                 .unwrap()
                 .id;

@@ -1,0 +1,69 @@
+//! `nook task change`: what the user changes about a task that has not started.
+
+use clap::builder::{PossibleValuesParser, TypedValueParser as _};
+use clap::{ArgGroup, Args};
+use nook_core::dependency;
+use nook_core::protocol::Request;
+use nook_core::queue::{Priority, Reschedule};
+use nook_core::task::{TaskId, TaskState};
+
+use crate::Here;
+
+/// Change when a task starts that is waiting or queued.
+///
+/// Sets its priority, and adds or takes away tasks that it waits for. A task that
+/// waits for nothing anymore starts at once, or is queued if no slot is free. It keeps
+/// its place among the tasks with the same priority.
+///
+/// If a task was dropped or cleaned, those that wait for it need you: take the
+/// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
+///
+/// It is refused, and nothing changes, if the task has started, or if tasks would wait for
+/// each other in a circle.
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("change").required(true).multiple(true)
+    .args(["priority", "after", "not_after"]))]
+pub struct ChangeArgs {
+    /// The ID of the task to change.
+    task_id: TaskId,
+    /// Its new priority. `nook run --help` says what it does.
+    #[arg(long, value_parser = priority_parser())]
+    priority: Option<Priority>,
+    /// Start it only after the task with this ID is done too. Repeat it for more.
+    #[arg(long, value_name = "TASK_ID")]
+    after: Vec<TaskId>,
+    /// Do not wait for the task with this ID anymore. Repeat it for more.
+    #[arg(long, value_name = "TASK_ID")]
+    not_after: Vec<TaskId>,
+}
+
+/// Reads a priority, and lists them all in the help and for a wrong one.
+pub fn priority_parser() -> impl clap::builder::TypedValueParser<Value = Priority> {
+    PossibleValuesParser::new(Priority::NAMES).try_map(|name| name.parse::<Priority>())
+}
+
+/// Changes the task and says where it is now.
+pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
+    let ChangeArgs {
+        task_id: id,
+        priority,
+        after,
+        not_after,
+    } = args;
+    let task = here.connection.request_task(&Request::ChangeTask {
+        project: here.name(),
+        task: id,
+        change: Reschedule {
+            priority,
+            after,
+            not_after,
+        },
+    })?;
+    let now = match task.state {
+        TaskState::Waiting => dependency::describe(&task.held_back_by),
+        TaskState::Queued => "is queued".to_owned(),
+        _ => "started".to_owned(),
+    };
+    println!("changed task {id}, which {now}");
+    Ok(())
+}

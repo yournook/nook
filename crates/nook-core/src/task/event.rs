@@ -8,6 +8,7 @@ use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
+use crate::queue::Priority;
 use crate::task::{TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
@@ -53,6 +54,9 @@ pub struct TaskCreated {
     /// this field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
+    /// The priority that the user gave the task. `normal` in events older than this field.
+    #[serde(default, skip_serializing_if = "Priority::is_normal")]
+    pub priority: Priority,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -147,6 +151,7 @@ pub(crate) mod samples {
     use crate::protocol::samples::fix::sample_faults;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
+    use crate::queue::Priority;
     use crate::task::{TaskId, TaskState};
 
     pub(crate) fn all() -> Vec<Response> {
@@ -166,6 +171,7 @@ pub(crate) mod samples {
                     title: Some("Fix \"it\"".parse().unwrap()),
                     by_label: true,
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
+                    priority: Priority::Low,
                 }),
             ),
             sample_recorded(

@@ -143,7 +143,7 @@ impl Board {
         // What only waits for a decision or an answer comes first, a pull request that
         // needs the user among it, then what failed a gate, and then what went wrong.
         needs_you.sort_by_key(|overview| {
-            let waits = overview.state == TaskState::NeedsReview
+            let waits = matches!(overview.state, TaskState::NeedsReview | TaskState::Waiting)
                 || overview.waits_for_user()
                 || waits_on_pull_request(overview);
             (

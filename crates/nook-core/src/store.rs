@@ -37,7 +37,8 @@ use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis,
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::task::fold::{fold, hold_back};
+use crate::queue::{self, Reschedule};
+use crate::task::fold::fold;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -57,9 +58,9 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Event::RefsRead`], 34 added [`ISSUES`], 35
 /// [`Subject::MovedTests`](crate::event::Subject::MovedTests), 36
 /// [`Event::ProcessesLeft`], 37 added [`TaskCreated::after`] and
-/// [`TaskState::Waiting`], and 38 added [`Event::IssueChanged`] and
-/// [`Event::IssueUpdated`].
-const VERSION: u32 = 38;
+/// [`TaskState::Waiting`], 38 added [`Event::IssueChanged`] and [`Event::IssueUpdated`],
+/// and 39 added [`TaskCreated::priority`] and [`Event::Rescheduled`].
+const VERSION: u32 = 39;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -224,7 +225,7 @@ impl Folded {
                     && let Some(task) = self.tasks.get_mut(&stored.task)
                 {
                     task.lose_state(error.to_string());
-                    hold_back(&mut self.tasks);
+                    queue::arrange(&mut self.tasks);
                 }
             }
         }
@@ -257,13 +258,12 @@ impl Folded {
         tasks.filter(|task| task.state == TaskState::Queued)
     }
 
-    /// The queued task that has waited longest of those that may start. The ID does not
-    /// tell the order, because a retry queues an old task.
+    /// The [first](queue::rank) of the queued tasks that may start.
     fn next_to_start(&self, limit: NonZeroUsize) -> Option<&Task> {
         let is_free = self.has_free_slot(limit);
         self.queued()
             .filter(|task| (is_free || task.talks) && self.is_met(&task.after))
-            .min_by_key(|task| task.state_event)
+            .min_by_key(|task| queue::rank(task))
     }
 
     /// Those of the tasks in `after` that are not done.
@@ -275,7 +275,7 @@ impl Folded {
         self.holders(after).next().is_none()
     }
 
-    /// Fails unless the new task `id` can need the tasks in `after`.
+    /// Fails unless the task `id` can need the tasks in `after`.
     fn ensure_can_need(&self, id: TaskId, after: &[TaskId]) -> Result<(), Error> {
         let after_of = |id| self.tasks.get(&id).map_or(&[][..], |task| &task.after);
         if let Some(circle) = dependency::circle(id, after, after_of) {
@@ -293,21 +293,26 @@ impl Folded {
     /// waits is queued once all that it needs is done, and one that is queued waits again
     /// if a part of that is not done anymore.
     fn settle(&self, id: TaskId, events: &[Event]) -> Result<Vec<(TaskId, Event)>, Error> {
-        let changed = events.iter().rev().find_map(|event| match event {
-            Event::StateChanged(change) => Some(change.to),
-            _ => None,
-        });
-        let Some(changed) = changed else {
+        let (mut new_state, mut new_after) = (None, None);
+        for event in events {
+            match event {
+                Event::StateChanged(change) => new_state = Some(change.to),
+                Event::Rescheduled(rescheduled) => new_after = Some(&rescheduled.after),
+                _ => {}
+            }
+        }
+        if new_state.is_none() && new_after.is_none() {
             return Ok(Vec::new());
-        };
+        }
         let state_of = |other: TaskId| {
             let state = self.tasks.get(&other).map(|task| task.state);
-            if other == id { Some(changed) } else { state }
+            new_state.filter(|_| other == id).or(state)
         };
         let mut settled = Vec::new();
         for task in self.tasks.values() {
             let state = state_of(task.id).unwrap_or(task.state);
-            let is_met = dependency::holders(&task.after, state_of).next().is_none();
+            let after = { new_after.filter(|_| task.id == id) }.unwrap_or(&task.after);
+            let is_met = dependency::holders(after, state_of).next().is_none();
             let (trigger, reason) = match state {
                 TaskState::Waiting if is_met => {
                     (Trigger::DependenciesMet, "every task that it needs is done")
@@ -436,17 +441,21 @@ impl EventStore {
             let events: Vec<_> = events.chain(settled).collect();
             (id, events, folded.tasks.get(&id).cloned())
         };
+        let mut appended = Vec::new();
         for (of, event) in events {
             let recorded = insert(&tx, of, event).in_db(path)?;
             if of == id {
                 task = Task::after(task, &recorded);
             }
+            appended.push(recorded);
         }
-        if let Some(task) = &mut task
-            && task.state == TaskState::Waiting
-        {
-            // Nothing that it needs has changed here, because nothing needs itself.
-            task.held_back_by = lock(&self.folded).holders(&task.after).collect();
+        if task.as_ref().is_some_and(|task| task.state.is_pending()) {
+            // What holds it back and when it is its turn comes from the other tasks.
+            let mut tasks = lock(&self.folded).tasks.clone();
+            for event in &appended {
+                fold(&mut tasks, event);
+            }
+            task = tasks.remove(&id);
         }
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());
@@ -522,7 +531,28 @@ impl EventStore {
         Ok(task.expect("the task was created"))
     }
 
-    /// Moves the queued task that has waited longest to Preparing and returns
+    /// Changes the priority of a task that waits to start, or what it waits for. It is
+    /// queued in the same transaction if all that it still needs is done, and waits again if
+    /// something is not. Nothing is recorded if that is how the task already is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task or one that it is to wait
+    /// for does not exist, and [`Error::EventStore`] if SQLite fails. Also fails if the task
+    /// does not wait to start, if it does not need a task that is to be taken away, and if
+    /// tasks would need each other.
+    pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
+        let changed = self.append(|tasks| {
+            let task = tasks.task(id)?;
+            let new = change.of(task)?;
+            tasks.ensure_can_need(id, &change.after)?;
+            let is_changed = (task.priority, &task.after) != (new.priority, &new.after);
+            Ok(is_changed.then(|| (id, vec![Event::Rescheduled(new)])))
+        })?;
+        changed.map_or_else(|| self.task(id), Ok)
+    }
+
+    /// Moves the queued task that is [first](queue::rank) to Preparing and returns
     /// it, or returns `None` if none may start. While `limit` slots are in use, only a
     /// conversation may, and no task may while one that it needs is not done.
     ///

@@ -695,6 +695,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting if !overview.stuck_behind().is_empty() => {
+            ("stuck", "drop it, or free it with `nook task change`")
+        }
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),

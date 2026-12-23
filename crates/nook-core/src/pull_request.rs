@@ -770,6 +770,8 @@ mod tests {
                 reason: String::new(),
                 waiting_check: None,
                 held_back_by: Vec::new(),
+                priority: crate::queue::Priority::Normal,
+                turn: None,
                 activity: None,
             },
             worktree: PathBuf::new(),

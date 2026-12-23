@@ -19,12 +19,16 @@ ID  STATE         BRANCH         REASON
 19  error         nook/19        stopped by the user
 20  failed        nook/20        checks failed: "clippy" exited with code 101
 21  passed        nook/21        every check passed
-22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed)
+22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed) · needs you
+
+start in this order
+  task 1  normal  waited 5m · the settings of the project cannot be read
 
 2 closed tasks, see `nook status --closed`
 
 $ nook status 1
 task 1 queued
+  queue   number 1 to start, waited 5m
   reason  waiting for one of 3 slots
   branch  nook/1
   agent   pstack
@@ -449,7 +453,9 @@ logs
 
 $ nook status 22
 task 22 waiting
-  waiting  waits for task 8 (cleaned, so it never passes), task 11 (failed)
-  reason   a task that it needs is not done
-  branch   nook/22
+  waiting    waits for task 8 (cleaned, so it never passes), task 11 (failed) · needs you
+  needs you  run `nook task change 22 --not-after 8`, or give it up with `nook task drop 22`
+  queue      no place in the order yet, waited 5m
+  reason     a task that it needs is not done
+  branch     nook/22
 

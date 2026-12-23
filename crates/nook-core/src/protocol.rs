@@ -105,6 +105,7 @@ use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::project::ProjectName;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
+use crate::queue::{Next, Reschedule};
 use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 pub use crate::subscription::protocol::*;
@@ -120,7 +121,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 57;
+pub const PROTOCOL_VERSION: u32 = 58;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -195,6 +196,16 @@ pub enum Request {
     ShowTask {
         project: ProjectName,
         task: TaskId,
+    },
+    /// Changes the priority of a task that is waiting or queued, or what it waits for. It
+    /// answers [`Response::Task`] with the task as it is then, which has started if nothing
+    /// holds it back anymore and a slot is free. It is refused, and changes nothing, if the
+    /// task is in another state or tasks would wait for each other.
+    ChangeTask {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(flatten)]
+        change: Reschedule,
     },
     /// Removes the worktree of a finished task, and its branch if that is
     /// merged, or cancels a waiting or queued task. It answers
@@ -501,6 +512,9 @@ pub enum Response {
     Tasks {
         /// Every task of the project, ordered by ID.
         tasks: Vec<TaskReport>,
+        /// The first task in the order in which they start, or `None` if none starts by
+        /// itself.
+        next: Option<Next>,
         /// How far Nook has read the issues of the project, or `None` if it does not.
         issues: Option<IssueSync>,
     },

@@ -12,6 +12,7 @@ pub(crate) use super::left::*;
 pub(crate) use super::note::*;
 pub(crate) use super::project::*;
 pub(crate) use super::pull_request::*;
+pub(crate) use super::queue::*;
 pub(crate) use super::retry::*;
 pub(crate) use super::signals::*;
 pub(crate) use super::talk::*;

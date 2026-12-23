@@ -1,4 +1,5 @@
-//! Tests of `nook run --after`, through the binary and the daemon.
+//! Tests of `nook run --after` and `--priority`, and of `nook task change`, through the
+//! binary and the daemon.
 
 mod common;
 
@@ -9,11 +10,13 @@ use common::{LONG, StopDaemon};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
-use nook_core::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Waiting};
+use nook_core::task::TaskState::{
+    self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting,
+};
 use nook_test_support::{FakeAgent, TempHome, TestRepo, wait_until, wait_while};
 use serde_json::{Value, json};
 
-/// The registered project `app` with three slots. The agent of task 1 waits for the file
+/// The registered project `app`, with three slots unless a test says otherwise. The agent of task 1 waits for the file
 /// `go-1` in the home directory, that of task 2 for `go-2`, and so on. The gate of task 1
 /// passes only if the agent wrote the file `fixed`, which it does after [`Fixture::fix`].
 struct Fixture {
@@ -23,6 +26,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_slots(3)
+    }
+
+    fn with_slots(slots: u32) -> Self {
         let home = TempHome::new();
         let agent = FakeAgent::new().write("added", "x\n").write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
@@ -31,7 +38,7 @@ impl Fixture {
         let at = home.path().display();
         let wait = wait_while(&format!("[ ! -e \"{at}/go-$NOOK_TASK_ID\" ]"));
         repo.write_nook_toml(&format!(
-            "max_parallel = 3\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
+            "max_parallel = {slots}\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              [worktree]\nsetup = '''{wait}'''\n\
              [[gate]]\nname = \"test\"\n\
              command = '''test $NOOK_TASK_ID != 1 || test -e fixed'''\n",
@@ -110,11 +117,31 @@ impl Fixture {
             .collect()
     }
 
+    fn json(&self, args: &[&str]) -> Value {
+        let json = self.stdout(&[args, &["--json"]].concat());
+        serde_json::from_str(&json).expect("the output is JSON")
+    }
+
     /// What holds task `id` back, in the JSON output.
     fn held_back_by(&self, id: &str) -> Value {
-        let json = self.stdout(&["status", id, "--json"]);
-        let mut json: Value = serde_json::from_str(&json).expect("the output is JSON");
-        json["task"]["held_back_by"].take()
+        self.json(&["status", id])["task"]["held_back_by"].take()
+    }
+
+    /// The IDs of the tasks that are to start, in that order, in the JSON output.
+    fn order(&self) -> Vec<u64> {
+        let list = self.json(&["status"]);
+        let tasks = list["tasks"].as_array().expect("it has a list of tasks");
+        let mut order: Vec<_> = { tasks.iter() }
+            .filter_map(|task| Some((task["turn"]["place"].as_u64()?, task["id"].as_u64()?)))
+            .collect();
+        order.sort_unstable();
+        order.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// Runs `nook` with `args`, which is refused, and returns what it says.
+    #[track_caller]
+    fn refusal(&self, args: &[&str]) -> String {
+        String::from_utf8(self.nook(args, 1).stderr).expect("the output is UTF-8")
     }
 }
 
@@ -253,6 +280,162 @@ fn a_task_runs_at_once_if_all_that_it_needs_is_done() {
     let created = fixture.stdout(&["run", "the second", "--after", "1"]);
 
     assert_eq!(created, "started task 2 on the branch nook/2\n");
+}
+
+#[test]
+fn tasks_start_by_priority_and_then_by_age_and_a_change_moves_them() {
+    let fixture = Fixture::with_slots(1);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.fix();
+    for args in [
+        &["--priority", "low"][..],
+        &[],
+        &["--priority", "low"],
+        &["--priority", "low", "--after", "3"],
+        &["--priority", "urgent", "--after", "4"],
+        &["--priority", "urgent"],
+        &["--priority", "low"],
+    ] {
+        fixture.nook(&[&["run", "a prompt"], args].concat(), 0);
+    }
+
+    // Task 5 is urgent and waits for task 3 through task 4.
+    assert_eq!(fixture.order(), [3, 4, 5, 6, 2, 7]);
+    let list = fixture.json(&["status"]);
+    let next = json!({ "task": 3, "reason": "the only slot is in use" });
+    assert_eq!(list["next"], next);
+    let taken_over = json!({ "priority": "urgent", "from": 5 });
+    assert_eq!(list["tasks"][2]["priority"], "low");
+    assert_eq!(list["tasks"][2]["turn"]["taken_over"], taken_over);
+    let text = fixture.stdout(&["status"]);
+    let (_, order) = { text.split_once("start in this order\n") }.expect("it says the order");
+    let first = order.lines().next().expect("a task is to start");
+    assert!(
+        first.starts_with("  task 3  low, urgent for task 5  waited "),
+        "{text}"
+    );
+    assert!(first.ends_with(" · the only slot is in use"), "{text}");
+    let shown = fixture.stdout(&["status", "3"]);
+    assert!(shown.contains("low, urgent for task 5\n"), "{shown}");
+    assert!(shown.contains("number 1 to start, waited "), "{shown}");
+
+    for (id, priority) in [("6", "low"), ("7", "urgent")] {
+        let changed = fixture.stdout(&["task", "change", id, "--priority", priority]);
+        assert_eq!(changed, format!("changed task {id}, which is queued\n"));
+    }
+    let order = [3, 4, 5, 7, 2, 6];
+    assert_eq!(fixture.order(), order);
+    // The low task that ran before the urgent ones were there still does.
+    assert_eq!(fixture.history(), [(1, Preparing)]);
+    for id in 1..=7 {
+        fixture.touch(&format!("go-{id}"));
+    }
+
+    fixture.wait_for(&[Passed; 7]);
+    let started = [1].into_iter().chain(order);
+    let expected: Vec<_> = started
+        .flat_map(|id| [(id, Preparing), (id, Passed)])
+        .collect();
+    assert_eq!(fixture.history(), expected);
+    assert_eq!(fixture.json(&["status"])["next"], Value::Null);
+}
+
+#[test]
+fn without_its_last_dependency_a_task_is_queued_if_there_is_no_slot() {
+    let fixture = Fixture::with_slots(1);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "the first"], 0);
+    fixture.nook(&["run", "the second"], 0);
+    fixture.nook(&["run", "the third", "--after", "1", "--after", "2"], 0);
+
+    assert_eq!(
+        fixture.stdout(&["task", "change", "3", "--not-after", "1"]),
+        "changed task 3, which waits for task 2 (queued)\n"
+    );
+    assert_eq!(
+        fixture.stdout(&["task", "change", "3", "--not-after", "2"]),
+        "changed task 3, which is queued\n"
+    );
+    assert_eq!(fixture.states(), [Preparing, Queued, Queued]);
+}
+
+#[test]
+fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "the first"], 0);
+    fixture.nook(&["run", "the second", "--after", "1"], 0);
+    fixture.nook(&["run", "the third", "--after", "2"], 0);
+    assert!(!fixture.stdout(&["status"]).contains("needs you"));
+
+    fixture.nook(&["task", "stop", "1"], 0);
+    fixture.nook(&["task", "drop", "1"], 0);
+
+    assert_eq!(fixture.states(), [Dropped, Waiting, Waiting]);
+    let list = fixture.json(&["status"]);
+    let dropped = json!([{ "task": 1, "state": "dropped" }]);
+    for task in [1, 2] {
+        assert_eq!(list["tasks"][task]["turn"]["stuck_behind"], dropped);
+    }
+    let text = fixture.stdout(&["status"]);
+    for says in [
+        "waits for task 1 (dropped) · needs you\n",
+        "waits for task 2 (waiting), stuck behind task 1 (dropped) · needs you\n",
+    ] {
+        assert!(text.contains(says), "{text}");
+    }
+    for (id, says) in [
+        (
+            "2",
+            "run `nook task change 2 --not-after 1`, or give it up with `nook task drop 2`\n",
+        ),
+        ("3", "free task 2, or give it up with `nook task drop 3`\n"),
+    ] {
+        let shown = fixture.stdout(&["status", id]);
+        assert!(shown.contains(says), "{shown}");
+    }
+
+    // One of them goes on without the other, which is given up too.
+    assert_eq!(
+        fixture.stdout(&["task", "change", "3", "--not-after", "2"]),
+        "changed task 3, which started\n"
+    );
+    fixture.nook(&["task", "drop", "2"], 0);
+    fixture.touch("go-3");
+    fixture.wait_for(&[Dropped, Dropped, Passed]);
+}
+
+#[test]
+fn a_change_of_a_task_that_started_or_in_a_circle_is_refused() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "the first"], 0);
+    fixture.nook(&["run", "the second", "--after", "1"], 0);
+    fixture.nook(&["run", "the third", "--after", "2"], 0);
+
+    for (args, says) in [
+        (
+            &["1", "--priority", "urgent"][..],
+            "task 1 is preparing; only a waiting or queued task can be changed",
+        ),
+        (
+            &["2", "--after", "3"],
+            "in a circle: task 2 needs task 3 needs task 2",
+        ),
+        (
+            &["3", "--not-after", "1"],
+            "task 3 does not wait for task 1",
+        ),
+        (&["3", "--after", "9"], "task 9"),
+    ] {
+        let refusal = fixture.refusal(&[&["task", "change"], args].concat());
+        assert!(refusal.contains(says), "{refusal}");
+    }
+    // Nothing to change, and a priority that there is not.
+    fixture.nook(&["task", "change", "2"], 2);
+    fixture.nook(&["task", "change", "2", "--priority", "high"], 2);
+    let held = json!([{ "task": 1, "state": "preparing" }]);
+    assert_eq!(fixture.held_back_by("2"), held);
 }
 
 #[test]

@@ -6,7 +6,7 @@ The tasks are in four groups.
 |---|---|---|
 | Queued | Wait for a free slot (`max_parallel`), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
 | Working | The setup, the agent, or the gates run | The newest first |
-| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you, or a conversation in which the agent [waits for you](#whose-turn-it-is) | Needs review, the conversations, and the pull requests, then Failed, then Error, each with the newest first |
+| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you, a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
@@ -17,7 +17,9 @@ A task that was started with `nook run --after 12 --after 13` waits until the ta
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
-- **A task that you cleaned never passes,** so what needs it waits forever. The card says so. Drop the task that waits, and start a new one that does not need the other.
+- **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. Take the dependency away with `nook task change 14 --not-after 12`, or drop them too. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
+
+The column shows the lowest number first, which is not the order in which the tasks start. `nook status` shows that order, with [the priority](../task-model.md#which-task-is-next) of each task and why the next one does not start yet.
 
 ## The marks on a card
 
@@ -31,7 +33,7 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 |---|---|---|
 | `·` | Queued, waiting for other tasks, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
-| `?` | Needs review, a pull request that needs you, or an agent that waits for you | Waits for you |
+| `?` | Needs review, a pull request that needs you, an agent that waits for you, or a task behind one that you gave up | Waits for you |
 | `✓` | Passed, or merged | Done |
 | `✗` | Failed | Did not pass, also after you approved it, or you rejected it |
 | `!` | Error | Stopped with an error |

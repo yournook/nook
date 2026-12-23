@@ -9,6 +9,7 @@ use common::StopDaemon;
 use nook_core::event::{Event, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState;
 use nook_test_support::{FakeAgent, TempHome, TestRepo, git, stderr_of};
@@ -135,6 +136,7 @@ impl Fixture {
                 title: None,
                 by_label: false,
                 after: Vec::new(),
+                priority: Priority::Normal,
             }
         };
         let task = self.store().create_task(created);

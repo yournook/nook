@@ -31,6 +31,7 @@ use crate::terminal::TerminalSize;
 
 mod asked;
 mod branch;
+mod earlier;
 mod end;
 mod fix;
 mod issues;

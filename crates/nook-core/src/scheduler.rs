@@ -49,6 +49,7 @@ mod session;
 mod status;
 mod subscription;
 mod task_log;
+mod update;
 
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;

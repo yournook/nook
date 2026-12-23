@@ -47,6 +47,9 @@ pub struct TaskReport {
     /// The tasks that a Waiting task needs and that are not done, with their states as
     /// they are now. Empty for any other task.
     pub held_back_by: Vec<Holder>,
+    /// What the user has to know about the earlier tasks whose changes its branch has, see
+    /// [`Task::about_earlier`].
+    pub about_earlier: Option<String>,
     /// The priority that the user gave it.
     pub priority: Priority,
     /// Where a Waiting or Queued task is among those that start, and since when it waits.
@@ -59,6 +62,7 @@ pub struct TaskReport {
 impl From<Task> for TaskReport {
     fn from(task: Task) -> Self {
         Self {
+            about_earlier: task.about_earlier(),
             id: task.id,
             branch: task.branch,
             state: task.state,

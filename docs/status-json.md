@@ -24,6 +24,7 @@ If the command fails, for example because the task does not exist, it prints not
       "state": "failed",
       "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     },
     {
@@ -32,6 +33,7 @@ If the command fails, for example because the task does not exist, it prints not
       "state": "running",
       "reason": "the worktree is ready",
       "waiting_check": null,
+      "held_back_by": [],
       "activity": null
     }
   ],
@@ -47,9 +49,10 @@ If the command fails, for example because the task does not exist, it prints not
 | `tasks` | array | Every task of the project, ordered by ID. Merged, cleaned, and dropped tasks are included, although the list without `--json` only counts them. With `--closed`, only those. |
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
-| `state` | string | `queued`, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
+| `state` | string | `waiting` for other tasks, `queued` for a free slot, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
+| `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 
@@ -81,6 +84,7 @@ If the command fails, for example because the task does not exist, it prints not
     "state": "failed",
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
@@ -91,6 +95,11 @@ If the command fails, for example because the task does not exist, it prints not
       "url": "https://github.com/yournook/app/issues/52",
       "title": "Fix the login",
       "body": "It has no limit."
+    },
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
     },
     "scope": [],
     "agent_prompt": "/pstack:poteto-mode Fix the login",
@@ -273,7 +282,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `agent` | string or null | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`, or null if the task was created before Nook recorded it and has not started since. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal in its last run, as with `nook run --interactive` or in a conversation about a task that has stopped. |
 | `prompt` | string or null | What the user wrote for the last run of the agent. For a retry with a text, only that text, and for a retry without one, the first prompt again. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, or if the task was created before Nook recorded it. |
-| `issue` | object or null | The issue on GitHub that the user started the task from, or null if there is none. |
+| `issue` | object or null | The issue on GitHub that the task was made from, or null if there is none. |
+| `issue_change` | object | What has changed on GitHub since the task got the `issue`. Nook looks only while it [reads the issues with the label](terminal-ui/issues.md#tasks-from-a-label), and not after the task is closed. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, for an interactive agent without a prompt, and for a task that ran before Nook recorded it. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
@@ -303,7 +313,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
 
-`issue`, as it was when the user started the task, in the terminal UI or with `nook run --issue`. Later changes on GitHub are not in it:
+`issue`, as the agent gets it. It is from when the task was created. Only a task from a label gets a later text, and only until it starts:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -311,6 +321,14 @@ If the command fails, for example because the task does not exist, it prints not
 | `url` | string | Its page on GitHub. |
 | `title` | string | Its title. |
 | `body` | string | Its text, without control characters. Empty if it had none. |
+
+`issue_change`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `open`, `closed`, or `gone` if it was deleted or moved to another repository. |
+| `lost_label` | boolean | Whether it has lost the label since. It stays true if the issue gets the label again. |
+| `has_new_text` | boolean | Whether its title or its text is another one than in `issue`. |
 
 Each item of `logs`:
 
@@ -335,6 +353,7 @@ Each item of `logs`:
     "state": "passed",
     "reason": "every check passed",
     "waiting_check": null,
+    "held_back_by": [],
     "activity": null
   },
   "pull_request": {

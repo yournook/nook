@@ -26,7 +26,8 @@ pub(super) struct Again {
 /// What runs again, and what happens if every slot is in use.
 pub(super) enum Runs {
     /// The agent, in the worktree of the task. It starts with the first trigger, and
-    /// waits in Queued with the second if every slot is in use.
+    /// waits in Queued with the second if every slot is in use, and from there in Waiting
+    /// if a task that it needs is not done.
     Agent(Retry, (Trigger, Trigger)),
     /// The agent of a conversation, which starts also if every slot is in use, because
     /// the user is waiting.
@@ -83,17 +84,20 @@ impl Scheduler {
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
-            Runs::Agent(retry, (starts, waits)) => store.request_retry(id, limit, |may_start| {
-                let change = if may_start {
-                    change(starts, reason)
-                } else {
-                    change(
-                        waits,
-                        format!("{reason}, which waits for one of {limit} slots"),
-                    )
-                };
-                Ok(change?.with_retry(retry))
-            })?,
+            Runs::Agent(retry, (starts, waits)) => {
+                let talks = retry.interactive.unwrap_or(task.interactive);
+                store.request_retry(id, limit, talks, |may_start| {
+                    let change = if may_start {
+                        change(starts, reason)
+                    } else {
+                        change(
+                            waits,
+                            format!("{reason}, which waits for one of {limit} slots"),
+                        )
+                    };
+                    Ok(change?.with_retry(retry))
+                })?
+            }
             Runs::Conversation(retry) => {
                 store.change_state(id, change(Trigger::Talk, reason)?.with_retry(retry))?
             }

@@ -70,7 +70,7 @@ pub(crate) fn all() -> Samples {
             body: "fix it\n".to_owned(),
         })),
         Response::PullRequest {
-            task: sample_task(),
+            task: Box::new(sample_task()),
             pull_request: Box::new(sample_pull_request()),
         },
         Response::MergePlan(Box::new(MergePlan {

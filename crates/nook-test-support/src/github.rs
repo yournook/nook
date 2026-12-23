@@ -328,6 +328,8 @@ pub struct LabeledIssue {
     pub title: &'static str,
     /// Its text.
     pub body: &'static str,
+    /// What its author `mika` is to the repository.
+    pub role: &'static str,
     /// Its labels.
     pub labels: &'static [&'static str],
     /// The repositories and the numbers of the issues that block it.
@@ -349,6 +351,7 @@ impl LabeledIssue {
             repository: "yournook/app",
             title: "Fix it",
             body: "",
+            role: "MEMBER",
             labels: &["nook"],
             blocked_by: &[],
             is_open: true,
@@ -369,7 +372,7 @@ impl LabeledIssue {
             "url": format!("https://github.com/{}/issues/{}", self.repository, self.number),
             "title": self.title,
             "state": if self.is_open { "OPEN" } else { "CLOSED" },
-            "authorAssociation": "MEMBER",
+            "authorAssociation": self.role,
             "updatedAt": format!("2026-01-01T00:00:{:02}Z", self.changed),
             "author": { "login": "mika" },
             "repository": { "nameWithOwner": self.repository },

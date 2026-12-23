@@ -46,7 +46,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 
 | State | Mark | Color |
 |---|---|---|
-| Queued | `·` | `dim` |
+| Waiting, Queued | `·` | `dim` |
 | Preparing, Running | `⠹`, which turns | `blue` |
 | In a conversation with the user | `⠹`, which turns | `mauve` |
 | In a conversation, while the agent waits for the user | `?` | `yellow` |

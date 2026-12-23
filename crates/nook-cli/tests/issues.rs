@@ -15,8 +15,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    AgentScript, FakeAgent, FakeGitHub, Step, TempHome, Terminal, TerminalOptions, TestRepo,
-    stderr_of, stdout_of, wait_until, write_executable,
+    AgentScript, FakeAgent, FakeGitHub, LabeledIssue, Step, TempHome, Terminal, TerminalOptions,
+    TestRepo, stderr_of, stdout_of, wait_until, write_executable,
 };
 use serde_json::Value;
 
@@ -311,6 +311,43 @@ fn nook_run_adds_the_prompt_to_a_closed_issue_and_takes_the_branch_of_the_user()
     let task = fixture.store().task(id()).unwrap();
     assert_eq!(task.issue, Some(issue_52()));
     assert_eq!(task.branch, "mine");
+}
+
+#[test]
+fn nook_issue_sync_makes_the_same_task_of_an_issue_as_nook_run() {
+    let fixture = Fixture::new();
+    let mine = LabeledIssue {
+        title: RAW.1,
+        body: RAW.2,
+        ..LabeledIssue::new(52)
+    };
+    let of_a_stranger = LabeledIssue {
+        role: "NONE",
+        ..LabeledIssue::new(53)
+    };
+    fixture.github.set_labeled_issues(&[mine, of_a_stranger]);
+    let _stop = StopDaemon(&fixture.home);
+
+    let said = fixture.nook(&["issue", "sync"]);
+    assert!(said.contains("limit-the-login"), "{said}");
+    assert!(said.contains("issues labeled \"nook\": read "), "{said}");
+    assert!(said.contains("  #53  Fix it  no task: mika, "), "{said}");
+    assert_eq!(fixture.passed(), CLEAN);
+    let task = fixture.store().task(id()).unwrap();
+    assert_eq!(task.issue, Some(issue_52()));
+    assert_eq!(task.branch, "limit-the-login");
+
+    fixture.github.set_labeled_issues(&[]);
+    fixture.nook(&["issue", "sync"]);
+    let status = fixture.nook(&["status", "1"]);
+    assert!(status.contains("it was deleted or moved"), "{status}");
+
+    fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
+    let output = fixture.command(&["issue", "sync"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let said = stdout_of(&output);
+    assert!(said.starts_with("no task changed\n"), "{said}");
+    assert!(said.ends_with(", Bad Gateway (HTTP 502)\n"), "{said}");
 }
 
 #[test]

@@ -37,9 +37,16 @@ pub enum Trigger {
     Run,
     /// `nook run` at the concurrency limit.
     RunAtLimit,
+    /// `nook run --after` a task that is not done.
+    RunWaiting,
+    /// Every task that a waiting task needs is done.
+    DependenciesMet,
+    /// A task that a queued task needs is not done anymore, because it runs again or was
+    /// closed.
+    DependencyOpen,
     /// A slot became free for a queued task.
     SlotFreed,
-    /// The user cancelled a queued task.
+    /// The user cancelled a task that has not started.
     Cancel,
     /// The worktree was created and setup succeeded.
     PreparationSucceeded,
@@ -73,7 +80,7 @@ pub enum Trigger {
     Reject,
     /// The user removed the worktree of a finished task.
     Clean,
-    /// The user gave up a task that is queued or has ended.
+    /// The user gave up a task that has not started or has ended.
     Drop,
     /// The pull request of a task that has ended was merged on GitHub. After an error, the
     /// user decides, because the worktree can hold what was never checked.
@@ -122,19 +129,20 @@ impl Trigger {
 fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use TaskState::{
         Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
-        Verifying,
+        Verifying, Waiting,
     };
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, CheckFailed, CheckNotStarted,
-        ChecksPassed, Clean, CommitFailed, DaemonCrashed, Drop, Fix, FixAtLimit, Interrupted,
-        Merge, NothingChanged, NothingFixed, PreparationFailed, PreparationSucceeded, Recheck,
-        Reject, Retry, RetryAtLimit, Run, RunAtLimit, SettingsChanged, SignalsFound, SlotFreed,
-        Talk,
+        ChecksPassed, Clean, CommitFailed, DaemonCrashed, DependenciesMet, DependencyOpen, Drop,
+        Fix, FixAtLimit, Interrupted, Merge, NothingChanged, NothingFixed, PreparationFailed,
+        PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting,
+        SettingsChanged, SignalsFound, SlotFreed, Talk,
     };
 
     let accepted = match from {
-        None => matches!(trigger, Run | RunAtLimit),
-        Some(Queued) => matches!(trigger, SlotFreed | Cancel | Drop),
+        None => matches!(trigger, Run | RunAtLimit | RunWaiting),
+        Some(Waiting) => matches!(trigger, DependenciesMet | Cancel | Drop),
+        Some(Queued) => matches!(trigger, SlotFreed | DependencyOpen | Cancel | Drop),
         Some(Preparing) => matches!(
             trigger,
             PreparationSucceeded | PreparationFailed | Interrupted | DaemonCrashed
@@ -184,7 +192,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     }
     Ok(match trigger {
         Run | Retry | Fix | SlotFreed => Preparing,
-        RunAtLimit | RetryAtLimit | FixAtLimit => Queued,
+        RunWaiting | DependencyOpen => Waiting,
+        RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet => Queued,
         PreparationSucceeded | Talk => Running,
         AgentSucceeded | Recheck => Verifying,
         ChecksPassed | Approve | NothingChanged => Passed,
@@ -256,6 +265,8 @@ impl TaskCreated {
             interactive: false,
             issue: None,
             title: None,
+            by_label: false,
+            after: Vec::new(),
         })
     }
 
@@ -398,17 +409,23 @@ mod tests {
     use crate::store::EventStore;
     use crate::task::TaskState::{
         self, Cleaned, Dropped, Error as Errored, Failed, Merged, NeedsReview, Passed, Preparing,
-        Queued, Running, Verifying,
+        Queued, Running, Verifying, Waiting,
     };
 
     /// The transition table of issue #8, row by row, with the crash recovery
     /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
-    /// issue #108, the merge of issue #111, and the fix of issue #145.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 54] = [
+    /// issue #108, the merge of issue #111, the fix of issue #145, and the waiting for
+    /// other tasks of issue #320.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 59] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
+        (None, Trigger::RunWaiting, Waiting),
+        (Some(Waiting), Trigger::DependenciesMet, Queued),
+        (Some(Waiting), Trigger::Cancel, Cleaned),
+        (Some(Waiting), Trigger::Drop, Dropped),
+        (Some(Queued), Trigger::DependencyOpen, Waiting),
         (Some(Queued), Trigger::SlotFreed, Preparing),
         (Some(Queued), Trigger::Cancel, Cleaned),
         (Some(Preparing), Trigger::PreparationSucceeded, Running),
@@ -514,15 +531,9 @@ mod tests {
         );
     }
 
-    /// The entries of the table in `formal/` that the code does not have yet, because issue
-    /// #320 adds them. An entry that the code has does not belong here.
-    const OPEN: [&str; 5] = [
-        "new run_waiting waiting",
-        "waiting dependencies_met queued",
-        "waiting cancel cleaned",
-        "waiting drop dropped",
-        "queued dependency_open waiting",
-    ];
+    /// The entries of the table in `formal/` that the code does not have yet, because a later
+    /// issue adds them. An entry that the code has does not belong here.
+    const OPEN: [&str; 0] = [];
 
     /// What is different between the lines of the two tables and is not named in `open`, and
     /// what is named there without being open. A line that refuses a trigger is open if `open`
@@ -608,7 +619,7 @@ mod tests {
     }
 
     #[test]
-    fn a_task_starts_only_in_queued_or_preparing() {
+    fn a_task_starts_only_in_waiting_queued_or_preparing() {
         let starts: HashSet<TaskState> = Trigger::VARIANTS
             .iter()
             .filter_map(|&trigger| apply(None, trigger).ok())
@@ -616,7 +627,7 @@ mod tests {
         for &state in TaskState::VARIANTS {
             assert_eq!(
                 starts.contains(&state),
-                matches!(state, Queued | Preparing),
+                matches!(state, Waiting | Queued | Preparing),
                 "{state} as an initial state"
             );
         }
@@ -771,7 +782,7 @@ mod tests {
     proptest! {
         #[test]
         fn random_triggers_follow_the_table(
-            start in select(vec![Trigger::Run, Trigger::RunAtLimit]),
+            start in select(vec![Trigger::Run, Trigger::RunAtLimit, Trigger::RunWaiting]),
             triggers in prop::collection::vec(select(Trigger::VARIANTS.to_vec()), 0..40),
         ) {
             let mut state = apply(None, start).unwrap();

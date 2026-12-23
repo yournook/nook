@@ -16,13 +16,13 @@
 //! worktree. A failed step stops the preparation and moves the task to Error.
 //! What was copied and linked is recorded as an event of the task.
 //!
-//! [`clean()`] ends a task: it cancels a queued one, and for a finished one it
+//! [`clean()`] ends a task: it cancels one that has not started, and for a finished one it
 //! removes the worktree and deletes the branch only if it is merged into the
 //! base. The worktree is found through the stored task, never by name. The
 //! recorded copies and links do not count as changes while they are as
 //! prepared, so they go with the worktree.
 //!
-//! Dropping a task, which the user gives up, also cancels a queued one and removes
+//! Dropping a task, which the user gives up, also cancels one that has not started and removes
 //! the worktree, but never the branch. What was not committed is committed to it
 //! first. The task can run again later: `restore` makes a new worktree from the
 //! branch, which is prepared like the first one. If nothing happens in that run, the task

@@ -69,6 +69,8 @@ type LookedAt = (TaskId, u32, Option<String>, Signal);
 enum ItemId {
     Asked,
     WholeText,
+    /// How the issue on GitHub differs from what the task got.
+    IssueNow,
     Signal(Signal),
     Reason,
     RiskRule(usize),
@@ -459,7 +461,8 @@ impl Details {
             | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
             (
-                TaskState::Queued
+                TaskState::Waiting
+                | TaskState::Queued
                 | TaskState::Preparing
                 | TaskState::Running
                 | TaskState::Verifying,
@@ -692,6 +695,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
@@ -755,6 +759,7 @@ fn sections(results: &Results) -> Vec<Section> {
         Tone::Busy,
         asked_items(details),
     )];
+    all.extend(details.about_issue().as_deref().map(issue_now));
 
     if !details.signals.is_empty() {
         let title = if state == TaskState::NeedsReview {
@@ -841,6 +846,16 @@ fn sections(results: &Results) -> Vec<Section> {
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
     all.extend(earlier.filter_map(|run| gates(results, run)));
     all
+}
+
+/// How the issue on GitHub differs from what the task got.
+fn issue_now(now: &str) -> Section {
+    let title = "the issue changed";
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(ItemId::IssueNow, now, Show::Text(now.to_owned()))
+    };
+    section(title, Tone::Waits, vec![item])
 }
 
 fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
@@ -1543,7 +1558,7 @@ mod tests {
 
     use nook_core::config::OnFail;
     use nook_core::event::{
-        AgentNote, Decider, Decision, PushFailed, SignalKind, Subject, Verdict,
+        AgentNote, Decider, Decision, IssueChange, PushFailed, SignalKind, Subject, Verdict,
     };
     use nook_core::issue::Issue;
     use nook_core::limit::GateLimit;
@@ -2840,6 +2855,32 @@ mod tests {
             assert!(steps.ends_with("p tries again"), "{steps}");
             assert!(screen.contains("▸ the remote said no"), "{screen}");
             assert!(screen.contains(&format!("╭─ {heading} ─")), "{screen}");
+        }
+    }
+
+    #[test]
+    fn an_issue_that_changed_is_shown() {
+        for lost_label in [true, false] {
+            let overview = Task {
+                issue: Some(crate::fixtures::issue(47)),
+                issue_change: IssueChange {
+                    lost_label,
+                    ..IssueChange::default()
+                },
+                ..task(1, TaskState::Passed, "recorded", 60)
+            };
+            let mut app = of_pull_request(overview);
+            let shown = screen(&mut app);
+            for text in ["the issue changed", "it lost the label"] {
+                assert_eq!(shown.contains(text), lost_label, "{text:?}\n{shown}");
+            }
+
+            // It comes after what was asked, and its text is beside the list.
+            press(&mut app, KeyCode::Char('g'));
+            press(&mut app, KeyCode::Char('j'));
+            let chosen = screen(&mut app);
+            let is_beside = chosen.contains("╭─ the issue changed ─");
+            assert_eq!(is_beside, lost_label, "{chosen}");
         }
     }
 

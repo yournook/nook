@@ -25,7 +25,7 @@ use nook_core::store::EventStore;
 use nook_core::task::TaskId;
 use nook_core::task::TaskState::{
     self, Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
-    Verifying,
+    Verifying, Waiting,
 };
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
@@ -41,11 +41,16 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 54] = [
+const CAUSED_BY: [Row; 59] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
+    (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
+    (Some(Waiting), Trigger::DependenciesMet, "every task that it needs is done", "tasks_wait_for_others"),
+    (Some(Waiting), Trigger::Cancel, "cancelled before it started", "tasks_wait_for_others"),
+    (Some(Waiting), Trigger::Drop, "dropped by the user", "tasks_wait_for_others"),
+    (Some(Queued), Trigger::DependencyOpen, "a task that it needs is not done", "tasks_wait_for_others"),
     (Some(Queued), Trigger::SlotFreed, "a slot became free", "queued_tasks_start_or_are_cancelled"),
-    (Some(Queued), Trigger::Cancel, "cancelled while queued", "queued_tasks_start_or_are_cancelled"),
+    (Some(Queued), Trigger::Cancel, "cancelled before it started", "queued_tasks_start_or_are_cancelled"),
     (Some(Preparing), Trigger::PreparationSucceeded, "the worktree is ready", "a_task_passes"),
     (Some(Preparing), Trigger::PreparationFailed, "setup exited", "setup_fails"),
     (Some(Preparing), Trigger::Interrupted, "setup was interrupted", "setup_is_interrupted"),
@@ -973,7 +978,7 @@ fn queued_tasks_start_or_are_cancelled() {
     }
 
     fixture.nook(&["task", "clean", "2"], 0);
-    fixture.assert_status(2, Cleaned, "cancelled while queued");
+    fixture.assert_status(2, Cleaned, "cancelled before it started");
     fixture.assert_status(3, Queued, "waiting for one of 1 slots");
 
     for id in [1, 3] {
@@ -984,6 +989,46 @@ fn queued_tasks_start_or_are_cancelled() {
     }
     assert!(!fixture.worktree(2).exists(), "task 2 never started");
     fixture.assert_caused("queued_tasks_start_or_are_cancelled");
+}
+
+#[test]
+fn tasks_wait_for_others() {
+    let agent = FakeAgent::new()
+        .write("ready", "")
+        .step(Step::WaitForFile(PathBuf::from("go")));
+    let config = format!("interactive_args = [\"{{prompt}}\"]\n{PASSING}");
+    let fixture = Fixture::new(&agent, &config);
+    let _stop = StopDaemon(&fixture.home);
+    let go = |id| {
+        fixture.wait_until_ready(id);
+        fs::write(fixture.worktree(id).join("go"), "").expect("the gate should open");
+    };
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.nook(&["run", "a prompt"], 0);
+    for _ in 3..=5 {
+        fixture.nook(&["run", "a prompt", "--after", "1"], 0);
+    }
+    fixture.nook(&["task", "clean", "4"], 0);
+    fixture.assert_status(4, Cleaned, "cancelled before it started");
+    fixture.nook(&["task", "drop", "5"], 0);
+    fixture.assert_status(5, Dropped, "dropped by the user");
+    fixture.assert_status(3, Waiting, "a task that it needs is not done");
+
+    // Task 2 gets the slot, so that 3 is queued until somebody talks about 1. The agent
+    // finds its file `go`, and changes nothing.
+    go(1);
+    fixture.wait_until_ready(2);
+    fixture.assert_status(3, Queued, "every task that it needs is done");
+    let task = TaskId::new(1).expect("it is not 0");
+    let project = project();
+    fixture.request(&Request::StartConversation { project, task });
+    fixture.wait_for_state(1, Passed);
+    fixture.assert_status(3, Queued, "every task that it needs is done");
+
+    go(2);
+    go(3);
+    fixture.wait_for_state(3, Passed);
+    fixture.assert_caused("tasks_wait_for_others");
 }
 
 /// Starts a task and returns the `nook run --wait` that waits for it, once a

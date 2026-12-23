@@ -10,7 +10,7 @@ use super::status::{
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::Error;
-use crate::github::{Answers, Failure, GitHub, Part, nullable};
+use crate::github::{Answers, Failure, GitHub, Part, is_member, nullable};
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -441,10 +441,7 @@ impl Said {
             path: path.map(clean),
             line,
             body,
-            by_member: matches!(
-                self.association.as_str(),
-                "OWNER" | "MEMBER" | "COLLABORATOR"
-            ),
+            by_member: is_member(&self.association),
         })
     }
 }

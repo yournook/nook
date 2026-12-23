@@ -117,7 +117,7 @@ pub(crate) struct Board {
     columns: [Vec<TaskId>; 4],
     /// How many tasks are closed, so that they are not on the board.
     pub(crate) closed: usize,
-    /// How many tasks have a slot. One whose agent waits for the user has it too.
+    /// How many tasks have a slot. A conversation has none.
     pub(crate) running: usize,
 }
 
@@ -131,14 +131,11 @@ impl Board {
                 Some(group) => board.columns[group.column()].push(overview.id),
                 None => board.closed += 1,
             }
-            if matches!(
-                overview.state,
-                TaskState::Preparing | TaskState::Running | TaskState::Verifying
-            ) {
+            if overview.takes_slot() {
                 board.running += 1;
             }
         }
-        // The tasks come by ascending ID. The ones that wait for a slot start
+        // The tasks come by ascending ID. The ones that have not started do so
         // in that order, and every other group shows the newest first.
         for group in [Group::Working, Group::Ready] {
             board.columns[group.column()].reverse();

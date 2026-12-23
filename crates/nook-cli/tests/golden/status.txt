@@ -19,6 +19,7 @@ ID  STATE         BRANCH         REASON
 19  error         nook/19        stopped by the user
 20  failed        nook/20        checks failed: "clippy" exited with code 101
 21  passed        nook/21        every check passed
+22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed)
 
 2 closed tasks, see `nook status --closed`
 
@@ -445,4 +446,10 @@ logs
   agent  /home/dev/.nook/projects/app/logs/21/agent.{stdout,stderr}
   fmt    /home/dev/.nook/projects/app/logs/21/check-1.{stdout,stderr}
   test   /home/dev/.nook/projects/app/logs/21/check-2.{stdout,stderr}
+
+$ nook status 22
+task 22 waiting
+  waiting  waits for task 8 (cleaned, so it never passes), task 11 (failed)
+  reason   a task that it needs is not done
+  branch   nook/22
 

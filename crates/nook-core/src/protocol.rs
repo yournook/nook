@@ -45,8 +45,8 @@
 //! the same way.
 //!
 //! `attach` gives a client the terminal of an interactive agent. A refused one
-//! gets an error, and the connection stays usable. While the task is queued, there
-//! is no answer. An accepted one takes over the connection.
+//! gets an error, and the connection stays usable. While the task is waiting or
+//! queued, there is no answer. An accepted one takes over the connection.
 //!
 //! - The daemon sends `session_resized` and `session_output` messages from the
 //!   start of the session, in order, and goes on with new ones. The first one
@@ -120,7 +120,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 55;
+pub const PROTOCOL_VERSION: u32 = 57;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -172,7 +172,7 @@ pub enum Request {
         project: ProjectName,
         task: TaskId,
     },
-    /// Interrupts an active task and cancels a queued one. It answers
+    /// Interrupts an active task and cancels a waiting or queued one. It answers
     /// [`Response::InterruptRequested`]. The task may still be stopping then, or
     /// may have ended before the request.
     Interrupt {
@@ -180,8 +180,8 @@ pub enum Request {
         task: TaskId,
     },
     /// Stops an active task and waits until it has ended. It answers
-    /// [`Response::Task`] then. It is refused if the task is queued or has
-    /// ended.
+    /// [`Response::Task`] then. It is refused if the task is waiting or
+    /// queued, or has ended.
     StopTask {
         project: ProjectName,
         task: TaskId,
@@ -197,12 +197,13 @@ pub enum Request {
         task: TaskId,
     },
     /// Removes the worktree of a finished task, and its branch if that is
-    /// merged, or cancels a queued task. It answers [`Response::TaskCleaned`].
+    /// merged, or cancels a waiting or queued task. It answers
+    /// [`Response::TaskCleaned`].
     CleanTask {
         project: ProjectName,
         task: TaskId,
     },
-    /// Gives up a task that is queued or has ended: removes its worktree and keeps
+    /// Gives up a task that is waiting, queued, or has ended: removes its worktree and keeps
     /// its branch, with what was not committed yet. It answers
     /// [`Response::TaskDropped`].
     DropTask {
@@ -288,6 +289,12 @@ pub enum Request {
         project: ProjectName,
         /// The number of the issue.
         number: u64,
+    },
+    /// Reads the issues with the label of a project now, also if its settings do not turn
+    /// that on, and makes, changes, and drops tasks as they say. It answers
+    /// [`Response::IssuesSynced`].
+    SyncIssues {
+        project: ProjectName,
     },
     /// Starts a conversation with the agent about a task that has stopped, in the
     /// worktree of the task, also if every slot is in use. It answers
@@ -401,7 +408,7 @@ pub enum Request {
         task: Option<TaskId>,
     },
     /// Makes nook forget a project, whose repository and data stay. It is
-    /// refused while a task is queued or active. It answers
+    /// refused while a task is waiting, queued, or active. It answers
     /// [`Response::ProjectRemoved`].
     RemoveProject {
         /// The project to remove.
@@ -501,6 +508,13 @@ pub enum Response {
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
+    /// The answer to [`Request::SyncIssues`].
+    IssuesSynced {
+        /// How far the issues are read, with why if something could not be.
+        issues: IssueSync,
+        /// The tasks that were made, changed, or dropped, as they are then.
+        tasks: Vec<TaskReport>,
+    },
     /// The answer to [`Request::DecideTask`].
     TaskDecided {
         /// The task as it is then.
@@ -514,7 +528,7 @@ pub enum Response {
     /// The answer to [`Request::OpenPullRequest`].
     PullRequest {
         /// The task.
-        task: TaskReport,
+        task: Box<TaskReport>,
         /// The pull request that has its changes now.
         pull_request: Box<PullRequest>,
     },
@@ -627,24 +641,25 @@ pub enum ErrorCode {
 
 /// Parses one line, without its newline, into a request. The error is the
 /// response to send back.
-fn parse_request(line: &[u8]) -> Result<Request, Response> {
+fn parse_request(line: &[u8]) -> Result<Request, Box<Response>> {
+    let refused = |code, message: String| Box::new(Response::error(code, message));
     let value: Value = serde_json::from_slice(line)
-        .map_err(|error| Response::error(ErrorCode::InvalidJson, error.to_string()))?;
+        .map_err(|error| refused(ErrorCode::InvalidJson, error.to_string()))?;
     let Some(kind) = value.get("type").and_then(Value::as_str) else {
-        return Err(Response::error(
+        return Err(refused(
             ErrorCode::InvalidRequest,
-            "a request is a JSON object with a string \"type\"",
+            "a request is a JSON object with a string \"type\"".to_owned(),
         ));
     };
     if !Request::types().contains(&kind) {
-        return Err(Response::error(
+        return Err(refused(
             ErrorCode::UnknownCommand,
             format!("unknown command {kind:?}"),
         ));
     }
     let kind = kind.to_owned();
     serde_json::from_value(value).map_err(|error| {
-        Response::error(
+        refused(
             ErrorCode::InvalidRequest,
             format!("invalid {kind:?} request: {error}"),
         )
@@ -692,7 +707,7 @@ impl Session {
     pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Reply {
         let request = match parse_request(line) {
             Ok(request) => request,
-            Err(response) => return Reply::One(response),
+            Err(response) => return Reply::One(*response),
         };
         if *self == Self::AwaitingHello && !matches!(request, Request::Hello { .. }) {
             return Reply::One(handshake_required());

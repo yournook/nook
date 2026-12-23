@@ -144,7 +144,7 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
         draft,
     };
     let (task, pull_request) = match here.connection.request(&request)? {
-        Response::PullRequest { task, pull_request } => (task, *pull_request),
+        Response::PullRequest { task, pull_request } => (*task, *pull_request),
         other => return Err(client::unexpected(other)),
     };
     if json {

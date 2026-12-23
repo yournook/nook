@@ -72,6 +72,7 @@ impl Fixture {
     fn record(&self, task: Recorded) -> TaskId {
         let nook = NookDir::new(self.home.nook_dir());
         let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+        let after = task.after.iter().copied().filter_map(TaskId::new).collect();
         let id = store
             .create_task(|id| {
                 let branch = task
@@ -88,6 +89,8 @@ impl Fixture {
                     interactive: false,
                     issue: task.issue.clone(),
                     title: None,
+                    by_label: false,
+                    after,
                 }
             })
             .expect("the task should be created")
@@ -114,8 +117,7 @@ impl Fixture {
             store.record_diff_summary(id, diff).expect("recorded");
         }
         if !task.planned.is_empty() {
-            let planned = planned(task.planned);
-            store.record_checks_planned(id, planned).expect("recorded");
+            { store.record_checks_planned(id, planned(task.planned)) }.expect("recorded");
         }
         record_checks(&mut store, id, task.checks, &task.left);
         if let Some((number, name)) = task.started {
@@ -261,6 +263,11 @@ impl Fixture {
             third_check(TaskState::Error, "stopped by the user"),
             second_check_failed(),
             left_processes(),
+            Recorded {
+                // One passed, one was cleaned, and one failed.
+                after: &[5, 8, 11],
+                ..Recorded::new(TaskState::Waiting, "a task that it needs is not done")
+            },
         ]
         .map(|task| self.record(task))
         .to_vec()
@@ -320,6 +327,8 @@ struct Recorded {
     on_github: Option<(PullRequestStatus, Option<PullRequestUnreachable>)>,
     /// The steps that have a log.
     steps: &'static [&'static str],
+    /// The tasks that it needs.
+    after: &'static [u64],
 }
 
 impl Recorded {
@@ -342,6 +351,7 @@ impl Recorded {
             decision: None,
             on_github: None,
             steps: &[],
+            after: &[],
         }
     }
 }

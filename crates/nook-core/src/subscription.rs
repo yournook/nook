@@ -38,18 +38,19 @@ use crate::task::{Task, TaskId};
 /// The most events that one batch holds.
 const BATCH: usize = 100;
 
-/// How many tasks of a project may be active and how many are, in a subscription.
+/// How many slots a project has and how many are in use, in a subscription.
 ///
 /// `used` is counted when the message is made. It can be ahead of the events
-/// that the client has received, which then show the same tasks becoming
-/// active or ending. A new `max_parallel` in a `nook.toml` shows with the
+/// that the client has received, which then show the same tasks starting or
+/// ending. A new `max_parallel` in a `nook.toml` shows with the
 /// next event, because nothing else makes the subscription read the files again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slots {
     /// The limit from the settings of the project, or `None` if they could not be
     /// read.
     pub max_parallel: Option<NonZeroUsize>,
-    /// The number of tasks that are Preparing, Running, or Verifying.
+    /// The number of tasks that are Preparing, Running, or Verifying, without the
+    /// conversations.
     pub used: u32,
 }
 
@@ -91,6 +92,7 @@ impl LiveTasks {
             | Response::TaskCleaned { .. }
             | Response::OpenIssues(_)
             | Response::Issue(_)
+            | Response::IssuesSynced { .. }
             | Response::TaskDecided { .. }
             | Response::TaskDropped { .. }
             | Response::FixPlan(_)
@@ -232,7 +234,7 @@ impl Subscription {
     async fn current_slots(&self) -> Result<Slots, Error> {
         let used = self
             .scheduler
-            .with_store(&self.project, EventStore::active_tasks)
+            .with_store(&self.project, EventStore::used_slots)
             .await?;
         let max_parallel = self.scheduler.max_parallel(&self.project).await;
         Ok(Slots { max_parallel, used })
@@ -489,7 +491,9 @@ mod tests {
         store.record_check(id, result).unwrap();
     }
 
+    /// Creates a task that needs the first one, if there is one.
     fn create(store: &mut EventStore, prompt: Option<String>) {
+        let first = store.tasks().unwrap().first().map(|task| task.id);
         let created = store.create_task(|id| TaskCreated {
             branch: format!("nook/{id}"),
             worktree: PathBuf::from(format!("/w/{id}")),
@@ -501,6 +505,8 @@ mod tests {
             interactive: false,
             issue: None,
             title: None,
+            by_label: false,
+            after: first.into_iter().collect(),
         });
         created.unwrap();
     }

@@ -13,7 +13,7 @@ use crate::project::{ProjectName, Registry};
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::store::EventStore;
-use crate::task::{Task, TaskTitle};
+use crate::task::{Task, TaskId, TaskTitle};
 use crate::transition::Trigger;
 
 /// What the agent of a new task is started for. In [`Request::Run`] it is the field
@@ -85,6 +85,10 @@ pub struct NewTask {
     /// missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
+    /// The tasks of the project that have to be done, which is Passed or Merged, before
+    /// this one starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<TaskId>,
 }
 
 impl NewTask {
@@ -99,13 +103,28 @@ impl NewTask {
             work,
             issue: None,
             title: None,
+            after: Vec::new(),
         }
     }
 }
 
+/// What decided that the label of an issue makes a task.
+pub(super) struct ByLabel {
+    /// The last task of the issue, if it had one.
+    pub(super) last_task: Option<TaskId>,
+}
+
+/// The last of `tasks` that was made from the issue `number`. The page of an issue changes
+/// when its repository gets another name, so only the number tells.
+pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
+    let is_of_it = |task: &&Task| task.issue.as_ref().is_some_and(|it| it.number == number);
+    tasks.iter().rfind(is_of_it)
+}
+
 impl Scheduler {
-    /// Creates the task `new`, and returns it without waiting for it: Preparing if a slot
-    /// is free, and Queued otherwise.
+    /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
+    /// that it needs is not done, Preparing if a slot is free or it needs none, and Queued
+    /// otherwise.
     ///
     /// # Errors
     ///
@@ -116,10 +135,16 @@ impl Scheduler {
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
-        self.blocking(move |this| this.request_now(new)).await
+        self.blocking(move |this| this.request_now(new, None)).await
     }
 
-    fn request_now(&self, new: NewTask) -> Result<Task, Error> {
+    /// Creates the task `new`. If the label of its issue makes it, `by_label` is what was
+    /// known when that was decided.
+    pub(super) fn request_now(
+        &self,
+        new: NewTask,
+        by_label: Option<&ByLabel>,
+    ) -> Result<Task, Error> {
         let NewTask {
             project,
             branch,
@@ -128,7 +153,10 @@ impl Scheduler {
             work,
             issue,
             title,
+            mut after,
         } = new;
+        after.sort_unstable();
+        after.dedup();
         let project = &project;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
@@ -154,11 +182,25 @@ impl Scheduler {
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        // No other task is created while `running` is locked, so none takes the name.
+        // No other task is created while `running` is locked, so none takes the name, and
+        // the issue gets no second task.
+        if let (Some(ByLabel { last_task }), Some(issue)) = (by_label, &issue) {
+            let last = last_task_of(&store.tasks()?, issue.number).map(|task| task.id);
+            if last != *last_task {
+                return Err(Error::other(format!(
+                    "issue #{} got another task meanwhile",
+                    issue.number
+                )));
+            }
+        }
         if branch.is_none() {
             used.extend(names_of_tasks(&store)?);
         }
-        let task = store.request_task(limit, |id, trigger| {
+        let (talks, prompt) = match work {
+            Work::Prompt(prompt) => (false, Some(prompt)),
+            Work::Conversation(prompt) => (true, prompt),
+        };
+        let task = store.request_task(limit, talks, &after, |id, trigger| {
             let branch = branch.unwrap_or_else(|| {
                 let name = { issue.as_ref() }
                     .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
@@ -168,20 +210,23 @@ impl Scheduler {
                 })
             });
             let reason = match trigger {
+                Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
+                Trigger::Run if talks => "a conversation needs no slot".to_owned(),
                 Trigger::Run => "a slot was free".to_owned(),
                 _ => format!("waiting for one of {limit} slots"),
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
-            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
+            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
+            let created = TaskCreated {
+                by_label: by_label.is_some(),
+                ..created
+            };
+            let created = created
                 .with_agent(agent)
                 .with_scope(scope)
                 .with_issue(issue)
                 .with_title(title);
-            Ok(match work {
-                Work::Prompt(prompt) => created.with_prompt(prompt),
-                Work::Conversation(Some(prompt)) => created.with_prompt(prompt).interactive(),
-                Work::Conversation(None) => created.interactive(),
-            })
+            Ok(TaskCreated { prompt, ..created })
         })?;
         Ok(self.start_requested(running, &mut store, project, &read, task))
     }

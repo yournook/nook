@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange};
+use nook_core::event::{CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange};
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails};
@@ -96,6 +96,9 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         reason: reason.to_owned(),
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
+        talks: false,
+        after: Vec::new(),
+        held_back_by: Vec::new(),
         state_since: now() - Duration::from_secs(seconds),
         state_event: 1,
         runs: 1,
@@ -118,6 +121,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_unreachable: None,
         push_failed: None,
         issue: None,
+        by_label: false,
+        issue_change: IssueChange::default(),
         given_title: None,
         note: None,
         activity: None,
@@ -338,6 +343,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         push_failed: overview.push_failed.clone(),
         issue: overview.issue.clone(),
+        issue_change: overview.issue_change,
         left_running: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };

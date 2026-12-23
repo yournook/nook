@@ -6,12 +6,12 @@ use std::num::NonZeroUsize;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner};
 
-use super::{Action, Fact, State, Subject, actions, keeps_the_rules};
-use crate::event::{Event, StateChanged};
+use super::{Action, Fact, Subject, actions, keeps_the_rules};
+use crate::event::{Event, Retry, StateChanged, TaskCreated};
 use crate::store::EventStore;
-use crate::store::fixture::{Fixture, created};
+use crate::store::fixture::Fixture;
 use crate::task::TaskState::{
-    Cleaned, Dropped, Error, Failed, Merged, Passed, Preparing, Queued, Running, Verifying,
+    Cleaned, Dropped, Error, Failed, Merged, Passed, Preparing, Queued, Running, Verifying, Waiting,
 };
 use crate::task::{TaskId, TaskState};
 use crate::transition::Trigger;
@@ -39,7 +39,7 @@ enum Flaw {
 
 #[derive(Debug)]
 struct ModelTask {
-    state: State,
+    state: TaskState,
     created_to_talk: bool,
     conversation: bool,
     after: Vec<usize>,
@@ -73,7 +73,7 @@ impl Model {
         self.flaw == Some(flaw)
     }
 
-    fn move_to(&mut self, task: usize, to: State) {
+    fn move_to(&mut self, task: usize, to: TaskState) {
         let moved = &mut self.tasks[task];
         moved.state = to;
         moved.held = false;
@@ -87,7 +87,7 @@ impl Model {
 
     fn is_met(&self, task: usize) -> bool {
         let mut after = self.tasks[task].after.iter();
-        after.all(|&on| matches!(self.tasks[on].state, Some(Passed | Merged)))
+        after.all(|&on| matches!(self.tasks[on].state, Passed | Merged))
     }
 
     fn reaches(&self, task: usize, on: usize) -> bool {
@@ -98,8 +98,7 @@ impl Model {
 
     fn has_slot(&self, conversation: bool) -> bool {
         let takes_slot = |task: &&ModelTask| {
-            task.state.is_some_and(TaskState::is_active)
-                && (!task.conversation || self.has(Flaw::ConversationNeedsSlot))
+            task.state.is_active() && (!task.conversation || self.has(Flaw::ConversationNeedsSlot))
         };
         (conversation && !self.has(Flaw::ConversationNeedsSlot))
             || self.tasks.iter().filter(takes_slot).count() < self.limit
@@ -111,8 +110,8 @@ impl Model {
             self.tasks[task].held = true;
             return;
         }
-        if self.tasks[task].state != Some(state) {
-            self.move_to(task, Some(state));
+        if self.tasks[task].state != state {
+            self.move_to(task, state);
         }
         if state == Verifying {
             if self.stopped && !self.has(Flaw::GatesWhileStopped) {
@@ -128,10 +127,10 @@ impl Model {
     fn settle(&mut self) {
         for task in 0..self.tasks.len() {
             let (state, is_met) = (self.tasks[task].state, self.is_met(task));
-            if state.is_none() && is_met {
-                self.move_to(task, Some(Queued));
-            } else if state == Some(Queued) && !is_met && !self.has(Flaw::QueuedStaysReady) {
-                self.move_to(task, None);
+            if state == Waiting && is_met {
+                self.move_to(task, Queued);
+            } else if state == Queued && !is_met && !self.has(Flaw::QueuedStaysReady) {
+                self.move_to(task, Waiting);
             }
         }
         if self.stopped {
@@ -139,10 +138,10 @@ impl Model {
         }
         for task in 0..self.tasks.len() {
             match self.tasks[task].state {
-                Some(Preparing) if self.tasks[task].held => self.start_step(task, Running),
-                Some(Verifying) if self.tasks[task].held => self.start_step(task, Verifying),
-                Some(Queued) if self.has_slot(self.tasks[task].conversation) => {
-                    self.move_to(task, Some(Preparing));
+                Preparing if self.tasks[task].held => self.start_step(task, Running),
+                Verifying if self.tasks[task].held => self.start_step(task, Verifying),
+                Queued if self.has_slot(self.tasks[task].conversation) => {
+                    self.move_to(task, Preparing);
                 }
                 _ => {}
             }
@@ -152,9 +151,9 @@ impl Model {
     fn go_on(&mut self, task: usize) {
         match self.tasks[task].state {
             _ if self.tasks[task].held => {}
-            Some(Preparing) => self.start_step(task, Running),
-            Some(Running) => self.start_step(task, Verifying),
-            Some(Verifying) => self.move_to(task, Some(Passed)),
+            Preparing => self.start_step(task, Running),
+            Running => self.start_step(task, Verifying),
+            Verifying => self.move_to(task, Passed),
             _ => {}
         }
     }
@@ -162,14 +161,14 @@ impl Model {
     fn fail(&mut self, task: usize) -> bool {
         match self.tasks[task].state {
             _ if self.tasks[task].held => return true,
-            Some(Preparing | Running) => self.move_to(task, Some(Error)),
-            Some(Verifying) => self.move_to(task, Some(Failed)),
+            Preparing | Running => self.move_to(task, Error),
+            Verifying => self.move_to(task, Failed),
             _ => return true,
         }
         if self.has(Flaw::FailureDropsAll) {
             for other in 0..self.tasks.len() {
-                if self.tasks[other].state.is_none() {
-                    self.move_to(other, Some(Dropped));
+                if self.tasks[other].state == Waiting {
+                    self.move_to(other, Dropped);
                 }
             }
         }
@@ -186,14 +185,14 @@ impl Model {
                 ref after,
             } => {
                 self.tasks.push(ModelTask {
-                    state: Some(Queued),
+                    state: Queued,
                     created_to_talk: conversation,
                     conversation,
                     after: after.clone(),
                     held: false,
                 });
                 let task = self.tasks.len() - 1;
-                let state = self.is_met(task).then_some(Queued);
+                let state = if self.is_met(task) { Queued } else { Waiting };
                 self.tasks[task].state = state;
                 self.facts.push(Fact::Created {
                     state,
@@ -214,20 +213,20 @@ impl Model {
             Action::GoOn(task) => self.go_on(task),
             Action::Fail(task) => return self.fail(task),
             Action::Retry(task) => {
-                if matches!(state_of(task), Some(Failed | Error | Dropped)) {
+                if matches!(state_of(task), Failed | Error | Dropped) {
                     self.tasks[task].conversation = self.tasks[task].created_to_talk;
-                    self.move_to(task, Some(Queued));
+                    self.move_to(task, Queued);
                 }
             }
             Action::Recheck(task) => {
                 let has_slot = self.has_slot(false) || self.has(Flaw::RecheckWithoutSlot);
-                if matches!(state_of(task), Some(Failed | Error)) && has_slot && !self.stopped {
+                if matches!(state_of(task), Failed | Error) && has_slot && !self.stopped {
                     self.tasks[task].conversation = false;
                     self.start_step(task, Verifying);
                 }
             }
             Action::Talk(task) => {
-                let can_talk = matches!(state_of(task), Some(Passed | Failed | Error));
+                let can_talk = matches!(state_of(task), Passed | Failed | Error);
                 if can_talk && !self.stopped && self.has_slot(true) {
                     self.tasks[task].conversation = true;
                     self.start_step(task, Running);
@@ -240,13 +239,13 @@ impl Model {
                     _ => Merged,
                 };
                 let may = match state_of(task) {
-                    Some(Passed | Failed) => true,
-                    Some(Error) => to != Merged,
-                    None | Some(Queued) => to == Dropped,
+                    Passed | Failed => true,
+                    Error => to != Merged,
+                    Waiting | Queued => to == Dropped,
                     _ => false,
                 };
                 if may {
-                    self.move_to(task, Some(to));
+                    self.move_to(task, to);
                 }
             }
             Action::Stop => {
@@ -263,8 +262,8 @@ impl Model {
             }
             Action::Restart => {
                 for task in 0..self.tasks.len() {
-                    if self.tasks[task].state.is_some_and(TaskState::is_active) {
-                        self.move_to(task, Some(Error));
+                    if self.tasks[task].state.is_active() {
+                        self.move_to(task, Error);
                     }
                 }
                 if self.has(Flaw::RestartForgetsStop) {
@@ -305,14 +304,16 @@ impl Subject for Model {
     }
 }
 
-/// The queue and the slots as the event store decides about them, with the tasks played by the
-/// test. It refuses what the store has no request for yet.
+/// What starts and what waits as the event store decides it for the scheduler, with the agents
+/// and the gates played by the test. It refuses what the store has no request for yet.
 struct Queue {
     store: EventStore,
     limit: NonZeroUsize,
     /// The last event that was read.
     seq: u64,
-    _fixture: Fixture,
+    /// Whether each task was created as a conversation, and whether its last run is one.
+    talks: Vec<(bool, bool)>,
+    fixture: Fixture,
 }
 
 impl Queue {
@@ -322,39 +323,69 @@ impl Queue {
             store: fixture.open(),
             limit: NonZeroUsize::new(limit).unwrap(),
             seq: 0,
-            _fixture: fixture,
+            talks: Vec::new(),
+            fixture,
         }
     }
 
-    fn change(&mut self, task: usize, triggers: &[Trigger]) {
+    fn create(&mut self, conversation: bool, after: &[usize]) {
+        let after: Vec<_> = after.iter().map(|&on| id_of(on)).collect();
+        let created = |id: TaskId, trigger| {
+            let (branch, worktree) = (format!("nook/{id}"), format!("/w/{id}").into());
+            TaskCreated::new(trigger, branch, worktree, "the test asks".to_owned())
+        };
+        let made = { &mut self.store }.request_task(self.limit, conversation, &after, created);
+        // It cannot need itself or a task that does not exist yet.
+        let is_possible = after.iter().all(|&on| on < id_of(self.talks.len()));
+        assert_eq!(made.is_ok(), is_possible, "{made:?}");
+        if is_possible {
+            self.talks.push((conversation, conversation));
+        }
+    }
+
+    /// Makes the first of the changes that is possible, and returns whether one is.
+    fn change(&mut self, task: usize, triggers: &[Trigger]) -> bool {
         let id = id_of(task);
         let Ok(task) = self.store.task(id) else {
-            return;
+            return false;
         };
-        let changes = triggers.iter().filter_map(|&trigger| {
+        let change = triggers.iter().find_map(|&trigger| {
             StateChanged::new(task.state, trigger, "the test does it".to_owned()).ok()
         });
-        if let Some(change) = changes.into_iter().next() {
-            self.store.change_state(id, change).unwrap();
-        }
+        change.is_some_and(|change| self.store.change_state(id, change).is_ok())
     }
 
     fn retry(&mut self, task: usize) {
         let Ok(state) = self.store.task(id_of(task)).map(|task| task.state) else {
             return;
         };
-        let asked = self
-            .store
-            .request_retry(id_of(task), self.limit, |may_start| {
-                let trigger = if may_start {
-                    Trigger::Retry
-                } else {
-                    Trigger::RetryAtLimit
-                };
-                StateChanged::new(state, trigger, "again".to_owned())
-            });
+        let talks = self.talks[task].0;
+        let change = |may_start| {
+            let trigger = if may_start {
+                Trigger::Retry
+            } else {
+                Trigger::RetryAtLimit
+            };
+            let change = StateChanged::new(state, trigger, "again".to_owned())?;
+            Ok(change.with_retry(again(talks)))
+        };
+        let asked = { &mut self.store }.request_retry(id_of(task), self.limit, talks, change);
         let can_retry = matches!(state, Failed | Error | Dropped);
         assert_eq!(asked.is_ok(), can_retry, "{asked:?}");
+        if can_retry {
+            self.talks[task].1 = talks;
+        }
+    }
+
+    fn talk(&mut self, task: usize) {
+        let Ok(state) = self.store.task(id_of(task)).map(|task| task.state) else {
+            return;
+        };
+        if let Ok(change) = StateChanged::new(state, Trigger::Talk, "a question".to_owned()) {
+            let change = change.with_retry(again(true));
+            self.store.change_state(id_of(task), change).unwrap();
+            self.talks[task].1 = true;
+        }
     }
 
     fn recheck(&mut self, task: usize) {
@@ -363,9 +394,18 @@ impl Queue {
         };
         if let Ok(change) = StateChanged::new(state, Trigger::Recheck, "again".to_owned()) {
             // It is refused if every slot is in use.
-            let _ = self
-                .store
-                .change_state_in_slot(id_of(task), change, self.limit);
+            let asked = { &mut self.store }.change_state_in_slot(id_of(task), change, self.limit);
+            if asked.is_ok() {
+                self.talks[task].1 = false;
+            }
+        }
+    }
+
+    /// Ends what ran in the daemon that crashed, as the next one does.
+    fn restart(&mut self) {
+        self.store = self.fixture.open();
+        for task in 0..self.talks.len() {
+            self.change(task, &[Trigger::DaemonCrashed]);
         }
     }
 
@@ -375,14 +415,14 @@ impl Queue {
             self.seq = recorded.seq;
             match recorded.event {
                 Event::TaskCreated(created) => Some(Fact::Created {
-                    state: Some(created.state),
+                    state: created.state,
                     conversation: created.interactive,
-                    after: Vec::new(),
+                    after: created.after.into_iter().map(index_of).collect(),
                 }),
                 Event::StateChanged(change) => Some(Fact::Moved {
-                    task: usize::try_from(recorded.task.get()).unwrap() - 1,
-                    to: Some(change.to),
-                    conversation: false,
+                    task: index_of(recorded.task),
+                    to: change.to,
+                    conversation: self.talks[index_of(recorded.task)].1,
                 }),
                 _ => None,
             }
@@ -395,6 +435,20 @@ fn id_of(task: usize) -> TaskId {
     TaskId::new(task as u64 + 1).unwrap()
 }
 
+fn index_of(id: TaskId) -> usize {
+    usize::try_from(id.get()).unwrap() - 1
+}
+
+/// What the agent runs with again, in a conversation or not.
+fn again(talks: bool) -> Retry {
+    Retry {
+        prompt: None,
+        agent: "plain".to_owned(),
+        interactive: Some(talks),
+        fix: Vec::new(),
+    }
+}
+
 impl Subject for Queue {
     fn act(&mut self, action: &Action) -> Vec<Fact> {
         let mut limit_changed = None;
@@ -402,45 +456,44 @@ impl Subject for Queue {
             Action::Create {
                 conversation,
                 ref after,
-            } if after.is_empty() => {
-                let request = |id: TaskId, trigger| {
-                    let mut new = created(&format!("nook/{id}"));
-                    new.interactive = conversation;
-                    new.state = if trigger == Trigger::Run {
-                        Preparing
-                    } else {
-                        Queued
-                    };
-                    Ok(new)
-                };
-                self.store.request_task(self.limit, request).unwrap();
-            }
-            Action::GoOn(task) => self.change(
-                task,
-                &[
+            } => self.create(conversation, after),
+            Action::GoOn(task) => {
+                let ends = [
                     Trigger::PreparationSucceeded,
                     Trigger::AgentSucceeded,
                     Trigger::ChecksPassed,
-                ],
-            ),
-            Action::Fail(task) => self.change(
-                task,
-                &[
+                ];
+                self.change(task, &ends);
+            }
+            Action::Fail(task) => {
+                let ends = [
                     Trigger::PreparationFailed,
                     Trigger::AgentFailed,
                     Trigger::CheckFailed,
-                ],
-            ),
+                ];
+                self.change(task, &ends);
+            }
             Action::Retry(task) => self.retry(task),
             Action::Recheck(task) => self.recheck(task),
-            Action::Drop(task) => self.change(task, &[Trigger::Drop]),
-            Action::Clean(task) => self.change(task, &[Trigger::Clean]),
-            Action::Merge(task) => self.change(task, &[Trigger::Merge]),
+            Action::Talk(task) => self.talk(task),
+            Action::Drop(task) => {
+                self.change(task, &[Trigger::Drop]);
+            }
+            Action::Clean(task) => {
+                self.change(task, &[Trigger::Clean, Trigger::Cancel]);
+            }
+            Action::Merge(task) => {
+                self.change(task, &[Trigger::Merge]);
+            }
             Action::Limit(limit) => {
                 self.limit = NonZeroUsize::new(limit).unwrap();
                 limit_changed = Some(Fact::Limit(limit));
             }
-            _ => {}
+            Action::Restart => self.restart(),
+            Action::AddDependency { .. }
+            | Action::RemoveDependency { .. }
+            | Action::Stop
+            | Action::Resume => {}
         }
         while self.store.start_next(self.limit).unwrap().is_some() {}
         limit_changed.into_iter().chain(self.facts()).collect()
@@ -457,37 +510,41 @@ proptest! {
 
 proptest! {
     // Every case has a database of its own.
-    #![proptest_config(Config::with_cases(32))]
+    #![proptest_config(Config::with_cases(64))]
 
-    /// Without conversations, see [`a_conversation_waits_for_a_slot_until_the_queue_knows_it`].
     #[test]
-    fn the_queue_of_the_store_keeps_the_rules(limit in 1..4_usize, mut actions in actions()) {
-        for action in &mut actions {
-            if let Action::Create { conversation, after } = action {
-                *conversation = false;
-                after.clear();
-            }
-        }
-        actions.retain(|action| !matches!(action, Action::Talk(_)));
+    fn the_queue_of_the_store_keeps_the_rules(limit in 1..4_usize, actions in actions()) {
         let kept = keeps_the_rules(&mut Queue::new(limit), limit, &actions);
         prop_assert!(kept.is_ok(), "{}", kept.unwrap_err());
     }
 }
 
-/// The store counts a conversation like every other task, which rule 5 forbids. #320 changes
-/// that, and then the test above can have conversations too.
+/// Neither its agent nor its gates take the slot that another task needs, but a recheck of it
+/// does, because nobody talks in that.
 #[test]
-fn a_conversation_waits_for_a_slot_until_the_queue_knows_it() {
+fn a_conversation_neither_waits_for_a_slot_nor_takes_one() {
+    let mut queue = Queue::new(1);
+    let mut states = |action| {
+        queue.act(&action);
+        let tasks = queue.store.tasks().unwrap();
+        tasks.iter().map(|task| task.state).collect::<Vec<_>>()
+    };
     let create = |conversation| Action::Create {
         conversation,
         after: Vec::new(),
     };
-    let broken = keeps_the_rules(&mut Queue::new(1), 1, &[create(false), create(true)]);
-    let broken = broken.unwrap_err();
-    assert!(
-        broken.starts_with("rule 5: the conversation in task 1 has to wait"),
-        "{broken}"
-    );
+    assert_eq!(states(create(false)), [Preparing]);
+    assert_eq!(states(create(true)), [Preparing, Preparing]);
+    assert_eq!(states(create(false)), [Preparing, Preparing, Queued]);
+    states(Action::GoOn(1));
+    assert_eq!(states(Action::GoOn(1)), [Preparing, Verifying, Queued]);
+    // The gates of the conversation go on while another task gets the slot.
+    assert_eq!(states(Action::Fail(0)), [Error, Verifying, Preparing]);
+    assert_eq!(states(Action::Fail(1)), [Error, Failed, Preparing]);
+    assert_eq!(states(Action::Recheck(1)), [Error, Failed, Preparing]);
+    assert_eq!(states(Action::Fail(2)), [Error, Failed, Error]);
+    assert_eq!(states(Action::Recheck(1)), [Error, Verifying, Error]);
+    assert_eq!(states(create(false)), [Error, Verifying, Error, Queued]);
 }
 
 /// Otherwise the rules could hold because the actions never get to where they matter.
@@ -545,6 +602,6 @@ fn a_queued_task_waits_again_once_a_dependency_runs_again() {
         assert_eq!(keeps_the_rules(&mut model, 1, actions), Ok(()));
         model.tasks[2].state
     };
-    assert_eq!(state_after(&actions[..6]), Some(Queued));
-    assert_eq!(state_after(&actions), None);
+    assert_eq!(state_after(&actions[..6]), Queued);
+    assert_eq!(state_after(&actions), Waiting);
 }

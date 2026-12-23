@@ -21,13 +21,14 @@ use std::fs::{self, File};
 use std::future::pending;
 use std::io::{self, Write};
 use std::num::NonZeroU16;
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pty_process::{Pts, Pty};
-use rustix::io::Errno;
+use rustix::io::{Errno, fcntl_dupfd_cloexec};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, watch};
@@ -285,11 +286,14 @@ impl Host {
         let size = *self.size.borrow_and_update();
         let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
         recording.append(&Response::SessionResized(size), &self.recorded)?;
-        let (pty, pts) = spawn::open_terminal(size)
-            .map_err(|source| Error::failed("could not open a terminal", source))?;
+        let not_opened = |source| Error::failed("could not open a terminal", source);
+        let (pty, pts) = spawn::open_terminal(size).map_err(not_opened)?;
+        let end_of_agent =
+            fcntl_dupfd_cloexec(&pts, 0).map_err(|errno| not_opened(errno.into()))?;
         let screen = Screen {
             host: self,
             pty,
+            _end_of_agent: end_of_agent,
             recording: Some(recording),
             log,
             input: Vec::new(),
@@ -305,6 +309,12 @@ impl Host {
 pub(crate) struct Screen<'h> {
     host: &'h mut Host,
     pty: Pty,
+    /// The end of the terminal that the agent has too. If the agent were the last to
+    /// close it, macOS would throw away what is not read within less than a second, and
+    /// a daemon that is held up can be later. As it is, the agent ends only once
+    /// everything is read. It is after `pty`, so that it closes last: closing it can
+    /// wait for unread output as long as `pty` is open.
+    _end_of_agent: OwnedFd,
     /// `None` once it could not be written.
     recording: Option<Recording>,
     /// Gets the output as it is.
@@ -383,7 +393,7 @@ impl Screen<'_> {
         };
         match activity {
             Activity::Output(Ok(read @ 1..)) => self.record_output(read)?,
-            // No process has the terminal open anymore.
+            // On macOS, the agent has ended. On Linux, `_end_of_agent` prevents this.
             Activity::Output(_) => self.output_ended = true,
             Activity::InputTaken(Ok(taken)) => drop(self.input.drain(..taken)),
             Activity::InputTaken(Err(error)) => {

@@ -7,12 +7,12 @@ use std::time::Duration;
 use nook_core::agent::{self, AgentRun};
 use nook_core::config::{self, Kind};
 use nook_core::environment::Environment;
-use nook_core::event::{AgentExtended, AgentNote, Event, TaskCreated};
+use nook_core::event::{AgentExtended, AgentNote, AgentUnheard, Event, TaskCreated};
 use nook_core::note::FORM;
 use nook_core::operation::Hooks;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
+use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
@@ -78,7 +78,7 @@ impl Fixture {
                 file: config::ConfigFile::Project,
             },
             logs,
-            hooks: Arc::new(Hooks::new(&nook)),
+            hooks: Arc::new(Hooks::new(&nook, Stores::new(nook.clone()))),
         }
     }
 
@@ -138,6 +138,17 @@ impl Fixture {
         events
             .filter_map(|recorded| match recorded.event {
                 Event::AgentExtended(added) => Some(added),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// What was recorded about an agent that ran no hook.
+    fn unheard(&self) -> Vec<AgentUnheard> {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        events
+            .filter_map(|recorded| match recorded.event {
+                Event::AgentUnheard(unheard) => Some(unheard),
                 _ => None,
             })
             .collect()
@@ -248,27 +259,28 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
     write_executable(&program, "#!/bin/sh\nexec agent.sh \"$@\"\n");
 
     let hook = kind.hook().unwrap();
-    let operation = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
+    let message = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
     let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
     let asks = fixture.task.worktree.join("asks");
     let while_it_runs = async {
         while !asks.exists() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        let answer = hooks.ask(&script.env()["NOOK_HOOK_SECRET"], &operation);
+        let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message.clone());
         assert_eq!(
             (hook.tell)(&answer.unwrap()).stdout,
             r#"{"answer":"allow"}"#
         );
     };
     fixture.run("a prompt", while_it_runs).await;
+    assert_eq!(fixture.unheard(), []);
 
     let env = fixture.script.env();
     assert_eq!(
         env["NOOK_HOOK_DIR"],
         fixture.home.nook_dir().to_str().unwrap()
     );
-    let ended = fixture.hooks.ask(&env["NOOK_HOOK_SECRET"], &operation);
+    let ended = { fixture.hooks }.hear(&env["NOOK_HOOK_SECRET"], message.clone());
     assert_eq!(
         ended.unwrap_err().to_string(),
         "no agent that runs now has this secret"
@@ -380,6 +392,30 @@ async fn a_task_that_would_be_passed_again_is_verified_if_the_agent_left_a_note(
 
         assert_eq!(task.state, state, "{instead} after {says:?}");
     }
+}
+
+#[tokio::test]
+async fn an_agent_that_ran_no_hook_is_recorded_however_it_ends_if_it_started() {
+    for (exit_code, state) in [(0, TaskState::Verifying), (7, TaskState::Error)] {
+        let mut fixture = Fixture::new(&FakeAgent::new().exit(exit_code));
+        fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+        let never = std::future::pending();
+
+        // A task that is Passed again would hide it.
+        let task = fixture
+            .run_unless_unchanged("a prompt", never, Some(Trigger::NothingChanged))
+            .await;
+
+        assert_eq!(task.state, state);
+        let agent = "The Other Agent".to_owned();
+        assert_eq!(fixture.unheard(), [AgentUnheard { agent }]);
+    }
+
+    let mut fixture = Fixture::new(&FakeAgent::new());
+    fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+    fixture.agent.command = "/gone".to_owned();
+    assert_eq!(fixture.run_to_end().await.state, TaskState::Error);
+    assert_eq!(fixture.unheard(), []);
 }
 
 #[tokio::test]

@@ -4,6 +4,7 @@
 //! `nook status --json` prints them as they are. `docs/status-json.md`
 //! describes that output, so a change here has to update it.
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -21,6 +22,7 @@ use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
 use crate::note::{self, LastMessage};
+use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
@@ -247,6 +249,32 @@ pub struct AgentReport {
     pub note: Option<AgentNote>,
     /// The issue that the user opened on GitHub from the note, if they did.
     pub issue: Option<NoteIssue>,
+    /// The ID that the agent gave its conversation last, if it told Nook one.
+    pub session: Option<String>,
+    /// The operations that the agent told Nook about.
+    pub operations: Operations,
+}
+
+/// The operations that the agent told Nook about in one run. They are what the agent says,
+/// so nothing about the task is decided from them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Operations {
+    /// How many Nook refused. It stays when the logs are deleted.
+    pub refused: u32,
+    /// All of them, or `None` for an agent whose kind tells Nook nothing and if the file is
+    /// gone.
+    pub log: Option<OperationsLog>,
+}
+
+/// The file with the operations of one run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationsLog {
+    /// How many are in the file.
+    pub total: usize,
+    /// Whether there were more than fit.
+    pub is_cut: bool,
+    /// The file, which [`operation::log::read`] reads.
+    pub file: PathBuf,
 }
 
 impl AgentReport {
@@ -262,6 +290,8 @@ impl AgentReport {
             last_message: None,
             note: None,
             issue: None,
+            session: None,
+            operations: Operations::default(),
         }
     }
 }
@@ -363,8 +393,12 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
 /// Describes `task`, whose log directory is `logs`. `history` ends with its state.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
-    let (unfinished_checks, logs) = by_run(&history, logs, &task);
+    let dir = logs;
+    let (unfinished_checks, logs) = by_run(&history, dir, &task);
     let mut agent_runs = history.agent_runs;
+    for report in &mut agent_runs {
+        report.operations.log = operations(&task_log::run_dir(dir, report.run));
+    }
     // The log of a run in which the user talked to the agent holds what its terminal showed.
     let talks: Vec<u32> = { (1..).zip(&history.runs) }
         .filter_map(|(number, run)| run.talks.then_some(number))
@@ -416,6 +450,23 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
         tracing::error!(path = %log.stdout.display(), %error, "could not read a task log");
         None
     })
+}
+
+/// The operations in `logs`, the directory of one run, if the file with them is there.
+fn operations(logs: &Path) -> Option<OperationsLog> {
+    let file = operation::log::path(logs);
+    match operation::log::read(&file) {
+        Ok(logged) => Some(OperationsLog {
+            total: logged.operations.len(),
+            is_cut: logged.is_cut,
+            file,
+        }),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => {
+            tracing::error!(path = %file.display(), %error, "could not read the operations");
+            None
+        }
+    }
 }
 
 /// The checks without a result and the logs of every run of `task`, whose log directory is
@@ -531,7 +582,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, details};
+    use super::{OperationsLog, TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -541,6 +592,8 @@ mod tests {
         PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
         Verdict,
     };
+    use crate::logging::logged;
+    use crate::operation;
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::{Task, TaskId, TaskState};
@@ -771,6 +824,32 @@ mod tests {
 
         fs::remove_dir_all(&fixture.logs).unwrap();
         assert_eq!(messages(&fixture), [(1, None), (3, None), (4, None)]);
+    }
+
+    #[test]
+    fn a_run_has_its_operations_if_their_file_is_there_and_the_log_tells_if_it_is_unreadable() {
+        let fixture = Fixture::new();
+        let operations = || logged(|| fixture.details().agent_runs.remove(0).operations.log);
+        let file = operation::log::path(&task_log::run_dir(&fixture.logs, 1));
+        // An agent without a hook has no such file, and nothing is wrong with that.
+        assert_eq!(operations(), (None, String::new()));
+
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let line = r#"{"type":"operation","run":1,"at_ms":7,"call":null,"operation":{"kind":"command","command":"ls"},"answer":"allow"}"#;
+        let cut = r#"{"type":"cut","message":"more was left out"}"#;
+        fs::write(&file, format!("{line}\n{line}\n{cut}\n")).unwrap();
+        let log = OperationsLog {
+            total: 2,
+            is_cut: true,
+            file: file.clone(),
+        };
+        assert_eq!(operations(), (Some(log), String::new()));
+
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        let (log, text) = operations();
+        assert_eq!(log, None);
+        assert!(text.contains("could not read the operations"), "{text}");
     }
 
     #[test]

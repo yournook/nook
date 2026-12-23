@@ -35,6 +35,7 @@ pub use crate::judgment::risk::event::*;
 pub use crate::left::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
+pub use crate::operation::event::*;
 pub use crate::prepared::event::*;
 pub use crate::pull_request::event::*;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
@@ -81,6 +82,9 @@ pub enum Event {
     IssueChanged(IssueChange),
     IssueUpdated(Issue),
     Rescheduled(Rescheduled),
+    OperationRefused(OperationRefused),
+    SessionReported(SessionReported),
+    AgentUnheard(AgentUnheard),
 }
 
 /// An event as stored.

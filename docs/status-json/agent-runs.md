@@ -13,6 +13,8 @@ Each item of `agent_runs`:
 | `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, after `nook task delete-logs`, and for a run in which the user talked to it. |
 | `note` | object or null | What the agent [left for the user](../terminal-ui/notes.md) in its last message, or null if it left nothing. It stays when the logs are deleted. |
 | `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
+| `session` | string or null | The ID that the agent gave its conversation, or null if it told Nook none. If it began another conversation in the same run, the last one. |
+| `operations` | object | What the agent [told Nook about its operations](#the-operations). |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:
 
@@ -21,3 +23,38 @@ Each item of `agent_runs`:
 | `text` | string | The text, at most 16 KiB of a last message and 4 KiB of a note. |
 | `is_cut` | boolean | Whether there was more: before a last message, or after the text of a note. |
 | `is_complete` | boolean | Only of a note: whether the agent marked its beginning and its end. If not, what is in `text` is a guess. |
+
+## The operations
+
+An agent [whose kind asks Nook](../terminal-ui/agents.md#the-kind-of-an-agent) says what it is about to do. `operations` has these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `refused` | number | How many operations Nook refused. It stays when the logs are deleted. |
+| `log` | object or null | The file with all operations of the run. Null for an agent without such a kind, and after `nook task delete-logs`. |
+
+`log` has the `total` number of operations in the file, `is_cut`, which is true if there were more than fit, and `file`, its path.
+
+All of this is what the agent says. It can be wrong or have gaps, and Nook decides nothing from it.
+
+Each line of the file is a JSON object. Its `type` says which other fields it has:
+
+| `type` | Fields |
+| --- | --- |
+| `operation` | The agent was about to do something. `run`, the run of the task. `at_ms`, when it asked, in milliseconds since 1970. `call`, the ID that the agent gave the operation, or null. `operation`, what it was. `answer`, `allow` or `refuse`. If it was refused, `reason` and `instead`, what the agent was told. The line is there before the agent gets the answer. |
+| `ended` | The agent said how an operation ended. `run` and `at_ms` as above. `call`, that of the operation. `end`, `succeeded` or `failed`. An operation that was refused, or during which the agent was stopped, has no such line. |
+| `cut` | The file was full, at 64 MiB, and later operations were left out. `message` says so. It is the last line. |
+
+`kind` of `operation` says what it is about:
+
+| `kind` | Field |
+| --- | --- |
+| `command` | `command`, the command line. It [can contain a secret](../security-model.md#what-nook-protects). |
+| `edit` | `paths`, the files that it writes, without what it writes. |
+| `read` | `path`, the file, or where it searches. |
+| `web` | `target`, the address or what it searches for. |
+| `subagent` | `description`, what the agent calls the work of the other agent. |
+| `skill` | `name`, the name of the skill. |
+| `other` | `name`, the name of a tool that Nook does not know. What the tool got is not kept, because the content of a file can be in it. |
+
+A text of more than 4,096 characters is cut off.

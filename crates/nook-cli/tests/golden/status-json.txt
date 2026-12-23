@@ -339,7 +339,12 @@ $ nook status 1 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": null,
@@ -401,7 +406,12 @@ $ nook status 2 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": null,
@@ -472,7 +482,12 @@ $ nook status 3 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": null,
@@ -551,7 +566,12 @@ $ nook status 4 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -668,7 +688,12 @@ $ nook status 5 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -767,7 +792,12 @@ $ nook status 6 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -947,7 +977,12 @@ $ nook status 7 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": null,
@@ -1018,7 +1053,12 @@ $ nook status 8 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1105,7 +1145,12 @@ $ nook status 9 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1261,7 +1306,12 @@ $ nook status 10 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1422,7 +1472,12 @@ $ nook status 11 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1583,7 +1638,12 @@ $ nook status 12 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1722,7 +1782,12 @@ $ nook status 13 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1859,7 +1924,12 @@ $ nook status 14 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -1994,7 +2064,12 @@ $ nook status 15 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2134,7 +2209,12 @@ $ nook status 16 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2264,7 +2344,12 @@ $ nook status 17 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2386,7 +2471,12 @@ $ nook status 18 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2537,7 +2627,12 @@ $ nook status 19 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2688,7 +2783,12 @@ $ nook status 20 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -2846,7 +2946,12 @@ $ nook status 21 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": "c0ffee",
@@ -3017,7 +3122,12 @@ $ nook status 22 --json
         "fix": [],
         "last_message": null,
         "note": null,
-        "issue": null
+        "issue": null,
+        "session": null,
+        "operations": {
+          "refused": 0,
+          "log": null
+        }
       }
     ],
     "commit": null,

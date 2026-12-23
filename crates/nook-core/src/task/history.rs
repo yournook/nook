@@ -8,9 +8,9 @@ use crate::Error;
 use crate::bases::Bases;
 use crate::config::Worktree;
 use crate::event::{
-    AgentNote, CheckResult, ConfigRecorded, Decision, DiffSummary, Event, PlannedCheck,
-    ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal, StateChanged,
-    WorktreePrepared,
+    AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
+    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal,
+    StateChanged, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -70,6 +70,9 @@ pub(crate) struct History {
     /// The notes that no person has decided about yet, each with its run, oldest first. A
     /// recheck or a retry does not read them.
     pub(crate) unread_notes: Vec<(u32, AgentNote)>,
+    /// The runs whose agent never told Nook anything, as long as no person has decided about
+    /// the task since. A later run keeps what such an agent did.
+    pub(crate) unheard: Vec<(u32, AgentUnheard)>,
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
@@ -185,6 +188,17 @@ impl History {
                     last.note = Some(note);
                 }
             }
+            Event::OperationRefused(_) => {
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.operations.refused += 1;
+                }
+            }
+            Event::SessionReported(reported) => {
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.session = Some(reported.session);
+                }
+            }
+            Event::AgentUnheard(unheard) => self.unheard.push((number, unheard)),
             Event::IssueOpened(opened) => {
                 let mut reports = self.agent_runs.iter_mut();
                 if let Some(report) = reports.find(|report| report.run == opened.run) {
@@ -247,6 +261,7 @@ impl History {
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
             self.unread_notes.clear();
+            self.unheard.clear();
         }
         for limit in &change.more_time {
             self.limits.retain(|earlier| earlier.name != limit.name);
@@ -390,9 +405,12 @@ mod tests {
 
     use super::History;
     use crate::event::{
-        CopiedFile, Event, PullRequest, RecordedEvent, Retry, StateChanged, WorktreePrepared,
+        CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry, StateChanged,
+        WorktreePrepared,
     };
     use crate::fix::Fault;
+    use crate::operation::{Operation, Refusal};
+    use crate::store::fixture::created;
     use crate::task::{TaskId, TaskState};
     use crate::transition::{Trigger, transitions};
 
@@ -458,6 +476,38 @@ mod tests {
             }
         }
         assert_ne!(starts, 0);
+    }
+
+    #[test]
+    fn refused_operations_are_counted_for_the_run_that_they_were_in() {
+        let refused = Event::OperationRefused(OperationRefused {
+            operation: Operation::Command {
+                command: "git push".to_owned(),
+            },
+            refusal: Refusal {
+                reason: "It leaves the machine.".to_owned(),
+                instead: "Commit it.".to_owned(),
+            },
+        });
+        let mut retry = changed(TaskState::Failed, Trigger::Retry);
+        retry.retry = Some(Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive: None,
+            fix: Vec::new(),
+        });
+
+        let history = history(vec![
+            Event::TaskCreated(created("nook/1")),
+            refused.clone(),
+            refused.clone(),
+            Event::StateChanged(retry),
+            refused,
+        ]);
+
+        let runs = history.agent_runs.iter();
+        let counts: Vec<u32> = runs.map(|run| run.operations.refused).collect();
+        assert_eq!(counts, [2, 1]);
     }
 
     #[test]

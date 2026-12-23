@@ -7,6 +7,7 @@ mod common;
 use std::path::Path;
 use std::process::Output;
 
+use crate::judgment::says_it_started;
 use cargo::{tools, write_small_crate};
 use common::{LONG, StopDaemon};
 use nook_core::config;
@@ -423,7 +424,9 @@ fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
     repo.git(&["config", "user.name", "Dev"]);
     repo.git(&["config", "user.email", "dev@example.com"]);
     write_small_crate(&repo);
+    // The file gives the agent a kind that tells Nook when it starts.
     let agent = FakeAgent::new()
+        .step(says_it_started())
         .write(
             "src/lib.rs",
             "pub fn triple(x: i32) -> i32 {\n    x * 3\n}\n\n\

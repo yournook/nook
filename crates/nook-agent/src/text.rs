@@ -47,6 +47,14 @@ pub fn short_line(raw: &str) -> String {
     line.chars().take(SHORT).collect()
 }
 
+/// Cuts off what `text` has after `most` characters, and puts `…` there.
+pub fn cut(text: &mut String, most: usize) {
+    if let Some((end, _)) = text.char_indices().nth(most) {
+        text.truncate(end);
+        text.push('…');
+    }
+}
+
 /// `text` as one word of a shell.
 pub(crate) fn shell_word(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
@@ -87,7 +95,17 @@ fn after_control_string(rest: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{plain, plain_line, short_line};
+    use super::{cut, plain, plain_line, short_line};
+
+    #[test]
+    fn only_what_a_text_has_after_the_most_characters_is_cut_off() {
+        let mut text = "ééé".to_owned();
+        cut(&mut text, 3);
+        assert_eq!(text, "ééé");
+        text.push_str("xy");
+        cut(&mut text, 3);
+        assert_eq!(text, "ééé…");
+    }
 
     #[test]
     fn escape_sequences_and_control_characters_are_removed_and_line_breaks_kept() {

@@ -321,10 +321,15 @@ fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
 
 /// Whether `error` says that the daemon has closed the connection.
 fn has_hung_up(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::BrokenPipe
-    )
+    // What macOS answers when a timeout is set on a connection that was closed.
+    let refused_a_timeout = Errno::from_io_error(error) == Some(Errno::INVAL);
+    refused_a_timeout
+        || matches!(
+            error.kind(),
+            io::ErrorKind::UnexpectedEof
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::BrokenPipe
+        )
 }
 
 /// Connects to the socket and does the handshake once. It never starts a
@@ -351,27 +356,41 @@ pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
                 .with_context(|| format!("could not connect to {}", socket.display()));
         }
     };
-    stream.set_read_timeout(Some(START_TIMEOUT))?;
-    let mut reader = BufReader::new(stream);
+    handshake(stream)
+}
+
+/// Sends the hello and returns the answer, for which it waits only so long. A
+/// connection that is welcome has no timeout afterwards.
+fn say_hello(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
+    reader.get_ref().set_read_timeout(Some(START_TIMEOUT))?;
     let hello = Request::Hello {
         protocol: PROTOCOL_VERSION,
     };
-    let response = match exchange(&mut reader, &hello) {
+    let response = exchange(reader, &hello)?;
+    // After any other answer, the daemon may have closed the connection already,
+    // and the answer still counts.
+    if matches!(response, Response::Welcome { .. }) {
+        reader.get_ref().set_read_timeout(None)?;
+    }
+    Ok(response)
+}
+
+/// Does the handshake on `stream`, which is connected to a daemon.
+fn handshake(stream: UnixStream) -> anyhow::Result<Attempt> {
+    let mut reader = BufReader::new(stream);
+    let response = match say_hello(&mut reader) {
         Ok(response) => response,
         // A daemon that stops while it accepts us closes the connection
-        // without an answer.
+        // without an answer, or right after it.
         Err(error) if has_hung_up(&error) => return Ok(Attempt::Stopping),
         Err(error) => return Err(error).context("the handshake with the daemon failed"),
     };
     match response {
-        Response::Welcome { protocol, version } => {
-            reader.get_ref().set_read_timeout(None)?;
-            Ok(Attempt::Ready(Connection {
-                reader,
-                protocol,
-                version,
-            }))
-        }
+        Response::Welcome { protocol, version } => Ok(Attempt::Ready(Connection {
+            reader,
+            protocol,
+            version,
+        })),
         Response::Error {
             code:
                 ErrorCode::VersionMismatch {
@@ -529,5 +548,20 @@ pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
             );
         }
         sleep(POLL_INTERVAL);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_daemon_that_closed_before_the_timeout_is_set_is_stopping() {
+        let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");
+        drop(daemon);
+
+        let attempt = handshake(client).expect("a closed connection should be no error");
+
+        assert!(matches!(attempt, Attempt::Stopping), "{attempt:?}");
     }
 }

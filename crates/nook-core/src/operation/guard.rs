@@ -1,0 +1,479 @@
+//! Decides whether an agent may carry out an operation.
+//!
+//! A [`Guard`] belongs to one run and is made before its agent starts, so nothing that changes
+//! later, such as a `nook.toml` or an alias of Git, reaches it. It prevents mistakes. It is no
+//! boundary for security, because it sees only what the agent says before an operation.
+
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Component, Path, PathBuf};
+
+use nook_agent::{Answer, Operation, Refusal};
+use nook_shell::{Decision, Rules};
+
+use crate::Error;
+use crate::environment::Environment;
+use crate::git::{Git, Hooks};
+use crate::task_git::dir_of;
+
+/// How many symbolic links are followed in one path. The system follows no more than 40.
+const LINKS: usize = 40;
+
+/// How many characters of a path a refusal shows.
+const SHOWN: usize = 200;
+
+/// What the agent of one run must not do.
+#[derive(Debug)]
+pub(crate) struct Guard {
+    /// Those that were recorded when the run started.
+    rules: Rules,
+    /// Those of Git in the worktree, each with its name.
+    aliases: BTreeMap<String, String>,
+    /// What the agent must not change, and its worktree, which is no [`Protected`]. The
+    /// innermost one around a path counts, because the worktree is in the directory of Nook.
+    places: Vec<(PathBuf, Option<Protected>)>,
+    worktree: PathBuf,
+    /// What `~` stands for.
+    home: PathBuf,
+    /// Whether the user talks to the agent.
+    talks: bool,
+}
+
+/// What an agent could use to change the settings and the verdict of later tasks.
+#[derive(Debug, Clone, Copy)]
+enum Protected {
+    /// The data directory of Nook.
+    Nook,
+    /// The Git directory of the repository, or what points to it in the worktree.
+    Git,
+    /// It could be any of them, because the path has too many links to follow.
+    Unknown,
+}
+
+impl Guard {
+    /// The guard for an agent that starts in `worktree` with `environment`. This runs Git, so
+    /// it blocks.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `worktree` is in no repository, or if Git cannot read its configuration.
+    pub(crate) fn new(
+        rules: Rules,
+        nook: &Path,
+        worktree: &Path,
+        environment: &Environment,
+        talks: bool,
+    ) -> Result<Self, Error> {
+        let places = vec![
+            (worktree.join(".git"), Some(Protected::Git)),
+            (dir_of(worktree, "--git-common-dir")?, Some(Protected::Git)),
+            (nook.to_owned(), Some(Protected::Nook)),
+            (worktree.to_owned(), None),
+        ];
+        let home = environment.variables().get(OsStr::new("HOME"));
+        Ok(Self {
+            rules,
+            aliases: aliases(worktree, environment)?,
+            places,
+            worktree: worktree.to_owned(),
+            home: home.map_or_default(PathBuf::from),
+            talks,
+        })
+    }
+
+    /// What Nook says to `operation`.
+    pub(crate) fn answer(&self, operation: &Operation) -> Answer {
+        let refusal = match operation {
+            Operation::Command { command } => self.command(command),
+            Operation::Edit { paths } => paths.iter().find_map(|path| self.edit(path)),
+            _ => None,
+        };
+        refusal.map_or(Answer::Allow, Answer::Refuse)
+    }
+
+    fn command(&self, line: &str) -> Option<Refusal> {
+        let Decision::Forbidden(refusal) = self.rules.check(line, &self.aliases) else {
+            return None;
+        };
+        let reason = format!(
+            "Nothing of this ran, because the rule \"{}\" of Nook forbids `{}`. {}",
+            refusal.rule,
+            refusal.command,
+            sentence(&refusal.reason)
+        );
+        Some(self.refusal(reason, &refusal.instead, &refusal.by_user))
+    }
+
+    fn edit(&self, path: &str) -> Option<Refusal> {
+        let (what, instead, by_user) = match self.protected(path)? {
+            Protected::Nook => (
+                "belongs to the directory of Nook, with its settings and the results of all tasks",
+                "Change only files in your worktree. Go on without it, and say what is to be done.",
+                "The user can change the settings in `~/.nook/nook.toml` with an editor.",
+            ),
+            Protected::Git => (
+                "belongs to the Git directory of the repository, with the settings and hooks of all \
+                 tasks",
+                "Use commands such as `git add` and `git commit`, and leave the settings and hooks \
+                 of Git as they are.",
+                "Nook has no action for it, so the user has to change it after this conversation.",
+            ),
+            Protected::Unknown => (
+                "has too many symbolic links to see where it leads",
+                "Name the file in your worktree by a path without these links.",
+                "Nook has no action for it, so the user has to change it after this conversation.",
+            ),
+        };
+        let shown: String = path.chars().take(SHOWN).collect();
+        let reason = format!("Nothing was changed, because `{shown}` {what}.");
+        Some(self.refusal(reason, instead, by_user))
+    }
+
+    fn refusal(&self, reason: String, instead: &str, by_user: &str) -> Refusal {
+        let instead = if self.talks {
+            format!("{instead} This also holds if the user asked you for it. {by_user}")
+        } else {
+            instead.to_owned()
+        };
+        Refusal { reason, instead }
+    }
+
+    /// What a change of `path` would change, if that is protected.
+    fn protected(&self, path: &str) -> Option<Protected> {
+        let path = Path::new(path);
+        let path = match path.strip_prefix("~") {
+            Ok(rest) => self.home.join(rest),
+            Err(_) => self.worktree.join(path),
+        };
+        // An agent may take out each `..` before the system sees the path, or leave it in. After
+        // a link, these are two places.
+        [&path, &without_parents(&path)]
+            .into_iter()
+            .find_map(|path| match follow(PathBuf::new(), path, &mut 0) {
+                Some(real) => self.innermost(&real),
+                None => Some(Protected::Unknown),
+            })
+    }
+
+    /// What the innermost place around `path`, which has no links in it, protects. The files
+    /// are compared and not the names, because one directory can have several names, such as
+    /// `.nook` and `.NOOK` on a Mac.
+    fn innermost(&self, path: &Path) -> Option<Protected> {
+        let innermost = path.ancestors().filter_map(file_id).find_map(|id| {
+            let mut places = self.places.iter();
+            places.find(|(place, _)| file_id(place) == Some(id))
+        });
+        innermost.and_then(|(_, protected)| *protected)
+    }
+}
+
+/// The aliases of Git for an agent in `worktree` with `environment`. The last one of a name
+/// counts, as it does for Git.
+fn aliases(worktree: &Path, environment: &Environment) -> Result<BTreeMap<String, String>, Error> {
+    let listed = Git::new(Hooks::Off, Some(environment), worktree)
+        .args(["config", "-z", "--get-regexp", r"^alias\."])
+        .find()?
+        .unwrap_or_default();
+    let listed = String::from_utf8_lossy(&listed);
+    let aliases = listed.split_terminator('\0').filter_map(|entry| {
+        let (key, value) = entry.split_once('\n')?;
+        Some((key.strip_prefix("alias.")?.to_owned(), value.to_owned()))
+    });
+    Ok(aliases.collect())
+}
+
+/// Where `path` leads from the directory `real`, if each link in it is followed. What does not
+/// exist stays as it is, because the operation may create it. After more than [`LINKS`] links,
+/// it is not known where the path leads.
+fn follow(mut real: PathBuf, path: &Path, links: &mut usize) -> Option<PathBuf> {
+    for part in path.components() {
+        if part == Component::ParentDir {
+            real.pop();
+            continue;
+        }
+        let next = real.join(part);
+        real = match fs::read_link(&next) {
+            Ok(target) if *links < LINKS => {
+                *links += 1;
+                follow(real, &target, links)?
+            }
+            Ok(_) => return None,
+            Err(_) => next,
+        };
+    }
+    Some(real)
+}
+
+/// `path`, in which each `..` takes away the name in front of it.
+fn without_parents(path: &Path) -> PathBuf {
+    let mut short = PathBuf::new();
+    for part in path.components() {
+        if part == Component::ParentDir {
+            short.pop();
+        } else {
+            short.push(part);
+        }
+    }
+    short
+}
+
+/// What the system knows the file at `path` by.
+fn file_id(path: &Path) -> Option<(u64, u64)> {
+    let metadata = fs::metadata(path).ok()?;
+    Some((metadata.dev(), metadata.ino()))
+}
+
+/// `text`, which a user wrote, with a full stop if it has no end.
+fn sentence(text: &str) -> String {
+    let end = if text.ends_with(['.', '!', '?']) {
+        ""
+    } else {
+        "."
+    };
+    format!("{text}{end}")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+    use std::path::{Path, PathBuf};
+
+    use nook_agent::{Answer, Operation, Refusal};
+    use nook_shell::Rules;
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::Guard;
+    use crate::environment::Environment;
+
+    struct Fixture {
+        home: TempHome,
+        repo: TestRepo,
+        worktree: PathBuf,
+    }
+
+    impl Fixture {
+        /// A worktree in the directory of Nook, as each task has one.
+        fn new() -> Self {
+            let home = TempHome::new();
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.write("file", "x\n").commit("a commit");
+            let worktree = home.nook_dir().join("worktrees/app/nook-1");
+            fs::create_dir_all(worktree.parent().unwrap()).unwrap();
+            repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
+            Self {
+                home,
+                repo,
+                worktree,
+            }
+        }
+
+        fn guard(&self, talks: bool) -> Guard {
+            let environment: Environment = [
+                ("PATH", std::env::var("PATH").unwrap()),
+                ("HOME", self.home.path().display().to_string()),
+            ]
+            .into_iter()
+            .collect();
+            let nook = self.home.nook_dir();
+            Guard::new(Rules::default(), &nook, &self.worktree, &environment, talks).unwrap()
+        }
+
+        /// Links `name` in the worktree to `target`.
+        fn link(&self, name: &str, target: impl AsRef<Path>) {
+            symlink(target, self.worktree.join(name)).unwrap();
+        }
+
+        /// The first of `count` links in the worktree, of which the last leads to `target`.
+        fn chain(&self, name: &str, count: usize, target: &str) -> String {
+            for at in 1..count {
+                self.link(&format!("{name}-{at}"), format!("{name}-{}", at + 1));
+            }
+            self.link(&format!("{name}-{count}"), target);
+            format!("{name}-1")
+        }
+    }
+
+    #[track_caller]
+    fn refusal(answer: Answer) -> Refusal {
+        match answer {
+            Answer::Refuse(refusal) => refusal,
+            Answer::Allow => panic!("it is allowed"),
+        }
+    }
+
+    fn command(line: &str) -> Operation {
+        Operation::Command {
+            command: line.to_owned(),
+        }
+    }
+
+    fn edit(paths: &[&str]) -> Operation {
+        Operation::Edit {
+            paths: paths.iter().map(|&path| path.to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn an_edit_is_refused_wherever_its_path_ends_up_in_nook_or_git() {
+        let fixture = Fixture::new();
+        let (home, nook) = (fixture.home.path(), fixture.home.nook_dir());
+        let git = fixture.repo.path().join(".git");
+        fs::create_dir_all(nook.join("projects/app")).unwrap();
+        fixture.link("to-nook", &nook);
+        fixture.link("to-app", nook.join("projects/app"));
+        // The file does not exist, and the link has no `/` in front.
+        fixture.link("to-new-file", "../../../nook.toml");
+        fixture.link("to-link", "to-new-file");
+        fs::create_dir_all(home.join("far/away")).unwrap();
+        symlink(home.join("far/away"), home.join("away")).unwrap();
+        let guard = fixture.guard(false);
+        let at = |dir: &Path, path: &str| dir.join(path).display().to_string();
+
+        for path in [
+            at(&nook, "nook.toml"),
+            at(&nook, "new/dir/file"),
+            at(&nook, "worktrees/app/nook-2/file"),
+            at(&fixture.worktree, "../../../nook.toml"),
+            at(&fixture.worktree, "to-nook/nook.toml"),
+            at(&fixture.worktree, "to-new-file"),
+            at(&fixture.worktree, "to-link"),
+            // The system goes up from where the link leads.
+            at(&fixture.worktree, "to-app/../../nook.toml"),
+            // An agent that takes out the `..` first gets there, and the system would not.
+            at(home, "away/../.nook/nook.toml"),
+            "../../../nook.toml".to_owned(),
+            "~/.nook/nook.toml".to_owned(),
+        ] {
+            let refusal = refusal(guard.answer(&edit(&[&path])));
+            assert!(refusal.reason.contains("directory of Nook"), "{path}");
+        }
+        for path in [
+            at(&git, "config"),
+            at(&git, "hooks/pre-push"),
+            at(&git, "worktrees/nook-1/HEAD"),
+            at(&fixture.worktree, ".git"),
+        ] {
+            let refusal = refusal(guard.answer(&edit(&[&path])));
+            assert!(refusal.reason.contains("the Git directory"), "{path}");
+        }
+        for path in [
+            at(&fixture.worktree, "file"),
+            at(&fixture.worktree, "new/.nook/nook.toml"),
+            at(&fixture.worktree, ".gitignore"),
+            at(&fixture.worktree, "../nook-1/file"),
+            at(home, ".nook-notes"),
+            at(home, "repo/file"),
+            "file".to_owned(),
+        ] {
+            assert_eq!(guard.answer(&edit(&[&path])), Answer::Allow, "{path}");
+        }
+    }
+
+    #[test]
+    fn an_edit_through_more_links_than_the_system_follows_is_refused() {
+        let fixture = Fixture::new();
+        let to_nook = "../../../nook.toml";
+        let to_file = fixture.chain("most", 40, "file");
+        let to_settings = fixture.chain("most-to-nook", 40, to_nook);
+        fixture.link("a", "b");
+        fixture.link("b", "a");
+        let too_many = [
+            fixture.chain("more", 41, "file"),
+            fixture.chain("more-to-nook", 41, to_nook),
+            "a/file".to_owned(),
+        ];
+        let guard = fixture.guard(false);
+
+        assert_eq!(guard.answer(&edit(&[&to_file])), Answer::Allow);
+        let known = refusal(guard.answer(&edit(&[&to_settings])));
+        assert!(known.reason.contains("directory of Nook"), "{known:?}");
+        for path in too_many {
+            let refusal = refusal(guard.answer(&edit(&[&path])));
+            assert!(refusal.reason.contains("symbolic links"), "{refusal:?}");
+        }
+    }
+
+    #[test]
+    fn one_path_is_enough() {
+        let fixture = Fixture::new();
+        let guard = fixture.guard(false);
+
+        let both = guard.answer(&edit(&["file", "~/.nook/nook.toml"]));
+
+        let Refusal { reason, instead } = refusal(both);
+        assert_eq!(
+            reason,
+            "Nothing was changed, because `~/.nook/nook.toml` belongs to the directory of Nook, \
+             with its settings and the results of all tasks."
+        );
+        assert_eq!(
+            instead,
+            "Change only files in your worktree. Go on without it, and say what is to be done."
+        );
+    }
+
+    #[test]
+    fn only_a_change_is_refused_and_not_a_look() {
+        let fixture = Fixture::new();
+        let path = "~/.nook/nook.toml".to_owned();
+        let read = Operation::Read { path };
+        assert_eq!(fixture.guard(false).answer(&read), Answer::Allow);
+    }
+
+    #[test]
+    fn the_aliases_are_those_of_the_user_and_the_repository_at_the_start() {
+        let fixture = Fixture::new();
+        let of_user = "[alias]\n\tp = status\n\tshare = push origin\n\tsafe = push\n";
+        fs::write(fixture.home.path().join(".gitconfig"), of_user).unwrap();
+        fixture.repo.git(&["config", "alias.p", "push"]);
+        fixture.repo.git(&["config", "alias.safe", "status"]);
+        let guard = fixture.guard(false);
+        fixture.repo.git(&["config", "alias.late", "push"]);
+
+        for line in ["git p", "git share"] {
+            let refusal = refusal(guard.answer(&command(line)));
+            assert!(refusal.reason.contains("\"git push\""), "{refusal:?}");
+        }
+        for line in ["git safe", "git late"] {
+            assert_eq!(guard.answer(&command(line)), Answer::Allow, "{line}");
+        }
+    }
+
+    #[test]
+    fn an_agent_whose_user_asked_for_it_is_told_how_the_user_does_it() {
+        let fixture = Fixture::new();
+        let alone = "Do not push. Commit your changes, and Nook pushes this branch after the \
+                     checks passed.";
+        let push = command("true && git push origin");
+
+        let Refusal { reason, instead } = refusal(fixture.guard(false).answer(&push));
+        assert_eq!(
+            reason,
+            "Nothing of this ran, because the rule \"git push\" of Nook forbids \
+             `git push origin`. It leaves the machine before the checks."
+        );
+        assert_eq!(instead, alone);
+
+        let guard = fixture.guard(true);
+        for (operation, start, action) in [
+            (push, alone, "`nook task pr`"),
+            (
+                edit(&["~/.nook/nook.toml"]),
+                "Change only files",
+                "with an editor",
+            ),
+            (edit(&[".git"]), "Use commands", "after this conversation"),
+        ] {
+            let Refusal { instead, .. } = refusal(guard.answer(&operation));
+            assert!(instead.starts_with(start), "{instead}");
+            let asked = "This also holds if the user asked you for it.";
+            assert!(
+                instead.contains(asked) && instead.contains(action),
+                "{instead}"
+            );
+        }
+    }
+}

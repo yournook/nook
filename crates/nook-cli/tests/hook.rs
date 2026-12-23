@@ -35,18 +35,16 @@ struct Fixture {
     home: TempHome,
     repo: TestRepo,
     claude: FakeClaude,
-    /// The daemon refuses the operations whose JSON contains this.
-    refused: &'static str,
 }
 
 impl Fixture {
-    fn new(refused: &'static str) -> Self {
-        Self::with_hooks(refused, true)
+    fn new() -> Self {
+        Self::with_hooks(true)
     }
 
     /// The settings of the user turn every hook off if `runs_hooks` is false. The agent
-    /// `plain` is the same program without its kind.
-    fn with_hooks(refused: &'static str, runs_hooks: bool) -> Self {
+    /// `plain` is the same program without its kind. A rule of the project forbids `mkdir`.
+    fn with_hooks(runs_hooks: bool) -> Self {
         let home = TempHome::new();
         let claude = FakeClaude::write_to(&home.path().join("claude"));
         let repo = TestRepo::init(home.path().join("repo"));
@@ -67,26 +65,18 @@ impl Fixture {
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\n{agent}\
              [[agent]]\nname = \"plain\"\n{agent}\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [[forbid]]\ncommands = [\"mkdir *\"]\nreason = \"The test forbids it\"\n"
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
-        Self {
-            home,
-            repo,
-            claude,
-            refused,
-        }
+        Self { home, repo, claude }
     }
 
-    /// The program `nook` in the repository. A daemon that it starts refuses what the
-    /// fixture says.
+    /// The program `nook` in the repository.
     fn command(&self, nook: &Path) -> Command {
         let mut command = self.home.command(nook);
         command.current_dir(self.repo.path());
-        if !self.refused.is_empty() {
-            command.env("NOOK_REFUSE_OPERATIONS", self.refused);
-        }
         command
     }
 
@@ -183,6 +173,12 @@ impl Fixture {
         ))
     }
 
+    /// A command that makes the file `name` and then runs `line`.
+    fn make_and(&self, name: &str, line: &str) -> (&'static str, Value) {
+        let path = self.home.path().join(name);
+        bash(&format!("touch '{}'; {line}", path.display()))
+    }
+
     fn read(&self, name: &str) -> String {
         fs::read_to_string(self.home.path().join(name)).expect("the file should be read")
     }
@@ -204,15 +200,8 @@ fn bash(command: &str) -> (&'static str, Value) {
     ("Bash", json!({ "command": command }))
 }
 
-/// The operation in the reason that the daemon of a test gives.
-#[track_caller]
-fn operation_in(refusal: Option<&String>) -> Value {
-    let refusal = refusal.expect("the operation should be refused");
-    let operation = refusal
-        .strip_prefix("Nook refuses this for a test: ")
-        .and_then(|rest| rest.strip_suffix(" Go on without it.\n"));
-    let operation = operation.unwrap_or_else(|| panic!("not the refusal of the daemon: {refusal}"));
-    serde_json::from_str(operation).expect("the operation is JSON")
+fn write(path: &str) -> (&'static str, Value) {
+    ("Write", json!({ "file_path": path, "content": "new text" }))
 }
 
 /// Runs `nook hook` as Claude Code does before a command.
@@ -254,12 +243,11 @@ fn assert_not_asked(output: &Output, reason: &str) {
 
 #[test]
 fn every_kind_of_operation_reaches_the_daemon_in_the_common_form() {
-    // In the JSON of each operation.
-    let fixture = Fixture::new("kind");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let calls = [
         bash("echo hi"),
-        ("Write", json!({ "file_path": "/w/a", "content": "new" })),
+        write("/w/a"),
         ("Read", json!({ "file_path": "/w/b" })),
         ("WebFetch", json!({ "url": "https://example.com" })),
         ("Agent", json!({ "description": "Look", "prompt": "p" })),
@@ -267,11 +255,13 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form() {
         ("mcp__db__drop", json!({ "id": 7 })),
     ];
 
-    let results = fixture.run(&calls);
+    fixture.run(&calls);
 
-    let arrived = results
-        .iter()
-        .map(|(_, refusal)| operation_in(refusal.as_ref()));
+    let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
+    let text = fs::read_to_string(file).expect("the file should be read");
+    let mut arrived = lines_of_first_run(&text);
+    arrived.retain(|line| line["type"] == "operation");
+    let arrived = arrived.iter_mut().map(|line| line["operation"].take());
     let expected = [
         json!({ "kind": "command", "command": "echo hi" }),
         json!({ "kind": "edit", "paths": ["/w/a"] }),
@@ -279,42 +269,144 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form() {
         json!({ "kind": "web", "target": "https://example.com" }),
         json!({ "kind": "subagent", "description": "Look" }),
         json!({ "kind": "skill", "name": "hello" }),
-        json!({ "kind": "other", "name": "mcp__db__drop", "input": { "id": 7 } }),
+        json!({ "kind": "other", "name": "mcp__db__drop" }),
     ];
     assert_eq!(arrived.collect::<Vec<_>>(), expected);
 }
 
 #[test]
-fn a_refusal_stops_only_its_operation_also_in_a_conversation() {
-    let fixture = Fixture::new("forbidden");
+fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest() {
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
-    let touch = |name: &str| {
-        bash(&format!(
-            "touch {}",
-            fixture.home.path().join(name).display()
-        ))
-    };
+    fixture.repo.git(&["config", "alias.share", "push"]);
+    // Each with its rule, and with the command that the agent is told.
+    let forbidden = [
+        ("git push origin HEAD", "git push", "git push origin HEAD"),
+        ("git share origin", "git push", "git push origin"),
+        ("gh pr merge 1", "gh", "gh pr merge 1"),
+        ("nook task approve 1", "nook", "nook task approve 1"),
+        ("mkdir made", "mkdir *", "mkdir made"),
+    ];
+    let alike = [
+        "echo git push",
+        "git stash list",
+        "true gh pr merge 1",
+        "echo 'nook task approve 1; mkdir made'",
+    ];
+    let mut calls: Vec<_> = forbidden
+        .iter()
+        .enumerate()
+        .map(|(at, (line, ..))| fixture.make_and(&format!("forbidden-{at}"), line))
+        .collect();
+    let lines = alike.iter().enumerate();
+    calls.extend(lines.map(|(at, line)| fixture.make_and(&format!("alike-{at}"), line)));
+    calls.push(bash("echo done > work"));
 
-    let results = fixture.run(&[touch("forbidden-1"), touch("allowed-1")]);
+    fixture.claude.will_call(&calls);
+    fixture.nook(&["run", "--wait", "do it"], 0);
 
-    assert_eq!(operation_in(results[0].1.as_ref())["kind"], "command");
-    assert_eq!(results[1], ("Bash".to_owned(), None));
-    assert!(!fixture.has("forbidden-1"));
-    assert!(fixture.has("allowed-1"));
-    // The hook of the user got both calls.
+    let results = fixture.claude.results().expect("the agent has ended");
+    let (refused, others) = results.split_at(forbidden.len());
+    for (at, ((line, rule, told), (_, refusal))) in forbidden.iter().zip(refused).enumerate() {
+        let refusal = refusal.as_deref().expect("it should be refused");
+        let start =
+            format!("Nothing of this ran, because the rule \"{rule}\" of Nook forbids `{told}`. ");
+        assert!(refusal.starts_with(&start), "{refusal}");
+        assert!(!fixture.has(&format!("forbidden-{at}")), "{line}");
+    }
+    let push = refused[0].1.as_deref().unwrap_or_default();
+    assert!(
+        push.ends_with("Nook pushes this branch after the checks passed.\n"),
+        "{push}"
+    );
+    assert!(
+        others.iter().all(|(_, refusal)| refusal.is_none()),
+        "{others:?}"
+    );
+    for (at, line) in alike.iter().enumerate() {
+        assert!(fixture.has(&format!("alike-{at}")), "{line}");
+    }
+    // The hook of the user got each call.
     let own = fixture.read("own-hook");
     assert!(
-        own.contains("forbidden-1") && own.contains("allowed-1"),
+        own.contains("forbidden-0") && own.contains("alike-0"),
         "{own}"
     );
+    let task = fixture.store().task(task_id()).expect("the task is read");
+    assert_eq!(task.state, TaskState::Passed);
+}
 
-    fixture.talk(&[touch("forbidden-2"), touch("allowed-2")]);
+#[test]
+fn a_conversation_refuses_too_and_names_what_the_user_can_do() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run(&[bash("echo done > work")]);
+
+    let task = fixture.talk(&[
+        fixture.make_and("forbidden", "git push"),
+        fixture.make_and("alike", "echo git push"),
+        bash("echo more > work"),
+    ]);
+
     let results = fixture.claude.results().expect("the agent has ended");
-
-    assert_eq!(operation_in(results[0].1.as_ref())["kind"], "command");
+    let refusal = results[0].1.as_deref().expect("it should be refused");
+    for part in ["also holds if the user asked you", "`nook task pr`"] {
+        assert!(refusal.contains(part), "{refusal}");
+    }
+    assert!(!fixture.has("forbidden"));
     assert_eq!(results[1].1, None);
-    assert!(!fixture.has("forbidden-2"));
-    assert!(fixture.has("allowed-2"));
+    assert!(fixture.has("alike"));
+    assert_eq!(task.state, TaskState::Passed);
+}
+
+#[test]
+fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let nook = fixture.home.nook_dir();
+    let settings = nook.join("nook.toml").display().to_string();
+    let hook = fixture.repo.path().join(".git/hooks/pre-push");
+    let results = fixture.run(&[
+        bash(&format!("ln -s '{}' link", nook.display())),
+        write(&settings),
+        write("link/nook.toml"),
+        write("../../../nook.toml"),
+        write(&hook.display().to_string()),
+        write("work"),
+        write("new/.nook/nook.toml"),
+    ]);
+
+    let is_refused: Vec<bool> = results.iter().map(|(_, told)| told.is_some()).collect();
+    assert_eq!(
+        is_refused,
+        [false, true, true, true, true, false, false],
+        "{results:?}"
+    );
+    for (at, place) in [(1, "directory of Nook"), (4, "the Git directory")] {
+        let refusal = results[at].1.as_deref().unwrap_or_default();
+        assert!(refusal.starts_with("Nothing was changed"), "{refusal}");
+        assert!(refusal.contains(place), "{refusal}");
+    }
+}
+
+#[test]
+fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    let add_rule = format!(
+        "printf '[[forbid]]\\ncommands = [\"rmdir\"]\\nreason = \"x\"\\n' >> '{}'",
+        settings.display()
+    );
+
+    let first = fixture.run(&[bash(&add_rule), fixture.make_and("first", "rmdir gone")]);
+    let second = fixture.run(&[fixture.make_and("second", "rmdir gone")]);
+
+    assert_eq!(first[1].1, None);
+    assert!(fixture.has("first"));
+    let refusal = second[0].1.as_deref().expect("it should be refused");
+    assert!(refusal.contains("the rule \"rmdir\""), "{refusal}");
+    assert!(!fixture.has("second"));
 }
 
 /// The lines of a file with operations, without the run, which is the first, and the times.
@@ -333,7 +425,7 @@ fn lines_of_first_run(text: &str) -> Vec<Value> {
 
 #[test]
 fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
-    let fixture = Fixture::new("forbidden");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let path = |name: &str| fixture.home.path().join(name).display().to_string();
     // The agent runs until the next daemon stops it.
@@ -341,11 +433,8 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
     let last = format!("touch '{}'; {never}", path("last"));
     fixture.claude.will_call(&[
         bash("true"),
-        (
-            "Write",
-            json!({ "file_path": "/w/a", "content": "new text" }),
-        ),
-        bash("echo forbidden"),
+        write("/w/a"),
+        bash("mkdir forbidden"),
         bash("exit 3"),
         ("mcp__db__add", json!({ "row": "new text" })),
         bash(&last),
@@ -382,11 +471,11 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
     let command = |command: &str| json!({ "kind": "command", "command": command });
     let ended = |call: &str, end: &str| json!({ "type": "ended", "run": null, "at_ms": null, "call": call, "end": end });
     let refusal = json!({
-        "reason": "Nook refuses this for a test: \
-                   {\"kind\":\"command\",\"command\":\"echo forbidden\"}",
-        "instead": "Go on without it.",
+        "reason": "Nothing of this ran, because the rule \"mkdir *\" of Nook forbids \
+                   `mkdir forbidden`. The test forbids it.",
+        "instead": "Go on without it, and tell the user what is to be done.",
     });
-    let mut refused = asked("call-3", command("echo forbidden"));
+    let mut refused = asked("call-3", command("mkdir forbidden"));
     refused["answer"] = "refuse".into();
     refused["reason"] = refusal["reason"].clone();
     refused["instead"] = refusal["instead"].clone();
@@ -411,8 +500,8 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
         [
             "command succeeded true",
             "edit succeeded /w/a",
-            "command refused echo forbidden (Nook refuses this for a test: \
-             {\"kind\":\"command\",\"command\":\"echo forbidden\"})",
+            "command refused mkdir forbidden (Nothing of this ran, because the rule \"mkdir *\" of \
+             Nook forbids `mkdir forbidden`. The test forbids it.)",
             "command failed exit 3",
             "other succeeded mcp__db__add",
             &format!("command allowed {}", one_line(&last)),
@@ -435,7 +524,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
         fixture.told_events(),
         [
             json!({ "session": "fake" }),
-            json!({ "operation": command("echo forbidden"), "refusal": refusal }),
+            json!({ "operation": command("mkdir forbidden"), "refusal": refusal }),
         ]
     );
 }
@@ -443,7 +532,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon() {
 #[test]
 fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
     const LIMIT: u64 = 64 * 1024 * 1024;
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
     // As if there had been many before. The hole in the file takes no space on the disk.
@@ -473,7 +562,7 @@ fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
 
 #[test]
 fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not() {
-    let fixture = Fixture::with_hooks("", false);
+    let fixture = Fixture::with_hooks(false);
     let _stop = StopDaemon(&fixture.home);
     let make = |name: &str| bash(&format!("echo x > {name}"));
     let reason = |run: u32| {
@@ -507,7 +596,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not() {
 
 #[test]
 fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations() {
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     fixture.run(&[bash("true \u{1b}[2J\u{202e}\r\nfalse")]);
     fixture.talk(&[bash("echo x > second")]);
@@ -545,7 +634,7 @@ fn a_message_that_asks_nothing_never_blocks_the_agent() {
 
 #[test]
 fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status() {
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
 
     fixture.run(&[fixture.tell_secret("first")]);
@@ -567,7 +656,7 @@ fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status() {
 
 #[test]
 fn a_run_changes_no_file_of_the_user() {
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let dir = fixture.home.path().join(".claude");
     fs::create_dir(&dir).expect("the directory should be created");
@@ -589,7 +678,7 @@ fn a_run_changes_no_file_of_the_user() {
 
 #[test]
 fn nothing_happens_once_nook_is_gone() {
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let nook = fixture.home.path().join("nook");
     // Another process writes it, because on Linux nobody can run a file that a child of
@@ -714,7 +803,7 @@ fn an_operation_is_refused_if_the_agent_says_too_little() {
 #[ignore = "it measures and checks no time"]
 fn time_of_a_hook() {
     const ROUNDS: usize = 300;
-    let fixture = Fixture::new("");
+    let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let done = fixture.home.path().join("done");
     let wait = wait_until_exists(&format!("'{}'", done.display()));

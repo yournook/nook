@@ -32,12 +32,28 @@ fn start(dir: &Path, script: &str) -> Child {
         .expect("the script should start")
 }
 
-/// The one process that `script` has started, once it is there.
-fn waiting_process(script: &Child) -> u32 {
-    wait_until(LONG, || match child_processes(script.id())[..] {
+/// Checks that the shell with the pid `script` comes to wait in a single process.
+#[track_caller]
+fn assert_waits_in_one_process(script: u32) {
+    let waiting = wait_until(LONG, || match child_processes(script)[..] {
         [process] => Ok(process),
         ref others => Err(others.to_vec()),
-    })
+    });
+    // A wait that starts a process in each round has another one, or none, at some of these.
+    for _ in 0..5 {
+        assert_eq!(child_processes(script), [waiting]);
+        assert_eq!(child_processes(waiting), [0_u32; 0]);
+    }
+}
+
+/// Goes in front of a wait in a script, whose perl then has the clock of [`stop_clock`].
+const STOPPED_CLOCK: &str = "export PERL5LIB=\"$PWD\" PERL5OPT=-MClock";
+
+/// Writes a clock that stands still until there is a file `new-second` in `dir`.
+fn stop_clock(dir: &Path) {
+    let clock = "package Clock; $^T = 1000; \
+                 *CORE::GLOBAL::time = sub () { -e 'new-second' ? 1001 : 1000 }; 1;";
+    fs::write(dir.join("Clock.pm"), clock).unwrap();
 }
 
 fn wait_until_gone(group: u32) {
@@ -57,12 +73,7 @@ fn assert_waits_for(waits: &str, prepare: impl FnOnce(&Path), change: impl FnOnc
     let mut script = start(dir, &format!("{waits}; exit 7"));
     let _group = KillOnDrop(script.id());
 
-    let waiting = waiting_process(&script);
-    // A wait that starts a process in each round has another one, or none, at some of these.
-    for _ in 0..5 {
-        assert_eq!(child_processes(script.id()), [waiting], "{waits}");
-        assert_eq!(child_processes(waiting), [0_u32; 0], "{waits}");
-    }
+    assert_waits_in_one_process(script.id());
     change(dir);
 
     let status = script.wait().expect("the script can be waited for");
@@ -131,12 +142,16 @@ fn killed_test_fixture() {
     end_with_the_parent();
     let dir = Path::new(&dir);
     fs::write(dir.join("there"), "text").unwrap();
+    stop_clock(dir);
     // If the command only ended without ending the shell, the script would go on.
     let mut scripts: Vec<Child> = [
         wait_until_exists("never"),
         wait_while_exists("there"),
         wait_until_written("never"),
         wait_while_larger("there", 1),
+        format!("{STOPPED_CLOCK}; {}", wait_for_a_new_second()),
+        // The input is no terminal, so it never has this size.
+        wait_for_window_size(30, 90),
         wait_with_traps(&wait_until_exists("never")),
         keep_printing(".", 6000),
     ]
@@ -250,6 +265,15 @@ fn nothing_is_left_when_a_test_is_killed_while_scripts_wait() {
 }
 
 #[test]
+fn a_script_waits_as_long_as_the_second_lasts() {
+    assert_waits_for(
+        &format!("{STOPPED_CLOCK}; {}", wait_for_a_new_second()),
+        stop_clock,
+        |dir| fs::write(dir.join("new-second"), "").unwrap(),
+    );
+}
+
+#[test]
 fn a_script_waits_for_a_new_second() {
     let script = format!("date +%s; {}; date +%s", wait_for_a_new_second());
     let output = Command::new("/bin/sh")
@@ -278,6 +302,7 @@ fn a_script_waits_for_the_size_of_its_terminal() {
     let mut terminal = Terminal::spawn(command, &TerminalOptions::default().size(30, 90));
 
     terminal.wait_for_text(LONG, "first");
+    assert_waits_in_one_process(terminal.pid());
     assert!(!terminal.screen_text().contains("second"));
     terminal.resize(20, 60);
 

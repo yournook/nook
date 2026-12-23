@@ -26,6 +26,7 @@ use crate::event::{CommitRecorded, DiffSummary, RefChange, StateChanged, Worktre
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
+use crate::no_push::without_push;
 use crate::operation::Hooks;
 use crate::paths::NookDir;
 use crate::prepared;
@@ -151,7 +152,7 @@ impl TaskRun<'_> {
             project: self.project,
             agent,
             prompt: opening.as_deref().or(prompt.as_deref()),
-            environment: &self.environment,
+            environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
         };
@@ -203,8 +204,7 @@ impl TaskRun<'_> {
     /// settings of the first run, so they are kept and the rest is read again.
     /// If the user gave the checks that did not finish more time, only those run.
     async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
-        let history = store.history(task.id)?;
-        let (commit, changes) = recheck::verified(task.id, &history)?;
+        let mut history = store.history(task.id)?;
         let mut loaded = self.loaded.clone();
         if let Some(worktree) = history.worktree() {
             loaded.config.worktree.clone_from(worktree);
@@ -212,6 +212,13 @@ impl TaskRun<'_> {
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
         let before = self.look_before(task).await?;
+        if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
+            let config = &loaded.config.worktree;
+            self.bring_in(store, task, &history, config, &before, merged)
+                .await?;
+            history = store.history(task.id)?;
+        }
+        let (commit, changes) = recheck::verified(task.id, &history)?;
         let checked = Checked {
             commit,
             changes,
@@ -220,6 +227,32 @@ impl TaskRun<'_> {
             goes_on_from: history.goes_on_from,
         };
         self.run_checks(store, task, checked, &before).await
+    }
+
+    /// Moves the branch and the worktree of `task` to `merged`, which has newer changes of the
+    /// earlier tasks, and records it as the commit to verify.
+    async fn bring_in(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        history: &History,
+        config: &config::Worktree,
+        before: &Before,
+        merged: String,
+    ) -> Result<(), Error> {
+        let git = before.git.clone();
+        spawn_blocking(move || {
+            git.read("HEAD")?;
+            // Otherwise git takes every file for changed, because it does not know their times.
+            git.git(["update-index", "-q", "--refresh"]).succeeds()?;
+            let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
+            git.git(merge).args([merged]).run()
+        })
+        .await
+        .expect("moving the branch does not panic")?;
+        let start = history.base_commit.as_deref().unwrap_or_default();
+        self.commit(store, task, start, config, before).await?;
+        Ok(())
     }
 
     /// Finds the worktree of an earlier run, or creates it: from the branch if the
@@ -248,6 +281,7 @@ impl TaskRun<'_> {
                 contains: Vec::new(),
                 from_github: None,
             };
+            let mut taken = None;
             match found {
                 Found::Worktree { base_commit } => return Ok(Some(base_commit)),
                 Found::Branch { base_commit } => {
@@ -266,20 +300,21 @@ impl TaskRun<'_> {
                             store.record_start_conflict(task.id, conflict)?;
                             return Ok(None);
                         }
-                        Start::At {
-                            commit,
-                            from_github,
-                        } => {
-                            worktree::create_at(&lock, &git_dir, &task, &commit)?;
-                            created.base_commit = commit;
+                        Start::At(built_on) => {
+                            worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
+                            created.base_commit.clone_from(&built_on.start);
                             created.contains.clone_from(&task.after);
-                            created.from_github = from_github;
+                            created.from_github.clone_from(&built_on.from_github);
+                            taken = Some(built_on).filter(|it| !it.of.is_empty());
                         }
                     }
                 }
             }
             let base_commit = created.base_commit.clone();
             store.record_worktree_created(task.id, created)?;
+            if let Some(taken) = taken {
+                store.record_changes_taken(task.id, taken)?;
+            }
             Ok(Some(base_commit))
         })
         .await
@@ -305,6 +340,15 @@ impl TaskRun<'_> {
             logs: &self.logs(task),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
+    }
+
+    /// The environment for the agent of `task`, in which Git does not push. The setup, the
+    /// checks, and Nook itself do not get it.
+    async fn environment_of_agent(&self, task: &Task) -> Result<Environment, Error> {
+        let (environment, worktree) = (self.environment.clone(), task.worktree.clone());
+        spawn_blocking(move || without_push(&environment, &worktree))
+            .await
+            .expect("reading the remotes does not panic")
     }
 
     /// The agent of an earlier run may have changed what the worktree points to, so

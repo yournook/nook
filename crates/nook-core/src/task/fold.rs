@@ -7,7 +7,10 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use crate::event::{CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated};
+use crate::earlier::{Earlier, look};
+use crate::event::{
+    CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
+};
 use crate::queue::{Turn, arrange};
 use crate::task::{Task, TaskId, TaskState};
 
@@ -24,6 +27,12 @@ pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent)
             | Event::StartConflicted(_)
     ) {
         arrange(tasks);
+    }
+    if matches!(
+        recorded.event,
+        Event::CommitRecorded(_) | Event::DiffSummaryRecorded(_) | Event::ChangesTaken(_)
+    ) {
+        look(tasks);
     }
 }
 
@@ -52,6 +61,7 @@ impl Task {
             talks: created.interactive,
             after: created.after,
             held_back_by: Vec::new(),
+            earlier: Vec::new(),
             priority: created.priority,
             turn: is_pending.then(|| Turn::new(recorded.recorded_at)),
             state_since: recorded.recorded_at,
@@ -99,6 +109,9 @@ impl Task {
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
             }
             Event::CommitRecorded(recorded) => self.commit = Some(recorded.commit.clone()),
+            Event::ChangesTaken(built_on) => {
+                self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
+            }
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.commit = None,
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
             Event::PullRequestRecorded(pull_request) => {
@@ -146,7 +159,8 @@ impl Task {
             | Event::ConfigRecorded(_)
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
-            | Event::AgentUnheard(_) => {}
+            | Event::AgentUnheard(_)
+            | Event::UpdatePrepared(_) => {}
         }
     }
 
@@ -184,8 +198,13 @@ impl Task {
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
         }
-        if change.decision.is_some() {
+        if let Some(decision) = &change.decision {
             self.note = None;
+            if matches!(decision.verdict, Verdict::Approved { .. }) {
+                for earlier in &mut self.earlier {
+                    earlier.had.clone_from(&earlier.now);
+                }
+            }
         }
     }
 

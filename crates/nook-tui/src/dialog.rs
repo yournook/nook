@@ -169,6 +169,7 @@ fn large_buttons(
         Action::Stop => "Stop".to_owned(),
         Action::Fix => "Fix".to_owned(),
         Action::Retry => "Run again".to_owned(),
+        Action::Update => "Update".to_owned(),
         Action::Recheck => "Check again".to_owned(),
         Action::Merge => "Merge".to_owned(),
         Action::Close => "Close the pull request".to_owned(),

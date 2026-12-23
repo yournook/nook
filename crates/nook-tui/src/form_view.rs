@@ -267,7 +267,10 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             let rows = form.text.height(frame_width.saturating_sub(6));
             u16::try_from(rows).unwrap_or(u16::MAX)
         }
-        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::Merge, _)
+        Purpose::Act(
+            Action::Stop | Action::Fix | Action::Update | Action::Recheck | Action::Merge,
+            _,
+        )
         | Purpose::Issue(_) => 0,
     }
 }
@@ -676,6 +679,12 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             line(&from, text);
             line(&gets, text);
             line(&without, dim);
+        }
+        Action::Update => {
+            says.title = format!("Bring the new changes into task {task}?");
+            line("What the tasks that it needs have now is merged", text);
+            line("into its branch, and the gates run again.", text);
+            line("The agent does not run.", text);
         }
         Action::Recheck if form.more_time => {
             says.title = format!("Give task {task} more time?");

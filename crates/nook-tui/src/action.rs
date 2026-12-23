@@ -22,6 +22,8 @@ pub(crate) enum Action {
     Fix,
     /// Run the agent again with the prompt of the task.
     Retry,
+    /// Bring in what the tasks that it needs have now, and run the gates again.
+    Update,
     Recheck,
     /// Push the branch and open a pull request, or push to the one that is open.
     PullRequest,
@@ -34,12 +36,13 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
         Self::Fix,
         Self::Retry,
+        Self::Update,
         Self::Recheck,
         Self::PullRequest,
         Self::Merge,
@@ -55,6 +58,7 @@ impl Action {
             Self::Stop => &[Trigger::Interrupted],
             Self::Fix => &[Trigger::Fix],
             Self::Retry => &[Trigger::Retry],
+            Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
             Self::PullRequest | Self::Merge | Self::Close => &[],
             Self::Drop => &[Trigger::Drop],
@@ -74,7 +78,8 @@ impl Action {
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
-            Self::Recheck if was_rejected(overview) => false,
+            Self::Recheck | Self::Update if was_rejected(overview) => false,
+            Self::Update if !overview.is_behind() => false,
             _ => self.is_allowed_in(overview.state),
         }
     }
@@ -107,6 +112,7 @@ impl Action {
             Self::Reject => "r",
             Self::Stop => "s",
             Self::Fix | Self::Retry => "t",
+            Self::Update => "U",
             Self::Recheck => "c",
             Self::PullRequest => "p",
             Self::Merge => "m",
@@ -127,6 +133,7 @@ impl Action {
             Self::Stop => "stop",
             Self::Fix => "fix",
             Self::Retry => "retry",
+            Self::Update => "update",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
             Self::Merge => "merge",
@@ -170,6 +177,7 @@ impl Action {
             Self::Stop => "stopped",
             Self::Fix => "fixed",
             Self::Retry => "run again",
+            Self::Update => "updated",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
             Self::Merge => "merged",
@@ -183,7 +191,7 @@ impl Action {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
             Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
-            Self::Fix | Self::Retry | Self::Recheck => Hue::Blue,
+            Self::Fix | Self::Retry | Self::Update | Self::Recheck => Hue::Blue,
         }
     }
 }

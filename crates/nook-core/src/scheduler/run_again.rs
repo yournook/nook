@@ -1,11 +1,11 @@
-//! Another run of a task that has ended: a retry, a fix, a conversation, or a recheck.
+//! Another run of a task that has ended: a retry, a fix, a conversation, a recheck, or an update.
 //! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
 
 use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
-use crate::event::{Retry, StateChanged};
+use crate::event::{Event, Retry, StateChanged, Update};
 use crate::limit::GateLimit;
 use crate::prepared;
 use crate::project::{ProjectName, Registry};
@@ -36,6 +36,9 @@ pub(super) enum Runs {
     /// did not finish. Refused if every slot is in use, because what was verified could
     /// change while the task waited.
     Checks(Vec<GateLimit>),
+    /// The checks, on the commit that this makes of the one that was checked. Refused like a
+    /// recheck.
+    Update(Update),
 }
 
 impl Scheduler {
@@ -62,9 +65,14 @@ impl Scheduler {
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
         // Found again when the run starts.
-        if let Runs::Checks(_) = again.runs {
+        let checks = match again.runs {
+            Runs::Checks(_) => Some("rechecked"),
+            Runs::Update(_) => Some("updated"),
+            Runs::Agent(..) | Runs::Conversation(_) => None,
+        };
+        if let Some(done) = checks {
             let (commit, _) = recheck::verified(id, &history)?;
-            ensure_at(repo, id, &task.branch, commit, "rechecked")?;
+            ensure_at(repo, id, &task.branch, commit, done)?;
             if !has_worktree(repo, &task)? || !task.worktree.exists() {
                 return Err(worktree_gone(id, &task.worktree));
             }
@@ -105,7 +113,12 @@ impl Scheduler {
                 // Queued tasks have waited longer, so they take free slots first.
                 self.fill(running, &mut store, project, &read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
-                store.change_state_in_slot(id, change, limit)?
+                store.change_state_in_slot(id, Vec::new(), change, limit)?
+            }
+            Runs::Update(update) => {
+                self.fill(running, &mut store, project, &read)?;
+                let update = vec![Event::UpdatePrepared(Box::new(update))];
+                store.change_state_in_slot(id, update, change(Trigger::Update, reason)?, limit)?
             }
         };
         Ok(self.start_requested(running, &mut store, project, &read, task))

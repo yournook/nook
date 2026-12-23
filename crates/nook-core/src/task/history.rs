@@ -12,7 +12,7 @@ use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal,
-    StateChanged, WorktreePrepared,
+    StateChanged, Update, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -63,6 +63,9 @@ pub(crate) struct History {
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
     pub(crate) bases: Bases,
+    /// The update with newer changes of earlier tasks that the run brings in, until the branch
+    /// has it or the run has ended.
+    pub(crate) update: Option<Update>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// What nook put in the worktree.
@@ -175,6 +178,12 @@ impl History {
                     self.readiness = Readiness::Unprepared;
                 }
             }
+            Event::ChangesTaken(built_on) => {
+                self.base_commit = Some(built_on.start);
+                self.bases.add(built_on.from_github);
+                self.update = None;
+            }
+            Event::UpdatePrepared(update) => self.update = Some(*update),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.process_group = Some(started),
             Event::AgentPrompted(prompted) => {
@@ -264,6 +273,8 @@ impl History {
             self.found = std::mem::take(&mut self.before);
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
+            // Only the run that it started brings it in.
+            self.update = None;
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);

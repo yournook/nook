@@ -140,6 +140,7 @@ mod tests {
                 reason: "waiting for one of 1 slots".to_owned(),
                 waiting_check: None,
                 held_back_by: Vec::new(),
+                about_earlier: None,
                 priority,
                 turn: Some(Turn {
                     since: UNIX_EPOCH,

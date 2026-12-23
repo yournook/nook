@@ -49,6 +49,7 @@ mod session;
 mod status;
 mod subscription;
 mod task_log;
+mod update;
 
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;
@@ -220,6 +221,11 @@ impl Scheduler {
     /// Where the agents say what they do.
     pub(crate) fn hooks(&self) -> &Hooks {
         &self.0.hooks
+    }
+
+    /// What starts and stops the agents.
+    pub(crate) fn supervisor(&self) -> &Supervisor {
+        &self.0.supervisor
     }
 
     /// Keeps and answers what an agent says, as [`Hooks::hear`] does.

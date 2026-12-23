@@ -44,6 +44,8 @@ pub(crate) struct StepCommand<'h> {
     trimmer: Trimmer,
     /// Only a step on a terminal has them.
     terminal: Option<(Pts, Screen<'h>)>,
+    /// Whether it is the agent, which may not decide about tasks.
+    pub(crate) is_agent: bool,
 }
 
 /// What the terminal of an interactive step calls itself. The clients show its
@@ -91,6 +93,7 @@ impl Surroundings<'_> {
             command,
             trimmer,
             terminal,
+            is_agent: false,
         })
     }
 }
@@ -147,6 +150,7 @@ pub(crate) async fn run(
         command,
         trimmer,
         terminal,
+        is_agent,
     } = command;
     let (terminal, mut screen) = terminal.unzip();
     // Read before the process starts, so that a failure leaves no process.
@@ -155,7 +159,11 @@ pub(crate) async fn run(
     // Taken before the process starts, because recording its group takes time
     // in which the step already runs.
     let started = Instant::now();
-    let mut spawned = supervisor.spawn(command, terminal)?;
+    let mut spawned = if is_agent {
+        supervisor.spawn_agent(command, terminal)
+    } else {
+        supervisor.spawn(command, terminal)
+    }?;
     let (pgid, trace) = (spawned.pgid, spawned.trace.take());
     if let Err(error) = store.record_process_group(id, ProcessGroupStarted { pgid, boot_id }) {
         // Nobody reads the output, so the process could not finish its exit.

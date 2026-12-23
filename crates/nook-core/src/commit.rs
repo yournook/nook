@@ -29,6 +29,7 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config;
+use crate::earlier;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
 use crate::private;
@@ -89,13 +90,19 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let bases = store.history(task.id)?.bases;
-    let (recorded, summary) = {
+    let history = store.history(task.id)?;
+    // The earlier tasks can have changed since the run began.
+    let now = store.task(task.id)?;
+    let (recorded, summary, taken) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
         spawn_blocking(move || {
-            let base_commit = bases.merged(&git, &base_commit)?;
+            let taken = earlier::taken_since(&git, &now, &history, &base_commit)?;
+            let mut bases = history.bases;
+            bases.add(taken.as_ref().and_then(|taken| taken.from_github.clone()));
+            let start = taken.as_ref().map_or(&base_commit, |taken| &taken.start);
+            let base_commit = bases.merged(&git, start)?;
             let recorded = commit(&git, &task, &base_commit, &prepared)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch).map_err(|source| {
@@ -105,7 +112,7 @@ async fn commit_and_record(
                 )
             })?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
-            Ok::<_, Error>((recorded, summary))
+            Ok::<_, Error>((recorded, summary, taken))
         })
         .await
         .expect("committing does not panic")?
@@ -117,6 +124,9 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
+    if let Some(taken) = taken {
+        store.record_changes_taken(task.id, taken)?;
+    }
     store.record_commit(task.id, recorded.clone())?;
     store.record_diff_summary(task.id, summary.clone())?;
     Ok((recorded, summary))

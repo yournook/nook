@@ -169,6 +169,9 @@ pub enum SignalKind {
     /// An agent whose kind tells Nook that it has started ended without doing so, and nobody
     /// has decided about the task since.
     AgentUnheard,
+    /// An earlier task whose changes the task started from has another commit now, which the
+    /// task does not have.
+    EarlierTaskChanged,
 }
 
 impl SignalKind {

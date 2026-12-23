@@ -11,6 +11,7 @@ $ nook status --json
       "reason": "waiting for one of 3 slots",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": {
         "since_ms": 1700000000000,
@@ -28,6 +29,7 @@ $ nook status --json
       "reason": "a slot was free",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -39,6 +41,7 @@ $ nook status --json
       "reason": "the worktree is ready",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -50,6 +53,7 @@ $ nook status --json
       "reason": "the agent exited with code 0",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -61,6 +65,7 @@ $ nook status --json
       "reason": "every check passed",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -72,6 +77,7 @@ $ nook status --json
       "reason": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -83,6 +89,7 @@ $ nook status --json
       "reason": "setup exited with code 1:\nno \u001b[31mlockfile\n",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -94,6 +101,7 @@ $ nook status --json
       "reason": "cleaned by the user",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -105,6 +113,7 @@ $ nook status --json
       "reason": "every check passed, but nothing changed compared to the base commit ba5e",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -116,6 +125,7 @@ $ nook status --json
       "reason": "the empty change is intended",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -127,6 +137,7 @@ $ nook status --json
       "reason": "not wanted:\n\u001b[31mred",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -138,6 +149,7 @@ $ nook status --json
       "reason": "the gate \"mutants\" exited with code 2",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -149,6 +161,7 @@ $ nook status --json
       "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -160,6 +173,7 @@ $ nook status --json
       "reason": "every check passed",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -171,6 +185,7 @@ $ nook status --json
       "reason": "PR #40",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -190,6 +205,7 @@ $ nook status --json
         }
       },
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -209,6 +225,7 @@ $ nook status --json
         }
       },
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -220,6 +237,7 @@ $ nook status --json
       "reason": "the agent exited with code 0",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -231,6 +249,7 @@ $ nook status --json
       "reason": "stopped by the user",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -242,6 +261,7 @@ $ nook status --json
       "reason": "checks failed: \"clippy\" exited with code 101",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -253,6 +273,7 @@ $ nook status --json
       "reason": "every check passed",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -273,6 +294,7 @@ $ nook status --json
           "state": "failed"
         }
       ],
+      "about_earlier": null,
       "priority": "normal",
       "turn": {
         "since_ms": 1700000000000,
@@ -308,6 +330,7 @@ $ nook status 1 --json
     "reason": "waiting for one of 3 slots",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": {
       "since_ms": 1700000000000,
@@ -382,6 +405,7 @@ $ nook status 2 --json
     "reason": "a slot was free",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -459,6 +483,7 @@ $ nook status 3 --json
     "reason": "the worktree is ready",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -544,6 +569,7 @@ $ nook status 4 --json
     "reason": "the agent exited with code 0",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -670,6 +696,7 @@ $ nook status 5 --json
     "reason": "every check passed",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -778,6 +805,7 @@ $ nook status 6 --json
     "reason": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -967,6 +995,7 @@ $ nook status 7 --json
     "reason": "setup exited with code 1:\nno \u001b[31mlockfile\n",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1044,6 +1073,7 @@ $ nook status 8 --json
     "reason": "cleaned by the user",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1140,6 +1170,7 @@ $ nook status 9 --json
     "reason": "every check passed, but nothing changed compared to the base commit ba5e",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1305,6 +1336,7 @@ $ nook status 10 --json
     "reason": "the empty change is intended",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1475,6 +1507,7 @@ $ nook status 11 --json
     "reason": "not wanted:\n\u001b[31mred",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1645,6 +1678,7 @@ $ nook status 12 --json
     "reason": "the gate \"mutants\" exited with code 2",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1793,6 +1827,7 @@ $ nook status 13 --json
     "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -1939,6 +1974,7 @@ $ nook status 14 --json
     "reason": "every check passed",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2083,6 +2119,7 @@ $ nook status 15 --json
     "reason": "PR #40",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2232,6 +2269,7 @@ $ nook status 16 --json
       }
     },
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2371,6 +2409,7 @@ $ nook status 17 --json
       }
     },
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2502,6 +2541,7 @@ $ nook status 18 --json
     "reason": "the agent exited with code 0",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2662,6 +2702,7 @@ $ nook status 19 --json
     "reason": "stopped by the user",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2822,6 +2863,7 @@ $ nook status 20 --json
     "reason": "checks failed: \"clippy\" exited with code 101",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -2989,6 +3031,7 @@ $ nook status 21 --json
     "reason": "every check passed",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -3159,6 +3202,7 @@ $ nook status 22 --json
         "state": "failed"
       }
     ],
+    "about_earlier": null,
     "priority": "normal",
     "turn": {
       "since_ms": 1700000000000,

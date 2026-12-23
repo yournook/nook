@@ -115,6 +115,9 @@ pub enum Trigger {
     /// The agent that was to fix a Failed task ended well and changed nothing. The caller
     /// knows where it was started; the table does not.
     NothingFixed,
+    /// The user asked that the branch of a task that has ended gets newer changes of the tasks
+    /// that it needs. Its checks run again, with a free slot.
+    Update,
 }
 
 impl Trigger {
@@ -140,7 +143,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         CheckNotStarted, ChecksPassed, Clean, CommitFailed, DaemonCrashed, DependenciesMet,
         DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge, NothingChanged, NothingFixed,
         PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
-        RunAtLimit, RunWaiting, SettingsChanged, SignalsFound, SlotFreed, Talk,
+        RunAtLimit, RunWaiting, SettingsChanged, SignalsFound, SlotFreed, Talk, Update,
     };
 
     let accepted = match from {
@@ -178,12 +181,24 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(NeedsReview) => matches!(
             trigger,
-            Approve | Reject | Clean | Drop | Merge | Recheck | Talk
+            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Update
         ),
-        Some(Passed) => matches!(trigger, Clean | Drop | Merge | Talk | Fix | FixAtLimit),
+        Some(Passed) => matches!(
+            trigger,
+            Clean | Drop | Merge | Talk | Fix | FixAtLimit | Update
+        ),
         Some(Failed) => matches!(
             trigger,
-            Clean | Drop | Merge | Recheck | Retry | RetryAtLimit | Talk | Fix | FixAtLimit
+            Clean
+                | Drop
+                | Merge
+                | Recheck
+                | Retry
+                | RetryAtLimit
+                | Talk
+                | Fix
+                | FixAtLimit
+                | Update
         ),
         Some(Error) => matches!(
             trigger,
@@ -203,7 +218,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         RunWaiting | DependencyOpen | ChangesConflict => Waiting,
         RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet => Queued,
         PreparationSucceeded | Talk => Running,
-        AgentSucceeded | Recheck => Verifying,
+        AgentSucceeded | Recheck | Update => Verifying,
         ChecksPassed | Approve | NothingChanged => Passed,
         SignalsFound => NeedsReview,
         CheckFailed | Reject | NothingFixed => Failed,
@@ -426,8 +441,8 @@ mod tests {
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
     /// issue #108, the merge of issue #111, the fix of issue #145, and the waiting for
-    /// other tasks of issue #320.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 60] = [
+    /// other tasks of issue #320, and the update of issue #332.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 63] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (None, Trigger::RunWaiting, Waiting),
@@ -488,6 +503,9 @@ mod tests {
         (Some(Failed), Trigger::Fix, Preparing),
         (Some(Failed), Trigger::FixAtLimit, Queued),
         (Some(Running), Trigger::NothingFixed, Failed),
+        (Some(NeedsReview), Trigger::Update, Verifying),
+        (Some(Passed), Trigger::Update, Verifying),
+        (Some(Failed), Trigger::Update, Verifying),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {

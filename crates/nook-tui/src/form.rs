@@ -285,7 +285,12 @@ impl Form {
                 &[Row::Title, Row::Text]
             }
             Purpose::Act(
-                Action::Stop | Action::Fix | Action::Recheck | Action::PullRequest | Action::Merge,
+                Action::Stop
+                | Action::Fix
+                | Action::Update
+                | Action::Recheck
+                | Action::PullRequest
+                | Action::Merge,
                 _,
             )
             | Purpose::Issue(_) => &[],
@@ -542,6 +547,8 @@ impl App {
                 sentence(&error.to_string())
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
+            } else if action == Action::Update && !overview.is_behind() {
+                format!("Task {id} has the last changes of the tasks that it needs.")
             } else if action.is_allowed_in(state) {
                 format!("You rejected task {id}, so it cannot be {done}.")
             } else {
@@ -931,6 +938,7 @@ impl App {
                 },
             },
             Action::Stop => Request::StopTask { project, task },
+            Action::Update => Request::UpdateTask { project, task },
             Action::Recheck => {
                 self.ensure_seen(form, task, "results")?;
                 let more_time = if form.more_time {
@@ -1497,6 +1505,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
     };
     let id = task.id;
+    let is_pushed = matches!(response, Response::TaskDecided { is_pushed, .. } if *is_pushed);
     let waits = task.state.is_pending();
     let for_what = match task.state {
         TaskState::Waiting => "other tasks",
@@ -1511,15 +1520,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Created task {id} on {}. It waits for a slot.", task.branch)
         }
         Purpose::New => format!("Created task {id} on {}.", task.branch),
-        Purpose::Act(Action::Approve, _)
-            if matches!(
-                response,
-                Response::TaskDecided {
-                    is_pushed: true,
-                    ..
-                }
-            ) =>
-        {
+        Purpose::Act(Action::Approve, _) if is_pushed => {
             format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
         }
         Purpose::Act(Action::Approve, _) if goes_on => {
@@ -1556,7 +1557,9 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Closed the pull request of task {id}. t does it again, D drops it.")
         }
         Purpose::Act(Action::Close, _) => format!("Closed the pull request of task {id}."),
-        Purpose::Act(Action::Recheck, _) => format!("The gates of task {id} run again."),
+        Purpose::Act(Action::Update | Action::Recheck, _) => {
+            format!("The gates of task {id} run again.")
+        }
         Purpose::Act(Action::Drop, _) => match outcome {
             Some(DropOutcome::Cancelled) => {
                 format!("Cancelled task {id}. v shows the closed tasks.")

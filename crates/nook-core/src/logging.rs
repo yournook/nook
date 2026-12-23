@@ -93,6 +93,16 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
         .map_err(open_error)
 }
 
+/// What `work` returns, and what the log of the daemon gets from it.
+#[cfg(test)]
+pub(crate) fn logged<T>(work: impl FnOnce() -> T) -> (T, String) {
+    let home = nook_test_support::TempHome::new();
+    let path = home.path().join("nook.log");
+    let subscriber = build_subscriber(LogSink::File(path.clone()), "").unwrap();
+    let returned = tracing::subscriber::with_default(subscriber, work);
+    (returned, fs::read_to_string(path).unwrap())
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;

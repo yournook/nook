@@ -405,9 +405,12 @@ mod tests {
 
     use super::History;
     use crate::event::{
-        CopiedFile, Event, PullRequest, RecordedEvent, Retry, StateChanged, WorktreePrepared,
+        CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry, StateChanged,
+        WorktreePrepared,
     };
     use crate::fix::Fault;
+    use crate::operation::{Operation, Refusal};
+    use crate::store::fixture::created;
     use crate::task::{TaskId, TaskState};
     use crate::transition::{Trigger, transitions};
 
@@ -473,6 +476,38 @@ mod tests {
             }
         }
         assert_ne!(starts, 0);
+    }
+
+    #[test]
+    fn refused_operations_are_counted_for_the_run_that_they_were_in() {
+        let refused = Event::OperationRefused(OperationRefused {
+            operation: Operation::Command {
+                command: "git push".to_owned(),
+            },
+            refusal: Refusal {
+                reason: "It leaves the machine.".to_owned(),
+                instead: "Commit it.".to_owned(),
+            },
+        });
+        let mut retry = changed(TaskState::Failed, Trigger::Retry);
+        retry.retry = Some(Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive: None,
+            fix: Vec::new(),
+        });
+
+        let history = history(vec![
+            Event::TaskCreated(created("nook/1")),
+            refused.clone(),
+            refused.clone(),
+            Event::StateChanged(retry),
+            refused,
+        ]);
+
+        let runs = history.agent_runs.iter();
+        let counts: Vec<u32> = runs.map(|run| run.operations.refused).collect();
+        assert_eq!(counts, [2, 1]);
     }
 
     #[test]

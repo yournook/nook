@@ -550,9 +550,6 @@ async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
     }
     other.commit("the same files");
     let path = fixture.diff_path();
-    // `git apply` trusts the times in the index, which can be those of the files of an earlier
-    // test: `commit` copies what it did there.
-    other.git(&["update-index", "-q", "--refresh"]);
     other.git(&["apply", "--index", path.to_str().unwrap()]);
     let tree = format!("{}^{{tree}}", fixture.branch_head());
     assert_eq!(

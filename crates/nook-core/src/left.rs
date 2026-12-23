@@ -172,10 +172,27 @@ fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
     Some(ids)
 }
 
-#[cfg(all(test, not(target_os = "linux")))]
+#[cfg(test)]
 mod tests {
-    use super::*;
+    use nook_test_support::run_until_stopped;
 
+    use super::*;
+    use crate::spawn::spawn_leader;
+
+    #[tokio::test]
+    async fn a_process_that_still_runs_is_left() {
+        let mut command = tokio::process::Command::new("/bin/sh");
+        command.args(["-c", &format!("exec {}", run_until_stopped())]);
+        command.kill_on_drop(true);
+        let (child, reader) = spawn_leader(command, None).unwrap();
+
+        let left = Trace::new(reader).unwrap().left().await.unwrap();
+
+        let ids: Vec<u32> = left.iter().map(|process| process.pid).collect();
+        assert!(ids.contains(&child.id().unwrap()), "{left:?}");
+    }
+
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn the_holders_of_a_pipe_are_told_from_those_of_other_pipes() {
         // Process 7 is Nook with the read ends of two pipes. 8 has the write end of the

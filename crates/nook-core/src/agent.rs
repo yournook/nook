@@ -389,3 +389,78 @@ fn judge(ended: Ended, waited: &str) -> (Trigger, String) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::future::{pending, ready};
+    use std::time::Duration;
+
+    use nook_agent::Kind;
+    use nook_test_support::{FakeAgent, OTHER_AGENT, TempHome};
+
+    use super::{AgentRun, converse};
+    use crate::config::{Agent, ConfigFile};
+    use crate::environment::Environment;
+    use crate::event::TaskCreated;
+    use crate::operation::Hooks;
+    use crate::store::Stores;
+    use crate::store::fixture::{Fixture, created};
+    use crate::supervisor::Supervisor;
+    use crate::task::TaskState;
+    use crate::terminal::channel;
+    use crate::transition::Trigger;
+
+    #[tokio::test]
+    async fn a_conversation_that_changed_nothing_is_verified_if_the_agent_was_not_heard() {
+        for (kind, state) in [
+            (None, TaskState::Passed),
+            (Some(Kind::new(&OTHER_AGENT)), TaskState::Verifying),
+        ] {
+            let (fixture, home) = (Fixture::new(), TempHome::new());
+            let mut store = fixture.open();
+            let created = TaskCreated {
+                worktree: home.path().to_owned(),
+                interactive: true,
+                ..created("nook/1")
+            };
+            let task = store.create_task(|_| created).unwrap();
+            // It runs no hook.
+            let script = FakeAgent::new().write_to(home.path());
+            let agent = Agent {
+                name: "fake".to_owned(),
+                kind,
+                prompt: "{task}".to_owned(),
+                command: script.path().display().to_string(),
+                args: Vec::new(),
+                interactive_args: Some(Vec::new()),
+                timeout: Duration::from_secs(60),
+                file: ConfigFile::Project,
+            };
+            let run = AgentRun {
+                task: &task,
+                project: &fixture.project,
+                agent: &agent,
+                prompt: None,
+                environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+                logs: &fixture.nook.task_logs(&fixture.project, task.id),
+                hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+            };
+            let (host, _terminal) = channel();
+            let unchanged = ready(Some(Trigger::NothingChanged));
+
+            let supervisor = Supervisor::new();
+            let (never, touched) = (pending(), ready(None));
+            let task = converse(
+                &supervisor,
+                &mut store,
+                run,
+                host,
+                never,
+                touched,
+                unchanged,
+            );
+
+            assert_eq!(task.await.unwrap().state, state);
+        }
+    }
+}

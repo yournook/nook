@@ -256,3 +256,90 @@ fn new_secret() -> std::io::Result<String> {
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(STANDARD.encode(bytes))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::{Answer, Hooks, Message, Operation, SECRET, Said, log};
+    use crate::event::{Event, OperationRefused, SessionReported};
+    use crate::logging::logged;
+    use crate::store::Stores;
+    use crate::store::fixture::{Fixture, created};
+    use crate::task::{Task, TaskId};
+
+    fn command(command: &str) -> Operation {
+        Operation::Command {
+            command: command.to_owned(),
+        }
+    }
+
+    /// Lets the agent of `task` ask in the conversation `session` before it runs each command.
+    /// Whatever has `push` in it is refused.
+    fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, PathBuf) {
+        let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+        hooks.refuse("push".to_owned());
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        let asking = hooks.begin(&fixture.project, task, &logs).unwrap();
+        let secret = &asking.variables()[SECRET];
+        let answers = asks.iter().map(|&(session, text)| {
+            let message = Message {
+                session: Some(session.to_owned()),
+                said: Said::Asks {
+                    call: None,
+                    operation: command(text),
+                },
+            };
+            hooks.hear(secret, message).unwrap()
+        });
+        (answers.collect(), log::path(&logs))
+    }
+
+    #[test]
+    fn a_refused_operation_and_each_new_id_of_the_conversation_are_events() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+
+        let asks = [("a", "ls"), ("a", "git push"), ("b", "pwd")];
+        let (answers, file) = hear(&fixture, &task, &asks);
+
+        let [Answer::Allow, Answer::Refuse(refusal), Answer::Allow] = &answers[..] else {
+            panic!("{answers:?}");
+        };
+        let events = store.events(task.id).unwrap().into_iter().skip(1);
+        let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+        let reported = |session: &str| {
+            Event::SessionReported(SessionReported {
+                session: session.to_owned(),
+            })
+        };
+        let refused = Event::OperationRefused(OperationRefused {
+            operation: command("git push"),
+            refusal: refusal.clone(),
+        });
+        assert_eq!(events, [reported("a"), refused, reported("b")]);
+        let logged = log::read(&file).unwrap().operations.into_iter();
+        let logged: Vec<_> = logged.map(|line| (line.operation, line.answer)).collect();
+        let asked = asks.map(|(_, text)| command(text));
+        assert_eq!(logged, asked.into_iter().zip(answers).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn an_agent_goes_on_if_what_it_says_cannot_be_recorded_and_the_log_tells() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        // Nothing can be recorded about a task that is not in the store.
+        let unknown = Task {
+            id: TaskId::new(9).unwrap(),
+            ..task
+        };
+
+        let ((answers, file), text) = logged(|| hear(&fixture, &unknown, &[("a", "ls")]));
+
+        assert_eq!(answers, [Answer::Allow]);
+        assert_eq!(log::read(&file).unwrap().operations.len(), 1);
+        assert!(text.contains("could not keep what an agent said"), "{text}");
+    }
+}

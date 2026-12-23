@@ -582,7 +582,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, details};
+    use super::{OperationsLog, TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -592,6 +592,8 @@ mod tests {
         PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
         Verdict,
     };
+    use crate::logging::logged;
+    use crate::operation;
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::{Task, TaskId, TaskState};
@@ -822,6 +824,32 @@ mod tests {
 
         fs::remove_dir_all(&fixture.logs).unwrap();
         assert_eq!(messages(&fixture), [(1, None), (3, None), (4, None)]);
+    }
+
+    #[test]
+    fn a_run_has_its_operations_if_their_file_is_there_and_the_log_tells_if_it_is_unreadable() {
+        let fixture = Fixture::new();
+        let operations = || logged(|| fixture.details().agent_runs.remove(0).operations.log);
+        let file = operation::log::path(&task_log::run_dir(&fixture.logs, 1));
+        // An agent without a hook has no such file, and nothing is wrong with that.
+        assert_eq!(operations(), (None, String::new()));
+
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let line = r#"{"type":"operation","run":1,"at_ms":7,"call":null,"operation":{"kind":"command","command":"ls"},"answer":"allow"}"#;
+        let cut = r#"{"type":"cut","message":"more was left out"}"#;
+        fs::write(&file, format!("{line}\n{line}\n{cut}\n")).unwrap();
+        let log = OperationsLog {
+            total: 2,
+            is_cut: true,
+            file: file.clone(),
+        };
+        assert_eq!(operations(), (Some(log), String::new()));
+
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        let (log, text) = operations();
+        assert_eq!(log, None);
+        assert!(text.contains("could not read the operations"), "{text}");
     }
 
     #[test]

@@ -543,6 +543,20 @@ mod tests {
         let _ = store.reschedule(id, &change);
     }
 
+    fn record_diff(store: &mut EventStore, id: TaskId, files: usize) {
+        let file = FileChange {
+            path: "a".to_owned(),
+            is_new: false,
+            added: Some(1),
+            deleted: Some(0),
+        };
+        let summary = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: vec![file; files],
+        };
+        store.record_diff_summary(id, summary).unwrap();
+    }
+
     fn run(store: &mut EventStore, operation: &Operation) {
         let tasks = store.tasks().unwrap();
         let pick = |task: usize| tasks.get(task % tasks.len().max(1)).map(|task| task.id);
@@ -605,16 +619,7 @@ mod tests {
             }
             Operation::Diff { task, files } => {
                 if let Some(id) = pick(*task) {
-                    let file = FileChange {
-                        path: "a".to_owned(),
-                        added: Some(1),
-                        deleted: Some(0),
-                    };
-                    let summary = DiffSummary {
-                        base_commit: "ba5e".to_owned(),
-                        files: vec![file; *files],
-                    };
-                    store.record_diff_summary(id, summary).unwrap();
+                    record_diff(store, id, *files);
                 }
             }
             Operation::OpenPullRequest { task, number } => {

@@ -1,7 +1,7 @@
 //! The task changed a file that only people should change.
 
 use super::Facts;
-use crate::event::{Signal, SignalKind, Subject};
+use crate::event::{FileChange, Signal, SignalKind, Subject};
 
 /// Protected without any rule: later tasks are judged by what it says.
 const CONFIG_FILE: (&str, &str) = ("nook.toml", "it sets how Nook runs and checks tasks");
@@ -14,7 +14,8 @@ const ATTRIBUTES_FILE: (&str, &str) = (
 );
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
-    let signal = |path: &str| {
+    let signal = |file: &FileChange| {
+        let path = file.path.as_str();
         let (config_file, config_reason) = CONFIG_FILE;
         let mut reasons = Vec::new();
         if path.eq_ignore_ascii_case(config_file) {
@@ -26,7 +27,8 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
             reasons.push(attributes_reason);
         }
         for rule in &facts.config.config.protect {
-            let matches = rule.paths.iter().any(|pattern| pattern.matches(path));
+            let matches = (rule.added || !file.is_new)
+                && rule.paths.iter().any(|pattern| pattern.matches(path));
             if matches && !reasons.contains(&&*rule.reason) {
                 reasons.push(&rule.reason);
             }
@@ -41,7 +43,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         })
     };
     let files = facts.changes.files.iter();
-    files.filter_map(|file| signal(&file.path)).collect()
+    files.filter_map(signal).collect()
 }
 
 #[cfg(test)]
@@ -55,15 +57,57 @@ mod tests {
     fn rule(paths: &[&str], reason: &str) -> Protect {
         Protect {
             paths: paths.iter().map(|path| path.parse().unwrap()).collect(),
+            added: true,
             reason: reason.to_owned(),
             file: ConfigFile::Project,
         }
     }
 
     #[test]
+    fn a_new_file_has_the_reasons_of_the_rules_that_do_not_ignore_it() {
+        let file = |path: &str, is_new| FileChange {
+            path: path.to_owned(),
+            is_new,
+            added: Some(1),
+            deleted: Some(0),
+        };
+        let changes = DiffSummary {
+            base_commit: "ba5e".to_owned(),
+            files: vec![
+                file("nook.toml", true),
+                file("specs/changed", false),
+                file("specs/new", true),
+                file("tests/changed", false),
+                file("tests/new", true),
+            ],
+        };
+        let found = facts(&changes, |facts| {
+            let mut config = facts.config.clone();
+            let ignoring = Protect {
+                added: false,
+                ..rule(&["**"], "all")
+            };
+            config.config.protect = vec![ignoring, rule(&["specs/**"], "specs")];
+            let config = &config;
+            detect(&Facts { config, ..*facts })
+        });
+        let details: Vec<_> = found.iter().map(|signal| signal.detail.as_str()).collect();
+        assert_eq!(
+            details,
+            [
+                "the protected file nook.toml changed (it sets how Nook runs and checks tasks)",
+                "the protected file specs/changed changed (all; specs)",
+                "the protected file specs/new changed (specs)",
+                "the protected file tests/changed changed (all)",
+            ]
+        );
+    }
+
+    #[test]
     fn each_protected_file_has_one_signal_with_the_reason_of_every_rule() {
         let file = |path: &str| FileChange {
             path: path.to_owned(),
+            is_new: false,
             added: Some(1),
             deleted: Some(0),
         };

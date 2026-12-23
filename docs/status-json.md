@@ -177,11 +177,13 @@ If the command fails, for example because the task does not exist, it prints not
       "files": [
         {
           "path": "src/lib.rs",
+          "is_new": false,
           "added": 10,
           "deleted": 2
         },
         {
           "path": "logo.png",
+          "is_new": true,
           "added": null,
           "deleted": null
         }
@@ -325,6 +327,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `base_commit` | string | The commit that the changes are counted against: the one that the task started from, or the newest one of the base branch on GitHub that was merged into the task since. |
 | `files` | array | Every changed file. |
 | `path` | string | The path of the file, relative to the root of the repository. |
+| `is_new` | boolean | Whether the task added the file. A renamed file is a deleted and a new one. False if the changes were recorded before Nook stored this. |
 | `added`, `deleted` | number or null | The number of added and deleted lines, or null for a binary file. |
 
 `issue`, as the agent gets it. It is from when the task was created. Only a task from a label gets a later text, and only until it starts:

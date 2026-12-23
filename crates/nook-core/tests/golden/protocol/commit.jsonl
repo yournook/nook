@@ -1,2 +1,2 @@
 {"type":"event","seq":9,"task":7,"recorded_at_ms":1700000000009,"kind":"commit_recorded","data":{"commit":"c0ffee","created":true}}
-{"type":"event","seq":10,"task":7,"recorded_at_ms":1700000000010,"kind":"diff_summary_recorded","data":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","added":10,"deleted":2}]}}
+{"type":"event","seq":10,"task":7,"recorded_at_ms":1700000000010,"kind":"diff_summary_recorded","data":{"base_commit":"ba5e","files":[{"path":"src/lib.rs","is_new":true,"added":10,"deleted":2}]}}

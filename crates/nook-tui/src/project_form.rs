@@ -604,7 +604,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
         Ok(_) if !added.kind_hints.is_empty() => {
             Bottom::Message(format!("{start} Note: {}.", added.kind_hints.join("; ")))
         }
-        Ok(NookToml::Kept(_) | NookToml::NotNeeded) => Bottom::done(start),
+        Ok(NookToml::Kept(_) | NookToml::NotNeeded | NookToml::Declined) => Bottom::done(start),
         Err(error) => Bottom::Wrong(format!(
             "{start} Writing nook.toml failed: {}",
             one_line(error)

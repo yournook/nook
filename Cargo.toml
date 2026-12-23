@@ -13,6 +13,7 @@ repository = "https://github.com/yournook/nook"
 nook-agent = { path = "crates/nook-agent" }
 nook-client = { path = "crates/nook-client" }
 nook-core = { path = "crates/nook-core" }
+nook-presets = { path = "crates/nook-presets" }
 nook-shell = { path = "crates/nook-shell" }
 nook-test-support = { path = "crates/nook-test-support" }
 nook-tui = { path = "crates/nook-tui" }

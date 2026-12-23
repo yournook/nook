@@ -3,6 +3,8 @@
 //!
 //! Only local refs are used and nothing is fetched.
 
+mod default;
+
 use std::path::Path;
 
 use unicode_normalization::UnicodeNormalization;
@@ -12,6 +14,9 @@ use crate::Error;
 use crate::git::git;
 use crate::issue::Issue;
 use crate::task::TaskId;
+
+pub use default::default_branch;
+pub(crate) use default::default_branch_at;
 
 /// The longest name that is made from a title. With a number after it, the message
 /// that a task was created still fits into a row of 80 columns.
@@ -143,49 +148,6 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
             .or_else(|| name.strip_prefix(ORIGIN))
     });
     Ok(names.map(str::to_owned).collect())
-}
-
-/// Returns the name of the repository's default branch.
-///
-/// Only local refs are consulted and nothing is fetched. The candidates, in
-/// order, are the branch `origin/HEAD` points to, `init.defaultBranch`,
-/// `main` and `master`. The first one that exists as a local branch wins.
-///
-/// # Errors
-///
-/// Returns [`Error::DefaultBranchNotFound`] if none of them exists. Also fails if
-/// git cannot be run.
-pub fn default_branch(repo: &Path) -> Result<String, Error> {
-    default_branch_at(repo).map(|(branch, _)| branch)
-}
-
-/// The default branch, as [`default_branch`] finds it, and the full hash of its commit.
-pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
-    let found = |name: String| {
-        resolve_branch(repo, &name)
-            .ok()
-            .map(|commit| (name, commit))
-    };
-    let origin_head = git(
-        repo,
-        ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
-    )
-    .line()?
-    .and_then(|target| {
-        target
-            .strip_prefix("refs/remotes/origin/")
-            .map(str::to_owned)
-    });
-    if let Some(found) = origin_head.and_then(found) {
-        return Ok(found);
-    }
-    let configured = git(repo, ["config", "--get", "init.defaultBranch"]).line()?;
-    let fallbacks = ["main", "master"].map(str::to_owned);
-    configured
-        .into_iter()
-        .chain(fallbacks)
-        .find_map(found)
-        .ok_or(Error::DefaultBranchNotFound)
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.

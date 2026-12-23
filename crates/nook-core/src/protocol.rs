@@ -104,6 +104,7 @@ use crate::issue::{NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
+use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
@@ -451,6 +452,51 @@ impl Request {
     fn types() -> &'static [&'static str] {
         names_of_variants::<Self>("type")
     }
+
+    /// Whether an agent that Nook runs may send this. It may read, and say what it does.
+    /// Everything that changes something is for a person, and so is a plan of a change, which
+    /// is refused at once instead of after GitHub was asked.
+    pub(crate) fn is_for_agents(&self) -> bool {
+        match self {
+            Self::Hello { .. }
+            | Self::Ping
+            | Self::ShowChanges { .. }
+            | Self::Wait { .. }
+            | Self::ListTasks { .. }
+            | Self::ShowTask { .. }
+            | Self::ListIssues { .. }
+            | Self::ReadIssue { .. }
+            | Self::Subscribe { .. }
+            | Self::WatchUsage
+            | Self::RefreshUsage
+            | Self::HearAgent { .. } => true,
+            // A client that is attached can type.
+            Self::Attach { .. }
+            | Self::Run(_)
+            | Self::FinishSession { .. }
+            | Self::Interrupt { .. }
+            | Self::StopTask { .. }
+            | Self::ChangeTask { .. }
+            | Self::CleanTask { .. }
+            | Self::DropTask { .. }
+            | Self::DecideTask { .. }
+            | Self::RecheckTask { .. }
+            | Self::RetryTask { .. }
+            | Self::PlanFix { .. }
+            | Self::FixTask { .. }
+            | Self::SyncIssues { .. }
+            | Self::StartConversation { .. }
+            | Self::PlanPullRequest { .. }
+            | Self::OpenPullRequest { .. }
+            | Self::PlanMerge { .. }
+            | Self::MergePullRequest { .. }
+            | Self::ClosePullRequest { .. }
+            | Self::DraftIssue { .. }
+            | Self::OpenIssue { .. }
+            | Self::DeleteLogs { .. }
+            | Self::RemoveProject { .. } => false,
+        }
+    }
 }
 
 /// The names that the enum `T` has for its variants in the field `tag`. Serde gives them to
@@ -733,11 +779,11 @@ impl Session {
         Self::default()
     }
 
-    /// Handles one line, without its newline, and returns the reply.
+    /// Handles one line that `peer` has sent, without its newline, and returns the reply.
     ///
     /// A failed request changes nothing: the session stays as it was and
     /// accepts the next line.
-    pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Reply {
+    pub async fn handle_line(&mut self, engine: &Engine, peer: Peer, line: &[u8]) -> Reply {
         let request = match parse_request(line) {
             Ok(request) => request,
             Err(response) => return Reply::One(*response),
@@ -745,7 +791,7 @@ impl Session {
         if *self == Self::AwaitingHello && !matches!(request, Request::Hello { .. }) {
             return Reply::One(handshake_required());
         }
-        let reply = engine.handle(request).await;
+        let reply = engine.handle(request, peer).await;
         if matches!(reply, Reply::One(Response::Welcome { .. })) {
             *self = Self::Ready;
         }
@@ -796,6 +842,7 @@ mod tests {
     };
     use crate::engine::Engine;
     use crate::event::Event;
+    use crate::peer::Peer;
 
     /// One of every request.
     fn sample_requests() -> Vec<Request> {
@@ -880,6 +927,40 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
+        let mut for_agents = BTreeSet::new();
+        let mut for_people = BTreeSet::new();
+        for request in sample_requests() {
+            let json = serde_json::to_value(&request).unwrap();
+            let types = if request.is_for_agents() {
+                &mut for_agents
+            } else {
+                &mut for_people
+            };
+            types.insert(json["type"].as_str().unwrap().to_owned());
+        }
+
+        let expected = [
+            "hello",
+            "ping",
+            "show_changes",
+            "wait",
+            "list_tasks",
+            "show_task",
+            "list_issues",
+            "read_issue",
+            "subscribe",
+            "watch_usage",
+            "refresh_usage",
+            "hear_agent",
+        ];
+        assert_eq!(for_agents, expected.map(str::to_owned).into());
+        for name in ["run", "decide_task", "merge_pull_request", "attach"] {
+            assert!(for_people.contains(name), "{name}: {for_people:?}");
+        }
+    }
+
+    #[test]
     fn every_response_type_and_every_kind_of_event_has_a_sample() {
         let (mut types, mut kinds) = (BTreeSet::new(), BTreeSet::new());
         for response in sample_responses() {
@@ -904,7 +985,7 @@ mod tests {
         let reply = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap()
-            .block_on(session.handle_line(&Engine::idle(), line));
+            .block_on(session.handle_line(&Engine::idle(), Peer::own(), line));
         match reply {
             Reply::One(response) => response,
             other => panic!("expected a response, got {other:?}"),

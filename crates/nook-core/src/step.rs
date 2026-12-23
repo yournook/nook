@@ -44,6 +44,8 @@ pub(crate) struct StepCommand<'h> {
     trimmer: Trimmer,
     /// Only a step on a terminal has them.
     terminal: Option<(Pts, Screen<'h>)>,
+    /// Whether it is the agent, which may not decide about tasks.
+    pub(crate) is_agent: bool,
 }
 
 /// What the terminal of an interactive step calls itself. The clients show its
@@ -56,8 +58,9 @@ impl Surroundings<'_> {
     /// write to the log files of `step`.
     ///
     /// With a `host`, it runs on a terminal, which the clients of the host see and
-    /// type on. All of its output then goes to the log file for the standard output,
-    /// because a terminal does not tell the two apart.
+    /// type on, and gets the `TERM` of that terminal. All of its output then goes to
+    /// the log file for the standard output, because a terminal does not tell the two
+    /// apart.
     pub(crate) fn apply<'h>(
         &self,
         mut command: Command,
@@ -65,13 +68,6 @@ impl Surroundings<'_> {
         host: Option<&'h mut Host>,
     ) -> Result<StepCommand<'h>, Error> {
         let ([stdout, stderr], trimmer) = task_log::create(self.logs, step)?;
-        let terminal = if let Some(host) = host {
-            command.env("TERM", TERM);
-            Some(host.open(self.logs, stdout)?)
-        } else {
-            command.stdout(stdout).stderr(stderr);
-            None
-        };
         command.current_dir(&self.task.worktree);
         self.environment.apply(
             &mut command,
@@ -83,11 +79,21 @@ impl Surroundings<'_> {
                 check: self.check,
             },
         );
+        let terminal = if let Some(host) = host {
+            // After the environment, which clears what the command had. A `TERM` in it
+            // is about another terminal.
+            command.env("TERM", TERM);
+            Some(host.open(self.logs, stdout)?)
+        } else {
+            command.stdout(stdout).stderr(stderr);
+            None
+        };
         Ok(StepCommand {
             step: step.to_owned(),
             command,
             trimmer,
             terminal,
+            is_agent: false,
         })
     }
 }
@@ -144,6 +150,7 @@ pub(crate) async fn run(
         command,
         trimmer,
         terminal,
+        is_agent,
     } = command;
     let (terminal, mut screen) = terminal.unzip();
     // Read before the process starts, so that a failure leaves no process.
@@ -152,7 +159,11 @@ pub(crate) async fn run(
     // Taken before the process starts, because recording its group takes time
     // in which the step already runs.
     let started = Instant::now();
-    let mut spawned = supervisor.spawn(command, terminal)?;
+    let mut spawned = if is_agent {
+        supervisor.spawn_agent(command, terminal)
+    } else {
+        supervisor.spawn(command, terminal)
+    }?;
     let (pgid, trace) = (spawned.pgid, spawned.trace.take());
     if let Err(error) = store.record_process_group(id, ProcessGroupStarted { pgid, boot_id }) {
         // Nobody reads the output, so the process could not finish its exit.

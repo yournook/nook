@@ -4,6 +4,8 @@
 //! of a task say is here: its details, what another run starts from, and what a change is
 //! compared with. This is the only place that takes it out of the events.
 
+use nook_shell::Rules;
+
 use crate::Error;
 use crate::bases::Bases;
 use crate::config::Worktree;
@@ -398,6 +400,12 @@ impl History {
         self.config.as_ref().map(|config| &config.worktree)
     }
 
+    /// The commands that are forbidden in the last run, as they were recorded when it started.
+    pub(crate) fn forbidden(&self) -> Rules {
+        let config = self.config.as_ref();
+        config.map_or_default(|config| config.forbid.clone())
+    }
+
     /// Whether the last run was to be pushed if it passed.
     pub(crate) fn ran_with_auto(&self) -> bool {
         { self.config.as_ref() }.is_some_and(|config| config.auto_pull_request)
@@ -419,7 +427,10 @@ mod tests {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
+    use nook_shell::{Rule, Rules};
+
     use super::History;
+    use crate::config::event::samples::sample_config;
     use crate::event::{
         CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry, StateChanged,
         WorktreePrepared,
@@ -462,6 +473,29 @@ mod tests {
             commit: "c0de".to_owned(),
         }));
         assert!(!history(events).replaces_closed);
+    }
+
+    #[test]
+    fn the_forbidden_commands_are_those_that_were_recorded_for_the_last_run() {
+        let recorded = |command: &str| {
+            let mut config = sample_config();
+            config.forbid = Rules {
+                off: Vec::new(),
+                own: vec![Rule {
+                    commands: vec![command.parse().unwrap()],
+                    reason: "it changes the servers".to_owned(),
+                }],
+            };
+            config
+        };
+        let (first, last) = (recorded("terraform apply"), recorded("kubectl delete"));
+        let expected = last.forbid.clone();
+        let events = vec![
+            Event::ConfigRecorded(first),
+            Event::StateChanged(changed(TaskState::Failed, Trigger::Retry)),
+            Event::ConfigRecorded(last),
+        ];
+        assert_eq!(history(events).forbidden(), expected);
     }
 
     /// The proofs in `formal/` take this for granted, because the transition table does not

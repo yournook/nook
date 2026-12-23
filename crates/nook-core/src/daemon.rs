@@ -35,6 +35,7 @@ use crate::engine::Engine;
 use crate::environment::Environment;
 use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
+use crate::peer::Peer;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
@@ -245,13 +246,6 @@ impl Daemon {
         }
     }
 
-    /// Refuses every operation of an agent whose JSON contains `text`, for a test.
-    #[must_use]
-    pub fn refuse_operations(self, text: String) -> Self {
-        self.scheduler.hooks().refuse(text);
-        self
-    }
-
     /// The environment loaded from the login shell at start, before a
     /// project's `[env]` and the task variables are applied.
     #[must_use]
@@ -323,8 +317,9 @@ impl Daemon {
                 accepted = self.listener.accept() => match accepted {
                     Ok((stream, _)) => {
                         let engine = Arc::clone(&self.engine);
+                        let peer = Peer::of(&stream);
                         connections.spawn(async move {
-                            serve(stream, &engine).await.unwrap_or_else(|error| {
+                            serve(stream, peer, &engine).await.unwrap_or_else(|error| {
                                 tracing::debug!(%error, "a connection ended with an error");
                                 Closed::ByClient
                             })

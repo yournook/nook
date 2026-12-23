@@ -336,6 +336,32 @@ fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
 }
 
 #[test]
+fn the_agent_gets_the_term_of_its_terminal_whatever_the_project_sets() {
+    let script = "env | grep -E '^(FROM_PROJECT|TERM)=' | sort > \"$records/variables\"\n\
+                  touch added\n";
+    for (env, expected) in [
+        ("", "TERM=xterm-256color\n"),
+        (
+            "[env]\nFROM_PROJECT = \"yes\"\n",
+            "FROM_PROJECT=yes\nTERM=xterm-256color\n",
+        ),
+        (
+            "[env]\nFROM_PROJECT = \"yes\"\nTERM = \"dumb\"\n",
+            "FROM_PROJECT=yes\nTERM=xterm-256color\n",
+        ),
+    ] {
+        let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}{env}"));
+        let _stop = StopDaemon(&fixture.home);
+
+        fixture.start();
+
+        fixture.wait_for_end(TaskState::Passed);
+        let variables = fs::read_to_string(fixture.record("variables")).expect("it was written");
+        assert_eq!(variables, expected, "with {env:?}");
+    }
+}
+
+#[test]
 fn the_agent_gets_the_size_of_the_window_and_its_changes() {
     let script = format!(
         "{}\necho 'first size'\n{}\necho 'second size'\nread -r line\ntouch added\n",

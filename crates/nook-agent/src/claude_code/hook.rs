@@ -163,16 +163,23 @@ fn operation(input: Call) -> Result<Operation, String> {
             .map(str::to_owned)
             .ok_or_else(|| format!("Claude Code sent a {tool} without `{field}`"))
     };
+    // The agent may have gone to another directory, which only this message says. A `~` is for
+    // Nook to replace.
+    let edit = |field: &str| {
+        let path = text(field)?;
+        let path = if path.starts_with('~') {
+            path
+        } else {
+            Path::new(&input.cwd).join(path).display().to_string()
+        };
+        Ok::<_, String>(Operation::Edit { paths: vec![path] })
+    };
     Ok(match tool.as_str() {
         "Bash" => Operation::Command {
             command: text("command")?,
         },
-        "Edit" | "Write" => Operation::Edit {
-            paths: vec![text("file_path")?],
-        },
-        "NotebookEdit" => Operation::Edit {
-            paths: vec![text("notebook_path")?],
-        },
+        "Edit" | "Write" => edit("file_path")?,
+        "NotebookEdit" => edit("notebook_path")?,
         "Read" => Operation::Read {
             path: text("file_path")?,
         },
@@ -395,8 +402,8 @@ mod tests {
             serde_json::to_value(other.to_keep()).unwrap(),
             json!({ "kind": "other", "name": "mcp__fs__write" })
         );
-        let long = "é".repeat(4097);
-        let kept = format!("{}…", "é".repeat(4096));
+        let long = format!("/{}", "é".repeat(4096));
+        let kept = format!("/{}…", "é".repeat(4095));
         for (tool, field, kind) in [
             ("Bash", "command", "command"),
             ("Write", "file_path", "edit"),
@@ -430,6 +437,16 @@ mod tests {
                 "Write",
                 json!({ "file_path": "/w/b", "content": "new" }),
                 json!({ "kind": "edit", "paths": ["/w/b"] }),
+            ),
+            (
+                "Write",
+                json!({ "file_path": "../b", "content": "new" }),
+                json!({ "kind": "edit", "paths": ["/w/../b"] }),
+            ),
+            (
+                "Write",
+                json!({ "file_path": "~/b", "content": "new" }),
+                json!({ "kind": "edit", "paths": ["~/b"] }),
             ),
             (
                 "NotebookEdit",

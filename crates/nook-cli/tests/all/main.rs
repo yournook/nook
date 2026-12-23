@@ -10,6 +10,8 @@
 mod act;
 #[path = "../after.rs"]
 mod after;
+#[path = "../agent_limits.rs"]
+mod agent_limits;
 #[path = "../autostart.rs"]
 mod autostart;
 #[path = "../board.rs"]
@@ -54,6 +56,8 @@ mod note;
 mod notify;
 #[path = "../output.rs"]
 mod output;
+#[path = "../presets.rs"]
+mod presets;
 #[path = "../projects.rs"]
 mod projects;
 #[path = "../protect.rs"]

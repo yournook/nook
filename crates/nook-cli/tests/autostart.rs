@@ -322,6 +322,42 @@ fn a_daemon_that_is_stopped_before_it_answers_is_started_again() {
     assert_handshake_welcomes(&home);
 }
 
+/// Only macOS tells the client before it sends its request. Elsewhere the request
+/// fails, as in `a_command_that_loses_the_daemon_says_what_to_do`.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_daemon_that_closes_right_after_its_welcome_is_started_again() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    create_private_nook_dir(&home);
+    let socket = socket_of(&home);
+    let listener = UnixListener::bind(&socket).expect("the socket should bind");
+    let daemon = thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a client should connect");
+        let mut reader = BufReader::new(stream);
+        reader.read_line(&mut String::new()).expect("a hello");
+        std::fs::remove_file(&socket).expect("the socket should be removed");
+        let welcome = Response::Welcome {
+            protocol: PROTOCOL_VERSION,
+            version: "test".to_owned(),
+        };
+        // Without the end of the line, the client has the welcome only once the
+        // connection is closed.
+        let welcome = serde_json::to_vec(&welcome).expect("a response serializes");
+        reader
+            .get_mut()
+            .write_all(&welcome)
+            .expect("a client reads");
+    });
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    daemon.join().expect("the client should say hello");
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    assert_exactly_one_daemon(&home);
+    assert_handshake_welcomes(&home);
+}
+
 #[test]
 fn a_command_that_loses_the_daemon_says_what_to_do() {
     let home = TempHome::new();

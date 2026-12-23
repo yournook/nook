@@ -48,7 +48,7 @@ The line above the screen of the agent says where the conversation stands:
 - **The end.** When the agent exits by itself, the same happens as after `f`. Claude Code exits when you type `/exit` to it, so the last row says `type /exit end talk, run gates` while you type. A click on that does the same as `f`. After `f`, the exit code of the agent does not matter. If it exits by itself with another code than 0, the task is Error, unless [nothing happened](#a-conversation-about-a-task-that-has-stopped). The screen stays open and shows the gate that runs and then the result. `s` stops the task without running the gates.
 - **The size.** The agent gets the size of its area and draws again when your window changes. If it is also open elsewhere, the last one that was opened or changed sets the size.
 - **The mouse.** The agent gets clicks and the wheel if it asks for them. Otherwise the wheel scrolls, and a drag [copies text](copying.md). Over the changes the wheel always scrolls them, also while you type, and a click on them stops typing.
-- **Colors.** What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
+- **Colors.** The agent runs with `TERM=xterm-256color`, whatever your terminal is, and a `TERM` in `[env]` of `nook.toml` or in your shell profile does not change that. What the agent draws keeps its own colors. With `NO_COLOR`, only bold, underlined, and reversed text is left.
 
 ## The changes
 

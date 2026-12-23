@@ -30,6 +30,12 @@ refuse() {
     echo "$1" >&2
     exit 1
 }
+# The file $1 gets its name once all of $2 is in it, because a test or another gh may read
+# it at any moment. What is added to a file ends with a newline, see FakeGitHub::lines.
+write_whole() {
+    printf '%s' "$2" > "$dir/partial.$$"
+    mv -f -- "$dir/partial.$$" "$1"
+}
 is_open() {
     [ -e "$1" ] && [ "$(cat "${1%.json}.head")" = "$2" ] && [ ! -e "${1%.json}.state" ]
 }
@@ -223,7 +229,7 @@ graphql)
         exit 1
     fi
     number=$(($(ls "$dir/opened" | grep -c 'json$' || true) + 61))
-    printf '%s' "$request" > "$dir/opened/$number.json"
+    write_whole "$dir/opened/$number.json" "$request"
     printf '{"number":%s,"html_url":"https://github.com/yournook/app/issues/%s"}' \
         "$number" "$number"
     ;;
@@ -241,10 +247,13 @@ graphql)
         fi
     done
     number=$(($(ls "$dir/pulls" | grep -c 'json$' || true) + 1))
-    printf '%s' "$branch" > "$dir/pulls/$number.head"
-    printf '%s' "$request" > "$dir/pulls/$number.request"
-    printf '{"number":%s,"html_url":"https://github.com/yournook/app/pull/%s","title":%s}' \
-        "$number" "$number" "$title" | tee "$dir/pulls/$number.json"
+    write_whole "$dir/pulls/$number.head" "$branch"
+    write_whole "$dir/pulls/$number.request" "$request"
+    answer=$(printf '{"number":%s,"html_url":"https://github.com/yournook/app/pull/%s","title":%s}' \
+        "$number" "$number" "$title")
+    # The last one, because the pull request is there for every other gh from now on.
+    write_whole "$dir/pulls/$number.json" "$answer"
+    printf '%s' "$answer"
     ;;
 'repos/yournook/app/pulls/'*'/merge')
     [ "$5 $6 $7 $8" = '--method PUT --input -' ]
@@ -272,8 +281,8 @@ graphql)
     commit=$(in_app -c user.name=GitHub -c user.email=github@example.com commit-tree "$tree" "$@")
     in_app update-ref refs/heads/main "$commit"
     printf '%s\n' "$request" >> "$dir/merges"
-    printf '%s' "$head" > "$pull.merged-head"
-    printf MERGED > "$pull.state"
+    write_whole "$pull.merged-head" "$head"
+    write_whole "$pull.state" MERGED
     printf '{"sha":"%s","merged":true}' "$commit"
     ;;
 'repos/yournook/app/pulls/'*)
@@ -284,7 +293,7 @@ graphql)
         exit 1
     fi
     pull="$dir/pulls/${4##*/}"
-    printf CLOSED > "$pull.state"
+    write_whole "$pull.state" CLOSED
     sed 's/}$/,"state":"closed"}/' "$pull.json"
     ;;
 *)
@@ -570,11 +579,11 @@ impl FakeGitHub {
         for (page, entries) in (1..).zip(entries.chunks(100)) {
             let file = pages.join(format!("{page}.json"));
             let text = Value::from(entries).to_string();
-            fs::write(file, text).expect("the page should be written");
+            self.write_whole(&file, &text);
         }
         for entry in &entries {
             let file = pages.join(format!("issue-{}.json", entry["number"]));
-            fs::write(file, entry.to_string()).expect("the issue should be written");
+            self.write_whole(&file, &entry.to_string());
         }
     }
 
@@ -593,7 +602,7 @@ impl FakeGitHub {
         fs::create_dir(&dir).expect("the directory should be created");
         for issue in issues {
             let file = dir.join(format!("{}.json", issue.number));
-            fs::write(file, issue.json().to_string()).expect("the issue should be written");
+            self.write_whole(&file, &issue.json().to_string());
         }
         let labels: BTreeSet<&str> = { issues.iter() }
             .flat_map(|issue| issue.labels)
@@ -611,8 +620,7 @@ impl FakeGitHub {
                 let next = (page < count).then(|| (page + 1).to_string());
                 let info = json!({ "hasNextPage": next.is_some(), "endCursor": next });
                 let text = json!({ "pageInfo": info, "nodes": nodes }).to_string();
-                fs::write(pages.join(format!("{page}.json")), text)
-                    .expect("the page should be written");
+                self.write_whole(&pages.join(format!("{page}.json")), &text);
             }
         }
     }
@@ -661,7 +669,7 @@ impl FakeGitHub {
         for (field, value) in changes {
             issue[*field] = value.clone();
         }
-        fs::write(file, issue.to_string()).expect("the issue should be written");
+        self.write_whole(&file, &issue.to_string());
     }
 
     /// Opens a pull request for `branch`, which GitHub has, and returns its number.
@@ -729,7 +737,7 @@ impl FakeGitHub {
     ///
     /// Panics if the file cannot be written.
     pub fn set_job_log(&self, job: u64, text: &str) {
-        fs::write(self.dir.join(format!("logs/{job}")), text).expect("the log should be written");
+        self.write_whole(&self.dir.join(format!("logs/{job}")), text);
     }
 
     /// Replaces the opinions about pull request `number`, each as the ID of the review,
@@ -799,8 +807,8 @@ impl FakeGitHub {
         }
         let merged = git(&repo, &commit);
         git(&repo, &["update-ref", "refs/heads/main", &merged]);
-        fs::write(self.part(number, "merged-head"), &head).expect("the head should be written");
-        fs::write(self.part(number, "state"), "MERGED").expect("the state should be written");
+        self.write_whole(&self.part(number, "merged-head"), &head);
+        self.write_whole(&self.part(number, "state"), "MERGED");
     }
 
     /// Closes pull request `number` without a merge.
@@ -809,7 +817,7 @@ impl FakeGitHub {
     ///
     /// Panics if the file cannot be written.
     pub fn close(&self, number: u64) {
-        fs::write(self.part(number, "state"), "CLOSED").expect("the state should be written");
+        self.write_whole(&self.part(number, "state"), "CLOSED");
     }
 
     /// Sets whether the repository allows a merge commit, a squash, and a rebase, and which
@@ -906,7 +914,7 @@ impl FakeGitHub {
     }
 
     fn set_part(&self, number: u64, name: &str, value: &Value) {
-        fs::write(self.part(number, name), value.to_string()).expect("the file should be written");
+        self.write_whole(&self.part(number, name), &value.to_string());
     }
 
     /// Whether `gh` has no login from now on.
@@ -933,14 +941,27 @@ impl FakeGitHub {
     fn set(&self, name: &str, text: Option<&str>) {
         let file = self.dir.join(name);
         match text {
-            Some(text) => fs::write(file, text).expect("the file should be written"),
+            Some(text) => self.write_whole(&file, text),
             None if file.exists() => fs::remove_file(file).expect("the file should be removed"),
             None => {}
         }
     }
 
+    /// Writes `file` under another name and renames it, because a daemon may run a `gh` that
+    /// reads it at any moment.
+    fn write_whole(&self, file: &Path, text: &str) {
+        let partial = self.dir.join(format!("partial.{}", std::process::id()));
+        fs::write(&partial, text).expect("the file should be written");
+        fs::rename(partial, file).expect("the file should get its name");
+    }
+
+    /// The lines of a file that `gh` or a hook adds lines to. One that has no newline yet is
+    /// still being written, so it is left out.
     fn lines(&self, name: &str) -> Vec<String> {
-        let text = fs::read_to_string(self.dir.join(name)).unwrap_or_default();
+        let mut text = fs::read(self.dir.join(name)).unwrap_or_default();
+        let end = text.iter().rposition(|byte| *byte == b'\n');
+        text.truncate(end.unwrap_or_default());
+        let text = String::from_utf8(text).expect("the lines should be UTF-8");
         text.lines().map(str::to_owned).collect()
     }
 }

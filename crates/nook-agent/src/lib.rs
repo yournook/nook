@@ -13,9 +13,11 @@
 mod adapter;
 mod claude_code;
 mod kind;
+mod operation;
 pub mod text;
 mod usage;
 
 pub use adapter::{Adapter, Arg, Start, StartContext, UsageQuery};
 pub use kind::{Kind, UnknownKind};
+pub use operation::{Answer, Hook, Operation, Refusal, Told};
 pub use usage::{Limit, LimitKind, Report};

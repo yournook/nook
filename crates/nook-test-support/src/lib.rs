@@ -13,6 +13,7 @@
 
 mod agent;
 mod answers;
+mod claude;
 mod git;
 mod github;
 mod golden;
@@ -29,6 +30,7 @@ pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use answers::{
     Allow, Change, FixedGh, Variation, assert_malformed_answers_refused, variations,
 };
+pub use claude::FakeClaude;
 pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;

@@ -67,6 +67,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
+use crate::operation::Hooks;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
@@ -94,6 +95,8 @@ struct Inner {
     environment: Environment,
     /// Where the exclusive checks of every project wait for their turn.
     line: Line,
+    /// Where the agents ask before each operation.
+    hooks: Hooks,
     /// The tasks that are running, or `None` once closed. Locked while a task
     /// is started, so that no task becomes active after the close.
     running: Mutex<Option<Running>>,
@@ -200,6 +203,7 @@ impl Scheduler {
     pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
         Self(Arc::new(Inner {
             stores: Stores::new(nook.clone()),
+            hooks: Hooks::new(&nook),
             nook,
             supervisor,
             environment,
@@ -210,6 +214,11 @@ impl Scheduler {
             to_push: Notify::new(),
             issues: Mutex::new(()),
         }))
+    }
+
+    /// Where the agents ask before each operation.
+    pub(crate) fn hooks(&self) -> &Hooks {
+        &self.0.hooks
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
@@ -467,6 +476,7 @@ impl Scheduler {
                 supervisor,
                 environment,
                 line,
+                hooks,
                 ..
             } = &*self.0;
             let run = TaskRun {
@@ -474,6 +484,7 @@ impl Scheduler {
                 stores,
                 supervisor,
                 line,
+                hooks,
                 interrupted,
                 project,
                 git_dir: registered.git_dir,

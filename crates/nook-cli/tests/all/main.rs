@@ -34,6 +34,8 @@ mod fix;
 mod follow;
 #[path = "../home_config.rs"]
 mod home_config;
+#[path = "../hook.rs"]
+mod hook;
 #[path = "../init.rs"]
 mod init;
 #[path = "../interactive.rs"]

@@ -47,7 +47,8 @@ pub struct AgentRun<'a> {
     /// what Nook says about the task, and the agent gets it as it is. Without it, the
     /// arguments that contain `{prompt}` are left out.
     pub prompt: Option<&'a str>,
-    /// The environment of the project, with its `[env]` applied.
+    /// The environment of the project, with its `[env]` applied. Nook adds the options that
+    /// keep Git from pushing before.
     pub environment: &'a Environment,
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
@@ -340,9 +341,10 @@ fn command<'h, 'a>(
             }),
     );
     let environment = run.environment.with_overrides(&start.env);
-    let command = run
+    let mut command = run
         .surroundings(&environment)
         .apply(command, "agent", host)?;
+    command.is_agent = true;
     Ok((command, asking))
 }
 

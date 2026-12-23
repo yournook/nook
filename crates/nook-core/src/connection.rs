@@ -17,6 +17,7 @@ use tokio::io::{
 
 use crate::engine::Engine;
 use crate::error::describe;
+use crate::peer::Peer;
 use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
 use crate::subscription::Subscription;
 use crate::terminal::Attachment;
@@ -90,7 +91,7 @@ pub(crate) enum Closed {
     SessionEnded,
 }
 
-/// Serves one connection until the client closes it: each line gets one
+/// Serves one connection of `peer` until the client closes it: each line gets one
 /// response line. Errors in a request are answered and never end the
 /// connection, except a version mismatch that stops the daemon: the response
 /// is written first, then the connection ends.
@@ -109,6 +110,7 @@ pub(crate) enum Closed {
 /// line that is not valid for a session.
 pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     stream: S,
+    peer: Peer,
     engine: &Engine,
 ) -> io::Result<Closed> {
     let (reader, mut writer) = split(stream);
@@ -119,7 +121,7 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
         let reply = match read_line(&mut reader, &mut buf).await? {
             Line::Eof => return Ok(Closed::ByClient),
             Line::TooLong => Reply::One(Response::line_too_long()),
-            Line::Complete => session.handle_line(engine, &buf).await,
+            Line::Complete => session.handle_line(engine, peer, &buf).await,
         };
         let response = match reply {
             Reply::One(response) => response,
@@ -246,6 +248,7 @@ mod tests {
     use super::{Closed, Line, read_line, serve};
     use crate::engine::Engine;
     use crate::paths::NookDir;
+    use crate::peer::Peer;
     use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response, Snapshot};
     use crate::scheduler::Scheduler;
     use crate::store::EventStore;
@@ -325,7 +328,7 @@ mod tests {
     async fn exchange_until_closed(input: Vec<u8>) -> (Vec<Response>, Closed) {
         let (client, server) = duplex(64 * 1024);
         let engine = Engine::idle();
-        let serving = serve(server, &engine);
+        let serving = serve(server, Peer::own(), &engine);
         let talking = async {
             let (read, mut write) = tokio::io::split(client);
             let writing = async {
@@ -460,7 +463,7 @@ mod tests {
         );
         let engine = Engine::new(scheduler);
         let (client, server) = duplex(64 * 1024);
-        let serving = serve(server, &engine);
+        let serving = serve(server, Peer::own(), &engine);
         let talking = async {
             let (read, mut write) = tokio::io::split(client);
             let mut lines = BufReader::new(read).lines();
@@ -533,7 +536,7 @@ mod tests {
         };
 
         let (closed, out) = timeout(Duration::from_secs(30), async {
-            tokio::join!(serve(server, &engine), talking)
+            tokio::join!(serve(server, Peer::own(), &engine), talking)
         })
         .await
         .expect("the daemon should end the connection");

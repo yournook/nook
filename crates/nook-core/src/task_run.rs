@@ -26,6 +26,7 @@ use crate::event::{CommitRecorded, DiffSummary, RefChange, StateChanged, Worktre
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
+use crate::no_push::without_push;
 use crate::operation::Hooks;
 use crate::paths::NookDir;
 use crate::prepared;
@@ -151,7 +152,7 @@ impl TaskRun<'_> {
             project: self.project,
             agent,
             prompt: opening.as_deref().or(prompt.as_deref()),
-            environment: &self.environment,
+            environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
         };
@@ -305,6 +306,15 @@ impl TaskRun<'_> {
             logs: &self.logs(task),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
+    }
+
+    /// The environment for the agent of `task`, in which Git does not push. The setup, the
+    /// checks, and Nook itself do not get it.
+    async fn environment_of_agent(&self, task: &Task) -> Result<Environment, Error> {
+        let (environment, worktree) = (self.environment.clone(), task.worktree.clone());
+        spawn_blocking(move || without_push(&environment, &worktree))
+            .await
+            .expect("reading the remotes does not panic")
     }
 
     /// The agent of an earlier run may have changed what the worktree points to, so

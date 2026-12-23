@@ -35,6 +35,7 @@ use crate::engine::Engine;
 use crate::environment::Environment;
 use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
+use crate::peer::Peer;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
@@ -323,8 +324,9 @@ impl Daemon {
                 accepted = self.listener.accept() => match accepted {
                     Ok((stream, _)) => {
                         let engine = Arc::clone(&self.engine);
+                        let peer = Peer::of(&stream);
                         connections.spawn(async move {
-                            serve(stream, &engine).await.unwrap_or_else(|error| {
+                            serve(stream, peer, &engine).await.unwrap_or_else(|error| {
                                 tracing::debug!(%error, "a connection ended with an error");
                                 Closed::ByClient
                             })

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::Error;
 use crate::error::describe;
+use crate::peer::Peer;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
@@ -54,9 +55,15 @@ impl Engine {
         &self.meter
     }
 
-    /// Does what `request` asks, and returns the reply for the client.
-    pub async fn handle(&self, request: Request) -> Reply {
-        self.answer(request).await.unwrap_or_else(|error| {
+    /// Does what `request` asks, unless `peer`, which has sent it, is an agent that may not
+    /// ask for this, and returns the reply for the client.
+    pub async fn handle(&self, request: Request, peer: Peer) -> Reply {
+        let answered = async {
+            let supervisor = self.scheduler.supervisor();
+            peer.ensure_may_ask(&request, supervisor).await?;
+            self.answer(request).await
+        };
+        answered.await.unwrap_or_else(|error| {
             Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error)))
         })
     }
@@ -238,11 +245,12 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::Engine;
+    use crate::peer::Peer;
     use crate::protocol::{Reply, Request, Response};
 
     #[tokio::test]
     async fn ping_returns_pong_without_a_socket() {
-        let reply = Engine::idle().handle(Request::Ping).await;
+        let reply = Engine::idle().handle(Request::Ping, Peer::own()).await;
         assert!(matches!(reply, Reply::One(Response::Pong)), "{reply:?}");
     }
 }

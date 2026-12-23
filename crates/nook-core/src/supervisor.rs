@@ -9,6 +9,7 @@
 //! groups of their own, so after the group, every other group of the session is
 //! killed.
 
+use std::collections::HashMap;
 use std::io;
 use std::process::ExitStatus;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -316,35 +317,46 @@ fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
     Ok(groups)
 }
 
-/// The IDs of all processes, on Linux without those that have exited. One of them
-/// keeps its session until its parent reaps it, which may never happen. On macOS,
-/// `getsid` does not find it.
+/// The IDs of all processes, as in [`parents`].
 pub(crate) fn process_ids() -> io::Result<Vec<i32>> {
+    Ok(parents()?.into_keys().collect())
+}
+
+/// The ID of every process with that of its parent, on Linux without those that have
+/// exited. One of them keeps its session until its parent reaps it, which may never
+/// happen. On macOS, `getsid` does not find it.
+pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
     #[cfg(target_os = "linux")]
-    let ids = std::fs::read_dir("/proc")?
+    let parents = std::fs::read_dir("/proc")?
         .filter_map(|entry| {
             let entry = entry.ok()?;
             let id = entry.file_name().to_str()?.parse().ok()?;
             let stat = std::fs::read(entry.path().join("stat")).ok()?;
             // The state follows the name, which can contain any byte.
             let name_end = stat.iter().rposition(|&byte| byte == b')')?;
-            let exited = matches!(stat.get(name_end + 2), Some(b'Z' | b'X'));
-            (!exited).then_some(id)
+            let after_name = String::from_utf8_lossy(stat.get(name_end + 1..)?);
+            let mut fields = after_name.split_whitespace();
+            let exited = matches!(fields.next()?, "Z" | "X");
+            let parent = fields.next()?.parse().ok()?;
+            (!exited).then_some((id, parent))
         })
         .collect();
     #[cfg(not(target_os = "linux"))]
-    let ids = {
+    let parents = {
         let mut ps = std::process::Command::new("/bin/ps");
-        let output = spawn::output(ps.args(["-A", "-o", "pid="]))?;
+        let output = spawn::output(ps.args(["-A", "-o", "pid=,ppid="]))?;
         if !output.status.success() {
             return Err(io::Error::other(format!("ps failed: {}", output.status)));
         }
         String::from_utf8_lossy(&output.stdout)
-            .split_whitespace()
-            .filter_map(|id| id.parse().ok())
+            .lines()
+            .filter_map(|line| {
+                let (id, parent) = line.trim().split_once(' ')?;
+                Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
+            })
             .collect()
     };
-    Ok(ids)
+    Ok(parents)
 }
 
 /// Removes the groups that are gone from `groups`, polling until none is left
@@ -374,6 +386,8 @@ enum State {
 #[derive(Debug)]
 pub struct Supervisor {
     state: Mutex<State>,
+    /// The process groups of the agents that run, also while they are being stopped.
+    agents: Mutex<Vec<u32>>,
 }
 
 impl Default for Supervisor {
@@ -389,12 +403,37 @@ impl Supervisor {
     pub fn new() -> Self {
         Self {
             state: Mutex::new(State::Accepting(Vec::new())),
+            agents: Mutex::default(),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
         // The state stays valid when a holder panics: it is a plain list.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_agents(&self) -> MutexGuard<'_, Vec<u32>> {
+        self.agents.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The process groups of the agents that run now. The ID of each is that of its leader.
+    pub(crate) fn agents(&self) -> Vec<i32> {
+        let agents = self.lock_agents();
+        agents.iter().map(|id| id.cast_signed()).collect()
+    }
+
+    /// Like [`Supervisor::spawn`], for the agent of a task, which is one of
+    /// [`Supervisor::agents`] until it is stopped.
+    pub(crate) fn spawn_agent(
+        &self,
+        command: Command,
+        terminal: Option<Pts>,
+    ) -> Result<Spawned, Error> {
+        // Locked before it starts, so that it cannot ask for something before it is known.
+        let mut agents = self.lock_agents();
+        let spawned = self.spawn(command, terminal)?;
+        agents.push(spawned.pgid);
+        Ok(spawned)
     }
 
     /// Starts `command` as the leader of a new process group, on the `terminal` if
@@ -438,6 +477,7 @@ impl Supervisor {
         if let State::Accepting(groups) = &mut *self.lock() {
             groups.retain(|group| group.id() != pgid);
         }
+        self.lock_agents().retain(|&id| id != pgid);
         Ok(())
     }
 

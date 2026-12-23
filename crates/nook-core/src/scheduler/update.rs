@@ -1,0 +1,109 @@
+//! Bringing newer changes of the earlier tasks into a task that started from them, see
+//! [`crate::earlier`].
+//!
+//! The merge is made before the task runs again, because it can need GitHub and can find a
+//! conflict. Then no run starts, and the agent of the task can solve it with a fix.
+
+use super::Scheduler;
+use super::run_again::{Again, Runs};
+use crate::Error;
+use crate::config::load_project;
+use crate::event::{Event, Verdict};
+use crate::project::ProjectName;
+use crate::recheck;
+use crate::start::Starts;
+use crate::task::history::History;
+use crate::task::{Task, TaskId, TaskState};
+
+impl Scheduler {
+    /// Merges what the earlier tasks changed since into the branch of the task, and runs its
+    /// checks again, as a new run of the task. Returns the task, which is then Verifying,
+    /// without waiting for the checks.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the task did not start from the changes of another one or has them all, if
+    /// they conflict, which is recorded so that a fix can solve it, if one of the earlier
+    /// tasks is not done, if the task is not Needs review, Passed, or Failed or a person
+    /// rejected it, and as [`Scheduler::recheck`] does.
+    pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
+        let reason = "the user asked for the new changes of the tasks that it needs";
+        self.blocking(move |this| this.bring_up_to_date(&project, id, reason))
+            .await
+    }
+
+    pub(super) fn bring_up_to_date(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        reason: &str,
+    ) -> Result<Task, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let mut store = self.open_store(project)?;
+        let (task, history) = (store.task(id)?, store.history(id)?);
+        ensure_updatable(&task, &history)?;
+        let (commit, changes) = recheck::verified(id, &history)?;
+        let starts = Starts {
+            repo: &registered.git_dir,
+            base: loaded.base_branch(),
+            environment: &self.0.environment,
+        };
+        let update = starts.update(&store, &task, commit, &changes.base_commit)?;
+        let update = update.ok_or_else(|| {
+            Error::other(format!(
+                "task {id} already has the last changes of the tasks that it needs"
+            ))
+        })?;
+        if update.conflicts() {
+            let refused = Error::other(format!(
+                "the changes of {} conflict with those of task {id} in {}; a fix, \
+                 `t` in the terminal UI, lets its agent solve that",
+                update.tasks(),
+                update.files.join(", ")
+            ));
+            let found = Event::UpdatePrepared(Box::new(update));
+            store.record_if(id, vec![found], |now| {
+                now.state == task.state && now.commit == task.commit
+            })?;
+            return Err(refused);
+        }
+        self.run_again(project, id, |task, history, _, _| {
+            ensure_updatable(task, history)?;
+            let (now, _) = recheck::verified(id, history)?;
+            if now != update.commit {
+                return Err(Error::other(format!(
+                    "task {id} has another commit by now, so it was not updated; try again"
+                )));
+            }
+            Ok(Again {
+                reason: reason.to_owned(),
+                runs: Runs::Update(update.clone()),
+            })
+        })
+    }
+}
+
+fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
+    let id = task.id;
+    if task.earlier.is_empty() {
+        return Err(Error::other(format!(
+            "task {id} did not start from the changes of another task"
+        )));
+    }
+    if !matches!(
+        task.state,
+        TaskState::NeedsReview | TaskState::Passed | TaskState::Failed
+    ) {
+        return Err(Error::other(format!(
+            "task {id} is {}; only a task that needs review, passed, or failed can be updated",
+            task.state
+        )));
+    }
+    let decision = { history.stopped.as_ref() }.and_then(|stop| stop.decision.as_ref());
+    if decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. })) {
+        return Err(Error::other(format!(
+            "task {id} was rejected by the user, so it is not updated"
+        )));
+    }
+    Ok(())
+}

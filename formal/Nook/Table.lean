@@ -64,6 +64,9 @@ inductive Trigger where
   | dependencyOpen
   /-- The changes of the tasks that it depends on conflict, so it has nowhere to start. -/
   | changesConflict
+  /-- The present commits of the tasks that it depends on are brought in, and it is checked
+  again. -/
+  | update
   deriving DecidableEq, Repr
 
 /-- The state that a trigger moves a task to, or `none` if the table does not allow it. The
@@ -112,6 +115,9 @@ def next : Option State → Trigger → Option State
   | some .needsReview, .merge => some .merged
   | some .needsReview, .recheck => some .verifying
   | some .needsReview, .talk => some .running
+  | some .needsReview, .fix => some .preparing
+  | some .needsReview, .fixAtLimit => some .queued
+  | some .needsReview, .update => some .verifying
 
   | some .passed, .clean => some .cleaned
   | some .passed, .drop => some .dropped
@@ -119,6 +125,7 @@ def next : Option State → Trigger → Option State
   | some .passed, .talk => some .running
   | some .passed, .fix => some .preparing
   | some .passed, .fixAtLimit => some .queued
+  | some .passed, .update => some .verifying
 
   | some .failed, .clean => some .cleaned
   | some .failed, .drop => some .dropped
@@ -129,6 +136,7 @@ def next : Option State → Trigger → Option State
   | some .failed, .talk => some .running
   | some .failed, .fix => some .preparing
   | some .failed, .fixAtLimit => some .queued
+  | some .failed, .update => some .verifying
 
   | some .error, .clean => some .cleaned
   | some .error, .drop => some .dropped
@@ -152,7 +160,7 @@ def Trigger.all : List Trigger :=
     .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .approve, .reject, .clean, .drop,
     .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
     .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen,
-    .changesConflict]
+    .changesConflict, .update]
 
 /-- So `table.txt` leaves out no state. -/
 theorem State.mem_all (state : State) : state ∈ State.all := by

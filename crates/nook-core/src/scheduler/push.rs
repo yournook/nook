@@ -9,6 +9,9 @@
 //! is. Turning it on therefore pushes no task that passed before.
 //!
 //! A push that fails is recorded and not tried again, because most reasons need the user.
+//!
+//! A task that started from the changes of others waits for their merge. If they were merged
+//! with a squash or a rebase, its branch is brought up to date first, see [`crate::earlier`].
 
 use std::thread;
 
@@ -23,6 +26,9 @@ use crate::event::PushFailed;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{is_left_to_nook, lacks_commit};
 use crate::task::TaskId;
+
+/// Why Nook updates a task that it is about to push.
+const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
 
 impl Scheduler {
     /// Pushes every task that passes. Never returns.
@@ -120,11 +126,24 @@ impl Scheduler {
             return Ok(());
         };
         let pushed = self.with_push(project, id, |push, store, details| {
-            push.open_unasked(store, details)
+            if push.shows_others(store)? {
+                return Ok(false);
+            }
+            push.open_unasked(store, details)?;
+            Ok(true)
         });
-        let Err(error) = pushed else {
-            self.0.pushed.notify_one();
-            return Ok(());
+        let error = match pushed {
+            Ok(true) => {
+                self.0.pushed.notify_one();
+                return Ok(());
+            }
+            // The gates run again then, and the end of that run comes back here. So does the
+            // end of a run in another slot, if none is free.
+            Ok(false) => match self.bring_up_to_date(project, id, AFTER_MERGE) {
+                Ok(_) | Err(Error::NoFreeSlot { .. }) => return Ok(()),
+                Err(error) => error,
+            },
+            Err(error) => error,
         };
         let detail = describe(&error);
         tracing::warn!(

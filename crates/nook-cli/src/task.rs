@@ -157,6 +157,24 @@ pub enum TaskCommand {
         #[arg(long = "limit", value_name = "GATE=LIMIT", value_parser = gate_limit)]
         limits: Vec<GateLimit>,
     },
+    /// Bring the present commits of the earlier tasks into a task, and check it again.
+    ///
+    /// A task that started from the changes of others rests on the commits that they
+    /// had then. If one of them was fixed or run again since, or its pull request was
+    /// merged with a squash, this merges what it has now into the branch of the task.
+    /// Nothing is rewritten, and the agent does not run. Then every check runs, and
+    /// the state is decided as for a new task.
+    ///
+    /// Only a task that needs review, passed, or failed is updated, and not one that
+    /// you rejected. It is refused, and nothing changes, if there is nothing to bring
+    /// in, if the worktree has changes, or if no slot is free. If the changes conflict,
+    /// the task stays as it is, and `t` in the terminal UI lets its agent solve them.
+    ///
+    /// Returns at once. Follow the task with `nook status`.
+    Update {
+        /// The ID of the task to update.
+        task_id: TaskId,
+    },
     /// Run the agent of a task again, on top of what it already did.
     ///
     /// The agent runs in the same worktree and on the same branch. Earlier
@@ -280,6 +298,7 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
             more_time,
             limits,
         } => return recheck(&mut here, task_id, more_time, limits),
+        TaskCommand::Update { task_id } => return update(&mut here, task_id),
         TaskCommand::Retry {
             task_id: id,
             prompt,
@@ -477,6 +496,16 @@ fn gate_limit(text: &str) -> Result<GateLimit, String> {
         name: name.to_owned(),
         timeout: limit::parse(given)?,
     })
+}
+
+/// Brings what the earlier tasks have now into the task `id`, without waiting for its checks.
+fn update(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
+    here.connection.request_task(&Request::UpdateTask {
+        project: here.name(),
+        task: id,
+    })?;
+    println!("updated task {id}, and its checks run again");
+    Ok(())
 }
 
 /// Runs the checks of the task `id` again and says so, without waiting for them.

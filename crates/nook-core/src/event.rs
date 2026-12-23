@@ -28,6 +28,7 @@ pub use crate::check::event::*;
 pub use crate::commit::event::*;
 pub use crate::config::event::*;
 pub use crate::decision::event::*;
+pub use crate::earlier::event::*;
 use crate::issue::Issue;
 pub use crate::issue::event::*;
 pub use crate::judgment::event::*;
@@ -87,6 +88,8 @@ pub enum Event {
     SessionReported(SessionReported),
     AgentUnheard(AgentUnheard),
     StartConflicted(StartConflict),
+    ChangesTaken(BuiltOn),
+    UpdatePrepared(Box<Update>),
 }
 
 /// An event as stored.

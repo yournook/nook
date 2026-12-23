@@ -30,7 +30,8 @@ const WIDTH_FOR_STEPS: u16 = 27;
 /// What the state of a task means on every screen.
 pub(crate) struct Standing {
     /// Where the task is on the board, or `None` for one that is not there. A task that
-    /// passed needs the user as long as its pull request does, one that runs as long as
+    /// passed needs the user as long as its pull request does or a task that it started
+    /// from has other changes now, one that runs as long as
     /// its agent waits for them, and one that waits as long as it is behind a task that was
     /// dropped or cleaned, or as long as the changes that it needs conflict.
     pub(crate) group: Option<Group>,
@@ -86,7 +87,9 @@ impl Standing {
                 (Some(NeedsYou), "!", Red, ["✓", "!", "?"])
             }
             TaskState::Error => (Some(NeedsYou), "!", Red, ["!", "·", "?"]),
-            TaskState::Passed if overview.pull_request_problems().is_empty() => {
+            TaskState::Passed
+                if overview.pull_request_problems().is_empty() && !overview.is_behind() =>
+            {
                 (Some(Ready), "✓", Green, ["✓", gates, approved])
             }
             TaskState::Passed => (Some(NeedsYou), "?", Yellow, ["✓", gates, approved]),
@@ -238,6 +241,12 @@ fn note_first(note: &str, reason: &str) -> String {
 
 /// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
+    // A push that failed although the user insisted says more than that it was early.
+    if let Some(about) = overview.about_earlier()
+        && (overview.is_behind() || overview.push_failed.is_none())
+    {
+        return about;
+    }
     let Some(open) = &overview.pull_request else {
         return match &overview.push_failed {
             Some(failed) => format!("no PR: {}", failed.detail),

@@ -285,11 +285,11 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     {
         return WAITS_FOR_YOU.to_owned();
     }
-    let reason = one_line(&task.reason);
-    match quiet(task.activity, now) {
-        Some(quiet) => format!("{reason} · {quiet}"),
-        None => reason,
-    }
+    let about = task.about_earlier.as_deref().map(one_line);
+    let mut parts = vec![one_line(&task.reason)];
+    parts.extend(about);
+    parts.extend(quiet(task.activity, now));
+    parts.join(" · ")
 }
 
 /// The other tasks or the gate of another task that the task waits for.
@@ -360,6 +360,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        update: _,
         left_running,
         logs,
     } = details;
@@ -459,6 +460,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         ("reason", Some(task.reason.clone())),
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
+        ("earlier tasks", task.about_earlier.clone()),
         (
             "worktree",
             has_worktree.then(|| worktree.to_string_lossy().into_owned()),
@@ -800,6 +802,7 @@ mod tests {
             reason: "ready".to_owned(),
             waiting_check: None,
             held_back_by: Vec::new(),
+            about_earlier: None,
             priority: Priority::Normal,
             turn: None,
             activity: Some(Activity {

@@ -27,6 +27,10 @@ use crate::{Here, status, terminal};
 /// or if the pull request already has every commit. Nothing is forced, and nothing
 /// is merged.
 ///
+/// A task that started from the changes of others waits until those are merged, and is
+/// refused before, because its pull request would show their changes too. It is also
+/// refused if one of them has changed since. `--early` opens it all the same.
+///
 /// It needs a remote `origin` on github.com and the GitHub CLI, `gh`, with a login.
 #[derive(Debug, Args)]
 pub struct PrArgs {
@@ -39,6 +43,9 @@ pub struct PrArgs {
     /// Open a new pull request as a draft.
     #[arg(long)]
     draft: bool,
+    /// Open it although the tasks that this one needs are not merged or have changed.
+    #[arg(long)]
+    early: bool,
     /// Print only JSON, in the shape that docs/status-json.md describes.
     #[arg(long)]
     json: bool,
@@ -118,6 +125,7 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
         task_id: id,
         title,
         draft,
+        early,
         json,
     } = args;
     let request = Request::PlanPullRequest {
@@ -128,6 +136,13 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
         Response::PullRequestPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
     };
+    if let Some(reason) = plan.target.early.as_ref().filter(|_| !early) {
+        bail!(
+            "it is too early for a pull request of task {id}, so nothing was pushed: {}; open it \
+             all the same with --early",
+            one_line(reason)
+        );
+    }
     if let Some(title) = title
         && plan.target.pull_request.is_none()
     {
@@ -169,14 +184,17 @@ fn plan_summary(plan: &Plan, draft: bool) -> String {
         None if draft => format!("{}, as a draft", target.base),
         None => target.base.clone(),
     };
-    let facts = [
+    let mut facts = vec![
         ["repository", &target.repository],
         ["branch", &plan.branch],
         ["commits", &commits],
         ["into", &into],
         ["title", &plan.title],
-    ]
-    .map(|fact| fact.map(one_line));
+    ];
+    facts.extend(target.early.as_deref().map(|early| ["too early", early]));
+    let facts: Vec<_> = { facts.into_iter() }
+        .map(|fact| fact.map(one_line))
+        .collect();
     let facts = status::table("", &facts);
     if target.pull_request.is_some() {
         return facts;

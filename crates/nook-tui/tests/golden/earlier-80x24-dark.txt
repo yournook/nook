@@ -1,0 +1,115 @@
+ nook app  ? help                                       1 need you  0/4 running
+ Needs you 1
+ ▌? 3   Task number 3                     task 1 has commit c0de0002 now, a… 1m
+ Ready 1
+  ✓ 2   Task number 2                     it waits for the merge of task 1   1m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   i talk   U update   p pull request   D drop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-54 on panel
+0:55-55 on yellow
+0:56-56 ink on yellow bold
+0:57-57 on yellow
+0:58-61 ink on yellow bold
+0:62-62 on yellow
+0:63-65 ink on yellow bold
+0:66-66 on yellow
+0:67-67 on panel
+0:68-70 dim on panel
+0:71-71 on panel
+0:72-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:0-0 on surface
+2:1-1 yellow on surface
+2:2-2 yellow on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-18 on surface bold
+2:19-19 on surface
+2:20-20 on surface bold
+2:21-41 on surface
+2:42-45 yellow on surface
+2:46-46 on surface
+2:47-47 yellow on surface
+2:48-48 on surface
+2:49-51 yellow on surface
+2:52-52 on surface
+2:53-58 yellow on surface
+2:59-59 on surface
+2:60-67 yellow on surface
+2:68-68 on surface
+2:69-72 yellow on surface
+2:73-73 on surface
+2:74-75 yellow on surface
+2:76-76 on surface
+2:77-78 dim on surface
+2:79-79 on surface
+3:1-5 green bold
+3:7-7 dim
+4:2-2 green bold
+4:4-4 dim
+4:42-43 dim
+4:45-49 dim
+4:51-53 dim
+4:55-57 dim
+4:59-63 dim
+4:65-66 dim
+4:68-71 dim
+4:73-73 dim
+4:77-78 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-62 on surface
+23:63-63 on panel
+23:64-64 on surface
+23:65-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

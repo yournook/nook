@@ -144,6 +144,7 @@ impl Engine {
                 task,
                 more_time,
             } => s.recheck(project, task, more_time).await?.into(),
+            Request::UpdateTask { project, task } => s.update(project, task).await?.into(),
             Request::RetryTask {
                 project,
                 task,

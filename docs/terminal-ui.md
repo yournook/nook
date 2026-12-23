@@ -56,7 +56,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `fix`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.

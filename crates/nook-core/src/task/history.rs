@@ -10,7 +10,7 @@ use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal,
-    StateChanged, WorktreePrepared,
+    StateChanged, Update, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -61,6 +61,8 @@ pub(crate) struct History {
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
     pub(crate) bases: Bases,
+    /// The last update with newer changes of earlier tasks, until the branch has it.
+    pub(crate) update: Option<Update>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// What nook put in the worktree.
@@ -173,6 +175,12 @@ impl History {
                     self.readiness = Readiness::Unprepared;
                 }
             }
+            Event::ChangesTaken(built_on) => {
+                self.base_commit = Some(built_on.start);
+                self.bases.add(built_on.from_github);
+                self.update = None;
+            }
+            Event::UpdatePrepared(update) => self.update = Some(*update),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.process_group = Some(started),
             Event::AgentPrompted(prompted) => {

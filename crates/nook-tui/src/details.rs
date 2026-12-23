@@ -677,6 +677,11 @@ impl Status {
             }
             _ => reason(overview, now),
         };
+        // It can have changed after the results were read, and is said here for every state.
+        let more = match overview.about_earlier() {
+            Some(about) if !more.contains(&about) => join(&more, &about),
+            _ => more,
+        };
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -684,6 +689,14 @@ impl Status {
             more,
             next,
         }
+    }
+}
+
+fn join(before: &str, about: &str) -> String {
+    if before.is_empty() {
+        about.to_owned()
+    } else {
+        format!("{before} · {about}")
     }
 }
 
@@ -727,6 +740,15 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
+    if overview.update_conflict().is_some() {
+        return "fix lets the agent merge the new changes".to_owned();
+    }
+    if overview.is_behind() {
+        return "U brings the new changes in".to_owned();
+    }
+    if overview.about_earlier().is_some() && overview.push_failed.is_none() {
+        return "next: a pull request, after the merge".to_owned();
+    }
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
     match problems.first() {

@@ -33,6 +33,8 @@ pub(crate) mod samples {
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
+    use crate::earlier::Earlier;
+    use crate::earlier::event::samples::sample_update;
     use crate::event::CheckStarted;
     use crate::issue::event::samples::sample_change;
     use crate::protocol::samples::Samples;
@@ -70,6 +72,13 @@ pub(crate) mod samples {
                 task: TaskId::new(5).unwrap(),
                 state: TaskState::NeedsReview,
             }],
+            earlier: vec![Earlier {
+                task: TaskId::new(5).unwrap(),
+                had: Some("c1".to_owned()),
+                now: Some("c2".to_owned()),
+                is_merged: false,
+            }],
+            update: Some(Box::new(sample_update())),
             priority: Priority::Low,
             turn: Some(sample_turn()),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),

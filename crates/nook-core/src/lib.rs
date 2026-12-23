@@ -22,6 +22,7 @@ mod conversation;
 pub mod daemon;
 pub mod decision;
 pub mod dependency;
+pub mod earlier;
 pub mod engine;
 pub mod environment;
 pub mod error;

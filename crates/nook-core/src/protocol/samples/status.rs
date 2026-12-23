@@ -42,6 +42,7 @@ pub(crate) fn sample_task() -> TaskReport {
             task: TaskId::new(5).unwrap(),
             state: TaskState::NeedsReview,
         }],
+        about_earlier: Some("task 6 has commit c2 now, and this one has its commit c1".to_owned()),
         priority: Priority::Low,
         turn: Some(sample_turn()),
         activity: None,
@@ -121,6 +122,7 @@ fn sample_details() -> TaskDetails {
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
+        update: None,
         issue: Some(sample_issue()),
         issue_change: sample_change(),
         left_running: vec![LeftRunning {

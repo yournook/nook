@@ -267,7 +267,10 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             let rows = form.text.height(frame_width.saturating_sub(6));
             u16::try_from(rows).unwrap_or(u16::MAX)
         }
-        Purpose::Act(Action::Stop | Action::Fix | Action::Recheck | Action::Merge, _)
+        Purpose::Act(
+            Action::Stop | Action::Fix | Action::Update | Action::Recheck | Action::Merge,
+            _,
+        )
         | Purpose::Issue(_) => 0,
     }
 }
@@ -677,6 +680,12 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             line(&gets, text);
             line(&without, dim);
         }
+        Action::Update => {
+            says.title = format!("Bring the new changes into task {task}?");
+            line("What the tasks that it needs have now is merged", text);
+            line("into its branch, and the gates run again.", text);
+            line("The agent does not run.", text);
+        }
         Action::Recheck if form.more_time => {
             says.title = format!("Give task {task} more time?");
             for gate in unfinished_of(app, task) {
@@ -903,7 +912,18 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         let more = format!("{count} of them are not from the task. They are on your {base} only.");
         line(&more, theme.bold(Hue::Yellow));
     }
+    if let Some(early) = &target.early {
+        line("", text);
+        let whole = format!("It is too early: {early}.");
+        for row in wrap_words(&whole, room, MISSING_ROWS) {
+            line(&row, theme.bold(Hue::Yellow));
+        }
+    }
     line("", text);
+    if target.early.is_some() {
+        says.title = format!("Open a pull request for task {task} all the same?");
+    }
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
     if let Some(number) = target.pull_request {
         line("Nothing is forced, and nothing is merged.", dim);
         says.title = format!("Push task {task} to pull request #{number}?");

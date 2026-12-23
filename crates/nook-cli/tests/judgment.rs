@@ -442,6 +442,8 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
     }
     found.sort();
     let mut every = every_kind();
+    // It needs a second task.
+    every.retain(|kind| kind != SignalKind::EarlierTaskChanged.as_str());
     every.sort();
     assert_eq!(found, every, "a kind is in neither task, or in both");
 }
@@ -561,7 +563,9 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
 #[test]
 fn each_kind_of_signal_is_raised_by_one_example_and_not_by_a_similar_one() {
     let examples = examples();
-    let covered: Vec<&str> = examples.iter().map(|(kind, ..)| kind.as_str()).collect();
+    let mut covered: Vec<&str> = examples.iter().map(|(kind, ..)| kind.as_str()).collect();
+    // It needs a second task, so `tests/transitions.rs` has its example.
+    covered.push(SignalKind::EarlierTaskChanged.as_str());
     assert_eq!(covered, every_kind(), "each kind needs one row");
 
     let check = |kind: SignalKind, (config, runs): &Example, expected: &[&str]| {

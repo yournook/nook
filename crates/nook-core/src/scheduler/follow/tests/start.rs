@@ -8,11 +8,11 @@ use crate::fix::Fault;
 use crate::scheduler::Controls;
 use crate::{changes, terminal};
 
-const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
+pub(super) const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
 
 impl Fixture {
     /// Requests a task that needs those in `after`, and whose agent runs `script`.
-    async fn request_after(&self, after: &[u64], script: &str) -> TaskId {
+    pub(super) async fn request_after(&self, after: &[u64], script: &str) -> TaskId {
         let new = NewTask {
             after: after.iter().copied().map(id).collect(),
             ..NewTask::new(project(), Work::Prompt(script.to_owned()))
@@ -21,14 +21,14 @@ impl Fixture {
     }
 
     /// Runs such a task, which passes. Returns its details.
-    async fn pass_after(&self, after: &[u64], script: &str) -> TaskDetails {
+    pub(super) async fn pass_after(&self, after: &[u64], script: &str) -> TaskDetails {
         let id = self.request_after(after, script).await;
         let task = self.scheduler.wait(&project(), id).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         self.details_of(id.get()).await
     }
 
-    async fn details_of(&self, number: u64) -> TaskDetails {
+    pub(super) async fn details_of(&self, number: u64) -> TaskDetails {
         let project = project();
         let details = self.scheduler.task_details(&project, id(number));
         details.await.unwrap()
@@ -43,7 +43,7 @@ impl Fixture {
         fixture
     }
 
-    async fn approve(&self, number: u64) {
+    pub(super) async fn approve(&self, number: u64) {
         let verdict = Verdict::Approved { reason: None };
         let decided = self.scheduler.decide(project(), id(number), None, verdict);
         decided.await.unwrap();
@@ -51,7 +51,7 @@ impl Fixture {
 
     /// Merges pull request `number`, and lets Nook hear of it. Returns the commit of `main`
     /// on GitHub.
-    async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
+    pub(super) async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
         self.github.merge(number, how);
         self.round().await;
         let task = self.store().task(id(number)).unwrap();
@@ -81,23 +81,23 @@ impl Fixture {
     }
 
     /// The parents of `commit`.
-    fn parents(&self, commit: &str) -> String {
+    pub(super) fn parents(&self, commit: &str) -> String {
         self.repo.git(&["log", "-1", "--format=%P", commit])
     }
 
-    fn file_at(&self, commit: &str, path: &str) -> String {
+    pub(super) fn file_at(&self, commit: &str, path: &str) -> String {
         self.repo.git(&["show", &format!("{commit}:{path}")])
     }
 }
 
 /// The files that the task changed itself.
-fn changed(details: &TaskDetails) -> Vec<&str> {
+pub(super) fn changed(details: &TaskDetails) -> Vec<&str> {
     let files = &details.diff.as_ref().unwrap().files;
     files.iter().map(|file| file.path.as_str()).collect()
 }
 
 /// The commit that the task started at, and the tasks whose changes that has.
-fn start(details: &TaskDetails) -> (&str, Vec<u64>) {
+pub(super) fn start(details: &TaskDetails) -> (&str, Vec<u64>) {
     let start = details.start.as_ref().unwrap();
     let contains = start.contains.iter().map(|id| id.get()).collect();
     (&start.commit, contains)

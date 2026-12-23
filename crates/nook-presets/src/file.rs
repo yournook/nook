@@ -243,6 +243,23 @@ mod tests {
     }
 
     #[test]
+    fn the_file_shows_the_review_gate_with_every_line_as_a_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = draft(dir.path(), &[preset("rust")], |_| String::new()).text;
+        let gate = r#"
+# # Changes the code that the task added, and tells whether a test notices. It needs
+# # https://mutants.rs.
+# [[gate]]
+# name = "mutants"
+# command = 'cargo mutants --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
+# timeout = "30m"
+# on_fail = "review"
+# exclusive = true
+"#;
+        assert!(text.contains(gate), "{text}");
+    }
+
+    #[test]
     fn a_project_of_no_known_kind_has_no_gate_and_no_rule() {
         let (file, has_gate) = file(&[".env"], &[preset("none")]);
         assert!(!has_gate);

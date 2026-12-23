@@ -346,6 +346,26 @@ fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
 }
 
 #[test]
+fn nothing_is_asked_if_only_the_input_or_only_the_output_is_a_terminal() {
+    for redirection in ["</dev/null", ">\"$HOME/output\""] {
+        let home = TempHome::new();
+        let repo = repo(&home, "repo");
+        let mut command = home.command("/bin/sh");
+        command
+            .args(["-c", &format!("exec \"$0\" init {redirection}")])
+            .arg(env!("CARGO_BIN_EXE_nook"))
+            .current_dir(repo.path());
+        let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
+
+        let status = terminal.wait_for_exit(LONG);
+
+        let shown = terminal.screen_text();
+        assert!(status.success(), "{redirection}: {shown}");
+        assert!(repo.path().join("nook.toml").is_file(), "{redirection}");
+    }
+}
+
+#[test]
 fn on_a_terminal_another_kind_can_be_chosen() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");

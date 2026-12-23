@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use common::KillOnDrop;
 use nook_test_support::{
-    AgentScript, FakeAgent, Step, TempHome, TestRepo, isolate_git, live_processes_in_group,
-    wait_until,
+    AgentScript, FakeAgent, FakeClaude, Step, TempHome, TestRepo, isolate_git,
+    live_processes_in_group, wait_until,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -279,6 +279,81 @@ fn background_steps_run_in_the_child() {
     });
     assert_eq!(cwd.trim_end(), repo.path().to_str().unwrap());
     assert_eq!(script.children().len(), 1);
+}
+
+/// Runs `program`, whose files can have at most `blocks` blocks of 512 or 1024 bytes, which
+/// depends on the shell. A write beyond that ends the program while it has the file open, so
+/// what a test could read at that moment stays there.
+#[track_caller]
+fn end_in_the_middle_of_a_write(program: &Path, cwd: &Path, blocks: u32) {
+    let output = isolate_git(&mut Command::new("/bin/sh"))
+        .arg("-c")
+        .arg(format!("ulimit -f {blocks} && exec \"$0\" \"an argument\""))
+        .arg(program)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .output()
+        .expect("the program should run");
+    assert!(!output.status.success(), "no write failed: {output:?}");
+}
+
+#[test]
+fn a_record_is_there_only_once_it_is_whole() {
+    for (step, name) in [
+        (Step::RecordArgs, "args"),
+        (Step::RecordCwd, "cwd"),
+        (Step::RecordEnv, "env"),
+    ] {
+        let (_home, repo, dir) = setup();
+        let script = FakeAgent::new().step(step).write_to(&dir);
+        let record = dir.join("agent-records").join(name);
+
+        end_in_the_middle_of_a_write(script.path(), repo.path(), 0);
+        assert!(!record.exists(), "{name} is there before it is whole");
+
+        assert!(run(&script, repo.path(), &["an argument"]).status.success());
+        assert_ne!(std::fs::read(&record).unwrap(), b"", "{name}");
+    }
+}
+
+#[test]
+fn a_file_that_the_agent_writes_is_there_only_once_it_is_whole() {
+    let (_home, repo, dir) = setup();
+    repo.write("edited", "before\n");
+    repo.commit("init");
+    let read = |name: &str| std::fs::read_to_string(repo.path().join(name)).ok();
+    for (name, before) in [("edited", Some("before\n")), ("new", None)] {
+        let script = FakeAgent::new().write(name, "after\n").write_to(&dir);
+
+        end_in_the_middle_of_a_write(script.path(), repo.path(), 0);
+        assert_eq!(read(name).as_deref(), before);
+        // The half that was written is not in the way of a test that looks at the repository.
+        assert_eq!(repo.git(&["status", "--porcelain"]), "");
+
+        assert!(run(&script, repo.path(), &[]).status.success());
+        assert_eq!(read(name).as_deref(), Some("after\n"));
+        repo.commit(name);
+    }
+}
+
+#[test]
+fn the_results_of_a_fake_claude_are_there_only_once_they_are_whole() {
+    let home = TempHome::new();
+    let claude = FakeClaude::write_to(&home.path().join("claude"));
+    // Only the results of all calls together are larger than a block.
+    let calls = vec![("Read", serde_json::json!({})); 200];
+    claude.will_call(&calls);
+
+    end_in_the_middle_of_a_write(&claude.path(), home.path(), 1);
+    let error = claude.results().unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+
+    let status = Command::new(claude.path()).status().unwrap();
+    assert!(status.success());
+    assert_eq!(
+        claude.results().unwrap(),
+        vec![("Read".to_owned(), None); 200]
+    );
 }
 
 /// Spawns `script` in its own process group, with its output discarded.

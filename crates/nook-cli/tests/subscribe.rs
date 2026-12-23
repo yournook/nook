@@ -7,7 +7,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::num::NonZeroUsize;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ExitStatus, Stdio};
+use std::process::{Child, ExitStatus};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -32,25 +32,11 @@ struct Daemon(Child);
 
 impl Daemon {
     fn start(home: &TempHome) -> Self {
-        let mut daemon = Self(
-            home.command(env!("CARGO_BIN_EXE_nook"))
-                .args(["daemon", "run"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .expect("nook should start"),
-        );
+        let mut daemon = Self(home.start_daemon(env!("CARGO_BIN_EXE_nook")));
         let lock = home.nook_dir().join("daemon.lock");
         let pid = daemon.0.id().to_string();
         wait_until(LONG, || {
-            if let Some(status) = daemon
-                .0
-                .try_wait()
-                .expect("the daemon should be waited for")
-            {
-                return Err(format!("the daemon exited early with {status}"));
-            }
+            home.assert_daemon_runs(&mut daemon.0);
             match std::fs::read_to_string(&lock) {
                 Ok(content) if content.trim() == pid => Ok(()),
                 other => Err(format!("the lock file holds {other:?}")),
@@ -414,9 +400,7 @@ impl World {
     fn client(&mut self) -> Client {
         let socket = self.home.nook_dir().join("daemon.sock");
         let stream = wait_until(LONG, || {
-            if let Some(status) = self.daemon.0.try_wait().expect("the daemon is waited for") {
-                return Err(format!("the daemon exited early with {status}"));
-            }
+            self.home.assert_daemon_runs(&mut self.daemon.0);
             UnixStream::connect(&socket).map_err(|error| format!("cannot connect: {error}"))
         });
         stream

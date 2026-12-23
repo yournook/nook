@@ -190,8 +190,8 @@ async fn without_the_setting_a_first_task_during_a_round_is_not_asked_about_in_i
     let away = fixture.home.path().join("away");
     fs::rename(&database, &away).unwrap();
     let settings = nook.config_file();
-    let made = Command::new("mkfifo").arg(&settings).status().unwrap();
-    assert!(made.success());
+    let made = crate::spawn::output(Command::new("mkfifo").arg(&settings)).unwrap();
+    assert!(made.status.success());
     let requests = fixture.github.requests();
 
     let appears = spawn_blocking(move || {

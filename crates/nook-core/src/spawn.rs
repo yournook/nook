@@ -16,6 +16,7 @@
 
 use std::io::{self, PipeReader};
 use std::process::{Output, Stdio};
+#[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use pty_process::{Pts, Pty};
@@ -24,11 +25,17 @@ use rustix::io::{FdFlags, fcntl_dupfd_cloexec, fcntl_setfd};
 use crate::terminal::TerminalSize;
 
 /// Held from the creation of the pipes of a process until it has started.
+#[cfg(not(test))]
 static STARTING: Mutex<()> = Mutex::new(());
 
+#[cfg(not(test))]
 fn starting() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+// The helpers of the unit tests start processes too, from the threads of other tests.
+#[cfg(test)]
+use nook_test_support::starting;
 
 /// Starts `command`.
 pub(crate) fn spawn(command: &mut tokio::process::Command) -> io::Result<tokio::process::Child> {

@@ -29,8 +29,8 @@ esac
 
 /// Like the real one, it exits with 0 also if it lists a file.
 const GOFMT: &str = r#"#!/bin/sh
-test "$*" = '-l .' || exit 64
-grep -l '^  ' ./*.go
+test "$#" = 2 && test "$1" = -l || exit 64
+grep -l '^  ' "$2"
 exit 0
 "#;
 
@@ -116,7 +116,11 @@ fn a_task_of_a_javascript_project_passes_and_one_with_a_mistake_fails() {
 
 #[test]
 fn a_task_of_a_go_project_passes_and_one_with_a_mistake_fails() {
-    let files = [("go.mod", "module example.com/small\n")];
+    // `old.go` is not formatted, but no task touches it.
+    let files = [
+        ("go.mod", "module example.com/small\n"),
+        ("old.go", "package small\n\nfunc Old() {\n  return\n}\n"),
+    ];
     for (line, state, checks) in [
         (
             "\treturn a + b",

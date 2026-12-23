@@ -8,12 +8,23 @@ If the top directory of a repository has a `go.mod`, `nook init` writes a `nook.
 
 | Gate | Command |
 |---|---|
-| `fmt` | `files=$(gofmt -l .) && echo "$files" && test -z "$files"` |
+| `fmt` | `gofmt -l` on the `.go` files that the task changed, see below |
 | `vet` | `go vet ./...` |
 | `test` | `go test ./...` |
 
-- `gofmt -l` exits with code 0 even if it lists files. The gate `fmt` therefore looks at the list. It prints the names, and it also fails if `gofmt` cannot read a file.
-- `gofmt -l .` also lists files in `vendor` and `testdata`. If yours are not formatted, name the directories to check, such as `gofmt -l cmd internal`.
+The gate `fmt` checks only the `.go` files that the task added or changed. Versions of `gofmt` format some code differently, so it can list files of your project that no task touched, and every task would fail. A task that changes such a file has to format it.
+
+```sh
+changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
+files=$(printf '%s\n' "$changes" | cut -f3- | while IFS= read -r file; do
+  case $file in (*.go) if test -f "$file"; then gofmt -l "./$file" || exit 1; fi ;; esac
+done) || exit 1
+echo "$files"
+test -z "$files"
+```
+
+`git apply --numstat` reads the names of the files from the diff of the task and changes nothing. `gofmt -l` exits with code 0 even if it lists files. The gate therefore looks at the list. It prints the names, and it also fails if `gofmt` cannot read a file.
+
 - `./...` covers only the module in the top directory. For another module of the repository, add a gate such as `cd tools && go test ./...`.
 
 ## Files that need a person

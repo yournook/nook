@@ -133,6 +133,10 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
         "**/*.test.*",
         "**/*.spec.*",
         "**/*.snap",
+        "**/test.js",
+        "**/test.mjs",
+        "**/test.cjs",
+        "**/test.ts",
         "**/__tests__/**",
         "**/test/**",
         "**/tests/**",
@@ -440,5 +444,19 @@ mod tests {
         let package = r#"{"dependencies": {"next": "16.0.0"}, "scripts": {"build": "next build"}}"#;
         let file = file("javascript", &[("package.json", package)]);
         assert_eq!(gates(&file), [("build", "npm run build")]);
+    }
+
+    #[test]
+    fn a_test_file_named_only_test_is_protected_and_may_be_new() {
+        let file = file("javascript", &[("package.json", "{}")]);
+        let rules = file["protect"].as_array().unwrap();
+        let tests = rules.iter().find(|rule| rule.get("added").is_some());
+        let tests = tests.unwrap();
+        assert_eq!(tests["added"].as_bool(), Some(false));
+        let paths = tests["paths"].as_array().unwrap();
+        for name in ["test.js", "test.mjs", "test.cjs", "test.ts"] {
+            let path = format!("**/{name}");
+            assert!(paths.iter().any(|p| p.as_str() == Some(&path)), "{path}");
+        }
     }
 }

@@ -12,11 +12,17 @@ pub(crate) static GO: Preset = Preset {
         applies: |_| true,
     }],
     gates: &[
-        // `gofmt -l` exits with 0 also if it lists files. The names are printed for whoever
-        // has to fix them, and a file that gofmt cannot read fails the gate too.
+        // Only the files of the task: another version of gofmt than that of the project may
+        // list files which no task touched. git reads the names from the diff, and no file
+        // that is gone is checked. `gofmt -l` exits with 0 also if it lists files.
         Gate {
             name: "fmt",
-            command: r#"files=$(gofmt -l .) && echo "$files" && test -z "$files""#,
+            command: r#"changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
+files=$(printf '%s\n' "$changes" | cut -f3- | while IFS= read -r file; do
+  case $file in (*.go) if test -f "$file"; then gofmt -l "./$file" || exit 1; fi ;; esac
+done) || exit 1
+echo "$files"
+test -z "$files""#,
             timeout: "2m",
             agent_runs: "gofmt",
             applies: |_| true,
@@ -79,20 +85,63 @@ mod tests {
     }
 
     #[test]
-    fn the_gate_for_the_format_looks_at_what_gofmt_lists() {
+    fn the_gate_for_the_format_looks_only_at_the_go_files_of_the_task() {
+        if Command::new("gofmt").arg("-h").output().is_err() {
+            eprintln!("skipped: gofmt is not on PATH");
+            return;
+        }
         let file = file("go", &[]);
-        let (_, command) = gates(&file)[0];
-        // A function of the shell stands for gofmt, which not every machine has.
-        for (gofmt, passes, printed) in [
-            ("true", true, "\n"),
-            ("printf 'a.go\\nb c.go\\n'", false, "a.go\nb c.go\n"),
-            ("return 2", false, ""),
+        let (_, gate) = gates(&file)[0];
+        let good = "package p\n";
+        let bad = "package p\nfunc  F( ) {}\n";
+        // Each task writes a content to a file, or removes it.
+        for (changes, passes, listed) in [
+            (&[][..], true, ""),
+            (&[("notes.txt", Some(bad))], true, ""),
+            (&[("new.go", Some(good))], true, ""),
+            (&[("old.go", None)], true, ""),
+            (&[("new.go", Some(bad))], false, "./new.go"),
+            (&[("old.go", Some(bad))], true, ""),
+            (&[("a b/é c.go", Some(bad))], false, "./a b/é c.go"),
+            (&[("new.go", Some("not Go\n"))], false, ""),
         ] {
-            let script = format!("gofmt() {{ test \"$*\" = '-l .' && {gofmt}; }}\n{command}");
-            let shell = Command::new("/bin/sh").args(["-c", &script]).output();
-            let shell = shell.unwrap();
-            assert_eq!(shell.status.success(), passes, "{gofmt}");
-            assert_eq!(String::from_utf8(shell.stdout).unwrap(), printed);
+            // `old.go` is not formatted before the task, so writing `bad` changes nothing.
+            let dir = tempfile::tempdir().unwrap();
+            let git = |args: &[&str]| {
+                let mut git = Command::new("git");
+                git.arg("-C").arg(dir.path()).args([
+                    "-c",
+                    "user.name=Dev",
+                    "-c",
+                    "user.email=d@example.com",
+                ]);
+                let output = git.args(args).output().unwrap();
+                assert!(output.status.success(), "{args:?}: {output:?}");
+                output.stdout
+            };
+            std::fs::write(dir.path().join("old.go"), bad).unwrap();
+            git(&["init", "--quiet"]);
+            git(&["add", "."]);
+            git(&["commit", "--quiet", "--message=start"]);
+            for (name, content) in changes {
+                let path = dir.path().join(name);
+                if let Some(content) = content {
+                    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                    std::fs::write(path, content).unwrap();
+                } else {
+                    std::fs::remove_file(path).unwrap();
+                }
+            }
+            git(&["add", "--all"]);
+            let diff = dir.path().join(".git/task.diff");
+            std::fs::write(&diff, git(&["diff", "--cached", "--no-renames"])).unwrap();
+
+            let mut shell = Command::new("/bin/sh");
+            shell.args(["-c", gate]).env("NOOK_DIFF", &diff);
+            let output = shell.current_dir(dir.path()).output().unwrap();
+
+            assert_eq!(output.status.success(), passes, "{changes:?}: {output:?}");
+            assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), listed);
         }
     }
 }

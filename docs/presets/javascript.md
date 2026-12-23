@@ -50,7 +50,7 @@ If `next` is a dependency, there are two differences:
 | Files | Rule |
 |---|---|
 | The settings of TypeScript, ESLint, Biome, Oxlint, Prettier, Jest, Vitest, Mocha, Next.js, and the package managers | Protected |
-| `*.test.*`, `*.spec.*`, `*.snap`, and everything in `__tests__`, `test`, and `tests` | Protected, but a task may add new ones |
+| `*.test.*`, `*.spec.*`, `*.snap`, `test.js`, `test.mjs`, `test.cjs`, `test.ts`, and everything in `__tests__`, `test`, and `tests` | Protected, but a task may add new ones |
 | `package.json`, the lock files, `migrations`, and the settings of CI | High risk |
 
 The `package.json` is a high risk because it has the scripts that the gates run. If the settings of your tests are in `vite.config.ts`, add that file to the first `[[protect]]`.

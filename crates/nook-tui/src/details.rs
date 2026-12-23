@@ -3152,7 +3152,12 @@ mod tests {
         };
         let free = "drop it, or free it with `nook task change`";
         let next = "next: the agent, once they are done";
-        for (overview, says, not) in [(behind, free, next), (waits, next, free)] {
+        let correct = "correct one of them, or free it with `nook task change`";
+        for (overview, says, not) in [
+            (behind, free, next),
+            (conflicted(4), correct, next),
+            (waits, next, free),
+        ] {
             let results = results(&overview);
             let shown = screen(&mut opened(overview, results, &named));
             assert!(shown.contains(says), "no {says:?} on:\n{shown}");

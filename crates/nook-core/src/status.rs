@@ -560,7 +560,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-    use super::{TaskDetails, details};
+    use super::{StartedAt, TaskDetails, details};
     use crate::activity::Activity;
     use crate::config::OnFail::{self, Fail, Review};
     use crate::config::RiskLevel;
@@ -734,6 +734,21 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn a_start_names_the_tasks_whose_changes_it_has_if_there_are_any() {
+        let described = |contains: &[u64]| {
+            let contains = contains.iter().map(|&id| TaskId::new(id).unwrap());
+            let start = StartedAt {
+                commit: "1f3c5a7d9b".to_owned(),
+                contains: contains.collect(),
+            };
+            start.describe()
+        };
+        assert_eq!(described(&[]), None);
+        let both = "1f3c5a7 with the changes of task 1, task 2";
+        assert_eq!(described(&[1, 2]).as_deref(), Some(both));
     }
 
     #[test]

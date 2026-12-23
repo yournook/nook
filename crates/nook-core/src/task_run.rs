@@ -255,9 +255,6 @@ impl TaskRun<'_> {
                     created.base_commit = base_commit;
                     created.contains.clone_from(&history.contains);
                 }
-                Found::Nothing if task.after.is_empty() => {
-                    created.base_commit = worktree::create(&lock, &git_dir, &task, &base)?;
-                }
                 Found::Nothing => {
                     let starts = Starts {
                         repo: &git_dir,

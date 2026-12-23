@@ -3,7 +3,7 @@
 use tokio::sync::watch;
 
 use super::*;
-use crate::event::Verdict;
+use crate::event::{Event, Verdict};
 use crate::fix::Fault;
 use crate::scheduler::Controls;
 use crate::{changes, terminal};
@@ -159,6 +159,23 @@ async fn a_task_starts_at_the_branch_here_if_that_has_the_merged_change() {
     }
 }
 
+#[tokio::test]
+async fn a_change_that_was_merged_into_another_branch_comes_from_its_task() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    let first = fixture.task();
+    let elsewhere = PullRequestStatus {
+        base: "release".to_owned(),
+        ..first.pull_request_status.unwrap()
+    };
+    let observed = Event::PullRequestObserved(Box::new(elsewhere));
+    fixture.store().record(id(1), observed).unwrap();
+
+    let second = fixture.pass_after(&[1], "echo more > added").await;
+
+    assert_eq!(start(&second), (&*first.commit.unwrap(), vec![1]));
+}
+
 /// What a user sees on GitHub if they push the second task while the first is open, and
 /// merge that one then: the files in the diff of the second, before and after, and whether
 /// it has a conflict.
@@ -302,6 +319,19 @@ async fn tasks_that_conflict_keep_another_from_starting_until_one_is_corrected()
     let commit = fourth.commit.unwrap();
     assert_eq!(fixture.file_at(&commit, "other"), "two");
     assert_eq!(fixture.file_at(&commit, "alone"), "alone");
+}
+
+#[tokio::test]
+async fn a_conflict_does_not_name_a_task_that_has_no_part_in_it() {
+    let fixture = Fixture::new();
+    for script in ["echo alone > alone", "echo one > code", "echo two > code"] {
+        fixture.pass_after(&[], script).await;
+    }
+
+    fixture.request_after(&[1, 2, 3], "true").await;
+
+    let says = "the changes of task 2 and task 3 conflict in code";
+    assert_eq!(fixture.conflict_of(4).await, says);
 }
 
 /// The run that finds a conflict is over a moment after it recorded that, and the task may

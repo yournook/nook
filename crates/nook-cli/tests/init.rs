@@ -387,6 +387,23 @@ fn on_a_terminal_another_kind_can_be_chosen() {
 }
 
 #[test]
+fn on_a_terminal_an_answer_without_a_kind_keeps_what_was_found() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    repo.write("Cargo.toml", "");
+    let mut terminal = init_on_a_terminal(&home, repo.path());
+
+    terminal.send(b",\n");
+    terminal.send(b"y\n");
+
+    assert!(terminal.wait_for_exit(LONG).success());
+    assert_eq!(
+        gates_once_committed(&home, &repo),
+        ["fmt", "clippy", "test"]
+    );
+}
+
+#[test]
 fn on_a_terminal_the_end_of_the_input_is_no_answer() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");

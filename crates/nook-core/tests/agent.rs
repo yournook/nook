@@ -17,7 +17,7 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, kill_process_group,
+    AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, kill_process_group,
     live_processes_in_group, write_executable,
 };
 
@@ -38,13 +38,13 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A Preparing task with an empty directory as its worktree, and `agent`
+    /// A Preparing task with an empty repository as its worktree, and `agent`
     /// as `agent.sh`, which only the `PATH` of the agent's environment finds.
     fn new(agent: &FakeAgent) -> Self {
         let home = TempHome::new();
         let script = agent.write_to(home.path());
-        let worktree = home.path().join("worktree");
-        std::fs::create_dir(&worktree).unwrap();
+        let repo = TestRepo::init(home.path().join("worktree"));
+        let worktree = repo.path().to_owned();
         let project: ProjectName = "app".parse().unwrap();
         let nook = NookDir::new(home.nook_dir());
         let mut store = EventStore::open(&nook, &project).unwrap();

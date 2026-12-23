@@ -6,11 +6,15 @@
 //! alone says which task talks, so no task can speak for another one, and it is worth nothing
 //! after the run.
 //!
+//! A [`Guard`] that is made when the run starts says which operations are refused.
+//!
 //! Every operation goes into a file next to the logs of the run ([`log`]), and a refused one is
-//! an event too. All of it is what the agent says, so it never decides about a task. Only that
-//! an agent said nothing at all does: its hook did not run, and a person has to look.
+//! an event too. All of it is what the agent says, so it never decides about a task. A refused
+//! operation did not happen, so it does not either. Only that an agent said nothing at all
+//! does: its hook did not run, and a person has to look.
 
 pub(crate) mod event;
+mod guard;
 pub mod log;
 
 use std::collections::{BTreeMap, HashMap};
@@ -18,7 +22,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use base64::Engine as _;
@@ -32,6 +36,7 @@ use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
+pub(crate) use guard::Guard;
 use log::{Line, LoggedOperation, OperationLog};
 
 /// The variable with the secret of the run.
@@ -51,7 +56,6 @@ pub struct Hooks {
     stores: Stores,
     /// Each with its secret.
     runs: Mutex<HashMap<String, Arc<Mutex<Run>>>>,
-    refused: OnceLock<String>,
 }
 
 /// A run of an agent that can ask.
@@ -61,6 +65,7 @@ struct Run {
     task: TaskId,
     /// Counted from 1.
     number: u32,
+    guard: Guard,
     log: OperationLog,
     /// The ID that the agent gave its conversation last.
     session: Option<String>,
@@ -77,14 +82,12 @@ impl Hooks {
             program: std::env::current_exe().ok(),
             stores,
             runs: Mutex::default(),
-            refused: OnceLock::new(),
         }
     }
 
-    /// Refuses every operation whose JSON contains `text` from now on. Only for tests.
-    pub(crate) fn refuse(&self, text: String) {
-        // Only the first text counts, and the daemon sets one.
-        let _ = self.refused.set(text);
+    /// The data directory of the daemon.
+    pub(crate) fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// The absolute path of `nook`.
@@ -93,13 +96,14 @@ impl Hooks {
         program.ok_or_else(|| Error::other("could not find the nook executable"))
     }
 
-    /// Lets the agent of `task` ask until the returned value is dropped. Its operations go
-    /// into `logs`, the directory of the run.
+    /// Lets the agent of `task` ask `guard` until the returned value is dropped. Its operations
+    /// go into `logs`, the directory of the run.
     pub(crate) fn begin(
         &self,
         project: &ProjectName,
         task: &Task,
         logs: &Path,
+        guard: Guard,
     ) -> Result<Asking<'_>, Error> {
         let secret = new_secret()
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
@@ -107,6 +111,7 @@ impl Hooks {
             project: project.clone(),
             task: task.id,
             number: task.runs,
+            guard,
             log: OperationLog::create(logs)?,
             session: None,
             is_heard: false,
@@ -153,7 +158,7 @@ impl Hooks {
                 (ended, Answer::Allow)
             }
             Said::Asks { call, operation } => {
-                let answer = self.answer(&operation)?;
+                let answer = run.guard.answer(&operation);
                 let operation = operation.to_keep();
                 if let Answer::Refuse(refusal) = &answer {
                     let refused = OperationRefused {
@@ -177,22 +182,6 @@ impl Hooks {
             run.not_kept(&error);
         }
         Ok(answer)
-    }
-
-    /// What Nook says to `operation`.
-    fn answer(&self, operation: &Operation) -> Result<Answer, Error> {
-        let Some(text) = self.refused.get() else {
-            return Ok(Answer::Allow);
-        };
-        let operation = serde_json::to_string(operation)
-            .map_err(|error| Error::failed("could not write the operation as JSON", error))?;
-        if !operation.contains(text) {
-            return Ok(Answer::Allow);
-        }
-        Ok(Answer::Refuse(Refusal {
-            reason: format!("Nook refuses this for a test: {operation}"),
-            instead: "Go on without it.".to_owned(),
-        }))
     }
 
     /// Records something about `run` in the store of its project.
@@ -261,7 +250,11 @@ fn new_secret() -> std::io::Result<String> {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{Answer, Hooks, Message, Operation, SECRET, Said, log};
+    use nook_shell::Rules;
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::{Answer, Guard, Hooks, Message, Operation, SECRET, Said, log};
+    use crate::environment::Environment;
     use crate::event::{Event, OperationRefused, SessionReported};
     use crate::logging::logged;
     use crate::store::Stores;
@@ -275,12 +268,15 @@ mod tests {
     }
 
     /// Lets the agent of `task` ask in the conversation `session` before it runs each command.
-    /// Whatever has `push` in it is refused.
+    /// What is forbidden by default is refused.
     fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, PathBuf) {
         let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
-        hooks.refuse("push".to_owned());
         let logs = fixture.nook.task_logs(&fixture.project, task.id);
-        let asking = hooks.begin(&fixture.project, task, &logs).unwrap();
+        let (home, rules) = (TempHome::new(), Rules::default());
+        let repo = TestRepo::init(home.path().join("repo"));
+        let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
+        let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
+        let asking = { hooks.begin(&fixture.project, task, &logs, guard) }.unwrap();
         let secret = &asking.variables()[SECRET];
         let answers = asks.iter().map(|&(session, text)| {
             let message = Message {

@@ -4,6 +4,8 @@
 //! of a task say is here: its details, what another run starts from, and what a change is
 //! compared with. This is the only place that takes it out of the events.
 
+use nook_shell::Rules;
+
 use crate::Error;
 use crate::bases::Bases;
 use crate::config::Worktree;
@@ -380,6 +382,12 @@ impl History {
     /// The settings of the worktree in the last run that recorded them.
     pub(crate) fn worktree(&self) -> Option<&Worktree> {
         self.config.as_ref().map(|config| &config.worktree)
+    }
+
+    /// The commands that are forbidden in the last run, as they were recorded when it started.
+    pub(crate) fn forbidden(&self) -> Rules {
+        let config = self.config.as_ref();
+        config.map_or_default(|config| config.forbid.clone())
     }
 
     /// Whether the last run was to be pushed if it passed.

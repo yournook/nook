@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
 use crate::action::Action;
-use crate::app::App;
+use crate::app::{App, Bottom};
 use crate::theme::Scheme;
 
 /// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`.
@@ -75,5 +75,30 @@ fn an_update_is_offered_only_if_it_can_bring_something_in() {
     ] {
         let offered = Action::offered(&task).contains(&Action::Update);
         assert_eq!(offered, is_offered, "{} {:?}", task.state, task.earlier);
+    }
+}
+
+#[test]
+fn an_update_that_is_not_possible_says_why() {
+    let running = Task {
+        state: TaskState::Running,
+        ..behind()
+    };
+    let rejected = Task {
+        state: TaskState::Failed,
+        previous_state: Some(TaskState::NeedsReview),
+        ..behind()
+    };
+    for (task, why) in [
+        (
+            later(2, "c0de0001"),
+            "Task 2 has the last changes of the tasks that it needs.",
+        ),
+        (running, "Task 3 is running, so it cannot be updated."),
+        (rejected, "You rejected task 3, so it cannot be updated."),
+    ] {
+        let app = details_after(Scheme::Plain, (120, 34), task, Some('U'));
+        assert!(app.form.is_none(), "{why}");
+        assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
     }
 }

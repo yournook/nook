@@ -2,6 +2,7 @@
 
 mod board;
 mod daemon;
+mod hook;
 mod init;
 mod issue;
 mod project;
@@ -64,6 +65,8 @@ enum Command {
         #[command(subcommand)]
         action: daemon::DaemonCommand,
     },
+    #[command(hide = true)]
+    Hook(hook::HookArgs),
 }
 
 /// What a command about the tasks of the current project works with.
@@ -125,6 +128,7 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task { action }) => task::run(action)?,
         Some(Command::Issue { action }) => issue::run(action)?,
         Some(Command::Daemon { action }) => daemon::run(action)?,
+        Some(Command::Hook(args)) => return hook::run(&args),
     }
     Ok(ExitCode::SUCCESS)
 }

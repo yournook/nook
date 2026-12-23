@@ -39,6 +39,7 @@ pub mod lock;
 pub mod logging;
 pub mod note;
 pub mod note_issue;
+pub mod operation;
 pub mod paths;
 pub mod pattern;
 mod prepared;

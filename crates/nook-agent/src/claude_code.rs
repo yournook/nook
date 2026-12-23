@@ -1,14 +1,16 @@
 //! Claude Code of Anthropic. `docs/agent-behavior.md` describes how it behaves.
 //!
-//! It uses only the last `--settings`, so [`Adapter::start`] has to merge settings that Nook
+//! It uses only the last `--settings`, so [`Adapter::start`] merges the settings that Nook
 //! adds with those that the user has in `args`.
+
+mod hook;
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::text::short_line;
 use crate::usage::NEAR;
-use crate::{Adapter, Limit, LimitKind, Report, UsageQuery};
+use crate::{Adapter, Hook, Limit, LimitKind, Report, Start, StartContext, UsageQuery};
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
 
@@ -52,6 +54,14 @@ impl Adapter for ClaudeCode {
             .iter()
             .map(|command| format!("{:?}", format!("Bash({command} *)")));
         TEMPLATE.replace("{allowed}", &rules.collect::<Vec<_>>().join(", "))
+    }
+
+    fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
+        hook::start(context)
+    }
+
+    fn hook(&self) -> Option<Hook> {
+        Some(hook::HOOK)
     }
 
     fn usage(&self) -> Option<UsageQuery> {
@@ -165,14 +175,12 @@ fn limit_of(row: Row) -> Option<Limit> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::path::Path;
     use std::time::{Duration, UNIX_EPOCH};
 
     use serde_json::{Value, json};
 
     use super::{CHANGED, ClaudeCode, NO_PLAN, NOT_FOUND_OUT, read};
-    use crate::{Adapter as _, Limit, LimitKind, Report, Start, StartContext};
+    use crate::{Adapter as _, Limit, LimitKind, Report};
 
     /// What Claude Code 2.1.353 answered, without what is not about the limits.
     const RECORDED: &str = include_str!("../../nook-core/tests/fixtures/claude-usage.jsonl");
@@ -304,17 +312,5 @@ mod tests {
                 "{prompt}"
             ]
         );
-    }
-
-    #[test]
-    fn it_starts_as_the_user_wrote_it_so_nothing_gives_it_more_permissions() {
-        let args = ["--settings", "{}", "--", "{prompt}"].map(str::to_owned);
-        let context = StartContext {
-            args: &args,
-            environment: &BTreeMap::new(),
-            worktree: Path::new("/w"),
-            files: Path::new("/n/files"),
-        };
-        assert_eq!(ClaudeCode.start(&context), Ok(Start::unchanged(&args)));
     }
 }

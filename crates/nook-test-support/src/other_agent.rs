@@ -2,7 +2,9 @@
 
 use std::ffi::OsStr;
 
-use nook_agent::{Adapter, Arg, Limit, LimitKind, Report, Start, StartContext, UsageQuery};
+use nook_agent::{
+    Adapter, Arg, Hook, Limit, LimitKind, Report, Start, StartContext, Told, UsageQuery,
+};
 
 /// The adapter of an agent that takes only the last `--settings`, one of the settings from a
 /// file, and one from a variable. So it adds something in every way that there is.
@@ -25,7 +27,10 @@ impl Adapter for OtherAgent {
     }
 
     fn template(&self, commands: &[&str]) -> String {
-        format!("[[agent]]\nname = \"other\"\ncommand = \"other\"\nargs = {commands:?}\n")
+        format!(
+            "[[agent]]\nname = \"other\"\nkind = \"other-agent\"\ncommand = \"other\"\n\
+             args = {commands:?}\n"
+        )
     }
 
     /// Puts the `--settings` of the user into those of Nook, before all other arguments. A
@@ -50,10 +55,20 @@ impl Adapter for OtherAgent {
         let worktree = context.worktree.display();
         let variable = format!("{before}+nook in {worktree}");
         start.env.insert("OTHER_CONFIG".to_owned(), variable);
-        start
-            .files
-            .push(("hooks".to_owned(), "ask nook\n".to_owned()));
+        let ask = format!("{} hook {}\n", context.nook.display(), self.name());
+        start.files.push(("hooks".to_owned(), ask));
         Ok(start)
+    }
+
+    /// The agent speaks the common form itself, and gets the answer on the standard output.
+    fn hook(&self) -> Option<Hook> {
+        Some(Hook {
+            read: |input| serde_json::from_slice(input).map_err(|error| error.to_string()),
+            tell: |answer| Told {
+                stdout: serde_json::to_string(answer).expect("an answer is JSON"),
+                ..Told::default()
+            },
+        })
     }
 
     /// The answer is `usage yes <percent>`: its argument, its variable, and the number.

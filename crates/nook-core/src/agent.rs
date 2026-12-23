@@ -22,6 +22,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{AgentExtended, AgentNote, AgentPrompted, StateChanged};
 use crate::note;
+use crate::operation::{Asking, Hooks};
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
@@ -51,6 +52,8 @@ pub struct AgentRun<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: &'a Path,
+    /// Where the agent can ask before each operation while it runs, if its kind does so.
+    pub hooks: &'a Hooks,
 }
 
 impl<'a> AgentRun<'a> {
@@ -105,7 +108,7 @@ pub async fn run(
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let ended = match command(store, &run, &run.agent.args, prompt.as_deref(), None) {
-        Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
+        Ok((command, _asking)) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
     let note = match &ended {
@@ -165,7 +168,7 @@ pub(crate) async fn converse(
         .interactive_args()
         .and_then(|args| command(store, &run, args, prompt.as_deref(), Some(&mut host)));
     let ended = match command {
-        Ok(command) => step::run(supervisor, store, id, command, timeout, cancel).await,
+        Ok((command, _asking)) => step::run(supervisor, store, id, command, timeout, cancel).await,
         Err(error) => Err(error),
     };
     let has_message = host.watch.end_session();
@@ -251,25 +254,36 @@ fn finish(
 
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
 /// the adapter of its kind adds, which is recorded. An agent without a kind gets nothing else.
-fn command<'h>(
+///
+/// An agent whose kind asks before each operation can do so as long as the caller keeps the
+/// [`Asking`].
+fn command<'h, 'a>(
     store: &mut EventStore,
-    run: &AgentRun<'_>,
+    run: &AgentRun<'a>,
     args: &[String],
     prompt: Option<&str>,
     host: Option<&'h mut Host>,
-) -> Result<StepCommand<'h>, Error> {
-    let start = match run.agent.kind {
+) -> Result<(StepCommand<'h>, Option<Asking<'a>>), Error> {
+    let mut start = match run.agent.kind {
         Some(kind) => {
             kind.start(&StartContext {
                 args,
                 environment: run.environment.variables(),
                 worktree: &run.task.worktree,
                 files: &task_log::agent_files(run.logs),
+                nook: run.hooks.program()?,
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
         None => Start::unchanged(args),
     };
+    let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
+    let asking = asks
+        .then(|| run.hooks.begin(run.project, run.task.id))
+        .transpose()?;
+    if let Some(asking) = &asking {
+        start.env.extend(asking.variables());
+    }
     let added = AgentExtended::of(&start);
     if !added.is_empty() {
         store.record_agent_extended(run.task.id, added)?;
@@ -289,7 +303,10 @@ fn command<'h>(
             }),
     );
     let environment = run.environment.with_overrides(&start.env);
-    run.surroundings(&environment).apply(command, "agent", host)
+    let command = run
+        .surroundings(&environment)
+        .apply(command, "agent", host)?;
+    Ok((command, asking))
 }
 
 /// How the agent ended and why.

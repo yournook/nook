@@ -103,6 +103,7 @@ use crate::issue::known::IssueSync;
 use crate::issue::{NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
+use crate::operation::{Answer, Operation};
 use crate::project::ProjectName;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::scheduler::NewTask;
@@ -120,7 +121,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 58;
+pub const PROTOCOL_VERSION: u32 = 59;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -414,6 +415,14 @@ pub enum Request {
         /// The project to remove.
         project: ProjectName,
     },
+    /// Asks whether an agent may do something, before it does it. It answers
+    /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
+    /// The operation must not happen then, nor after any other answer.
+    AskOperation {
+        /// The secret of the run of the agent, see [`crate::operation`].
+        secret: String,
+        operation: Operation,
+    },
 }
 
 impl Request {
@@ -542,6 +551,7 @@ pub enum Response {
         tasks: Vec<TaskId>,
     },
     ProjectRemoved,
+    OperationAnswered(Answer),
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),
     Slots(Slots),

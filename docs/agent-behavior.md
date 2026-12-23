@@ -362,8 +362,13 @@ reason on stderr whenever it is not sure, and never print half a JSON object.
   measured 50 times outside Claude Code. **tried**.
 - `nook --version` took 9.6 ms from `~/.cargo/bin/nook`, and 57.3 ms through the
   shim of mise in `PATH`. **tried**, 50 times each. So the hook must name the
-  absolute path of `nook`, not rely on `PATH`. The time of a round trip to the
-  daemon was not measured, because `nook hook` does not exist yet.
+  absolute path of `nook`, not rely on `PATH`.
+- `nook hook` with a round trip to the daemon took 16.9 ms (median of 300 runs,
+  95 % within 29.5 ms, the slowest 103.6 ms). In the same rounds, `nook --version`
+  took 16.0 ms and `exit 0` took 9.2 ms, each through `sh -c`. So nearly all of it
+  is the start of the processes. The Mac was busy, with a load average of 77, and
+  the numbers are outside Claude Code. **tried**:
+  `cargo test --release -p nook-cli --test all time_of_a_hook -- --ignored --nocapture`.
 
 ### 1.9 The sandbox
 

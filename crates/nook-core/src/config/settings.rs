@@ -126,9 +126,7 @@ impl Config {
         let mut env = home.env;
         env.extend(project.env);
         let (issues, issues_of_home) = (project.github_issues, home.github_issues);
-        let reads_issues = issues.sync.or(issues_of_home.sync).unwrap_or(false);
         let issue_label = issues.label.or(issues_of_home.label);
-        let issue_label = issue_label.unwrap_or_else(|| DEFAULT_ISSUE_LABEL.to_owned());
         let (ours, theirs) = (project.worktree, home.worktree);
         Self {
             max_parallel: project
@@ -142,7 +140,8 @@ impl Config {
             risk: risk_rules,
             auto_pull_request: project.auto_pull_request.unwrap_or(true)
                 && home.auto_pull_request.unwrap_or(true),
-            issue_label: reads_issues.then_some(issue_label),
+            issue_label: issue_label.unwrap_or_else(|| DEFAULT_ISSUE_LABEL.to_owned()),
+            reads_issues: issues.sync.or(issues_of_home.sync).unwrap_or(false),
             worktree: Worktree {
                 base: ours.base.or(theirs.base),
                 setup: ours.setup.or(theirs.setup),

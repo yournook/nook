@@ -108,6 +108,19 @@ impl NewTask {
     }
 }
 
+/// What decided that the label of an issue makes a task.
+pub(super) struct ByLabel {
+    /// The last task of the issue, if it had one.
+    pub(super) last_task: Option<TaskId>,
+}
+
+/// The last of `tasks` that was made from the issue `number`. The page of an issue changes
+/// when its repository gets another name, so only the number tells.
+pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
+    let is_of_it = |task: &&Task| task.issue.as_ref().is_some_and(|it| it.number == number);
+    tasks.iter().rfind(is_of_it)
+}
+
 impl Scheduler {
     /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
     /// that it needs is not done, Preparing if a slot is free or it needs none, and Queued
@@ -122,10 +135,16 @@ impl Scheduler {
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
-        self.blocking(move |this| this.request_now(new)).await
+        self.blocking(move |this| this.request_now(new, None)).await
     }
 
-    fn request_now(&self, new: NewTask) -> Result<Task, Error> {
+    /// Creates the task `new`. If the label of its issue makes it, `by_label` is what was
+    /// known when that was decided.
+    pub(super) fn request_now(
+        &self,
+        new: NewTask,
+        by_label: Option<&ByLabel>,
+    ) -> Result<Task, Error> {
         let NewTask {
             project,
             branch,
@@ -163,7 +182,17 @@ impl Scheduler {
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        // No other task is created while `running` is locked, so none takes the name.
+        // No other task is created while `running` is locked, so none takes the name, and
+        // the issue gets no second task.
+        if let (Some(ByLabel { last_task }), Some(issue)) = (by_label, &issue) {
+            let last = last_task_of(&store.tasks()?, issue.number).map(|task| task.id);
+            if last != *last_task {
+                return Err(Error::other(format!(
+                    "issue #{} got another task meanwhile",
+                    issue.number
+                )));
+            }
+        }
         if branch.is_none() {
             used.extend(names_of_tasks(&store)?);
         }
@@ -187,7 +216,12 @@ impl Scheduler {
                 _ => format!("waiting for one of {limit} slots"),
             };
             let worktree = self.0.nook.task_worktree(project, &branch);
-            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
+            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
+            let created = TaskCreated {
+                by_label: by_label.is_some(),
+                ..created
+            };
+            let created = created
                 .with_agent(agent)
                 .with_scope(scope)
                 .with_issue(issue)

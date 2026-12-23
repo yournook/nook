@@ -9,7 +9,8 @@ use std::time::SystemTime;
 
 use super::{Round, detail_of};
 use crate::Error;
-use crate::github::{Answers, Part, repository_of};
+use crate::environment::Environment;
+use crate::github::{Answers, GitHub, Part, repository_of};
 use crate::issue::answer::{Page, list, named, read_list, read_named};
 use crate::issue::known::{IssueSync, KnownIssues};
 use crate::store::EventStore;
@@ -17,13 +18,13 @@ use crate::store::EventStore;
 /// The issues of a project during one round.
 pub(super) struct Reading {
     pub(super) repository: String,
-    known: KnownIssues,
+    pub(super) known: KnownIssues,
     /// The issues that are asked for by their numbers.
     named: Vec<u64>,
     /// The numbers in the pages of the list so far.
     listed: HashSet<u64>,
     next: Next,
-    sync: IssueSync,
+    pub(super) sync: IssueSync,
 }
 
 /// What of the list is asked for next.
@@ -83,7 +84,16 @@ impl Round<'_> {
         };
         sync.repository = Some(repository.clone());
         sync.problem = None;
-        let known = KnownIssues::new(self.store.issues()?);
+        let mut known = KnownIssues::new(self.store.issues()?);
+        // What was read is forgotten when the setting is turned off, and the tasks stay.
+        for task in self.store.tasks()? {
+            if let Some(issue) = &task.issue
+                && task.by_label
+                && !task.state.is_closed()
+            {
+                known.take_unread(issue, &sync.label);
+            }
+        }
         Ok(Some(Reading {
             repository,
             named: known.to_ask(&sync.label),
@@ -142,6 +152,34 @@ impl Reading {
     pub(super) fn fail(&mut self, detail: String) {
         self.sync.problem = Some(detail);
         self.next = Next::Nothing;
+    }
+
+    /// Asks for everything that is left, on its own.
+    pub(super) fn read_all(&mut self, environment: &Environment) {
+        loop {
+            let parts = self.parts();
+            if parts.is_empty() {
+                break;
+            }
+            let github = GitHub {
+                environment,
+                repository: &self.repository,
+            };
+            match github.ask(&parts) {
+                Ok(mut answers) => self.take(&mut answers),
+                Err(error) => self.fail(detail_of(error)),
+            }
+        }
+    }
+
+    /// How many issues the list has.
+    pub(super) fn count(&self) -> usize {
+        self.listed.len()
+    }
+
+    /// Whether another round has nothing to ask for by its number, or cannot.
+    pub(super) fn is_complete(&self) -> bool {
+        self.has_failed() || self.known.to_ask(&self.sync.label).is_empty()
     }
 
     /// Whether something could not be read.

@@ -120,7 +120,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 56;
+pub const PROTOCOL_VERSION: u32 = 57;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -289,6 +289,12 @@ pub enum Request {
         project: ProjectName,
         /// The number of the issue.
         number: u64,
+    },
+    /// Reads the issues with the label of a project now, also if its settings do not turn
+    /// that on, and makes, changes, and drops tasks as they say. It answers
+    /// [`Response::IssuesSynced`].
+    SyncIssues {
+        project: ProjectName,
     },
     /// Starts a conversation with the agent about a task that has stopped, in the
     /// worktree of the task, also if every slot is in use. It answers
@@ -502,6 +508,13 @@ pub enum Response {
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
+    /// The answer to [`Request::SyncIssues`].
+    IssuesSynced {
+        /// How far the issues are read, with why if something could not be.
+        issues: IssueSync,
+        /// The tasks that were made, changed, or dropped, as they are then.
+        tasks: Vec<TaskReport>,
+    },
     /// The answer to [`Request::DecideTask`].
     TaskDecided {
         /// The task as it is then.
@@ -628,24 +641,25 @@ pub enum ErrorCode {
 
 /// Parses one line, without its newline, into a request. The error is the
 /// response to send back.
-fn parse_request(line: &[u8]) -> Result<Request, Response> {
+fn parse_request(line: &[u8]) -> Result<Request, Box<Response>> {
+    let refused = |code, message: String| Box::new(Response::error(code, message));
     let value: Value = serde_json::from_slice(line)
-        .map_err(|error| Response::error(ErrorCode::InvalidJson, error.to_string()))?;
+        .map_err(|error| refused(ErrorCode::InvalidJson, error.to_string()))?;
     let Some(kind) = value.get("type").and_then(Value::as_str) else {
-        return Err(Response::error(
+        return Err(refused(
             ErrorCode::InvalidRequest,
-            "a request is a JSON object with a string \"type\"",
+            "a request is a JSON object with a string \"type\"".to_owned(),
         ));
     };
     if !Request::types().contains(&kind) {
-        return Err(Response::error(
+        return Err(refused(
             ErrorCode::UnknownCommand,
             format!("unknown command {kind:?}"),
         ));
     }
     let kind = kind.to_owned();
     serde_json::from_value(value).map_err(|error| {
-        Response::error(
+        refused(
             ErrorCode::InvalidRequest,
             format!("invalid {kind:?} request: {error}"),
         )
@@ -693,7 +707,7 @@ impl Session {
     pub async fn handle_line(&mut self, engine: &Engine, line: &[u8]) -> Reply {
         let request = match parse_request(line) {
             Ok(request) => request,
-            Err(response) => return Reply::One(response),
+            Err(response) => return Reply::One(*response),
         };
         if *self == Self::AwaitingHello && !matches!(request, Request::Hello { .. }) {
             return Reply::One(handshake_required());

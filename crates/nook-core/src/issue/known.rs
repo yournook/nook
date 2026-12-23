@@ -5,19 +5,21 @@
 //! it is, and is asked for by its number.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fmt;
 use std::time::SystemTime;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use super::Issue;
 use crate::event::unix_millis;
 
 /// How many issues are asked for by their numbers at once. GitHub limits how much one may
 /// ask for, and the others have their turn a minute later.
-const NAMED: usize = 50;
+pub(crate) const NAMED: usize = 50;
 
 /// Another issue that an issue names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct IssueRef {
     /// `owner/name` of its repository, or `None` if it is in the same one.
     pub repository: Option<String>,
@@ -25,11 +27,19 @@ pub struct IssueRef {
     pub number: u64,
 }
 
+impl fmt::Display for IssueRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let repository = self.repository.as_deref().unwrap_or_default();
+        write!(f, "{repository}#{}", self.number)
+    }
+}
+
 /// What became of an issue.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KnownIssueState {
     /// It is open.
+    #[default]
     Open,
     /// It is closed.
     Closed,
@@ -78,18 +88,63 @@ pub struct KnownIssue {
 }
 
 impl KnownIssue {
-    /// Whether it is an open issue with `label`, which the list of GitHub has to have.
-    /// GitHub does not tell labels apart by their case.
-    fn belongs_to(&self, label: &str) -> bool {
-        let label = label.to_lowercase();
-        self.state == KnownIssueState::Open
-            && self.labels.iter().any(|name| name.to_lowercase() == label)
+    /// The `issue` of a task, about which nothing else is known. It counts as missing, so
+    /// GitHub is asked for it by its number.
+    pub(crate) fn unread(issue: &Issue, label: &str) -> Self {
+        Self {
+            number: issue.number,
+            url: issue.url.clone(),
+            title: issue.title.clone(),
+            state: KnownIssueState::Open,
+            author: String::new(),
+            author_role: String::new(),
+            labels: vec![label.to_owned()],
+            blocked_by: Vec::new(),
+            changed_at: Timestamp::UNIX_EPOCH,
+            text: None,
+            is_missing: true,
+        }
     }
 
-    fn has_current_text(&self) -> bool {
-        let text = self.text.as_ref();
-        text.is_some_and(|text| text.changed_at == self.changed_at)
+    /// Whether it is an open issue with `label`, which the list of GitHub has to have.
+    pub(crate) fn belongs_to(&self, label: &str) -> bool {
+        self.state == KnownIssueState::Open && self.has_label(label)
     }
+
+    /// GitHub does not tell labels apart by their case.
+    pub(crate) fn has_label(&self, label: &str) -> bool {
+        let label = label.to_lowercase();
+        self.labels.iter().any(|name| name.to_lowercase() == label)
+    }
+
+    /// The issue as a task gets it, or `None` as long as its last text is not read.
+    pub(crate) fn current(&self) -> Option<Issue> {
+        let text = self.text.as_ref()?;
+        (text.changed_at == self.changed_at).then(|| Issue {
+            number: self.number,
+            url: self.url.clone(),
+            title: self.title.clone(),
+            body: text.body.clone(),
+        })
+    }
+
+    /// Every issue that has to be closed before this one can be worked on.
+    pub(crate) fn blockers(&self) -> impl Iterator<Item = &IssueRef> {
+        let in_text = self.text.iter().flat_map(|text| &text.depends_on);
+        let is_new = |issue: &&IssueRef| !self.blocked_by.contains(issue);
+        self.blocked_by.iter().chain(in_text.filter(is_new))
+    }
+}
+
+/// An issue with the label that has no task, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftOut {
+    /// Its number in the repository.
+    pub number: u64,
+    /// Its title, on one line.
+    pub title: String,
+    /// Why it has no task.
+    pub reason: String,
 }
 
 /// How far Nook has read the issues of a project.
@@ -104,6 +159,9 @@ pub struct IssueSync {
     pub last_read: Option<SystemTime>,
     /// Why something could not be read the last time, or `None` if everything was.
     pub problem: Option<String>,
+    /// The issues that would have a task if nothing kept them from it.
+    #[serde(default)]
+    pub left_out: Vec<LeftOut>,
 }
 
 impl IssueSync {
@@ -113,6 +171,7 @@ impl IssueSync {
             label,
             last_read: None,
             problem: None,
+            left_out: Vec::new(),
         }
     }
 }
@@ -140,7 +199,7 @@ impl KnownIssues {
     pub(crate) fn to_ask(&self, label: &str) -> Vec<u64> {
         { self.issues.values() }
             .filter(|issue| issue.belongs_to(label))
-            .filter(|issue| issue.is_missing || !issue.has_current_text())
+            .filter(|issue| issue.is_missing || issue.current().is_none())
             .map(|issue| issue.number)
             .take(NAMED)
             .collect()
@@ -181,6 +240,26 @@ impl KnownIssues {
                 ..issue
             });
         }
+    }
+
+    /// Takes in the issue of a task, unless it is known.
+    pub(crate) fn take_unread(&mut self, issue: &Issue, label: &str) {
+        if !self.issues.contains_key(&issue.number) {
+            self.put(KnownIssue::unread(issue, label));
+        }
+    }
+
+    /// The issues of which GitHub has said what became of them.
+    pub(crate) fn settled(&self) -> impl Iterator<Item = &KnownIssue> {
+        self.issues.values().filter(|issue| !issue.is_missing)
+    }
+
+    /// Whether `issue` is open, as the last list with `label` said. The others may have
+    /// changed since they were read.
+    pub(crate) fn is_open(&self, issue: &IssueRef, label: &str) -> bool {
+        let known = self.issues.get(&issue.number);
+        issue.repository.is_none()
+            && known.is_some_and(|known| known.belongs_to(label) && !known.is_missing)
     }
 
     /// The issues that have changed since [`KnownIssues::new`].

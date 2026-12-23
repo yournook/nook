@@ -130,7 +130,11 @@ fn wait_for_columns(terminal: &Terminal, [needs_you, ready]: [usize; 2]) {
 #[test]
 fn the_status_says_when_the_issues_were_read_and_why_not() {
     let fixture = Fixture::new();
-    fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+    // An issue without the label gets no task and is not named.
+    fixture.github.set_labeled_issues(&[LabeledIssue {
+        labels: &["bug"],
+        ..LabeledIssue::new(7)
+    }]);
     let status = |args: &[&str]| {
         let output = fixture.command(&[&["status"], args].concat()).output();
         stdout_of(&output.expect("nook should run"))

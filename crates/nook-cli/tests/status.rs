@@ -89,6 +89,7 @@ impl Fixture {
                     interactive: false,
                     issue: task.issue.clone(),
                     title: None,
+                    by_label: false,
                     after,
                 }
             })

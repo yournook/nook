@@ -1,9 +1,9 @@
 //! The issues of a repository on GitHub, which a task can be started from.
 //!
-//! Anyone can write an issue in a public repository, so nothing in it is trusted. Nook
-//! only lists it, or gives the one that the user named. The user reads the text, in Nook
-//! or on GitHub, and starts the task. The text that the task began with is recorded with
-//! it, whatever happens to the issue afterwards.
+//! Anyone can write an issue in a public repository, so nothing in it is trusted. A person
+//! reads the text, in Nook or on GitHub, and starts the task. Only an issue of a member of
+//! the repository becomes a task by its label alone. The text that the task began with is
+//! recorded with it, whatever happens to the issue afterwards.
 //!
 //! What a client does with an issue is here, so that every client makes the same task of
 //! it: [`Issue::cleaned`] when it arrives, [`Issue::text`] or [`Issue::text_with`] for the
@@ -11,10 +11,12 @@
 //! daemon uses if the client names no branch.
 //!
 //! The issues with the label of `[github.issues]` are read all the time, and kept in the
-//! database with what blocks each of them. That is [`known`].
+//! database with what blocks each of them. That is [`known`]. The scheduler makes tasks of
+//! them, see `scheduler/follow/label.rs`.
 
 pub(crate) mod answer;
 mod depends_on;
+pub(crate) mod event;
 pub mod known;
 
 use std::collections::HashSet;

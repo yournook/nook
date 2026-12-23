@@ -11,6 +11,7 @@ use crate::Error;
 use crate::error::describe;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::scheduler::Scheduler;
+use crate::status::TaskReport;
 use crate::store::EventStore;
 use crate::usage::Meter;
 
@@ -153,6 +154,13 @@ impl Engine {
             Request::ListIssues { project } => Response::OpenIssues(s.open_issues(project).await?),
             Request::ReadIssue { project, number } => {
                 Response::Issue(s.named_issue(project, number).await?)
+            }
+            Request::SyncIssues { project } => {
+                let (issues, tasks) = s.sync_issues(project).await?;
+                Response::IssuesSynced {
+                    issues,
+                    tasks: tasks.into_iter().map(TaskReport::from).collect(),
+                }
             }
             Request::PlanPullRequest { project, task } => {
                 Response::PullRequestPlan(Box::new(s.plan_pull_request(project, task).await?))

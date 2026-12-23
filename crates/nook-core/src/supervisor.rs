@@ -9,6 +9,7 @@
 //! groups of their own, so after the group, every other group of the session is
 //! killed.
 
+use std::collections::HashMap;
 use std::io;
 use std::process::ExitStatus;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -316,35 +317,53 @@ fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
     Ok(groups)
 }
 
-/// The IDs of all processes, on Linux without those that have exited. One of them
-/// keeps its session until its parent reaps it, which may never happen. On macOS,
-/// `getsid` does not find it.
+/// The IDs of all processes, as in [`parents`].
 pub(crate) fn process_ids() -> io::Result<Vec<i32>> {
+    Ok(parents()?.into_keys().collect())
+}
+
+/// The ID of every process with that of its parent, on Linux without those that have
+/// exited. One of them keeps its session until its parent reaps it, which may never
+/// happen. On macOS, `getsid` does not find it.
+pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
     #[cfg(target_os = "linux")]
-    let ids = std::fs::read_dir("/proc")?
+    let parents = std::fs::read_dir("/proc")?
         .filter_map(|entry| {
             let entry = entry.ok()?;
             let id = entry.file_name().to_str()?.parse().ok()?;
             let stat = std::fs::read(entry.path().join("stat")).ok()?;
-            // The state follows the name, which can contain any byte.
-            let name_end = stat.iter().rposition(|&byte| byte == b')')?;
-            let exited = matches!(stat.get(name_end + 2), Some(b'Z' | b'X'));
-            (!exited).then_some(id)
+            Some((id, parent_in(&stat)?))
         })
         .collect();
     #[cfg(not(target_os = "linux"))]
-    let ids = {
+    let parents = {
         let mut ps = std::process::Command::new("/bin/ps");
-        let output = spawn::output(ps.args(["-A", "-o", "pid="]))?;
+        let output = spawn::output(ps.args(["-A", "-o", "pid=,ppid="]))?;
         if !output.status.success() {
             return Err(io::Error::other(format!("ps failed: {}", output.status)));
         }
         String::from_utf8_lossy(&output.stdout)
-            .split_whitespace()
-            .filter_map(|id| id.parse().ok())
+            .lines()
+            .filter_map(|line| {
+                let (id, parent) = line.trim().split_once(' ')?;
+                Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
+            })
             .collect()
     };
-    Ok(ids)
+    Ok(parents)
+}
+
+/// The parent of the process whose `/proc/<id>/stat` on Linux is `stat`, or `None` if the
+/// process has exited.
+#[cfg(any(target_os = "linux", test))]
+fn parent_in(stat: &[u8]) -> Option<i32> {
+    // The state follows the name, which can contain any byte.
+    let after_name = stat.rsplit(|&byte| byte == b')').next()?;
+    let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
+    match fields.next()? {
+        "Z" | "X" => None,
+        _ => fields.next()?.parse().ok(),
+    }
 }
 
 /// Removes the groups that are gone from `groups`, polling until none is left
@@ -374,6 +393,8 @@ enum State {
 #[derive(Debug)]
 pub struct Supervisor {
     state: Mutex<State>,
+    /// The process groups of the agents that run, also while they are being stopped.
+    agents: Mutex<Vec<u32>>,
 }
 
 impl Default for Supervisor {
@@ -389,12 +410,37 @@ impl Supervisor {
     pub fn new() -> Self {
         Self {
             state: Mutex::new(State::Accepting(Vec::new())),
+            agents: Mutex::default(),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
         // The state stays valid when a holder panics: it is a plain list.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_agents(&self) -> MutexGuard<'_, Vec<u32>> {
+        self.agents.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The process groups of the agents that run now. The ID of each is that of its leader.
+    pub(crate) fn agents(&self) -> Vec<i32> {
+        let agents = self.lock_agents();
+        agents.iter().map(|id| id.cast_signed()).collect()
+    }
+
+    /// Like [`Supervisor::spawn`], for the agent of a task, which is one of
+    /// [`Supervisor::agents`] until it is stopped.
+    pub(crate) fn spawn_agent(
+        &self,
+        command: Command,
+        terminal: Option<Pts>,
+    ) -> Result<Spawned, Error> {
+        // Locked before it starts, so that it cannot ask for something before it is known.
+        let mut agents = self.lock_agents();
+        let spawned = self.spawn(command, terminal)?;
+        agents.push(spawned.pgid);
+        Ok(spawned)
     }
 
     /// Starts `command` as the leader of a new process group, on the `terminal` if
@@ -438,6 +484,7 @@ impl Supervisor {
         if let State::Accepting(groups) = &mut *self.lock() {
             groups.retain(|group| group.id() != pgid);
         }
+        self.lock_agents().retain(|&id| id != pgid);
         Ok(())
     }
 
@@ -475,7 +522,7 @@ mod tests {
     };
     use tokio::process::Command;
 
-    use super::{ProcessGroup, Supervisor, terminate};
+    use super::{ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate};
 
     const LONG: Duration = Duration::from_secs(30);
 
@@ -492,6 +539,52 @@ mod tests {
         let mut command = Command::new("sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command
+    }
+
+    #[test]
+    fn every_process_that_runs_is_listed_with_its_parent() {
+        let own = i32::try_from(std::process::id()).unwrap();
+        let parent = i32::try_from(std::os::unix::process::parent_id()).unwrap();
+
+        let ids = process_ids().unwrap();
+        assert!(ids.contains(&own) && ids.contains(&parent), "{ids:?}");
+        let parents = parents().unwrap();
+        assert_eq!(parents.get(&own), Some(&parent));
+        assert!(parents.contains_key(&parent));
+        // `Peer::of` relies on it.
+        assert!(!parents.contains_key(&0));
+    }
+
+    #[test]
+    fn the_parent_is_read_from_the_file_of_linux_whatever_the_name_of_the_process() {
+        for (stat, parent) in [
+            (&b"12 (sh) S 7 12 12 0 -1"[..], Some(7)),
+            (b"12 (a b) R 3) S 7 12 12 0 -1", Some(7)),
+            (b"12 (\xff) R 7 12 12 0 -1", Some(7)),
+            (b"12 (sh) Z 7 12 12 0 -1", None),
+            (b"12 (sh) X 7 12 12 0 -1", None),
+            (b"", None),
+        ] {
+            let text = String::from_utf8_lossy(stat);
+            assert_eq!(parent_in(stat), parent, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_is_known_from_its_start_until_it_is_stopped() {
+        let supervisor = Supervisor::new();
+        let agent = || {
+            let spawned = supervisor.spawn_agent(endless_command(), None);
+            KillGroup(spawned.unwrap().pgid)
+        };
+        let (first, second) = (agent(), agent());
+        let check = supervisor.spawn(endless_command(), None).unwrap();
+        let _check = KillGroup(check.pgid);
+        let ids = [&first, &second].map(|group| i32::try_from(group.0).unwrap());
+
+        assert_eq!(supervisor.agents(), ids);
+        supervisor.stop(first.0).await.unwrap();
+        assert_eq!(supervisor.agents(), ids[1..]);
     }
 
     #[tokio::test]

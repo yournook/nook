@@ -222,6 +222,11 @@ impl Scheduler {
         &self.0.hooks
     }
 
+    /// What starts and stops the agents.
+    pub(crate) fn supervisor(&self) -> &Supervisor {
+        &self.0.supervisor
+    }
+
     /// Keeps and answers what an agent says, as [`Hooks::hear`] does.
     pub(crate) async fn hear_agent(
         &self,

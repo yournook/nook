@@ -333,6 +333,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{check_step, create_check_dir, run_dir, step_id};
+    use crate::error::describe;
 
     #[test]
     fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {
@@ -371,5 +372,20 @@ mod tests {
             assert_eq!(mode & 0o777, 0o700);
             fs::write(dir.join("left"), "").unwrap();
         }
+    }
+
+    #[test]
+    fn what_cannot_be_deleted_for_the_directory_of_a_check_is_an_error_that_says_why() {
+        let home = TempHome::new();
+        let path = home.path().join("check-1.files");
+        fs::write(&path, "not a directory").unwrap();
+
+        let error = describe(&create_check_dir(&path).unwrap_err());
+
+        let expected = format!(
+            "could not create the empty directory {} for a check: Not a directory",
+            path.display()
+        );
+        assert!(error.starts_with(&expected), "{error}");
     }
 }

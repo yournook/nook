@@ -559,7 +559,7 @@ mod tests {
     use std::time::Duration;
 
     use nook_shell::Decision;
-    use nook_test_support::{TempHome, TestRepo, git};
+    use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
     use super::{Config, ConfigFile, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
     use crate::Error;
@@ -1091,6 +1091,17 @@ mod tests {
         );
         assert!(found[0].message.starts_with(&expected), "{found:?}");
         assert_eq!(issue_paths(&with("kind = 1")), ["agent[0].kind"]);
+    }
+
+    #[test]
+    fn an_agent_is_stored_with_the_name_of_its_kind() {
+        let mut agent = parse(MINIMAL).unwrap().agents.remove(0);
+        let stored = serde_json::to_value(&agent).unwrap();
+        assert_eq!(stored.get("kind"), None);
+
+        agent.kind = Some(Kind::new(&OTHER_AGENT));
+        let stored = serde_json::to_value(&agent).unwrap();
+        assert_eq!(stored["kind"], "other-agent");
     }
 
     #[test]

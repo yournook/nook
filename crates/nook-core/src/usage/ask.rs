@@ -188,10 +188,11 @@ mod tests {
         OTHER_AGENT, TempHome, TestRepo, live_processes_in_group, run_until_stopped, test_is_there,
         wait_until, wait_while, write_executable,
     };
+    use tokio::io::repeat;
     use tokio::task::spawn_blocking;
     use tokio::time::{advance, pause, resume};
 
-    use super::{Asker, Question};
+    use super::{Asker, Question, read_all};
     use crate::config::{Config, ConfigFile, Settings};
     use crate::environment::Environment;
     use crate::paths::NookDir;
@@ -400,6 +401,12 @@ mod tests {
         let missing = Fixture::new(None).reason(LONG).await;
         let expected = format!("/{} could not be started", known_program());
         assert!(missing.contains(&expected), "{missing}");
+    }
+
+    #[tokio::test]
+    async fn an_output_without_an_end_is_cut_off_after_4_mib() {
+        let output = read_all(Some(repeat(b'x'))).await.unwrap();
+        assert_eq!(output.len(), 4_194_304);
     }
 
     #[tokio::test]

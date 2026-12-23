@@ -2,6 +2,6 @@
 {"type":"refresh_usage"}
 {"type":"usage","asking":true,"answer":null}
 {"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"reported","limits":[{"kind":"five_hours","name":"5 hours","percent":85,"resets_at_ms":1700010000000,"is_active":true,"is_near":true},{"kind":"other","name":"week (Fable)","percent":0,"resets_at_ms":null,"is_active":false,"is_near":false}],"credits":false}}
-{"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"unavailable","reason":"Claude Code exited with code 1."}}
+{"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"unavailable","reason":"The agent exited with code 1."}}
 {"type":"usage","asking":false,"answer":{"at_ms":1700000000000,"finding":"not_used"}}
 {"type":"refresh_requested"}

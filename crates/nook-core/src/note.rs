@@ -1,8 +1,7 @@
 //! What an agent that nobody talks to tells the user.
 //!
-//! Its last message is the end of what it prints. An agent such as `claude --print`
-//! prints nothing else, and others print all that they do, so only the last
-//! [`MESSAGE_LIMIT`] bytes count.
+//! Its last message is the end of what it prints. Some agents print nothing else, and
+//! others print all that they do, so only the last [`MESSAGE_LIMIT`] bytes count.
 //!
 //! In that message the agent can leave a note: something that a person has to deal with.
 //! It stands between a line that starts with [`OPENING`] and a line that ends with

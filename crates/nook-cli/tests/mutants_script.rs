@@ -189,7 +189,7 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     // With extra arguments, the pass with all tests is the only one.
     assert!(
         arguments.ends_with(
-            " --test-package nook-cli,nook-client,nook-core,nook-shell,nook-test-support,nook-tui \
+            " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-shell,nook-test-support,nook-tui \
              --shard 0/2"
         ),
         "{arguments}"
@@ -490,7 +490,7 @@ fn the_second_pass_decides_about_the_mutants_that_the_first_did_not_catch() {
     }
     assert!(
         first.ends_with(
-            " --package=nook-cli --package=nook-core --package=nook-shell \
+            " --package=nook-agent --package=nook-cli --package=nook-core --package=nook-shell \
              --package=nook-test-support --package=nook-tui\n"
         ),
         "{first}"
@@ -498,7 +498,7 @@ fn the_second_pass_decides_about_the_mutants_that_the_first_did_not_catch() {
     assert!(!first.contains("--test-package"), "{first}");
     assert!(
         second.ends_with(
-            " --test-package nook-cli,nook-client,nook-core,nook-shell,nook-test-support,nook-tui \
+            " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-shell,nook-test-support,nook-tui \
              --iterate\n"
         ),
         "{second}"
@@ -734,7 +734,7 @@ fn a_pass_goes_on_without_the_tests_on_the_unchanged_code_only_if_they_passed() 
             .of_pass("first", "arguments")
             .expect("it should start");
         let expected = format!(
-            " --package=nook-cli --package=nook-core --package=nook-shell \
+            " --package=nook-agent --package=nook-cli --package=nook-core --package=nook-shell \
              --package=nook-test-support --package=nook-tui --iterate{}\n",
             skips.unwrap_or_default()
         );

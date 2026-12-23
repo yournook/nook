@@ -46,8 +46,8 @@ pub struct Activity {
 
 impl Activity {
     /// How long nothing was printed, once that is long enough to say so. An agent that
-    /// has printed nothing at all may print only at its end, as `claude --print` does, so
-    /// its silence says nothing.
+    /// has printed nothing at all may print only at its end, as some do, so its
+    /// silence says nothing.
     #[must_use]
     pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
         let quiet = now.duration_since(self.last_output?).ok()?;

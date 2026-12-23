@@ -17,6 +17,7 @@ mod git;
 mod github;
 mod golden;
 mod home;
+mod other_agent;
 mod process;
 mod repo;
 mod shared;
@@ -32,6 +33,7 @@ pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
+pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{
     child_processes, end_with_the_parent, kill_process_group, live_processes_in_group, stderr_of,
     stdout_of,

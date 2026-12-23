@@ -37,6 +37,7 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
     let Initialized {
         registration,
         nook_toml,
+        kind_hints,
     } = init::init(&nook, &dir, name)?;
     let (Registration::Added(project)
     | Registration::Restored(project)
@@ -65,6 +66,9 @@ pub fn init(InitArgs { name }: InitArgs) -> anyhow::Result<()> {
             one_line(&path.to_string_lossy())
         ),
         NookToml::Kept(path) => println!("kept the existing {}", one_line(&path.to_string_lossy())),
+    }
+    for hint in kind_hints {
+        println!("{}", one_line(&hint));
     }
     Ok(())
 }

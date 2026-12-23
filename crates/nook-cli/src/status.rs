@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use clap::Args;
-use nook_core::config::OnFail;
+use nook_core::config::{OnFail, load_project};
 use nook_core::dependency;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
@@ -37,13 +37,15 @@ const JSON_VERSION: u32 = 2;
 /// Lists every open task with its state, its branch, and the reason for the
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
 /// open or closed, shows the agent, the scope, what you wrote, the
-/// whole text that the agent got if it differs, the notes that it left for you,
+/// whole text that the agent got if it differs, the arguments and variables that Nook added
+/// for its kind, the notes that it left for you,
 /// the check results, what a step left running, why the task needs review, the
 /// changed files, and the log files of that task. `nook task message` prints the
 /// last message of the agent.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
-/// last, why not later, and which of them have no task yet.
+/// last, why not later, and which of them have no task yet. After that, it says which agents
+/// of the project lack a `kind` that Nook knows.
 ///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
@@ -126,11 +128,17 @@ pub fn status(
         } else if closed {
             closed_list(&here.registry.label(&here.project), &tasks)
         } else {
-            let tasks = list(&here.registry.label(&here.project), &tasks);
-            match issues {
-                Some(issues) => format!("{tasks}\n{}", issues_text(&issues, SystemTime::now())),
-                None => tasks,
+            let mut text = list(&here.registry.label(&here.project), &tasks);
+            if let Some(issues) = issues {
+                let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
+            // A nook.toml that is not valid is reported where it matters, by `nook run`.
+            if let Ok((_, loaded)) = load_project(&here.nook, &here.name()) {
+                for hint in loaded.config.kind_hints() {
+                    let _ = write!(text, "\n{}\n", one_line(&hint));
+                }
+            }
+            text
         }
     };
     terminal::print(&text)
@@ -512,6 +520,11 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             let title = format!("whole text for the agent{of_run}");
             let _ = write!(text, "\n{title}\n{}", indented(whole));
         }
+        if !run.added.is_empty() {
+            let rows = run.added.describe();
+            let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
+            text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
+        }
     }
     for run in runs {
         let Some(note) = &run.note else { continue };
@@ -714,7 +727,7 @@ fn log_files(log: &StepLog) -> String {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::event::{AgentNote, NoteIssue};
+    use nook_core::event::{AgentExtended, AgentNote, NoteIssue};
     use nook_core::pull_request::{
         Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
     };
@@ -814,6 +827,7 @@ mod tests {
             agent: None,
             prompt: None,
             agent_prompt: None,
+            added: AgentExtended::default(),
             fix: Vec::new(),
             last_message: None,
             note: Some(AgentNote {
@@ -842,6 +856,29 @@ mod tests {
         assert_eq!(
             agent_sections(&[opened]),
             "\nnote of the agent  issue #61 https://github.com/yournook/app/issues/61\n  look\n"
+        );
+    }
+
+    #[test]
+    fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters() {
+        let run = AgentReport {
+            run: 1,
+            agent: None,
+            prompt: Some("Fix it".to_owned()),
+            agent_prompt: None,
+            added: AgentExtended {
+                args: vec!["--settings".to_owned(), "a\u{1b}[2J".to_owned()],
+                variables: vec!["AGENT_CONFIG".to_owned()],
+            },
+            fix: Vec::new(),
+            last_message: None,
+            note: None,
+            issue: None,
+        };
+        assert_eq!(
+            agent_sections(&[run]),
+            "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  --settings\n  a\\u{1b}[2J\n  \
+             the variable AGENT_CONFIG\n"
         );
     }
 

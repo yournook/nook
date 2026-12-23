@@ -233,6 +233,11 @@ impl Environment {
         environment
     }
 
+    /// All variables, by name.
+    pub(crate) fn variables(&self) -> &BTreeMap<OsString, OsString> {
+        &self.0
+    }
+
     /// The hash of this environment without its [`TASK_VARIABLES`].
     #[must_use]
     pub fn hash(&self) -> EnvHash {

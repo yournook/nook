@@ -46,7 +46,7 @@ pub(crate) fn all() -> Samples {
                 credits: Some(false),
             })),
             sample_usage(Finding::Unavailable {
-                reason: "Claude Code exited with code 1.".to_owned(),
+                reason: "The agent exited with code 1.".to_owned(),
                 earlier: None,
             }),
             sample_usage(Finding::NotUsed),

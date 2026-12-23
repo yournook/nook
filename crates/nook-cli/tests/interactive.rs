@@ -3,8 +3,10 @@
 
 mod common;
 
+use std::ffi::OsStr;
 use std::fs;
 use std::num::NonZeroU16;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
@@ -26,6 +28,7 @@ use nook_test_support::{
     wait_until_exists, wait_until_written, wait_while_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
+use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 
 const INTERACTIVE: &str = "interactive_args = [\"--task={prompt}\", \"chat\"]\n";
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e added\"\n";
@@ -396,6 +399,100 @@ fn a_client_that_leaves_right_after_typing_still_reaches_the_agent() {
     writer.detach();
 
     fixture.wait_for_end(TaskState::Passed);
+}
+
+/// A daemon that does nothing until this is dropped.
+struct HeldUp(Pid);
+
+impl HeldUp {
+    fn new(daemon: Pid) -> Self {
+        kill_process(daemon, Signal::STOP).expect("the signal is sent");
+        let held_up = Self(daemon);
+        wait_until(LONG, || {
+            let pid = daemon.as_raw_nonzero().to_string();
+            let mut ps = Command::new("ps");
+            let output = ps.args(["-o", "stat=", "-p", &pid]).output();
+            let state = output.expect("ps should run").stdout;
+            state.starts_with(b"T").then_some(()).ok_or(state)
+        });
+        held_up
+    }
+}
+
+impl Drop for HeldUp {
+    fn drop(&mut self) {
+        // It may have ended.
+        let _ = kill_process(self.0, Signal::CONT);
+    }
+}
+
+/// Waits for as long as macOS keeps the output of a program that has ended on a
+/// terminal that nobody reads. This program is on such a terminal, and it can end only
+/// when its output is thrown away. Linux keeps the output, so there it ends at once.
+fn wait_until_unread_output_is_lost() {
+    let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a terminal opens");
+    grantpt(&terminal).expect("the terminal is granted");
+    unlockpt(&terminal).expect("the terminal is unlocked");
+    let name = ptsname(&terminal, Vec::new()).expect("the terminal has a name");
+    let inside = fs::File::options()
+        .write(true)
+        .open(OsStr::from_bytes(name.as_bytes()))
+        .expect("the terminal opens");
+    let mut unread = Command::new("echo")
+        .arg("unread")
+        .stdout(inside)
+        .spawn()
+        .expect("echo should start");
+    wait_until(LONG, || {
+        let status = unread.try_wait().expect("echo can be waited for");
+        status.ok_or("echo has not ended")
+    });
+}
+
+#[test]
+fn the_last_output_of_an_agent_is_kept_however_late_the_daemon_reads_it() {
+    let fixture = Fixture::new("", "");
+    // Without any `sh`: once one has run on a terminal of macOS, the end of the agent
+    // waits for the reader, and nothing is lost in any case.
+    let agent = fixture.home.path().join("agent.pl");
+    let script = format!(
+        "$| = 1;\n\
+         open(my $added, '>', 'added') or die;\n\
+         print 'ready';\n\
+         until (-e '{}') {{ kill(0, {}) or die; select(undef, undef, undef, 0.02); }}\n\
+         print 'last words';\n\
+         open(my $printed, '>', '{}') or die;\n",
+        fixture.record("go").display(),
+        std::process::id(),
+        fixture.record("printed").display()
+    );
+    fs::write(&agent, script).expect("the script is written");
+    fixture.repo.write_nook_toml(&format!(
+        "[[agent]]\nname = \"fake\"\ncommand = \"perl\"\ninteractive_args = [\"{}\"]\n{PASSING}",
+        agent.display()
+    ));
+    fixture.repo.commit("use an agent in Perl");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.start();
+    let (mut session, _writer) = fixture
+        .connection()
+        .attach(project(), id(), size(24, 80))
+        .expect("the request is sent");
+    read_until(&mut session, b"ready");
+
+    let held_up = HeldUp::new(pid_in_lock(&fixture.home).expect("the daemon runs"));
+    fs::write(fixture.record("go"), "").expect("the file is written");
+    wait_until(LONG, || {
+        let printed = fixture.record("printed").exists();
+        printed.then_some(()).ok_or("nothing is printed")
+    });
+    wait_until_unread_output_is_lost();
+    drop(held_up);
+
+    fixture.wait_for_end(TaskState::Passed);
+    let log = String::from_utf8(fixture.log()).expect("it is UTF-8");
+    assert!(log.ends_with("last words"), "{log:?}");
+    read_until(&mut session, b"last words");
 }
 
 /// Pastes more than the agent, which reads nothing, and the daemon take. Then the

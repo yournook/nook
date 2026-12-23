@@ -947,6 +947,31 @@ fn a_project_without_tasks_says_so() {
     );
 }
 
+#[test]
+fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let agent = "[[agent]]\nname = \"main\"\ncommand = \"claude\"\nargs = [\"{prompt}\"]\n";
+    fixture.repo.write_nook_toml(agent);
+    fixture.repo.commit("add nook.toml");
+
+    assert_eq!(
+        fixture.stdout(&["status"]),
+        "the project \"app\" has no tasks\n\n\
+         the agent \"main\" runs \"claude\" and has no `kind`: if that is Claude Code, add kind = \
+         \"claude-code\" to its [[agent]] in the nook.toml of the repository, and commit it to \
+         the default branch\n"
+    );
+
+    let with_kind = format!("{agent}kind = \"claude-code\"\n");
+    fixture.repo.write_nook_toml(&with_kind);
+    fixture.repo.commit("add the kind");
+    assert_eq!(
+        fixture.stdout(&["status"]),
+        "the project \"app\" has no tasks\n"
+    );
+}
+
 /// The database that a nook from before #101 wrote, with a passed task, one that
 /// ended in an error, and a queued one.
 const PHASE_1: &str = include_str!("fixtures/phase-1.sql");

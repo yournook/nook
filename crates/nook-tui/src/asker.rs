@@ -246,6 +246,7 @@ fn add(nook: &NookDir, folder: &Path) -> Result<Added, String> {
     let Initialized {
         registration,
         nook_toml,
+        kind_hints,
     } = init::init(nook, folder, None).map_err(said)?;
     let (project, how) = match registration {
         Registration::Added(project) => (project, How::New),
@@ -256,6 +257,7 @@ fn add(nook: &NookDir, folder: &Path) -> Result<Added, String> {
         project: project.name,
         how,
         nook_toml: nook_toml.map_err(said),
+        kind_hints,
     })
 }
 

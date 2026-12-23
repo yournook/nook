@@ -1,0 +1,34 @@
+[[agent]]
+name = "claude"
+# Which agent this is, so that Nook knows for example how to ask it how much of your
+# plan is used. Any other agent works without this key.
+kind = "claude-code"
+command = "claude"
+# The agent may edit files in its worktree and run the commands of the gates
+# below. Claude Code refuses anything else that needs permission, and ignores
+# your own settings files. This is not a sandbox: the tests run whatever code
+# the agent writes.
+args = [
+    "--print",
+    "--restricted",
+    "--tools", "Read,Glob,Grep,Edit,Write,Bash",
+    "--permission-mode", "acceptEdits",
+    "--allowedTools", {allowed},
+    "--", "{prompt}",
+]
+# The arguments for `nook run --interactive`, where you talk to the agent in your
+# terminal. Here the agent may ask you for permission. Without a prompt, an
+# argument that contains {prompt} is left out.
+interactive_args = ["--", "{prompt}"]
+# How long the agent may run. While you talk to it, only the time without any
+# input or output counts.
+timeout = "1h"
+# A text around {task}, which stands for what you wrote. The whole text replaces
+# {prompt} in the arguments. Without this key, it is only what you wrote. After it,
+# Nook tells an agent that you do not talk to how to leave a note for you.
+# prompt = "{task} Add a test for every change in behavior."
+#
+# To run a skill of Claude Code, the prompt has to start with its name, such as
+# "/my-skill {task}". `args` then must not have "--restricted", and has to allow
+# the tool "Skill". Otherwise Claude Code reads the name as plain text, and
+# neither it nor Nook reports that.

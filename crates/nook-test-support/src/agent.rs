@@ -4,7 +4,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::shell::{run_until_stopped, wait_while};
+use crate::shell::{run_until_stopped, wait_until_exists};
 
 /// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
 ///
@@ -30,8 +30,8 @@ pub enum Step {
     Stdout(String),
     /// Prints the text to standard error as it is, with no added newline.
     Stderr(String),
-    /// Waits for the duration, also if the test is gone. For a long time, use
-    /// [`Step::RunUntilStopped`].
+    /// Waits for the duration, also if the test is gone, so it has to be a short one.
+    /// To run for a long time, use [`Step::RunUntilStopped`].
     Sleep(Duration),
     /// Runs until a signal stops it, or until the process that wrote the script
     /// is gone.
@@ -235,7 +235,7 @@ impl AgentScript {
 }
 
 /// Quotes `text` as one word for a POSIX shell.
-fn quote(text: &str) -> String {
+pub(crate) fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
@@ -275,11 +275,16 @@ fn render(step: &Step, out: &mut String) {
             let _ = writeln!(out, "printf '%s' {} >&2", quote(text));
         }
         Step::Sleep(duration) => {
+            assert!(
+                *duration < Duration::from_secs(5),
+                "nothing ends a `Step::Sleep` when the test is gone, so use \
+                 `Step::RunUntilStopped` to run for a long time"
+            );
             let _ = writeln!(out, "sleep {:.3}", duration.as_secs_f64());
         }
         Step::WaitForFile(path) => {
-            let is_missing = format!("[ ! -e {} ]", quote(&path.to_string_lossy()));
-            let _ = writeln!(out, "{}", wait_while(&is_missing));
+            let path = quote(&path.to_string_lossy());
+            let _ = writeln!(out, "{}", wait_until_exists(&path));
         }
         Step::RunUntilStopped => {
             let _ = writeln!(out, "{}", run_until_stopped());

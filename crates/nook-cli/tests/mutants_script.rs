@@ -9,7 +9,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use nook_test_support::{
-    TempHome, kill_process_group, run_until_stopped, wait_until, wait_while, write_executable,
+    TempHome, kill_process_group, run_until_stopped, wait_until, wait_until_written,
+    write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process_group as signal_group, test_kill_process};
 
@@ -95,7 +96,7 @@ impl Run {
             records = home.path().display(),
             nook = env!("CARGO_BIN_EXE_nook"),
             runs = run_until_stopped(),
-            waits = wait_while("[ ! -s \"$records/detached\" ]"),
+            waits = wait_until_written("\"$records/detached\""),
         );
         let script = script(&home, &cargo)
             .args(arguments)

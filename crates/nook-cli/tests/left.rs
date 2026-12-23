@@ -8,7 +8,7 @@ use std::process::{Command, id};
 use common::{LONG, StopDaemon, is_alive};
 use nook_test_support::{
     TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of, stdout_of,
-    wait_while, write_executable,
+    wait_until_written, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
@@ -34,7 +34,7 @@ impl Fixture {
              \"{}.$1\" \"left-by-$1\" &\n{}\n",
             id(),
             leave.display(),
-            wait_while(&format!("[ ! -s \"{}.$1\" ]", leave.display()))
+            wait_until_written(&format!("\"{}.$1\"", leave.display()))
         );
         write_executable(&leave, &script);
         let leave = leave.to_str().expect("the path is UTF-8");

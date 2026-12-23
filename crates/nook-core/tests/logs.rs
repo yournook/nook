@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree;
-use nook_test_support::{TempHome, TestRepo, wait_while};
+use nook_test_support::{TempHome, TestRepo, wait_while_larger};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -46,8 +46,8 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     repo.write_nook_toml(&format!(
         "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-c\", 'echo x > added; {agent}']\n\
          [worktree]\nsetup = '{setup}'\n\
-         [[gate]]\nname = \"../unit tests\"\ncommand = '{}'\n\
-         [[gate]]\nname = \"lint/all\"\ncommand = '{}'\n",
+         [[gate]]\nname = \"../unit tests\"\ncommand = '''{}'''\n\
+         [[gate]]\nname = \"lint/all\"\ncommand = '''{}'''\n",
         checks[0], checks[1]
     ));
     repo.commit("initial commit");
@@ -260,8 +260,7 @@ async fn output_of_exactly_the_limit_is_not_cut() {
 #[tokio::test]
 async fn a_process_that_still_runs_cannot_fill_the_disk() {
     let log = "$FILES/../.nook/projects/app/logs/1/check-1.stdout";
-    let is_too_long = format!("[ \"$(wc -c < \"{log}\")\" -gt {LIMIT} ]");
-    let waits = wait_while(&is_too_long);
+    let waits = wait_while_larger(&format!("\"{log}\""), LIMIT as u64);
     let check = format!("yes | head -c {}; {waits}", LIMIT * 3 / 2);
 
     let ended = run_task(&[], "true", "true", [&check, "true"]).await;

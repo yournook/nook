@@ -10,7 +10,7 @@ use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Waiting};
-use nook_test_support::{FakeAgent, TempHome, TestRepo, wait_until, wait_while};
+use nook_test_support::{FakeAgent, TempHome, TestRepo, wait_until, wait_until_exists};
 use serde_json::{Value, json};
 
 /// The registered project `app` with three slots. The agent of task 1 waits for the file
@@ -29,7 +29,7 @@ impl Fixture {
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
         let at = home.path().display();
-        let wait = wait_while(&format!("[ ! -e \"{at}/go-$NOOK_TASK_ID\" ]"));
+        let wait = wait_until_exists(&format!("\"{at}/go-$NOOK_TASK_ID\""));
         repo.write_nook_toml(&format!(
             "max_parallel = 3\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              [worktree]\nsetup = '''{wait}'''\n\

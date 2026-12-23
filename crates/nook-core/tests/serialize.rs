@@ -17,7 +17,7 @@ use nook_core::store::EventStore;
 use nook_core::task::Task;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
-use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_while, worktree_paths};
+use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_until_exists, worktree_paths};
 
 const BASE: &str = "main";
 const TO_PASSED: [Trigger; 3] = [
@@ -100,7 +100,7 @@ impl Gate {
         let script = format!(
             "#!/bin/sh\ntouch '{gate}/entered-'$(basename \"$PWD\")\n{waits}\n",
             gate = self.dir.display(),
-            waits = wait_while(&format!("[ ! -e '{}/release' ]", self.dir.display()))
+            waits = wait_until_exists(&format!("'{}/release'", self.dir.display()))
         );
         let hook = hooks.join("post-checkout");
         fs::write(&hook, script).unwrap();

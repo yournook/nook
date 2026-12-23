@@ -15,7 +15,7 @@ use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, wait_for_a_new_second};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -514,7 +514,7 @@ async fn files_that_the_base_branch_converts_match_the_commit() {
 async fn a_change_of_the_same_size_within_a_second_is_seen() {
     let old = "touch -t 202001010000 code";
     let fixture = Fixture::new(&[
-        &format!("now=$(date +%s); while test $(date +%s) = $now; do :; done; {old}"),
+        &format!("{}; {old}", wait_for_a_new_second()),
         &format!("printf good > code; {old}"),
         IS_GOOD,
     ]);

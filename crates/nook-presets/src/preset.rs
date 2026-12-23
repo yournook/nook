@@ -3,10 +3,13 @@
 use std::fmt;
 use std::path::Path;
 
+use crate::go::GO;
+use crate::javascript::JAVASCRIPT;
 use crate::rust::RUST;
 
-/// Every kind that Nook can find, in the order in which their gates run.
-const PRESETS: &[&Preset] = &[&RUST];
+/// Every kind that Nook can find, in the order in which their gates run. JavaScript is last,
+/// because its build can write files that Git does not ignore, and no gate starts after that.
+const PRESETS: &[&Preset] = &[&RUST, &GO, &JAVASCRIPT];
 
 /// Stands for a project of no known kind. It adds nothing to the file, which then has examples.
 static NONE: Preset = Preset {
@@ -156,16 +159,20 @@ mod tests {
         std::fs::remove_dir(dir.path().join("Cargo.toml")).unwrap();
         std::fs::write(dir.path().join("Cargo.toml"), "").unwrap();
         assert_eq!(found(), ["rust"]);
+
+        std::fs::write(dir.path().join("package.json"), "").unwrap();
+        std::fs::write(dir.path().join("go.mod"), "").unwrap();
+        assert_eq!(found(), ["rust", "go", "javascript"]);
     }
 
     #[test]
     fn every_kind_can_be_named_and_an_unknown_name_lists_them() {
-        for name in ["rust", "none"] {
+        for name in ["rust", "go", "javascript", "none"] {
             assert_eq!(Preset::named(name).unwrap().name, name);
         }
         assert_eq!(
             Preset::named("Rust").unwrap_err().to_string(),
-            "unknown kind of project \"Rust\", expected one of: rust, none"
+            "unknown kind of project \"Rust\", expected one of: rust, go, javascript, none"
         );
     }
 }

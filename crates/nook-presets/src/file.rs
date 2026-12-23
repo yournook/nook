@@ -112,9 +112,15 @@ fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)
 }
 
 fn gate((name, gate): &(String, &Gate)) -> String {
+    // A command of several lines is written as it is, so that it can be read.
+    let command = if gate.command.contains('\n') {
+        format!("'''\n{}'''", gate.command)
+    } else {
+        format!("{:?}", gate.command)
+    };
     format!(
-        "[[gate]]\nname = {name:?}\ncommand = {:?}\ntimeout = {:?}",
-        gate.command, gate.timeout
+        "[[gate]]\nname = {name:?}\ncommand = {command}\ntimeout = {:?}",
+        gate.timeout
     )
 }
 

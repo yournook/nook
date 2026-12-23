@@ -9,7 +9,12 @@
 //! A new kind is a module with a [`Preset`] and one item in `PRESETS` in `preset.rs`.
 
 mod file;
+#[cfg(test)]
+mod fixture;
+mod go;
+mod javascript;
 mod preset;
+mod rules;
 mod rust;
 
 pub use file::{Draft, draft};

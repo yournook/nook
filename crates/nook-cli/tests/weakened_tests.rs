@@ -322,51 +322,51 @@ func TestAdd(t *testing.T) {
 }
 ";
 
-const GINKGO: &str = "\
+const TESTIFY: &str = "\
 package cart
 
-var _ = Describe(\"Cart\", func() {
-	It(\"adds up\", func() { Expect(Total()).To(Equal(3)) })
-	It(\"is empty\", func() { Expect(Items()).To(BeEmpty()) })
-})
+import (
+	\"testing\"
+
+	\"github.com/stretchr/testify/assert\"
+)
+
+func TestTotal(t *testing.T) { assert.Equal(t, 3, Total()) }
+
+func TestIsEmpty(t *testing.T) { assert.Empty(t, Items()) }
 ";
 
-/// How a task ends whose agent is `agent`, in a project with [`GO`] and [`GINKGO`].
+/// How a task ends whose agent is `agent`, in a project with [`GO`] and [`TESTIFY`].
 fn run_in_go(agent: &FakeAgent) -> Ended {
     let files = [
         ("add_test.go", GO),
-        ("cart/cart_test.go", GINKGO),
+        ("cart/cart_test.go", TESTIFY),
         ("testdata/a_test.go", GO),
     ];
     run_in(&files, agent)
 }
 
 #[test]
-fn a_go_test_that_is_skipped_or_focused_needs_review_and_is_named() {
+fn a_go_test_that_is_skipped_or_checks_less_needs_review_and_is_named() {
     let skipped = GO.replace("{\n\tif", "{\n\tt.Skip(\"flaky\")\n\tif");
-    let focused = GINKGO.replace("It(\"is", "FIt(\"is");
+    let weaker = TESTIFY.replace("assert.Empty(t, Items())", "Items()");
     let agent = FakeAgent::new()
         .write("add_test.go", &skipped)
-        .write("cart/cart_test.go", &focused);
+        .write("cart/cart_test.go", &weaker);
 
     let ended = run_in_go(&agent);
 
     let skipped = "the test TestAdd at add_test.go:5 is now skipped";
-    let focused = "the test Cart::is empty at cart/cart_test.go:5 is now focused, \
-                   so that the others do not run";
+    let weaker = "the test TestIsEmpty at cart/cart_test.go:11 has 0 assertions instead of 1";
     assert_eq!(ended.state, "needs_review");
     let expected = json!([
         weakened("add_test.go", 5, skipped),
-        {
-            "kind": "tests_focused",
-            "subject": { "type": "file", "path": "cart/cart_test.go", "line": 5 },
-            "detail": focused,
-        },
+        weakened("cart/cart_test.go", 11, weaker),
     ]);
     assert_eq!(ended.signals, expected);
     let section = format!(
         "\nsignals\n  test_weakened  add_test.go:5: {skipped}\n  \
-         tests_focused  cart/cart_test.go:5: {focused}\n"
+         test_weakened  cart/cart_test.go:11: {weaker}\n"
     );
     assert!(ended.text.contains(&section), "{}", ended.text);
 }
@@ -384,13 +384,13 @@ fn a_go_file_that_does_not_parse_does_not_hide_the_other_signals() {
 
     let removed = |name: &str, line| {
         let path = "cart/cart_test.go";
-        let detail = format!("the test Cart::{name} was removed from {path}:{line}");
+        let detail = format!("the test {name} was removed from {path}:{line}");
         weakened(path, line, &detail)
     };
     assert_eq!(ended.state, "needs_review");
     let expected = json!([
-        removed("adds up", 4),
-        removed("is empty", 5),
+        removed("TestTotal", 9),
+        removed("TestIsEmpty", 11),
         {
             "kind": "tests_not_compared",
             "subject": { "type": "file", "path": "add_test.go" },
@@ -404,7 +404,8 @@ fn a_go_file_that_does_not_parse_does_not_hide_the_other_signals() {
 #[test]
 fn a_change_that_weakens_no_go_test_passes() {
     let renamed = GO.replace("TestAdd", "TestSum");
-    let reordered = GINKGO.replace("var _", "// Skip()\nvar other = It(\"more\", nil)\n\nvar _");
+    let more = "// t.Skip()\nfunc TestMore(t *testing.T) {}\n\nfunc TestTotal";
+    let reordered = TESTIFY.replace("func TestTotal", more);
     let agent = FakeAgent::new()
         .write("add_test.go", &renamed)
         .write("cart/cart_test.go", &reordered)

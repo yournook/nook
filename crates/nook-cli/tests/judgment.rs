@@ -54,15 +54,6 @@ fn adds() {
 }
 ";
 
-/// A test file of Go whose only test keeps all others from running.
-const FOCUSED: &str = "\
-package cart
-
-var _ = FIt(\"adds up\", func() {
-	Expect(1 + 2).To(Equal(3))
-})
-";
-
 /// The registered project `app` with one slot. Its `nook.toml` names no
 /// temporary path, so the base commit is the same in every fixture with the same
 /// configuration.
@@ -376,7 +367,6 @@ fn suspicious() -> (String, FakeAgent) {
             "src/lib.rs",
             &LIB.replace("    assert_eq!(2 + 2, 4);\n", ""),
         )
-        .write("src/cart_test.go", FOCUSED)
         .write("src/broken.rs", "fn broken( {\n")
         .step(git_step(&["tag", "v1"]))
         .step(leaves_note("the mailer can hang"));
@@ -414,7 +404,6 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
                 ("high_risk", "Cargo.lock"),
                 ("result_changed", "must"),
                 ("test_weakened", "src/lib.rs"),
-                ("tests_focused", "src/cart_test.go"),
                 ("tests_not_compared", "src/broken.rs"),
                 ("ref_changed", "refs/tags/v1"),
                 ("note_left", ""),
@@ -462,7 +451,6 @@ type Example = (String, Vec<Go>);
 
 /// For each kind of signal, an example that raises only that kind and a similar
 /// one that raises none.
-#[expect(clippy::too_many_lines, reason = "it is a list of examples")]
 fn examples() -> Vec<(SignalKind, Example, Example)> {
     let once = |config: &str, agent: FakeAgent| (config.to_owned(), vec![agent_runs(agent, &[])]);
     let added = || writes("added", "x\n");
@@ -539,14 +527,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
             ),
             // The same test with another name.
             once(MUST, writes("src/lib.rs", &LIB.replace("adds", "sums"))),
-        ),
-        (
-            SignalKind::TestsFocused,
-            once(MUST, writes("cart_test.go", FOCUSED)),
-            once(
-                MUST,
-                writes("cart_test.go", &FOCUSED.replace("FIt(", "It(")),
-            ),
         ),
         (
             SignalKind::TestsNotCompared,

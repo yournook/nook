@@ -1,13 +1,10 @@
-//! The tests of Go: those of the package `testing`, and those of Ginkgo.
+//! The tests of Go, which are functions that use the package `testing`.
 //!
 //! These count as assertions:
 //!
 //! - `Error`, `Fatal`, `Fail`, and their variants such as `Errorf`, of a parameter whose
 //!   type is from `testing`.
 //! - Every function of `assert` and `require`, as testify has them.
-//! - `Expect`, `Ω`, `Eventually`, and `Consistently` of Gomega, if a method such as `To` is
-//!   called on what they return.
-//! - `Fail` of Ginkgo, and `RunSpecs`, without which none of its tests runs.
 //! - A function whose name starts with `assert` or `require`.
 
 use tree_sitter::Node;
@@ -21,16 +18,6 @@ pub(crate) static GO: Language = Language {
     role,
     condition,
 };
-
-const GOMEGA: [&str; 7] = [
-    "Expect",
-    "ExpectWithOffset",
-    "Ω",
-    "Eventually",
-    "EventuallyWithOffset",
-    "Consistently",
-    "ConsistentlyWithOffset",
-];
 
 /// The go command leaves out `testdata` and what starts with a dot or an underscore.
 fn is_test_file(path: &str) -> bool {
@@ -58,25 +45,24 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// The parts of the `//go:build` line, which is above the package clause.
+/// What all has to hold for the `//go:build` line, which is above the package clause.
 fn build_constraints(file: Node<'_>, source: &str) -> Vec<String> {
     let mut cursor = file.walk();
     let nodes = file.children(&mut cursor);
-    nodes
+    let lines = nodes
         .take_while(|node| node.kind() != "package_clause")
-        .filter_map(|node| source[node.byte_range()].strip_prefix("//go:build "))
-        .flat_map(parts)
-        .collect()
-}
-
-/// What all has to hold for `constraint`. One with `||` or parentheses is not taken apart.
-fn parts(constraint: &str) -> Vec<String> {
-    let constraint: String = constraint.split_whitespace().collect();
-    if constraint.contains(['|', '(']) {
-        vec![constraint]
-    } else {
-        constraint.split("&&").map(str::to_owned).collect()
+        .filter_map(|node| source[node.byte_range()].strip_prefix("//go:build "));
+    let mut all = Vec::new();
+    for line in lines {
+        let constraint: String = line.split_whitespace().collect();
+        // One with `||` or parentheses is not taken apart.
+        if constraint.contains(['|', '(']) {
+            all.push(constraint);
+        } else {
+            all.extend(constraint.split("&&").map(str::to_owned));
+        }
     }
+    all
 }
 
 /// The test that the function `node` is, or `None` if the go command does not run it.
@@ -117,10 +103,12 @@ fn has_output(body: Node<'_>, source: &str) -> bool {
     let mut cursor = body.walk();
     let nodes: Vec<Node<'_>> = body.named_children(&mut cursor).collect();
     let comments = nodes.rsplit(|node| node.kind() != "comment").next();
-    // An empty line ends a comment.
-    let mut comments = comments
-        .unwrap_or_default()
-        .chunk_by(|a, b| b.start_position().row - a.end_position().row < 2);
+    // An empty line, which is a second line break, ends a comment.
+    let is_one = |a: &Node<'_>, b: &Node<'_>| {
+        let between = &source[a.end_byte()..b.start_byte()];
+        between.matches('\n').nth(1).is_none()
+    };
+    let mut comments = comments.unwrap_or_default().chunk_by(is_one);
     let last = comments.next_back().and_then(<[_]>::first);
     last.is_some_and(|comment| {
         let comment = source[comment.byte_range()].to_lowercase();
@@ -130,16 +118,14 @@ fn has_output(body: Node<'_>, source: &str) -> bool {
     })
 }
 
+/// What the call `node` is, or `None` if it does not matter.
 fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Option<Role<'t>> {
-    let (receiver, name) = callee(node, place.source)?;
-    if matches!(receiver, None | Some("ginkgo"))
-        && let Some(role) = ginkgo(node, name, place.source)
-    {
-        return Some(role);
-    }
-    let around = place.path.iter().rev().nth(1)?.kind();
-    if GOMEGA.contains(&name) && around == "selector_expression"
-        || matches!(receiver, Some("assert" | "require")) && name != "New"
+    let code = |node: Node<'_>| &place.source[node.byte_range()];
+    let function = node.child_by_field_name("function")?;
+    // What is before and after the last dot, if there is one.
+    let receiver = function.child_by_field_name("operand").map(code);
+    let name = code(function.child_by_field_name("field").unwrap_or(function));
+    if matches!(receiver, Some("assert" | "require")) && name != "New"
         || name.starts_with("assert")
         || name.starts_with("require")
     {
@@ -151,70 +137,6 @@ fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Option<Role<'t>> {
         _ => return None,
     };
     is_testing(receiver?, place).then_some(role)
-}
-
-/// What `node` calls: the code before the last dot, if there is one, and the name.
-fn callee<'s>(node: Node<'_>, source: &'s str) -> Option<(Option<&'s str>, &'s str)> {
-    let function = node.child_by_field_name("function")?;
-    let field = |name| {
-        let node = function.child_by_field_name(name)?;
-        Some(&source[node.byte_range()])
-    };
-    match function.kind() {
-        "identifier" => Some((None, &source[function.byte_range()])),
-        "selector_expression" => Some((field("operand"), field("field")?)),
-        _ => None,
-    }
-}
-
-/// What the call `node` of the function `name` of Ginkgo is, or `None` if it does not matter.
-fn ginkgo<'t>(node: Node<'t>, name: &str, source: &str) -> Option<Role<'t>> {
-    let is_pending = name.starts_with(['P', 'X']);
-    let is_group = match name.strip_prefix(['F', 'P', 'X']).unwrap_or(name) {
-        "Describe" | "Context" | "When" | "DescribeTableSubtree" => true,
-        "It" | "Specify" | "DescribeTable" => false,
-        "Entry" if name == "FEntry" => return Some(Role::Focus),
-        "Entry" if is_pending => return Some(Role::Condition("a pending entry".to_owned())),
-        _ => {
-            return match name {
-                "Skip" => Some(Role::Skip),
-                "Fail" | "RunSpecs" => Some(Role::Assertion),
-                _ => None,
-            };
-        }
-    };
-    let arguments = node.child_by_field_name("arguments")?;
-    let mut cursor = arguments.walk();
-    let arguments = arguments.named_children(&mut cursor);
-    let mut arguments = arguments.filter(|argument| !argument.is_extra());
-    let text_of_test = arguments.next()?;
-    let rest: Vec<Node<'t>> = arguments.collect();
-    let has = |decorator: &str| {
-        let mut texts = rest.iter().map(|node| &source[node.byte_range()]);
-        texts.any(|text| text.trim_start_matches("ginkgo.") == decorator)
-    };
-    let scope = Scope {
-        name: name_in(&source[text_of_test.byte_range()]),
-        // One without a body is pending.
-        is_skipped: is_pending || rest.is_empty() || has("Pending"),
-        is_focused: name.starts_with('F') || has("Focus"),
-        conditions: Vec::new(),
-    };
-    Some(if is_group {
-        Role::Group(scope)
-    } else {
-        Role::Test(scope, rest)
-    })
-}
-
-/// The name in the argument `text`, on one line. Only a string has quotes at both ends.
-fn name_in(text: &str) -> String {
-    let content = ['"', '`'].iter().find_map(|&quote| {
-        let content = text.strip_prefix(quote)?.strip_suffix(quote)?;
-        (!content.contains(quote)).then_some(content)
-    });
-    let words: Vec<&str> = content.unwrap_or(text).split_whitespace().collect();
-    words.join(" ")
 }
 
 /// Whether `name` is a parameter from the package `testing` at `place`, so that
@@ -233,22 +155,23 @@ fn is_testing(name: &str, place: &Place<'_, '_>) -> bool {
     testing_type(declared, place.source).is_some()
 }
 
+/// The code of `outer` before `inner`, such as `if testing.Short()`, if it decides whether
+/// `inner` runs.
 fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
-    let is = |name| outer.child_by_field_name(name) == Some(inner);
-    let field = |name| {
-        let node = outer.child_by_field_name(name);
-        node.map_or_else(String::new, |node| text(node, source))
-    };
     match outer.kind() {
-        "if_statement" if is("consequence") => Some(field("condition")),
-        "if_statement" if is("alternative") => Some(format!("not {}", field("condition"))),
-        "expression_case" | "type_case" => Some(field("value") + &field("type")),
-        "for_statement" | "default_case" | "communication_case" => Some(outer.kind().to_owned()),
-        // Such as a subtest. What Ginkgo runs before each test is part of the test.
-        "call_expression" => match callee(outer, source) {
-            Some((_, "BeforeEach" | "JustBeforeEach" | "BeforeAll")) => None,
-            _ => Some(field("function")),
-        },
+        // What it goes through can be a whole table of cases, which is only data.
+        "for_statement" => Some("for".to_owned()),
+        // A call decides about the functions that it is given, such as that of a subtest.
+        "if_statement" | "expression_case" | "type_case" | "default_case"
+        | "communication_case" | "call_expression" => {
+            let mut cursor = outer.walk();
+            let before = { outer.children(&mut cursor) }.take_while(|node| *node != inner);
+            // Before an `else`, what the `if` does otherwise does not matter.
+            let deciding = before.filter(|node| node.kind() != "block");
+            let code: String = deciding.map(|node| text(node, source)).collect();
+            // A function that is called where it is written always runs.
+            (!code.is_empty()).then_some(code)
+        }
         _ => None,
     }
 }

@@ -5,7 +5,8 @@
 //!
 //! A [`Language`] says which files hold tests, and what [`Role`] each place in the syntax
 //! tree of such a file has. [`Language::tests_in`] does the rest for all of them. Another
-//! language is a file such as `go.rs` and one line in [`LANGUAGES`].
+//! language is a file such as `go.rs` and one line in [`LANGUAGES`]. The core also weakens
+//! the tests of a project in it on purpose, see `judgment/weakening.rs` there.
 //!
 //! Rust is not here. Its tests are found in tokens, because the arguments of a macro have
 //! no syntax tree.
@@ -28,9 +29,6 @@ pub struct Test {
     /// Whether it never runs, such as with `#[ignore]` in Rust or `t.Skip()` in Go. If
     /// only under a condition, that is one of the `conditions` instead.
     pub is_ignored: bool,
-    /// Whether it keeps the tests that are not focused from running, such as `FIt` of
-    /// Ginkgo. Rust has no such thing.
-    pub is_focused: bool,
     /// What has to hold for all of it to run, in a form that does not depend on how it is
     /// formatted.
     pub conditions: Vec<String>,

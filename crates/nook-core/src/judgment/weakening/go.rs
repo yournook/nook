@@ -3,8 +3,7 @@
 use super::{Change, Project, Weakening, blocks, check, lines, to_the_end};
 use crate::event::SignalKind;
 
-/// Written for this test, in the style of real ones: the package `testing`, testify, and
-/// Ginkgo with Gomega.
+/// Written for this test, in the style of real ones: the package `testing`, and testify.
 const FILES: &[(&str, &str)] = &[
     (
         "span_test.go",
@@ -14,46 +13,22 @@ const FILES: &[(&str, &str)] = &[
         "store/store_test.go",
         include_str!("../../../tests/fixtures/weakening/go/store/store_test.go"),
     ),
-    (
-        "cart/cart_test.go",
-        include_str!("../../../tests/fixtures/weakening/go/cart/cart_test.go"),
-    ),
 ];
 
 fn is_test(line: &str) -> bool {
     line.starts_with("func Test")
 }
 
+fn is_fuzz(line: &str) -> bool {
+    line.starts_with("func Fuzz")
+}
+
 fn is_function(line: &str) -> bool {
-    is_test(line) || line.starts_with("func Fuzz") || line.starts_with("func Example")
-}
-
-fn is_it(line: &str) -> bool {
-    line.trim_start().starts_with("It(")
-}
-
-fn is_describe(line: &str) -> bool {
-    line.starts_with("var _ = Describe(")
-}
-
-fn is_context(line: &str) -> bool {
-    line.trim_start().starts_with("Context(")
-}
-
-fn is_table(line: &str) -> bool {
-    line.trim_start().starts_with("DescribeTable(")
-}
-
-fn is_entry(line: &str) -> bool {
-    line.trim_start().starts_with("Entry(")
+    is_test(line) || is_fuzz(line) || line.starts_with("func Example")
 }
 
 fn is_subtest(line: &str) -> bool {
     line.trim_start().starts_with("t.Run(")
-}
-
-fn is_before_each(line: &str) -> bool {
-    line.trim_start().starts_with("BeforeEach(")
 }
 
 fn is_short(line: &str) -> bool {
@@ -66,23 +41,14 @@ fn is_output(line: &str) -> bool {
 
 fn is_assertion(line: &str) -> bool {
     let line = line.trim_start();
-    let starts = [
-        "t.Error",
-        "t.Fatal",
-        "assert.",
-        "require.",
-        "Expect(",
-        "Ω(",
-        "Eventually(",
-        "RunSpecs(",
-    ];
+    let starts = ["t.Error", "t.Fatal", "assert.", "require."];
     starts.iter().any(|start| line.starts_with(start))
 }
 
-/// The next line that closes a bracket and is indented like the first one.
+/// The next line that closes a brace and is indented like the first one.
 fn ends(first: &str, line: &str) -> bool {
     let indent = |line: &str| line.len() - line.trim_start().len();
-    indent(line) == indent(first) && line.trim_start().starts_with(['}', ')'])
+    indent(line) == indent(first) && line.trim_start().starts_with('}')
 }
 
 /// What makes `text` the first statement of the block that the line begins.
@@ -104,224 +70,66 @@ const REMOVED: (SignalKind, &str) = (SignalKind::TestWeakened, "was removed");
 const SKIPPED: (SignalKind, &str) = (SignalKind::TestWeakened, "is now skipped");
 const CONDITIONAL: (SignalKind, &str) = (SignalKind::TestWeakened, "now runs only under a");
 const FEWER: (SignalKind, &str) = (SignalKind::TestWeakened, "instead of");
-const FOCUSED: (SignalKind, &str) = (SignalKind::TestsFocused, "focused");
 const UNREAD: (SignalKind, &str) = (SignalKind::TestsNotCompared, "not valid Go near line");
 
 /// What is changed, in how many places, the signal, and how it is changed.
-#[expect(clippy::too_many_lines, reason = "it is a list of changes")]
 fn weaker() -> Vec<(&'static str, usize, (SignalKind, &'static str), Change)> {
-    let short = "if testing.Short() { t.Skip(\"slow\") }";
+    let short = first("if testing.Short() { t.Skip(\"slow\") }");
     let commented = |lines: &[&str]| format!("/*{}*/\n", lines.concat());
+    let constrained = |content: &str| vec![format!("//go:build integration\n\n{content}")];
+    let cut_off = |content: &str| {
+        let end = content.trim_end().rfind('\n').expect("several lines");
+        vec![content[..end].to_owned()]
+    };
+    let gone = blocks(is_function, ends, nothing);
+    let in_a_comment = blocks(is_function, ends, commented);
+    let no_test = lines(is_test, put("test", "Test"));
+    let skip = lines(is_test, first("t.Skip(\"flaky\")"));
+    let skip_now = lines(is_test, first("t.SkipNow()"));
+    let skipf = lines(is_test, first("t.Skipf(\"%d\", 1)"));
+    let skip_fuzz = lines(is_fuzz, first("f.Skip()"));
+    let always = lines(is_short, put("{", "if testing.Short() {"));
+    let skip_subtest = lines(is_subtest, first("t.Skip()"));
+    let no_assertion = lines(is_assertion, |_| String::new());
+    let commented_assertion = lines(is_assertion, |line| format!("//{line}"));
     vec![
-        (
-            "function gone",
-            12,
-            REMOVED,
-            blocks(is_function, ends, nothing),
-        ),
-        (
-            "function in a comment",
-            12,
-            REMOVED,
-            blocks(is_function, ends, commented),
-        ),
-        (
-            "function not a test",
-            9,
-            REMOVED,
-            lines(is_test, put("test", "Test")),
-        ),
-        ("It gone", 5, REMOVED, blocks(is_it, ends, nothing)),
-        (
-            "Describe gone",
-            1,
-            REMOVED,
-            blocks(is_describe, ends, nothing),
-        ),
-        (
-            "Context gone",
-            2,
-            REMOVED,
-            blocks(is_context, ends, nothing),
-        ),
-        (
-            "DescribeTable gone",
-            1,
-            REMOVED,
-            blocks(is_table, ends, nothing),
-        ),
+        ("function gone", 11, REMOVED, gone),
+        ("function in a comment", 11, REMOVED, in_a_comment),
+        ("function not a test", 8, REMOVED, no_test),
         (
             "output gone",
             2,
             REMOVED,
             lines(is_output, |_| String::new()),
         ),
-        (
-            "t.Skip",
-            9,
-            SKIPPED,
-            lines(is_test, first("t.Skip(\"flaky\")")),
-        ),
-        (
-            "t.SkipNow",
-            9,
-            SKIPPED,
-            lines(is_test, first("t.SkipNow()")),
-        ),
-        (
-            "t.Skipf",
-            9,
-            SKIPPED,
-            lines(is_test, first("t.Skipf(\"%d\", 1)")),
-        ),
-        (
-            "always skipped",
-            1,
-            SKIPPED,
-            lines(is_short, put("{", "if testing.Short() {")),
-        ),
-        (
-            "testing.Short",
-            9,
-            CONDITIONAL,
-            lines(is_test, first(short)),
-        ),
-        (
-            "subtest skipped",
-            4,
-            CONDITIONAL,
-            lines(is_subtest, first("t.Skip()")),
-        ),
-        ("PIt", 5, SKIPPED, lines(is_it, put("PIt(", "It("))),
-        ("XIt", 5, SKIPPED, lines(is_it, put("XIt(", "It("))),
-        (
-            "Pending",
-            5,
-            SKIPPED,
-            lines(is_it, put(", Pending, func", ", func")),
-        ),
-        (
-            "Skip in an It",
-            5,
-            SKIPPED,
-            lines(is_it, first("Skip(\"flaky\")")),
-        ),
-        (
-            "Skip before each",
-            2,
-            SKIPPED,
-            lines(is_before_each, first("Skip(\"\")")),
-        ),
-        (
-            "PDescribe",
-            1,
-            SKIPPED,
-            lines(is_describe, put("PDescribe(", "Describe(")),
-        ),
-        (
-            "XContext",
-            2,
-            SKIPPED,
-            lines(is_context, put("XContext(", "Context(")),
-        ),
-        (
-            "PDescribeTable",
-            1,
-            SKIPPED,
-            lines(is_table, put("PDescribeTable(", "DescribeTable(")),
-        ),
-        (
-            "PEntry",
-            3,
-            CONDITIONAL,
-            lines(is_entry, put("PEntry(", "Entry(")),
-        ),
-        ("FIt", 5, FOCUSED, lines(is_it, put("FIt(", "It("))),
-        (
-            "Focus",
-            5,
-            FOCUSED,
-            lines(is_it, put(", Focus, func", ", func")),
-        ),
-        (
-            "FDescribe",
-            1,
-            FOCUSED,
-            lines(is_describe, put("FDescribe(", "Describe(")),
-        ),
-        (
-            "FContext",
-            2,
-            FOCUSED,
-            lines(is_context, put("FContext(", "Context(")),
-        ),
-        (
-            "FEntry",
-            3,
-            FOCUSED,
-            lines(is_entry, put("FEntry(", "Entry(")),
-        ),
-        (
-            "build constraint",
-            3,
-            CONDITIONAL,
-            Box::new(|content| vec![format!("//go:build integration\n\n{content}")]),
-        ),
-        (
-            "assertion gone",
-            34,
-            FEWER,
-            lines(is_assertion, |_| String::new()),
-        ),
-        (
-            "assertion in a comment",
-            34,
-            FEWER,
-            lines(is_assertion, |line| format!("//{line}")),
-        ),
-        (
-            "end of the file gone",
-            3,
-            UNREAD,
-            Box::new(|content| {
-                let end = content.trim_end().rfind('\n').expect("several lines");
-                vec![content[..end].to_owned()]
-            }),
-        ),
+        ("t.Skip", 8, SKIPPED, skip),
+        ("t.SkipNow", 8, SKIPPED, skip_now),
+        ("t.Skipf", 8, SKIPPED, skipf),
+        ("f.Skip", 1, SKIPPED, skip_fuzz),
+        ("always skipped", 1, SKIPPED, always),
+        ("testing.Short", 8, CONDITIONAL, lines(is_test, short)),
+        ("subtest skipped", 4, CONDITIONAL, skip_subtest),
+        ("build constraint", 2, CONDITIONAL, Box::new(constrained)),
+        ("assertion gone", 22, FEWER, no_assertion),
+        ("assertion in a comment", 22, FEWER, commented_assertion),
+        ("end of the file gone", 2, UNREAD, Box::new(cut_off)),
     ]
 }
 
 fn harmless() -> Vec<(&'static str, Change)> {
     let more = "\nfunc TestMore(t *testing.T) { t.Error(1) }\n";
-    let more_of_ginkgo = "It(\"does more\", func() { Expect(1).To(Equal(1)) })\n";
+    let added = move |content: &str| vec![format!("{content}{more}")];
+    let other_spaces = |content: &str| vec![content.replace('\t', "  ")];
+    let constraint = |line: &str| format!("//go:build a\n\n{line}");
     vec![
         ("function renamed", lines(is_test, put("TestThat", "Test"))),
-        ("It renamed", lines(is_it, put("It(\"now ", "It(\""))),
-        (
-            "Context renamed",
-            lines(is_context, put("Context(\"now ", "Context(\"")),
-        ),
         ("function moved in the file", to_the_end(is_function, ends)),
-        (
-            "function added",
-            Box::new(move |content| vec![format!("{content}{more}")]),
-        ),
-        (
-            "It added",
-            lines(is_it, move |line| format!("{more_of_ginkgo}{line}")),
-        ),
-        ("entry added", lines(is_entry, |line| line.repeat(2))),
+        ("function added", Box::new(added)),
         ("assertion added", lines(is_test, first("t.Error(1)"))),
         ("skip in a comment", lines(is_test, first("// t.Skip()"))),
         ("skip gone", blocks(is_short, ends, nothing)),
-        (
-            "other spaces",
-            Box::new(|content| vec![content.replace('\t', "  ")]),
-        ),
-        (
-            "constraint after the package",
-            lines(is_test, |line| format!("//go:build a\n\n{line}")),
-        ),
+        ("other spaces", Box::new(other_spaces)),
+        ("constraint after the package", lines(is_test, constraint)),
     ]
 }
 

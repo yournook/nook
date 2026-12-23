@@ -97,38 +97,6 @@ fn an_example_is_a_test_only_if_its_last_comment_says_what_it_prints() {
 }
 
 #[test]
-fn a_test_of_ginkgo_is_named_after_what_it_is_in() {
-    let source = r#"
-var _ = Describe("Sum", Label("fast"), func() {
-	Context(`of "two"`, func() {
-		It("adds", func() {})
-		ginkgo.Specify("more", func() {})
-	})
-	It("is" + name + "!", func() {})
-	When("empty", func() { DescribeTable("rows", func(n int) {}, Entry("one", 1)) })
-})
-
-func shared() {
-	DescribeTableSubtree("each", func(n int) { It("holds", func() {}) })
-}
-"#;
-    let found: Vec<_> = { found(source).into_iter() }
-        .map(|test| (test.name, test.line, test.is_ignored, test.is_focused))
-        .collect();
-    let expected = [
-        ("Sum::of \"two\"::adds", 5),
-        ("Sum::of \"two\"::more", 6),
-        ("Sum::\"is\" + name + \"!\"", 8),
-        ("Sum::empty::rows", 9),
-        ("each::holds", 13),
-    ];
-    assert_eq!(
-        found,
-        expected.map(|(name, line)| (name.to_owned(), line, false, false))
-    );
-}
-
-#[test]
 fn a_test_is_skipped_if_nothing_decides_about_the_skip() {
     for body in [
         "t.Skip()",
@@ -136,6 +104,7 @@ fn a_test_is_skipped_if_nothing_decides_about_the_skip() {
         "t.Skipf(\"%d\", 1)",
         "t.SkipNow()",
         "f()\n{ t.Skip() }",
+        "func() { t.Skip() }()",
     ] {
         let test = test(body);
         assert!(test.is_ignored, "{body}");
@@ -164,16 +133,21 @@ fn what_decides_about_a_skip_is_a_condition() {
     for (body, conditions) in [
         (
             "if testing.Short() { t.Skip() }",
-            &["testing . Short ( )"][..],
+            &["if testing . Short ( )"][..],
         ),
-        ("if n := f(); n > 1 { t.Skip() }", &["n > 1"]),
-        ("if a {} else { t.Skip() }", &["not a"]),
-        ("if a {} else if b { t.Skip() }", &["not a, b"]),
-        ("if a { if b { t.Skip() } }", &["a, b"]),
-        ("for range n { t.Skip() }", &["for_statement"]),
-        ("switch { case a: t.Skip() }", &["a"]),
-        ("switch { default: t.Skip() }", &["default_case"]),
-        ("switch x.(type) { case int: t.Skip() }", &["int"]),
+        (
+            "if n := f(); n > 1 { t.Skip() }",
+            &["if n := f ( ) ; n > 1"],
+        ),
+        ("if a { f() } else { t.Skip() }", &["if a else"]),
+        ("if a {} else if b { t.Skip() }", &["if a else, if b"]),
+        ("if a { if b { t.Skip() } }", &["if a, if b"]),
+        ("if f(func() { t.Skip() }) {}", &["if, f"]),
+        ("select { case <-a: t.Skip() }", &["case <- a :"]),
+        ("for range n { t.Skip() }", &["for"]),
+        ("switch { case a: t.Skip() }", &["case a :"]),
+        ("switch { default: t.Skip() }", &["default :"]),
+        ("switch x.(type) { case int: t.Skip() }", &["case int :"]),
         (
             "t.Run(\"a\", func(s *testing.T) { s.Skip() })",
             &["t . Run"],
@@ -198,72 +172,6 @@ fn what_decides_about_a_skip_is_a_condition() {
     }
     let twice = "t.Run(\"a\", func(t *testing.T) { t.Skip() })\n";
     assert_eq!(test(&twice.repeat(2)).conditions.len(), 2);
-}
-
-/// Whether the tests `a` and `b` of a group are skipped, and whether they are focused.
-fn marks(group: &str) -> [(bool, bool); 2] {
-    let found = found(&format!("var _ = {group}"));
-    [0, 1].map(|index| (found[index].is_ignored, found[index].is_focused))
-}
-
-#[test]
-fn a_mark_of_ginkgo_is_about_what_is_in_it() {
-    let (plain, skipped, focused) = ((false, false), (true, false), (false, true));
-    let two = |group: &str, first: &str, last: &str| {
-        marks(&format!(
-            "{group}(\"g\", func() {{ {first}; It(\"b\", func() {{}}); {last} }})"
-        ))
-    };
-    let a = "It(\"a\", func() {})";
-    assert_eq!(two("Describe", a, ""), [plain, plain]);
-    for group in [
-        "PDescribe",
-        "XDescribe",
-        "PContext",
-        "XWhen",
-        "ginkgo.PDescribe",
-    ] {
-        assert_eq!(two(group, a, ""), [skipped, skipped], "{group}");
-    }
-    for group in ["FDescribe", "FContext", "FWhen"] {
-        assert_eq!(two(group, a, ""), [focused, focused], "{group}");
-    }
-    for (first, expected) in [
-        ("PIt(\"a\", func() {})", skipped),
-        ("XIt(\"a\", func() {})", skipped),
-        ("PSpecify(\"a\", func() {})", skipped),
-        ("It(\"a\", Pending, func() {})", skipped),
-        ("It(\"a\", ginkgo.Pending, func() {})", skipped),
-        ("It(\"a\")", skipped),
-        ("It(\"a\", func() { Skip(\"slow\") })", skipped),
-        ("It(\"a\", func() { ginkgo.Skip(\"slow\") })", skipped),
-        ("FIt(\"a\", func() {})", focused),
-        ("It(\"a\", Focus, func() {})", focused),
-        ("FDescribeTable(\"a\", func() {})", focused),
-        ("DescribeTable(\"a\", f, FEntry(\"b\"))", focused),
-        ("DescribeTable(\"a\", f, Entry(\"b\"))", plain),
-        ("Describe(\"c\", func() { It(\"a\", func() {}) })", plain),
-    ] {
-        assert_eq!(two("Describe", first, ""), [expected, plain], "{first}");
-    }
-    for hook in ["BeforeEach", "JustBeforeEach", "BeforeAll"] {
-        let hook = format!("{hook}(func() {{ Skip(\"no\") }})");
-        assert_eq!(two("Describe", a, &hook), [skipped, skipped], "{hook}");
-    }
-    let after =
-        found("var _ = Describe(\"g\", func() { It(\"a\", f); AfterEach(func() { Skip(\"\") }) })");
-    assert_eq!((after[0].is_ignored, after[0].conditions.len()), (false, 1));
-}
-
-#[test]
-fn a_pending_entry_of_a_table_is_a_condition() {
-    for (entry, count) in [("Entry", 0), ("PEntry", 1), ("XEntry", 1)] {
-        let table = one(&format!(
-            "var _ = DescribeTable(\"a\", f, {entry}(\"b\", 1))"
-        ));
-        assert_eq!(table.conditions.len(), count, "{entry}");
-        assert!(!table.is_ignored, "{entry}");
-    }
 }
 
 #[test]
@@ -306,15 +214,7 @@ fn assertions_are_counted_wherever_they_are_in_the_body() {
             "assert.Equal(t, 1, 2); require.NoError(t, err); assertSame(1); s.requireAll()",
             4,
         ),
-        (
-            "Expect(a).To(b); Ω(a).Should(b); g.Expect(a).NotTo(b); Eventually(a).Should(b)",
-            4,
-        ),
-        (
-            "Consistently(a).Should(b); Fail(\"a\"); RunSpecs(t, \"a\"); ginkgo.Fail(\"a\")",
-            4,
-        ),
-        ("Expect(a); a := assert.New(t); t.Failed(); t.Log(1)", 0),
+        ("a := assert.New(t); t.Failed(); t.Log(1); f()(1)", 0),
         (
             "err.Error(); log.Fatal(1); fmt.Errorf(\"a\"); other.Fail()",
             0,
@@ -325,9 +225,8 @@ fn assertions_are_counted_wherever_they_are_in_the_body() {
     ] {
         assert_eq!(test(body).assertions, count, "{body}");
     }
-    let outside =
-        "var _ = Describe(\"g\", func() { It(\"a\", f); BeforeEach(func() { Expect(1).To(b) }) })";
-    assert_eq!(one(outside).assertions, 0);
+    let helper = "func helper(t *testing.T) { t.Error(1) }\nfunc TestA(t *testing.T) {}";
+    assert_eq!(one(helper).assertions, 0);
 }
 
 #[test]
@@ -340,10 +239,6 @@ fn the_code_does_not_depend_on_its_format_and_not_on_the_name() {
         plain
     );
     assert_ne!(code("func TestA(t *testing.T) { f(2, \"a b\") }"), plain);
-
-    let of_ginkgo = code("var _ = It(\"a\", func() { f(1) })");
-    assert_eq!(code("var _ = PIt(\"b\", func() {\n\tf(1)\n})"), of_ginkgo);
-    assert_ne!(code("var _ = It(\"a\", func() { f(2) })"), of_ginkgo);
 }
 
 #[test]
@@ -364,27 +259,14 @@ fn a_file_that_cannot_be_read_says_why() {
     let line = line.strip_prefix("it is not valid Go near line ").unwrap();
     assert!((1001..1010).contains(&line.parse().unwrap()), "{line}");
 
-    let nested = |depth: usize| {
-        let blocks = "{".repeat(depth) + &"}".repeat(depth);
-        format!("package a\nfunc f() {{ {blocks} }}")
-    };
-    assert_eq!(tests_in(&nested(100)), Ok(Vec::new()));
-    assert_eq!(error(&nested(2000)), "its code is nested too deeply");
-
-    // Names, code, and conditions that are copied to every test around them.
+    // Every test gets a copy of the condition.
     let long = "a".repeat(100_000);
-    let tests = "It(\"b\", f)\n".repeat(200);
-    for file in [
-        format!("package a\nvar _ = Describe(\"{long}\", func() {{\n{tests}\n}})"),
-        format!("//go:build {long}\n\npackage a\nvar _ = Describe(\"a\", func() {{\n{tests}\n}})"),
-    ] {
-        assert_eq!(error(&file), "its tests take too much memory");
-    }
-    let code = |length| format!("var _ = It(\"a\", \"{}\")", "a".repeat(length));
-    assert_eq!(found(&code(1000)).len(), 1);
-    let nested = "It(\"a\", func() {\n".repeat(200) + &long + &"})\n".repeat(200);
-    assert_eq!(
-        error(&format!("package a\nvar _ = {}", nested.trim_end())),
-        "its tests take too much memory"
-    );
+    let tests = "func TestA(t *testing.T) {}\n".repeat(200);
+    let file = format!("//go:build {long}\n\npackage a\n{tests}");
+    assert_eq!(error(&file), "its tests take too much memory");
+
+    // The same condition for every skip under it.
+    let skips = "t.Skip()\n".repeat(200);
+    let file = format!("package a\nfunc TestA(t *testing.T) {{ if {long} {{\n{skips}}} }}");
+    assert_eq!(error(&file), "its tests take too much memory");
 }

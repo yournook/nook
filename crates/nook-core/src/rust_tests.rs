@@ -159,7 +159,6 @@ fn find(
                     line: u32::try_from(name.span().start().line).unwrap_or(u32::MAX),
                     is_ignored: { attributes.iter() }
                         .any(|a| a.name == "ignore" && a.condition.is_none()),
-                    is_focused: false,
                     conditions: conditions.into_owned(),
                     should_panic: attributes.iter().any(|a| a.name == "should_panic"),
                     assertions: assertions(code.clone()),

@@ -157,8 +157,6 @@ pub enum SignalKind {
     ResultChanged,
     /// A test was removed, runs less often, or asserts less, or tests moved to other files.
     TestWeakened,
-    /// Tests are now focused, so that the others do not run.
-    TestsFocused,
     /// The tests of a changed file could not be read, so a weakened one may have been
     /// missed.
     TestsNotCompared,

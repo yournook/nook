@@ -66,7 +66,7 @@ fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let is_about_tests = |signal: &Signal| {
         matches!(
             signal.kind,
-            SignalKind::TestWeakened | SignalKind::TestsFocused | SignalKind::TestsNotCompared
+            SignalKind::TestWeakened | SignalKind::TestsNotCompared
         )
     };
     found.into_iter().filter(is_about_tests).collect()

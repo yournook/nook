@@ -3,6 +3,7 @@
 //! No function here calls itself, so a file that an agent wrote cannot exhaust the stack.
 
 use std::collections::BTreeMap;
+use std::fmt::Display;
 
 use tree_sitter::{Node, ParseOptions, ParseState, Parser};
 use tree_sitter_language::LanguageFn;
@@ -14,7 +15,7 @@ const MAX_DEPTH: usize = 1024;
 
 /// How many bytes the names, the code, and the conditions of all tests of a file may take.
 /// Each test has a copy of what is around it, so a small file could otherwise fill the memory.
-const MAX_TEXT: usize = 16 * 1024 * 1024;
+const MAX_TEXT: usize = 16 << 20;
 
 /// What a language needs so that its tests are found.
 pub struct Language {
@@ -53,10 +54,6 @@ pub enum Role<'t> {
     Test(Scope, Vec<Node<'t>>),
     /// What is around it, a test or every test of a group, does not run if this is reached.
     Skip,
-    /// What is around it keeps the tests that are not focused from running.
-    Focus,
-    /// Part of the test around it does not run, for this reason.
-    Condition(String),
     /// It can fail the test around it.
     Assertion,
 }
@@ -68,8 +65,6 @@ pub struct Scope {
     pub name: String,
     /// Whether it says that it is skipped.
     pub is_skipped: bool,
-    /// Whether it says that it is focused.
-    pub is_focused: bool,
     /// What has to hold for it to run.
     pub conditions: Vec<String>,
 }
@@ -100,13 +95,18 @@ impl Language {
         let bytes = source.as_bytes();
         let mut read = |at, _| bytes.get(at..).unwrap_or_default();
         let tree = parser.parse_with_options(&mut read, None, Some(options));
-        let invalid = |line| format!("it is not valid {} near line {line}", self.name);
+        let invalid =
+            |line: &dyn Display| format!("it is not valid {} near line {line}", self.name);
         let tree = tree.ok_or_else(|| {
-            let before = bytes.iter().take(wrong_at);
-            invalid(1 + before.filter(|byte| **byte == b'\n').count())
+            let before = bytes.get(..wrong_at).unwrap_or(bytes);
+            invalid(&before.split(|byte| *byte == b'\n').count())
         })?;
 
-        let mut found = Found::default();
+        let mut found = Found {
+            tests: Vec::new(),
+            open: Vec::new(),
+            left: MAX_TEXT,
+        };
         let mut path = Vec::new();
         let mut cursor = tree.walk();
         loop {
@@ -119,7 +119,7 @@ impl Language {
                     .checked_sub(1)
                     .filter(|_| path.is_empty());
                 let place = last.and_then(|last| node.child(last)).unwrap_or(node);
-                return Err(invalid(place.start_position().row + 1));
+                return Err(invalid(&line(place)));
             }
             path.push(node);
             if path.len() > MAX_DEPTH {
@@ -148,13 +148,12 @@ impl Language {
 }
 
 /// What was found so far.
-#[derive(Default)]
 struct Found {
     tests: Vec<Test>,
     /// The tests and groups that the current node is in, the innermost last.
     open: Vec<Open>,
-    /// How many bytes of [`MAX_TEXT`] are used.
-    used: usize,
+    /// How many bytes of [`MAX_TEXT`] are left.
+    left: usize,
 }
 
 /// A test or a group whose end is not reached yet.
@@ -167,7 +166,6 @@ struct Open {
     first: usize,
     is_test: bool,
     is_skipped: bool,
-    is_focused: bool,
     /// Each with how often it was found, so that a second skip like the first one counts.
     conditions: BTreeMap<String, usize>,
 }
@@ -193,9 +191,15 @@ impl Found {
             inside => {
                 if let Some(open) = self.open.last_mut() {
                     match inside {
-                        Role::Skip => skip(open, language, place),
-                        Role::Focus => open.is_focused = true,
-                        Role::Condition(condition) => open.add_condition(condition),
+                        Role::Skip => {
+                            let condition = deciding(open, language, place);
+                            take(&mut self.left, condition.len())?;
+                            if condition.is_empty() {
+                                open.is_skipped = true;
+                            } else {
+                                open.add_condition(format!("skipped in {condition}"));
+                            }
+                        }
                         Role::Assertion if open.is_test => self.tests[open.first].assertions += 1,
                         _ => {}
                     }
@@ -212,22 +216,21 @@ impl Found {
             first: self.tests.len(),
             is_test: body.is_some(),
             is_skipped: scope.is_skipped,
-            is_focused: scope.is_focused,
             conditions: BTreeMap::new(),
         };
         for condition in scope.conditions {
             open.add_condition(condition);
         }
         self.open.push(open);
-        self.take(name.len())?;
+        take(&mut self.left, name.len())?;
         if let Some(body) = body {
-            self.take(body.iter().map(|node| node.byte_range().len()).sum())?;
+            let size = body.iter().map(|node| node.byte_range().len()).sum();
+            take(&mut self.left, size)?;
             let code: Vec<String> = body.iter().map(|part| text(*part, place.source)).collect();
             self.tests.push(Test {
                 name,
                 line: line(node),
                 is_ignored: false,
-                is_focused: false,
                 conditions: Vec::new(),
                 should_panic: false,
                 assertions: 0,
@@ -246,45 +249,34 @@ impl Found {
         let numbered =
             |(condition, count)| (1..=count).map(move |number| format!("{condition} ({number})"));
         let conditions: Vec<String> = open.conditions.into_iter().flat_map(numbered).collect();
-        let size = conditions
-            .iter()
-            .map(|text| size_of::<String>() + text.len());
-        let size: usize = size.sum();
-        let tests = &mut self.tests[open.first..];
-        for test in tests.iter_mut() {
-            test.is_ignored |= open.is_skipped;
-            test.is_focused |= open.is_focused;
-        }
-        for index in open.first..self.tests.len() {
-            self.take(size)?;
-            self.tests[index].conditions.extend_from_slice(&conditions);
-        }
-        Ok(())
-    }
-
-    /// Counts `size` more bytes.
-    fn take(&mut self, size: usize) -> Result<(), String> {
-        self.used += size;
-        if self.used > MAX_TEXT {
-            return Err("its tests take too much memory".to_owned());
+        let size: usize = conditions.iter().map(String::len).sum();
+        for test in &mut self.tests[open.first..] {
+            take(&mut self.left, size)?;
+            if open.is_skipped {
+                test.is_ignored = true;
+            }
+            test.conditions.extend_from_slice(&conditions);
         }
         Ok(())
     }
 }
 
-/// Takes note that `open` is skipped at `place`, or when it is.
-fn skip(open: &mut Open, language: &Language, place: &Place<'_, '_>) {
+/// Takes `size` bytes of those that are `left`.
+fn take(left: &mut usize, size: usize) -> Result<(), String> {
+    let rest = left.checked_sub(size);
+    *left = rest.ok_or("its tests take too much memory")?;
+    Ok(())
+}
+
+/// What decides whether `place` in `open` is reached. Empty if it always is.
+fn deciding(open: &Open, language: &Language, place: &Place<'_, '_>) -> String {
     // The test itself, such as a call with its body, is no condition.
     let inside = &place.path[open.depth..];
     let conditions = inside.array_windows();
     let conditions: Vec<String> = conditions
         .filter_map(|&[outer, inner]| (language.condition)(outer, inner, place.source))
         .collect();
-    if conditions.is_empty() {
-        open.is_skipped = true;
-    } else {
-        open.add_condition(format!("skipped in {}", conditions.join(", ")));
-    }
+    conditions.join(", ")
 }
 
 /// The line on which `node` begins, from 1.
@@ -296,20 +288,19 @@ fn line(node: Node<'_>) -> u32 {
 /// does not depend on how it is formatted.
 pub(crate) fn text(node: Node<'_>, source: &str) -> String {
     let mut text = String::new();
-    let mut cursor = node.walk();
-    loop {
-        let node = cursor.node();
-        if !node.is_extra() {
-            if cursor.goto_first_child() {
-                continue;
-            }
+    // The nodes that are left, the next one last.
+    let mut left = vec![node];
+    while let Some(node) = left.pop() {
+        if node.is_extra() {
+            continue;
+        }
+        if node.child_count() == 0 {
             text.push_str(&source[node.byte_range()]);
             text.push(' ');
         }
-        while !cursor.goto_next_sibling() {
-            if !cursor.goto_parent() {
-                return text;
-            }
-        }
+        let children = left.len();
+        left.extend(node.children(&mut node.walk()));
+        left[children..].reverse();
     }
+    text
 }

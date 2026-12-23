@@ -26,7 +26,6 @@ mod ref_changed;
 mod result_changed;
 pub(crate) mod risk;
 mod test_weakened;
-mod tests_focused;
 mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
@@ -105,7 +104,6 @@ const DETECTORS: &[Detector] = &[
     high_risk::detect,
     result_changed::detect,
     test_weakened::detect,
-    tests_focused::detect,
     tests_not_compared::detect,
     ref_changed::detect,
     note_left::detect,
@@ -148,7 +146,6 @@ pub(crate) fn judge(
         | SignalKind::HighRisk
         | SignalKind::ResultChanged
         | SignalKind::TestWeakened
-        | SignalKind::TestsFocused
         | SignalKind::TestsNotCompared
         | SignalKind::RefChanged
         | SignalKind::NoteLeft

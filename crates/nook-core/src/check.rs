@@ -63,7 +63,6 @@ use crate::limit;
 use crate::prepared;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
-use crate::rust_tests::{self, RustFile};
 use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::store::EventStore;
@@ -71,6 +70,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
+use crate::test_files::{self, TestFiles};
 use crate::transition::Trigger;
 
 /// One run of the checks of a task.
@@ -175,7 +175,7 @@ impl<'a> CheckRun<'a> {
 /// its process group cannot be stopped, its result cannot be recorded, or the
 /// supervisor shuts down or `cancel` completes while it runs or waits for its turn.
 ///
-/// The tests of the changed Rust files are read from Git after that. The task
+/// The tests of the changed files are read from Git after that. The task
 /// moves to Error too if Git cannot list the changes.
 ///
 /// The checks run code that the agent wrote, so `changed_refs` is awaited after
@@ -222,7 +222,7 @@ pub async fn run(
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
     let (trigger, reason) = if failures.is_empty() {
-        let rust_files = match read_tests(&run).await {
+        let tests = match read_tests(&run).await {
             Ok(files) => files,
             Err(error) => {
                 let reason = format!("could not compare the tests: {}", describe(&error));
@@ -240,7 +240,8 @@ pub async fn run(
             config: run.config,
             risk: &risk,
             earlier: run.earlier,
-            rust_files: &rust_files,
+            rust_files: &tests.rust,
+            other_files: &tests.other,
             ref_changes: &ref_changes,
             notes: &history.unread_notes,
             unheard: &history.unheard,
@@ -253,11 +254,11 @@ pub async fn run(
     store.change_state(id, end(trigger, reason)?)
 }
 
-/// Reads the tests of the changed Rust files from Git.
-async fn read_tests(run: &CheckRun<'_>) -> Result<Vec<RustFile>, Error> {
+/// Reads the tests of the changed files from Git.
+async fn read_tests(run: &CheckRun<'_>) -> Result<TestFiles, Error> {
     let (git, changes) = (run.git.clone(), run.changes.clone());
     let commit = run.commit.to_owned();
-    spawn_blocking(move || rust_tests::read(&git, &changes, &commit))
+    spawn_blocking(move || test_files::read(&git, &changes, &commit))
         .await
         .expect("reading the tests does not panic")
 }

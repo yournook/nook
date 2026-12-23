@@ -70,6 +70,7 @@ pub mod task_git;
 pub mod task_log;
 mod task_run;
 pub mod terminal;
+mod test_files;
 pub mod text;
 pub mod transition;
 pub mod turn;

@@ -26,8 +26,12 @@ mod ref_changed;
 mod result_changed;
 pub(crate) mod risk;
 mod test_weakened;
+mod tests_focused;
 mod tests_not_compared;
+#[cfg(test)]
+mod weakening;
 
+use nook_test_reader::TestFile;
 pub use risk::risk;
 
 use crate::Error;
@@ -56,9 +60,10 @@ pub struct Facts<'a> {
     /// The checks of earlier runs of the task, oldest first. Empty for the first
     /// run.
     pub earlier: &'a [CheckReport],
-    /// The tests of every changed Rust file, from
-    /// [`rust_tests::read`](crate::rust_tests::read).
+    /// The tests of every changed Rust file.
     pub rust_files: &'a [RustFile],
+    /// The tests of every changed file in another language that Nook compares.
+    pub other_files: &'a [TestFile],
     /// Every ref and shared Git setting that changed while this run or an earlier
     /// one was active, oldest first.
     pub ref_changes: &'a [RefChange],
@@ -100,6 +105,7 @@ const DETECTORS: &[Detector] = &[
     high_risk::detect,
     result_changed::detect,
     test_weakened::detect,
+    tests_focused::detect,
     tests_not_compared::detect,
     ref_changed::detect,
     note_left::detect,
@@ -142,6 +148,7 @@ pub(crate) fn judge(
         | SignalKind::HighRisk
         | SignalKind::ResultChanged
         | SignalKind::TestWeakened
+        | SignalKind::TestsFocused
         | SignalKind::TestsNotCompared
         | SignalKind::RefChanged
         | SignalKind::NoteLeft
@@ -207,6 +214,7 @@ mod tests {
             risk: &low(),
             earlier: &[],
             rust_files: &[],
+            other_files: &[],
             ref_changes: &[],
             notes: &[],
             unheard: &[],

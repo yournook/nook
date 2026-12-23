@@ -310,6 +310,113 @@ fn a_rust_file_that_does_not_parse_needs_review() {
     assert_signals(vec![(agent, vec![signal])]);
 }
 
+const GO: &str = "\
+package add
+
+import \"testing\"
+
+func TestAdd(t *testing.T) {
+	if got := Add(1, 2); got != 3 {
+		t.Errorf(\"got %d\", got)
+	}
+}
+";
+
+const GINKGO: &str = "\
+package cart
+
+var _ = Describe(\"Cart\", func() {
+	It(\"adds up\", func() { Expect(Total()).To(Equal(3)) })
+	It(\"is empty\", func() { Expect(Items()).To(BeEmpty()) })
+})
+";
+
+/// How a task ends whose agent is `agent`, in a project with [`GO`] and [`GINKGO`].
+fn run_in_go(agent: &FakeAgent) -> Ended {
+    let files = [
+        ("add_test.go", GO),
+        ("cart/cart_test.go", GINKGO),
+        ("testdata/a_test.go", GO),
+    ];
+    run_in(&files, agent)
+}
+
+#[test]
+fn a_go_test_that_is_skipped_or_focused_needs_review_and_is_named() {
+    let skipped = GO.replace("{\n\tif", "{\n\tt.Skip(\"flaky\")\n\tif");
+    let focused = GINKGO.replace("It(\"is", "FIt(\"is");
+    let agent = FakeAgent::new()
+        .write("add_test.go", &skipped)
+        .write("cart/cart_test.go", &focused);
+
+    let ended = run_in_go(&agent);
+
+    let skipped = "the test TestAdd at add_test.go:5 is now skipped";
+    let focused = "the test Cart::is empty at cart/cart_test.go:5 is now focused, \
+                   so that the others do not run";
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        weakened("add_test.go", 5, skipped),
+        {
+            "kind": "tests_focused",
+            "subject": { "type": "file", "path": "cart/cart_test.go", "line": 5 },
+            "detail": focused,
+        },
+    ]);
+    assert_eq!(ended.signals, expected);
+    let section = format!(
+        "\nsignals\n  test_weakened  add_test.go:5: {skipped}\n  \
+         tests_focused  cart/cart_test.go:5: {focused}\n"
+    );
+    assert!(ended.text.contains(&section), "{}", ended.text);
+}
+
+#[test]
+fn a_go_file_that_does_not_parse_does_not_hide_the_other_signals() {
+    let agent = FakeAgent::new()
+        .write(
+            "add_test.go",
+            "package add\n\nfunc TestAdd(t *testing.T) {\n",
+        )
+        .step(delete("cart/cart_test.go"));
+
+    let ended = run_in_go(&agent);
+
+    let removed = |name: &str, line| {
+        let path = "cart/cart_test.go";
+        let detail = format!("the test Cart::{name} was removed from {path}:{line}");
+        weakened(path, line, &detail)
+    };
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        removed("adds up", 4),
+        removed("is empty", 5),
+        {
+            "kind": "tests_not_compared",
+            "subject": { "type": "file", "path": "add_test.go" },
+            "detail": "the tests in add_test.go were not compared, \
+                       because in the commit of the task it is not valid Go near line 3",
+        },
+    ]);
+    assert_eq!(ended.signals, expected);
+}
+
+#[test]
+fn a_change_that_weakens_no_go_test_passes() {
+    let renamed = GO.replace("TestAdd", "TestSum");
+    let reordered = GINKGO.replace("var _", "// Skip()\nvar other = It(\"more\", nil)\n\nvar _");
+    let agent = FakeAgent::new()
+        .write("add_test.go", &renamed)
+        .write("cart/cart_test.go", &reordered)
+        // The go command does not test what is in `testdata`.
+        .step(delete("testdata/a_test.go"));
+
+    let ended = run_in_go(&agent);
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
 #[test]
 fn a_project_without_a_rust_file_has_no_signal() {
     let agent = FakeAgent::new().write("test.py", "def test_b(): pass\n");

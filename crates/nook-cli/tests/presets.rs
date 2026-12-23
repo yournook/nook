@@ -56,6 +56,9 @@ fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec
         ("npm", NPM),
         ("go", GO),
         ("gofmt", GOFMT),
+        // The sandbox of the agent needs them on Linux.
+        ("bwrap", "#!/bin/sh\n"),
+        ("socat", "#!/bin/sh\n"),
     ] {
         write_executable(&bin.join(name), script);
     }

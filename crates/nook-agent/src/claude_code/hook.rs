@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use super::sandbox;
 use crate::text::shell_word;
 use crate::{Answer, Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext, Told};
 
@@ -22,9 +23,9 @@ const TIMEOUT: u32 = 10;
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
 
-/// Starts Claude Code with the hook in its settings. They are in a file, because the
-/// arguments are recorded and other users can list them, and the settings of the user can
-/// have secrets in them.
+/// Starts Claude Code with the hook in its settings, and with the sandbox if there is one.
+/// They are in a file, because the arguments are recorded and other users can list them, and
+/// the settings of the user can have secrets in them.
 pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     let (own, mut args) = take_settings(context.args)?;
     let mut settings = match own {
@@ -32,6 +33,10 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         None => Map::new(),
     };
     add_hooks(&mut settings, context.nook)?;
+    if let Some(wanted) = context.sandbox {
+        sandbox::check_programs(std::env::consts::OS, context.environment)?;
+        sandbox::turn_on(&mut settings, wanted)?;
+    }
     let file = context.files.join(FILE);
     let file = file
         .to_str()
@@ -240,6 +245,7 @@ mod tests {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
         start(&StartContext {
             args: &args,
+            sandbox: None,
             environment: &BTreeMap::new(),
             worktree,
             files: Path::new("/n/files"),

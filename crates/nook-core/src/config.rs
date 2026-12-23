@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-pub use nook_agent::Kind;
+pub use nook_agent::{Kind, Sandbox};
 use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
@@ -112,6 +112,10 @@ pub struct Agent {
     /// for an agent that cannot run interactively.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interactive_args: Option<Vec<String>>,
+    /// The sandbox for its commands, also in a conversation. Only an agent whose kind has one
+    /// can have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<Sandbox>,
     /// The text around `{task}`, which it always contains.
     pub prompt: String,
     /// How long one agent run may take, or in an interactive run, how long it may go
@@ -580,7 +584,9 @@ mod tests {
     use nook_shell::Decision;
     use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
-    use super::{Config, ConfigFile, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
+    use super::{
+        Config, ConfigFile, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Sandbox, Settings,
+    };
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -1098,6 +1104,71 @@ mod tests {
         );
         assert!(found[0].message.starts_with(&expected), "{found:?}");
         assert_eq!(issue_paths(&with("kind = 1")), ["agent[0].kind"]);
+    }
+
+    #[test]
+    fn a_sandbox_is_on_only_where_it_is_turned_on() {
+        let sandbox = |lines: &str| {
+            let agent = format!(
+                "[[agent]]\nname = \"a\"\ncommand = \"claude\"\nkind = {:?}\n{lines}",
+                Kind::of_template().name()
+            );
+            parse(&agent).unwrap().agents.remove(0).sandbox
+        };
+        let reaches = |hosts: &[&str]| {
+            let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
+            Some(Sandbox { hosts })
+        };
+        let hosts = "sandbox_hosts = [\"crates.io\", \"*.example.com\"]";
+
+        assert_eq!(sandbox(""), None);
+        assert_eq!(sandbox(&format!("sandbox = false\n{hosts}")), None);
+        assert_eq!(sandbox("sandbox = true"), reaches(&[]));
+        assert_eq!(
+            sandbox(&format!("sandbox = true\n{hosts}")),
+            reaches(&["crates.io", "*.example.com"])
+        );
+        assert_eq!(parse(MINIMAL).unwrap().agents[0].sandbox, None);
+    }
+
+    #[test]
+    fn a_sandbox_that_nook_cannot_turn_on_as_written_is_an_error() {
+        let found = |lines: &str| {
+            let agent = format!("[[agent]]\nname = \"a\"\ncommand = \"x\"\n{lines}");
+            let found = issues(&agent).into_iter();
+            found
+                .map(|issue| format!("{}: {}", issue.path, issue.message))
+                .collect::<Vec<_>>()
+        };
+        let kind = "kind = \"claude-code\"";
+
+        assert_eq!(
+            found("sandbox = true"),
+            [
+                "agent[0].sandbox: Nook can turn on a sandbox only for an agent whose `kind` has \
+                 one, and this one has no `kind`"
+            ]
+        );
+        assert_eq!(
+            found(&format!("{kind}\nsandbox_hosts = [\"crates.io\"]")),
+            ["agent[0].sandbox_hosts: has no effect without sandbox = true"]
+        );
+        let host = "must be the name of a host, such as \"crates.io\" or \"*.example.com\", \
+                    without a scheme, a port, or a path";
+        assert_eq!(
+            found(&format!(
+                "{kind}\nsandbox = true\nsandbox_hosts = [\"crates.io\", \"https://crates.io\"]"
+            )),
+            [format!("agent[0].sandbox_hosts[1]: {host}")]
+        );
+        assert_eq!(
+            found(&format!("{kind}\nsandbox = \"yes\"")),
+            ["agent[0].sandbox: expected a boolean, found string"]
+        );
+        // The kind is what is wrong here.
+        let unknown = found("kind = \"other\"\nsandbox = true");
+        assert_eq!(unknown.len(), 1, "{unknown:?}");
+        assert!(unknown[0].starts_with("agent[0].kind: "), "{unknown:?}");
     }
 
     #[test]

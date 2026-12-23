@@ -121,7 +121,8 @@ If the command fails, for example because the task does not exist, it prints not
         "agent_prompt": "/pstack:poteto-mode Fix the login",
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,

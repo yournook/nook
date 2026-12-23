@@ -6,6 +6,8 @@ If the top directory of a repository has a `go.mod`, `nook init` writes a `nook.
 
 `go mod download` prepares each worktree. All worktrees use the module cache and the build cache of your user.
 
+The agent runs in [a sandbox](../terminal-ui/agents.md#the-sandbox), whose commands cannot write in your home folder. The build cache is there, so let them write to the directory that `go env GOCACHE` prints, with `allowWrite` as described there. The gates run outside of the sandbox and need nothing.
+
 | Gate | Command |
 |---|---|
 | `fmt` | `gofmt -l` on the `.go` files that the task changed, see below |

@@ -20,7 +20,7 @@ use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_while,
+    FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists,
 };
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 
@@ -313,7 +313,7 @@ fn following_a_log_prints_each_line_as_it_comes_and_ends_with_the_step() {
         .step(Step::Stdout("first\n".to_owned()))
         .step(Step::WaitForFile(gate.path().join("go-agent")))
         .step(Step::Stdout("last".to_owned()));
-    let wait = |name| wait_while(&format!("[ ! -e '{{home}}/{name}' ]"));
+    let wait = |name| wait_until_exists(&format!("'{{home}}/{name}'"));
     let slow = format!("echo begin >&2; {}; echo end >&2", wait("go-slow"));
     let fixture = Fixture::new(&agent, &[("slow", &slow), ("next", &wait("go-next"))]);
     let _stop = StopDaemon(&fixture.home);

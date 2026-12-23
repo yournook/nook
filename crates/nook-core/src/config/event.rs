@@ -89,6 +89,7 @@ pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::Duration;
 
+    use nook_agent::Kind;
     use nook_shell::{Decision, DefaultRule, Rule, Rules};
 
     use super::ConfigRecorded;
@@ -103,6 +104,7 @@ pub(crate) mod samples {
             max_parallel: NonZeroUsize::MIN,
             agents: vec![Agent {
                 name: "plain".to_owned(),
+                kind: Some(Kind::of_template()),
                 command: "claude".to_owned(),
                 args: vec!["{prompt}".to_owned()],
                 interactive_args: Some(vec!["{prompt}".to_owned()]),

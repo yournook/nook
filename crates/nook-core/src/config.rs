@@ -17,6 +17,7 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use nook_agent::Kind;
 use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
@@ -34,7 +35,10 @@ mod reader;
 mod settings;
 
 const CONFIG_FILE: &str = "nook.toml";
+/// The template without its agent, which comes from the adapter in place of `{agent}`.
 const TEMPLATE: &str = include_str!("template.toml");
+/// How the commands of the gates in [`TEMPLATE`] start. Its agent may run them.
+const TEMPLATE_COMMANDS: [&str; 2] = ["cargo test", "cargo clippy"];
 
 /// Replaced in [`Agent::args`] by the whole text for the agent.
 pub(crate) const PROMPT: &str = "{prompt}";
@@ -99,6 +103,10 @@ pub struct Config {
 pub struct Agent {
     /// The unique, non-empty name of the agent.
     pub name: String,
+    /// Which agent it is, so that Nook can do more for it. `None` for any command, also in
+    /// events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<Kind>,
     /// The program to run. Never empty.
     pub command: String,
     /// Arguments passed to the program. `{prompt}` is replaced by the caller.
@@ -132,16 +140,46 @@ impl Agent {
     /// Fails if the agent has none.
     pub fn interactive_args(&self) -> Result<&[String], Error> {
         self.interactive_args.as_deref().ok_or_else(|| {
-            let commit = match self.file {
-                ConfigFile::Home => "",
-                ConfigFile::Project => ", and commit it to the default branch",
-            };
             Error::other(format!(
                 "the agent {:?} cannot run interactively: add `interactive_args` to its [[agent]] \
-                 in {}, such as interactive_args = [\"{{prompt}}\"]{commit}",
-                self.name, self.file
+                 in {}, such as interactive_args = [\"{{prompt}}\"]{}",
+                self.name,
+                self.file,
+                self.commit_it()
             ))
         })
+    }
+
+    /// What else the user has to do after a change of the entry.
+    fn commit_it(&self) -> &'static str {
+        match self.file {
+            ConfigFile::Home => "",
+            ConfigFile::Project => ", and commit it to the default branch",
+        }
+    }
+
+    /// The kind of the agent, or the one that it probably is if it has none.
+    pub(crate) fn probable_kind(&self) -> Option<Kind> {
+        self.kind.or_else(|| Kind::suggested(&self.command))
+    }
+
+    /// What to add to the entry, if the agent has no kind and its command is that of one that
+    /// Nook knows.
+    fn kind_hint(&self) -> Option<String> {
+        if self.kind.is_some() {
+            return None;
+        }
+        let kind = self.probable_kind()?;
+        Some(format!(
+            "the agent {:?} runs {:?} and has no `kind`: if that is {}, add kind = {:?} to its \
+             [[agent]] in {}{}",
+            self.name,
+            self.command,
+            kind.title(),
+            kind.name(),
+            self.file,
+            self.commit_it()
+        ))
     }
 
     /// Checks that the agent can run interactively, and that it gets the prompt if
@@ -424,6 +462,20 @@ fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
     Settings::parse(file, &text)
 }
 
+fn template() -> String {
+    let agent = Kind::of_template().template(&TEMPLATE_COMMANDS);
+    TEMPLATE.replace("{agent}", &agent)
+}
+
+/// The [`Config::kind_hints`] of a project with the settings `home` for every project and the
+/// `nook.toml` in `root`, the root of a working tree, which the user is about to commit. If
+/// that file cannot be read, only `home` counts.
+pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
+    let bytes = fs::read(root.join(CONFIG_FILE)).ok();
+    let project = bytes.and_then(|bytes| parse_bytes(ConfigFile::Project, bytes).ok());
+    Config::merge(home, project.unwrap_or_default()).kind_hints()
+}
+
 /// Creates a template `nook.toml` in `root`, the root of a working tree.
 ///
 /// Returns `false`, and changes nothing, if something of that name exists.
@@ -439,7 +491,7 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
         .write(true)
         .create_new(true)
         .open(&path)
-        .and_then(|mut file| file.write_all(TEMPLATE.as_bytes()));
+        .and_then(|mut file| file.write_all(template().as_bytes()));
     match created {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
@@ -451,6 +503,14 @@ pub fn create_template(root: &Path) -> Result<bool, Error> {
 }
 
 impl Config {
+    /// For each agent without a `kind` that probably has one, a sentence that says what to
+    /// add. Nook does not take the kind from the command, because a wrapper can have the same
+    /// name.
+    #[must_use]
+    pub fn kind_hints(&self) -> Vec<String> {
+        self.agents.iter().filter_map(Agent::kind_hint).collect()
+    }
+
     /// The agent called `name`, or the default one without a name.
     ///
     /// # Errors
@@ -500,9 +560,9 @@ mod tests {
     use std::time::Duration;
 
     use nook_shell::Decision;
-    use nook_test_support::{TempHome, TestRepo, git};
+    use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
-    use super::{Config, ConfigFile, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
+    use super::{Config, ConfigFile, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Settings};
     use crate::Error;
     use crate::paths::NookDir;
 
@@ -998,6 +1058,89 @@ mod tests {
                 "a,b/** h Home; a p Project",
             ],
         )]);
+    }
+
+    #[test]
+    fn the_agent_in_the_template_has_a_kind_and_may_run_the_gates() {
+        let config = parse(&super::template()).unwrap();
+        assert_eq!(config.agents.len(), 1);
+        let agent = &config.agents[0];
+        assert_eq!(agent.kind, Some(Kind::of_template()));
+        assert_eq!(config.kind_hints(), [""; 0]);
+        assert_eq!(config.gates.len(), super::TEMPLATE_COMMANDS.len());
+        for (gate, command) in config.gates.iter().zip(super::TEMPLATE_COMMANDS) {
+            assert!(gate.command.starts_with(command), "{gate:?}");
+            let is_allowed = agent.args.iter().any(|arg| arg.contains(command));
+            assert!(is_allowed, "{command}: {agent:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_kind_is_an_error_that_lists_the_known_ones() {
+        let kind = Kind::of_template();
+        let with = |line: &str| {
+            let command = "command = \"claude\"";
+            MINIMAL.replace(command, &format!("{command}\n{line}"))
+        };
+        let known = parse(&with(&format!("kind = {:?}", kind.name()))).unwrap();
+        assert_eq!(known.agents[0].kind, Some(kind));
+        assert_eq!(parse(MINIMAL).unwrap().agents[0].kind, None);
+
+        let found = issues(&with("kind = \"claude\""));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].path, "agent[0].kind");
+        let expected = format!(
+            "unknown kind \"claude\", expected one of: {:?}",
+            kind.name()
+        );
+        assert!(found[0].message.starts_with(&expected), "{found:?}");
+        assert_eq!(issue_paths(&with("kind = 1")), ["agent[0].kind"]);
+    }
+
+    #[test]
+    fn an_agent_is_stored_with_the_name_of_its_kind() {
+        let mut agent = parse(MINIMAL).unwrap().agents.remove(0);
+        let stored = serde_json::to_value(&agent).unwrap();
+        assert_eq!(stored.get("kind"), None);
+
+        agent.kind = Some(Kind::new(&OTHER_AGENT));
+        let stored = serde_json::to_value(&agent).unwrap();
+        assert_eq!(stored["kind"], "other-agent");
+    }
+
+    #[test]
+    fn an_agent_that_probably_has_a_kind_gets_a_hint_that_names_its_file() {
+        let kind = Kind::of_template();
+        let agent = |name: &str, command: &str| {
+            format!("[[agent]]\nname = \"{name}\"\ncommand = \"{command}\"\n")
+        };
+        let home = agent("h", "/opt/bin/claude") + &agent("w", "./claude");
+        let project = agent("p", "claude")
+            + &agent("k", "claude")
+            + &format!("kind = {:?}\n", kind.name())
+            + &agent("o", "codex");
+        let home = Settings::parse(ConfigFile::Home, &home).unwrap();
+        let config = Config::merge(
+            home,
+            super::Settings::parse(ConfigFile::Project, &project).unwrap(),
+        );
+
+        let hint = |name: &str, command: &str, place: &str| {
+            format!(
+                "the agent {name:?} runs {command:?} and has no `kind`: if that is {}, add kind = \
+                 {:?} to its [[agent]] in {place}",
+                kind.title(),
+                kind.name()
+            )
+        };
+        let of_project = "the nook.toml of the repository, and commit it to the default branch";
+        assert_eq!(
+            config.kind_hints(),
+            [
+                hint("p", "claude", of_project),
+                hint("h", "/opt/bin/claude", "~/.nook/nook.toml"),
+            ]
+        );
     }
 
     #[test]

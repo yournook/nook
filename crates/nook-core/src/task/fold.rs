@@ -130,6 +130,7 @@ impl Task {
             | Event::RefsChanged(_)
             | Event::RefsRead(_)
             | Event::AgentPrompted(_)
+            | Event::AgentExtended(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)

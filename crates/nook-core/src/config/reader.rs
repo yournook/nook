@@ -30,7 +30,7 @@ const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
 
 // The sections of Phase 1 are not read anymore. These say how to write them now.
 const AGENT_IS_A_LIST: &str =
-    "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"claude\"";
+    "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"main\"";
 const GATE_IS_A_LIST: &str =
     "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
 
@@ -128,6 +128,7 @@ impl Reader {
     fn agents(&mut self, root: &Table) -> Vec<Agent> {
         let known = [
             "name",
+            "kind",
             "command",
             "args",
             "interactive_args",
@@ -164,8 +165,14 @@ impl Reader {
                         );
                     }
                 }
+                let kind = self.text(table, path, "kind").and_then(|name| {
+                    name.parse()
+                        .map_err(|error| self.issue(join(path, "kind"), error))
+                        .ok()
+                });
                 Agent {
                     name: entry.name,
+                    kind,
                     command: self.required_text(table, path, "command"),
                     args,
                     interactive_args,

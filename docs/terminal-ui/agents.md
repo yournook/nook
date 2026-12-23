@@ -9,6 +9,26 @@ An agent is a program that writes code, such as Claude Code. Each `[[agent]]` in
 
 The `nook.toml` that `nook init` creates explains every setting.
 
+## The kind of an agent
+
+`kind` says which agent it is, so that Nook can do more for it:
+
+```toml
+[[agent]]
+name = "claude"
+kind = "claude-code"
+command = "claude"
+```
+
+| Kind | Agent | What Nook does for it |
+|---|---|---|
+| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). |
+
+- **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
+- **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `nook init` and `nook status` say what to add. Until the first release, its usage is shown without the kind too.
+- **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, Nook adds nothing yet.
+
 ## Forbidden commands
 
 Some commands are not for an agent. These are forbidden by default:

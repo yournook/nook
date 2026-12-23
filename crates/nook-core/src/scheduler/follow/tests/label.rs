@@ -55,7 +55,7 @@ impl Fixture {
     /// With `settings` for every project, and the script that [`HOLD`] runs.
     fn holding(settings: &str) -> Self {
         let fixture = Self::with_settings(settings);
-        let waits = wait_while("[ ! -e \"$home/go\" ]");
+        let waits = wait_until_exists("\"$home/go\"");
         fs::write(fixture.home.path().join("hold"), waits).unwrap();
         fixture
     }

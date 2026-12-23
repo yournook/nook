@@ -1,5 +1,6 @@
 //! What is recorded about the start of an agent.
 
+use nook_agent::{Arg, Start};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -24,6 +25,47 @@ pub struct AgentPrompted {
     pub prompt: String,
 }
 
+/// The data of [`Event::AgentExtended`]: what Nook added to what `nook.toml` says about the
+/// start of an agent, because of its `kind`.
+///
+/// It is recorded right before the start, and only if there is something.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentExtended {
+    /// The arguments, in order.
+    pub args: Vec<String>,
+    /// The names of the variables, in order. Their values are left out, because they can
+    /// have settings of the user in them.
+    pub variables: Vec<String>,
+}
+
+impl AgentExtended {
+    /// What Nook added to `start`.
+    pub(crate) fn of(start: &Start) -> Self {
+        let added = start.args.iter().filter_map(|arg| match arg {
+            Arg::Nook(arg) => Some(arg.clone()),
+            Arg::User(_) => None,
+        });
+        Self {
+            args: added.collect(),
+            variables: start.env.keys().cloned().collect(),
+        }
+    }
+
+    /// Whether Nook added nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// One text for each argument and each variable, for people.
+    #[must_use]
+    pub fn describe(&self) -> Vec<String> {
+        let variables = self.variables.iter();
+        let variables = variables.map(|name| format!("the variable {name}"));
+        self.args.iter().cloned().chain(variables).collect()
+    }
+}
+
 impl EventStore {
     /// Records the whole text that the agent of a task gets.
     ///
@@ -37,22 +79,45 @@ impl EventStore {
     ) -> Result<(), Error> {
         self.record(id, Event::AgentPrompted(prompted))
     }
+
+    /// Records what Nook adds to the start of the agent of a task.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_agent_extended(
+        &mut self,
+        id: TaskId,
+        extended: AgentExtended,
+    ) -> Result<(), Error> {
+        self.record(id, Event::AgentExtended(extended))
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::AgentPrompted;
+    use super::{AgentExtended, AgentPrompted};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
+    pub(crate) fn sample_extended() -> AgentExtended {
+        AgentExtended {
+            args: vec!["--settings".to_owned(), "{\"hooks\":{}}".to_owned()],
+            variables: vec!["AGENT_CONFIG".to_owned()],
+        }
+    }
+
     pub(crate) fn all() -> Vec<Response> {
-        vec![sample_recorded(
-            14,
-            Event::AgentPrompted(AgentPrompted {
-                agent: "plain".to_owned(),
-                prompt: "/skill fix \"it\"".to_owned(),
-            }),
-        )]
+        vec![
+            sample_recorded(
+                14,
+                Event::AgentPrompted(AgentPrompted {
+                    agent: "plain".to_owned(),
+                    prompt: "/skill fix \"it\"".to_owned(),
+                }),
+            ),
+            sample_recorded(25, Event::AgentExtended(sample_extended())),
+        ]
     }
 }

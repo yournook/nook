@@ -1,6 +1,7 @@
 //! What was asked in each run of a task.
 
 use nook_core::config::OnFail;
+use nook_core::event::AgentExtended;
 use nook_core::fix::Fault;
 use nook_core::note::FORM;
 use nook_core::requests::Requests;
@@ -19,6 +20,7 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         agent: Some(agent.to_owned()),
         prompt: Some(prompt.to_owned()),
         agent_prompt: Some(whole.to_owned()),
+        added: AgentExtended::default(),
         fix: Vec::new(),
         last_message: None,
         note: None,

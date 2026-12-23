@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use nook_test_support::{
     Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, child_processes,
-    live_processes_in_group, wait_until,
+    live_processes_in_group, run_until_stopped, wait_until,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -246,7 +246,7 @@ fn a_test_that_panics_on_the_screen_does_not_wait_forever_for_the_program() {
 
 #[test]
 fn the_program_is_killed_when_the_terminal_is_dropped() {
-    let terminal = Terminal::spawn(sh("sleep 600"), &TerminalOptions::default());
+    let terminal = Terminal::spawn(sh(&run_until_stopped()), &TerminalOptions::default());
     // The program is the leader of its session and of its group.
     let group = terminal.pid();
     assert!(live_processes_in_group(group).contains(&group));
@@ -300,7 +300,8 @@ fn the_wrapper_runs_the_program_in_the_directory_and_with_the_variables_of_the_c
 
 #[test]
 fn the_children_of_a_process_are_found() {
-    let terminal = Terminal::spawn(sh("sleep 600; echo done"), &TerminalOptions::default());
+    let script = format!("{}; echo done", run_until_stopped());
+    let terminal = Terminal::spawn(sh(&script), &TerminalOptions::default());
 
     let children = wait_until(LONG, || {
         let children = child_processes(terminal.pid());

@@ -12,11 +12,11 @@ const DEADLINE: Duration = Duration::from_secs(10);
 /// stops the job.
 const PROGRAM: &str = r#"
 $| = 1;
-my ($name) = @ARGV;
+my ($name, $test) = @ARGV;
 sub size { return "" if $name eq "background"; my $size = `stty size < /dev/tty`; chomp $size; $size }
 $SIG{WINCH} = sub { print "$name SIGWINCH ", size(), "\n" };
 print "$name start ", size(), "\n";
-if ($name eq "background") { sleep 600 while 1 }
+if ($name eq "background") { sleep 1 while kill 0, $test; exit }
 while (1) {
     my $line = <STDIN>;
     next if !defined $line;
@@ -31,9 +31,10 @@ async fn a_new_size_reaches_the_foreground_group() {
     let mut command = Command::new("bash");
     command.args([
         "-c",
-        r#"set -m; perl -e "$1" background & perl -e "$1" foreground; exit"#,
+        r#"set -m; perl -e "$1" background "$2" & perl -e "$1" foreground; exit"#,
         "bash",
         PROGRAM,
+        &std::process::id().to_string(),
     ]);
     let mut session = TerminalSession::start(command, 24, 80);
     session.read_text(DEADLINE, "foreground start 24 80").await;

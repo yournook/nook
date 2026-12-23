@@ -284,6 +284,25 @@ fn the_template_is_left_out_only_if_the_home_config_has_an_agent_and_a_gate() {
 }
 
 #[test]
+fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
+    let home = TempHome::new();
+    let repo = repo(&home, "repo");
+    let agent = "[[agent]]\nname = \"main\"\ncommand = \"claude\"\n";
+    repo.write_nook_toml(agent);
+
+    let stdout = succeed(&init(&home, repo.path(), &[]));
+    let hint = "the agent \"main\" runs \"claude\" and has no `kind`: if that is Claude Code, add \
+                kind = \"claude-code\" to its [[agent]] in the nook.toml of the repository, and \
+                commit it to the default branch\n";
+    assert!(stdout.ends_with(hint), "{stdout}");
+
+    // The file is read as it is now, before the commit.
+    repo.write_nook_toml(&format!("{agent}kind = \"claude-code\"\n"));
+    let stdout = succeed(&init(&home, repo.path(), &[]));
+    assert!(!stdout.contains("kind"), "{stdout}");
+}
+
+#[test]
 fn a_broken_home_config_is_reported_before_anything_is_registered() {
     let home = TempHome::new();
     let repo = repo(&home, "repo");

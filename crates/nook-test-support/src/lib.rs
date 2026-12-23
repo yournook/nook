@@ -17,6 +17,7 @@ mod git;
 mod github;
 mod golden;
 mod home;
+mod other_agent;
 mod process;
 mod repo;
 mod shell;
@@ -31,10 +32,15 @@ pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
+pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{
-    child_processes, kill_process_group, live_processes_in_group, stderr_of, stdout_of,
+    child_processes, end_with_the_parent, kill_process_group, live_processes_in_group, stderr_of,
+    stdout_of,
 };
 pub use repo::TestRepo;
-pub use shell::{run_until_stopped, test_is_there, wait_while};
+pub use shell::{
+    keep_printing, run_until_stopped, test_is_there, wait_for_a_new_second, wait_for_window_size,
+    wait_until_exists, wait_until_written, wait_while_exists, wait_while_larger, wait_with_traps,
+};
 pub use terminal::{Modes, SettingsRecord, Terminal, TerminalOptions};
 pub use wait::wait_until;

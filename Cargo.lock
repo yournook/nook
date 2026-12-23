@@ -756,6 +756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nook-agent"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "nook-cli"
 version = "0.1.0"
 dependencies = [
@@ -795,6 +805,7 @@ dependencies = [
  "glob",
  "jiff",
  "nix",
+ "nook-agent",
  "nook-shell",
  "nook-test-support",
  "proc-macro2",
@@ -837,6 +848,7 @@ dependencies = [
 name = "nook-test-support"
 version = "0.1.0"
 dependencies = [
+ "nook-agent",
  "pty-process",
  "rustix",
  "serde_json",

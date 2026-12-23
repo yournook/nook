@@ -1,4 +1,4 @@
-//! What the agent of each run was asked, and what Nook added to that.
+//! What the agent of each run was asked, and what Nook added to that and to its start.
 //!
 //! What a person wrote is in the color of text, and what Nook says or added is dim and
 //! named in words.
@@ -209,6 +209,19 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
         lines.extend(fix.map(|fix| quiet(if is_last { fit(&fix, ROW) } else { fix })));
         lines.extend(prompt_lines(run, &runs[at + 1..], issue));
         lines.extend(added.below());
+        lines.extend(start_lines(run));
+    }
+    lines
+}
+
+/// What Nook added to the arguments and the variables of the agent of `run`.
+fn start_lines(run: &AgentReport) -> Vec<Line> {
+    if run.added.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![blank(), quiet("Nook added to the start of the agent:")];
+    for added in run.added.describe() {
+        lines.extend(all_lines(LineKind::Quiet, &added));
     }
     lines
 }
@@ -239,6 +252,7 @@ fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>)
 
 #[cfg(test)]
 mod tests {
+    use nook_core::event::AgentExtended;
     use nook_core::issue::Issue;
     use nook_core::note::FORM;
     use nook_core::status::{AgentReport, TaskDetails};
@@ -365,6 +379,24 @@ mod tests {
         ];
         assert_eq!(shown(&unclear), expected);
         assert_eq!(whole(&unclear), Some("Repair a\nnow"));
+    }
+
+    #[test]
+    fn what_nook_added_to_the_start_is_below_the_prompt() {
+        let mut run = agent_run(1, "claude", "Fix a", "Fix a");
+        run.added = AgentExtended {
+            args: vec!["--settings".to_owned(), "{}".to_owned()],
+            variables: vec!["AGENT_CONFIG".to_owned()],
+        };
+        let expected = [
+            "Fix a",
+            "",
+            "Nook added to the start of the agent:",
+            "--settings",
+            "{}",
+            "the variable AGENT_CONFIG",
+        ];
+        assert_eq!(shown(&details(vec![run])), expected);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, Stdio, id};
 use std::time::Duration;
 
 use nook_platform_experiments::{
@@ -18,7 +18,7 @@ const DEADLINE: Duration = Duration::from_secs(10);
 ///
 /// It ends with short waits, not one long sleep. Perl runs a handler between two
 /// operations, so a signal that arrives just before a sleep blocks is not logged
-/// until the sleep ends.
+/// until the sleep ends. It also ends when `{test}`, the process of the test, is gone.
 const WATCHER: &str = r#"
 use strict;
 use IO::Handle;
@@ -28,7 +28,7 @@ $log->autoflush(1);
 $SIG{HUP} = sub { print $log "SIGHUP\n" };
 print $log "ready\n";
 if ($go_file) {
-    select undef, undef, undef, 0.01 until -e $go_file;
+    select undef, undef, undef, 0.01 until -e $go_file || !kill 0, {test};
 } else {
     my $read;
     do { $read = sysread STDIN, my $buffer, 100 } while !defined $read && $!{EINTR};
@@ -37,14 +37,14 @@ if ($go_file) {
 my $written = syswrite STDOUT, "x";
 print $log "write: ", defined $written ? "ok" : $!, "\n";
 print $log "done\n";
-select undef, undef, undef, 0.01 while 1;
+select undef, undef, undef, 0.01 while kill 0, {test};
 "#;
 
 /// Starts a process that owns a terminal, as the daemon does, with `script`
 /// on it. Returns the process and the session ID of the terminal.
 fn start_holder(script: &str, dir: &Path) -> (Child, u32) {
     let mut holder = Command::new(env!("CARGO_BIN_EXE_terminal-holder"))
-        .args([script, WATCHER])
+        .args([script, &WATCHER.replace("{test}", &id().to_string())])
         .arg(dir)
         .stdout(Stdio::piped())
         .spawn()

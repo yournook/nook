@@ -262,6 +262,12 @@ nothing. If another process has the program's end of the terminal open, `echo` a
 `perl` wait too and lose nothing. The `Terminal` of `nook-test-support` therefore
 keeps that end open.
 
+The daemon lost the last output of an interactive agent in the same way (#392). It was
+stopped with `SIGSTOP` while an agent in Perl printed and exited, and went on after
+0.6 s. The output was missing from `agent.stdout`. If `sh` had run on the terminal
+before, as a child of the agent or as the program that the agent replaced, the exit of
+the agent waited for more than 3 s and nothing was lost.
+
 **Decisions for #87.**
 
 - Use `pty-process`. Its `Command` is made from a Tokio `Command`, so the
@@ -271,6 +277,9 @@ keeps that end open.
   both platforms. The recorded process group ID is also the session ID.
 - Read the output until the process has exited, also while the agent is being
   stopped. Without a reader, an agent on macOS never finishes its exit.
+- Keep the agent's end of the terminal open in the daemon until the output is read, so
+  that an agent on macOS always waits for the reader (#392). Close the daemon's end
+  first, because closing the agent's end can wait for unread output too.
 - Take the end of the session from the exit of the process, not from the end of
   the output. After the exit, read what is left without waiting for more.
 - Open the terminal and start the process under the lock that every start of a

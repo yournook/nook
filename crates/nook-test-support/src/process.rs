@@ -1,4 +1,19 @@
-use std::process::{Command, Output};
+use std::os::unix::process::parent_id;
+use std::process::{Command, Output, exit};
+use std::thread;
+use std::time::Duration;
+
+/// Ends this process with code 1 once its parent is gone. For a test binary that a test
+/// runs again as another process, such as a daemon, which would outlive a killed test.
+pub fn end_with_the_parent() {
+    let parent = parent_id();
+    thread::spawn(move || {
+        while parent_id() == parent {
+            thread::sleep(Duration::from_millis(100));
+        }
+        exit(1);
+    });
+}
 
 /// Returns the pids of the processes that `parent` has started and that are
 /// still alive.

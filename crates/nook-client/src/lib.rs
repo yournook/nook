@@ -112,7 +112,7 @@ impl Connection {
         })
     }
 
-    /// Follows how much of the plan of Claude Code is used. The connection is used up.
+    /// Follows how much of the plan of an agent is used. The connection is used up.
     ///
     /// # Errors
     ///

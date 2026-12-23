@@ -2,7 +2,7 @@ mod common;
 
 use std::path::Path;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{FakeGitHub, TempHome, TestRepo, git};
 
 /// Builds a repository with several commits and a branch, and returns the
 /// hash of its last commit.
@@ -55,6 +55,210 @@ fn branch_points_at_the_current_commit() {
     assert_eq!(repo.git(&["branch", "--show-current"]), "main");
 }
 
+/// Makes the first commit without `TestRepo`, so that no other test did it before.
+fn commit_with_git(dir: &Path, files: &[(&str, &str)]) -> String {
+    std::fs::create_dir(dir).unwrap();
+    git(dir, &["init", "-q", "-b", "main"]);
+    for (name, text) in files {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", "init"]);
+    git(dir, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn the_first_commit_is_the_one_that_git_makes_of_these_files() {
+    let home = TempHome::new();
+    // Files that differ only in one thing must not get the commit of each other.
+    for (index, files) in [
+        [("a", "1\n"), ("b", "2\n")],
+        [("a", "2\n"), ("b", "2\n")],
+        [("a", "1\n"), ("c", "2\n")],
+    ]
+    .iter()
+    .enumerate()
+    {
+        let expected = commit_with_git(&home.path().join(format!("git-{index}")), files);
+        for copy in ["one", "two"] {
+            let repo = TestRepo::init(home.path().join(format!("{copy}-{index}")));
+            for (name, text) in files {
+                repo.write(name, text);
+            }
+            assert_eq!(repo.commit("init"), expected, "{files:?}");
+            assert_eq!(repo.git(&["rev-parse", "main"]), expected);
+            assert_eq!(repo.git(&["status", "--porcelain"]), "");
+        }
+    }
+}
+
+#[test]
+fn a_first_commit_keeps_modes_and_links() {
+    let home = TempHome::new();
+    let modes = |name: &str, executable: bool, target: &str| {
+        let repo = TestRepo::init(home.path().join(name));
+        repo.write("run", "#!/bin/sh\n");
+        let mode = if executable { 0o755 } else { 0o644 };
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(mode);
+        std::fs::set_permissions(repo.path().join("run"), mode).unwrap();
+        std::os::unix::fs::symlink(target, repo.path().join("link")).unwrap();
+        repo.commit("init");
+        let mode = repo.git(&["ls-tree", "--format=%(objectmode)", "HEAD", "run"]);
+        (mode, repo.git(&["cat-file", "blob", "HEAD:link"]))
+    };
+
+    assert_eq!(modes("a", false, "x"), ("100644".into(), "x".into()));
+    assert_eq!(modes("b", true, "x"), ("100755".into(), "x".into()));
+    assert_eq!(modes("c", true, "y"), ("100755".into(), "y".into()));
+}
+
+#[test]
+fn a_change_of_one_repository_is_in_no_other() {
+    let home = TempHome::new();
+    let new = |name: &str| {
+        let repo = TestRepo::init(home.path().join(name));
+        repo.git(&["config", "user.name", "Dev"]);
+        repo.write("README", "hi\n");
+        (repo.commit("init"), repo)
+    };
+    let (first, one) = new("one");
+    one.write("README", "hello\n");
+    let second = one.commit("edit");
+    one.git(&["config", "user.name", "Someone"]);
+    one.git(&["tag", "only-here"]);
+
+    let (head, two) = new("two");
+
+    assert_eq!(head, first);
+    assert_eq!(two.head(), first);
+    assert_ne!(second, first);
+    assert_eq!(two.git(&["config", "--get", "user.name"]), "Dev");
+    assert_eq!(one.git(&["config", "--get", "user.name"]), "Someone");
+    assert_eq!(two.git(&["tag"]), "");
+}
+
+#[test]
+fn a_file_that_names_the_home_is_committed_as_it_is() {
+    for _ in 0..2 {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let text = format!("command = \"{}/agent.sh\"", home.path().display());
+        repo.write_nook_toml(&text);
+        repo.commit("init");
+        assert_eq!(repo.git(&["show", "HEAD:nook.toml"]), text);
+    }
+}
+
+#[test]
+fn the_second_test_needs_no_git_for_what_the_first_one_did() {
+    let setup = TempHome::new();
+    let shared = setup.path().join("shared");
+    let begin = |name: &str, path: &str| {
+        let output = common::run_test_in_child("first_steps_inner", |command| {
+            command
+                .env("NOOK_TEST_FIRST_STEPS", setup.path().join(name))
+                .env("NOOK_TEST_REPOSITORIES", &shared)
+                .env("PATH", path);
+        });
+        common::assert_child_passed(&output);
+    };
+    begin("one", &std::env::var("PATH").unwrap());
+    begin("two", "/nonexistent");
+
+    let kept = || {
+        let entries = std::fs::read_dir(&shared).unwrap();
+        // The others are the locks.
+        entries
+            .filter(|entry| entry.as_ref().unwrap().path().is_dir())
+            .count()
+    };
+    // `git init`, two options, and the commit.
+    assert_eq!(kept(), 4);
+
+    // What no other test can use is not kept.
+    let output = common::run_test_in_child("later_steps_inner", |command| {
+        command
+            .env("NOOK_TEST_LATER_STEPS", setup.path())
+            .env("NOOK_TEST_REPOSITORIES", &shared);
+    });
+    common::assert_child_passed(&output);
+    assert_eq!(kept(), 4);
+}
+
+fn first_steps(dir: &Path) -> TestRepo {
+    let repo = TestRepo::init(dir);
+    repo.git(&["config", "user.name", "Dev"]);
+    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.write("README", "hi\n");
+    assert_eq!(repo.commit("init").len(), 40);
+    repo
+}
+
+#[test]
+fn first_steps_inner() {
+    if let Some(dir) = std::env::var_os("NOOK_TEST_FIRST_STEPS") {
+        first_steps(Path::new(&dir));
+    }
+}
+
+#[test]
+fn later_steps_inner() {
+    let Some(dir) = std::env::var_os("NOOK_TEST_LATER_STEPS") else {
+        return;
+    };
+    let dir = Path::new(&dir);
+    let repo = first_steps(&dir.join("three"));
+    repo.write("README", "hello\n");
+    repo.commit("edit");
+    let repo = TestRepo::init(dir.join("four"));
+    repo.write("home", dir.to_str().unwrap());
+    repo.commit("init");
+}
+
+#[test]
+fn head_is_the_commit_that_git_says_it_is() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("README", "hi\n");
+    let first = repo.commit("init");
+    repo.write("README", "hello\n");
+    let second = repo.commit("edit");
+    assert_eq!(repo.head(), second);
+
+    repo.git(&["pack-refs", "--all"]);
+    assert_eq!(repo.head(), second);
+
+    repo.git(&["checkout", "-q", "-b", "topic", &first]);
+    assert_eq!(repo.head(), first);
+
+    repo.git(&["checkout", "-q", "--detach", &second]);
+    assert_eq!(repo.head(), second);
+}
+
+#[test]
+fn the_origin_has_the_main_of_the_repository_without_a_push() {
+    let home = TempHome::new();
+    let github = FakeGitHub::new(home.path());
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("README", "hi\n");
+    let head = repo.commit("init");
+
+    github.be_origin_of(&repo);
+
+    assert_eq!(github.branch("main"), Some(head.clone()));
+    assert_eq!(repo.git(&["rev-parse", "origin/main"]), head);
+    assert_eq!(repo.git(&["remote", "get-url", "origin"]), FakeGitHub::URL);
+    // Fails if an object is missing.
+    git(&github.repository(), &["fsck", "--strict"]);
+    assert_eq!(github.pushes(), Vec::<String>::new());
+    // A fetch knows where the branches go.
+    let origin = github.repository();
+    git(&origin, &["branch", "topic", "main"]);
+    let url = format!("url.{}.insteadOf={}", origin.display(), FakeGitHub::URL);
+    repo.git(&["-c", &url, "fetch", "-q", "origin"]);
+    assert_eq!(repo.git(&["rev-parse", "origin/topic"]), head);
+}
+
 #[test]
 fn a_developers_global_git_config_does_not_affect_repositories() {
     let home = TempHome::new();
@@ -89,6 +293,8 @@ fn a_developers_global_git_config_does_not_affect_repositories() {
             .env("NOOK_TEST_POLLUTED", "1")
             .env("NOOK_TEST_EXPECTED_HASH", &expected)
             .env("NOOK_TEST_SCRATCH", setup.path().join("scratch"))
+            // Or it would only copy what git did for another test.
+            .env("NOOK_TEST_REPOSITORIES", setup.path().join("shared"))
             .env("GIT_CONFIG_GLOBAL", &global)
             .env("GIT_TEMPLATE_DIR", &template)
             .env("GIT_AUTHOR_NAME", "Someone Else")

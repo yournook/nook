@@ -15,6 +15,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 pub use nook_agent::Kind;
@@ -432,8 +433,25 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     parse_bytes(ConfigFile::Home, bytes)
 }
 
-/// Reads and validates the `nook.toml` at the root of `commit`, if it has one.
+/// The settings in the `nook.toml` at the root of `commit`, if it has one.
+///
+/// The daemon asks again and again, and what a commit has never changes. So the settings
+/// of the last commit of each repository are kept, which takes no git to read again.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
+    static LAST: Mutex<BTreeMap<PathBuf, (String, Settings)>> = Mutex::new(BTreeMap::new());
+    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((of, settings)) = last().get(repo)
+        && of == commit
+    {
+        return Ok(settings.clone());
+    }
+    let settings = read_project_settings(repo, commit)?;
+    last().insert(repo.to_owned(), (commit.to_owned(), settings.clone()));
+    Ok(settings)
+}
+
+/// Reads and validates the `nook.toml` at the root of `commit`, if it has one.
+fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
     let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
         return Ok(Settings::default());
@@ -1499,6 +1517,26 @@ mod tests {
             loaded.config_commit,
             git(dir.path(), &["rev-parse", "main"])
         );
+    }
+
+    #[test]
+    fn a_commit_is_read_once_and_a_new_one_is_read_again() {
+        let dir = TempHome::new();
+        init_repo(dir.path(), Some(MINIMAL));
+        let first = load(dir.path(), "main").unwrap();
+        assert_eq!(first.config, parse(MINIMAL).unwrap());
+        // Git cannot read the file of the commit anymore.
+        let blob = git(dir.path(), &["rev-parse", "main:nook.toml"]);
+        let (directory, file) = blob.split_at(2);
+        let object = dir.path().join(".git/objects").join(directory).join(file);
+        std::fs::remove_file(object).unwrap();
+
+        assert_eq!(load(dir.path(), "main").unwrap().config, first.config);
+
+        std::fs::write(dir.path().join("nook.toml"), FULL).unwrap();
+        git(dir.path(), &["commit", "-q", "-a", "-m", "more settings"]);
+        let second = load(dir.path(), "main").unwrap();
+        assert_eq!(second.config, parse(FULL).unwrap());
     }
 
     #[test]

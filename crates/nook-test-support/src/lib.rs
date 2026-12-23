@@ -20,6 +20,7 @@ mod home;
 mod other_agent;
 mod process;
 mod repo;
+mod shared;
 mod shell;
 mod terminal;
 mod wait;

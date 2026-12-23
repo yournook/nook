@@ -41,6 +41,8 @@ use crate::git::{Hooks, git, git_with_remote, without_logins};
 use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
 use crate::lock::ProjectLock;
+use crate::recheck;
+use crate::start::Starts;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::history::History;
@@ -78,6 +80,10 @@ pub struct Target {
     pub commit: String,
     /// The open pull request of the branch, or `None` if one will be opened.
     pub pull_request: Option<u64>,
+    /// Why it is too early, if it is: an earlier task whose changes the branch has is not
+    /// merged, or has other ones now. The user can insist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub early: Option<String>,
 }
 
 /// What opening a pull request for a task would do. The answer to
@@ -135,10 +141,12 @@ impl Task {
 
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
-/// they let the agent do the task again after it was closed. So is a push that failed.
+/// they let the agent do the task again after it was closed. So is a push that failed. One
+/// that needs other tasks waits for them, see [`Task::too_early`].
 pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let state = task.pull_request_status.as_ref().map(|known| known.state);
     lacks_commit(task)
+        && task.too_early().is_none()
         && match state {
             None | Some(PullRequestState::Open) => true,
             Some(PullRequestState::Closed) => history.replaces_closed,
@@ -274,6 +282,9 @@ impl Push<'_> {
         details: &TaskDetails,
     ) -> Result<(), Error> {
         let Plan { target, title, .. } = self.plan(store, details)?;
+        if let Some(early) = target.early {
+            return Err(Error::other(format!("it is too early: {early}")));
+        }
         if let Some(PullRequest { number, .. }) = details.pull_request
             && target.pull_request != Some(number)
             && !store.history(self.id)?.replaces_closed
@@ -297,13 +308,38 @@ impl Push<'_> {
         };
         let repository = repository_of(self.repo)?;
         let open = self.github(&repository).find(&task.branch)?;
+        let mut early = task.too_early();
+        if early.is_none() && self.shows_others(store)? {
+            early = Some(format!(
+                "it would show changes that were merged already; `nook task update {}` brings the \
+                 branch up to date",
+                self.id
+            ));
+        }
         let target = Target {
             repository,
             base: self.base.to_owned(),
             commit,
             pull_request: open.as_ref().map(|open| open.number),
+            early,
         };
         Ok((task, target, open))
+    }
+
+    /// Whether the pull request would show changes of a merged earlier task as its own.
+    pub(crate) fn shows_others(&self, store: &EventStore) -> Result<bool, Error> {
+        let task = store.task(self.id)?;
+        if task.earlier.is_empty() {
+            return Ok(false);
+        }
+        let history = store.history(self.id)?;
+        let (commit, changes) = recheck::verified(self.id, &history)?;
+        let starts = Starts {
+            repo: self.repo,
+            base: self.base,
+            environment: self.environment,
+        };
+        starts.shows_others(store, &task, commit, &changes.base_commit)
     }
 
     fn github<'b>(&'b self, repository: &'b str) -> GitHub<'b> {
@@ -794,6 +830,7 @@ mod tests {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            update_conflict: None,
             left_running: Vec::new(),
             logs: Vec::new(),
         }

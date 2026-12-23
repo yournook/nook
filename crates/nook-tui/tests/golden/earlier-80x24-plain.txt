@@ -1,8 +1,9 @@
- nook app  ? help                                       1 need you  0/4 running
- Needs you 1
- ▌? 3   Task number 3                     task 1 has commit c0de0002 now, a… 1m
+ nook app  ? help                                       2 need you  0/4 running
+ Needs you 2
+ ▌? 4   Task number 4                     the last changes of task 1 confli… 1m
+  ? 3   Task number 3                     task 1 has commit c0de0002 now, a… 1m
  Ready 1
-  ✓ 2   Task number 2                     every gate passed                  1m
+  ✓ 2   Task number 2                     PR waits for the merge of task 1   1m
 
 
 
@@ -20,8 +21,7 @@
 
 
 
-
-  space keys   enter open   i talk   U update   p pull request   D drop
+  space keys   enter open   t fix   i talk   U update   p pull request
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -44,17 +44,28 @@
 2:13-18 bold
 2:20-20 bold
 2:77-78 dim
-3:1-5 bold
-3:7-7 dim
-4:2-2 bold
-4:4-4 dim
-4:42-46 dim
-4:48-51 dim
-4:53-58 dim
-4:77-78 dim
+3:2-2 bold
+3:4-4 dim
+3:8-11 bold
+3:13-18 bold
+3:20-20 bold
+3:77-78 dim
+4:1-5 bold
+4:7-7 dim
+5:2-2 bold
+5:4-4 dim
+5:42-43 dim
+5:45-49 dim
+5:51-53 dim
+5:55-57 dim
+5:59-63 dim
+5:65-66 dim
+5:68-71 dim
+5:73-73 dim
+5:77-78 dim
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:37-37 bold
-23:48-48 bold
-23:65-65 bold
+23:36-36 bold
+23:45-45 bold
+23:56-56 bold

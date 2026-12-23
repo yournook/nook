@@ -14,6 +14,8 @@ use crate::task::{Task, TaskId};
 pub(super) struct Pushing<'a> {
     scheduler: &'a Scheduler,
     key: (ProjectName, TaskId),
+    /// Whether the tasks to push are looked for again once it is dropped.
+    looks_again: bool,
 }
 
 impl<'a> Pushing<'a> {
@@ -28,7 +30,17 @@ impl<'a> Pushing<'a> {
         if !running.pushing.insert(key.clone()) {
             return Err(Error::PushInProgress { id });
         }
-        Ok(Self { scheduler, key })
+        Ok(Self {
+            scheduler,
+            key,
+            looks_again: true,
+        })
+    }
+
+    /// Ends it without looking for the tasks to push again. The same task would be found, and
+    /// at once, as long as something else has to happen first.
+    pub(super) fn end_quietly(mut self) {
+        self.looks_again = false;
     }
 }
 
@@ -37,8 +49,10 @@ impl Drop for Pushing<'_> {
         if let Some(running) = self.scheduler.running().as_mut() {
             running.pushing.remove(&self.key);
         }
-        // The task may have passed again meanwhile.
-        self.scheduler.0.to_push.notify_one();
+        if self.looks_again {
+            // The task may have passed again meanwhile.
+            self.scheduler.0.to_push.notify_one();
+        }
     }
 }
 

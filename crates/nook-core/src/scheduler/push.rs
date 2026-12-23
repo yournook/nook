@@ -9,6 +9,10 @@
 //! is. Turning it on therefore pushes no task that passed before.
 //!
 //! A push that fails is recorded and not tried again, because most reasons need the user.
+//!
+//! A task that started from the changes of others waits for their merge. If they were merged
+//! with a squash or a rebase, its branch is brought up to date first, see [`crate::earlier`].
+//! That is another run, and the end of it comes back here.
 
 use std::thread;
 
@@ -23,6 +27,18 @@ use crate::event::PushFailed;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{is_left_to_nook, lacks_commit};
 use crate::task::TaskId;
+
+/// Why Nook updates a task that it is about to push.
+const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
+
+/// How far Nook got with a task that it pushes without being asked.
+enum Push {
+    Over,
+    /// Its branch has to be brought up to date first.
+    NeedsUpdate {
+        commit: String,
+    },
+}
 
 impl Scheduler {
     /// Pushes every task that passes. Never returns.
@@ -95,11 +111,20 @@ impl Scheduler {
     }
 
     /// Pushes the task `id`, unless that is done or going on, and records why if it fails.
-    fn push_unasked(&self, project: &ProjectName, id: TaskId) {
-        let Ok(_pushing) = Pushing::new(self, project, id) else {
+    pub(super) fn push_unasked(&self, project: &ProjectName, id: TaskId) {
+        let Ok(pushing) = Pushing::new(self, project, id) else {
             return;
         };
-        if let Err(error) = self.try_push_unasked(project, id) {
+        let pushed = match self.try_push_unasked(project, id) {
+            Ok(Push::Over) => Ok(()),
+            Ok(Push::NeedsUpdate { commit }) => {
+                // Without a free slot, the end of the run in one of them comes back here.
+                pushing.end_quietly();
+                self.update_unasked(project, id, commit)
+            }
+            Err(error) => Err(error),
+        };
+        if let Err(error) = pushed {
             tracing::error!(
                 project = project.as_str(),
                 task = %id,
@@ -111,29 +136,67 @@ impl Scheduler {
         }
     }
 
-    fn try_push_unasked(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
-        let mut store = self.open_store(project)?;
+    fn try_push_unasked(&self, project: &ProjectName, id: TaskId) -> Result<Push, Error> {
+        let store = self.open_store(project)?;
         // Another push may have ended since the task was found.
         let task = store.task(id)?;
         let is_left = is_left_to_nook(&task, &store.history(id)?);
         let Some(commit) = task.commit.clone().filter(|_| is_left) else {
-            return Ok(());
+            return Ok(Push::Over);
         };
         let pushed = self.with_push(project, id, |push, store, details| {
-            push.open_unasked(store, details)
-        });
-        let Err(error) = pushed else {
+            if push.shows_others(store)? {
+                let commit = commit.clone();
+                return Ok(Push::NeedsUpdate { commit });
+            }
+            push.open_unasked(store, details)?;
             self.0.pushed.notify_one();
-            return Ok(());
-        };
-        let detail = describe(&error);
+            Ok(Push::Over)
+        });
+        match pushed {
+            Ok(push) => Ok(push),
+            Err(error) => {
+                self.leave_to_user(project, id, commit, &error, false)?;
+                Ok(Push::Over)
+            }
+        }
+    }
+
+    /// Brings the branch of the Passed task `id` up to date before it is pushed.
+    fn update_unasked(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        commit: String,
+    ) -> Result<(), Error> {
+        match self.bring_up_to_date(project, id, AFTER_MERGE) {
+            Ok(_) | Err(Error::NoFreeSlot { .. }) => Ok(()),
+            Err(error) => self.leave_to_user(project, id, commit, &error, true),
+        }
+    }
+
+    /// Records that `error` kept Nook from pushing `commit` of the task `id`.
+    fn leave_to_user(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        commit: String,
+        error: &Error,
+        in_update: bool,
+    ) -> Result<(), Error> {
+        let detail = describe(error);
         tracing::warn!(
             project = project.as_str(),
             task = %id,
             error = detail,
             "could not bring the task into a pull request"
         );
-        store.record_push_failed(id, PushFailed { commit, detail })
+        let failed = PushFailed {
+            commit,
+            detail,
+            in_update,
+        };
+        self.open_store(project)?.record_push_failed(id, failed)
     }
 }
 

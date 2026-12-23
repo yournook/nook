@@ -25,7 +25,7 @@ use nook_core::status::{
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::card::{Standing, has_other_commits, reason, update_failed, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
@@ -679,6 +679,7 @@ impl Status {
         };
         // It can have changed after the results were read, and is said here for every state.
         let more = match overview.about_earlier() {
+            Some(about) if more.is_empty() => about,
             Some(about) if !more.contains(&about) => format!("{more} · {about}"),
             _ => more,
         };
@@ -732,8 +733,14 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
-    if overview.is_behind() {
+    if overview.update_conflict.is_some() {
+        return "fix lets the agent merge the new changes".to_owned();
+    }
+    if overview.is_behind() || update_failed(overview) {
         return "U brings the new changes in".to_owned();
+    }
+    if overview.about_earlier().is_some() && overview.push_failed.is_none() {
+        return "next: a pull request, after the merge".to_owned();
     }
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
@@ -2859,6 +2866,7 @@ mod tests {
                 push_failed: Some(PushFailed {
                     commit: "1a7e".to_owned(),
                     detail: "the remote said no".to_owned(),
+                    in_update: false,
                 }),
                 ..overview
             };

@@ -79,7 +79,7 @@ impl Action {
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::Recheck | Self::Update if was_rejected(overview) => false,
-            Self::Update if !overview.is_behind() => false,
+            Self::Update if !overview.may_need_update() => false,
             _ => self.is_allowed_in(overview.state),
         }
     }

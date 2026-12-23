@@ -16,7 +16,7 @@ use crate::config::OnFail;
 use crate::dependency::Holder;
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal,
+    IssueChange, LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal, UpdateConflict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -149,6 +149,10 @@ pub struct TaskDetails {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
+    /// there is one. Only the daemon needs it, to plan a fix.
+    #[serde(skip)]
+    pub update_conflict: Option<Box<UpdateConflict>>,
     /// The steps of every run that left something running, in the order in which they
     /// ended.
     pub left_running: Vec<LeftRunning>,
@@ -446,6 +450,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
+        update_conflict: task.update_conflict.clone(),
         issue: task.issue.clone(),
         issue_change: task.issue_change,
         runs,

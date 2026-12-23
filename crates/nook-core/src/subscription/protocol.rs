@@ -34,6 +34,7 @@ pub(crate) mod samples {
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
     use crate::earlier::Earlier;
+    use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
     use crate::issue::event::samples::sample_change;
     use crate::protocol::samples::Samples;
@@ -75,7 +76,9 @@ pub(crate) mod samples {
                 task: TaskId::new(5).unwrap(),
                 had: Some("c1".to_owned()),
                 now: Some("c2".to_owned()),
+                closed: Some(TaskState::Merged),
             }],
+            update_conflict: Some(Box::new(sample_conflict())),
             priority: Priority::Low,
             turn: Some(sample_turn()),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),

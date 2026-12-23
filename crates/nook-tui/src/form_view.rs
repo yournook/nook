@@ -912,6 +912,15 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         let more = format!("{count} of them are not from the task. They are on your {base} only.");
         line(&more, theme.bold(Hue::Yellow));
     }
+    if let Some(early) = &target.early {
+        line("", text);
+        let whole = format!("It is too early: {early}.");
+        for row in wrap_words(&whole, room, MISSING_ROWS) {
+            line(&row, theme.bold(Hue::Yellow));
+        }
+        says.title = format!("Open a pull request for task {task} all the same?");
+    }
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
     line("", text);
     if let Some(number) = target.pull_request {
         line("Nothing is forced, and nothing is merged.", dim);

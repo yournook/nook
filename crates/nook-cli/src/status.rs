@@ -360,6 +360,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        update_conflict: _,
         left_running,
         logs,
     } = details;

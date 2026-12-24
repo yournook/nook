@@ -1247,7 +1247,7 @@ mod tests {
             total: 2,
             waits_for: OtherTask {
                 project: None,
-                task: TaskId::new(19).unwrap(),
+                task: TaskId::new(19),
             },
         };
         { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();

@@ -8,6 +8,7 @@ pub mod text;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, mpsc};
 use std::thread::{self, sleep};
@@ -144,6 +145,21 @@ impl Connection {
         Ok((session, SessionWriter::new(stream)))
     }
 
+    /// Runs the setup and the gates once for the project whose working tree contains `dir`.
+    /// The user must have agreed to that. The connection is used up, and the trial stops
+    /// when both parts of what is returned are dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent. A refusal of the daemon is the
+    /// first message.
+    pub fn try_gates(self, dir: PathBuf) -> anyhow::Result<(Subscription, TrialStopper)> {
+        let stream =
+            { self.reader.get_ref().try_clone() }.context("could not talk to the daemon")?;
+        let trial = self.follow(&Request::TryGates { dir })?;
+        Ok((trial, TrialStopper(stream)))
+    }
+
     /// Sends `request`, whose answer is every message that the daemon sends from then on.
     fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
         send(&mut self.reader, request).context("could not talk to the daemon")?;
@@ -153,7 +169,20 @@ impl Connection {
     }
 }
 
-/// The messages of a project, about the usage, or of a session, that a client
+/// Stops the trial that [`Connection::try_gates`] started.
+#[derive(Debug)]
+pub struct TrialStopper(UnixStream);
+
+impl TrialStopper {
+    /// Asks the daemon to stop the trial. The last message comes when its processes and its
+    /// worktree are gone.
+    pub fn stop(&self) {
+        // Fails only if the connection has ended, and the trial with it.
+        let _ = self.0.shutdown(Shutdown::Write);
+    }
+}
+
+/// The messages of a project, about the usage, of a session, or of a trial, that a client
 /// follows. See [`nook_core::protocol`] for their order.
 #[derive(Debug)]
 pub struct Subscription {

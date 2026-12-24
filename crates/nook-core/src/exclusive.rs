@@ -16,8 +16,9 @@ use tokio::sync::watch;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
-/// A task, with its project, because IDs are only unique within one.
-pub(crate) type Holder = (ProjectName, TaskId);
+/// A task, with its project, because IDs are only unique within one. Without an ID, it is
+/// the [trial](crate::trial) of the project, which has at most one at a time.
+pub(crate) type Holder = (ProjectName, Option<TaskId>);
 
 /// The line. Clones share the same one.
 #[derive(Debug, Clone, Default)]
@@ -90,7 +91,7 @@ mod tests {
     use crate::task::TaskId;
 
     fn holder(project: &str, id: u64) -> Holder {
-        (project.parse().unwrap(), TaskId::new(id).unwrap())
+        (project.parse().unwrap(), TaskId::new(id))
     }
 
     #[test]

@@ -275,6 +275,16 @@ pub(super) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
     Ok(found)
 }
 
+/// Whether `git worktree list` has `worktree`, also if its directory is gone.
+pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
+    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    let worktree = canonical(worktree);
+    Ok(list
+        .split(|&byte| byte == 0)
+        .filter_map(|field| field.strip_prefix(b"worktree "))
+        .any(|path| canonical(Path::new(OsStr::from_bytes(path))) == worktree))
+}
+
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
 /// longer exists, its parent is canonicalized instead.
 fn canonical(path: &Path) -> PathBuf {
@@ -288,9 +298,11 @@ fn canonical(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{branch_commit, delete_branch};
+    use super::{branch_commit, delete_branch, is_listed};
 
     #[test]
     fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {
@@ -324,5 +336,23 @@ mod tests {
 
         let branches = repo.git(&["for-each-ref", "--format=%(refname)"]);
         assert_eq!(branches, "refs/heads/main");
+    }
+
+    #[test]
+    fn a_worktree_is_listed_until_git_forgets_it_also_without_its_directory() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "one").commit("one");
+        let worktree = home.path().join("trial");
+        assert!(!is_listed(repo.path(), &worktree).unwrap());
+
+        repo.git(&["worktree", "add", "--detach", worktree.to_str().unwrap()]);
+        assert!(is_listed(repo.path(), &worktree).unwrap());
+
+        fs::remove_dir_all(&worktree).unwrap();
+        assert!(is_listed(repo.path(), &worktree).unwrap());
+
+        repo.git(&["worktree", "prune"]);
+        assert!(!is_listed(repo.path(), &worktree).unwrap());
     }
 }

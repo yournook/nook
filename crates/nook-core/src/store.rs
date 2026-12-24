@@ -683,10 +683,11 @@ impl EventStore {
         Ok(task.expect("the task was created"))
     }
 
-    /// Changes the priority of a task that waits to start, or what it waits for. It is
-    /// queued in the same transaction if all that it still needs is done, and waits again if
-    /// something is not. Nothing is recorded if that is how the task already is, unless
-    /// `change` names the priority that the task has from a label, which then stays.
+    /// Changes the priority of a task that waits to start, what it waits for, or its agent,
+    /// which has to be one that can run it. The task is queued in the same transaction if all
+    /// that it still needs is done, and waits again if something is not. Nothing is recorded if
+    /// that is how the task already is, unless `change` names the priority that the task has
+    /// from a label, which then stays.
     ///
     /// # Errors
     ///
@@ -695,11 +696,16 @@ impl EventStore {
     /// does not wait to start, if it does not need a task that is to be taken away, and if
     /// tasks would need each other.
     pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
+        let has_other_agent = match change.agent.as_deref() {
+            Some(agent) => self.history(id)?.agent() != Some(agent),
+            None => false,
+        };
         let changed = self.append(|tasks| {
             let task = tasks.task(id)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
             let is_changed = (task.priority, &task.after) != (new.priority, &new.after)
+                || has_other_agent
                 || (new.sets_priority && task.priority_from == PrioritySource::Labels);
             Ok(is_changed.then(|| (id, vec![Event::Rescheduled(new)])))
         })?;

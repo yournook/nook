@@ -80,6 +80,21 @@ While `sync` is on, the second row of the board says when the issues were read l
 - `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then.
 - Turning it off removes the issues from the database, and the tasks stay. Another label or another repository removes them too, and Nook then reads the issues there. With another label, a task that has not started is dropped if its issue does not have that label.
 
+### The agent for these tasks
+
+Without another setting, these tasks run with the first `[[agent]]`, and those in the `nook.toml` of the repository come before those in `~/.nook/nook.toml`. The key `agent` names another one:
+
+```toml
+[github.issues]
+agent = "claude-sandboxed"
+```
+
+- Either file can have the key, and the agent can be in the other file. So you can use an agent of your own without a change to the repository, unless the `nook.toml` there has the key too.
+- **If no agent has that name, no task is made,** also not with another agent. `nook status` and `nook issue sync` say so beside each issue. Once the name is right, the tasks are made the next time that Nook reads the issues.
+- The key counts when a task is made. A task that is there already keeps its agent.
+- `nook task change 12 --agent <name>` changes the agent of a task that is Waiting or Queued, whether it comes from an issue or not. If the task waits to run again, that run gets the agent. Once the task has started, this is refused.
+- `nook run --issue` and the dialogs do not use the key. You choose the agent there.
+
 ### Labels for the priority
 
 Two more labels say which of the tasks [starts first](../task-model.md#which-task-is-next). These keys name them, here with their defaults:

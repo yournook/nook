@@ -227,6 +227,7 @@ impl History {
             }
             // The task has not started, so there is only the first run.
             Event::IssueUpdated(issue) => self.agent_runs[0].prompt = Some(issue.text()),
+            Event::Rescheduled(changed) => self.change_agent(changed.agent),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::RefsRead(read) => run.refs_read = Some(read),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
@@ -262,7 +263,6 @@ impl History {
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
             | Event::IssueChanged(_)
-            | Event::Rescheduled(_)
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_) => {}
@@ -362,6 +362,14 @@ impl History {
             Some(false) => OperationsSource::NoHook,
             Some(true) => OperationsSource::Hook,
         };
+    }
+
+    /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
+    /// last one of an agent, because no recheck waits.
+    fn change_agent(&mut self, agent: Option<String>) {
+        if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
+            last.agent = Some(agent);
+        }
     }
 
     fn add_unheard(&mut self, unheard: AgentUnheard) {

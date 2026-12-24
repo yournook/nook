@@ -467,6 +467,11 @@ fn a_change_of_a_task_that_started_or_in_a_circle_is_refused() {
             "task 3 does not wait for task 1",
         ),
         (&["3", "--after", "9"], "task 9"),
+        (
+            &["1", "--agent", "fake"],
+            "task 1 is preparing; only a waiting or queued task can be changed",
+        ),
+        (&["3", "--agent", "nobody"], "no agent named \"nobody\""),
     ] {
         let refusal = fixture.refusal(&[&["task", "change"], args].concat());
         assert!(refusal.contains(says), "{refusal}");
@@ -476,6 +481,31 @@ fn a_change_of_a_task_that_started_or_in_a_circle_is_refused() {
     fixture.nook(&["task", "change", "2", "--priority", "high"], 2);
     let held = json!([{ "task": 1, "state": "preparing" }]);
     assert_eq!(fixture.held_back_by("2"), held);
+    assert_eq!(fixture.json(&["status", "3"])["task"]["agent"], "fake");
+}
+
+#[test]
+fn a_task_that_waits_starts_with_the_agent_that_it_was_changed_to() {
+    let fixture = Fixture::new();
+    let other = "[[agent]]\nname = \"other\"\ncommand = \"/bin/sh\"\n\
+                 args = [\"-c\", \"echo x > by-other\", \"{prompt}\"]\n";
+    fs::write(fixture.home.nook_dir().join("nook.toml"), other).expect("the file is written");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.fix();
+    fixture.nook(&["run", "the first"], 0);
+    fixture.nook(&["run", "the second", "--after", "1"], 0);
+
+    assert_eq!(
+        fixture.stdout(&["task", "change", "2", "--agent", "other"]),
+        "changed task 2, which waits for task 1 (preparing)\n"
+    );
+    assert_eq!(fixture.json(&["status", "2"])["task"]["agent"], "other");
+    fixture.touch("go-1");
+    fixture.touch("go-2");
+    fixture.wait_for(&[Passed, Passed]);
+    let tasks = fixture.store().tasks().expect("the tasks should be read");
+    let by_other = |task: usize| tasks[task].worktree.join("by-other").exists();
+    assert_eq!([by_other(0), by_other(1)], [false, true]);
 }
 
 #[test]

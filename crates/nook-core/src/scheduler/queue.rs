@@ -2,6 +2,7 @@
 
 use super::{Running, Scheduler};
 use crate::Error;
+use crate::config::load_project;
 use crate::dependency;
 use crate::project::{ProjectName, Registry};
 use crate::queue::{Next, Reschedule};
@@ -11,13 +12,15 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
 impl Scheduler {
-    /// Changes the priority of a task that waits to start, or what it waits for, and starts
-    /// what may start then. Returns the task as it is after that. A task that runs goes on,
-    /// whatever the others are now.
+    /// Changes the priority of a task that waits to start, what it waits for, or its agent, and
+    /// starts what may start then. Returns the task as it is after that. A task that runs goes
+    /// on, whatever the others are now.
     ///
     /// # Errors
     ///
-    /// Fails if there is no such project, and as [`EventStore::reschedule`] does.
+    /// Fails if there is no such project, if the settings have no agent with the new name, if
+    /// the task is a conversation that this agent cannot have, and as
+    /// [`EventStore::reschedule`] does.
     pub async fn change_task(
         &self,
         project: ProjectName,
@@ -27,6 +30,14 @@ impl Scheduler {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
             let mut store = this.open_store(&project)?;
+            if let Some(name) = &change.agent {
+                let (_, loaded) = load_project(&this.0.nook, &project)?;
+                let agent = loaded.config.agent(Some(name))?;
+                let history = store.history(id)?;
+                if history.talks() {
+                    agent.check_interactive(history.prompt().is_some())?;
+                }
+            }
             let task = store.reschedule(id, &change)?;
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.

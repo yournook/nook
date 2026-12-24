@@ -91,6 +91,9 @@ pub struct Config {
     pub auto_pull_request: bool,
     /// The labels of the issues on GitHub that Nook follows.
     pub issue_labels: IssueLabels,
+    /// The name of the agent for the tasks that a label makes, or `None` for the default one.
+    /// There may be no such agent, see [`Config::agent_for_issues`].
+    pub issue_agent: Option<String>,
     /// Whether Nook keeps reading the issues on its own.
     pub reads_issues: bool,
     /// How task worktrees are created and prepared.
@@ -623,6 +626,20 @@ impl Config {
                 ))
             })
     }
+
+    /// The agent for the tasks that a label makes: the one that `[github.issues]` names, or
+    /// the default one if it names none.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Config::agent`] does, and says which setting names the agent.
+    pub(crate) fn agent_for_issues(&self) -> Result<&Agent, Error> {
+        let Some(name) = &self.issue_agent else {
+            return self.agent(None);
+        };
+        self.agent(Some(name))
+            .map_err(|error| Error::failed("the `agent` of [github.issues] cannot be used", error))
+    }
 }
 
 /// An error for a problem with the file as a whole rather than with one key.
@@ -1143,9 +1160,15 @@ mod tests {
                 priorities,
                 [default, "now, later", "priority: high, P3", "now, P3"],
             ),
+            (
+                "[github.issues]\nagent = \"h\"",
+                "[github.issues]\nagent = \"p\"",
+                |config| format!("{:?}", config.issue_agent),
+                ["None", r#"Some("h")"#, r#"Some("p")"#, r#"Some("p")"#],
+            ),
         ]);
         let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []\n\
-                    urgent_label = \"\"\nlow_label = \"\"";
+                    urgent_label = \"\"\nlow_label = \"\"\nagent = \"\"";
         assert_eq!(
             issue_paths(text),
             [
@@ -1154,7 +1177,8 @@ mod tests {
                 "github.issues.sync",
                 "github.issues.label",
                 "github.issues.urgent_label",
-                "github.issues.low_label"
+                "github.issues.low_label",
+                "github.issues.agent"
             ]
         );
     }

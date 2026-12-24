@@ -74,7 +74,8 @@ impl Scheduler {
     }
 
     /// Makes the task that `nook run --issue` makes of `issue`, but it waits for what blocks
-    /// the issue, and has the `priority` that the labels of the issue mean.
+    /// the issue, has the `priority` that the labels of the issue mean, and runs with the agent
+    /// that `[github.issues]` names.
     fn request_from(
         &self,
         project: &ProjectName,

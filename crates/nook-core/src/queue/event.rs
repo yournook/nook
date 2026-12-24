@@ -8,8 +8,8 @@ use super::Priority;
 use crate::task::TaskId;
 
 /// The data of [`Event::Rescheduled`](crate::event::Event::Rescheduled). The user changed the
-/// priority of a task that waits to start, or what it waits for. Both are here as they are
-/// from then on, also the one that stayed the same.
+/// priority of a task that waits to start, what it waits for, or its agent. The first two are
+/// here as they are from then on, also the one that stayed the same.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rescheduled {
     pub priority: Priority,
@@ -19,6 +19,10 @@ pub struct Rescheduled {
     /// issue do not change it from then on. `false` in events older than this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sets_priority: bool,
+    /// The name of the agent for the run that has not started, if the user named one. `None`
+    /// in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 #[cfg(test)]
@@ -35,6 +39,7 @@ pub(crate) mod samples {
             priority: Priority::Urgent,
             after: vec![TaskId::new(5).unwrap()],
             sets_priority: true,
+            agent: Some("reviewer".to_owned()),
         };
         vec![sample_recorded(33, Event::Rescheduled(rescheduled))]
     }

@@ -73,12 +73,15 @@
 # Nook reads the open issues on GitHub with this label once a minute, and starts a task
 # from each that a member of the repository wrote, or that you agreed to with
 # `nook issue agree`. Without `sync`, only `nook issue sync` does so. Two more labels
-# make such a task urgent, or let it start after the others.
+# make such a task urgent, or let it start after the others. `agent` is the name of the
+# [[agent]] for these tasks, from this file or ~/.nook/nook.toml. Without it, they get the
+# first one.
 # [github.issues]
 # sync = true
 # label = "nook"
 # urgent_label = "priority: high"
 # low_label = "priority: low"
+# agent = "claude"
 
 # Each task runs in a worktree of its own, on a new branch.
 [worktree]

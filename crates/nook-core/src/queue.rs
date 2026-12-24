@@ -146,6 +146,9 @@ pub struct Reschedule {
     /// The tasks that it does not wait for anymore.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_after: Vec<TaskId>,
+    /// The name of the agent that it starts with, or `None` to keep the one that it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 impl Reschedule {
@@ -179,6 +182,7 @@ impl Reschedule {
             priority: self.priority.unwrap_or(task.priority),
             after: after.into_iter().collect(),
             sets_priority: self.priority.is_some(),
+            agent: self.agent.clone(),
         })
     }
 }

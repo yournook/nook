@@ -81,6 +81,7 @@ impl Project {
             priority,
             after,
             not_after,
+            agent: None,
         };
         self.store.reschedule(id_of(id), &change)
     }

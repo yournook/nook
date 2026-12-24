@@ -10,6 +10,7 @@
 
 mod ginkgo;
 mod go;
+mod javascript;
 
 use nook_test_reader::{TestFile, language_of};
 

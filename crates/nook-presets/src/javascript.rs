@@ -31,6 +31,51 @@ macro_rules! endless {
     };
 }
 
+const CHOICES: &str = r#"# Faster tools that can take the place of a gate above. Each task runs the gates in a
+# worktree of its own without a warm cache, so a slow check adds to every task. The
+# results are not always the same as those of the tools that your project uses, so
+# compare them on your default branch first. Add each tool to the devDependencies.
+#
+# Oxfmt checks the format:
+[[gate]]
+name = "fmt"
+command = "npx --no-install oxfmt --check"
+timeout = "2m"
+# Oxlint has many of the rules of ESLint. Turn the slow ones off there, and keep the
+# gate `lint` for the others:
+[[gate]]
+name = "oxlint"
+command = "npx --no-install oxlint"
+timeout = "2m"
+# TypeScript 7 checks the types with the command of the versions before it. Raise the
+# version of `typescript` in the package.json for it:
+[[gate]]
+name = "typecheck"
+command = "npx --no-install tsc --noEmit"
+timeout = "5m"
+# Vitest without isolation. Tests that share state can then fail at random. If a gate has
+# another result on the same commit, Nook marks it as flaky, and a person has to look:
+[[gate]]
+name = "test"
+command = "CI=true npx --no-install vitest run --no-isolate"
+timeout = "10m""#;
+
+const MUTANTS: &str = r#"# Changes the JavaScript and TypeScript code in the files of the task, and tells whether
+# a test notices. It needs https://stryker-mutator.io. Set `thresholds.break` in its
+# settings, because it always passes otherwise, and let Git ignore `.stryker-tmp` and
+# `reports`.
+[[gate]]
+name = "mutants"
+command = '''
+changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
+files=$(printf '%s\n' "$changes" | cut -f3- | grep -E '\.[cm]?[jt]sx?$' |
+  grep -Ev '(^|/)(__tests__|tests?|fixtures)/|(^|/)test\.|\.(test|spec|cy|config|d)\.' |
+  while IFS= read -r file; do if test -f "$file"; then printf '%s,' "$file"; fi; done)
+test -z "$files" || npx --no-install stryker run --mutate "${files%,}"'''
+timeout = "30m"
+on_fail = "review"
+exclusive = true"#;
+
 pub(crate) static JAVASCRIPT: Preset = Preset {
     name: "javascript",
     title: "JavaScript or TypeScript",
@@ -130,18 +175,14 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
         }),
         endless!("build"),
     ],
-    review_gate: None,
+    choices: Some(CHOICES),
+    review_gate: Some(MUTANTS),
+    // Nook compares the tests themselves, but not the files that they read.
     tests: &[
-        "**/*.test.*",
-        "**/*.spec.*",
         "**/*.snap",
-        "**/test.js",
-        "**/test.mjs",
-        "**/test.cjs",
-        "**/test.ts",
-        "**/__tests__/**",
-        "**/test/**",
-        "**/tests/**",
+        "**/__snapshots__/**",
+        "**/__fixtures__/**",
+        "**/fixtures/**",
     ],
     // Each of them can turn a gate off, also when a task adds it. That of Next.js can make the
     // build ignore wrong types, and that of a package manager can name another shell.
@@ -164,6 +205,11 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
             "**/jest.config.*",
             "**/vitest.config.*",
             "**/.mocharc.*",
+            "**/playwright.config.*",
+            "**/cypress.config.*",
+            "**/stryker.conf.*",
+            "**/stryker.config.*",
+            "**/.oxfmtrc.*",
             "**/next.config.*",
             "**/.npmrc",
             "**/.yarnrc",
@@ -450,16 +496,72 @@ mod tests {
     }
 
     #[test]
-    fn a_test_file_named_only_test_is_protected_and_may_be_new() {
-        let file = file("javascript", &[("package.json", "{}")]);
-        let rules = file["protect"].as_array().unwrap();
-        let tests = rules.iter().find(|rule| rule.get("added").is_some());
-        let tests = tests.unwrap();
-        assert_eq!(tests["added"].as_bool(), Some(false));
-        let paths = tests["paths"].as_array().unwrap();
-        for name in ["test.js", "test.mjs", "test.cjs", "test.ts"] {
-            let path = format!("**/{name}");
-            assert!(paths.iter().any(|p| p.as_str() == Some(&path)), "{path}");
+    fn the_gate_for_mutants_changes_only_the_code_of_the_task_and_no_test() {
+        let gate: toml::Table = super::MUTANTS.parse().unwrap();
+        let gate = &gate["gate"][0];
+        assert_eq!(gate["on_fail"].as_str(), Some("review"));
+        let command = gate["command"].as_str().unwrap();
+        for (names, mutated) in [
+            (
+                &["src/a.ts", "lib/b c.jsx", "d.mjs"][..],
+                "src/a.ts,lib/b c.jsx,d.mjs",
+            ),
+            (
+                &["src/testing.js", "src/latest/a.cts"],
+                "src/testing.js,src/latest/a.cts",
+            ),
+            (
+                &[
+                    "a.test.ts",
+                    "b.spec.js",
+                    "test.js",
+                    "test/c.js",
+                    "src/__tests__/d.ts",
+                    "e.ts",
+                ],
+                "e.ts",
+            ),
+            (
+                &["README.md", "a.json", "vite.config.ts", "b.d.ts", "gone.js"],
+                "",
+            ),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = |name: &str| dir.path().join(name);
+            let mut diff = Vec::new();
+            for name in names {
+                if *name != "gone.js" {
+                    std::fs::create_dir_all(path(name).parent().unwrap()).unwrap();
+                    std::fs::write(path(name), "").unwrap();
+                }
+                let end = if name.contains(' ') { "\t" } else { "" };
+                diff.push(format!(
+                    "diff --git a/{name} b/{name}\n--- a/{name}{end}\n+++ b/{name}{end}\n\
+                     @@ -1 +1 @@\n-a\n+b\n"
+                ));
+            }
+            std::fs::write(path("task.diff"), diff.concat()).unwrap();
+            // Stands for `npx`, and shows what it gets.
+            let command = format!("npx() {{ printf '%s|' \"$@\"; }}\n{command}");
+            let mut shell = Command::new("/bin/sh");
+            shell
+                .args(["-c", &command])
+                .env("NOOK_DIFF", path("task.diff"));
+            let output = shell.current_dir(dir.path()).output().unwrap();
+            assert!(output.status.success(), "{names:?}: {output:?}");
+            let expected = if mutated.is_empty() {
+                String::new()
+            } else {
+                format!("--no-install|stryker|run|--mutate|{mutated}|")
+            };
+            assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
         }
+
+        let mut shell = Command::new("/bin/sh");
+        let output = shell
+            .args(["-c", command])
+            .env("NOOK_DIFF", "/missing")
+            .output();
+        assert_eq!(output.unwrap().status.code(), Some(1));
     }
 }

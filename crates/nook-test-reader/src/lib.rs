@@ -12,12 +12,18 @@
 //! no syntax tree.
 
 mod go;
+mod javascript;
 mod walk;
 
 pub use walk::{Language, Place, Role, Scope};
 
 /// Every language whose tests are found, apart from Rust.
-const LANGUAGES: &[&Language] = &[&go::GO];
+const LANGUAGES: &[&Language] = &[
+    &go::GO,
+    &javascript::JAVASCRIPT,
+    &javascript::TYPESCRIPT,
+    &javascript::TSX,
+];
 
 /// What is found in one version of a file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

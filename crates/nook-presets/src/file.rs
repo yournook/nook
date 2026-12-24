@@ -61,6 +61,12 @@ pub fn draft(
     let has_gate = !gates.is_empty();
     let commands = distinct(gates.iter().map(|(_, gate)| gate.agent_runs));
 
+    let mut gates_and_choices = or_example(gates.iter().map(gate), NO_GATE);
+    for choices in presets.iter().filter_map(|preset| preset.choices) {
+        gates_and_choices += "\n\n";
+        gates_and_choices += &commented(choices);
+    }
+
     let review_gates = distinct(presets.iter().filter_map(|preset| preset.review_gate));
     let review_gates = or_example(review_gates, REVIEW_GATE);
 
@@ -99,7 +105,7 @@ pub fn draft(
         .replace("{max_parallel}", &max_parallel)
         .replace("{env}", &env)
         .replace("{agent}", &agent(&commands))
-        .replace("{gates}", &or_example(gates.iter().map(gate), NO_GATE))
+        .replace("{gates}", &gates_and_choices)
         .replace("{review_gate}", &commented(&review_gates))
         .replace("{protect}", &or_example(protect, PROTECT))
         .replace("{risk}", &or_example(risk, RISK))
@@ -270,6 +276,7 @@ mod tests {
                 applies: |_| true,
             },
         ],
+        choices: Some("# Faster:\n[[gate]]\nname = \"quick\""),
         review_gate: None,
         tests: &["**/*.test.web"],
         protect: &[Rule {
@@ -357,6 +364,19 @@ mod tests {
 # exclusive = true
 "#;
         assert!(text.contains(gate), "{text}");
+    }
+
+    #[test]
+    fn other_gates_to_choose_from_are_a_comment_after_the_gates() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = draft(dir.path(), &[&WEB], |_| false, |_| String::new()).text;
+        let gates = "command = \"web run test\"\ntimeout = \"4m\"\n\n\
+                     # # Faster:\n# [[gate]]\n# name = \"quick\"\n\n# With on_fail";
+        assert!(text.contains(gates), "{text}");
+
+        let choices: Table = preset("javascript").choices.unwrap().parse().unwrap();
+        let names = ["fmt", "oxlint", "typecheck", "test"];
+        assert_eq!(each(&choices, "gate", "name"), names);
     }
 
     #[test]

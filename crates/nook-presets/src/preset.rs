@@ -22,6 +22,7 @@ static NONE: Preset = Preset {
     prepare: &[],
     env: &[],
     gates: &[],
+    choices: None,
     review_gate: None,
     tests: &[],
     protect: &[],
@@ -48,11 +49,15 @@ pub struct Preset {
     pub env: &'static [Env],
     /// The gates that fail a task, in order.
     pub gates: &'static [Gate],
+    /// Other gates that a project can choose in place of its own, as TOML. The file has them as
+    /// a comment.
+    pub choices: Option<&'static str>,
     /// A `[[gate]]` with `on_fail = "review"` that needs a tool which most people do not have,
     /// as TOML. The file has it as a comment.
     pub review_gate: Option<&'static str>,
     /// The patterns of the test files. A task that changes one needs a person, and one that
-    /// only adds some does not. Empty for Rust, whose tests Nook compares itself.
+    /// only adds some does not. Where Nook compares the tests itself, only the files that they
+    /// read, or none.
     pub tests: &'static [&'static str],
     /// The files that only people should change.
     pub protect: &'static [Rule],

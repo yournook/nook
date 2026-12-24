@@ -56,6 +56,8 @@ pub enum Role<'t> {
     Skip,
     /// It can fail the test around it.
     Assertion,
+    /// It says that so many assertions have to run in the test around it.
+    Assertions(usize),
 }
 
 /// What is known about a test or a group where it begins.
@@ -206,6 +208,10 @@ impl Found {
                         }
                         Role::Assertion if open.is_test => {
                             self.tests.all[open.first].assertions += 1;
+                        }
+                        Role::Assertions(count) if open.is_test => {
+                            let all = &mut self.tests.all[open.first].assertions;
+                            *all = all.saturating_add(count);
                         }
                         _ => {}
                     }

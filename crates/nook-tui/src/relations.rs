@@ -503,6 +503,7 @@ mod tests {
         };
         let shown = says(Some(&[1, 9]));
         assert!(shown.contains("│ where it started  "), "{shown}");
+        assert!(shown.contains(" where it started ─"), "{shown}");
         let item = "│ ▸ 1f3c5a7 with the changes of task 1,";
         assert!(shown.contains(item), "{shown}");
         let whole = "│ Its branch started at 1f3c5a7 with the changes of task 1,";
@@ -625,6 +626,12 @@ mod tests {
         says(&mut app, "q back");
         press_keys(&mut app, " ");
         says(&mut app, "back to the list");
+
+        let mut app = related(Scheme::Plain, 3);
+        press_keys(&mut app, "v\n");
+        read(&mut app);
+        press_keys(&mut app, " ");
+        says(&mut app, "back to the closed tasks");
     }
 
     #[test]

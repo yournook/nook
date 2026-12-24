@@ -2,8 +2,9 @@
 //!
 //! Anyone can write an issue in a public repository, so nothing in it is trusted. A person
 //! reads the text, in Nook or on GitHub, and starts the task. Only an issue of a member of
-//! the repository becomes a task by its label alone. The text that the task began with is
-//! recorded with it, whatever happens to the issue afterwards.
+//! the repository becomes a task by its label alone, and that of anybody else once a person
+//! has agreed to its text, see [`agreement`]. The text that the task began with is recorded
+//! with it, whatever happens to the issue afterwards.
 //!
 //! What a client does with an issue is here, so that every client makes the same task of
 //! it: [`Issue::cleaned`] when it arrives, [`Issue::text`] or [`Issue::text_with`] for the
@@ -14,6 +15,7 @@
 //! database with what blocks each of them. That is [`known`]. The scheduler makes tasks of
 //! them, see `scheduler/follow/label.rs`.
 
+pub mod agreement;
 pub(crate) mod answer;
 mod depends_on;
 pub(crate) mod event;
@@ -78,6 +80,11 @@ impl Issue {
             Some(added) => format!("{text}\n\n{added}"),
             None => text,
         }
+    }
+
+    /// Whether an agent gets the same from both.
+    pub(crate) fn has_text_of(&self, other: &Self) -> bool {
+        (&self.title, &self.body) == (&other.title, &other.body)
     }
 
     /// This issue without what could control a terminal, and with its title on one line.

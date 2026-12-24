@@ -175,6 +175,7 @@ fn find(
                     line: line_of(name.span()),
                     is_ignored: attributes.iter().any(Attribute::ignores),
                     conditions: conditions.into_owned(),
+                    markers: Vec::new(),
                     should_panic: attributes.iter().any(|a| a.name == "should_panic"),
                     assertions: assertions(code.clone()) + usize::from(is_checked),
                     code: code.to_string(),

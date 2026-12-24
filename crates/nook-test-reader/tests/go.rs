@@ -33,7 +33,7 @@ fn only_files_that_the_go_command_tests_are_read() {
         ("a_test.go", true),
         ("internal/b/a_test.go", true),
         ("a.go", false),
-        ("a_test.py", false),
+        ("a_test.rb", false),
         ("_a_test.go", false),
         (".a_test.go", false),
         ("b/_c/a_test.go", false),

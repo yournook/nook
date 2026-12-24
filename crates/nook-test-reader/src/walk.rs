@@ -8,7 +8,7 @@ use std::fmt::Display;
 use tree_sitter::{Node, ParseOptions, ParseState, Parser};
 use tree_sitter_language::LanguageFn;
 
-use crate::{Focus, Test, Tests};
+use crate::{Focus, Marker, Test, Tests};
 
 /// How deep the syntax tree may be. A block in a block is about four deeper.
 const MAX_DEPTH: usize = 1024;
@@ -30,7 +30,8 @@ pub struct Language {
     pub role: for<'t> fn(&Place<'_, 't>) -> Role<'t>,
     /// What has to hold for the second node, a child of the first one, to run whenever the
     /// first one does, such as the condition of an `if` for its block. It is asked only
-    /// about the nodes between a [`Role::Skip`] and the test or group that it is in.
+    /// about the nodes between a [`Role::Skip`] or a [`Role::Marker`] and the test or group
+    /// that it is in.
     pub condition: fn(Node<'_>, Node<'_>, &str) -> Option<String>,
 }
 
@@ -54,6 +55,9 @@ pub enum Role<'t> {
     Test(Scope<'t>),
     /// What is around it, a test or every test of a group, does not run if this is reached.
     Skip,
+    /// Like [`Role::Skip`], but if there are conditions, what is around it runs if they hold.
+    /// What it does to all tests of a group is one signal.
+    Marker(Vec<String>),
     /// It can fail the test around it.
     Assertion,
     /// It says that so many assertions have to run in the test around it.
@@ -174,12 +178,31 @@ struct Open {
     is_skipped: bool,
     /// Each with how often it was found, so that a second skip like the first one counts.
     conditions: BTreeMap<String, usize>,
+    markers: Vec<Marker>,
 }
 
 impl Open {
-    fn add_condition(&mut self, condition: String) {
-        *self.conditions.entry(condition).or_default() += 1;
+    /// Adds `condition`, and returns what [`Test::conditions`] calls it.
+    fn add_condition(&mut self, condition: &str) -> String {
+        let count = self.conditions.entry(condition.to_owned()).or_default();
+        *count += 1;
+        numbered(condition, *count)
     }
+
+    /// Takes note of a skip that is reached if `around` holds, which can be empty, and returns
+    /// the conditions that it adds.
+    fn skip(&mut self, around: &str) -> Vec<String> {
+        if around.is_empty() {
+            self.is_skipped = true;
+            Vec::new()
+        } else {
+            vec![self.add_condition(&format!("skipped in {around}"))]
+        }
+    }
+}
+
+fn numbered(condition: &str, number: usize) -> String {
+    format!("{condition} ({number})")
 }
 
 impl Found {
@@ -198,13 +221,26 @@ impl Found {
                 if let Some(open) = self.open.last_mut() {
                     match inside {
                         Role::Skip => {
-                            let condition = deciding(open, language, place);
-                            take(&mut self.left, condition.len())?;
-                            if condition.is_empty() {
-                                open.is_skipped = true;
+                            let around = deciding(open, language, place);
+                            take(&mut self.left, around.len())?;
+                            open.skip(&around);
+                        }
+                        Role::Marker(conditions) => {
+                            let around = deciding(open, language, place);
+                            let size = |condition: &String| condition.len() + around.len();
+                            let size: usize = conditions.iter().map(size).sum();
+                            take(&mut self.left, around.len() + size)?;
+                            let conditions = if conditions.is_empty() {
+                                open.skip(&around)
                             } else {
-                                open.add_condition(format!("skipped in {condition}"));
-                            }
+                                let end = if around.is_empty() { "" } else { " in " };
+                                let conditions = conditions.into_iter();
+                                conditions
+                                    .map(|it| open.add_condition(&format!("{it}{end}{around}")))
+                                    .collect()
+                            };
+                            let line = line(node);
+                            open.markers.push(Marker { line, conditions });
                         }
                         Role::Assertion if open.is_test => {
                             self.tests.all[open.first].assertions += 1;
@@ -229,9 +265,10 @@ impl Found {
             is_test,
             is_skipped: scope.is_skipped,
             conditions: BTreeMap::new(),
+            markers: Vec::new(),
         };
         for condition in scope.conditions {
-            open.add_condition(condition);
+            open.add_condition(&condition);
         }
         self.open.push(open);
         take(&mut self.left, name.len())?;
@@ -250,6 +287,7 @@ impl Found {
                 line: line(node),
                 is_ignored: false,
                 conditions: Vec::new(),
+                markers: Vec::new(),
                 should_panic: false,
                 assertions: 0,
                 code,
@@ -273,16 +311,20 @@ impl Found {
         let Some(open) = self.open.pop_if(|open| open.depth == depth) else {
             return Ok(());
         };
-        let numbered =
-            |(condition, count)| (1..=count).map(move |number| format!("{condition} ({number})"));
-        let conditions: Vec<String> = open.conditions.into_iter().flat_map(numbered).collect();
-        let size: usize = conditions.iter().map(String::len).sum();
+        let each = |(condition, count): (String, usize)| {
+            (1..=count).map(move |number| numbered(&condition, number))
+        };
+        let conditions: Vec<String> = open.conditions.into_iter().flat_map(each).collect();
+        let of_markers = open.markers.iter().flat_map(|marker| &marker.conditions);
+        let size: usize = conditions.iter().chain(of_markers).map(String::len).sum();
+        let size = size + size_of_val(&*open.markers);
         for test in &mut self.tests.all[open.first..] {
             take(&mut self.left, size)?;
             if open.is_skipped {
                 test.is_ignored = true;
             }
             test.conditions.extend_from_slice(&conditions);
+            test.markers.extend_from_slice(&open.markers);
         }
         Ok(())
     }
@@ -321,9 +363,11 @@ pub(crate) fn text(node: Node<'_>, source: &str) -> String {
         if node.is_extra() {
             continue;
         }
-        if node.child_count() == 0 {
+        // In Python, the text of a string has only its escapes as children.
+        if node.child_count() == 0 || node.kind() == "string_content" {
             text.push_str(&source[node.byte_range()]);
             text.push(' ');
+            continue;
         }
         let children = left.len();
         left.extend(node.children(&mut node.walk()));

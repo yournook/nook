@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use clap::Args;
-use nook_core::config::{OnFail, load_project};
+use nook_core::config::OnFail;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Subject, Verdict,
@@ -129,13 +129,14 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop) = match here.connection.request(&request)? {
+        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
             Response::Tasks {
                 tasks,
                 next,
                 issues,
                 stop,
-            } => (tasks, next, issues, stop),
+                hints,
+            } => (tasks, next, issues, stop, hints),
             other => return Err(client::unexpected(other)),
         };
         if closed {
@@ -159,10 +160,8 @@ pub fn status(
                 let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
-            if let Ok((_, loaded)) = load_project(&here.nook, &here.name()) {
-                for hint in loaded.config.kind_hints() {
-                    let _ = write!(text, "\n{}\n", one_line(&hint));
-                }
+            for hint in hints {
+                let _ = write!(text, "\n{}\n", one_line(&hint));
             }
             text
         }

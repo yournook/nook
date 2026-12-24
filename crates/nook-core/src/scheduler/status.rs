@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use super::Scheduler;
 use crate::Error;
 use crate::activity::Activity;
+use crate::config::Config;
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
@@ -26,6 +27,14 @@ impl Scheduler {
             task.into()
         };
         Ok(tasks.into_iter().map(report).collect())
+    }
+
+    /// The [`Config::kind_hints`] of `project`, or none if its settings cannot be read, which
+    /// a new task reports. The daemon keeps the settings, so this usually starts no git. A
+    /// command would have to start it each time.
+    pub(crate) async fn kind_hints(&self, project: &ProjectName) -> Vec<String> {
+        let config = self.config_of(project).await;
+        config.as_ref().map_or_else(Vec::new, Config::kind_hints)
     }
 
     /// What the agent or the gate of every task of `project` that is active does now, for

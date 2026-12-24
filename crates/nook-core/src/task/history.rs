@@ -95,6 +95,8 @@ pub(crate) struct History {
 pub(crate) struct Run {
     /// Whether the user talks to the agent on a terminal.
     pub(crate) talks: bool,
+    /// Whether the user resumed the task with it.
+    resumes: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
@@ -319,6 +321,7 @@ impl History {
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
         self.runs.push(Run {
             talks: change.interactive().unwrap_or(self.talks()),
+            resumes: change.resumes,
             ..Run::default()
         });
         let run = self.run();
@@ -410,6 +413,15 @@ impl History {
         self.runs.last().is_some_and(|run| run.talks)
     }
 
+    /// The change that the task goes back to if nothing happens in the conversation of the last
+    /// run. `None` in the first run, and if the user resumed a Passed task: that one is Passed
+    /// again only after its gates or by a person.
+    pub(crate) fn if_untouched(&self) -> Option<StateChanged> {
+        let resumes = self.runs.last().is_some_and(|run| run.resumes);
+        let stopped = self.stopped.clone()?;
+        (!resumes || stopped.to != TaskState::Passed).then_some(stopped)
+    }
+
     /// Whether the task was created for that. A retry runs as the task was created,
     /// also after a conversation.
     pub(crate) fn was_created_to_talk(&self) -> bool {
@@ -461,11 +473,12 @@ impl History {
     }
 }
 
-/// What happens to the task if the run that starts with `change` changes nothing.
+/// What happens to the task if the run that starts with `change` changes nothing. A resumed task
+/// needs a new verdict, also if it had passed.
 fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
     let is_fix = { change.retry.as_ref() }.is_some_and(|retry| !retry.fix.is_empty());
     match change.from {
-        TaskState::Passed => Some(Trigger::NothingChanged),
+        TaskState::Passed if !change.resumes => Some(Trigger::NothingChanged),
         TaskState::Failed if is_fix => Some(Trigger::NothingFixed),
         _ => None,
     }
@@ -482,8 +495,8 @@ mod tests {
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        AgentUnheard, CopiedFile, Event, OperationRefused, PullRequest, Retry, StateChanged,
-        WorktreePrepared,
+        AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
+        StateChanged, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -546,7 +559,7 @@ mod tests {
     /// The proofs in `formal/` take this for granted, because the transition table does not
     /// say it.
     #[test]
-    fn only_a_run_that_began_from_passed_passes_without_a_change() {
+    fn only_a_run_that_began_from_passed_and_resumes_nothing_passes_without_a_change() {
         let mut starts = 0;
         for (from, trigger, _) in transitions() {
             let Some(from) = from else { continue };
@@ -562,15 +575,69 @@ mod tests {
                     interactive: false,
                     fix,
                 });
+                let resumes = [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger);
                 let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
                 assert_eq!(
                     if_unchanged == Some(Trigger::NothingChanged),
-                    from == TaskState::Passed,
+                    from == TaskState::Passed && !resumes,
                     "{from} on {trigger}"
                 );
             }
         }
         assert_ne!(starts, 0);
+    }
+
+    /// The proofs take this for granted too.
+    #[test]
+    fn an_untouched_conversation_goes_back_but_not_to_passed_if_it_was_resumed() {
+        let back = |ended: Trigger, again: Option<Trigger>| {
+            let mut change = changed(TaskState::Verifying, ended);
+            let mut events = vec![Event::StateChanged(change.clone())];
+            if let Some(again) = again {
+                change = changed(change.to, again);
+                events.push(Event::StateChanged(change));
+            }
+            history(events).if_untouched().map(|stop| stop.to)
+        };
+        for (ended, state) in [
+            (Trigger::ChecksPassed, TaskState::Passed),
+            (Trigger::CheckFailed, TaskState::Failed),
+            (Trigger::SignalsFound, TaskState::NeedsReview),
+        ] {
+            assert_eq!(back(ended, Some(Trigger::Talk)), Some(state));
+            let resumed = (state != TaskState::Passed).then_some(state);
+            assert_eq!(back(ended, Some(Trigger::Resume)), resumed);
+            assert_eq!(back(ended, Some(Trigger::ResumeAtLimit)), resumed);
+        }
+        let first = vec![Event::TaskCreated(created("nook/1"))];
+        assert_eq!(history(first).if_untouched(), None);
+    }
+
+    #[test]
+    fn what_was_found_holds_again_if_the_conversation_to_go_on_with_is_gone() {
+        let commit = Event::CommitRecorded(CommitRecorded {
+            commit: "c0ffee".to_owned(),
+            created: true,
+        });
+        let mut resume = changed(TaskState::Failed, Trigger::Resume);
+        resume.retry = Some(Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        });
+        let resumed = vec![commit, Event::StateChanged(resume)];
+        assert_eq!(history(resumed.clone()).found.commit, None);
+
+        let gone = |from| Event::StateChanged(changed(from, Trigger::ConversationGone));
+        let started = changed(TaskState::Preparing, Trigger::PreparationSucceeded);
+        for last in [
+            vec![gone(TaskState::Preparing)],
+            vec![Event::StateChanged(started), gone(TaskState::Running)],
+        ] {
+            let history = history([resumed.clone(), last].concat());
+            assert_eq!(history.found.commit.as_deref(), Some("c0ffee"));
+        }
     }
 
     #[test]

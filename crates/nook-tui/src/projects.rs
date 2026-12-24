@@ -315,6 +315,7 @@ mod tests {
             decision: None,
             retry: None,
             interrupted: false,
+            resumes: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,

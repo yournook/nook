@@ -120,6 +120,30 @@ pub enum Trigger {
     /// its checks run again, with a free slot. The user asked for it, or the pull request of a
     /// Passed task would show changes that were merged already.
     Update,
+    /// Nook runs the agent of a Failed task, or of one in Error, again by itself, because a
+    /// rule says so, with a free slot.
+    AutoRetry,
+    /// The same if there is no free slot, or something else holds the task back.
+    AutoRetryAtLimit,
+    /// The user let the agent of a task that has ended go on in the conversation that it had,
+    /// with a free slot.
+    Resume,
+    /// The same if there is no free slot, or something else holds the task back.
+    ResumeAtLimit,
+    /// What kept the agent of a task from its work is over, and there is a free slot: the limit
+    /// of the plan at which it stopped, or too little disk space or memory to start it.
+    ConditionMet,
+    /// The limit of the plan is over, but there is no free slot, or something else holds the
+    /// task back.
+    ConditionMetAtLimit,
+    /// There is too little disk space or memory to start a queued task. It stays in the queue,
+    /// and the reason of the change says what is missing.
+    ResourcesLow,
+    /// An earlier daemon stopped while the checks of the task ran, and this one runs them again.
+    ChecksRestarted,
+    /// The conversation in which the agent was to go on is gone, which may show only after the
+    /// start. The user is asked whether to retry the task.
+    ConversationGone,
 }
 
 impl Trigger {
@@ -135,23 +159,29 @@ impl Trigger {
 ///
 /// Both matches name every case, so a new state or trigger does not compile
 /// until it has a place in the table.
+#[expect(clippy::too_many_lines, reason = "it is the whole transition table")]
 fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use TaskState::{
         Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
         Verifying, Waiting,
     };
     use Trigger::{
-        AgentFailed, AgentSucceeded, AgentTimedOut, Approve, Cancel, ChangesConflict, CheckFailed,
-        CheckNotStarted, ChecksPassed, Clean, CommitFailed, DaemonCrashed, DependenciesMet,
-        DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge, NothingChanged, NothingFixed,
-        PreparationFailed, PreparationSucceeded, Recheck, Reject, Retry, RetryAtLimit, Run,
-        RunAtLimit, RunWaiting, SettingsChanged, SignalsFound, SlotFreed, Talk, Update,
+        AgentFailed, AgentSucceeded, AgentTimedOut, Approve, AutoRetry, AutoRetryAtLimit, Cancel,
+        ChangesConflict, CheckFailed, CheckNotStarted, ChecksPassed, ChecksRestarted, Clean,
+        CommitFailed, ConditionMet, ConditionMetAtLimit, ConversationGone, DaemonCrashed,
+        DependenciesMet, DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge, NothingChanged,
+        NothingFixed, PreparationFailed, PreparationSucceeded, Recheck, Reject, ResourcesLow,
+        Resume, ResumeAtLimit, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting, SettingsChanged,
+        SignalsFound, SlotFreed, Talk, Update,
     };
 
     let accepted = match from {
         None => matches!(trigger, Run | RunAtLimit | RunWaiting),
         Some(Waiting) => matches!(trigger, DependenciesMet | Cancel | Drop),
-        Some(Queued) => matches!(trigger, SlotFreed | DependencyOpen | Cancel | Drop),
+        Some(Queued) => matches!(
+            trigger,
+            SlotFreed | DependencyOpen | Cancel | Drop | ConditionMet | ResourcesLow
+        ),
         Some(Preparing) => matches!(
             trigger,
             PreparationSucceeded
@@ -159,6 +189,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | ChangesConflict
                 | Interrupted
                 | DaemonCrashed
+                | ConversationGone
         ),
         Some(Running) => matches!(
             trigger,
@@ -169,6 +200,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | DaemonCrashed
                 | NothingChanged
                 | NothingFixed
+                | ConversationGone
         ),
         Some(Verifying) => matches!(
             trigger,
@@ -180,14 +212,26 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | CheckNotStarted
                 | Interrupted
                 | DaemonCrashed
+                | ChecksRestarted
         ),
         Some(NeedsReview) => matches!(
             trigger,
-            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Fix | FixAtLimit | Update
+            Approve
+                | Reject
+                | Clean
+                | Drop
+                | Merge
+                | Recheck
+                | Talk
+                | Fix
+                | FixAtLimit
+                | Update
+                | Resume
+                | ResumeAtLimit
         ),
         Some(Passed) => matches!(
             trigger,
-            Clean | Drop | Merge | Talk | Fix | FixAtLimit | Update
+            Clean | Drop | Merge | Talk | Fix | FixAtLimit | Update | Resume | ResumeAtLimit
         ),
         Some(Failed) => matches!(
             trigger,
@@ -201,13 +245,28 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Fix
                 | FixAtLimit
                 | Update
+                | AutoRetry
+                | AutoRetryAtLimit
+                | Resume
+                | ResumeAtLimit
         ),
         Some(Error) => matches!(
             trigger,
-            Clean | Drop | Recheck | Retry | RetryAtLimit | Talk
+            Clean
+                | Drop
+                | Recheck
+                | Retry
+                | RetryAtLimit
+                | Talk
+                | AutoRetry
+                | AutoRetryAtLimit
+                | Resume
+                | ResumeAtLimit
+                | ConditionMet
+                | ConditionMetAtLimit
         ),
         Some(Cleaned | Merged) => false,
-        Some(Dropped) => matches!(trigger, Retry | RetryAtLimit),
+        Some(Dropped) => matches!(trigger, Retry | RetryAtLimit | Resume | ResumeAtLimit),
     };
     if !accepted {
         return Err(crate::Error::other(format!(
@@ -216,14 +275,15 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         )));
     }
     Ok(match trigger {
-        Run | Retry | Fix | SlotFreed => Preparing,
+        Run | Retry | Fix | SlotFreed | AutoRetry | Resume | ConditionMet => Preparing,
         RunWaiting | DependencyOpen | ChangesConflict => Waiting,
-        RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet => Queued,
+        RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet | AutoRetryAtLimit
+        | ResumeAtLimit | ConditionMetAtLimit | ResourcesLow => Queued,
         PreparationSucceeded | Talk => Running,
-        AgentSucceeded | Recheck | Update => Verifying,
+        AgentSucceeded | Recheck | Update | ChecksRestarted => Verifying,
         ChecksPassed | Approve | NothingChanged => Passed,
         SignalsFound => NeedsReview,
-        CheckFailed | Reject | NothingFixed => Failed,
+        CheckFailed | Reject | NothingFixed | ConversationGone => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
         | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
@@ -352,6 +412,7 @@ impl StateChanged {
             decision: None,
             retry: None,
             interrupted: trigger == Trigger::Interrupted,
+            resumes: matches!(trigger, Trigger::Resume | Trigger::ResumeAtLimit),
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
@@ -370,6 +431,7 @@ impl StateChanged {
             decision: stop.decision,
             retry: None,
             interrupted: false,
+            resumes: false,
             more_time: Vec::new(),
             usage_limit: None,
         }
@@ -433,7 +495,7 @@ mod tests {
     use proptest::prelude::*;
     use proptest::sample::select;
 
-    use super::Trigger;
+    use super::{Trigger, transitions};
     use crate::Error;
     use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
     use crate::paths::NookDir;
@@ -448,9 +510,9 @@ mod tests {
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
     /// issue #108, the merge of issue #111, the fix of issue #145, the waiting for other
-    /// tasks of issue #320, the update of issue #332, and the fix of its conflicts of issue
-    /// #427.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 65] = [
+    /// tasks of issue #320, the update of issue #332, the fix of its conflicts of issue #427,
+    /// and the runs that go on or start again without a new task, of issue #478.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 86] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (None, Trigger::RunWaiting, Waiting),
@@ -516,6 +578,27 @@ mod tests {
         (Some(NeedsReview), Trigger::Update, Verifying),
         (Some(Passed), Trigger::Update, Verifying),
         (Some(Failed), Trigger::Update, Verifying),
+        (Some(Failed), Trigger::AutoRetry, Preparing),
+        (Some(Failed), Trigger::AutoRetryAtLimit, Queued),
+        (Some(Errored), Trigger::AutoRetry, Preparing),
+        (Some(Errored), Trigger::AutoRetryAtLimit, Queued),
+        (Some(NeedsReview), Trigger::Resume, Preparing),
+        (Some(NeedsReview), Trigger::ResumeAtLimit, Queued),
+        (Some(Passed), Trigger::Resume, Preparing),
+        (Some(Passed), Trigger::ResumeAtLimit, Queued),
+        (Some(Failed), Trigger::Resume, Preparing),
+        (Some(Failed), Trigger::ResumeAtLimit, Queued),
+        (Some(Errored), Trigger::Resume, Preparing),
+        (Some(Errored), Trigger::ResumeAtLimit, Queued),
+        (Some(Dropped), Trigger::Resume, Preparing),
+        (Some(Dropped), Trigger::ResumeAtLimit, Queued),
+        (Some(Queued), Trigger::ConditionMet, Preparing),
+        (Some(Errored), Trigger::ConditionMet, Preparing),
+        (Some(Errored), Trigger::ConditionMetAtLimit, Queued),
+        (Some(Queued), Trigger::ResourcesLow, Queued),
+        (Some(Verifying), Trigger::ChecksRestarted, Verifying),
+        (Some(Preparing), Trigger::ConversationGone, Failed),
+        (Some(Running), Trigger::ConversationGone, Failed),
     ];
 
     fn table_row(from: Option<TaskState>, trigger: Trigger) -> Option<TaskState> {
@@ -672,13 +755,28 @@ mod tests {
     }
 
     #[test]
-    fn no_state_moves_to_itself() {
-        for &state in TaskState::VARIANTS {
-            for &trigger in Trigger::VARIANTS {
-                if let Ok(to) = apply(Some(state), trigger) {
-                    assert_ne!(to, state, "{state} on {trigger}");
-                }
-            }
+    fn only_a_new_reason_to_wait_and_checks_that_run_again_leave_the_state_as_it_is() {
+        let stays: Vec<(TaskState, Trigger)> = { transitions() }
+            .filter(|&(from, _, to)| from == Some(to))
+            .map(|(_, trigger, to)| (to, trigger))
+            .collect();
+        assert_eq!(
+            stays,
+            [
+                (Queued, Trigger::ResourcesLow),
+                (Verifying, Trigger::ChecksRestarted)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_change_says_whether_the_user_resumed_the_task_with_it() {
+        for (from, trigger, _) in transitions() {
+            let Some(from) = from else { continue };
+            let change = StateChanged::new(from, trigger, "r".to_owned()).unwrap();
+            let resumes = [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger);
+            assert_eq!(change.resumes, resumes, "{from} on {trigger}");
+            assert!(!StateChanged::back_to(change).resumes, "{from} {trigger}");
         }
     }
 

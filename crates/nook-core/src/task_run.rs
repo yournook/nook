@@ -172,7 +172,7 @@ impl TaskRun<'_> {
         let ended = match host {
             Some(host) => {
                 let untouched = async {
-                    let stop = history.stopped.clone()?;
+                    let stop = history.if_untouched()?;
                     let is_untouched = self.is_untouched(task, changes, &before).await;
                     if !is_untouched {
                         return None;

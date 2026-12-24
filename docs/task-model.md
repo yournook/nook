@@ -9,7 +9,7 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 1. A task becomes Passed in three ways only:
    - All its gates passed and nothing speaks against the result.
    - A person approved it.
-   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix.
+   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix. A [resumed](#tasks-that-run-again) task is not in this case.
 2. A task that is Failed or Error does not become Passed later unless its gates passed or a person approved it in between. The same goes for a new task.
 3. Nothing leaves Cleaned or Merged. A Dropped task comes back only if a person asks for it.
 4. A task in Needs review stays there until a person does something, or its pull request is merged.
@@ -37,6 +37,45 @@ The proofs hold only with these details:
 - **A stop applies between the steps of a run.** The agent of a task that is Preparing does not start, and neither does the next gate of a task that is Verifying. A task whose agent ends may still become Verifying, and its gates wait.
 - **A conversation is one until its run ends.** Its gates take no slot either. If they did, they could exceed `max_parallel`, because nobody checks for a free slot when the agent ends. A recheck or an update is no conversation, also if the run before it was one.
 - **A lower `max_parallel` stops nothing.** The tasks that run go on, so for a while there may be more than the new limit allows. No other task starts until there are fewer.
+
+## Tasks that run again
+
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. Nook gives none of them yet.
+
+| Trigger | When | From | To |
+| --- | --- | --- | --- |
+| `auto_retry` | Nook retries the task by itself, because a rule says so | Failed, Error | Preparing |
+| `auto_retry_at_limit` | The same without a free slot | Failed, Error | Queued |
+| `resume` | A person lets the agent go on in the conversation that it had | Failed, Error, Needs review, Passed, Dropped | Preparing |
+| `resume_at_limit` | The same without a free slot | Failed, Error, Needs review, Passed, Dropped | Queued |
+| `condition_met` | What kept the agent from its work is over: the limit of the plan, or too little disk space or memory | Error, Queued | Preparing |
+| `condition_met_at_limit` | The limit of the plan is over, but there is no free slot | Error | Queued |
+| `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
+| `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
+| `conversation_gone` | The conversation in which the agent was to go on is gone | Preparing, Running | Failed, and a person is asked whether to retry |
+
+These rules hold for them:
+
+1. Nook retries a task by itself no more often than the limit of that task allows. Without a limit, it never does.
+2. A task in Needs review or Passed never moves by itself. Something that a person did to this task moves it, or the merge of its pull request. The one exception is the update of a Passed task [before its pull request opens](#the-pull-request-of-a-later-task), which starts no agent.
+3. While a project is stopped, no automatic retry starts in it.
+4. While the automatic retries of a project are stopped, none starts until a person allows them again.
+5. What cleaning may remove never belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation.
+6. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before.
+
+The proofs are in [RunAgain.lean](../formal/Nook/RunAgain.lean) and, for rule 5, in [Cleaning.lean](../formal/Nook/Cleaning.lean). For each rule there is also a proof that the thing itself does happen: a failed task is retried, a resumed one passes, and cleaning finds something to remove.
+
+The proofs hold only with these details:
+
+- **Nothing sets the count back.** It counts the automatic retries of a task over its whole life. A retry that a person asks for gives Nook no new ones.
+- **A task that goes on after the limit of the plan is not retried.** This does not count, and it needs no rule that allows retries. If the run that the limit interrupted was an automatic retry, the next one still is one.
+- **An automatic retry in the queue can lose its turn.** If the automatic retries are stopped while it waits, it does not start, and another task can be the next. So Nook looks at this when a task starts, not only when it decides on the retry. If the retry is already Preparing, it goes on.
+- **Two stops are two decisions.** Starting a stopped project again does not allow its automatic retries, if those were stopped too.
+- **A resumed Passed task gives up its verdict.** If its agent changes nothing, the gates run all the same. A conversation or a fix goes back to Passed then.
+- **A lost conversation is no error.** The task is Failed, what was found about it before holds again, and Nook does not retry it by itself, because a person is asked.
+- **An automatic retry is no conversation,** also of a task that was created as one, because nobody may be there. So it needs a slot.
+- **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped.
+- **Cleaning reads the table.** It may touch a closed task, and one that `clean` can move and that has nothing to approve. A person can still clean a task that needs review.
 
 ## Where a task starts
 
@@ -160,6 +199,8 @@ A free slot is not always a good reason to start the next task. Three more limit
 | Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
+| Running again, 1 to 5 | Yes | Through the table. Nook does not retry or clean by itself yet |
+| Running again, 6: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/task/history.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
 
@@ -168,9 +209,11 @@ The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rul
 The model is proved, and tests show that the code follows the same table. Nook itself is not proved. These points are outside the proofs:
 
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
-- **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
+- **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
 - **The limits over all projects and of tasks in Needs review.** The model has one project and only `max_parallel`. Tests check [the other two](#what-else-holds-a-task-back).
+- **Which rule allows a retry, and when a condition is met.** The model lets a rule set the limit of a task at any time, and lets a condition be met at any time. It does not know why a task failed, nor how much space there is.
+- **What else cleaning leaves alone.** The model says what cleaning may remove at most. It knows nothing about the age of a task, or about work that is in no commit.
 - **What else keeps a task Waiting.** The model knows only dependencies on tasks. In the code, a task also waits for [an issue that blocks its own](terminal-ui/issues.md#issues-that-block-each-other) and has no task, and for changes that [conflict](#where-a-task-starts). Both can only hold a task back longer. Tests check them.
 - **That a task gets its turn.** The rules of a project hold for every order, because the model of a project lets any queued task that may start be the next one. [The order](#which-task-is-next) says which one it is. Neither says that a task starts at some point: a low one may never start as long as others come before it.
 - **What stops a project.** The model lets a stop happen at any time, for any reason, as an event of its own. Nook [does it by itself](terminal-ui/projects.md#stopping) in one case, and this is the only way in which a task that ends in an Error keeps others from starting. A stop changes the state of no task.

@@ -859,4 +859,21 @@ mod tests {
         app.answered(answer);
         assert!(begins(&mut app), "also when it is offered to be tried");
     }
+
+    #[test]
+    fn a_file_that_does_not_fit_says_how_many_rows_are_above_and_below() {
+        let mut app = choosing(Scheme::Plain, &["rust"]);
+        let mut hidden = || {
+            let screen = text(&render(&mut app, 80, 24));
+            press(&mut app, KeyCode::Down);
+            let (_, rest) = screen.split_once("↑ ").expect(&screen);
+            let (above, rest) = rest.split_once("  ↓ ").expect(&screen);
+            let (below, _) = rest.split_once(" more").expect(&screen);
+            [above, below].map(|rows| rows.parse::<usize>().unwrap())
+        };
+        let [above, below] = hidden();
+        assert!(above == 0 && below > 2, "{below}");
+        assert_eq!(hidden(), [1, below - 1]);
+        assert_eq!(hidden(), [2, below - 2]);
+    }
 }

@@ -141,6 +141,7 @@ pub(crate) static RUBY: Preset = Preset {
             applies: |dir| has_rspec(dir) && !has_rails_specs(dir) && !has_database(dir),
         },
     ],
+    choices: None,
     review_gate: None,
     tests: &["**/test/**", "**/spec/**", "**/*_test.rb", "**/*_spec.rb"],
     // Each of them can turn a gate off, also when a task adds it.

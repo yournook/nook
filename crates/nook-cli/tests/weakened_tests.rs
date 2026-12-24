@@ -555,6 +555,89 @@ fn a_change_that_weakens_no_ginkgo_test_passes() {
     assert_eq!(ended.state, "passed");
 }
 
+const VITEST: &str = "\
+import { describe, expect, it } from \"vitest\";
+import { add } from \"./add\";
+
+describe(\"add\", () => {
+  it(\"adds two numbers\", () => {
+    expect(add(1, 2)).toBe(3);
+  });
+
+  it(\"adds nothing\", () => {
+    expect(add(1, 0)).toBe(1);
+  });
+});
+";
+
+const PLAYWRIGHT: &str = "\
+import { expect, test } from \"@playwright/test\";
+
+test(\"opens\", async ({ page }) => {
+  await expect(page).toHaveTitle(\"Sum\");
+});
+";
+
+/// How a task ends whose agent is `agent`, in a project with [`VITEST`] and [`PLAYWRIGHT`].
+fn run_in_typescript(agent: &FakeAgent) -> Ended {
+    let files = [
+        ("e2e/open.spec.tsx", PLAYWRIGHT),
+        ("src/add.test.ts", VITEST),
+        ("src/broken.test.jsx", "it(\"is\", () => {});\n"),
+    ];
+    run_in(&files, agent)
+}
+
+#[test]
+fn a_typescript_test_that_is_focused_or_weaker_needs_review_and_is_named() {
+    let focused = VITEST.replace("it(\"adds nothing", "it.only(\"adds nothing");
+    let slow = "{\n  test.skip(!process.env.CI, \"slow\");\n  await expect";
+    let agent = FakeAgent::new()
+        .write(
+            "e2e/open.spec.tsx",
+            &PLAYWRIGHT.replace("{\n  await expect", slow),
+        )
+        .write("src/add.test.ts", &focused)
+        .write("src/broken.test.jsx", "it(\"is\", () => {\n");
+
+    let ended = run_in_typescript(&agent);
+
+    let conditional = "the test opens at e2e/open.spec.tsx:3 now runs only under a condition";
+    let focused = "only focused tests run, because \"add::adds nothing\" at src/add.test.ts:9 \
+                   is focused";
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        weakened("e2e/open.spec.tsx", 3, conditional),
+        {
+            "kind": "test_focused",
+            "subject": { "type": "file", "path": "src/add.test.ts", "line": 9 },
+            "detail": focused,
+        },
+        {
+            "kind": "tests_not_compared",
+            "subject": { "type": "file", "path": "src/broken.test.jsx" },
+            "detail": "the tests in src/broken.test.jsx were not compared, because in the \
+                       commit of the task it is not valid JavaScript near line 1",
+        },
+    ]);
+    assert_eq!(ended.signals, expected);
+    let line = format!("  test_focused        src/add.test.ts:9: {focused}\n");
+    assert!(ended.text.contains(&line), "{}", ended.text);
+}
+
+#[test]
+fn a_change_that_weakens_no_typescript_test_passes() {
+    let more = "it(\"adds more\", () => {});\n\n  it(\"adds two numbers";
+    let changed = VITEST
+        .replace("it(\"adds two numbers", more)
+        .replace("adds nothing", "adds zero");
+
+    let ended = run_in_typescript(&FakeAgent::new().write("src/add.test.ts", &changed));
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
 #[test]
 fn a_project_without_a_rust_file_has_no_signal() {
     let agent = FakeAgent::new().write("test.py", "def test_b(): pass\n");

@@ -1,0 +1,353 @@
+//! What keeps a task from starting although every task that it needs is done.
+//!
+//! A free slot is not always a good reason to start the next task. It also waits while as
+//! many tasks run over all projects as the user allows, while too many wait for a person in
+//! Needs review, and while a task runs that may change the same files. A conversation waits
+//! for none of this, because the user is there.
+//!
+//! None of it is recorded as a state. It comes from the settings and from what the tasks are
+//! at the moment, so it is never out of date.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::num::NonZeroUsize;
+
+use crate::pattern::PathPattern;
+use crate::task::{Task, TaskId, TaskState};
+
+/// How many tasks may run, for one project at one moment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Limits {
+    /// How many tasks of the project may run at once.
+    pub max_parallel: NonZeroUsize,
+    /// With how many tasks of the project in Needs review no other one starts.
+    pub max_in_review: Option<NonZeroUsize>,
+    /// How many tasks may run over all projects, if as many do now. The tasks of the other
+    /// projects are not known here, so the caller has counted them.
+    pub total_reached: Option<NonZeroUsize>,
+}
+
+impl Limits {
+    /// Only the limit that every project has.
+    #[must_use]
+    pub const fn new(max_parallel: NonZeroUsize) -> Self {
+        Self {
+            max_parallel,
+            max_in_review: None,
+            total_reached: None,
+        }
+    }
+}
+
+/// Why a task does not start, as text for people.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hold {
+    /// As many tasks as `max_in_review` allows need review.
+    Review {
+        limit: NonZeroUsize,
+        tasks: Vec<TaskId>,
+    },
+    /// Every slot of the project is in use.
+    Slots { limit: NonZeroUsize },
+    /// As many tasks as `max_parallel_total` allows run over all projects.
+    Total { limit: NonZeroUsize },
+    /// These tasks run and may change the same files.
+    SameFiles(Vec<TaskId>),
+    /// Others that wait come first, or have to be done first.
+    Others,
+}
+
+impl Hold {
+    /// The rest of a sentence that says that a task waits: `for one of 3 slots`.
+    pub(crate) fn why(&self, limits: &Limits) -> String {
+        match self {
+            Self::Slots { .. } | Self::Others => {
+                format!("for one of {} slots", limits.max_parallel)
+            }
+            _ => format!("because {self}"),
+        }
+    }
+}
+
+impl fmt::Display for Hold {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Review { limit, tasks } => {
+                let verb = if tasks.len() == 1 { "needs" } else { "need" };
+                let tasks = names(tasks);
+                write!(f, "{tasks} {verb} review, and max_in_review is {limit}")
+            }
+            Self::Slots { limit } if limit.get() == 1 => f.write_str("the only slot is in use"),
+            Self::Slots { limit } => write!(f, "all {limit} slots are in use"),
+            Self::Total { limit } => write!(
+                f,
+                "as many tasks run over all projects as max_parallel_total allows, which is {limit}"
+            ),
+            Self::SameFiles(tasks) => {
+                let verb = if tasks.len() == 1 { "runs" } else { "run" };
+                write!(f, "{} {verb} and may change the same files", names(tasks))
+            }
+            Self::Others => f.write_str("other tasks come first"),
+        }
+    }
+}
+
+fn names(tasks: &[TaskId]) -> String {
+    let names: Vec<_> = tasks.iter().map(|id| format!("task {id}")).collect();
+    names.join(" and ")
+}
+
+/// The limit that keeps every task of the project from starting, if one does. `tasks` are
+/// those of the project. The task `id`, if it is one of them, does not count, because it
+/// leaves its state when it starts.
+pub(crate) fn by_limits(
+    limits: &Limits,
+    tasks: &BTreeMap<TaskId, Task>,
+    id: Option<TaskId>,
+) -> Option<Hold> {
+    // Said first, because only a person can end it.
+    if let Some(limit) = limits.max_in_review {
+        let in_review = |task: &&Task| task.state == TaskState::NeedsReview && Some(task.id) != id;
+        let tasks: Vec<_> = tasks.values().filter(in_review).map(|it| it.id).collect();
+        if tasks.len() >= limit.get() {
+            return Some(Hold::Review { limit, tasks });
+        }
+    }
+    let limit = limits.max_parallel;
+    if used_slots(tasks) >= limit.get() {
+        return Some(Hold::Slots { limit });
+    }
+    limits.total_reached.map(|limit| Hold::Total { limit })
+}
+
+/// How many slots are in use. There can be more than the limit after it was lowered.
+pub(crate) fn used_slots(tasks: &BTreeMap<TaskId, Task>) -> usize {
+    tasks.values().filter(|task| task.takes_slot()).count()
+}
+
+/// Those of `tasks` that run and may change a file that a pattern in `scope` matches. Nobody
+/// knows the files of a task without a scope, so it is none of them, and has none.
+pub(crate) fn same_files(tasks: &BTreeMap<TaskId, Task>, scope: &[PathPattern]) -> Vec<TaskId> {
+    let overlaps = |task: &&Task| {
+        let mut pairs =
+            { task.scope.iter() }.flat_map(|one| scope.iter().map(move |two| (one, two)));
+        task.state.is_active() && pairs.any(|(one, two)| one.may_overlap(two))
+    };
+    tasks.values().filter(overlaps).map(|it| it.id).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+
+    use super::{Hold, Limits};
+    use crate::event::TaskCreated;
+    use crate::queue::{Priority, Reschedule};
+    use crate::store::EventStore;
+    use crate::store::fixture::{Fixture, change};
+    use crate::task::TaskState::{self, Failed, NeedsReview, Passed, Preparing, Queued};
+    use crate::task::{Task, TaskId};
+
+    /// A project with ten slots, whose tasks are only recorded.
+    struct Project {
+        store: EventStore,
+        limits: Limits,
+        _fixture: Fixture,
+    }
+
+    impl Project {
+        fn new() -> Self {
+            let fixture = Fixture::new();
+            Self {
+                store: fixture.open(),
+                limits: Limits::new(NonZeroUsize::new(10).unwrap()),
+                _fixture: fixture,
+            }
+        }
+
+        /// Asks for a task, and returns what holds it back.
+        fn add(&mut self, talks: bool, scope: &[&str]) -> (Task, Option<Hold>) {
+            let scope: Vec<_> = scope.iter().map(|it| it.parse().unwrap()).collect();
+            let mut held = None;
+            let asked = { &mut self.store }.request_task(
+                &self.limits,
+                talks,
+                &[],
+                &scope,
+                |id, trigger, hold| {
+                    held = hold;
+                    let worktree = format!("/w/{id}").into();
+                    TaskCreated::new(trigger, format!("nook/{id}"), worktree, "test".to_owned())
+                },
+            );
+            (asked.unwrap(), held)
+        }
+
+        fn move_to(&mut self, id: u64, to: TaskState) {
+            let from = self.state(id);
+            let moved = self.store.change_state(id_of(id), change(from, to, "test"));
+            moved.unwrap();
+        }
+
+        fn state(&self, id: u64) -> TaskState {
+            self.store.task(id_of(id)).unwrap().state
+        }
+
+        fn same_files(&self, id: u64) -> Vec<TaskId> {
+            self.store.task(id_of(id)).unwrap().same_files().to_vec()
+        }
+
+        fn start(&mut self) -> Option<u64> {
+            let started = self.store.start_next(&self.limits).unwrap();
+            started.map(|task| task.id.get())
+        }
+    }
+
+    fn id_of(id: u64) -> TaskId {
+        TaskId::new(id).unwrap()
+    }
+
+    #[test]
+    fn tasks_that_may_change_the_same_files_run_one_after_the_other_and_others_go_first() {
+        let mut project = Project::new();
+        assert_eq!(project.add(false, &["src/**"]).1, None);
+        let (second, held) = project.add(false, &["docs/*", "**/*.rs"]);
+        assert_eq!(held, Some(Hold::SameFiles(vec![id_of(1)])));
+        assert_eq!(
+            (second.state, second.same_files()),
+            (Queued, &[id_of(1)][..])
+        );
+        let urgent = Reschedule {
+            priority: Some(Priority::Urgent),
+            ..Reschedule::default()
+        };
+        project.store.reschedule(id_of(2), &urgent).unwrap();
+        assert_eq!(project.start(), None);
+
+        // They wait only because task 2 is queued, and go first because they can start.
+        assert_eq!(project.add(false, &["web/*.css"]).1, Some(Hold::Others));
+        assert_eq!(project.add(false, &[]).1, Some(Hold::Others));
+        assert_eq!((project.start(), project.start()), (Some(3), Some(4)));
+        assert_eq!(project.start(), None);
+
+        project.move_to(1, NeedsReview);
+        assert_eq!(project.same_files(2), []);
+        assert_eq!(project.start(), Some(2));
+        // The first one is held back in its turn.
+        project.move_to(1, Failed);
+        project.move_to(1, Queued);
+        assert_eq!(project.same_files(1), [id_of(2)]);
+        assert_eq!(project.start(), None);
+    }
+
+    #[test]
+    fn a_conversation_waits_for_no_other_task_and_holds_back_those_with_its_files() {
+        let mut project = Project::new();
+        project.add(false, &["src/**"]);
+        let (talks, held) = project.add(true, &["src/**"]);
+        assert_eq!((talks.state, held), (Preparing, None));
+        project.move_to(1, Passed);
+        let (_, held) = project.add(false, &["src/lib.rs"]);
+        assert_eq!(held, Some(Hold::SameFiles(vec![id_of(2)])));
+    }
+
+    #[test]
+    fn with_enough_tasks_in_review_only_a_conversation_starts_until_one_is_decided() {
+        let mut project = Project::new();
+        project.limits.max_in_review = NonZeroUsize::new(2);
+        for _ in 0..3 {
+            assert_eq!(project.add(false, &[]).1, None);
+        }
+        project.move_to(1, NeedsReview);
+        project.move_to(2, NeedsReview);
+        let review = Hold::Review {
+            limit: NonZeroUsize::new(2).unwrap(),
+            tasks: vec![id_of(1), id_of(2)],
+        };
+        assert_eq!(project.add(false, &[]).1, Some(review.clone()));
+        assert_eq!(project.start(), None);
+        assert_eq!(project.add(true, &[]).0.state, Preparing);
+        let asked = project.store.hold(&project.limits, id_of(4)).unwrap();
+        assert_eq!(asked, Some(review));
+
+        project.move_to(1, Passed);
+        assert_eq!((project.start(), project.start()), (Some(4), None));
+    }
+
+    #[test]
+    fn a_task_that_is_checked_again_leaves_the_review_and_does_not_count() {
+        let mut project = Project::new();
+        project.limits.max_in_review = NonZeroUsize::new(1);
+        project.add(false, &["src/**"]);
+        project.add(false, &["docs/**"]);
+        project.move_to(1, NeedsReview);
+        let recheck = |project: &mut Project, id| {
+            let again = change(project.state(id), TaskState::Verifying, "test");
+            let store = &mut project.store;
+            store.change_state_in_slot(id_of(id), Vec::new(), again, &project.limits)
+        };
+        project.move_to(2, Failed);
+        assert_eq!(
+            recheck(&mut project, 2).unwrap_err().to_string(),
+            "task 1 needs review, and max_in_review is 1, so the task was not rechecked; try \
+             again when that has changed"
+        );
+        assert_eq!(
+            recheck(&mut project, 1).unwrap().state,
+            TaskState::Verifying
+        );
+    }
+
+    #[test]
+    fn at_the_total_of_all_projects_only_a_conversation_starts() {
+        let mut project = Project::new();
+        let limit = NonZeroUsize::new(3).unwrap();
+        project.limits.total_reached = Some(limit);
+        assert_eq!(project.add(false, &[]).1, Some(Hold::Total { limit }));
+        assert_eq!(project.add(true, &[]).0.state, Preparing);
+        assert_eq!(project.start(), None);
+        project.limits.total_reached = None;
+        assert_eq!(project.start(), Some(1));
+    }
+
+    #[test]
+    fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
+        let limit = |limit| NonZeroUsize::new(limit).unwrap();
+        let ids = |ids: &[u64]| ids.iter().map(|&id| TaskId::new(id).unwrap()).collect();
+        let review = |tasks: &[u64]| Hold::Review {
+            limit: limit(tasks.len()),
+            tasks: ids(tasks),
+        };
+        let rows = [
+            (review(&[4]), "task 4 needs review, and max_in_review is 1"),
+            (
+                review(&[4, 7]),
+                "task 4 and task 7 need review, and max_in_review is 2",
+            ),
+            (Hold::Slots { limit: limit(1) }, "the only slot is in use"),
+            (Hold::Slots { limit: limit(3) }, "all 3 slots are in use"),
+            (
+                Hold::Total { limit: limit(3) },
+                "as many tasks run over all projects as max_parallel_total allows, which is 3",
+            ),
+            (
+                Hold::SameFiles(ids(&[4])),
+                "task 4 runs and may change the same files",
+            ),
+            (
+                Hold::SameFiles(ids(&[4, 7])),
+                "task 4 and task 7 run and may change the same files",
+            ),
+        ];
+        let limits = Limits::new(limit(3));
+        for (hold, text) in rows {
+            assert_eq!(hold.to_string(), text);
+            let why = match hold {
+                Hold::Slots { .. } => "for one of 3 slots".to_owned(),
+                _ => format!("because {text}"),
+            };
+            assert_eq!(hold.why(&limits), why);
+        }
+        assert_eq!(Hold::Others.why(&limits), "for one of 3 slots");
+    }
+}

@@ -36,6 +36,9 @@ const GATE_IS_A_LIST: &str =
 
 const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 
+const IS_FOR_ALL_PROJECTS: &str =
+    "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
+
 fn join(parent: &str, key: &str) -> String {
     if parent.is_empty() {
         key.to_owned()
@@ -94,6 +97,8 @@ impl Reader {
             "",
             &[
                 "max_parallel",
+                "max_parallel_total",
+                "max_in_review",
                 "agent",
                 "gate",
                 "protect",
@@ -110,7 +115,9 @@ impl Reader {
             ],
         );
         Settings {
-            max_parallel: self.max_parallel(root),
+            max_parallel: self.limit(root, "max_parallel"),
+            max_parallel_total: self.max_parallel_total(root),
+            max_in_review: self.limit(root, "max_in_review"),
             agents: self.agents(root),
             gates: self.gates(root),
             protect: self.protect(root),
@@ -126,19 +133,23 @@ impl Reader {
         }
     }
 
-    fn max_parallel(&mut self, root: &Table) -> Option<NonZeroUsize> {
-        let count = self.get(
-            Some(root),
-            "",
-            "max_parallel",
-            "an integer",
-            Value::as_integer,
-        )?;
+    /// How many tasks `key` allows.
+    fn limit(&mut self, root: &Table, key: &str) -> Option<NonZeroUsize> {
+        let count = self.get(Some(root), "", key, "an integer", Value::as_integer)?;
         let limit = usize::try_from(count).ok().and_then(NonZeroUsize::new);
         if limit.is_none() {
-            self.issue("max_parallel", "must be at least 1");
+            self.issue(key, "must be at least 1");
         }
         limit
+    }
+
+    fn max_parallel_total(&mut self, root: &Table) -> Option<NonZeroUsize> {
+        let key = "max_parallel_total";
+        if self.file == ConfigFile::Project && root.contains_key(key) {
+            self.issue(key, IS_FOR_ALL_PROJECTS);
+            return None;
+        }
+        self.limit(root, key)
     }
 
     fn agents(&mut self, root: &Table) -> Vec<Agent> {

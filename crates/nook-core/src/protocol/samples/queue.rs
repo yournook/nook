@@ -23,6 +23,7 @@ pub(crate) fn sample_turn() -> Turn {
             state: TaskState::Dropped,
         }],
         conflict: Some(Box::new(sample_conflict())),
+        same_files: vec![TaskId::new(3).unwrap()],
     }
 }
 

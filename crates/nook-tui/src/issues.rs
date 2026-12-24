@@ -30,6 +30,8 @@ pub(crate) enum Way {
     Pick,
     /// From this issue, and the user can change it.
     Issue(Issue),
+    /// The user looks at what a task of each marked issue would be.
+    Review,
 }
 
 /// How far the list of the open issues is.
@@ -133,7 +135,7 @@ impl Form {
             Way::Issue(issue) if text.text() != self.first => {
                 self.picker.drafts.insert(issue.number, text);
             }
-            Way::Issue(_) | Way::Pick => {}
+            Way::Issue(_) | Way::Pick | Way::Review => {}
         }
         self.first.clear();
         self.suggest_branch("");
@@ -210,10 +212,14 @@ impl App {
         tasks.map(|overview| overview.id).max()
     }
 
-    /// Goes on with the chosen issue: to its text, or to the task that it has already.
-    /// Returns whether the dialog is done.
+    /// Goes on with the marked issues, or else with the chosen one: to its text, or to the
+    /// task that it has already. Returns whether the dialog is done.
     pub(crate) fn pick(&mut self, form: &mut Form) -> bool {
         form.error = None;
+        if !form.review.marked.is_empty() {
+            self.show_review(form);
+            return false;
+        }
         if matches!(form.picker.listing, Some(Listing::Failed(_))) {
             // What was missing may be there now.
             self.ask_for_issues(form);
@@ -816,7 +822,11 @@ mod tests {
         let (first, count) = (rows[0].0, rows.len());
         assert_eq!(count, 10);
         // Its number shows what is known about it, and chooses nothing.
-        click(&mut app, first);
+        let number = Rect {
+            x: first.x + 4,
+            ..first
+        };
+        click(&mut app, number);
         shows(&mut app, "─ issue #10 ─");
         press(&mut app, KeyCode::Esc);
         assert!(!screen(&mut app).contains("issue #10"));

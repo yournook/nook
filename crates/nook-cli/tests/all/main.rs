@@ -84,6 +84,8 @@ mod run_file;
 mod sandbox;
 #[path = "../scope.rs"]
 mod scope;
+#[path = "../several_issues.rs"]
+mod several_issues;
 #[path = "../status.rs"]
 mod status;
 #[path = "../stop.rs"]

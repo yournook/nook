@@ -1,6 +1,7 @@
 //! The examples of the messages of `run_all`.
 
 use crate::protocol::samples::Samples;
+use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};
 use crate::queue::Priority;
@@ -24,7 +25,8 @@ pub(crate) fn all() -> Samples {
                 PlannedTask {
                     name: Some("api".to_owned()),
                     prompt: Some("Use the table".to_owned()),
-                    issue: Some(61),
+                    issue: Some(52),
+                    read: Some(sample_issue()),
                     after: vec![
                         Needed::Name("table".to_owned()),
                         Needed::Task(TaskId::new(5).unwrap()),

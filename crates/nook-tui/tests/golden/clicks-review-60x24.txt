@@ -1,0 +1,61 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbaa
+aabbddddddddddbeeeeeeeeeeeeeeeeeeeeebbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbffffgggfffffffffffffffffffffffffffffffffffffffffffffbbaa
+aabbffffffffffffffffffffffffffffffffffffffffffffffffffffbbaa
+aabbbbbbhhhbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbiiiijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbaa
+aabbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbaa
+aabbkkkklllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbbaa
+aabbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbmmmmmmmbnnnnnnnbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabboooooooooooooooobppppppppppppbqqqqqqqqbrrrrrrrrrrbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: row 17 │ agent    claude   codex   tests                      │ [│agent claude │]; row 18 │                                                      │ [││]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+b click: 
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+c click: form None
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+d click: cursor (5, 5); row 1 N╭─ New task ─────────────────────────────────────── ✕ ─╮ [N╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+e click: cursor (10, 5); row 1 Needs you 1 [Needs you]; row 2 ▌╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+f click: row 4 │  1  #47 Delete accounts that were never con…  normal │m [│#47Delete accounts that were never con…│]; row 6 │  2  #52 Login has no rate limit               urgent │ [││]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+g click: number Some(Listed(Issue { number: 47, url: "https://github.com/yournook/app/issues/47", title: "Delete accounts that were never confirmed", body: "After 30 days." }))
+  wheel: row 4 │  1  #47 Delete accounts that were never con…  normal │m [│#47│]; row 6 │  2  #52 Login has no rate limit               urgent │ [││]
+h click: number Some(Listed(Issue { number: 52, url: "https://github.com/yournook/app/issues/52", title: "Login has no rate limit", body: "An attacker can try passwords as fast as the server answers.\n\nLimit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts." }))
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [│#52│]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+i click: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+j click: number Some(Listed(Issue { number: 57, url: "https://github.com/yournook/app/issues/57", title: "Support login with a passkey", body: "Offer it next to the password." }))
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+k click: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 10 │  4  #60 Send a receipt after a payment        normal │ [│#60Send a receipt after a payment│]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+l click: number Some(Listed(Issue { number: 60, url: "https://github.com/yournook/app/issues/60", title: "Send a receipt after a payment", body: "Customers ask for a receipt by email." }))
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+m click: row 18 │ agent    claude   codex   tests                      │ [│agent codex │]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+n click: row 18 │ agent    claude   codex   tests                      │ [│agent tests │]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+o click: asks for ["Do"]; row 20 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+p click: row 6 │  2  #52 Login has no rate limit                  low │ [│#52Login has no rate limit│]; row 20 │  enter create 4   p priority   o read   x remove     │ [│ enter create 4 ppriorityox│]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+q click: number Some(Listed(Issue { number: 52, url: "https://github.com/yournook/app/issues/52", title: "Login has no rate limit", body: "An attacker can try passwords as fast as the server answers.\n\nLimit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts." }))
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]
+r click: row 6 │  2  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]; row 7 │     by mika  not for #52 (open)                      │ [││]
+  wheel: row 6 │  2  #52 Login has no rate limit               urgent │ [││]; row 8 │  3  #57 Support login with a passkey          normal │ [│#57Support login with a passkey│]

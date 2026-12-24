@@ -5,19 +5,19 @@
   │                                                                          │h
   │ find  a word of the title, a label, or a number                          │h
   │                                                                          │m
-  │ #63   CSV files show broken characters in Excel    bug                   │h
- W│ #61   Search ignores accents                       bug                   │
-  │ #60   Send a receipt after a payment               feature               │s
-  │ #58   The sidebar jumps when a message arrives     bug                   │m
-  │ #57   Support login with a passkey                 feature               │m
-  │ #55   Crash when the config file is empty          bug           task 14 │m
- Q│ #52   Login has no rate limit                      security      task 18 │
-  │ #49   Export the customer list as CSV              feature       task 17 │m
- R│ #47   Delete accounts that were never confirmed    privacy       task 12 │
+  │ [ ] #63   CSV files show broken characters in Exc… bug                   │h
+ W│ [ ] #61   Search ignores accents                   bug                   │
+  │ [ ] #60   Send a receipt after a payment           feature               │s
+  │ [ ] #58   The sidebar jumps when a message arrives bug                   │m
+  │ [ ] #57   Support login with a passkey             feature               │m
+  │     #55   Crash when the config file is empty      bug           task 14 │m
+ Q│     #52   Login has no rate limit                  security      task 18 │
+  │     #49   Export the customer list as CSV          feature       task 17 │m
+ R│     #47   Delete accounts that were never confirm… privacy       task 12 │
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
-  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -83,75 +83,77 @@
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
-7:4-6 bold | underlined
-7:10-12 bold
-7:14-18 bold
-7:20-23 bold
-7:25-30 bold
-7:32-41 bold
-7:43-44 bold
-7:46-50 bold
+7:4-4 bold
+7:6-6 bold
+7:8-10 bold | underlined
+7:14-16 bold
+7:18-22 bold
+7:24-27 bold
+7:29-34 bold
+7:36-45 bold
+7:47-48 bold
+7:50-53 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
-8:4-6 underlined
+8:8-10 underlined
 8:77-77 bold
 9:2-2 bold
-9:4-6 underlined
+9:8-10 underlined
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
-10:4-6 underlined
+10:8-10 underlined
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
-11:4-6 underlined
+11:8-10 underlined
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
-12:4-6 underlined
-12:10-14 dim
-12:16-19 dim
-12:21-23 dim
-12:25-30 dim
-12:32-35 dim
-12:37-38 dim
-12:40-44 dim
+12:8-10 underlined
+12:14-18 dim
+12:20-23 dim
+12:25-27 dim
+12:29-34 dim
+12:36-39 dim
+12:41-42 dim
+12:44-48 dim
 12:69-72 dim
 12:74-75 dim
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
-13:4-6 underlined
-13:10-14 dim
-13:16-18 dim
-13:20-21 dim
-13:23-26 dim
-13:28-32 dim
+13:8-10 underlined
+13:14-18 dim
+13:20-22 dim
+13:24-25 dim
+13:27-30 dim
+13:32-36 dim
 13:69-72 dim
 13:74-75 dim
 13:77-77 bold
 14:2-2 bold
-14:4-6 underlined
-14:10-15 dim
-14:17-19 dim
-14:21-28 dim
-14:30-33 dim
-14:35-36 dim
-14:38-40 dim
+14:8-10 underlined
+14:14-19 dim
+14:21-23 dim
+14:25-32 dim
+14:34-37 dim
+14:39-40 dim
+14:42-44 dim
 14:69-72 dim
 14:74-75 dim
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold
-15:4-6 underlined
-15:10-15 dim
-15:17-24 dim
-15:26-29 dim
-15:31-34 dim
-15:36-40 dim
-15:42-50 dim
+15:8-10 underlined
+15:14-19 dim
+15:21-28 dim
+15:30-33 dim
+15:35-38 dim
+15:40-44 dim
+15:46-53 dim
 15:69-72 dim
 15:74-75 dim
 15:77-77 bold
@@ -169,10 +171,11 @@
 19:10-10 reversed
 19:11-14 bold | reversed
 19:15-15 reversed
-19:18-20 bold
-19:31-31 dim
-19:33-33 dim
-19:36-41 dim
+19:18-23 bold
+19:40-42 bold
+19:53-53 dim
+19:55-55 dim
+19:58-63 dim
 19:77-77 bold
 20:2-77 bold
 23:2-6 bold

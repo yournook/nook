@@ -14,7 +14,7 @@ use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::TaskCreated;
-use crate::issue::{self, NamedIssue};
+use crate::issue::{self, Issue, NamedIssue};
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
 #[cfg(doc)]
@@ -38,6 +38,10 @@ pub struct PlannedTask {
     /// The number of the issue on GitHub that the task starts from. The daemon reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<u64>,
+    /// The `issue` as the person has read it, if they did. It is a mistake if its text is
+    /// another one by now, so that no agent gets a text that they have not seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read: Option<Issue>,
     /// What has to be done before it starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<Needed>,
@@ -265,6 +269,10 @@ impl Scheduler {
             let named = issue::named_issue(git_dir, &self.0.environment, number);
             let NamedIssue { issue, is_closed } = mistakes.take(place, Field::Issue, named)?;
             let issue = issue.cleaned();
+            if { task.read.as_ref() }.is_some_and(|read| !read.has_text_of(&issue)) {
+                let message = format!("the text of issue #{number} changed after you read it");
+                mistakes.add(place, Field::Issue, message);
+            }
             Some(NamedIssue { issue, is_closed })
         });
         let written = task.prompt.as_deref();

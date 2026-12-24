@@ -36,6 +36,7 @@ mod end;
 mod fix;
 mod issues;
 mod label;
+mod plan_issues;
 mod priority;
 mod start;
 mod teardown;

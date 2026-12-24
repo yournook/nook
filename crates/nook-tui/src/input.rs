@@ -475,6 +475,8 @@ impl App {
             | Does::Method(_)
             | Does::Priority(_)
             | Does::After(_)
+            | Does::Mark(_)
+            | Does::Planned(_)
             | Does::Tab(_)
             | Does::Pick(_)) => self.click_in_form(does),
             Does::Nothing

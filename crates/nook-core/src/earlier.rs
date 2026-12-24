@@ -171,7 +171,10 @@ impl Task {
 
 /// Finds out for each of `tasks` what the earlier ones that it has the changes of are now.
 pub(crate) fn look(tasks: &mut BTreeMap<TaskId, Task>) {
+    // Only those that another one started from, because this runs for almost every event.
     let now: BTreeMap<_, _> = { tasks.values() }
+        .flat_map(|task| &task.earlier)
+        .filter_map(|earlier| tasks.get(&earlier.task))
         .map(|task| (task.id, (task.commit.clone(), closed(task))))
         .collect();
     for task in tasks.values_mut() {

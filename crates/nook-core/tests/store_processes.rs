@@ -1,9 +1,11 @@
 //! Tests that the event store stays usable while the daemon has several
 //! connections to it and another process opens and closes it.
 //!
-//! The other process is this test binary, which runs only the
-//! `other_process_fixture` test below.
+//! The other process is this test binary, which runs only one of the
+//! `…_fixture` tests below.
 
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -15,9 +17,15 @@ use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::transition::Trigger;
 use nook_test_support::TempHome;
+use rustix::fs::{FlockOperation, fcntl_lock};
+use rustix::io::Errno;
 
 const HOME_VAR: &str = "NOOK_STORE_FIXTURE_HOME";
-const ROUNDS: usize = 1000;
+/// What `other_process_fixture` prints once it has opened the store.
+const IS_RUNNING: &str = "the other process is running";
+/// Each one reads the tasks of all before it. Without the locks of SQLite, an open failed
+/// before round 300 in most runs, but not in all.
+const ROUNDS: usize = 500;
 
 fn open(nook: &NookDir) -> Result<EventStore, Error> {
     let project: ProjectName = "app".parse().expect("the name is valid");
@@ -31,12 +39,60 @@ fn open_and_close(nook: &NookDir) {
     }
 }
 
+/// This test binary, which runs only the test `fixture` for the store in `home`.
+fn other_process(home: &TempHome, fixture: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().expect("the test binary has a path"));
+    command
+        .arg(format!("store_processes::{fixture}"))
+        .args(["--exact", "--ignored", "--nocapture"])
+        .env(HOME_VAR, home.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
+}
+
+/// The `.nook` that [`other_process`] was given, or `None` if a person runs the fixture.
+fn given_nook() -> Option<PathBuf> {
+    std::env::var_os(HOME_VAR).map(|home| PathBuf::from(home).join(".nook"))
+}
+
 #[test]
 #[ignore = "runs only as the other process of `connections_survive_another_process`"]
 fn other_process_fixture() {
-    if let Some(home) = std::env::var_os(HOME_VAR) {
-        open_and_close(&NookDir::new(PathBuf::from(home).join(".nook")));
+    if let Some(nook) = given_nook().map(NookDir::new) {
+        drop(open(&nook).expect("the store should open"));
+        println!("{IS_RUNNING}");
+        open_and_close(&nook);
     }
+}
+
+#[test]
+#[ignore = "runs only as the other process of `a_store_keeps_its_lock_when_it_is_opened_again`"]
+fn lock_fixture() {
+    if let Some(nook) = given_nook() {
+        let database = nook.join("projects/app/nook.db");
+        let options = File::options().read(true).write(true).open(database);
+        let database = options.expect("the database should be there");
+        let locked = fcntl_lock(&database, FlockOperation::NonBlockingLockExclusive);
+        assert_eq!(locked, Err(Errno::AGAIN), "a store has it open");
+    }
+}
+
+/// SQLite takes itself for the only one that has a database open if it can lock all of it.
+/// The test below runs into what follows from that only by chance.
+#[test]
+fn a_store_keeps_its_lock_when_it_is_opened_again() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    // Both stay open, as in the daemon.
+    let _store = open(&nook).expect("the store should be created");
+    let _again = open(&nook).expect("the store should open again");
+
+    let output = other_process(&home, "lock_fixture").output();
+
+    let output = output.expect("the other process should start");
+    assert!(output.status.success(), "{output:?}");
 }
 
 #[test]
@@ -44,18 +100,13 @@ fn connections_survive_another_process() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
     drop(open(&nook).expect("the store should be created"));
-    let other = Command::new(std::env::current_exe().expect("the test binary has a path"))
-        .args([
-            "store_processes::other_process_fixture",
-            "--exact",
-            "--ignored",
-        ])
-        .env(HOME_VAR, home.path())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+    let mut other = other_process(&home, "other_process_fixture")
         .spawn()
         .expect("the other process should start");
+    // The rounds here could otherwise be over before it has started. Its output stays open
+    // until the end, because it still writes to it.
+    let mut lines = BufReader::new(other.stdout.take().expect("it is a pipe")).lines();
+    let is_running = lines.any(|line| line.is_ok_and(|line| line.contains(IS_RUNNING)));
 
     thread::scope(|scope| {
         scope.spawn(|| open_and_close(&nook));
@@ -73,7 +124,7 @@ fn connections_survive_another_process() {
     });
 
     let output = other.wait_with_output().expect("the process should finish");
-    assert!(output.status.success(), "{output:?}");
+    assert!(is_running && output.status.success(), "{output:?}");
     let tasks = open(&nook).and_then(|store| store.tasks());
     assert_eq!(tasks.expect("the tasks should be read").len(), ROUNDS);
 }

@@ -10,6 +10,7 @@ use tokio::time::timeout;
 
 use crate::event::Verdict;
 use crate::hold::Hold;
+use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::scheduler::{NewTask, Scheduler, Work};
@@ -116,6 +117,11 @@ fn at_the_total(limit: usize) -> String {
 async fn the_limit_over_all_projects_holds_and_each_project_gets_its_turn() {
     let fixture = Fixture::new("max_parallel_total = 1\n");
     assert_eq!(fixture.request("a1").await.state, Preparing);
+    // Nobody has asked for a task there, so there is no database to make.
+    let shared = fixture.scheduler.share_slots(Some(&project_of("a")));
+    shared.unwrap();
+    let nook = NookDir::new(fixture.home.nook_dir());
+    assert!(!nook.database(&project_of("b")).exists());
     for name in ["a2", "a3", "a4", "b1", "b2", "c1"] {
         let task = fixture.request(name).await;
         assert_eq!(task.state, Queued, "{name}");
@@ -167,6 +173,10 @@ async fn a_project_that_cannot_be_read_does_not_keep_the_others_from_starting() 
     let broken = &fixture.repos[1];
     broken.write_nook_toml("max_parallel = 0\n");
     broken.commit("break the settings");
+    let (shared, log) = logged(|| fixture.scheduler.share_slots(None));
+    shared.unwrap();
+    let told = "could not start the queued tasks of the project project=\"b\"";
+    assert!(log.contains(told), "{log}");
     fixture.go();
     assert_eq!(fixture.end_of("c", 1).await.state, NeedsReview);
     assert_eq!(fixture.order(), ["a1", "c1"]);

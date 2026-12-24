@@ -12,7 +12,7 @@ const ONLY_IN_CI: [&str; 8] = [
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.sh 'HEAD^1' --list > mutants.txt",
     "bash scripts/mutants-ci.sh shards mutants.txt >> \"$GITHUB_OUTPUT\"",
-    "scripts/mutants.sh 'HEAD^1' --in-place --shard \"$SHARD\"",
+    "scripts/mutants.sh 'HEAD^1' --in-place --shard \"$SHARD\" --sharding round-robin",
     "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",

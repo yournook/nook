@@ -210,7 +210,14 @@ fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
     let mut tried = Vec::new();
     for shard in &shards {
         let number = format!("{shard}/{}", shards.len());
-        let arguments = [base, "--in-place", "--shard", &number];
+        let arguments = [
+            base,
+            "--in-place",
+            "--shard",
+            &number,
+            "--sharding",
+            "round-robin",
+        ];
         let run = run_script(home, repo, "mutants.sh", &arguments);
         if !run.status.success() {
             // Any other code than that of a missed mutant is a fault of the script.

@@ -421,10 +421,12 @@ fn the_terminal_ui_tries_the_gates_after_y_and_commits_nothing() {
     assert!(!ran.exists());
     terminal.send(b"y");
 
-    terminal.wait_for_text(LONG, "What does not pass now fails in every task");
+    // The last line of the dialog, because a screen can be read while it is drawn.
+    terminal.wait_for_text(LONG, COMMIT.trim_end());
     let shown = terminal.screen_text();
+    let says = "What does not pass now fails in every task";
+    assert!(shown.contains(says), "{shown}");
     assert!(shown.contains("a warning"), "{shown}");
-    assert!(shown.contains(COMMIT.trim_end()), "{shown}");
     let commands = fs::read_to_string(&ran).expect("the gates ran");
     assert_eq!(commands, "fmt\nclippy\ntest\n");
     assert_eq!(repo.git(&["status", "--porcelain"]).trim(), "?? nook.toml");

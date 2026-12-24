@@ -179,6 +179,18 @@ pub(crate) fn text_of(
         .ok_or_else(|| format!("{} sent a {tool} without `{field}`", adapter.title()))
 }
 
+/// The operation of a `tool` that an adapter does not know. If its `input` has a command, it is
+/// taken for one of the shell, so that a new tool is not missed. What a tool of an MCP server
+/// calls a command can be anything.
+pub(crate) fn unknown(tool: String, input: Value) -> Operation {
+    match input.get("command") {
+        Some(Value::String(command)) if !tool.starts_with(MCP) => Operation::Command {
+            command: command.clone(),
+        },
+        _ => Operation::Other { name: tool, input },
+    }
+}
+
 /// `path` seen from `cwd`. The agent may have gone to another directory, which only its message
 /// says. A `~` is for Nook to replace.
 pub(crate) fn path_in(cwd: &str, path: &str) -> String {

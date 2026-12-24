@@ -12,7 +12,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use super::{Codex, args};
-use crate::operation::{hook_command, path_in, tell_by_code, text_of};
+use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::{Hook, Message, Operation, Said, StartContext};
 
 pub(super) const HOOK: Hook = Hook {
@@ -198,16 +198,7 @@ fn operation(call: Call) -> Result<Operation, String> {
         }
         // What Codex says about it is not known, so this names only the tool.
         "spawn_agent" => Operation::Subagent { description: tool },
-        _ => match call.tool_input.get("command") {
-            // No such tool is known, but a new one must not be missed.
-            Some(Value::String(command)) if !tool.starts_with("mcp__") => Operation::Command {
-                command: command.clone(),
-            },
-            _ => Operation::Other {
-                name: tool,
-                input: call.tool_input,
-            },
-        },
+        _ => unknown(tool, call.tool_input),
     })
 }
 

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{ClaudeCode, sandbox};
-use crate::operation::{hook_command, path_in, tell_by_code, text_of};
+use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
 use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
@@ -191,16 +191,8 @@ fn operation(input: Call) -> Result<Operation, String> {
         "Skill" => Operation::Skill {
             name: text("skill")?,
         },
-        _ => match input.tool_input.get("command") {
-            // Such as `Monitor`. What a tool of an MCP server calls a command can be anything.
-            Some(Value::String(command)) if !tool.starts_with("mcp__") => Operation::Command {
-                command: command.clone(),
-            },
-            _ => Operation::Other {
-                name: tool,
-                input: input.tool_input,
-            },
-        },
+        // Such as `Monitor`, which has a command.
+        _ => unknown(tool, input.tool_input),
     })
 }
 

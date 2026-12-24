@@ -209,6 +209,7 @@ mod tests {
                 2,
             ),
             ("ignore, |x| match x { _ => panics }", "", false, false, 0),
+            ("a == ignore, b > panics", "", false, false, 0),
         ] {
             let test = one(&format!("#[ignore] #[test_case({arguments})] fn a() {{}}"));
             assert!(test.is_ignored, "an attribute belongs to all cases");

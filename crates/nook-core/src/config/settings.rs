@@ -56,6 +56,7 @@ pub(super) struct IssueSettings {
     pub(super) label: Option<String>,
     pub(super) urgent_label: Option<String>,
     pub(super) low_label: Option<String>,
+    pub(super) agent: Option<String>,
 }
 
 /// The `[worktree]` section of one file.
@@ -165,6 +166,7 @@ impl Config {
                 urgent: urgent_label.unwrap_or(default_labels.urgent),
                 low: low_label.unwrap_or(default_labels.low),
             },
+            issue_agent: issues.agent.or(issues_of_home.agent),
             reads_issues: issues.sync.or(issues_of_home.sync).unwrap_or(false),
             worktree: Worktree {
                 base: ours.base.or(theirs.base),

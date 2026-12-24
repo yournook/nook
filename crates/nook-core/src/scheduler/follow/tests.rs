@@ -29,6 +29,7 @@ use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
 
+mod agent;
 mod asked;
 mod branch;
 mod earlier;

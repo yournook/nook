@@ -22,8 +22,8 @@ pub enum IssueCommand {
     /// the label gets a task if an owner, a member, or a collaborator of the repository
     /// wrote it and no open issue blocks it. A task that has not started is dropped if
     /// its issue was closed or lost the label, and gets the priority that the other labels
-    /// of its issue mean unless you set one. Prints the tasks that changed, and the issues
-    /// without a task.
+    /// of its issue mean unless you set one. `agent` under [github.issues] names the agent
+    /// of the new tasks. Prints the tasks that changed, and the issues without a task.
     ///
     /// Nothing is written to GitHub. If GitHub does not answer, the exit code is 1.
     ///

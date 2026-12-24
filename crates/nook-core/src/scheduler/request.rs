@@ -174,7 +174,10 @@ impl Scheduler {
         }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
-        let agent = loaded.config.agent(agent.as_deref())?;
+        let agent = match by_label {
+            Some(_) => loaded.config.agent_for_issues()?,
+            None => loaded.config.agent(agent.as_deref())?,
+        };
         if let Work::Conversation(prompt) = &work {
             agent.check_interactive(prompt.is_some())?;
         }

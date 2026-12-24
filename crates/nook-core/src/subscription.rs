@@ -592,6 +592,7 @@ mod tests {
             priority: Some(priority),
             after,
             not_after,
+            agent: None,
         };
         // It is refused if the task has started, or would wait for itself.
         let _ = store.reschedule(id, &change);

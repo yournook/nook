@@ -9,20 +9,20 @@ use nook_core::task::{TaskId, TaskState};
 
 use crate::Here;
 
-/// Change when a task starts that is waiting or queued.
+/// Change when a task starts that is waiting or queued, and with which agent.
 ///
-/// Sets its priority, and adds or takes away tasks that it waits for. A task that
-/// waits for nothing anymore starts at once, or is queued if no slot is free. It keeps
+/// Sets its priority or its agent, and adds or takes away tasks that it waits for. A task
+/// that waits for nothing anymore starts at once, or is queued if no slot is free. It keeps
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
 /// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
 ///
-/// It is refused, and nothing changes, if the task has started, or if tasks would wait for
-/// each other in a circle.
+/// It is refused, and nothing changes, if the task has started, if tasks would wait for
+/// each other in a circle, or if no agent has the name.
 #[derive(Debug, Args)]
 #[command(group = ArgGroup::new("change").required(true).multiple(true)
-    .args(["priority", "after", "not_after"]))]
+    .args(["priority", "after", "not_after", "agent"]))]
 pub struct ChangeArgs {
     /// The ID of the task to change.
     task_id: TaskId,
@@ -35,6 +35,10 @@ pub struct ChangeArgs {
     /// Do not wait for the task with this ID anymore. Repeat it for more.
     #[arg(long, value_name = "TASK_ID")]
     not_after: Vec<TaskId>,
+    /// Start it with the [[agent]] of this name. `agent` under [github.issues] in nook.toml
+    /// names the one for new tasks from issues with the label.
+    #[arg(long, value_name = "NAME")]
+    agent: Option<String>,
 }
 
 /// Reads a priority, and lists them all in the help and for a wrong one.
@@ -49,6 +53,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
         priority,
         after,
         not_after,
+        agent,
     } = args;
     let task = here.connection.request_task(&Request::ChangeTask {
         project: here.name(),
@@ -57,6 +62,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
             priority,
             after,
             not_after,
+            agent,
         },
     })?;
     let now = match task.state {

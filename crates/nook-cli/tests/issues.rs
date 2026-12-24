@@ -12,11 +12,12 @@ use common::{LONG, StopDaemon};
 use nook_core::issue::Issue;
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
+use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
     AgentScript, FakeAgent, FakeGitHub, LabeledIssue, Step, TempHome, Terminal, TerminalOptions,
-    TestRepo, stderr_of, stdout_of, wait_until, write_executable,
+    TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists, write_executable,
 };
 use serde_json::Value;
 
@@ -348,6 +349,133 @@ fn nook_issue_sync_makes_the_same_task_of_an_issue_as_nook_run() {
     let said = stdout_of(&output);
     assert!(said.starts_with("no task changed\n"), "{said}");
     assert!(said.ends_with(", Bad Gateway (HTTP 502)\n"), "{said}");
+}
+
+/// The key that gives the tasks from issues to the agent `name`.
+fn for_issues(name: &str) -> String {
+    format!("[github.issues]\nagent = \"{name}\"\n")
+}
+
+/// An `[[agent]]` that runs `script` and writes its name into the file `ran`.
+fn agent(name: &str, script: &str) -> String {
+    format!(
+        "[[agent]]\nname = \"{name}\"\ncommand = \"/bin/sh\"\n\
+         args = [\"-c\", '''{script}\necho {name} > ran''', \"{{prompt}}\"]\n"
+    )
+}
+
+impl Fixture {
+    /// Writes the settings for every project.
+    fn set(&self, settings: &str) {
+        fs::write(self.home.nook_dir().join("nook.toml"), settings).unwrap();
+    }
+
+    /// Waits until task `number` has passed, and returns the name of the agent that ran.
+    #[track_caller]
+    fn agent_that_ran(&self, number: u64) -> String {
+        let id = TaskId::new(number).unwrap();
+        wait_until(LONG, || match self.store().task(id) {
+            Ok(task) if task.state == TaskState::Passed => Ok(()),
+            Ok(task) => Err(task.reason),
+            Err(error) => Err(error.to_string()),
+        });
+        let worktree = self.store().task(id).unwrap().worktree;
+        let ran = fs::read_to_string(worktree.join("ran")).unwrap();
+        ran.trim_end().to_owned()
+    }
+}
+
+#[test]
+fn a_task_from_an_issue_runs_with_the_agent_that_either_file_names() {
+    let agents = [agent("mine", ""), agent("other", "")].concat();
+    for (home, project, expected) in [
+        (Some("mine"), None, "mine"),
+        (None, Some("mine"), "mine"),
+        (Some("mine"), Some("other"), "other"),
+    ] {
+        let fixture = Fixture::new();
+        let home = home.map_or_default(for_issues);
+        fixture.set(&format!("{home}{agents}"));
+        if let Some(name) = project {
+            let config = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+            let config = format!("{config}{}", for_issues(name));
+            fixture.repo.write_nook_toml(&config);
+            fixture.repo.commit("name the agent");
+        }
+        fixture.github.set_labeled_issues(&[LabeledIssue::new(52)]);
+        let _stop = StopDaemon(&fixture.home);
+        fixture.nook(&["issue", "sync"]);
+        assert_eq!(fixture.agent_that_ran(1), expected);
+        // A task that a person starts gets the first agent, as without the key.
+        fixture.github.set_issues(&[RAW]);
+        fixture.nook(&["run", "--issue", "52"]);
+        let status = fixture.nook(&["status", "2", "--json"]);
+        let status: Value = serde_json::from_str(&status).unwrap();
+        assert_eq!(status["task"]["agent"], "fake");
+    }
+}
+
+#[test]
+fn a_task_from_an_issue_starts_with_the_agent_that_it_was_changed_to() {
+    let fixture = Fixture::new();
+    let go = fixture.home.path().join("go");
+    let holds = agent(
+        "holds",
+        &wait_until_exists(&format!("\"{}\"", go.display())),
+    );
+    let agents = [agent("mine", ""), agent("other", ""), holds].concat();
+    fixture.set(&format!("max_parallel = 1\n{}{agents}", for_issues("mine")));
+    let issue = LabeledIssue::new(52);
+    fixture.github.set_labeled_issues(&[issue]);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "--agent", "holds", "a prompt"]);
+    fixture.nook(&["issue", "sync"]);
+
+    let changed = fixture.nook(&["task", "change", "2", "--agent", "other"]);
+    assert_eq!(changed, "changed task 2, which is queued\n");
+    // The issue changes the priority after that, but not the agent.
+    let urgent = LabeledIssue {
+        labels: &["nook", "priority: high"],
+        changed: 1,
+        ..issue
+    };
+    fixture.github.set_labeled_issues(&[urgent]);
+    fixture.nook(&["issue", "sync"]);
+    let task = fixture.store().task(TaskId::new(2).unwrap()).unwrap();
+    assert_eq!(task.state, TaskState::Queued);
+    assert_eq!(task.priority, Priority::Urgent);
+    fs::write(go, "").unwrap();
+    assert_eq!(fixture.agent_that_ran(2), "other");
+}
+
+#[test]
+fn an_issue_whose_agent_there_is_not_says_so_and_has_no_task_until_there_is_one() {
+    let fixture = Fixture::new();
+    let issues = [LabeledIssue::new(52), LabeledIssue::new(53)];
+    fixture.github.set_labeled_issues(&issues);
+    fixture.set(&for_issues("nobody"));
+    let _stop = StopDaemon(&fixture.home);
+
+    let synced = fixture.nook(&["issue", "sync"]);
+    assert!(synced.starts_with("no task changed\n"), "{synced}");
+    for said in [synced, fixture.nook(&["status"])] {
+        for number in [52, 53] {
+            let says = format!(
+                "  #{number}  Fix it  no task: its task could not be created: the `agent` of \
+                 [github.issues] cannot be used: no agent named \"nobody\", only \"fake\", in \
+                 nook.toml and ~/.nook/nook.toml\n"
+            );
+            assert!(said.contains(&says), "{said}");
+        }
+    }
+    assert_eq!(fixture.store().tasks().unwrap(), []);
+
+    fixture.set(&[for_issues("mine"), agent("mine", "")].concat());
+    let synced = fixture.nook(&["issue", "sync"]);
+    assert!(!synced.contains("no task"), "{synced}");
+    for number in [1, 2] {
+        assert_eq!(fixture.agent_that_ran(number), "mine");
+    }
 }
 
 #[test]

@@ -39,6 +39,7 @@ pub(crate) fn all() -> Samples {
                 priority: Some(Priority::Low),
                 after: vec![TaskId::new(5).unwrap()],
                 not_after: vec![TaskId::new(4).unwrap(), TaskId::new(6).unwrap()],
+                agent: Some("reviewer".to_owned()),
             }),
             change(Reschedule::default()),
         ],

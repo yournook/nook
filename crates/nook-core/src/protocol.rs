@@ -224,10 +224,11 @@ pub enum Request {
         project: ProjectName,
         task: TaskId,
     },
-    /// Changes the priority of a task that is waiting or queued, or what it waits for. It
-    /// answers [`Response::Task`] with the task as it is then, which has started if nothing
-    /// holds it back anymore and a slot is free. It is refused, and changes nothing, if the
-    /// task is in another state or tasks would wait for each other.
+    /// Changes the priority of a task that is waiting or queued, what it waits for, or its
+    /// agent. It answers [`Response::Task`] with the task as it is then, which has started if
+    /// nothing holds it back anymore and a slot is free. It is refused, and changes nothing,
+    /// if the task is in another state, if tasks would wait for each other, or if the agent
+    /// cannot run the task.
     ChangeTask {
         project: ProjectName,
         task: TaskId,

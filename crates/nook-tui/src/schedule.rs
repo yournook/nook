@@ -70,6 +70,7 @@ impl Schedule {
             priority: (self.priority != *priority).then_some(self.priority),
             after: self.after.difference(after).copied().collect(),
             not_after: after.difference(&self.after).copied().collect(),
+            agent: None,
         };
         (change != Reschedule::default()).then_some(change)
     }

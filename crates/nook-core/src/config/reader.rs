@@ -439,13 +439,14 @@ impl Reader {
         self.unknown_keys(github, "github", &["issues"]);
         let path = "github.issues";
         let table = self.table(github, "github", "issues");
-        let known = ["sync", "label", "urgent_label", "low_label"];
+        let known = ["sync", "label", "urgent_label", "low_label", "agent"];
         self.unknown_keys(table, path, &known);
         IssueSettings {
             sync: self.get(table, path, "sync", "a boolean", Value::as_bool),
             label: self.text(table, path, "label"),
             urgent_label: self.text(table, path, "urgent_label"),
             low_label: self.text(table, path, "low_label"),
+            agent: self.text(table, path, "agent"),
         }
     }
 

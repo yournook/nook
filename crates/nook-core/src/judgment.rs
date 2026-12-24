@@ -202,6 +202,7 @@ mod tests {
                 risk: Vec::new(),
                 auto_pull_request: true,
                 issue_labels: IssueLabels::default(),
+                issue_agent: None,
                 reads_issues: false,
                 worktree: Worktree {
                     base: None,

@@ -261,6 +261,7 @@ fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
         priority: Some(Priority::Low),
         after: [id(3)].into(),
         not_after: [id(2)].into(),
+        agent: None,
     };
     assert_eq!(change, expected);
     answer_change(
@@ -330,6 +331,7 @@ fn clicks_choose_the_priority_and_the_earlier_tasks() {
         priority: Some(Priority::Urgent),
         after: [id(5)].into(),
         not_after: [id(2)].into(),
+        agent: None,
     };
     assert_eq!(confirm_change(&mut app, 4), expected);
 }

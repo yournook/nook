@@ -106,6 +106,7 @@ impl Fixture {
                     risk: Vec::new(),
                     auto_pull_request: true,
                     issue_labels: config::IssueLabels::default(),
+                    issue_agent: None,
                     reads_issues: false,
                     worktree: config::Worktree {
                         base: None,

@@ -11,6 +11,7 @@ mod session;
 mod status;
 mod task;
 mod terminal;
+mod update;
 
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
@@ -65,6 +66,12 @@ enum Command {
         #[command(subcommand)]
         action: daemon::DaemonCommand,
     },
+    /// Update nook, or go back to the version before.
+    #[command(name = "self")]
+    Itself {
+        #[command(subcommand)]
+        action: update::SelfCommand,
+    },
     #[command(hide = true)]
     Hook(hook::HookArgs),
 }
@@ -105,10 +112,21 @@ impl Here {
 }
 
 fn main() -> ExitCode {
-    let error = match run() {
-        Ok(code) => return code,
-        Err(error) => error,
-    };
+    let command = Cli::parse().command;
+    // The others run in the background, or are about the version already.
+    let is_for_tasks = !matches!(
+        command,
+        Some(Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_))
+    );
+    let code = run(command).unwrap_or_else(|error| report(&error));
+    if is_for_tasks {
+        update::notice::show();
+    }
+    code
+}
+
+/// Prints `error`, and returns the exit code for it.
+fn report(error: &anyhow::Error) -> ExitCode {
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
     let _ = writeln!(io::stderr(), "Error: {}", lines(&format!("{error:?}")));
@@ -118,8 +136,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> anyhow::Result<ExitCode> {
-    match Cli::parse().command {
+fn run(command: Option<Command>) -> anyhow::Result<ExitCode> {
+    match command {
         None => return open_board_or_help(),
         Some(Command::Init(args)) => return init::init(args),
         Some(Command::Run(args)) => return run::run(args),
@@ -128,6 +146,7 @@ fn run() -> anyhow::Result<ExitCode> {
         Some(Command::Task { action }) => task::run(action)?,
         Some(Command::Issue { action }) => issue::run(action)?,
         Some(Command::Daemon { action }) => daemon::run(action)?,
+        Some(Command::Itself { action }) => update::run(action)?,
         Some(Command::Hook(args)) => return hook::run(&args),
     }
     Ok(ExitCode::SUCCESS)

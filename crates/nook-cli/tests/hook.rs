@@ -894,7 +894,7 @@ fn opencode_blocks_an_operation_if_nook_never_answers() {
     let silent = format!("#!/bin/sh\nexec {}\n", run_until_stopped());
     write_executable(&path("silent"), &silent);
     let replace = format!(
-        "mv '{}' '{}'; touch '{}'",
+        "mv '{0}.body' '{1}.body'; mv '{0}' '{1}'; touch '{2}'",
         path("silent").display(),
         nook.display(),
         path("agent/hurry").display()

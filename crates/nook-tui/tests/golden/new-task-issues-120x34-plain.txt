@@ -10,19 +10,19 @@
                      ││                                                                          │─────────────── 1d ─╮
                      ││ find  a word of the title, a label, or a number                          │the unused feature… │
                      ││                                                                          │heck passed         │
-                     ││ #63   CSV files show broken characters in Excel    bug                   │✓gates -you ·PR ────╯
-                     ││ #61   Search ignores accents                       bug                   │
-                     ││ #60   Send a receipt after a payment               feature               │
-                     ││ #58   The sidebar jumps when a message arrives     bug                   │
-                     ││ #57   Support login with a passkey                 feature               │
-                     ││ #55   Crash when the config file is empty          bug           task 14 │
-                     ││ #52   Login has no rate limit                      security      task 18 │
-                     ││ #49   Export the customer list as CSV              feature       task 17 │
-                     ││ #47   Delete accounts that were never confirmed    privacy       task 12 │
+                     ││ [ ] #63   CSV files show broken characters in Exc… bug                   │✓gates -you ·PR ────╯
+                     ││ [ ] #61   Search ignores accents                   bug                   │
+                     ││ [ ] #60   Send a receipt after a payment           feature               │
+                     ││ [ ] #58   The sidebar jumps when a message arrives bug                   │
+                     ││ [ ] #57   Support login with a passkey             feature               │
+                     ││     #55   Crash when the config file is empty      bug           task 14 │
+                     ││     #52   Login has no rate limit                  security      task 18 │
+                     ││     #49   Export the customer list as CSV          feature       task 17 │
+                     ││     #47   Delete accounts that were never confirm… privacy       task 12 │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter next   esc cancel   ↑ ↓  choose                                   │
+                     ││  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
                      │╰──────────────────────────────────────────────────────────────────────────╯
                      │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
                      ││ ● protected file changed docs/spec/auth.md:20                                                  │
@@ -178,79 +178,81 @@
 11:118-118 dim
 12:21-21 dim
 12:22-22 bold
-12:24-26 bold | underlined
-12:30-32 bold
-12:34-38 bold
-12:40-43 bold
-12:45-50 bold
-12:52-61 bold
-12:63-64 bold
-12:66-70 bold
+12:24-24 bold
+12:26-26 bold
+12:28-30 bold | underlined
+12:34-36 bold
+12:38-42 bold
+12:44-47 bold
+12:49-54 bold
+12:56-65 bold
+12:67-68 bold
+12:70-73 bold
 12:97-97 bold
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
 13:21-21 dim
 13:22-22 bold
-13:24-26 underlined
+13:28-30 underlined
 13:97-97 bold
 14:21-21 dim
 14:22-22 bold
-14:24-26 underlined
+14:28-30 underlined
 14:97-97 bold
 15:21-21 dim
 15:22-22 bold
-15:24-26 underlined
+15:28-30 underlined
 15:97-97 bold
 16:21-21 dim
 16:22-22 bold
-16:24-26 underlined
+16:28-30 underlined
 16:97-97 bold
 17:21-21 dim
 17:22-22 bold
-17:24-26 underlined
-17:30-34 dim
-17:36-39 dim
-17:41-43 dim
-17:45-50 dim
-17:52-55 dim
-17:57-58 dim
-17:60-64 dim
+17:28-30 underlined
+17:34-38 dim
+17:40-43 dim
+17:45-47 dim
+17:49-54 dim
+17:56-59 dim
+17:61-62 dim
+17:64-68 dim
 17:89-92 dim
 17:94-95 dim
 17:97-97 bold
 18:21-21 dim
 18:22-22 bold
-18:24-26 underlined
-18:30-34 dim
-18:36-38 dim
-18:40-41 dim
-18:43-46 dim
-18:48-52 dim
+18:28-30 underlined
+18:34-38 dim
+18:40-42 dim
+18:44-45 dim
+18:47-50 dim
+18:52-56 dim
 18:89-92 dim
 18:94-95 dim
 18:97-97 bold
 19:21-21 dim
 19:22-22 bold
-19:24-26 underlined
-19:30-35 dim
-19:37-39 dim
-19:41-48 dim
-19:50-53 dim
-19:55-56 dim
-19:58-60 dim
+19:28-30 underlined
+19:34-39 dim
+19:41-43 dim
+19:45-52 dim
+19:54-57 dim
+19:59-60 dim
+19:62-64 dim
 19:89-92 dim
 19:94-95 dim
 19:97-97 bold
 20:21-21 dim
 20:22-22 bold
-20:24-26 underlined
-20:30-35 dim
-20:37-44 dim
-20:46-49 dim
-20:51-54 dim
-20:56-60 dim
-20:62-70 dim
+20:28-30 underlined
+20:34-39 dim
+20:41-48 dim
+20:50-53 dim
+20:55-58 dim
+20:60-64 dim
+20:66-73 dim
 20:89-92 dim
 20:94-95 dim
 20:97-97 bold
@@ -270,10 +272,11 @@
 24:30-30 reversed
 24:31-34 bold | reversed
 24:35-35 reversed
-24:38-40 bold
-24:51-51 dim
-24:53-53 dim
-24:56-61 dim
+24:38-43 bold
+24:60-62 bold
+24:73-73 dim
+24:75-75 dim
+24:78-83 dim
 24:97-97 bold
 25:21-21 dim
 25:22-97 bold

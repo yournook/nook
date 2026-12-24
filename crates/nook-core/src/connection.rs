@@ -122,11 +122,17 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     let mut session = Session::new();
     let mut buf = Vec::new();
     loop {
-        let reply = match read_line(&mut reader, &mut buf).await? {
+        let line = read_line(&mut reader, &mut buf).await?;
+        // A daemon that starts again waits for the answer, but not for what takes over.
+        let answering = engine.begin_answer();
+        let reply = match line {
             Line::Eof => return Ok(Closed::ByClient),
             Line::TooLong => Reply::One(Response::line_too_long()),
             Line::Complete => session.handle_line(engine, peer, &buf).await,
         };
+        if !matches!(reply, Reply::One(_)) {
+            drop(answering);
+        }
         let response = match reply {
             Reply::One(response) => response,
             Reply::Subscription(subscription) => {
@@ -520,6 +526,8 @@ mod tests {
             ));
             assert!(matches!(responses[2], Response::Slots(_)));
             assert_eq!(responses[3], Response::ProjectStop { stop: None });
+            // A daemon that starts again does not wait for the end of a subscription.
+            engine.all_answered().await;
             write.shutdown().await.unwrap();
         };
 

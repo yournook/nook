@@ -5,19 +5,19 @@
   │                                                                          │h
   │ find  a word of the title, a label, or a number                          │h
   │                                                                          │m
-  │ #63   CSV files show broken characters in Excel    bug                   │h
- W│ #61   Search ignores accents                       bug                   │
-  │ #60   Send a receipt after a payment               feature               │s
-  │ #58   The sidebar jumps when a message arrives     bug                   │m
-  │ #57   Support login with a passkey                 feature               │m
-  │ #55   Crash when the config file is empty          bug           task 14 │m
- Q│ #52   Login has no rate limit                      security      task 18 │
-  │ #49   Export the customer list as CSV              feature       task 17 │m
- R│ #47   Delete accounts that were never confirmed    privacy       task 12 │
+  │ [ ] #63   CSV files show broken characters in Exc… bug                   │h
+ W│ [ ] #61   Search ignores accents                   bug                   │
+  │ [ ] #60   Send a receipt after a payment           feature               │s
+  │ [ ] #58   The sidebar jumps when a message arrives bug                   │m
+  │ [ ] #57   Support login with a passkey             feature               │m
+  │     #55   Crash when the config file is empty      bug           task 14 │m
+ Q│     #52   Login has no rate limit                  security      task 18 │
+  │     #49   Export the customer list as CSV          feature       task 17 │m
+ R│     #47   Delete accounts that were never confirm… privacy       task 12 │
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
-  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -126,76 +126,80 @@
 6:78-78 103
 7:2-2 111 on 234
 7:3-3 on 237
-7:4-6 223 on 237 bold | underlined
-7:7-9 on 237
-7:10-12 on 237 bold
-7:13-13 on 237
-7:14-18 on 237 bold
-7:19-19 on 237
-7:20-23 on 237 bold
-7:24-24 on 237
-7:25-30 on 237 bold
-7:31-31 on 237
-7:32-41 on 237 bold
-7:42-42 on 237
-7:43-44 on 237 bold
-7:45-45 on 237
-7:46-50 on 237 bold
-7:51-54 on 237
+7:4-4 on 237 bold
+7:5-5 on 237
+7:6-6 on 237 bold
+7:7-7 on 237
+7:8-10 223 on 237 bold | underlined
+7:11-13 on 237
+7:14-16 on 237 bold
+7:17-17 on 237
+7:18-22 on 237 bold
+7:23-23 on 237
+7:24-27 on 237 bold
+7:28-28 on 237
+7:29-34 on 237 bold
+7:35-35 on 237
+7:36-45 on 237 bold
+7:46-46 on 237
+7:47-48 on 237 bold
+7:49-49 on 237
+7:50-53 on 237 bold
+7:54-54 on 237
 7:55-57 116 on 237
 7:58-76 on 237
 7:77-77 111 on 234
 7:78-78 103
 8:1-1 111 bold
 8:2-2 111 on 234
-8:3-3 on 234
-8:4-6 223 on 234 underlined
-8:7-54 on 234
+8:3-7 on 234
+8:8-10 223 on 234 underlined
+8:11-54 on 234
 8:55-57 116 on 234
 8:58-76 on 234
 8:77-77 111 on 234
 9:2-2 111 on 234
-9:3-3 on 234
-9:4-6 223 on 234 underlined
-9:7-54 on 234
+9:3-7 on 234
+9:8-10 223 on 234 underlined
+9:11-54 on 234
 9:55-61 116 on 234
 9:62-76 on 234
 9:77-77 111 on 234
 9:78-78 103
 10:2-2 111 on 234
-10:3-3 on 234
-10:4-6 223 on 234 underlined
-10:7-54 on 234
+10:3-7 on 234
+10:8-10 223 on 234 underlined
+10:11-54 on 234
 10:55-57 116 on 234
 10:58-76 on 234
 10:77-77 111 on 234
 10:78-78 103
 11:2-2 111 on 234
-11:3-3 on 234
-11:4-6 223 on 234 underlined
-11:7-54 on 234
+11:3-7 on 234
+11:8-10 223 on 234 underlined
+11:11-54 on 234
 11:55-61 116 on 234
 11:62-76 on 234
 11:77-77 111 on 234
 11:78-78 103
 12:2-2 111 on 234
-12:3-3 on 234
-12:4-6 223 on 234 underlined
-12:7-9 on 234
-12:10-14 103 on 234
-12:15-15 on 234
-12:16-19 103 on 234
-12:20-20 on 234
-12:21-23 103 on 234
+12:3-7 on 234
+12:8-10 223 on 234 underlined
+12:11-13 on 234
+12:14-18 103 on 234
+12:19-19 on 234
+12:20-23 103 on 234
 12:24-24 on 234
-12:25-30 103 on 234
-12:31-31 on 234
-12:32-35 103 on 234
-12:36-36 on 234
-12:37-38 103 on 234
-12:39-39 on 234
-12:40-44 103 on 234
-12:45-54 on 234
+12:25-27 103 on 234
+12:28-28 on 234
+12:29-34 103 on 234
+12:35-35 on 234
+12:36-39 103 on 234
+12:40-40 on 234
+12:41-42 103 on 234
+12:43-43 on 234
+12:44-48 103 on 234
+12:49-54 on 234
 12:55-57 116 on 234
 12:58-68 on 234
 12:69-72 103 on 234
@@ -206,19 +210,19 @@
 12:78-78 103
 13:1-1 103 bold
 13:2-2 111 on 234
-13:3-3 on 234
-13:4-6 223 on 234 underlined
-13:7-9 on 234
-13:10-14 103 on 234
-13:15-15 on 234
-13:16-18 103 on 234
+13:3-7 on 234
+13:8-10 223 on 234 underlined
+13:11-13 on 234
+13:14-18 103 on 234
 13:19-19 on 234
-13:20-21 103 on 234
-13:22-22 on 234
-13:23-26 103 on 234
-13:27-27 on 234
-13:28-32 103 on 234
-13:33-54 on 234
+13:20-22 103 on 234
+13:23-23 on 234
+13:24-25 103 on 234
+13:26-26 on 234
+13:27-30 103 on 234
+13:31-31 on 234
+13:32-36 103 on 234
+13:37-54 on 234
 13:55-62 116 on 234
 13:63-68 on 234
 13:69-72 103 on 234
@@ -227,21 +231,21 @@
 13:76-76 on 234
 13:77-77 111 on 234
 14:2-2 111 on 234
-14:3-3 on 234
-14:4-6 223 on 234 underlined
-14:7-9 on 234
-14:10-15 103 on 234
-14:16-16 on 234
-14:17-19 103 on 234
+14:3-7 on 234
+14:8-10 223 on 234 underlined
+14:11-13 on 234
+14:14-19 103 on 234
 14:20-20 on 234
-14:21-28 103 on 234
-14:29-29 on 234
-14:30-33 103 on 234
-14:34-34 on 234
-14:35-36 103 on 234
-14:37-37 on 234
-14:38-40 103 on 234
-14:41-54 on 234
+14:21-23 103 on 234
+14:24-24 on 234
+14:25-32 103 on 234
+14:33-33 on 234
+14:34-37 103 on 234
+14:38-38 on 234
+14:39-40 103 on 234
+14:41-41 on 234
+14:42-44 103 on 234
+14:45-54 on 234
 14:55-61 116 on 234
 14:62-68 on 234
 14:69-72 103 on 234
@@ -252,21 +256,21 @@
 14:78-78 103
 15:1-1 151 bold
 15:2-2 111 on 234
-15:3-3 on 234
-15:4-6 223 on 234 underlined
-15:7-9 on 234
-15:10-15 103 on 234
-15:16-16 on 234
-15:17-24 103 on 234
-15:25-25 on 234
-15:26-29 103 on 234
-15:30-30 on 234
-15:31-34 103 on 234
-15:35-35 on 234
-15:36-40 103 on 234
-15:41-41 on 234
-15:42-50 103 on 234
-15:51-54 on 234
+15:3-7 on 234
+15:8-10 223 on 234 underlined
+15:11-13 on 234
+15:14-19 103 on 234
+15:20-20 on 234
+15:21-28 103 on 234
+15:29-29 on 234
+15:30-33 103 on 234
+15:34-34 on 234
+15:35-38 103 on 234
+15:39-39 on 234
+15:40-44 103 on 234
+15:45-45 on 234
+15:46-53 103 on 234
+15:54-54 on 234
 15:55-61 116 on 234
 15:62-68 on 234
 15:69-72 103 on 234
@@ -294,15 +298,19 @@
 19:15-15 on 111
 19:16-16 on 234
 19:17-17 on 237
-19:18-20 223 on 237 bold
-19:21-28 on 237
-19:29-30 on 234
-19:31-31 103 on 234
-19:32-32 on 234
-19:33-33 103 on 234
-19:34-35 on 234
-19:36-41 103 on 234
-19:42-76 on 234
+19:18-23 223 on 237 bold
+19:24-37 on 237
+19:38-38 on 234
+19:39-39 on 237
+19:40-42 223 on 237 bold
+19:43-50 on 237
+19:51-52 on 234
+19:53-53 103 on 234
+19:54-54 on 234
+19:55-55 103 on 234
+19:56-57 on 234
+19:58-63 103 on 234
+19:64-76 on 234
 19:77-77 111 on 234
 20:2-77 111 on 234
 23:0-0 on 234

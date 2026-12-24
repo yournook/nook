@@ -48,6 +48,8 @@ mod projects;
 mod projects_view;
 mod reader;
 mod relations;
+mod review;
+mod review_view;
 mod said;
 mod schedule;
 mod schedule_view;

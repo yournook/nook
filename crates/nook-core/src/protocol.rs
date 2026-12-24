@@ -110,6 +110,7 @@ use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
+use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
@@ -341,6 +342,15 @@ pub enum Request {
     SyncIssues {
         project: ProjectName,
     },
+    /// Asks GitHub for several open issues and for what blocks each of them, so that a person
+    /// can look at them before [`Request::RunAll`] makes a task of each. It answers
+    /// [`Response::IssuesPlanned`], or with which one is not there.
+    PlanIssues {
+        /// The project of the repository.
+        project: ProjectName,
+        /// The numbers of the issues.
+        numbers: Vec<u64>,
+    },
     /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
     /// answers [`Response::AgreementPlan`], or with why there is none.
     PlanAgreement {
@@ -511,6 +521,10 @@ pub enum Request {
         secret: String,
         message: Message,
     },
+    /// Starts the daemon again, with the program that is now where its own was, as soon as no
+    /// task is active. Until then it goes on as before. It answers
+    /// [`Response::RestartPlanned`].
+    RestartDaemon,
 }
 
 impl Request {
@@ -554,6 +568,7 @@ impl Request {
             | Self::PlanFix { .. }
             | Self::FixTask { .. }
             | Self::SyncIssues { .. }
+            | Self::PlanIssues { .. }
             | Self::PlanAgreement { .. }
             | Self::AgreeToIssue { .. }
             | Self::StartConversation { .. }
@@ -567,6 +582,7 @@ impl Request {
             | Self::TryGates { .. }
             | Self::DeleteLogs { .. }
             | Self::RemoveProject { .. }
+            | Self::RestartDaemon
             | Self::StopProject { .. }
             | Self::StartProject { .. } => false,
         }
@@ -678,6 +694,11 @@ pub enum Response {
         /// The tasks that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
     },
+    /// The answer to [`Request::PlanIssues`].
+    IssuesPlanned {
+        /// The issues, in the order in which they were asked for.
+        issues: Vec<PlannedIssue>,
+    },
     /// The answer to [`Request::PlanAgreement`].
     AgreementPlan(Box<AgreementPlan>),
     /// The answer to [`Request::AgreeToIssue`].
@@ -716,6 +737,11 @@ pub enum Response {
         stop: Option<Stop>,
     },
     OperationAnswered(Answer),
+    /// The answer to [`Request::RestartDaemon`].
+    RestartPlanned {
+        /// How many tasks are active, whose end the daemon waits for.
+        active_tasks: u32,
+    },
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),
     Slots(Slots),
@@ -1063,8 +1089,10 @@ mod tests {
             "update_task",
             "merge_pull_request",
             "attach",
+            "plan_issues",
             "plan_agreement",
             "agree_to_issue",
+            "restart_daemon",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }

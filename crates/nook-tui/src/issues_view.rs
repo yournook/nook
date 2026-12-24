@@ -10,7 +10,9 @@ use crate::form::{Form, Row};
 use crate::form_view::{WIDTH, field};
 use crate::issues::Listing;
 use crate::number::{Numbered, link};
-use crate::parts::{Button, Look, buttons, columns, edge_hint, error_below_list, row_ground};
+use crate::parts::{
+    Button, Look, buttons, columns, control, edge_hint, error_below_list, row_ground,
+};
 use crate::text::{fit, wrap};
 use crate::theme::Hue;
 use crate::ui::{Does, Ui};
@@ -20,6 +22,9 @@ const HEIGHT: u16 = 19;
 
 /// How many of its rows are not for issues.
 const OTHER_ROWS: u16 = 9;
+
+/// How wide the box that shows whether an issue is marked is, with the space after it.
+const MARK_WIDTH: u16 = 4;
 
 /// How wide the labels of an issue and its task are together.
 const RIGHT_WIDTH: u16 = 21;
@@ -130,7 +135,9 @@ pub(crate) fn draw(
     }
     edge(form, canvas, frame, look, usize::from(listed));
 
+    let marked = form.review.marked.len();
     let verb = match &form.picker.listing {
+        _ if marked > 0 => Some("next"),
         Some(Listing::Failed(_)) => Some("try again"),
         _ => form.picker.chosen().map(|issue| match app.task_of(issue) {
             Some(_) => "open its task",
@@ -138,13 +145,16 @@ pub(crate) fn draw(
         }),
     };
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
+    let mark = Button::new(control('s'), "ctrl+s", "mark several");
+    let mark = form.picker.chosen().map(|_| mark);
     let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
-    let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
+    let all: Vec<Button> = next.into_iter().chain(mark).chain([cancel]).collect();
     let used = buttons(canvas, look, last, &all, hits);
-    let hint = fit(
-        "↑ ↓  choose",
-        usize::from(last.width.saturating_sub(used + 1)),
-    );
+    let hint = match marked {
+        0 => "↑ ↓  choose".to_owned(),
+        _ => format!("{marked} marked"),
+    };
+    let hint = fit(&hint, usize::from(last.width.saturating_sub(used + 1)));
     canvas.put(last.x + used + 1, last.y, &hint, theme.fg(Hue::Dim));
     cursor
 }
@@ -198,7 +208,8 @@ fn list(
         .min(found.len().saturating_sub(visible))
         .clamp((at + 1).saturating_sub(visible), at);
     let numbers = found.iter().map(|open| open.issue.number).max();
-    let title_at = columns(&format!("#{} ", numbers.unwrap_or(0))).max(6);
+    let number_at = area.x + MARK_WIDTH;
+    let title_at = MARK_WIDTH + columns(&format!("#{} ", numbers.unwrap_or(0))).max(6);
     let right_at = area.right().saturating_sub(RIGHT_WIDTH);
     for (index, (open, y)) in found
         .iter()
@@ -224,10 +235,19 @@ fn list(
                 theme.fg(hue)
             }
         };
-        let number = format!("#{}", open.issue.number);
-        canvas.put(area.x, y, &number, style(Hue::Yellow));
+        let number = open.issue.number;
+        let is_marked = form.review.marked.contains(&number);
+        // One that has a task cannot be marked.
+        if is_marked || task.is_none() {
+            let mark = if is_marked { "[x]" } else { "[ ]" };
+            canvas.put(area.x, y, mark, style(Hue::Text));
+            let width = MARK_WIDTH;
+            hits.push((Rect { width, ..line }, Does::Mark(number)));
+        }
+        let number = format!("#{number}");
+        canvas.put(number_at, y, &number, style(Hue::Yellow));
         let listed = Numbered::Listed(open.issue.clone());
-        link(&mut canvas, look, (area.x, y, &number), &listed, hits);
+        link(&mut canvas, look, (number_at, y, &number), &listed, hits);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         let title_room = right_at.saturating_sub(area.x + title_at + 1);
         let title = fit(&open.issue.title, usize::from(title_room));

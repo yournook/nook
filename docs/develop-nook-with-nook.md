@@ -92,6 +92,21 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
 
 4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
 
+## The check from end to end
+
+The script [e2e.sh](../scripts/e2e.sh) checks that the parts of Nook work together. Each of its cases has its own daemon and its own repositories, so they all run at the same time and do not touch your tasks. The agents and GitHub are fake, so a run costs nothing. CI runs all cases, but no gate does. The script needs `git`, `jq`, and `perl`.
+
+```sh
+scripts/e2e.sh                     # all cases, with the code as it is in your clone
+scripts/e2e.sh --list              # the names of the cases
+scripts/e2e.sh task-file issues    # only these cases
+scripts/e2e.sh --claude            # only the case `push`, with the real Claude Code
+```
+
+`--claude` uses your login and your tokens. CI never does that, so run it before a release or after an update of Claude Code.
+
+If a case fails, the script prints what it expected, the output of the case, and the end of the log of the daemon. At the end, it stops every process that it started and deletes its files. With `--keep`, the files of a failed run stay. The script fails if a case left a process behind.
+
 ## The mutation tests
 
 For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of the packages that make up `nook` have to notice it. No gate does this, because it would slow down every task on your machine.

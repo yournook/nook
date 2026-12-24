@@ -5,8 +5,8 @@
   │                                                                          │h
  ▌│ find  log                                                                │h
   │                                                                          │m
-  │ #57   Support login with a passkey                 feature               │h
- W│ #52   Login has no rate limit                      security      task 18 │
+  │ [ ] #57   Support login with a passkey             feature               │h
+ W│     #52   Login has no rate limit                  security      task 18 │
   │                                                                          │s
   │                                                                          │m
   │                                                                          │m
@@ -17,7 +17,7 @@
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
-  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -106,37 +106,41 @@
 6:78-78 dim
 7:2-2 blue on panel
 7:3-3 on surface
-7:4-6 yellow on surface bold | underlined
-7:7-9 on surface
-7:10-16 on surface bold
-7:17-17 on surface
-7:18-22 on surface bold
-7:23-23 on surface
-7:24-27 on surface bold
-7:28-28 on surface
-7:29-29 on surface bold
-7:30-30 on surface
-7:31-37 on surface bold
-7:38-54 on surface
+7:4-4 on surface bold
+7:5-5 on surface
+7:6-6 on surface bold
+7:7-7 on surface
+7:8-10 yellow on surface bold | underlined
+7:11-13 on surface
+7:14-20 on surface bold
+7:21-21 on surface
+7:22-26 on surface bold
+7:27-27 on surface
+7:28-31 on surface bold
+7:32-32 on surface
+7:33-33 on surface bold
+7:34-34 on surface
+7:35-41 on surface bold
+7:42-54 on surface
 7:55-61 cyan on surface
 7:62-76 on surface
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 blue on panel
-8:3-3 on panel
-8:4-6 yellow on panel underlined
-8:7-9 on panel
-8:10-14 dim on panel
-8:15-15 on panel
-8:16-18 dim on panel
+8:3-7 on panel
+8:8-10 yellow on panel underlined
+8:11-13 on panel
+8:14-18 dim on panel
 8:19-19 on panel
-8:20-21 dim on panel
-8:22-22 on panel
-8:23-26 dim on panel
-8:27-27 on panel
-8:28-32 dim on panel
-8:33-54 on panel
+8:20-22 dim on panel
+8:23-23 on panel
+8:24-25 dim on panel
+8:26-26 on panel
+8:27-30 dim on panel
+8:31-31 on panel
+8:32-36 dim on panel
+8:37-54 on panel
 8:55-62 cyan on panel
 8:63-68 on panel
 8:69-72 dim on panel
@@ -192,15 +196,19 @@
 19:15-15 on blue
 19:16-16 on panel
 19:17-17 on surface
-19:18-20 yellow on surface bold
-19:21-28 on surface
-19:29-30 on panel
-19:31-31 dim on panel
-19:32-32 on panel
-19:33-33 dim on panel
-19:34-35 on panel
-19:36-41 dim on panel
-19:42-76 on panel
+19:18-23 yellow on surface bold
+19:24-37 on surface
+19:38-38 on panel
+19:39-39 on surface
+19:40-42 yellow on surface bold
+19:43-50 on surface
+19:51-52 on panel
+19:53-53 dim on panel
+19:54-54 on panel
+19:55-55 dim on panel
+19:56-57 on panel
+19:58-63 dim on panel
+19:64-76 on panel
 19:77-77 blue on panel
 20:2-77 blue on panel
 23:0-0 on panel

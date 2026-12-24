@@ -52,6 +52,7 @@ mod pull_request;
 mod queue;
 mod relations;
 mod retry;
+mod review;
 mod schedule;
 mod signals;
 mod stop;
@@ -513,7 +514,9 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let key = match key {
             '\t' => KeyCode::Tab.into(),
+            '\u{13}' => control('s'),
             '\u{14}' => control('t'),
+            '\u{15}' => control('u'),
             '\n' => KeyCode::Enter.into(),
             '\u{19}' => KeyCode::Down.into(),
             key => KeyCode::Char(key).into(),
@@ -533,6 +536,10 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         Some((form, Asked::Issues)) => {
             let issues = Ok(issues());
             app.answered(answers::issues(form, issues));
+        }
+        Some((form, Asked::Several(numbers))) => {
+            let issues = Ok(planned(&numbers));
+            app.answered(answers::issues_planned(form, issues));
         }
         Some((form, Asked::Fix(..))) => {
             let plan = Ok(Box::new(fix_plan(app)));

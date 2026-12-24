@@ -59,8 +59,6 @@ impl<'a> Blockers<'a> {
     ) -> Option<BlockerStatus> {
         let last = last_task_of(tasks, issue.number).filter(|_| issue.repository.is_none());
         let of_task = |task: &Task| BlockerStatus::Task { task: task.id };
-        let was_given_up =
-            |task: &&Task| matches!(task.state, TaskState::Cleaned | TaskState::Dropped);
         if let Some(task) = last.filter(|task| !was_given_up(task)) {
             return Some(of_task(task));
         }
@@ -94,30 +92,48 @@ impl<'a> Blockers<'a> {
         issues: &[(&KnownIssue, &[Blocker])],
         tasks: &[Task],
     ) {
-        let mut unknown: BTreeMap<Option<&str>, BTreeSet<u64>> = BTreeMap::new();
+        let mut unknown = Vec::new();
         for (issue, before) in issues {
-            for blocker in issue.blockers() {
-                if self.status(blocker, before, tasks).is_none() {
-                    let numbers = unknown.entry(blocker.repository.as_deref()).or_default();
-                    numbers.insert(blocker.number);
-                }
-            }
+            let is_unknown = |blocker: &&IssueRef| self.status(blocker, before, tasks).is_none();
+            unknown.extend(issue.blockers().filter(is_unknown));
         }
-        for (repository, numbers) in unknown {
-            let numbers: Vec<u64> = numbers.into_iter().collect();
-            let github = GitHub {
-                repository: repository.unwrap_or(github.repository),
-                ..*github
-            };
-            let base = repository.is_none().then_some(base);
-            for numbers in numbers.chunks(NAMED) {
-                for (number, status) in statuses_of(&github, base, numbers) {
-                    let repository = repository.map(str::to_owned);
-                    self.asked.insert(IssueRef { repository, number }, status);
-                }
+        self.asked.extend(ask_for(github, Some(base), unknown));
+    }
+}
+
+/// Asks GitHub what became of `issues`, which have no task. `base` is the base branch of the
+/// repository of `github`, if its commit is wanted for those that are done.
+pub(in crate::scheduler) fn ask_for<'a>(
+    github: &GitHub<'_>,
+    base: Option<&str>,
+    issues: impl IntoIterator<Item = &'a IssueRef>,
+) -> HashMap<IssueRef, BlockerStatus> {
+    let mut by_repository: BTreeMap<Option<&str>, BTreeSet<u64>> = BTreeMap::new();
+    for issue in issues {
+        let numbers = by_repository.entry(issue.repository.as_deref());
+        numbers.or_default().insert(issue.number);
+    }
+    let mut asked = HashMap::new();
+    for (repository, numbers) in by_repository {
+        let numbers: Vec<u64> = numbers.into_iter().collect();
+        let github = GitHub {
+            repository: repository.unwrap_or(github.repository),
+            ..*github
+        };
+        let base = base.filter(|_| repository.is_none());
+        for numbers in numbers.chunks(NAMED) {
+            for (number, status) in statuses_of(&github, base, numbers) {
+                let repository = repository.map(str::to_owned);
+                asked.insert(IssueRef { repository, number }, status);
             }
         }
     }
+    asked
+}
+
+/// Whether somebody gave up `task`, so that it does not do what its issue asks for.
+pub(in crate::scheduler) fn was_given_up(task: &Task) -> bool {
+    matches!(task.state, TaskState::Cleaned | TaskState::Dropped)
 }
 
 /// What became of the issues `numbers` in the repository of `github`, which have no task. The

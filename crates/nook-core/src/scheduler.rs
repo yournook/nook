@@ -42,12 +42,14 @@ mod follow;
 mod interrupt;
 mod issue;
 mod note_issue;
+mod plan_issues;
 mod project;
 mod pull_request;
 mod push;
 mod queue;
 mod recheck;
 mod request;
+mod restart;
 mod retry;
 mod run_again;
 mod run_all;
@@ -120,6 +122,8 @@ struct Inner {
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
+    /// Tells that the daemon is to start again once nothing is active.
+    restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
     /// client and the one that follows GitHub do not make two tasks of one issue.
     issues: Mutex<()>,
@@ -236,6 +240,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
+            restart: Notify::new(),
             issues: Mutex::new(()),
         }))
     }

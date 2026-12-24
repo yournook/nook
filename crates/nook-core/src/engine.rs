@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use nook_agent::Kind;
+use tokio::sync::watch;
 
 use crate::Error;
 use crate::error::describe;
@@ -23,6 +24,18 @@ use crate::usage::Meter;
 pub struct Engine {
     scheduler: Scheduler,
     meter: Arc<Meter>,
+    /// How many requests are being answered.
+    answering: watch::Sender<usize>,
+}
+
+/// A request that is being answered, until this is dropped.
+#[derive(Debug)]
+pub(crate) struct Answering<'a>(&'a watch::Sender<usize>);
+
+impl Drop for Answering<'_> {
+    fn drop(&mut self) {
+        self.0.send_modify(|count| *count -= 1);
+    }
 }
 
 impl Engine {
@@ -33,7 +46,21 @@ impl Engine {
         Self {
             scheduler,
             meter: Arc::new(Meter::new(tell_usage)),
+            answering: watch::Sender::new(0),
         }
+    }
+
+    /// Counts a request until its answer is written.
+    pub(crate) fn begin_answer(&self) -> Answering<'_> {
+        self.answering.send_modify(|count| *count += 1);
+        Answering(&self.answering)
+    }
+
+    /// Waits until every request is answered.
+    pub(crate) async fn all_answered(&self) {
+        let mut answering = self.answering.subscribe();
+        // It fails only without the sender, which is in here.
+        let _ = answering.wait_for(|&count| count == 0).await;
     }
 
     /// An engine that has no project and no task.
@@ -193,6 +220,9 @@ impl Engine {
                     tasks: tasks.into_iter().map(TaskReport::from).collect(),
                 }
             }
+            Request::PlanIssues { project, numbers } => Response::IssuesPlanned {
+                issues: s.plan_issues(project, numbers).await?,
+            },
             Request::PlanAgreement { project, number } => {
                 Response::AgreementPlan(Box::new(s.plan_agreement(project, number).await?))
             }
@@ -270,6 +300,9 @@ impl Engine {
             Request::HearAgent { secret, message } => {
                 Response::OperationAnswered(s.hear_agent(secret, message).await?)
             }
+            Request::RestartDaemon => Response::RestartPlanned {
+                active_tasks: s.plan_restart(),
+            },
         };
         Ok(Reply::One(response))
     }
@@ -277,6 +310,9 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Waker};
+
     use nook_test_support::run_until_stopped;
     use tokio::process::Command;
 
@@ -285,6 +321,20 @@ mod tests {
     use crate::project::ProjectName;
     use crate::protocol::{Reply, Request, Response};
     use crate::task::TaskId;
+
+    #[test]
+    fn everything_is_answered_once_no_request_is_left() {
+        let engine = Engine::idle();
+        let mut all_answered = pin!(engine.all_answered());
+        let mut context = Context::from_waker(Waker::noop());
+        let (one, other) = (engine.begin_answer(), engine.begin_answer());
+
+        assert!(all_answered.as_mut().poll(&mut context).is_pending());
+        drop(one);
+        assert!(all_answered.as_mut().poll(&mut context).is_pending());
+        drop(other);
+        assert!(all_answered.as_mut().poll(&mut context).is_ready());
+    }
 
     #[tokio::test]
     async fn ping_returns_pong_without_a_socket() {

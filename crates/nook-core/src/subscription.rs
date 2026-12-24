@@ -99,6 +99,7 @@ impl LiveTasks {
             | Response::OpenIssues(_)
             | Response::Issue(_)
             | Response::IssuesSynced { .. }
+            | Response::IssuesPlanned { .. }
             | Response::AgreementPlan(_)
             | Response::AgreementRecorded
             | Response::TaskDecided { .. }
@@ -112,6 +113,7 @@ impl LiveTasks {
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
             | Response::OperationAnswered(_)
+            | Response::RestartPlanned { .. }
             | Response::Usage { .. }
             | Response::RefreshRequested
             | Response::SessionResized(_)

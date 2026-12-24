@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::Context;
 use clap::Subcommand;
 use nook_client as client;
-use nook_core::daemon::Daemon;
+use nook_core::daemon::{Daemon, Ended};
 use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
@@ -111,12 +111,15 @@ fn follow_interval() -> anyhow::Result<Option<Duration>> {
 
 /// Runs the daemon in the foreground, logging to `daemon.log` in the data
 /// directory. With `new_session`, it first leaves the terminal it was started
-/// from, so that no login shell, agent, or check can read from it.
+/// from, so that no login shell, agent, or check can read from it. After an update, it
+/// starts the next daemon in the background.
 fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     if new_session {
         setsid().context("could not start a new session")?;
     }
     stop_with_test()?;
+    // Linux does not know the path any more once an update has replaced the file.
+    let program = std::env::current_exe().context("could not find the nook executable")?;
     let follow_interval = follow_interval()?;
     let nook = NookDir::from_home()?;
     nook.create()
@@ -135,5 +138,9 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     });
     // Dropping the runtime would wait for a git command that hangs.
     runtime.shutdown_background();
-    Ok(result?)
+    if result? == Ended::ToRestart {
+        // The lock is free by now.
+        client::spawn_daemon(&program)?;
+    }
+    Ok(())
 }

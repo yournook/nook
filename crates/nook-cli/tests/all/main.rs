@@ -30,6 +30,8 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
+#[path = "../e2e_script.rs"]
+mod e2e_script;
 #[path = "../fix.rs"]
 mod fix;
 #[path = "../follow.rs"]
@@ -90,6 +92,8 @@ mod run_file;
 mod sandbox;
 #[path = "../scope.rs"]
 mod scope;
+#[path = "../several_issues.rs"]
+mod several_issues;
 #[path = "../status.rs"]
 mod status;
 #[path = "../stop.rs"]
@@ -104,6 +108,8 @@ mod task_stop;
 mod transitions;
 #[path = "../trial.rs"]
 mod trial;
+#[path = "../update.rs"]
+mod update;
 #[path = "../usage.rs"]
 mod usage;
 #[path = "../usage_limit.rs"]

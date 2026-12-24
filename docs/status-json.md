@@ -381,9 +381,9 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, or `check-<number>`, counted from 1, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
-| `name` | string | The name of the gate for a check, and `setup` or `agent` otherwise. The same as `step` for a check that an older Nook ran and that has no result. |
+| `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. The same as `step` for a check that an older Nook ran and that has no result. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
 | `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |
 

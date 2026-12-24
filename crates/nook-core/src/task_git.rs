@@ -551,7 +551,7 @@ fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
 
 /// The paths and commits of other repositories in the output of `git ls-files
 /// --stage -z` or `git ls-tree -z`.
-fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
+pub(crate) fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
     entries.split_terminator('\0').filter_map(|entry| {
         let (fields, path) = entry.split_once('\t')?;
         let mut fields = fields.split(' ');

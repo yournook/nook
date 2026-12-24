@@ -1,6 +1,6 @@
 # What a step leaves running
 
-When the setup, the agent, or a gate ends, Nook stops every process in its process group. A process that moved to another group or session goes on. If there is one, the details of the task have a section `still ran afterwards`, with one item for each step that left something. The item shows the process IDs and the commands:
+When the setup, the agent, a gate, or the teardown ends, Nook stops every process in its process group. A process that moved to another group or session goes on. If there is one, the details of the task have a section `still ran afterwards`, with one item for each step that left something. The item shows the process IDs and the commands:
 
 ```
 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon

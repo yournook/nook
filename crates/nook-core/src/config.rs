@@ -95,6 +95,9 @@ pub struct Config {
     pub reads_issues: bool,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
+    /// What runs in a worktree before it is removed. It has to fit the values of
+    /// [`Self::env`]. Those are not recorded with a task, so this is not either.
+    pub teardown: Option<Teardown>,
     /// Environment variables added to, or overriding, the inherited ones.
     pub env: BTreeMap<String, String>,
 }
@@ -299,6 +302,15 @@ pub struct Worktree {
     pub copy: Vec<PathBuf>,
     /// Directories symlinked from the original repository. Relative, without `..`.
     pub shared: Vec<PathBuf>,
+}
+
+/// `worktree.teardown` and `worktree.teardown_timeout`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Teardown {
+    /// The shell command. Never empty.
+    pub command: String,
+    /// How long it may take.
+    pub timeout: Duration,
 }
 
 /// The `[notify]` section, which only `~/.nook/nook.toml` can have: how the terminal UI
@@ -650,6 +662,8 @@ mod tests {
         base = "develop"
         setup = "cargo fetch"
         setup_timeout = "20m"
+        teardown = "rm -rf /tmp/$NOOK_TASK_ID"
+        teardown_timeout = "30s"
         copy = [".env", "config/local.toml"]
         shared = ["target"]
 
@@ -740,6 +754,9 @@ mod tests {
         assert_eq!(config.worktree.base.as_deref(), Some("develop"));
         assert_eq!(config.worktree.setup.as_deref(), Some("cargo fetch"));
         assert_eq!(config.worktree.setup_timeout, Duration::from_mins(20));
+        let teardown = config.teardown.unwrap();
+        assert_eq!(teardown.command, "rm -rf /tmp/$NOOK_TASK_ID");
+        assert_eq!(teardown.timeout, Duration::from_secs(30));
         assert_eq!(
             config.worktree.copy,
             [Path::new(".env"), Path::new("config/local.toml")]
@@ -947,6 +964,28 @@ mod tests {
                 "[worktree]\nsetup_timeout = \"8s\"",
                 |config| format!("{:?}", config.worktree.setup_timeout),
                 ["600s", "7s", "8s", "8s"],
+            ),
+            (
+                "[worktree]\nteardown = \"h\"\nteardown_timeout = \"7s\"",
+                "[worktree]\nteardown = \"p\"",
+                |config| format!("{:?}", config.teardown),
+                [
+                    "None",
+                    r#"Some(Teardown { command: "h", timeout: 7s })"#,
+                    r#"Some(Teardown { command: "p", timeout: 120s })"#,
+                    r#"Some(Teardown { command: "p", timeout: 7s })"#,
+                ],
+            ),
+            (
+                "[worktree]\nteardown = \"h\"\nteardown_timeout = \"7s\"",
+                "[worktree]\nteardown_timeout = \"8s\"",
+                |config| format!("{:?}", config.teardown),
+                [
+                    "None",
+                    r#"Some(Teardown { command: "h", timeout: 7s })"#,
+                    "None",
+                    r#"Some(Teardown { command: "h", timeout: 8s })"#,
+                ],
             ),
             (
                 "[worktree]\ncopy = [\"h\"]",

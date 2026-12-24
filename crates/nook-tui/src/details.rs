@@ -1004,7 +1004,8 @@ fn last_messages(details: &TaskDetails) -> Vec<Item> {
 }
 
 pub(crate) fn is_gate(log: &StepLog) -> bool {
-    !matches!(log.step.rsplit('/').next(), Some("setup" | "agent"))
+    let step = log.step.rsplit('/').next();
+    !matches!(step, Some("setup" | "agent" | "teardown"))
 }
 
 /// The gates of one run of the task, if any is known.
@@ -2352,6 +2353,21 @@ mod tests {
         let mut app = opened(overview, results, &named);
 
         assert!(screen(&mut app).contains("agent  run 2"));
+    }
+
+    #[test]
+    fn the_teardown_is_among_the_logs_and_is_no_gate() {
+        let overview = task(1, TaskState::Error, "the agent did not start", 60);
+        let mut results = results(&overview);
+        results.details.checks.clear();
+        results.details.logs = vec![log("teardown", "teardown", false)];
+
+        let shown = screen(&mut opened(overview, results, &named));
+
+        let (_, logs) = place(&shown, "logs");
+        let (_, teardown) = place(&shown, "teardown");
+        assert!(logs < teardown, "{shown}");
+        assert_eq!(shown.matches("teardown").count(), 1, "{shown}");
     }
 
     #[test]

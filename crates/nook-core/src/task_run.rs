@@ -43,7 +43,7 @@ use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
-use crate::worktree::{self, Preparation};
+use crate::worktree::{self, Preparation, Teardown};
 
 /// One run of a task, with the configuration as it was when the run started. A
 /// later change of a `nook.toml` does not reach it. The first run and a retry start
@@ -53,7 +53,7 @@ use crate::worktree::{self, Preparation};
 pub(crate) struct TaskRun<'a> {
     pub(crate) nook: &'a NookDir,
     pub(crate) stores: &'a Stores,
-    pub(crate) supervisor: &'a Supervisor,
+    pub(crate) supervisor: &'a Arc<Supervisor>,
     /// Where the exclusive checks of every project wait for their turn.
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
@@ -422,13 +422,24 @@ impl TaskRun<'_> {
         let (id, git_dir, loaded) = (task.id, self.git_dir.clone(), self.loaded.clone());
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, id);
+        let (supervisor, project) = (Arc::clone(self.supervisor), self.project.clone());
+        let environment = self.environment.clone();
+        let logs = self.nook.task_logs(self.project, id);
         with_store(self.stores, self.project, move |store| {
+            let teardown = loaded.config.teardown.clone().map(|config| Teardown {
+                supervisor: &supervisor,
+                project: &project,
+                config,
+                environment,
+                logs,
+            });
             let place = worktree::Place {
                 lock: &lock,
                 repo: &git_dir,
                 index,
                 loaded: &loaded,
                 base: loaded.base_branch(),
+                teardown,
             };
             worktree::drop_again(store, &place, id, stop)
         })

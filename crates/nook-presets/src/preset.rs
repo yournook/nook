@@ -20,6 +20,7 @@ static NONE: Preset = Preset {
     found_by: &[],
     setup: &[],
     prepare: &[],
+    teardown: &[],
     env: &[],
     gates: &[],
     review_gate: None,
@@ -44,6 +45,8 @@ pub struct Preset {
     /// What prepares a new worktree after the `setup` of every kind, so that it can use what
     /// those installed.
     pub prepare: &'static [Setup],
+    /// What deletes the things of a task outside its worktree before that is removed, in order.
+    pub teardown: &'static [Setup],
     /// The variables that the commands need, apart from those of `parallel`.
     pub env: &'static [Env],
     /// The gates that fail a task, in order.
@@ -86,7 +89,7 @@ pub enum Parallel {
     },
 }
 
-/// A command that prepares a worktree.
+/// A command that prepares a worktree, or that runs before it is removed.
 #[derive(Debug)]
 pub struct Setup {
     /// The shell command.

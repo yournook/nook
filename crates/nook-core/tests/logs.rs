@@ -211,6 +211,7 @@ async fn cleaning_a_task_keeps_its_logs() {
         ended.repo.path(),
         ended.task.id,
         "main",
+        None,
     )
     .unwrap();
 

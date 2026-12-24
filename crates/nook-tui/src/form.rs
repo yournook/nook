@@ -1480,10 +1480,29 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
         .collect()
 }
 
+/// What is said after a task was dropped, also if its teardown did not succeed.
+fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
+    let id = ended.task.id;
+    let text = match &ended.outcome {
+        DropOutcome::Cancelled => format!("Cancelled task {id}. v shows the closed tasks."),
+        DropOutcome::WorktreeRemoved {
+            saved: Some(commit),
+        } => {
+            let commit = commit.get(..12).unwrap_or(commit);
+            format!("Dropped task {id}. Its uncommitted changes are in commit {commit}.")
+        }
+        _ => format!("Dropped task {id}. v shows the closed tasks."),
+    };
+    match &ended.teardown_failure {
+        Some(failure) => format!("{text} But {}.", one_line(failure)),
+        None => text,
+    }
+}
+
 /// What is said after the daemon did something. `goes_on` is whether an approved task
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
-    let (task, outcome) = match response {
+    let (task, dropped) = match response {
         Response::Task(task) | Response::TaskDecided { task, .. } => (task, None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
@@ -1491,7 +1510,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
                 task.id, pull_request.number
             ));
         }
-        Response::TaskDropped(Ended { task, outcome, .. }) => (task.as_ref(), Some(outcome)),
+        Response::TaskDropped(ended) => (ended.task.as_ref(), Some(said_of_drop(ended))),
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {
@@ -1562,18 +1581,9 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         Purpose::Act(Action::Update | Action::Recheck, _) => {
             format!("The gates of task {id} run again.")
         }
-        Purpose::Act(Action::Drop, _) => match outcome {
-            Some(DropOutcome::Cancelled) => {
-                format!("Cancelled task {id}. v shows the closed tasks.")
-            }
-            Some(DropOutcome::WorktreeRemoved {
-                saved: Some(commit),
-            }) => {
-                let commit = commit.get(..12).unwrap_or(commit);
-                format!("Dropped task {id}. Its uncommitted changes are in commit {commit}.")
-            }
-            _ => format!("Dropped task {id}. v shows the closed tasks."),
-        },
+        Purpose::Act(Action::Drop, _) => {
+            dropped.unwrap_or_else(|| format!("Dropped task {id}. v shows the closed tasks."))
+        }
     };
     match purpose {
         // They say what comes next, or which commit has the changes.

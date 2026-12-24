@@ -114,6 +114,7 @@ impl Fixture {
                         copy: Vec::new(),
                         shared: Vec::new(),
                     },
+                    teardown: None,
                     env: BTreeMap::new(),
                 },
                 branch: "main".to_owned(),

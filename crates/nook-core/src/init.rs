@@ -231,6 +231,7 @@ mod tests {
             applies: |_| true,
         }],
         prepare: &[],
+        teardown: &[],
         env: &[],
         gates: &[nook_presets::Gate {
             name: "test",

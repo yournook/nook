@@ -14,7 +14,7 @@
 //! group there, stops it, and deletes both. `NOOK_TASK_ID` is 0, which no task has.
 //!
 //! Unlike the checks of a task, all gates run, also after one that did not pass, so that the
-//! user hears of every problem at once. Only a setup that fails ends the trial.
+//! user hears of every problem at once. After a setup that fails, only the teardown runs.
 
 pub(crate) mod protocol;
 
@@ -210,9 +210,31 @@ impl Trial<'_> {
         discarded.map(|()| ended)
     }
 
-    /// Runs the setup and then every gate. Returns [`Error::Interrupted`] if `cancel`
-    /// completed first.
+    /// Runs the setup, then every gate, and at the end the teardown, also after a setup that
+    /// failed, which can have made something already. Returns [`Error::Interrupted`] if
+    /// `cancel` completed first, and then the teardown does not run.
     async fn run_steps(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        tell: &impl Fn(TrialProgress),
+        mut cancel: Pin<&mut impl Future<Output = ()>>,
+    ) -> Result<(), Error> {
+        self.run_setup_and_gates(store, task, tell, cancel.as_mut())
+            .await?;
+        if let Some(teardown) = &self.plan.config.teardown {
+            let teardown = Step {
+                kind: TrialStep::Teardown,
+                name: "teardown".to_owned(),
+                command: &teardown.command,
+                timeout: teardown.timeout,
+            };
+            self.run_step(store, task, teardown, tell, cancel).await?;
+        }
+        Ok(())
+    }
+
+    async fn run_setup_and_gates(
         &self,
         store: &mut EventStore,
         task: &Task,

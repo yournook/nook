@@ -39,6 +39,15 @@ pub(crate) static RUBY: Preset = Preset {
             applies: |dir| !has_own_database(dir) && !has_rails_specs(dir) && has_rails_tests(dir),
         },
     ],
+    // config/database.yml or the `[env]` can have changed since this was written, so it looks
+    // at what Rails would drop. In development, Rails would drop the test database as well.
+    teardown: &[Setup {
+        command: "bin/rails runner 'ours = \"nook-#{ENV[\"NOOK_TASK_ID\"]}-#{ENV[\"NOOK_PROJECT\"]}\"; \
+                  names = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env).map(&:database); \
+                  abort \"Not only the database of the task: #{names}\" \
+                  unless Rails.env.test? && names.all?(ours)' && bin/rails db:drop",
+        applies: has_own_database,
+    }],
     env: &[
         Env {
             env: &[("DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL", "true")],
@@ -525,7 +534,49 @@ mod tests {
             assert_eq!(runs_alone(&file), alone, "{settings}");
             let prepares = setup(&file).unwrap().contains("db:create");
             assert_eq!(prepares, url.is_some(), "{settings}");
+            let teardown = file["worktree"].get("teardown");
+            assert_eq!(teardown.is_some(), url.is_some(), "{settings}");
         }
+    }
+
+    /// Runs the teardown with a shell function in place of `bin/rails`, whose `runner` exits
+    /// with `code`. Returns what it was asked to do, and whether the teardown succeeded.
+    fn tear_down(code: u8) -> (Vec<String>, bool) {
+        let file = rails(&[("config/database.yml", POSTGRESQL), ("test/a_test.rb", "")]);
+        let teardown = file["worktree"]["teardown"].as_str().unwrap();
+        let teardown = teardown.replace("bin/rails", "rails");
+        let script = format!(
+            "rails() {{ printf '%s\\n' \"$*\"; test \"$1\" != runner || return {code}; }}\n{teardown}"
+        );
+        let ran = std::process::Command::new("/bin/sh")
+            .args(["-c", &script])
+            .output()
+            .unwrap();
+        let asked = String::from_utf8(ran.stdout).unwrap();
+        let asked = asked.lines().map(str::to_owned).collect();
+        (asked, ran.status.success())
+    }
+
+    #[test]
+    fn the_teardown_asks_rails_for_the_name_of_the_database_before_it_drops_it() {
+        let (asked, succeeded) = tear_down(0);
+        assert!(succeeded);
+        let [names, drop] = &asked[..] else {
+            panic!("{asked:?}");
+        };
+        // The same name as in DATABASE_URL.
+        let ours = "\"nook-#{ENV[\"NOOK_TASK_ID\"]}-#{ENV[\"NOOK_PROJECT\"]}\"";
+        assert!(
+            names.starts_with("runner ") && names.contains(ours),
+            "{names}"
+        );
+        assert!(names.contains("Rails.env.test? &&"), "{names}");
+        assert_eq!(drop, "db:drop");
+
+        // It has another name.
+        let (asked, succeeded) = tear_down(1);
+        assert!(!succeeded);
+        assert_eq!(asked.len(), 1, "{asked:?}");
     }
 
     #[test]

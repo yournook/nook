@@ -64,6 +64,13 @@ Without that, `pytest-django` adds the value of `TOX_PARALLEL_ENV` to the name o
 TOX_PARALLEL_ENV = "nook-$NOOK_TASK_ID-$NOOK_PROJECT"
 ```
 
+Django deletes its test database when the tests end. If they are killed, for example because the task is stopped or a gate takes too long, the database stays. The next tests of the same task delete it first, but after the last ones nobody does. Nook writes no command for that, because the name depends on your settings. With the `DATABASE_URL` above and PostgreSQL, this one deletes it when the task ends:
+
+```toml
+[worktree]
+teardown = "dropdb --if-exists \"test_nook-$NOOK_TASK_ID-$NOOK_PROJECT\""
+```
+
 In projects that get `max_parallel = 1`, only your own code knows the name of the database, so one task runs at a time. To run several, read the name from a variable in your settings or in `conftest.py`, set that variable in `[env]` to a value with `$NOOK_TASK_ID`, and delete `max_parallel`.
 
 ## Files that need a person

@@ -14,8 +14,11 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
-use nook_core::worktree::{self, KeptBecause, Outcome, Preparation};
-use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
+use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
+use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, worktree_paths};
+
+/// More than any teardown here needs that is not stopped.
+const LONG: Duration = Duration::from_secs(60);
 
 const MINIMAL: &str = r#"
 [[agent]]
@@ -45,7 +48,7 @@ struct Fixture {
     nook: NookDir,
     project: ProjectName,
     store: EventStore,
-    _home: TempHome,
+    home: TempHome,
 }
 
 impl Fixture {
@@ -62,7 +65,7 @@ impl Fixture {
             nook,
             project,
             store,
-            _home: home,
+            home,
         }
     }
 
@@ -163,7 +166,55 @@ impl Fixture {
     fn clean(&mut self, task: &Task) -> Result<worktree::Ended<Outcome>, Error> {
         let base = self.base();
         let lock = self.lock();
-        worktree::clean(&mut self.store, &lock, self.repo.path(), task.id, &base)
+        let repo = self.repo.path();
+        worktree::clean(&mut self.store, &lock, repo, task.id, &base, None)
+    }
+
+    /// Cleans `task` with `command` as the teardown. In it, `HOME` is the directory of the
+    /// test.
+    fn tear_down(&mut self, task: &Task, command: &str) -> Result<worktree::Ended<Outcome>, Error> {
+        self.tear_down_within(task, command, LONG, &Supervisor::new())
+    }
+
+    fn tear_down_within(
+        &mut self,
+        task: &Task,
+        command: &str,
+        timeout: Duration,
+        supervisor: &Supervisor,
+    ) -> Result<worktree::Ended<Outcome>, Error> {
+        let teardown = Teardown {
+            supervisor,
+            project: &self.project,
+            config: config::Teardown {
+                command: command.replace("HOME", self.home.path().to_str().unwrap()),
+                timeout,
+            },
+            environment: [("PATH", "/usr/bin:/bin"), ("OWN", "from the project")]
+                .into_iter()
+                .collect(),
+            logs: self.nook.task_logs(&self.project, task.id),
+        };
+        let (base, lock) = (self.base(), self.lock());
+        let (store, repo) = (&mut self.store, self.repo.path());
+        let runtime = runtime();
+        // As in the daemon, it blocks a thread that is not that of the runtime.
+        std::thread::scope(|scope| {
+            let (done, ended) = tokio::sync::oneshot::channel::<()>();
+            let cleaning = scope.spawn(|| {
+                let _done = done;
+                let _entered = runtime.enter();
+                worktree::clean(store, &lock, repo, task.id, &base, Some(&teardown))
+            });
+            // It is never sent, but its sender goes when the thread ends.
+            let _ = runtime.block_on(ended);
+            cleaning.join().unwrap()
+        })
+    }
+
+    /// What the teardown wrote to the file `seen`, if it ran.
+    fn seen(&self) -> Option<String> {
+        std::fs::read_to_string(self.home.path().join("seen")).ok()
     }
 
     fn branch_commit(&self, branch: &str) -> String {
@@ -189,6 +240,13 @@ impl Fixture {
             self.repo.git(&["worktree", "list", "--porcelain"]),
         )
     }
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("the runtime should start")
 }
 
 fn read(path: impl AsRef<Path>) -> String {
@@ -484,6 +542,7 @@ fn a_missing_base_branch_changes_nothing() {
         fixture.repo.path(),
         task.id,
         "nope",
+        None,
     )
     .unwrap_err();
 
@@ -657,4 +716,176 @@ fn prepared_files_are_put_back_when_git_refuses_to_remove_the_worktree() {
     fixture.repo.git(&["worktree", "unlock", worktree]);
     fixture.clean(&task).unwrap();
     assert!(!task.worktree.exists());
+}
+
+#[test]
+fn the_teardown_runs_in_the_worktree_with_the_variables_of_the_task() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "SECRET=1");
+    let task = fixture.prepared_task(&[".env"], &[], None);
+
+    let command = "echo $NOOK_TASK_ID $NOOK_PROJECT $NOOK_BRANCH $OWN $(cat .env) > HOME/seen; \
+                   test \"$PWD\" -ef \"$NOOK_WORKTREE\" && echo printed";
+    let cleaned = fixture.tear_down(&task, command).unwrap();
+
+    let seen = "1 app nook/1 from the project SECRET=1\n";
+    assert_eq!(fixture.seen().as_deref(), Some(seen));
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert_eq!(cleaned.teardown_failure, None);
+    let reason = "removed the worktree and deleted the merged branch";
+    assert_eq!(cleaned.task.reason, reason);
+    assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new());
+    assert!(!fixture.has_branch("nook/1"));
+    let logs = fixture.nook.task_logs(&fixture.project, task.id);
+    assert_eq!(read(logs.join("teardown.stdout")), "printed\n");
+}
+
+#[test]
+fn the_worktree_goes_away_although_the_teardown_fails_or_takes_too_long() {
+    let endless = run_until_stopped();
+    let short = Duration::from_secs(1);
+    for (command, timeout, failure) in [
+        (
+            "exit 3",
+            LONG,
+            "the teardown exited with code 3, see its log",
+        ),
+        (
+            &*endless,
+            short,
+            "the teardown did not finish in 1s, see its log",
+        ),
+    ] {
+        let mut fixture = Fixture::new();
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+
+        let supervisor = Supervisor::new();
+        let cleaned = fixture.tear_down_within(&task, command, timeout, &supervisor);
+
+        let cleaned = cleaned.unwrap();
+        assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+        assert_eq!(cleaned.teardown_failure.as_deref(), Some(failure));
+        let reason = format!("removed the worktree and deleted the merged branch ({failure})");
+        assert_eq!(cleaned.task.reason, reason);
+        assert!(!task.worktree.exists());
+        assert!(!fixture.has_branch("nook/1"));
+    }
+}
+
+#[test]
+fn what_the_teardown_does_to_the_worktree_does_not_keep_it() {
+    for command in [
+        "echo left > new; echo changed > nook.toml",
+        "rm -r \"$NOOK_WORKTREE\"",
+    ] {
+        let mut fixture = Fixture::new();
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+
+        let cleaned = fixture.tear_down(&task, command).unwrap();
+
+        assert_eq!(cleaned.outcome, Outcome::BranchDeleted, "{command}");
+        assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new(), "{command}");
+        let listed = fixture.repo.git(&["worktree", "list", "--porcelain"]);
+        assert!(!listed.contains("nook-1"), "{listed}");
+    }
+}
+
+#[test]
+fn the_teardown_does_not_run_for_a_task_that_stays_or_never_ran() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    std::fs::write(task.worktree.join("work"), "").unwrap();
+    let error = fixture.tear_down(&task, "touch HOME/seen").unwrap_err();
+    assert!(error.to_string().contains("uncommitted"), "{error}");
+    assert_eq!(fixture.seen(), None);
+
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let worktree = task.worktree.to_str().unwrap();
+    fixture.repo.git(&["worktree", "lock", worktree]);
+    let error = fixture.tear_down(&task, "touch HOME/seen").unwrap_err();
+    assert!(error.to_string().contains("it is locked"), "{error}");
+    assert_eq!(fixture.seen(), None);
+    assert!(task.worktree.exists());
+
+    let mut fixture = Fixture::new();
+    let branch = BranchName::parse(fixture.repo.path(), "nook/1").unwrap();
+    let worktree = fixture.nook.task_worktree(&fixture.project, &branch);
+    let queued = fixture.store.create_task(|_| {
+        let (branch, reason) = (branch.as_str().to_owned(), "queue".to_owned());
+        TaskCreated::new(Trigger::RunAtLimit, branch, worktree, reason).unwrap()
+    });
+    let cleaned = fixture.tear_down(&queued.unwrap(), "touch HOME/seen");
+    let cleaned = cleaned.unwrap();
+    assert_eq!(cleaned.outcome, Outcome::Cancelled);
+    assert_eq!(cleaned.teardown_failure, None);
+    assert_eq!(fixture.seen(), None);
+}
+
+/// The commits of a submodule can be nowhere else, and an empty one has none.
+#[test]
+fn the_teardown_runs_only_if_no_submodule_is_filled_in() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let module = TestRepo::init(task.worktree.join("module"));
+    module.write("code", "x\n");
+    let commit = module.commit("only here");
+    let submodule = format!("160000,{commit},module");
+    let add = ["update-index", "--add", "--cacheinfo", &submodule];
+    git(&task.worktree, &add);
+    git(&task.worktree, &["commit", "-q", "-m", "add a submodule"]);
+    let git_dir = git(&task.worktree, &["rev-parse", "--absolute-git-dir"]);
+    let modules = Path::new(git_dir.trim()).join("modules");
+    let refused = |fixture: &mut Fixture| {
+        let error = fixture.tear_down(&task, "touch HOME/seen").unwrap_err();
+        assert!(error.to_string().contains("submodules"), "{error}");
+        assert_eq!(fixture.seen(), None);
+        assert_eq!(fixture.store.task(task.id).unwrap(), task);
+    };
+    refused(&mut fixture);
+
+    // As `git submodule deinit` leaves it.
+    std::fs::remove_dir_all(module.path()).unwrap();
+    std::fs::create_dir(module.path()).unwrap();
+    std::fs::create_dir(&modules).unwrap();
+    refused(&mut fixture);
+
+    std::fs::remove_dir(&modules).unwrap();
+    fixture.tear_down(&task, "touch HOME/seen").unwrap();
+    assert!(fixture.seen().is_some());
+    assert!(!task.worktree.exists());
+}
+
+#[test]
+fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    std::fs::remove_dir_all(&task.worktree).unwrap();
+
+    let cleaned = fixture.tear_down(&task, "touch HOME/seen").unwrap();
+
+    let failure = "the teardown did not run, because the directory of the worktree was gone";
+    assert_eq!(cleaned.teardown_failure.as_deref(), Some(failure));
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert_eq!(fixture.seen(), None);
+}
+
+#[test]
+fn a_task_stays_if_the_daemon_stops_before_its_teardown_has_ended() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let before = fixture.refs_and_worktrees();
+    let supervisor = Supervisor::new();
+    runtime().block_on(supervisor.shutdown()).unwrap();
+
+    let error = fixture.tear_down_within(&task, "touch HOME/seen", LONG, &supervisor);
+
+    let error = error.unwrap_err().to_string();
+    assert!(error.contains("stopping"), "{error}");
+    assert_eq!(fixture.refs_and_worktrees(), before);
+    assert_eq!(fixture.store.task(task.id).unwrap(), task);
+    assert!(task.worktree.exists());
+
+    fixture.tear_down(&task, "touch HOME/seen").unwrap();
+    assert!(fixture.seen().is_some());
 }

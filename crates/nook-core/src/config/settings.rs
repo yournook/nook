@@ -10,13 +10,15 @@ use toml::Table;
 
 use super::reader::Reader;
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Screen, Worktree,
-    file_issue, invalid,
+    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Screen, Teardown,
+    Worktree, file_issue, invalid,
 };
 use crate::Error;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
+/// Shorter than that of the setup, because the project is locked meanwhile.
+const DEFAULT_TEARDOWN_TIMEOUT: Duration = Duration::from_mins(2);
 const DEFAULT_ISSUE_LABEL: &str = "nook";
 
 /// The validated contents of one `nook.toml`. A setting that the file leaves
@@ -58,6 +60,8 @@ pub(super) struct WorktreeSettings {
     pub(super) base: Option<String>,
     pub(super) setup: Option<String>,
     pub(super) setup_timeout: Option<Duration>,
+    pub(super) teardown: Option<String>,
+    pub(super) teardown_timeout: Option<Duration>,
     pub(super) copy: Option<Vec<PathBuf>>,
     pub(super) shared: Option<Vec<PathBuf>>,
 }
@@ -161,6 +165,13 @@ impl Config {
                 copy: ours.copy.or(theirs.copy).unwrap_or_default(),
                 shared: ours.shared.or(theirs.shared).unwrap_or_default(),
             },
+            teardown: ours.teardown.or(theirs.teardown).map(|command| Teardown {
+                command,
+                timeout: ours
+                    .teardown_timeout
+                    .or(theirs.teardown_timeout)
+                    .unwrap_or(DEFAULT_TEARDOWN_TIMEOUT),
+            }),
             env,
         }
     }

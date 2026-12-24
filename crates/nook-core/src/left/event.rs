@@ -7,11 +7,11 @@ use crate::event::Event;
 use crate::store::EventStore;
 use crate::task::TaskId;
 
-/// The data of [`Event::ProcessesLeft`]. The setup, the agent, or a check of the task has
-/// ended, and something that it started still ran.
+/// The data of [`Event::ProcessesLeft`]. The setup, the agent, a check, or the teardown of the
+/// task has ended, and something that it started still ran.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProcessesLeft {
-    /// The step within its run: `setup`, `agent`, or `check-<number>`.
+    /// The step within its run: `setup`, `agent`, `check-<number>`, or `teardown`.
     pub step: String,
     /// The processes. Empty if Nook could not find out which ones.
     pub processes: Vec<LeftProcess>,

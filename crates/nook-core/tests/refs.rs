@@ -452,7 +452,8 @@ async fn the_branches_of_tasks_that_run_or_are_cleaned_meanwhile_are_not_reporte
     let repo = fixture.repo.path();
     let nook = NookDir::new(fixture.home.nook_dir());
     let lock = nook.project_lock(&fixture.project);
-    let cleaned = worktree::clean(&mut fixture.store, &lock, repo, earlier.id, "main").unwrap();
+    let cleaned =
+        worktree::clean(&mut fixture.store, &lock, repo, earlier.id, "main", None).unwrap();
     assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
     gate.open();
 

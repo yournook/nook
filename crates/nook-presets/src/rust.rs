@@ -9,6 +9,7 @@ pub(crate) static RUST: Preset = Preset {
     setup: &[],
     // --all and --workspace also cover the other packages if the top directory has one itself.
     prepare: &[],
+    teardown: &[],
     env: &[],
     gates: &[
         Gate {

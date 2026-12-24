@@ -180,6 +180,7 @@ pub(crate) static PYTHON: Preset = Preset {
         },
     ],
     prepare: &[],
+    teardown: &[],
     env: &[],
     gates: gates! {
         Uv: "uv run --locked ", "uv run ", "pytest";

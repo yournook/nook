@@ -1,0 +1,157 @@
+//! Tests of the teardown in each way in which a task can end.
+
+use super::*;
+
+impl Fixture {
+    /// Commits a `nook.toml` that also has `teardown`, in which `HOME` is the directory of the
+    /// test, and a variable `DATABASE` that names the task.
+    fn set_teardown(&self, teardown: &str) {
+        let teardown = teardown.replace("HOME", self.home.path().to_str().unwrap());
+        let settings = self.repo.git(&["show", "main:nook.toml"]);
+        self.repo.write_nook_toml(&format!(
+            "{settings}\n[env]\nDATABASE = \"db-$NOOK_TASK_ID-$NOOK_PROJECT\"\n\
+             [worktree]\nteardown = '''{teardown}'''\n"
+        ));
+        self.repo.commit("add a teardown");
+    }
+
+    /// The databases that the teardown dropped.
+    fn torn_down(&self) -> String {
+        fs::read_to_string(self.home.path().join("dropped")).unwrap_or_default()
+    }
+
+    /// Lets GitHub merge pull request 1, and closes the task.
+    async fn merge_first(&mut self) -> Task {
+        self.github.merge(1, Merge::Squash);
+        self.round().await;
+        self.task()
+    }
+}
+
+const DROPS: &str = "echo $DATABASE >> HOME/dropped";
+const FAILS: &str = "exit 3";
+const FAILURE: &str = "the teardown exited with code 3, see its log";
+
+#[tokio::test]
+async fn the_teardown_runs_when_a_task_is_merged_dropped_or_cleaned() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown(DROPS);
+    fixture.run("echo x > added").await;
+    fixture.run("echo x > added").await;
+    assert_eq!(fixture.torn_down(), "");
+
+    let merged = fixture.merge_first().await;
+    assert_eq!(
+        (merged.state, &*merged.reason),
+        (TaskState::Merged, "PR #1")
+    );
+    assert_eq!(fixture.torn_down(), "db-1-app\n");
+
+    let dropped = fixture.scheduler.drop_task(project(), id(2), None).await;
+    let dropped = dropped.unwrap();
+    assert_eq!(dropped.task.reason, "dropped by the user");
+    assert_eq!(dropped.teardown_failure, None);
+    assert_eq!(fixture.torn_down(), "db-1-app\ndb-2-app\n");
+
+    let cleaned = fixture.scheduler.clean(project(), id(3)).await.unwrap();
+    assert_eq!(cleaned.teardown_failure, None);
+    assert_eq!(fixture.torn_down(), "db-1-app\ndb-2-app\ndb-3-app\n");
+}
+
+#[tokio::test]
+async fn a_dropped_task_says_where_its_changes_are_and_that_the_teardown_failed() {
+    let fixture = Fixture::new();
+    fixture.set_teardown(FAILS);
+    let worktree = fixture.run("echo mine > code").await.worktree;
+    fs::write(worktree.join("left"), "").unwrap();
+
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+
+    let dropped = dropped.unwrap();
+    assert_eq!(dropped.teardown_failure.as_deref(), Some(FAILURE));
+    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let expected = format!(
+        "dropped by the user (uncommitted changes are in commit {}; {FAILURE})",
+        &head[..12]
+    );
+    assert_eq!(dropped.task.reason, expected);
+    assert!(!worktree.exists());
+}
+
+/// The branch is gone, and another task that runs meanwhile must not take that for a change of
+/// its agent.
+#[tokio::test]
+async fn a_merged_task_whose_teardown_failed_still_loses_its_branch_without_a_signal() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown(FAILS);
+    let go = fixture.home.path().join("go");
+    let started = fixture.home.path().join("started");
+    let script = format!(
+        "touch '{}'; {}; echo x > added",
+        started.display(),
+        wait_until_exists(&format!("'{}'", go.display()))
+    );
+    let requested = NewTask::new(project(), Work::Prompt(script));
+    let other = fixture.scheduler.request(requested).await.unwrap().id;
+    let runs = move || wait_until(LONG, || started.exists().then_some(()).ok_or(()));
+    spawn_blocking(runs).await.unwrap();
+
+    let merged = fixture.merge_first().await;
+
+    assert_eq!(merged.state, TaskState::Merged);
+    assert_eq!(merged.reason, format!("PR #1 ({FAILURE})"));
+    let branch = ["for-each-ref", "refs/heads/nook/1"];
+    assert_eq!(fixture.repo.git(&branch), "");
+    fs::write(go, "").unwrap();
+    let other = fixture.scheduler.wait(&project(), other).await.unwrap();
+    assert_eq!(other.state, TaskState::Passed, "{}", other.reason);
+}
+
+#[tokio::test]
+async fn a_merged_task_names_the_teardown_after_what_became_of_its_branch() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown(FAILS);
+    fs::write(fixture.task().worktree.join("left"), "").unwrap();
+
+    let reason = fixture.merge_first().await.reason;
+
+    let first = "PR #1 (uncommitted changes are in commit ";
+    assert!(reason.starts_with(first), "{reason}");
+    let last = format!("was merged; {FAILURE})");
+    assert!(reason.ends_with(&last), "{reason}");
+}
+
+/// The retry made a new worktree, whose setup can have made the database again.
+#[tokio::test]
+async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_said() {
+    let fixture = Fixture::new();
+    fixture.set_teardown(&format!("{DROPS}; {FAILS}"));
+    let work = Work::Conversation(Some("talk".to_owned()));
+    let requested = fixture.scheduler.request(NewTask::new(project(), work));
+    let worktree = requested.await.unwrap().worktree;
+    fixture.told().await;
+    fixture.say("echo mine > code").await;
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+    assert_eq!(fixture.torn_down(), "db-1-app\n");
+
+    fs::remove_file(fixture.home.path().join("told")).unwrap();
+    let retried = fixture.scheduler.retry(project(), id(1), None, None).await;
+    retried.unwrap();
+    fixture.told().await;
+    assert!(worktree.exists());
+    let task = fixture.say("").await;
+
+    assert_eq!(task.state, TaskState::Dropped);
+    assert_eq!(fixture.torn_down(), "db-1-app\ndb-1-app\n");
+    assert!(
+        task.reason.ends_with(&format!("({FAILURE})")),
+        "{}",
+        task.reason
+    );
+    assert!(!task.worktree.exists());
+    let logs = fixture.details().await.logs;
+    let teardowns = logs.iter().filter(|log| log.name == "teardown");
+    let teardowns: Vec<_> = teardowns.map(|log| (&*log.step, log.ended)).collect();
+    assert_eq!(teardowns, [("teardown", true), ("run-2/teardown", true)]);
+}

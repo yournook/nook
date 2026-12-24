@@ -12,6 +12,7 @@ pub(crate) static GO: Preset = Preset {
         applies: |_| true,
     }],
     prepare: &[],
+    teardown: &[],
     env: &[],
     gates: &[
         // Only the files of the task: another version of gofmt than that of the project may

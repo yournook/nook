@@ -99,6 +99,11 @@ fn is_test_file(path: &str, extensions: &[&str]) -> bool {
     extensions.contains(&extension)
         && !directories.clone().any(is_left_out)
         && (stem == "test"
+            // The runner of Node, Jasmine, and Bun find files with these names by themselves.
+            || stem.starts_with("test-")
+            || ["-test", "_test", "-spec", "_spec", "Spec"]
+                .iter()
+                .any(|end| stem.ends_with(end))
             || stem
                 .split('.')
                 .skip(1)

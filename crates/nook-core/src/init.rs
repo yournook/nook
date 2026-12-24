@@ -313,8 +313,8 @@ mod tests {
         let both = read(&draft(&proposal, &[rust, &OTHER]));
         assert_eq!(both.worktree.setup.as_deref(), Some("other install"));
         let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
-        assert_eq!(added, [true, false]);
-        assert_eq!(both.risk.len(), 1);
+        assert_eq!(added, [true, false, false]);
+        assert_eq!(both.risk.len(), 2);
     }
 
     #[test]
@@ -448,6 +448,16 @@ mod tests {
             ("python", "app/alembic/versions/1_a.py", "high risk"),
             ("python", ".github/workflows/ci.yml", "high risk"),
             ("python", "small/latest.py", "free"),
+            ("rust", ".cargo/config.toml", "protected"),
+            ("rust", "crates/a/clippy.toml", "protected"),
+            ("rust", "rustfmt.toml", "protected"),
+            ("rust", "rust-toolchain.toml", "protected"),
+            ("rust", "tests/a.rs", "free"),
+            ("rust", "src/snapshots/a.snap", "test"),
+            ("rust", "crates/a/Cargo.toml", "high risk"),
+            ("rust", "Cargo.lock", "high risk"),
+            ("rust", ".github/workflows/ci.yml", "high risk"),
+            ("rust", "src/lib.rs", "free"),
         ] {
             assert_eq!(said_about(name, path), expected, "{name}: {path}");
         }

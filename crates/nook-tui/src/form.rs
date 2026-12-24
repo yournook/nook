@@ -1071,6 +1071,7 @@ impl App {
             (Then::Project { form, change }, Ok(Got::Projects(changed))) => {
                 self.project_changed(form, &change, Ok(changed));
             }
+            (Then::Project { form, .. }, Ok(Got::Offer(offer))) => self.offered(form, offer),
             (Then::Project { form, change }, Err(error)) => {
                 self.project_changed(form, &change, Err(error));
             }
@@ -1333,7 +1334,7 @@ impl App {
         let (has_text, sending, error) = match (&mut self.form, &mut self.project_form) {
             (Some(form), _) => (form.has_text(), form.sending, &mut form.error),
             (None, Some(form)) => (form.has_text(), form.sending, &mut form.error),
-            (None, None) => return,
+            (None, None) => return self.leave_new_project(),
         };
         if !has_text {
             self.form = None;

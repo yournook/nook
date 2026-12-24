@@ -36,6 +36,8 @@ mod last;
 mod late_answer;
 mod menu;
 mod motion;
+mod new_project;
+mod new_project_view;
 mod notify;
 mod number;
 mod parts;
@@ -56,6 +58,7 @@ mod talk_view;
 mod terminal;
 mod text;
 mod theme;
+mod trial;
 mod ui;
 mod usage;
 mod view;
@@ -68,10 +71,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
-use nook_client::Connection;
+use nook_client::{Connection, TrialStopper};
 use nook_core::config::{Settings, home_settings};
 use nook_core::paths::{NookDir, nook_dir};
 use nook_core::project::{ProjectName, Registry};
+use nook_core::protocol::TrialProgress;
 use nook_core::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -88,6 +92,7 @@ use crate::session::{Line, Sessions};
 use crate::space::{Spaces, ToFollow};
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
+use crate::trial::Trials;
 
 /// How long the loop waits for a message before it draws again, so that the
 /// ages of the tasks move.
@@ -114,6 +119,10 @@ enum Message {
     Attached(u64, Line),
     /// Something came from the terminal of an agent.
     Session(session::Update),
+    /// The trial of the gates with this number can be stopped with this.
+    TrialStarted(u64, TrialStopper),
+    /// How it goes, or why nothing more comes from it.
+    Trial(u64, Result<TrialProgress, String>),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -216,7 +225,10 @@ pub fn run(
                 }
             }
         });
-        let sessions = Sessions::new(nook.clone(), sender);
+        let long = Long {
+            sessions: Sessions::new(nook.clone(), sender.clone()),
+            trials: Trials::new(nook.clone(), sender),
+        };
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = home();
@@ -235,14 +247,7 @@ pub fn run(
         app.notifier = Notifier::new(settings.notify, in_tmux);
         app.clipboard = Clipboard::new(settings.clipboard, in_tmux);
         app.has_motion = settings.screen.motion;
-        event_loop(
-            terminal,
-            app,
-            sessions,
-            &receiver,
-            (&asks, &todo),
-            &followers,
-        )
+        event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
     })
 }
 
@@ -251,6 +256,12 @@ pub fn run(
 fn home() -> Option<PathBuf> {
     let dir = nook_dir().ok()?;
     dir.parent().map(Path::to_path_buf)
+}
+
+/// The connections that stay open while the user does something.
+struct Long {
+    sessions: Sessions,
+    trials: Trials,
 }
 
 /// What starts the thread that follows the project of a space, at the start and for
@@ -347,7 +358,7 @@ fn patience(app: &App, now: Instant) -> Duration {
 fn event_loop(
     terminal: &mut Tui,
     mut app: App,
-    mut sessions: Sessions,
+    mut long: Long,
     receiver: &Receiver<Message>,
     (asks, todo): (&Sender<Option<Wanted>>, &Sender<Ask>),
     followers: &Followers,
@@ -360,7 +371,7 @@ fn event_loop(
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
         app.settle_selection();
-        pass_on(&mut app, &mut sessions, todo, followers);
+        pass_on(&mut app, &mut long, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
         match receiver.recv_timeout(patience(&app, Instant::now())) {
@@ -377,22 +388,24 @@ fn event_loop(
                 Message::Usage(usage) => app.usage = usage,
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
-                Message::Attached(number, line) => sessions.attached(number, line),
+                Message::Attached(number, line) => long.sessions.attached(number, line),
                 Message::Session(update) => {
-                    sessions.taken(update.number);
+                    long.sessions.taken(update.number);
                     app.session(update);
                 }
+                Message::TrialStarted(number, stopper) => long.trials.started(number, stopper),
+                Message::Trial(number, got) => app.trial(number, got),
                 Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }
             if app.leave {
                 // What was typed before still reaches the agent.
-                pass_on(&mut app, &mut sessions, todo, followers);
+                pass_on(&mut app, &mut long, todo, followers);
                 return Ok(());
             }
         }
         app.go_on_selecting();
-        pass_on(&mut app, &mut sessions, todo, followers);
+        pass_on(&mut app, &mut long, todo, followers);
         if let Some(bytes) = app.clipboard.take() {
             terminal.backend_mut().send(&bytes)?;
         }
@@ -415,12 +428,15 @@ mod golden;
 mod picture;
 
 /// Has the threads do what the app wants.
-fn pass_on(app: &mut App, sessions: &mut Sessions, todo: &Sender<Ask>, followers: &Followers) {
+fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
     if let Some(project) = app.newly_open() {
         last::save(&followers.nook, &project);
     }
     for command in app.to_session.drain(..) {
-        sessions.run(command);
+        long.sessions.run(command);
+    }
+    for command in app.to_trial.drain(..) {
+        long.trials.run(command);
     }
     for space in app.to_follow.drain(..) {
         followers.start(space, None);

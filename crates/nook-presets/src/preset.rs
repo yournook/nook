@@ -11,7 +11,7 @@ use crate::rust::RUST;
 
 /// Every kind that Nook can find, in the order in which their gates run. JavaScript is last,
 /// because its build can write files that Git does not ignore, and no gate starts after that.
-const PRESETS: &[&Preset] = &[&RUST, &GO, &RUBY, &PYTHON, &JAVASCRIPT];
+pub const PRESETS: &[&Preset] = &[&RUST, &GO, &RUBY, &PYTHON, &JAVASCRIPT];
 
 /// Stands for a project of no known kind. It adds nothing to the file, which then has examples.
 static NONE: Preset = Preset {
@@ -148,6 +148,15 @@ pub struct Rule {
     /// Why.
     pub reason: &'static str,
 }
+
+/// No two kinds have the same name.
+impl PartialEq for Preset {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl Eq for Preset {}
 
 impl Preset {
     fn all() -> impl Iterator<Item = &'static Self> {

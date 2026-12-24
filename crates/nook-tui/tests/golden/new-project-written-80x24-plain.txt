@@ -1,0 +1,87 @@
+ nook shop  ? help                         0 need you  ●+8 elsewhere  0 running
+
+
+
+
+
+  ╭─ Commit nook.toml ─────────────────────────────────────────────────── ✕ ─╮
+  │ Added shop.                                                              │
+  │ `nook init --try` tries its gates later.                                 │
+  │                                                                          │
+  │ Review nook.toml, then commit it to the default branch. Nook reads it    │
+  │ only from there.                                                         │
+  │ In ~/shop/api:                                                           │
+  │   git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml    │
+  │                                                                          │
+  │  enter close                                                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+  space keys   n new
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:12-12 bold
+0:43-43 dim
+0:45-48 dim
+0:50-52 dim
+0:55-57 bold
+0:59-67 bold
+0:70-70 dim
+0:72-78 dim
+6:2-3 bold
+6:5-10 bold
+6:12-20 bold
+6:22-72 bold
+6:74-74 bold
+6:76-77 bold
+7:2-2 bold
+7:4-8 bold
+7:10-14 bold
+7:77-77 bold
+8:2-2 bold
+8:4-8 dim
+8:10-13 dim
+8:15-20 dim
+8:22-26 dim
+8:28-30 dim
+8:32-36 dim
+8:38-43 dim
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:6-8 bold
+13:10-12 bold
+13:14-24 bold
+13:26-27 bold
+13:29-31 bold
+13:33-38 bold
+13:40-41 bold
+13:43-46 bold
+13:48-57 bold
+13:59-60 bold
+13:62-72 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:4-4 reversed
+15:5-9 bold | reversed
+15:10-10 reversed
+15:11-15 bold | reversed
+15:16-16 reversed
+15:77-77 bold
+16:2-77 bold
+23:2-6 bold
+23:15-15 bold

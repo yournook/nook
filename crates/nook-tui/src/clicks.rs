@@ -55,7 +55,7 @@ fn name_of(ask: &Ask) -> &'static str {
 /// because what is chosen in it is seen nowhere else.
 fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
     let mut all = state_of(app, size);
-    if app.number.is_none() && (app.form.is_some() || app.project_form.is_some()) {
+    if app.number.is_none() && app.has_dialog() {
         let terminal = render_at(app, now(), size);
         all.push(format!("cursor {}", terminal.backend().cursor_position()));
         let buffer = terminal.backend().buffer();
@@ -84,6 +84,8 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("number {:?}", app.number.as_ref().map(|open| &open.about)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
         format!("project form {}", app.project_form.is_some()),
+        format!("new project {}", app.new_project.is_some()),
+        format!("tells the trial {:?}", app.to_trial),
         format!(
             "asks for {:?}",
             app.asks.iter().map(name_of).collect::<Vec<_>>()
@@ -184,7 +186,7 @@ fn map_of(
         };
         let mut app = fresh();
         let before = state(&mut app, size);
-        let has_dialog = app.form.is_some() || app.project_form.is_some();
+        let has_dialog = app.has_dialog();
         let areas = areas(&app);
         // What happens at a cell depends only on the areas that it is in, so one cell for
         // each set of areas is enough.
@@ -379,6 +381,17 @@ fn a_click_is_never_for_what_is_behind_a_question_or_a_number() {
         let mut app = after(details, "a")(size);
         app.show_current_number();
         app
+    });
+}
+
+#[test]
+fn a_click_in_the_dialog_about_a_new_project_is_for_the_kind_or_the_button_that_is_drawn_there() {
+    let sizes = [(60, 24)];
+    map_of("new-project-file", &sizes, state_with_dialog, |_| {
+        choosing(Scheme::Plain, &["rust"])
+    });
+    map_of("new-project-trial", &sizes, state_with_dialog, |_| {
+        trying(Scheme::Plain)
     });
 }
 

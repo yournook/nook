@@ -4,13 +4,21 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub use nook_presets::{Draft, Preset};
+pub use nook_presets::{Draft, PRESETS, Preset};
 
 use crate::Error;
-use crate::config::{self, Kind, Sandbox};
+use crate::config::{self, Kind, Sandbox, Settings};
 use crate::git::git;
 use crate::paths::NookDir;
 use crate::project::{self, DisplayName, Registration};
+
+/// What the user has to know about a `nook.toml` without a gate.
+pub const NO_GATE: &str =
+    "It has no gate, so a person has to look at every task until you write one.";
+
+/// Commits nothing but the file, from any directory of the working tree.
+pub const HOW_TO_COMMIT: &str =
+    "git add :/nook.toml && git commit -m \"Add nook.toml\" -- :/nook.toml";
 
 /// What happened to the `nook.toml` of a repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +44,16 @@ pub struct Proposal {
 }
 
 impl Proposal {
+    /// The one for the repository with the top directory `root`, or `None` if nook would
+    /// create no file there.
+    fn new(root: &Path, home: &Settings) -> Option<Self> {
+        let is_missing = root.join(config::CONFIG_FILE).symlink_metadata().is_err();
+        (is_missing && !home.has_agent_and_gate()).then(|| Self {
+            found: Preset::found_in(root),
+            root: root.to_owned(),
+        })
+    }
+
     /// Where the file will be.
     #[must_use]
     pub fn path(&self) -> PathBuf {
@@ -69,6 +87,17 @@ impl Proposal {
         let listed = git(&self.root, ["ls-files", "--error-unmatch", "--", file]).succeeds();
         listed.unwrap_or(false)
     }
+}
+
+/// What [`init`] would let the user choose from for the repository that contains `dir`, or
+/// `None` if it would create no `nook.toml`. Changes nothing.
+///
+/// # Errors
+///
+/// Returns the errors of [`project::worktree_root`] and [`config::home_settings`].
+pub fn propose(nook: &NookDir, dir: &Path) -> Result<Option<Proposal>, Error> {
+    let root = project::worktree_root(dir)?;
+    Ok(Proposal::new(&root, &config::home_settings(nook)?))
 }
 
 /// The result of [`init`].
@@ -110,16 +139,11 @@ pub fn init(
     let home = config::home_settings(nook)?;
     let path = root.join(config::CONFIG_FILE);
     let is_missing = path.symlink_metadata().is_err();
-    let is_needed = is_missing && !home.has_agent_and_gate();
-    let draft = if is_needed {
-        let proposal = Proposal {
-            found: Preset::found_in(&root),
-            root: root.clone(),
-        };
-        choose(&proposal)
-            .map_err(|source| Error::failed("could not ask about the nook.toml", source))?
-    } else {
-        None
+    let proposal = Proposal::new(&root, &home);
+    let draft = match &proposal {
+        Some(proposal) => choose(proposal)
+            .map_err(|source| Error::failed("could not ask about the nook.toml", source))?,
+        None => None,
     };
     let registration = project::register(nook, dir, name.clone())?;
     if let Registration::AlreadyRegistered(project) = &registration
@@ -140,7 +164,7 @@ pub fn init(
                 NookToml::Kept(path)
             }
         }),
-        None if is_needed => Ok(NookToml::Declined),
+        None if proposal.is_some() => Ok(NookToml::Declined),
         None if is_missing => Ok(NookToml::NotNeeded),
         None => Ok(NookToml::Kept(path)),
     };
@@ -436,6 +460,7 @@ mod tests {
         .unwrap();
         let repo = repository(&temp);
 
+        assert!(super::propose(&nook, repo.path()).unwrap().is_none());
         let done = init(&nook, repo.path(), None).unwrap();
 
         assert_eq!(done.nook_toml.unwrap(), NookToml::NotNeeded);

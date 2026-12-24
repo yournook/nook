@@ -875,12 +875,16 @@ fn the_unregistered_repository_is_offered_first_and_enter_adds_it() {
         let second = text.lines().position(|line| line.contains("/a-repo"))?;
         (first < second).then_some(())
     });
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Nook recognized no known kind");
     assert_eq!(registry_of(&home), None, "nothing is confirmed yet");
+    assert!(!repo.path().join("nook.toml").exists());
     terminal.send(b"\r");
 
     terminal.wait_for_text(LONG, "Added repo.");
-    wait_for_board_of(&terminal, "repo");
     assert!(repo.path().join("nook.toml").exists());
+    terminal.esc_until_gone(LONG, "Commit nook.toml");
+    wait_for_board_of(&terminal, "repo");
     leave_and_wait(terminal);
 }
 

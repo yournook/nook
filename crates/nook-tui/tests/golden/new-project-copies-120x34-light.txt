@@ -1,0 +1,366 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+                     │╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮
+  Projects           ││ ~/shop/api/nook.toml                                                     │                   2
+                     ││ Nook recognized Go and JavaScript or TypeScript, from the files in the   │────────────────────
+▌ 1 app              ││ top directory only.                                                      │─────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ [ ] rust  [x] go  [ ] ruby  [ ] python  [x] javascript                   │ new logger in the… │
+                     ││                                                                          │heck passed         │
+ ●2 api              ││ # How nook works on this project. It reads the file from the default     │✓gates -you ·PR ────╯
+    ?2  ▸1  ✓1       ││ branch, so commit it.                                                    │
+                     ││                                                                          │─────────────── 1d ─╮
+  3 website          ││ [[agent]]                                                                │the unused feature… │
+    ✓1               ││ name = "main"                                                            │heck passed         │
+                     ││ kind = "claude-code"                                                     │✓gates -you ·PR ────╯
+  4 docs             ││ model = "opus"                                                           │
+    no open tasks    ││                                                                          │
+                     ││ [[gate]]                                                                 │
+                     ││ name = "go-test"                                                         │
+                     ││ command = "scripts/test-go.sh --all"                                     │
+                     ││ timeout = "10m"                                                          │
+                     ││                                                                          │
+                     ││ [[gate]]                                                                 │
+                     ││ name = "javascript-test"                                                 │
+                     ││ command = "scripts/test-javascript.sh --all"                             │
+                     ││ timeout = "10m"                                                          │
+                     ││                                                                          │
+                     ││ # [worktree]                                                             │
+                     ││ # setup = "npm ci"                                                       │─────────────────────╮
+                     ││ # copy = [".env"]                                                        │                     │
+                     ││ Git does not have .env. The worktree of each task gets a copy, which the │                     │
+                     ││ agent can read.                                                          │                     │
+                     ││                                                                          │sswords as fast as…  │
+                     ││  enter create   n no file   esc cancel   ← → space  choose kinds         │─────────────────────╯
+  + add a project    │╰────────────────────────────────────────────────────────── ↑ 0  ↓ 4 more ─╯
+  enter go to the board   n add   e edit   D remove   esc back   b hide
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-74 on panel
+0:75-75 on yellow
+0:76-76 ink on yellow bold
+0:77-77 on yellow
+0:78-81 ink on yellow bold
+0:82-82 on yellow
+0:83-85 ink on yellow bold
+0:86-86 on yellow
+0:87-87 on panel
+0:88-90 dim on panel
+0:91-91 on panel
+0:92-98 dim on panel
+0:99-100 on panel
+0:101-101 dim on panel
+0:102-102 on panel
+0:103-108 dim on panel
+0:109-110 on panel
+0:111-111 dim on panel
+0:112-112 on panel
+0:113-118 dim on panel
+0:119-119 on panel
+1:21-21 yellow bold
+1:22-23 blue on panel
+1:24-24 on panel
+1:25-30 blue on panel bold
+1:31-31 on panel
+1:32-40 blue on panel bold
+1:41-41 on panel
+1:42-92 blue on panel
+1:93-93 on surface
+1:94-94 on surface bold
+1:95-95 on surface
+1:96-97 blue on panel
+2:2-9 mauve bold
+2:21-21 yellow bold
+2:22-22 blue on panel
+2:23-23 on panel
+2:24-43 on panel bold
+2:44-96 on panel
+2:97-97 blue on panel
+2:117-117 #8db688 bold
+3:21-21 yellow bold
+3:22-22 blue on panel
+3:23-96 on panel
+3:97-97 blue on panel
+3:98-117 #8db688
+4:0-0 yellow on surface bold
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-21 yellow bold
+4:22-22 blue on panel
+4:23-96 on panel
+4:97-97 blue on panel
+4:98-112 #c6c9d3
+4:114-115 #aeb0bd
+4:117-118 #c6c9d3
+5:0-0 yellow on surface bold
+5:1-2 on surface
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:7-7 on surface
+5:8-9 blue on surface
+5:10-11 on surface
+5:12-13 dim on surface
+5:14-15 on surface
+5:16-17 green on surface
+5:18-20 on surface
+5:21-21 yellow bold
+5:22-22 blue on panel
+5:23-23 on panel
+5:24-24 yellow on surface bold
+5:25-25 on surface
+5:26-26 yellow on surface bold
+5:27-27 on surface
+5:28-31 yellow on surface bold
+5:32-96 on panel
+5:97-97 blue on panel
+5:99-101 #9698a7
+5:103-108 #9698a7
+5:110-111 #9698a7
+5:113-116 #9698a7
+5:118-118 #c6c9d3
+6:21-21 yellow bold
+6:22-22 blue on panel
+6:23-96 on panel
+6:97-97 blue on panel
+6:98-101 #aeb0bd
+6:103-108 #aeb0bd
+6:118-118 #c6c9d3
+7:1-1 yellow bold
+7:2-2 dim
+7:21-21 yellow bold
+7:22-22 blue on panel
+7:97-97 blue on panel
+7:98-103 #8db688
+7:105-108 #aeb0bd
+7:110-112 #aeb0bd
+7:114-118 #c6c9d3
+8:3-3 on yellow
+8:4-5 ink on yellow bold
+8:6-6 on yellow
+8:8-9 blue
+8:12-13 green
+8:21-21 yellow bold
+8:22-22 blue on panel
+8:97-97 blue on panel
+9:21-21 yellow bold
+9:22-22 blue on panel
+9:97-97 blue on panel
+9:98-112 #c6c9d3
+9:114-115 #aeb0bd
+9:117-118 #c6c9d3
+10:2-2 dim
+10:21-21 yellow bold
+10:22-22 blue on panel
+10:97-97 blue on panel
+10:98-100 #9698a7
+10:102-107 #9698a7
+10:109-116 #9698a7
+10:118-118 #c6c9d3
+11:4-5 green
+11:21-21 yellow bold
+11:22-22 blue on panel
+11:97-97 blue on panel
+11:98-101 #aeb0bd
+11:103-108 #aeb0bd
+11:118-118 #c6c9d3
+12:21-21 yellow bold
+12:22-22 blue on panel
+12:97-97 blue on panel
+12:98-103 #8db688
+12:105-108 #aeb0bd
+12:110-112 #aeb0bd
+12:114-118 #c6c9d3
+13:2-2 dim
+13:21-21 yellow bold
+13:22-22 blue on panel
+13:97-97 blue on panel
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 yellow bold
+14:22-22 blue on panel
+14:97-97 blue on panel
+15:21-21 yellow bold
+15:22-22 blue on panel
+15:97-97 blue on panel
+16:21-21 yellow bold
+16:22-22 blue on panel
+16:97-97 blue on panel
+17:21-21 yellow bold
+17:22-22 blue on panel
+17:97-97 blue on panel
+18:21-21 yellow bold
+18:22-22 blue on panel
+18:97-97 blue on panel
+19:21-21 yellow bold
+19:22-22 blue on panel
+19:97-97 blue on panel
+20:21-21 yellow bold
+20:22-22 blue on panel
+20:97-97 blue on panel
+21:21-21 yellow bold
+21:22-22 blue on panel
+21:97-97 blue on panel
+22:21-21 yellow bold
+22:22-22 blue on panel
+22:97-97 blue on panel
+23:21-21 yellow bold
+23:22-22 blue on panel
+23:97-97 blue on panel
+24:21-21 yellow bold
+24:22-22 blue on panel
+24:97-97 blue on panel
+25:21-21 yellow bold
+25:22-22 blue on panel
+25:97-97 blue on panel
+26:21-21 yellow bold
+26:22-22 blue on panel
+26:97-97 blue on panel
+26:98-119 #bfa67b on #ebedf2
+27:21-21 yellow bold
+27:22-22 blue on panel
+27:97-97 blue on panel
+27:98-118 on #ebedf2
+27:119-119 #bfa67b on #ebedf2
+28:21-21 yellow bold
+28:22-22 blue on panel
+28:23-23 on panel
+28:24-26 yellow on panel
+28:27-27 on panel
+28:28-31 yellow on panel
+28:32-32 on panel
+28:33-35 yellow on panel
+28:36-36 on panel
+28:37-40 yellow on panel
+28:41-41 on panel
+28:42-46 yellow on panel
+28:47-47 on panel
+28:48-50 yellow on panel
+28:51-51 on panel
+28:52-59 yellow on panel
+28:60-60 on panel
+28:61-62 yellow on panel
+28:63-63 on panel
+28:64-67 yellow on panel
+28:68-68 on panel
+28:69-72 yellow on panel
+28:73-73 on panel
+28:74-77 yellow on panel
+28:78-78 on panel
+28:79-79 yellow on panel
+28:80-80 on panel
+28:81-85 yellow on panel
+28:86-86 on panel
+28:87-91 yellow on panel
+28:92-92 on panel
+28:93-95 yellow on panel
+28:96-96 on panel
+28:97-97 blue on panel
+28:98-118 on #ebedf2
+28:119-119 #bfa67b on #ebedf2
+29:21-21 yellow bold
+29:22-22 blue on panel
+29:23-23 on panel
+29:24-28 yellow on panel
+29:29-29 on panel
+29:30-32 yellow on panel
+29:33-33 on panel
+29:34-38 yellow on panel
+29:39-96 on panel
+29:97-97 blue on panel
+29:98-118 on #ebedf2
+29:119-119 #bfa67b on #ebedf2
+30:21-21 yellow bold
+30:22-22 blue on panel
+30:23-96 on panel
+30:97-97 blue on panel
+30:98-104 #aeb0bd on #ebedf2
+30:105-105 on #ebedf2
+30:106-107 #aeb0bd on #ebedf2
+30:108-108 on #ebedf2
+30:109-112 #aeb0bd on #ebedf2
+30:113-113 on #ebedf2
+30:114-116 #aeb0bd on #ebedf2
+30:117-118 on #ebedf2
+30:119-119 #bfa67b on #ebedf2
+31:21-21 yellow bold
+31:22-22 blue on panel
+31:23-23 on panel
+31:24-24 on blue
+31:25-29 ink on blue bold
+31:30-30 on blue
+31:31-36 ink on blue bold
+31:37-37 on blue
+31:38-38 on panel
+31:39-39 on surface
+31:40-40 yellow on surface bold
+31:41-49 on surface
+31:50-50 on panel
+31:51-51 on surface
+31:52-54 yellow on surface bold
+31:55-62 on surface
+31:63-64 on panel
+31:65-65 dim on panel
+31:66-66 on panel
+31:67-67 dim on panel
+31:68-68 on panel
+31:69-73 dim on panel
+31:74-75 on panel
+31:76-81 dim on panel
+31:82-82 on panel
+31:83-87 dim on panel
+31:88-96 on panel
+31:97-97 blue on panel
+31:98-119 #bfa67b on #ebedf2
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 yellow bold
+32:22-80 blue on panel
+32:81-81 on panel
+32:82-82 dim on panel
+32:83-83 on panel
+32:84-84 dim on panel
+32:85-86 on panel
+32:87-87 dim on panel
+32:88-88 on panel
+32:89-89 dim on panel
+32:90-90 on panel
+32:91-94 dim on panel
+32:95-95 on panel
+32:96-97 blue on panel
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-23 on surface
+33:24-24 on panel
+33:25-25 on surface
+33:26-26 yellow on surface bold
+33:27-31 on surface
+33:32-32 on panel
+33:33-33 on surface
+33:34-34 yellow on surface bold
+33:35-40 on surface
+33:41-41 on panel
+33:42-42 on surface
+33:43-43 yellow on surface bold
+33:44-51 on surface
+33:52-52 on panel
+33:53-53 on surface
+33:54-56 yellow on surface bold
+33:57-62 on surface
+33:63-63 on panel
+33:64-64 on surface
+33:65-65 yellow on surface bold
+33:66-71 on surface
+33:72-119 on panel

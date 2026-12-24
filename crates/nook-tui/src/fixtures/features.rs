@@ -10,6 +10,7 @@ pub(crate) use super::fix::*;
 pub(crate) use super::gate::*;
 pub(crate) use super::issue::*;
 pub(crate) use super::left::*;
+pub(crate) use super::new_project::*;
 pub(crate) use super::note::*;
 pub(crate) use super::operations::*;
 pub(crate) use super::project::*;

@@ -22,6 +22,7 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
 use crate::motion::Motion;
+use crate::new_project::NewProject;
 use crate::notify::Notifier;
 use crate::number::NumberDialog;
 use crate::parts::Look;
@@ -35,6 +36,7 @@ use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
+use crate::trial;
 use crate::ui::Hits;
 
 /// The width from which the board has four columns. Below it, there is one
@@ -281,6 +283,11 @@ pub(crate) struct App {
     /// together with [`Self::form`]. It is boxed, so that the state of the UI stays
     /// small.
     pub(crate) project_form: Option<Box<ProjectForm>>,
+    /// The dialog about the `nook.toml` of a project that is added, which takes the place of
+    /// [`Self::project_form`].
+    pub(crate) new_project: Option<Box<NewProject>>,
+    /// What has to be done to the trial of the gates, until it is done.
+    pub(crate) to_trial: Vec<trial::Command>,
     /// The home directory, which the dialogs show as `~` and where they look for
     /// repositories.
     pub(crate) home: Option<PathBuf>,
@@ -353,6 +360,8 @@ impl App {
             to_session: Vec::new(),
             form: None,
             project_form: None,
+            new_project: None,
+            to_trial: Vec::new(),
             home: None,
             started_in: None,
             told_open: None,

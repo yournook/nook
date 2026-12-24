@@ -44,6 +44,7 @@ mod fix;
 mod gate;
 mod issue;
 mod left;
+mod new_project;
 mod note;
 mod operations;
 mod project;

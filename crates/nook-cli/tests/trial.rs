@@ -346,6 +346,102 @@ fn what_cannot_be_tried_says_why() {
     assert!(stdout_of(&output).ends_with(COMMIT));
 }
 
+/// A home where the gates for Rust run `cargo`, a script that does `script`, and a repository
+/// of that kind without a `nook.toml`.
+fn rust_project(home: &TempHome, script: &str) -> TestRepo {
+    let bin = home.path().join("bin");
+    fs::create_dir(&bin).expect("the directory should be created");
+    write_executable(&bin.join("cargo"), &format!("#!/bin/sh\n{script}\n"));
+    fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
+    let path = format!("[env]\nPATH = \"{}:/usr/bin:/bin\"\n", bin.display());
+    fs::write(home.nook_dir().join("nook.toml"), path).expect("the file should be written");
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("Cargo.toml", "").commit("start");
+    repo
+}
+
+/// Opens the board, adds the project `repo` with the file that Nook offers, and waits until
+/// it asks about the trial.
+fn add_in_the_terminal_ui(home: &TempHome, repo: &TestRepo) -> Terminal {
+    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
+    command.current_dir(repo.path());
+    let terminal = Terminal::spawn(command, &TerminalOptions::default().size(40, 140));
+    terminal.wait_for_text(LONG, "repo is not in nook. n adds it.");
+    terminal.send(b"n");
+    terminal.wait_for_text(LONG, "~/repo");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Nook recognized Rust");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Try the gates?");
+    terminal
+}
+
+#[test]
+fn the_terminal_ui_tries_the_gates_after_y_and_commits_nothing() {
+    let home = TempHome::new();
+    let ran = home.path().join("ran");
+    let script = format!(
+        "echo \"$1\" >> '{}'; test \"$1\" != clippy || {{ echo a warning; exit 1; }}",
+        ran.display()
+    );
+    let repo = rust_project(&home, &script);
+    let _stop = StopDaemon(&home);
+
+    let terminal = add_in_the_terminal_ui(&home, &repo);
+    assert!(!ran.exists());
+    terminal.send(b"y");
+
+    terminal.wait_for_text(LONG, "What does not pass now fails in every task");
+    let shown = terminal.screen_text();
+    assert!(shown.contains("a warning"), "{shown}");
+    assert!(shown.contains(COMMIT.trim_end()), "{shown}");
+    let commands = fs::read_to_string(&ran).expect("the gates ran");
+    assert_eq!(commands, "fmt\nclippy\ntest\n");
+    assert_eq!(repo.git(&["status", "--porcelain"]).trim(), "?? nook.toml");
+    assert_eq!(worktree_paths(repo.path()), [repo.path()]);
+}
+
+#[test]
+fn a_trial_in_the_terminal_ui_ends_with_esc_and_with_the_terminal_ui() {
+    for is_killed in [false, true] {
+        let home = TempHome::new();
+        let group_file = home.path().join("group");
+        // The file is there only once all of it is written.
+        let script = format!(
+            "echo $$ > '{0}.new'; mv '{0}.new' '{0}'; {1}",
+            group_file.display(),
+            run_until_stopped()
+        );
+        let repo = rust_project(&home, &script);
+        let _stop = StopDaemon(&home);
+        let terminal = add_in_the_terminal_ui(&home, &repo);
+        terminal.send(b"y");
+        let process: u32 = wait_until(LONG, || {
+            let written = fs::read_to_string(&group_file).map_err(|error| error.to_string())?;
+            written.trim().parse().map_err(|_| written)
+        });
+        let pid = Pid::from_raw(process.cast_signed()).expect("the pid is valid");
+        assert!(is_alive(pid));
+
+        if is_killed {
+            let ui = Pid::from_raw(terminal.pid().cast_signed()).expect("the pid is valid");
+            kill_process(ui, Signal::KILL).expect("SIGKILL should be sent");
+        } else {
+            terminal.send(b"\x1b");
+            terminal.wait_for_text(LONG, "The trial was stopped.");
+        }
+
+        wait_until(LONG, || {
+            let trials = fs::read_dir(home.nook_dir().join("trials")).map_or(0, Iterator::count);
+            match (is_alive(pid), trials) {
+                (false, 0) => Ok(()),
+                left => Err(left),
+            }
+        });
+        assert_eq!(worktree_paths(repo.path()), [repo.path()]);
+    }
+}
+
 #[test]
 fn on_a_terminal_the_commands_run_only_after_a_yes() {
     for (answer, is_yes) in [
@@ -355,19 +451,8 @@ fn on_a_terminal_the_commands_run_only_after_a_yes() {
         ("Yes\n", true),
     ] {
         let home = TempHome::new();
-        let bin = home.path().join("bin");
-        fs::create_dir(&bin).expect("the directory should be created");
         let ran = home.path().join("ran");
-        // The gates for Rust run `cargo`.
-        write_executable(
-            &bin.join("cargo"),
-            &format!("#!/bin/sh\necho \"$1\" >> '{}'\n", ran.display()),
-        );
-        fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
-        let path = format!("[env]\nPATH = \"{}:/usr/bin:/bin\"\n", bin.display());
-        fs::write(home.nook_dir().join("nook.toml"), path).expect("the file should be written");
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write("Cargo.toml", "").commit("start");
+        let repo = rust_project(&home, &format!("echo \"$1\" >> '{}'", ran.display()));
         let _stop = StopDaemon(&home);
         let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
         command.arg("init").current_dir(repo.path());

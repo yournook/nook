@@ -17,7 +17,9 @@
 //! name them, or not say which file they are in.
 //!
 //! Tests under different conditions can have the same name, so those with the same
-//! conditions are compared first.
+//! conditions are compared first. In JavaScript, a name can also be a variable, and then
+//! several tests have it. Those with the same code are the same test. The others are taken
+//! in the order of the file, and the signal says so if that can hide a weaker one.
 //!
 //! Each case of a test, such as a `#[case]` of rstest, runs as a test of its own, so one
 //! that is gone or weaker is a signal too. What all cases share is compared only once, with
@@ -31,6 +33,10 @@ use nook_test_reader::{Test, TestFile};
 use super::Facts;
 use super::event::quoted;
 use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
+
+/// What follows the name of a test if only its place tells it from another one.
+const UNSURE: &str = "may show less than before, because its code changed and it cannot be told \
+                      from another test with the same name that shows less";
 
 /// A test and the path of its file.
 type Located<'a> = (&'a str, &'a Test);
@@ -57,16 +63,22 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
         let path = file.path.as_str();
         let mut unmatched: Vec<&Test> = after.all.iter().collect();
         let mut missing: Vec<&Test> = before.all.iter().collect();
-        for same_conditions in [true, false] {
+        for (same_code, same_conditions) in [(true, true), (false, true), (false, false)] {
+            let left = unmatched.clone();
             missing.retain(|old| {
                 let is_it = |new: &&Test| {
-                    new.name == old.name && (!same_conditions || new.conditions == old.conditions)
+                    new.name == old.name
+                        && (!same_code || new.code == old.code)
+                        && (!same_conditions || new.conditions == old.conditions)
                 };
                 let Some(index) = unmatched.iter().position(is_it) else {
                     return true;
                 };
                 let new = unmatched.remove(index);
-                if let Some(weaker) = weaker(old, new) {
+                let could_be = left.iter().filter(|new| !same_code && is_it(new));
+                let is_weaker = |new: &&&Test| weaker(old, new).is_some();
+                let unsure = || could_be.clone().find(is_weaker).map(|_| UNSURE.to_owned());
+                if let Some(weaker) = weaker(old, new).or_else(unsure) {
                     let (name, line) = (quoted(&new.name), new.line);
                     let detail = format!("the test {name} at {path}:{line} {weaker}");
                     signals.push(signal((path, new), detail));

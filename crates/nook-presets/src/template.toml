@@ -72,10 +72,13 @@
 
 # Nook reads the open issues on GitHub with this label once a minute, and starts a task
 # from each that a member of the repository wrote. Without `sync`, only
-# `nook issue sync` does so.
+# `nook issue sync` does so. Two more labels make such a task urgent, or let it start
+# after the others.
 # [github.issues]
 # sync = true
 # label = "nook"
+# urgent_label = "priority: high"
+# low_label = "priority: low"
 
 # Each task runs in a worktree of its own, on a new branch.
 [worktree]

@@ -655,6 +655,17 @@ mod tests {
     }
 
     #[test]
+    fn a_conflict_that_the_user_has_to_solve_comes_before_an_issue_that_is_open() {
+        let blocked = Task {
+            blocked_by: vec![blocker(9, BlockerStatus::Open)],
+            ..conflicted(4)
+        };
+        let said = "the changes of task 2 and task 3 conflict in src/lib.rs";
+        assert_eq!(fit_reason(&blocked, now(), 60, true), said);
+        assert_eq!(Standing::of(&blocked).group, Some(Group::NeedsYou));
+    }
+
+    #[test]
     fn a_task_behind_a_dropped_one_needs_the_user_also_through_another() {
         let first = stuck(2, (1, TaskState::Dropped));
         let second = stuck(3, (2, TaskState::Waiting));

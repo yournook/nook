@@ -69,15 +69,9 @@ impl Details {
         self.sections.splice(at..at, lists);
     }
 
-    /// The same details, opened from those `before`. The text of those is read again when
-    /// the user goes back.
+    /// The same details, opened from those `before`.
     pub(crate) fn after(mut self, before: Option<Self>) -> Self {
-        self.before = before.map(|before| {
-            Box::new(Self {
-                text: None,
-                ..before
-            })
-        });
+        self.before = before.map(Box::new);
         self
     }
 

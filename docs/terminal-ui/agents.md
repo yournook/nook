@@ -23,7 +23,7 @@ command = "claude"
 | Kind | Agent | What Nook does for it |
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
-| `codex` | Codex of OpenAI | The same. All but the usage needs that [you trust the hooks of Nook](#codex). |
+| `codex` | Codex of OpenAI | The same. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). |
 | `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
@@ -70,7 +70,7 @@ What differs in [the sandbox](#the-sandbox):
 - **Every host in `sandbox_hosts` needs its full name.** `*.example.com` is an error. The hosts need `workspace-write` and the feature `network_proxy`, which Codex calls experimental.
 - **Codex never asks whether a command may run outside of the sandbox.** Such a command fails, also in a conversation.
 - **Nothing else may decide about the sandbox.** Options such as `--yolo`, `-c sandbox_mode=…`, or `-c approval_policy=…` in the `args` are an error. So is `default_permissions` in a `config.toml` of Codex if there are no `sandbox_hosts`, and `sandbox_mode` if there are some. The task says what to take out.
-- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` in the `args` is an error.
+- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` or `--add-dir` in the `args` is an error.
 - **`sandbox_localhost = true` is an error.** Nobody has tried how to open only this machine. Tests that start a server or need a database fail when the agent runs them, and still work as gates. `nook init --agent codex` leaves the key out.
 - **The Git directory is closed.** A commit of the agent can fail. Nook commits what the agent left.
 - **On Linux, it needs only `bubblewrap`.**

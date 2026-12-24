@@ -26,7 +26,7 @@ If your `tsconfig.json` has only `references`, `tsc --noEmit` checks no file. Ad
 
 ### In the sandbox of the agent
 
-The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need), and the `nook.toml` opens nothing more in it. The caches of the package managers are needed only for installing, which the setup does outside of it. If your tests start a server or need a database, set `sandbox_localhost = true`.
+The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need), and the `nook.toml` opens nothing more in it. The caches of the package managers are needed only for installing, which the setup does outside of it. If your tests start a server or need a database, set `sandbox_localhost = true`. Codex does not start with that key, so there the agent cannot run such tests.
 
 ### Tests that watch the files
 

@@ -4,7 +4,7 @@
 //! Hooks run outside of it, so `nook hook` reaches the daemon without an opening.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 use serde_json::{Map, Value, json};
 
@@ -15,14 +15,9 @@ use crate::Sandbox;
 pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat", "socat")];
 
 /// Where PostgreSQL and MySQL listen on macOS unless they are told otherwise. Many programs
-/// connect there and not to a port. `/tmp` is a link there, and nobody has tried which of the
-/// two paths Claude Code needs.
-const DATABASES: [&str; 4] = [
-    "/tmp/.s.PGSQL.5432",
-    "/private/tmp/.s.PGSQL.5432",
-    "/tmp/mysql.sock",
-    "/private/tmp/mysql.sock",
-];
+/// connect there and not to a port. `/tmp` is a link to `/private/tmp` there, and one of the two
+/// paths opens a socket for both.
+const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
 
 /// Turns the sandbox on in `settings`, which can have settings of the user for it. The agent has
 /// the variables `environment`.
@@ -80,8 +75,21 @@ pub(super) fn turn_on(
             .as_array_mut()
             .ok_or("`sandbox.network.allowUnixSockets` in its settings is not a list")?;
         sockets.extend(DATABASES.map(Value::from));
+        // Tests talk over sockets of their own there, such as the parallel ones of Rails. A
+        // directory opens all sockets below it.
+        sockets.push(temporary(environment).into());
     }
     Ok(())
+}
+
+/// The directory for temporary files that Claude Code gives to commands in the sandbox, for an
+/// agent with the variables `environment`. All agents of the user share it.
+fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {
+    let parent = environment.get(OsStr::new("CLAUDE_CODE_TMPDIR"));
+    let parent = parent.and_then(|dir| dir.to_str());
+    let parent = parent.filter(|dir| !dir.is_empty()).unwrap_or("/tmp");
+    let user = rustix::process::getuid().as_raw();
+    format!("{}/claude-{user}", parent.trim_end_matches('/'))
 }
 
 /// Adds `key` to `table`. Fails with `taken` if the user has it there, because the `[[agent]]`
@@ -111,7 +119,7 @@ fn object_in<'a>(
 mod tests {
     use std::collections::BTreeMap;
 
-    use serde_json::{Value, json};
+    use serde_json::{Map, Value, json};
 
     use super::turn_on;
     use crate::Sandbox;
@@ -170,16 +178,12 @@ mod tests {
 
     #[test]
     fn this_machine_is_open_with_its_databases_and_the_sockets_of_the_user() {
-        let databases = [
-            "/tmp/.s.PGSQL.5432",
-            "/private/tmp/.s.PGSQL.5432",
-            "/tmp/mysql.sock",
-            "/private/tmp/mysql.sock",
-        ];
+        let temporary = format!("/tmp/claude-{}", rustix::process::getuid().as_raw());
+        let opened = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock", &temporary];
         let own = json!({ "sandbox": { "network": { "allowUnixSockets": ["/run/a.sock"] } } });
         for (own, sockets) in [
-            (json!({}), databases.to_vec()),
-            (own, [&["/run/a.sock"][..], &databases].concat()),
+            (json!({}), opened.to_vec()),
+            (own, [&["/run/a.sock"][..], &opened].concat()),
         ] {
             let settings = turned_on(&own, &with_localhost()).unwrap();
             assert_eq!(
@@ -190,6 +194,23 @@ mod tests {
                     "allowUnixSockets": sockets,
                 })
             );
+        }
+    }
+
+    #[test]
+    fn the_sockets_of_tests_are_open_where_claude_code_is_told_to_keep_temporary_files() {
+        let user = rustix::process::getuid().as_raw();
+        for (dir, parent) in [
+            ("/scratch", "/scratch"),
+            ("/scratch/", "/scratch"),
+            ("", "/tmp"),
+        ] {
+            let mut settings = Map::new();
+            let environment = BTreeMap::from([("CLAUDE_CODE_TMPDIR".into(), dir.into())]);
+            turn_on(&mut settings, &with_localhost(), &environment).unwrap();
+            let sockets = &settings["sandbox"]["network"]["allowUnixSockets"];
+            let last = sockets.as_array().unwrap().last().unwrap();
+            assert_eq!(last, &format!("{parent}/claude-{user}"), "{dir:?}");
         }
     }
 

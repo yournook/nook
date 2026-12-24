@@ -151,7 +151,12 @@ Go has one path on macOS and another one on Linux, and the file names both. If y
 - Your home folder, and every directory around `~/.nook`, `~/.claude`, `~/.codex`, `~/.ssh`, or `~/Library/LaunchAgents`, or in one of them.
 - A link or a file in place of the directory.
 
-**`sandbox_localhost = true`** opens every server on your machine that listens on `localhost`, not only the one for your tests, and lets commands start one. It also opens the sockets where PostgreSQL and MySQL listen on macOS if nobody changed that, in `/tmp`. For another socket, name its path in Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
+**`sandbox_localhost = true`** opens every server on your machine that listens on `localhost`, not only the one for your tests, and lets commands start one. It also opens these sockets:
+
+- Those where PostgreSQL and MySQL listen on macOS if nobody changed that, in `/tmp`.
+- All in the directory for temporary files that Claude Code gives to commands, `/tmp/claude-<your user ID>`. Tests can talk over sockets of their own there, as the parallel tests of Rails do. All agents that you run with Claude Code use the same directory, so a command also reaches the sockets that commands of another agent opened there. If `CLAUDE_CODE_TMPDIR` is set for the agent, Nook opens `claude-<your user ID>` in that directory instead, which nobody has tried.
+
+For another socket, name its path in Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
 
 ```toml
 args = [

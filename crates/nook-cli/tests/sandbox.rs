@@ -4,6 +4,7 @@
 mod common;
 
 use std::fs;
+use std::os::unix::fs::MetadataExt as _;
 
 use common::{LONG, StopDaemon};
 use nook_client::Attempt;
@@ -144,6 +145,9 @@ fn write_with(command: &str) -> (&'static str, Value) {
 fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
+    let user = { fs::metadata(fixture.home.path()) }
+        .expect("the home exists")
+        .uid();
     let on = json!({
         "enabled": true,
         "failIfUnavailable": true,
@@ -155,9 +159,8 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
             "allowLocalBinding": true,
             "allowUnixSockets": [
                 "/tmp/.s.PGSQL.5432",
-                "/private/tmp/.s.PGSQL.5432",
                 "/tmp/mysql.sock",
-                "/private/tmp/mysql.sock",
+                format!("/tmp/claude-{user}"),
             ],
         },
     });

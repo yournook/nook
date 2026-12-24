@@ -67,7 +67,7 @@ impl Scheduler {
             Merged::Conflict(conflict) => {
                 let refused = Error::other(format!(
                     "the last changes of {} conflict with those of task {id} in {}; a fix, `t` in \
-                     the terminal UI, lets its agent solve that",
+                     the terminal UI or `nook task fix {id}`, lets its agent solve that",
                     conflict.built_on.tasks(),
                     conflict.files.join(", ")
                 ));

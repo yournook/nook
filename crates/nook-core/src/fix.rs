@@ -29,7 +29,7 @@ use crate::event::{CheckOutcome, Verdict};
 use crate::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestStatus,
 };
-use crate::requests::Requests;
+use crate::requests::{Requests, asked_now};
 use crate::status::{CheckReport, TaskDetails};
 use crate::task::{TaskId, TaskState};
 use crate::task_log::reports_failure;
@@ -131,6 +131,12 @@ impl FixPlan {
     pub fn faults(&self) -> Vec<Fault> {
         let faults = self.faults.iter();
         faults.map(|report| report.fault.clone()).collect()
+    }
+
+    /// What the agent is told if the user adds `added` and changes nothing else.
+    #[must_use]
+    pub fn prompt_with(&self, added: &str) -> String {
+        self.prompt.clone() + &asked_now(added)
     }
 }
 
@@ -590,5 +596,24 @@ fn without_time(line: &str) -> &str {
             rest
         }
         _ => line,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FixPlan;
+
+    #[test]
+    fn what_the_user_adds_comes_last_and_has_a_heading() {
+        let plan = FixPlan {
+            faults: Vec::new(),
+            pull_request: None,
+            prompt: "Fix it.\n".to_owned(),
+            ignored_comments: 0,
+        };
+        assert_eq!(
+            plan.prompt_with("Say fixed.\n"),
+            "Fix it.\n\n## What the user asks for now\n\nSay fixed."
+        );
     }
 }

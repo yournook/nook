@@ -474,7 +474,6 @@ fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::time::UNIX_EPOCH;
 
     use nook_agent::{Adapter, Kind, Sandbox};
     use nook_shell::{Rule, Rules};
@@ -483,24 +482,18 @@ mod tests {
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        AgentUnheard, CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry,
-        StateChanged, WorktreePrepared,
+        AgentUnheard, CopiedFile, Event, OperationRefused, PullRequest, Retry, StateChanged,
+        WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
     use crate::status::LAST_REFUSED;
-    use crate::store::fixture::created;
-    use crate::task::{TaskId, TaskState};
+    use crate::store::fixture::{created, recorded};
+    use crate::task::TaskState;
     use crate::transition::{Trigger, transitions};
 
     fn history(events: Vec<Event>) -> History {
-        let recorded = (1..).zip(events).map(|(seq, event)| RecordedEvent {
-            seq,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event,
-        });
-        History::read(recorded.collect())
+        History::read(recorded(events))
     }
 
     fn changed(from: TaskState, trigger: Trigger) -> StateChanged {

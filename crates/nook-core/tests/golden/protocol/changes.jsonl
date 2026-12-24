@@ -1,3 +1,59 @@
-{"type":"show_changes","project":"app","task":7,"known":4}
-{"type":"changes","computation":4,"changes":null}
-{"type":"changes","computation":5,"changes":{"files":[{"path":"a.txt","change":"added","content":{"kind":"lines","added":1,"deleted":0,"patch":"QEAgLTAsMCArMSBAQAoraGVsbG8K"}},{"path":"b.png","change":"deleted","content":{"kind":"binary"}},{"path":"big","change":"modified","content":{"kind":"too_large","bytes":1073741824}},{"path":"other/","change":"added","content":{"kind":"repository"}},{"path":"secret","change":"added","content":{"kind":"unreadable"}}],"total":6}}
+{
+  "type": "show_changes",
+  "project": "app",
+  "task": 7,
+  "known": 4
+}
+{
+  "type": "changes",
+  "computation": 4,
+  "changes": null
+}
+{
+  "type": "changes",
+  "computation": 5,
+  "changes": {
+    "files": [
+      {
+        "path": "a.txt",
+        "change": "added",
+        "content": {
+          "kind": "lines",
+          "added": 1,
+          "deleted": 0,
+          "patch": "QEAgLTAsMCArMSBAQAoraGVsbG8K"
+        }
+      },
+      {
+        "path": "b.png",
+        "change": "deleted",
+        "content": {
+          "kind": "binary"
+        }
+      },
+      {
+        "path": "big",
+        "change": "modified",
+        "content": {
+          "kind": "too_large",
+          "bytes": 1073741824
+        }
+      },
+      {
+        "path": "other/",
+        "change": "added",
+        "content": {
+          "kind": "repository"
+        }
+      },
+      {
+        "path": "secret",
+        "change": "added",
+        "content": {
+          "kind": "unreadable"
+        }
+      }
+    ],
+    "total": 6
+  }
+}

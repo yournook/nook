@@ -204,28 +204,21 @@ impl Scheduler {
 
 #[cfg(test)]
 mod tests {
-    use std::time::UNIX_EPOCH;
-
     use crate::config::event::samples::sample_config;
-    use crate::event::{ConfigRecorded, Event, RecordedEvent};
-    use crate::task::TaskId;
+    use crate::event::{ConfigRecorded, Event};
+    use crate::store::fixture::recorded;
     use crate::task::history::History;
 
     #[test]
     fn a_task_is_pushed_if_the_settings_of_its_last_run_say_so() {
         let ran_with_auto = |runs: &[bool]| {
-            let events = (1..)
-                .zip(runs)
-                .map(|(seq, &auto_pull_request)| RecordedEvent {
-                    seq,
-                    task: TaskId::new(1).unwrap(),
-                    recorded_at: UNIX_EPOCH,
-                    event: Event::ConfigRecorded(ConfigRecorded {
-                        auto_pull_request,
-                        ..sample_config()
-                    }),
-                });
-            History::read(events.collect()).ran_with_auto()
+            let events = runs.iter().map(|&auto_pull_request| {
+                Event::ConfigRecorded(ConfigRecorded {
+                    auto_pull_request,
+                    ..sample_config()
+                })
+            });
+            History::read(recorded(events)).ran_with_auto()
         };
 
         assert!(!ran_with_auto(&[]));

@@ -53,11 +53,10 @@ pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     let faults = plan.faults();
     let wrong: Vec<String> = faults.iter().map(Fault::to_string).collect();
     let wrong = one_line(&wrong.join("; "));
-    let mut prompt = plan.prompt;
-    if let Some(added) = args.prompt {
-        prompt += "\n## What the user asks for now\n\n";
-        prompt += added.trim_end();
-    }
+    let prompt = match args.prompt {
+        Some(added) => plan.prompt_with(&added),
+        None => plan.prompt,
+    };
     let task = here.connection.request_task(&Request::FixTask {
         project: here.name(),
         task: id,

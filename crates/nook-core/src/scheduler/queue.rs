@@ -95,77 +95,54 @@ impl Scheduler {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
-    use nook_test_support::{TempHome, TestRepo};
-
-    use crate::paths::NookDir;
-    use crate::project::ProjectName;
     use crate::queue::Priority::{self, Normal, Urgent};
-    use crate::scheduler::{NewTask, QueuePause, Scheduler, Work};
-    use crate::store::EventStore;
+    use crate::scheduler::fixture::{App, DO_NOTHING};
+    use crate::scheduler::{NewTask, QueuePause};
     use crate::store::fixture::{change, created};
-    use crate::supervisor::Supervisor;
     use crate::task::{TaskId, TaskState};
 
-    /// The project `app`. Its active tasks are only recorded, so nothing runs and no slot
-    /// gets free by itself.
+    /// The active tasks of the project are only recorded, so nothing runs and no slot gets
+    /// free by itself.
     struct Fixture {
-        project: ProjectName,
-        store: EventStore,
-        scheduler: Scheduler,
-        _home: TempHome,
+        app: App,
     }
 
     impl Fixture {
         /// All of the `slots` are in use, by the tasks from 1 on.
         fn new(slots: u64) -> Self {
-            let home = TempHome::new();
-            let repo = TestRepo::init(home.path().join("repo"));
-            repo.write_nook_toml(&format!(
-                "max_parallel = {slots}\n\
-                 [[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{{prompt}}\"]\n\
-                 [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
-            ));
-            repo.commit("initial commit");
-            home.register_project("app", repo.path());
-            let nook = NookDir::new(home.nook_dir());
-            let project: ProjectName = "app".parse().unwrap();
-            let mut store = EventStore::open(&nook, &project).unwrap();
+            let app = App::new(&format!("max_parallel = {slots}\n{DO_NOTHING}"));
+            let mut store = app.open_store();
             for _ in 0..slots {
                 let active = |id| created(&format!("nook/{id}"));
                 store.create_task(active).unwrap();
             }
-            let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-            Self {
-                project,
-                store,
-                scheduler: Scheduler::new(nook, Arc::new(Supervisor::new()), environment),
-                _home: home,
-            }
+            Self { app }
         }
 
         /// Asks for a task that needs the tasks in `after`.
         async fn request(&self, priority: Priority, after: &[TaskId]) {
-            let work = Work::Prompt("a prompt".to_owned());
             let new = NewTask {
                 priority,
                 after: after.to_vec(),
-                ..NewTask::new(self.project.clone(), work)
+                ..self.app.new_task()
             };
-            self.scheduler.request(new).await.unwrap();
+            self.app.scheduler.request(new).await.unwrap();
         }
 
         /// Ends task 1, without the scheduler, which would start the next one.
-        fn free_a_slot(&mut self) {
+        fn free_a_slot(&self) {
             let failed = change(TaskState::Preparing, TaskState::Failed, "test");
-            self.store.change_state(first(), failed).unwrap();
+            let mut store = self.app.open_store();
+            store.change_state(first(), failed).unwrap();
         }
 
         /// The task that starts next, and why it has not started yet.
         async fn next(&self) -> Option<String> {
-            let tasks = self.scheduler.tasks(&self.project).await.unwrap();
-            let next = self.scheduler.next_of(&self.project, &tasks).await;
+            let App {
+                scheduler, project, ..
+            } = &self.app;
+            let tasks = scheduler.tasks(project).await.unwrap();
+            let next = scheduler.next_of(project, &tasks).await;
             let next = next.unwrap()?;
             Some(format!("task {}: {}", next.task, next.reason))
         }
@@ -195,7 +172,7 @@ mod tests {
             (1, "the only slot is in use"),
             (2, "all 2 slots are in use"),
         ] {
-            let mut fixture = Fixture::new(slots);
+            let fixture = Fixture::new(slots);
             fixture.request(Normal, &[]).await;
             let told = |reason| Some(format!("task {}: {reason}", slots + 1));
             assert_eq!(fixture.next().await, told(in_use));
@@ -204,7 +181,7 @@ mod tests {
             let soon = "a slot is free, so it starts in a moment";
             assert_eq!(fixture.next().await, told(soon));
 
-            let _pause = QueuePause::new(&fixture.scheduler, &fixture.project);
+            let _pause = QueuePause::new(&fixture.app.scheduler, &fixture.app.project);
             let paused = "a task is being cleaned or dropped";
             assert_eq!(fixture.next().await, told(paused));
         }

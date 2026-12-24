@@ -108,17 +108,18 @@ pub(crate) fn ensure_recheckable(task: &Task, history: &History) -> Result<(), E
 mod tests {
     use std::num::NonZeroUsize;
     use std::path::{Path, PathBuf};
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::Duration;
     use strum::VariantArray as _;
 
     use super::{ensure_more_time_fits, ensure_recheckable, verified};
     use crate::config::{ConfigFile, Gate, OnFail, Worktree};
     use crate::event::{
         CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
-        Event, RecordedEvent, Retry, StateChanged, TaskCreated, Verdict,
+        Event, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::limit::GateLimit;
     use crate::status;
+    use crate::store::fixture::recorded;
     use crate::task::history::History;
     use crate::task::samples::task;
     use crate::task::{TaskId, TaskState};
@@ -127,16 +128,7 @@ mod tests {
     const NO_COMMIT: &str = "task 1 has no recorded commit";
 
     fn history(events: Vec<Event>) -> History {
-        let recorded = events
-            .into_iter()
-            .zip(1..)
-            .map(|(event, seq)| RecordedEvent {
-                seq,
-                task: TaskId::new(1).unwrap(),
-                recorded_at: UNIX_EPOCH,
-                event,
-            });
-        History::read(recorded.collect())
+        History::read(recorded(events))
     }
 
     /// The commit that a recheck after these events is of.

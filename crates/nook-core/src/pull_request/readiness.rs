@@ -197,7 +197,7 @@ mod tests {
     use super::*;
     use crate::pull_request::event::samples::sample_pull_request;
     use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
-    use crate::task::TaskId;
+    use crate::store::fixture::recorded;
 
     fn pull_request() -> PullRequest {
         PullRequest {
@@ -617,22 +617,13 @@ mod tests {
                 ..decided()
             }))
         };
-        let history = [
+        let history = recorded([
             pushed("1"),
             named("early"),
             named("before"),
             pushed("2"),
             named("after"),
-        ];
-        let history: Vec<RecordedEvent> = (1..)
-            .zip(history)
-            .map(|(seq, event)| RecordedEvent {
-                seq,
-                task: TaskId::new(1).expect("the ID is valid"),
-                recorded_at: UNIX_EPOCH,
-                event,
-            })
-            .collect();
+        ]);
         let was_there = |commit| was_there_before_the_last_push(&history, commit);
         assert!(was_there("1"));
         assert!(was_there("2"));

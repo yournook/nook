@@ -15,6 +15,7 @@
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
 mod agent_unheard;
+mod earlier_changed;
 pub(crate) mod event;
 mod gate_not_passed;
 mod high_risk;
@@ -35,6 +36,7 @@ pub use risk::risk;
 
 use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
+use crate::earlier::Earlier;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind,
     SignalsFound,
@@ -72,6 +74,8 @@ pub struct Facts<'a> {
     /// The runs whose agent never told Nook anything although its kind does, and that no
     /// person has decided about yet, oldest first.
     pub unheard: &'a [(u32, AgentUnheard)],
+    /// The earlier tasks whose changes the task has, as they are now.
+    pub started_from: &'a [Earlier],
 }
 
 /// A check that has ended.
@@ -108,6 +112,7 @@ const DETECTORS: &[Detector] = &[
     ref_changed::detect,
     note_left::detect,
     agent_unheard::detect,
+    earlier_changed::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -149,7 +154,8 @@ pub(crate) fn judge(
         | SignalKind::TestsNotCompared
         | SignalKind::RefChanged
         | SignalKind::NoteLeft
-        | SignalKind::AgentUnheard => true,
+        | SignalKind::AgentUnheard
+        | SignalKind::EarlierTaskChanged => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {
@@ -215,6 +221,7 @@ mod tests {
             ref_changes: &[],
             notes: &[],
             unheard: &[],
+            started_from: &[],
         })
     }
 

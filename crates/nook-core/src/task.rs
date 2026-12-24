@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::activity::Activity;
 use crate::dependency::Holder;
+use crate::earlier::Earlier;
 use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, unix_millis,
 };
@@ -268,6 +269,10 @@ pub struct Task {
     /// Waiting. No event says it: it comes from the other tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back_by: Vec<Holder>,
+    /// The earlier tasks whose changes its branch has, with what became of them since. Empty
+    /// as long as it has no branch.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier: Vec<Earlier>,
     /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
     /// Where it is among the tasks that wait to start, if it is one of them.
@@ -490,6 +495,7 @@ pub(crate) mod samples {
             talks: false,
             after: Vec::new(),
             held_back_by: Vec::new(),
+            earlier: Vec::new(),
             priority: Priority::Normal,
             turn: None,
             issue: None,

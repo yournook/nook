@@ -12,6 +12,9 @@
 //! counted. If the agent merges something that GitHub has not named, that counts as a
 //! change of the task too.
 //!
+//! The commits of the earlier tasks that the task needs are the exception. Nook recorded them
+//! itself, and [`crate::earlier`] finds those that the task has got since it started.
+//!
 //! A task can also start at the commit of an earlier task, see [`crate::start`]. If that one
 //! was merged with a squash, its commit is not on the base branch. What counts then is
 //! whether the base branch has its changes.
@@ -48,11 +51,7 @@ impl Bases {
     /// branch that it has merged, or else `start`, at which the task branch started. A
     /// merge that is not committed yet counts.
     pub(crate) fn merged(&self, git: &TaskGit, start: &str) -> Result<String, Error> {
-        let mut heads = vec!["HEAD"];
-        let merging = ["rev-parse", "--verify", "--quiet", "MERGE_HEAD^{commit}"];
-        if git.git(merging).succeeds()? {
-            heads.push("MERGE_HEAD");
-        }
+        let heads = heads(git)?;
         let mut newest = start.to_owned();
         for named in &self.0 {
             if !git.git(["cat-file", "-e", named]).succeeds()? {
@@ -69,6 +68,16 @@ impl Bases {
         }
         Ok(newest)
     }
+}
+
+/// What the next commit in the worktree of `git` has as parents.
+pub(crate) fn heads(git: &TaskGit) -> Result<Vec<&'static str>, Error> {
+    let mut heads = vec!["HEAD"];
+    let merging = ["rev-parse", "--verify", "--quiet", "MERGE_HEAD^{commit}"];
+    if git.git(merging).succeeds()? {
+        heads.push("MERGE_HEAD");
+    }
+    Ok(heads)
 }
 
 /// Whether a merge of `other` into `commit` would change nothing. That is so if `other` was

@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fmt::Write as _;
+use std::fs::{self, File};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 
-use tempfile::TempDir;
+use tempfile::{NamedTempFile, TempDir};
 
 use crate::git::isolate_git;
 
@@ -72,8 +73,9 @@ impl TempHome {
     /// Registers the repository at `repo` under the internal name `name`, so
     /// that a test knows the directories of the project under `.nook`.
     ///
-    /// It appends an entry to `<home>/.nook/projects.toml` in the format that
+    /// It adds an entry to `<home>/.nook/projects.toml` in the format that
     /// nook wrote before projects had a display name: a key and a `git_dir`.
+    /// The file is replaced in one rename, as nook does it, so a daemon may run.
     /// The project shows its key as its display name. Create `repo` first, and
     /// call this once per project, without running `nook init` for the same
     /// repository.
@@ -88,17 +90,21 @@ impl TempHome {
             .canonicalize()
             .expect("the repository should have a .git directory");
         fs::create_dir_all(self.nook_dir()).expect("the data directory should be created");
-        let mut registry = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.nook_dir().join("projects.toml"))
-            .expect("the registry should be opened");
+        let path = self.nook_dir().join("projects.toml");
+        let mut registry = match fs::read_to_string(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            text => text.expect("the registry should be read"),
+        };
         write!(
             registry,
             "[projects.{name}]\ngit_dir = {:?}\n\n",
             git_dir.to_str().expect("the path should be UTF-8")
         )
-        .expect("the registry should be written");
+        .expect("writing to a string does not fail");
+        // A daemon that starts meanwhile exits if it reads half an entry.
+        let new = NamedTempFile::new_in(&self.path).expect("a file should be created");
+        fs::write(new.path(), registry).expect("the registry should be written");
+        new.persist(&path).expect("the registry should be replaced");
     }
 
     /// Builds a command to run with this home as its whole environment:
@@ -115,6 +121,45 @@ impl TempHome {
             .env("NOOK_STOP_WITH_PID", std::process::id().to_string())
             .env_remove("NOOK_LOG");
         command
+    }
+
+    /// The file with what the daemon of [`TempHome::start_daemon`] printed to its standard
+    /// error.
+    fn daemon_stderr(&self) -> PathBuf {
+        self.path.join("daemon.stderr")
+    }
+
+    /// Starts `<nook> daemon run` on this home, without waiting until it is ready. Whoever
+    /// waits for something of it calls [`TempHome::assert_daemon_runs`] meanwhile.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it cannot be started.
+    pub fn start_daemon(&self, nook: impl AsRef<OsStr>) -> Child {
+        let stderr = File::create(self.daemon_stderr()).expect("the file should be created");
+        self.command(nook)
+            .args(["daemon", "run"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(stderr)
+            .spawn()
+            .expect("nook should start")
+    }
+
+    /// Fails if `daemon`, the last one that [`TempHome::start_daemon`] started, has exited,
+    /// and says what it printed to its standard error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it has exited.
+    #[track_caller]
+    pub fn assert_daemon_runs(&self, daemon: &mut Child) {
+        let status = daemon.try_wait().expect("the daemon should be waited for");
+        if let Some(status) = status {
+            let stderr = fs::read(self.daemon_stderr()).expect("the file should be read");
+            let stderr = String::from_utf8_lossy(&stderr);
+            panic!("the daemon exited early with {status}, and its stderr is:\n{stderr}");
+        }
     }
 }
 

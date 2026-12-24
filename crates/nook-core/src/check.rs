@@ -245,6 +245,7 @@ pub async fn run(
             ref_changes: &ref_changes,
             notes: &history.unread_notes,
             unheard: &history.unheard,
+            started_from: &store.task(id)?.earlier,
         });
         judgment::judge(store, id, risk, signals)?
     } else {

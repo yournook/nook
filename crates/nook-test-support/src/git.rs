@@ -1,6 +1,8 @@
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+
+use crate::process::output;
 
 /// Author and committer name used by every test repository.
 pub(crate) const IDENTITY_NAME: &str = "Nook Test";
@@ -45,7 +47,7 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     isolate_git(&mut command).arg("-C").arg(dir);
     // Else git starts another process after a commit, to see if there is something to pack.
     command.args(["-c", "maintenance.auto=false"]).args(args);
-    let output = command.output().expect("git should run");
+    let output = output(command.stdin(Stdio::null())).expect("git should run");
     assert!(
         output.status.success(),
         "git {args:?} failed in {}: {}",

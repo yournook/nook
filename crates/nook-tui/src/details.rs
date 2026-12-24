@@ -677,6 +677,11 @@ impl Status {
             }
             _ => reason(overview, now),
         };
+        // It can have changed after the results were read, and is said here for every state.
+        let more = match overview.about_earlier() {
+            Some(about) if !more.contains(&about) => format!("{more} · {about}"),
+            _ => more,
+        };
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -727,6 +732,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
+    if overview.is_behind() {
+        return "U brings the new changes in".to_owned();
+    }
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
     match problems.first() {

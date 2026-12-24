@@ -1,13 +1,5 @@
 //! Core library for nook.
 
-#![cfg_attr(
-    test,
-    allow(
-        clippy::disallowed_methods,
-        reason = "only the daemon has to start processes with `spawn`"
-    )
-)]
-
 pub mod activity;
 pub mod agent;
 mod bases;
@@ -22,6 +14,7 @@ mod conversation;
 pub mod daemon;
 pub mod decision;
 pub mod dependency;
+pub mod earlier;
 pub mod engine;
 pub mod environment;
 pub mod error;

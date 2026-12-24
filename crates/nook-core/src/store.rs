@@ -65,9 +65,11 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`FileChange::is_new`](crate::event::FileChange::is_new) and
 /// [`Protect::added`](crate::config::Protect::added), 42 added
 /// [`Event::OperationRefused`], [`Event::SessionReported`], and
-/// [`Event::AgentUnheard`], and 43 added [`Event::StartConflicted`] and
-/// [`WorktreeCreated::contains`](crate::event::WorktreeCreated::contains).
-const VERSION: u32 = 43;
+/// [`Event::AgentUnheard`], 43 added [`Event::StartConflicted`] and
+/// [`WorktreeCreated::contains`](crate::event::WorktreeCreated::contains), and 44 added
+/// [`Event::ChangesTaken`], [`Event::UpdatePrepared`], and
+/// [`SignalKind::EarlierTaskChanged`](crate::event::SignalKind::EarlierTaskChanged).
+const VERSION: u32 = 44;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -606,11 +608,12 @@ impl EventStore {
     /// `change.from`, or if a closed task would become active while another active task
     /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
-        self.change_state_within(id, |_| Ok(change))
+        self.change_state_within(id, Vec::new(), |_| Ok(change))
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
-    /// transaction that fewer than `limit` slots are in use before it moves.
+    /// transaction that fewer than `limit` slots are in use before it moves. The `events`
+    /// come before the change.
     ///
     /// # Errors
     ///
@@ -618,10 +621,11 @@ impl EventStore {
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
+        events: Vec<Event>,
         change: StateChanged,
         limit: NonZeroUsize,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tasks| {
+        self.change_state_within(id, events, |tasks| {
             if tasks.has_free_slot(limit) {
                 Ok(change)
             } else {
@@ -649,15 +653,17 @@ impl EventStore {
         talks: bool,
         init: impl FnOnce(bool) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, |tasks| {
+        self.change_state_within(id, Vec::new(), |tasks| {
             let after = &tasks.task(id)?.after;
             init(tasks.may_start(limit, talks, after))
         })
     }
 
+    /// Appends `events` and after them the change of the state that `init` returns.
     fn change_state_within(
         &mut self,
         id: TaskId,
+        mut events: Vec<Event>,
         init: impl FnOnce(&Folded) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
@@ -672,7 +678,8 @@ impl EventStore {
             if task.state.is_closed() && !change.to.is_closed() {
                 tasks.ensure_not_in_use(&task.branch, &task.worktree)?;
             }
-            Ok(Some((id, vec![Event::StateChanged(change)])))
+            events.push(Event::StateChanged(change));
+            Ok(Some((id, events)))
         })?;
         Ok(task.expect("the task is there"))
     }

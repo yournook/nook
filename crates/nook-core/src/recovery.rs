@@ -271,12 +271,12 @@ mod tests {
     /// A process that leads its own group and is reaped by a thread once it
     /// dies, as a group left by an earlier daemon would be reaped by `init`.
     fn group_of_one() -> KillGroup {
-        let mut child = std::process::Command::new("sh")
+        let mut command = std::process::Command::new("sh");
+        command
             .args(["-c", &format!("exec {}", run_until_stopped())])
             .process_group(0)
-            .stdin(Stdio::null())
-            .spawn()
-            .unwrap();
+            .stdin(Stdio::null());
+        let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
         let group = KillGroup(child.id());
         std::thread::spawn(move || child.wait());
         group

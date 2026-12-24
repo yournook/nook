@@ -155,6 +155,7 @@ impl App {
                     },
                     Action::Fix => "let the agent fix it".to_owned(),
                     Action::Retry => "run again".to_owned(),
+                    Action::Update => "bring in the new changes".to_owned(),
                     Action::Recheck => "run the gates again".to_owned(),
                     Action::PullRequest => match &overview.pull_request {
                         Some(open) => format!("push to PR #{}", open.number),

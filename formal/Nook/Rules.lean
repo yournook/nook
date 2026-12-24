@@ -68,7 +68,7 @@ def Event.isVerdict : Event → Bool
 daemon also interrupts tasks when it stops. -/
 def Trigger.isByPerson : Trigger → Bool
   | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
-  | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit => true
+  | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update => true
   | _ => false
 
 /-! ## Rule 1: how a task becomes Passed -/
@@ -92,13 +92,15 @@ theorem not_created_passed {trigger : Trigger} {task : Task}
     (created : create trigger = some task) : task.state ≠ .passed := by
   cases trigger <;> simp_all [create, next] <;> grind
 
-/-- What the third way means: a run began from Passed only if the task was Passed and a person
-then started a conversation or a fix. -/
-theorem began_passed_by_talk_or_fix {task after : Task} {event : Event}
+/-- What the third way means: a run began from Passed only if the task was Passed and then a
+person started a conversation or a fix, or it was updated. An update starts no agent, so it
+goes to Verifying and never ends in the third way. -/
+theorem began_passed_by_talk_fix_or_update {task after : Task} {event : Event}
     (happens : step task event = some after) (began : after.began = some .passed) :
     task.began = some .passed
     ∨ (task.state = .passed
-      ∧ (event = .trigger .talk ∨ event = .trigger .fix ∨ event = .trigger .fixAtLimit)) := by
+      ∧ (event = .trigger .talk ∨ event = .trigger .fix ∨ event = .trigger .fixAtLimit
+        ∨ event = .trigger .update)) := by
   obtain ⟨state, origin⟩ := task
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind [State.ended]

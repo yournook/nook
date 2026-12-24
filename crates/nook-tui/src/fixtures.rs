@@ -39,6 +39,7 @@ pub(crate) mod answers;
 mod asked;
 mod design;
 mod dialogs;
+mod earlier;
 mod fix;
 mod gate;
 mod issue;
@@ -103,6 +104,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         talks: false,
         after: Vec::new(),
         held_back_by: Vec::new(),
+        earlier: Vec::new(),
         priority: Priority::Normal,
         turn: None,
         state_since: now() - Duration::from_secs(seconds),

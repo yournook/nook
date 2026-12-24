@@ -6,7 +6,7 @@ The tasks are in four groups.
 |---|---|---|
 | Queued | Wait for a free slot (`max_parallel`), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
 | Working | The setup, the agent, or the gates run | The newest first |
-| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you, a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, or behind some that conflict](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
+| Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, or behind some that conflict](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
@@ -34,7 +34,7 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 |---|---|---|
 | `·` | Queued, waiting for other tasks, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
-| `?` | Needs review, a pull request that needs you, an agent that waits for you, or a task behind one that you gave up or behind some that conflict | Waits for you |
+| `?` | Needs review, a pull request that needs you, Passed with new changes in a task that it needs, an agent that waits for you, or a task behind one that you gave up or behind some that conflict | Waits for you |
 | `✓` | Passed, or merged | Done |
 | `✗` | Failed | Did not pass, also after you approved it, or you rejected it |
 | `!` | Error | Stopped with an error |

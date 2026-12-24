@@ -17,6 +17,7 @@ use std::path::Path;
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
+use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
 use crate::git::git;
 use crate::pull_request::{PullRequestState, fetch};
@@ -28,12 +29,7 @@ use event::{Conflicting, StartConflict};
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Start {
     /// At a commit that has the changes of every task that it needs.
-    At {
-        commit: String,
-        /// The commit of the base branch that GitHub named, if the start has it and the
-        /// branch here does not.
-        from_github: Option<String>,
-    },
+    At(BuiltOn),
     /// Nowhere, because those changes do not go together.
     Conflict(StartConflict),
 }
@@ -80,7 +76,7 @@ impl Starts<'_> {
         let earlier = ids.into_iter().map(|id| self.read(store, id));
         let earlier: Vec<Earlier> = earlier.collect::<Result<_, _>>()?;
         let (parts, from_github) = self.parts(&earlier)?;
-        self.join(task.id, &parts, from_github)
+        self.join(task.id, &parts, from_github, &earlier)
     }
 
     fn read(&self, store: &EventStore, id: TaskId) -> Result<Earlier, Error> {
@@ -180,12 +176,13 @@ impl Starts<'_> {
         Ok(left)
     }
 
-    /// Merges `parts` one after the other, for the task `id`.
+    /// Merges `parts` one after the other, for the task `id` that needs `earlier`.
     fn join(
         &self,
         id: TaskId,
         parts: &[Part<'_>],
         from_github: Option<String>,
+        earlier: &[Earlier],
     ) -> Result<Start, Error> {
         let mut commit = parts[0].commit.clone();
         for (number, part) in parts.iter().enumerate().skip(1) {
@@ -201,15 +198,17 @@ impl Starts<'_> {
                 let conflict = self.conflict(&parts[..number], part, merged.files)?;
                 return Ok(Start::Conflict(conflict));
             }
-            let message = format!("Merge what task {id} needs");
-            let commit_tree = ["commit-tree", &merged.tree, "-p", &commit, "-p"];
-            let made = git(self.repo, commit_tree).args([&part.commit, "-m", &message]);
-            made.text()?.trim().clone_into(&mut commit);
+            commit = commit_tree(self.repo, id, &merged.tree, [&commit, &part.commit])?;
         }
-        Ok(Start::At {
-            commit,
+        let of = earlier.iter().map(|earlier| Taken {
+            task: earlier.task,
+            commit: earlier.commit.clone(),
+        });
+        Ok(Start::At(BuiltOn {
+            start: commit,
+            of: of.collect(),
             from_github,
-        })
+        }))
     }
 
     /// The conflict in `files` between `last` and what `before` have together: with those of
@@ -252,6 +251,21 @@ pub(crate) struct Merged {
     pub(crate) tree: String,
     /// The files in conflict.
     pub(crate) files: Vec<String>,
+}
+
+/// Makes a merge commit of `parents` with the files of `tree` in `repo`, for the task `id`. No
+/// ref points to it yet.
+pub(crate) fn commit_tree(
+    repo: &Path,
+    id: TaskId,
+    tree: &str,
+    parents: [&str; 2],
+) -> Result<String, Error> {
+    let message = format!("Merge what task {id} needs");
+    let [first, second] = parents;
+    let commit_tree = ["commit-tree", tree, "-p", first, "-p", second, "-m"];
+    let made = git(repo, commit_tree).args([&message]).text()?;
+    Ok(made.trim().to_owned())
 }
 
 /// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.

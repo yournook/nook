@@ -1,6 +1,8 @@
 mod common;
 
-use nook_test_support::TempHome;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use nook_test_support::{TempHome, write_executable};
 
 #[test]
 fn temp_home_path_is_at_most_40_bytes() {
@@ -114,4 +116,38 @@ fn register_project_appends_entries_in_the_format_from_before_display_names() {
              [projects.web]\ngit_dir = \"{root}/two/.git\"\n\n"
         )
     );
+}
+
+/// A daemon that starts meanwhile reads it.
+#[test]
+fn a_reader_of_the_registry_never_sees_half_an_entry() {
+    let home = TempHome::new();
+    for name in ["one", "two"] {
+        std::fs::create_dir_all(home.path().join(name).join(".git")).unwrap();
+    }
+    home.register_project("app", &home.path().join("one"));
+    let registry = home.nook_dir().join("projects.toml");
+    let before = std::fs::read_to_string(&registry).unwrap();
+    let opened = std::fs::File::open(&registry).unwrap();
+
+    home.register_project("web", &home.path().join("two"));
+
+    // The file was replaced and not written to.
+    assert_eq!(std::io::read_to_string(opened).unwrap(), before);
+    assert_ne!(std::fs::read_to_string(&registry).unwrap(), before);
+}
+
+#[test]
+fn a_daemon_that_exited_early_says_why() {
+    let home = TempHome::new();
+    let nook = home.path().join("nook");
+    write_executable(&nook, "#!/bin/sh\necho \"no $1 $2 today\" >&2\nexit 7\n");
+    let mut daemon = home.start_daemon(&nook);
+    daemon.wait().unwrap();
+
+    let failure = catch_unwind(AssertUnwindSafe(|| home.assert_daemon_runs(&mut daemon)));
+
+    let message = *failure.unwrap_err().downcast::<String>().unwrap();
+    assert!(message.contains("exit status: 7"), "{message}");
+    assert!(message.contains("no daemon run today"), "{message}");
 }

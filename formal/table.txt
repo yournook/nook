@@ -32,6 +32,7 @@ new run_waiting waiting
 new dependencies_met -
 new dependency_open -
 new changes_conflict -
+new update -
 waiting run -
 waiting run_at_limit -
 waiting slot_freed -
@@ -66,6 +67,7 @@ waiting run_waiting -
 waiting dependencies_met queued
 waiting dependency_open -
 waiting changes_conflict -
+waiting update -
 queued run -
 queued run_at_limit -
 queued slot_freed preparing
@@ -100,6 +102,7 @@ queued run_waiting -
 queued dependencies_met -
 queued dependency_open waiting
 queued changes_conflict -
+queued update -
 preparing run -
 preparing run_at_limit -
 preparing slot_freed -
@@ -134,6 +137,7 @@ preparing run_waiting -
 preparing dependencies_met -
 preparing dependency_open -
 preparing changes_conflict waiting
+preparing update -
 running run -
 running run_at_limit -
 running slot_freed -
@@ -168,6 +172,7 @@ running run_waiting -
 running dependencies_met -
 running dependency_open -
 running changes_conflict -
+running update -
 verifying run -
 verifying run_at_limit -
 verifying slot_freed -
@@ -202,6 +207,7 @@ verifying run_waiting -
 verifying dependencies_met -
 verifying dependency_open -
 verifying changes_conflict -
+verifying update -
 needs_review run -
 needs_review run_at_limit -
 needs_review slot_freed -
@@ -236,6 +242,7 @@ needs_review run_waiting -
 needs_review dependencies_met -
 needs_review dependency_open -
 needs_review changes_conflict -
+needs_review update verifying
 passed run -
 passed run_at_limit -
 passed slot_freed -
@@ -270,6 +277,7 @@ passed run_waiting -
 passed dependencies_met -
 passed dependency_open -
 passed changes_conflict -
+passed update verifying
 failed run -
 failed run_at_limit -
 failed slot_freed -
@@ -304,6 +312,7 @@ failed run_waiting -
 failed dependencies_met -
 failed dependency_open -
 failed changes_conflict -
+failed update verifying
 error run -
 error run_at_limit -
 error slot_freed -
@@ -338,6 +347,7 @@ error run_waiting -
 error dependencies_met -
 error dependency_open -
 error changes_conflict -
+error update -
 cleaned run -
 cleaned run_at_limit -
 cleaned slot_freed -
@@ -372,6 +382,7 @@ cleaned run_waiting -
 cleaned dependencies_met -
 cleaned dependency_open -
 cleaned changes_conflict -
+cleaned update -
 dropped run -
 dropped run_at_limit -
 dropped slot_freed -
@@ -406,6 +417,7 @@ dropped run_waiting -
 dropped dependencies_met -
 dropped dependency_open -
 dropped changes_conflict -
+dropped update -
 merged run -
 merged run_at_limit -
 merged slot_freed -
@@ -440,3 +452,4 @@ merged run_waiting -
 merged dependencies_met -
 merged dependency_open -
 merged changes_conflict -
+merged update -

@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 60] = [
+const CAUSED_BY: [Row; 63] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -86,6 +86,9 @@ const CAUSED_BY: [Row; 60] = [
     (Some(Failed), Trigger::Fix, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(Passed), Trigger::FixAtLimit, "the user asked for a fix: the pull request was closed", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(Failed), Trigger::FixAtLimit, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(NeedsReview), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
+    (Some(Passed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
+    (Some(Failed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Running), Trigger::NothingFixed, "the agent changed nothing", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(NeedsReview), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
     (Some(Passed), Trigger::Talk, "the user started a conversation", "every_stopped_task_is_talked_about"),
@@ -1072,6 +1075,79 @@ fn tasks_that_conflict_keep_another_from_starting() {
         "{details}"
     );
     fixture.assert_caused("tasks_that_conflict_keep_another_from_starting");
+}
+
+#[test]
+fn tasks_get_the_new_changes_of_an_earlier_one() {
+    // Task 3 fails.
+    let config = r#"args = ["{prompt}"]
+[[gate]]
+name = "test"
+command = "test $NOOK_TASK_ID != 3"
+"#;
+    let answer = |text| FakeAgent::new().write("answer", text);
+    let fixture = Fixture::new(&answer("one\n"), config);
+    let _stop = StopDaemon(&fixture.home);
+    let shown = |args: &[&str]| {
+        String::from_utf8(fixture.nook(args, 0).stdout).expect("the output is UTF-8")
+    };
+    let after = |more: &[&str], code| {
+        let run = [&["run", "a prompt", "--wait", "--after", "1"], more].concat();
+        fixture.nook(&run, code);
+    };
+    let outside = ["--scope", "src/**"];
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let _ = FakeAgent::new()
+        .write("added", "x\n")
+        .write_to(fixture.home.path());
+    after(&[], 0);
+    after(&[], 4);
+    after(&outside, 6);
+    let _ = answer("other\n").write_to(fixture.home.path());
+    after(&outside, 6);
+    let commit = |id| {
+        fixture
+            .repo
+            .git(&["rev-parse", "--short=8", &format!("nook/{id}")])
+    };
+    let old = commit(1);
+
+    let _ = answer("two\n").write_to(fixture.home.path());
+    fixture.nook(&["task", "drop", "1"], 0);
+    fixture.nook(&["task", "retry", "1"], 0);
+    fixture.wait_for_state(1, Passed);
+
+    let new = commit(1);
+    let changed = format!("task 1 has commit {new} now, and this one has its commit {old}");
+    let list = shown(&["status"]);
+    assert!(
+        list.contains(&format!("every check passed · {changed}\n")),
+        "{list}"
+    );
+    for id in ["2", "3", "4"] {
+        let details = shown(&["status", id]);
+        assert!(details.contains(&changed), "{details}");
+    }
+    for (id, state) in [(2, Passed), (3, Failed), (4, NeedsReview)] {
+        let said = shown(&["task", "update", &id.to_string()]);
+        assert_eq!(
+            said,
+            format!("updated task {id}, and its checks run again\n")
+        );
+        fixture.wait_for_state(id, state);
+        assert_eq!(
+            fixture.details(id)["start"]["commit"],
+            fixture.details(1)["commit"]
+        );
+    }
+    let details = shown(&["status", "2"]);
+    assert!(!details.contains("now, and this one"), "{details}");
+    let refused = fixture.nook(&["task", "update", "5"], 1);
+    let why = String::from_utf8(refused.stderr).expect("the output is UTF-8");
+    let conflict = "the last changes of task 1 conflict with those of task 5 in answer";
+    assert!(why.contains(conflict), "{why}");
+
+    fixture.assert_caused("tasks_get_the_new_changes_of_an_earlier_one");
 }
 
 /// Starts a task and returns the `nook run --wait` that waits for it, once a

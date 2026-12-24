@@ -1,0 +1,111 @@
+ nook app  ? help                   1 need you  1/4 running  5 queued  1 closed
+ Needs you 1
+  ✗ 6   Sort the export                   checks failed · 1 waits for this   5m
+ Working 1
+  ⠋ 2   Parse the new config              the agent works · 2 wait       before
+ Queued 5
+ ▌· 3   Move the settings                 after task 2 · urgent · 1 waits   40s
+  · 5   Drop the old settings             after task 3                    after
+  · 4   Write the manual                  after task 2 · low                40s
+  · 7   Send the export                   task 6 failed                     40s
+  · 8 ─ #52 Translate the menu            after #9                          40s
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   C change   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-15 bold
+2:17-22 bold
+2:77-78 dim
+3:1-7 bold
+3:9-9 dim
+4:2-2 bold
+4:4-4 dim
+4:42-44 dim
+4:46-50 dim
+4:52-56 dim
+4:58-58 dim
+4:60-60 dim
+4:62-65 dim
+4:73-78 bold
+5:1-6 bold | dim
+5:8-8 dim
+6:1-1 dim
+6:2-2 bold | dim
+6:4-4 dim
+6:8-11 bold
+6:13-15 bold
+6:17-24 bold
+6:42-46 dim
+6:48-51 dim
+6:53-53 dim
+6:55-55 dim
+6:57-62 dim
+6:64-64 dim
+6:66-66 dim
+6:68-72 dim
+6:76-78 dim
+7:2-2 bold | dim
+7:4-4 dim
+7:42-46 dim
+7:48-51 dim
+7:53-53 dim
+7:74-78 bold
+8:2-2 bold | dim
+8:4-4 dim
+8:42-46 dim
+8:48-51 dim
+8:53-53 dim
+8:55-55 dim
+8:57-59 dim
+8:76-78 dim
+9:2-2 bold | dim
+9:4-4 dim
+9:42-45 dim
+9:47-47 dim
+9:49-54 dim
+9:76-78 dim
+10:2-2 bold | dim
+10:4-4 dim
+10:6-6 dim
+10:8-10 dim | underlined
+10:42-46 dim
+10:48-49 dim
+10:76-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:56-56 bold

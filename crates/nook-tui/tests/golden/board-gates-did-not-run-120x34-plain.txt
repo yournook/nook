@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 17 Export the customer list as CSV ───────────────────────────────────────────────────────────╮
+                     │╭─ task 17  Export the customer list as CSV ─────────────────────────────────────────────────────╮
                      ││ lint: exit code 1                                                                              │
                      ││                                                                                                │
                      ││ gates  ✓ format  ✗ lint  - mutants did not run  - coverage did not run       1 commit, 1 file  │
@@ -108,13 +108,14 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-33 bold
-26:35-37 bold
-26:39-46 bold
-26:48-51 bold
-26:53-54 bold
-26:56-58 bold
+26:25-28 bold
+26:30-31 bold
+26:34-39 bold
+26:41-43 bold
+26:45-52 bold
+26:54-57 bold
+26:59-60 bold
+26:62-64 bold
 27:21-21 dim
 28:21-21 dim
 29:21-21 dim

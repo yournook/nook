@@ -64,6 +64,13 @@ An error has `!` and not `✗`, which tells the two apart without color.
 
 The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `✗` and `!` red, `?` yellow, `⠹` blue, `·` and `-` dim. `✗`, `!`, `?`, and `⠹` are bold.
 
+### Tasks that belong together
+
+- What a task waits for is `dim`, also if the other task failed: a person has to act on that one, and its card is yellow or red.
+- The tasks before and after the chosen one have the word `before` or `after` in bold `blue` in place of their age. No lines are drawn between them.
+- `task 12` is a task and `#12` an issue or a pull request. Only the number of a card or a row itself stands alone, because its place says what it is.
+- The marks in `Depends on` and `Needed by` are green for a task that is done, and `dim` for all others.
+
 ### The mark that turns
 
 - The mark of what Nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.

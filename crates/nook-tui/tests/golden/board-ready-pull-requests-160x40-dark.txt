@@ -30,7 +30,7 @@
                      │
                      │
                      │
-                     │╭─ 36 Rework the settings page ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 36  Rework the settings page ────────────────────────────────────────────────────────────────────────────────────────────────────╮
                      ││ the agent works                                                                                                                        │
                      ││                                                                                                                                        │
                      ││                                                                                                                                        │
@@ -285,17 +285,19 @@
 32:21-21 line
 32:22-23 blue on panel
 32:24-24 on panel
-32:25-26 blue on panel bold
-32:27-27 on panel
-32:28-33 blue on panel bold
-32:34-34 on panel
-32:35-37 blue on panel bold
-32:38-38 on panel
-32:39-46 blue on panel bold
-32:47-47 on panel
-32:48-51 blue on panel bold
-32:52-52 on panel
-32:53-159 blue on panel
+32:25-28 blue on panel bold
+32:29-29 on panel
+32:30-31 blue on panel bold
+32:32-33 on panel
+32:34-39 blue on panel bold
+32:40-40 on panel
+32:41-43 blue on panel bold
+32:44-44 on panel
+32:45-52 blue on panel bold
+32:53-53 on panel
+32:54-57 blue on panel bold
+32:58-58 on panel
+32:59-159 blue on panel
 33:21-21 line
 33:22-22 blue on panel
 33:23-23 on panel

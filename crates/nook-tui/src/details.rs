@@ -13,6 +13,7 @@ use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, PullRequest, Risk, Signal, Subject, Verdict,
 };
 use nook_core::issue::Issue;
+use nook_core::issue::known::IssueRef;
 use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
@@ -38,6 +39,9 @@ use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
 pub(crate) mod operations;
+mod relations;
+
+pub(crate) use relations::LeadsTo;
 
 /// What a thing means, which decides its color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +100,12 @@ enum ItemId {
     RefusedEarlier(u32),
     /// Every operation of the agent of a run.
     Operations(u32),
+    /// Another task that this one depends on, or that needs it.
+    Related(TaskId),
+    /// An issue without a task that blocks that of the task.
+    Blocker(IssueRef),
+    /// Where the branch of the task started.
+    Start,
 }
 
 /// What is shown of a chosen item.
@@ -303,6 +313,8 @@ pub(crate) struct Details {
     pub(crate) scroll: usize,
     /// What was looked for in the text, in the form that [`fold`] gives.
     pub(crate) search: Option<String>,
+    /// The details from which these were opened, to go back to.
+    before: Option<Box<Details>>,
 }
 
 impl Details {
@@ -316,6 +328,7 @@ impl Details {
             text: None,
             scroll: 0,
             search: None,
+            before: None,
         }
     }
 
@@ -898,6 +911,7 @@ fn sections(results: &Results) -> Vec<Section> {
         all.push(commits(results, details, fixed.len()));
         all.push(changes(details, diff));
     }
+    all.extend(relations::start(details));
     let before = details.logs.iter().filter(|log| !is_gate(log));
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {

@@ -24,7 +24,7 @@
                      │                                         ↓ 4 more
                      │
                      │
-                     │╭─ 24 Show the plan on the invoice ──────────────────────────────────────────────────────────────╮
+                     │╭─ task 24  Show the plan on the invoice ────────────────────────────────────────────────────────╮
                      ││ PR #40 CI failed: test                                                                         │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -266,13 +266,14 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-31 bold
-26:33-35 bold
-26:37-40 bold
-26:42-43 bold
-26:45-47 bold
-26:49-55 bold
+26:25-28 bold
+26:30-31 bold
+26:34-37 bold
+26:39-41 bold
+26:43-46 bold
+26:48-49 bold
+26:51-53 bold
+26:55-61 bold
 27:21-21 dim
 27:24-25 underlined
 27:27-29 underlined

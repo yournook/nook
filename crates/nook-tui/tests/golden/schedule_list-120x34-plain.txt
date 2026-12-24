@@ -2,9 +2,9 @@
                      │
   Projects           │ Queued         3   Working         1   Needs you               2   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │╭─ · 4 ───── 1m ─╮ ┏━ ⠋ 2 ━━━━━━ 1m ━┓ ╭─ ? 6 ───────────── 40s ─╮
+▌ 1 app              │╭─ · 4 ── after ─╮ ┏━ ⠋ 2 ━━━━━━ 1m ━┓ ╭─ ? 6 ───────────── 40s ─╮
 ▌   ?2  ▸1  ·3       ││ Test the logi… │ ┃ Add a login pa… ┃ │ Use the new parser      │
-                     ││ waits for      │ ┃ the agent works ┃ │ waits… task 1 (dropped) │
+                     ││ why            │ ┃ the agent works ┃ │ task 1 was dropped      │
                      │╭─ The new task starts after ────────────────────────────────────────── ✕ ─╮
                      ││ find  a word of the title, a state, or a number                          │
                      ││                                                                          │
@@ -24,7 +24,7 @@
                      ││                                                                          │
                      ││  enter done   space choose   esc back   ↑ ↓  move   2 chosen             │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │╭─ 2 Add a login page ───────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 2  Add a login page ─────────────────────────────────────────────────────────────────────╮
                      ││ the agent works                                                                                │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -69,8 +69,8 @@
 4:21-23 dim
 4:25-25 bold | dim
 4:27-27 dim
-4:29-33 dim
-4:35-36 dim
+4:29-30 dim
+4:32-36 bold
 4:38-39 dim
 4:41-42 bold
 4:44-44 bold
@@ -104,8 +104,7 @@
 5:75-80 bold
 5:87-87 dim
 6:21-22 dim
-6:24-28 dim
-6:30-32 dim
+6:24-26 dim
 6:39-39 dim
 6:41-41 bold
 6:43-45 dim
@@ -214,11 +213,12 @@
 25:21-21 dim
 25:22-97 bold
 26:21-21 dim
-26:25-25 bold
-26:27-29 bold
-26:31-31 bold
-26:33-37 bold
-26:39-42 bold
+26:25-28 bold
+26:30-30 bold
+26:33-35 bold
+26:37-37 bold
+26:39-43 bold
+26:45-48 bold
 27:21-21 dim
 27:24-26 dim
 27:28-32 dim

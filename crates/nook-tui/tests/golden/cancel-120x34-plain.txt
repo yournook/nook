@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 23 Update the changelog for 0.4.0 ────────────────────────────────────────────────────────────╮
+                     │╭─ task 23  Update the changelog for 0.4.0 ──────────────────────────────────────────────────────╮
                      ││ waits for a slot                                                                               │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -244,13 +244,14 @@
 24:21-21 dim
 25:21-21 dim
 26:21-23 dim
-26:25-26 bold | dim
-26:28-33 bold | dim
-26:35-37 bold | dim
-26:39-47 bold | dim
-26:49-51 bold | dim
-26:53-57 bold | dim
-26:59-119 dim
+26:25-28 bold | dim
+26:30-31 bold | dim
+26:34-39 bold | dim
+26:41-43 bold | dim
+26:45-53 bold | dim
+26:55-57 bold | dim
+26:59-63 bold | dim
+26:65-119 dim
 27:21-22 dim
 27:24-28 dim
 27:30-32 dim

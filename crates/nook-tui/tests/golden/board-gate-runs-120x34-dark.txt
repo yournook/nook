@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 19 Replace the hand-written date parser ──────────────────────────────────────────────────────╮
+                     │╭─ task 19  Replace the hand-written date parser ────────────────────────────────────────────────╮
                      ││ gate 3 of 4: test                                                                              │
                      ││                                                                                                │
                      ││ gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants                            1 commit, 1 file  │
@@ -138,19 +138,21 @@
 26:21-21 line
 26:22-23 cyan on panel
 26:24-24 on panel
-26:25-26 cyan on panel bold
-26:27-27 on panel
-26:28-34 cyan on panel bold
-26:35-35 on panel
-26:36-38 cyan on panel bold
-26:39-39 on panel
-26:40-51 cyan on panel bold
-26:52-52 on panel
-26:53-56 cyan on panel bold
-26:57-57 on panel
-26:58-63 cyan on panel bold
-26:64-64 on panel
-26:65-119 cyan on panel
+26:25-28 cyan on panel bold
+26:29-29 on panel
+26:30-31 cyan on panel bold
+26:32-33 on panel
+26:34-40 cyan on panel bold
+26:41-41 on panel
+26:42-44 cyan on panel bold
+26:45-45 on panel
+26:46-57 cyan on panel bold
+26:58-58 on panel
+26:59-62 cyan on panel bold
+26:63-63 on panel
+26:64-69 cyan on panel bold
+26:70-70 on panel
+26:71-119 cyan on panel
 27:21-21 line
 27:22-22 cyan on panel
 27:23-23 on panel

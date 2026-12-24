@@ -1,0 +1,47 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.................................................bbb.aaa..a
+a..........................................................a
+a.........................................ccccccccccccccc..a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dffffffffffffffffffffffffffffffffffffffffffffffffffffffd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg.a
+a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
+a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
+a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
+a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
+a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
+a.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg.a
+a..........................................................a
+a..iiiiiiiiiiii.aaaaaaaaa.jjjjjjjjjj.kkkkkkkk.cccccccccc...a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Decisions)
+  wheel: 
+c click: chosen Some(TaskId(6)); details of 6; item None; text from None
+  wheel: 
+d click: 
+  wheel: item Some(1)
+e click: details of 2; item None; text from None
+  wheel: item Some(1)
+f click: details of 5; item None; text from None
+  wheel: item Some(1)
+g click: pane Text
+  wheel: 
+h click: pane Text; selects Some(Text)
+  wheel: 
+i click: menu Some(0)
+  wheel: 
+j click: form Some(Act(Change, TaskId(3)))
+  wheel: 
+k click: form Some(Act(Drop, TaskId(3)))
+  wheel: 

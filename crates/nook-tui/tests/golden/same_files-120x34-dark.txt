@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 3 Task number 3 ──────────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 3  Task number 3 ────────────────────────────────────────────────────────────────────────╮
                      ││ the agent works                                                                                │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -165,15 +165,17 @@
 26:21-21 line
 26:22-23 blue on panel
 26:24-24 on panel
-26:25-25 blue on panel bold
-26:26-26 on panel
-26:27-30 blue on panel bold
-26:31-31 on panel
-26:32-37 blue on panel bold
-26:38-38 on panel
-26:39-39 blue on panel bold
-26:40-40 on panel
-26:41-119 blue on panel
+26:25-28 blue on panel bold
+26:29-29 on panel
+26:30-30 blue on panel bold
+26:31-32 on panel
+26:33-36 blue on panel bold
+26:37-37 on panel
+26:38-43 blue on panel bold
+26:44-44 on panel
+26:45-45 blue on panel bold
+26:46-46 on panel
+26:47-119 blue on panel
 27:21-21 line
 27:22-22 blue on panel
 27:23-23 on panel

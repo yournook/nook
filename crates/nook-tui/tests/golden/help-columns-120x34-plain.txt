@@ -7,19 +7,19 @@
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
           │ The columns            │ Queued      Waits for a slot or other tasks.                            │
-          │ The projects           │ Working     An agent or a gate runs. "quiet 4m" is how long it printed  │─── 1d ─╮
-          │ The line on a card     │             nothing.                                                    │eature… │
-          │ Gates                  │ Needs you   Waits for you to decide or answer.                          │        │
-          │ Approve, reject, drop  │ Ready       It passed. What is left is its pull request.                │·PR ────╯
-          │ Talking to the agent   │ closed      Merged, cleaned, or dropped.                                │
-          │ GitHub                 │ 4/4 running Slots in use, of all slots.                                 │
-          │ Agents                 │                                                                         │
-          │ Keys                   │ tab         The next task that needs you.                               │
+          │ The projects           │ Working     It runs. "quiet 4m": no output.                             │─── 1d ─╮
+          │ The line on a card     │ Needs you   Waits for you to decide or answer.                          │eature… │
+          │ Gates                  │ Ready       Passed. Its pull request is left.                           │        │
+          │ Approve, reject, drop  │ closed      Merged, cleaned, or dropped.                                │·PR ────╯
+          │ Talking to the agent   │ 4/4 running Slots in use, of all slots.                                 │
+          │ GitHub                 │ before      The chosen task needs this one.                             │
+          │ Agents                 │ after       This one needs the chosen task.                             │
+          │ Keys                   │                                                                         │
+          │                        │ tab         The next task that needs you.                               │
           │                        │ shift+tab   The one before.                                             │
           │                        │ v           Lists the closed tasks.                                     │
           │                        │ n           Starts a new task.                                          │
           │                        │ claude -    The usage of your plan is unknown.                          │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/board.md    │
@@ -136,43 +136,44 @@
 9:117-118 dim
 10:10-10 bold
 10:35-35 dim
+10:37-41 bold
+10:43-45 bold
 10:109-109 bold
 10:118-118 dim
 11:10-10 bold
 11:35-35 dim
 11:37-41 bold
-11:43-45 bold
 11:109-109 bold
 11:118-118 dim
 12:10-10 bold
 12:35-35 dim
-12:37-41 bold
+12:37-42 bold | dim
 12:109-109 bold
 12:110-112 dim
 12:114-118 dim
 13:10-10 bold
 13:35-35 dim
-13:37-42 bold | dim
+13:37-39 bold | dim
+13:41-47 bold | dim
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
-14:37-39 bold | dim
-14:41-47 bold | dim
+14:37-42 bold
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
+15:37-41 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
-16:37-39 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
-17:37-45 bold
+17:37-39 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim
-18:37-37 bold
+18:37-45 bold
 18:109-109 bold
 19:10-10 bold
 19:35-35 dim
@@ -180,11 +181,12 @@
 19:109-109 bold
 20:10-10 bold
 20:35-35 dim
-20:37-42 bold
-20:44-44 bold
+20:37-37 bold
 20:109-109 bold
 21:10-10 bold
 21:35-35 dim
+21:37-42 bold
+21:44-44 bold
 21:109-109 bold
 22:10-10 bold
 22:35-35 dim

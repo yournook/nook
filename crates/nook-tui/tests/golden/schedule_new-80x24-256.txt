@@ -5,7 +5,7 @@
  W│ What should the agent do?                                                │
  ▌│  Release the login                                                       │m
  Q│                                                                          │
-  │                                                                          │m
+  │                                                                          │r
   │                                                                          │m
   │                                                                          │m
   │                                                                          │
@@ -106,7 +106,7 @@
 7:4-75 on 237
 7:76-76 on 234
 7:77-77 111 on 234
-7:78-78 103
+7:78-78 111 bold
 8:2-2 111 on 234
 8:3-3 on 234
 8:4-75 on 237

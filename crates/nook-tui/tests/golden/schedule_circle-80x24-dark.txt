@@ -7,7 +7,7 @@
  Q│ [ ]    6 Use the new parser                                 waiting      │
   │ [ ]    4 Test the login page                                waiting      │m
  ▌│ [ ]    3 Log requests to a file                             needs review │m
-  │ [ ]    2 Add a login page                                   running      │m
+  │ [ ]    2 Add a login page                                   running      │r
   │                                                                          │
   │                                                                          │
   │                                                                          │
@@ -156,7 +156,7 @@
 9:64-70 dim on panel
 9:71-76 on panel
 9:77-77 blue on panel
-9:78-78 dim
+9:78-78 blue bold
 10:2-2 blue on panel
 10:3-76 on panel
 10:77-77 blue on panel

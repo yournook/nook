@@ -2,9 +2,9 @@
                      │
   Projects           │ Queued         3   Working         1   Needs you               2   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │┏━ · 4 ━━━━━ 1m ━┓ ╭─ ⠋ 2 ────── 1m ─╮ ╭─ ? 6 ───────────── 40s ─╮
+▌ 1 app              │┏━ · 4 ━━━━━ 1m ━┓ ╭─ ⠋ 2 ── before ─╮ ╭─ ? 6 ───────────── 40s ─╮
 ▌   ?2  ▸1  ·3       │┃ Test the logi… ┃ │ Add a login pa… │ │ Use the new parser      │
-                     │┃ waits for      ┃ │ the agent works │ │ waits… task 1 (dropped) │
+                     │┃ why            ┃ │ the agent works │ │ task 1 was dropped      │
                      │┗━━━━━━━━━━━━━━━━┛ ╰─────────────────╯ ╰ ·agent ·gates ?you ·PR ─╯
                      │
                      │╭─ · 5 ───── 1m ─╮                     ╭─ ? 3 ────────────── 1m ─╮
@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 4 Test the login page ────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 4  Test the login page ──────────────────────────────────────────────────────────────────╮
                      ││ waits for                                                                                      │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -100,8 +100,8 @@
 4:41-42 line
 4:44-44 blue bold
 4:46-46 dim
-4:48-53 line
-4:55-56 dim
+4:48-49 line
+4:51-56 blue bold
 4:58-59 line
 4:61-62 line
 4:64-64 yellow bold
@@ -140,10 +140,8 @@
 6:21-21 line
 6:22-22 dim on surface
 6:23-23 on surface
-6:24-28 dim on surface
-6:29-29 on surface
-6:30-32 dim on surface
-6:33-38 on surface
+6:24-26 dim on surface
+6:27-38 on surface
 6:39-39 dim on surface
 6:41-41 line
 6:43-45 dim
@@ -151,10 +149,10 @@
 6:53-57 dim
 6:59-59 line
 6:61-61 line
-6:63-68 yellow
-6:70-73 yellow
-6:75-75 yellow
-6:77-85 yellow
+6:63-66 yellow
+6:68-68 yellow
+6:70-72 yellow
+6:74-80 yellow
 6:87-87 line
 7:21-21 line
 7:22-39 dim on surface
@@ -295,17 +293,19 @@
 26:21-21 line
 26:22-23 dim on panel
 26:24-24 on panel
-26:25-25 dim on panel bold
-26:26-26 on panel
-26:27-30 dim on panel bold
-26:31-31 on panel
-26:32-34 dim on panel bold
-26:35-35 on panel
-26:36-40 dim on panel bold
+26:25-28 dim on panel bold
+26:29-29 on panel
+26:30-30 dim on panel bold
+26:31-32 on panel
+26:33-36 dim on panel bold
+26:37-37 on panel
+26:38-40 dim on panel bold
 26:41-41 on panel
-26:42-45 dim on panel bold
-26:46-46 on panel
-26:47-119 dim on panel
+26:42-46 dim on panel bold
+26:47-47 on panel
+26:48-51 dim on panel bold
+26:52-52 on panel
+26:53-119 dim on panel
 27:21-21 line
 27:22-22 dim on panel
 27:23-23 on panel

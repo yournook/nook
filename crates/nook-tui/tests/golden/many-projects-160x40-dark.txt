@@ -30,7 +30,7 @@
 ▌   ▸1  ✓1           │
                      │
     project-10       │
-    ?1  ✓1           │╭─ 1 Task number 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+    ?1  ✓1           │╭─ task 1  Task number 1 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
                      ││ the agent works                                                                                                                        │
     project-11       ││                                                                                                                                        │
     ▸1  ✓1           ││                                                                                                                                        │
@@ -219,15 +219,17 @@
 32:21-21 line
 32:22-23 blue on panel
 32:24-24 on panel
-32:25-25 blue on panel bold
-32:26-26 on panel
-32:27-30 blue on panel bold
-32:31-31 on panel
-32:32-37 blue on panel bold
-32:38-38 on panel
-32:39-39 blue on panel bold
-32:40-40 on panel
-32:41-159 blue on panel
+32:25-28 blue on panel bold
+32:29-29 on panel
+32:30-30 blue on panel bold
+32:31-32 on panel
+32:33-36 blue on panel bold
+32:37-37 on panel
+32:38-43 blue on panel bold
+32:44-44 on panel
+32:45-45 blue on panel bold
+32:46-46 on panel
+32:47-159 blue on panel
 33:21-21 line
 33:22-22 blue on panel
 33:23-23 on panel

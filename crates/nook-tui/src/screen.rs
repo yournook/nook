@@ -178,7 +178,7 @@ mod tests {
             seen.process(&writes.borrow().concat());
             let rows: Vec<String> = seen.screen().rows(0, width).collect();
             // The reason is in the first row of the box under the board.
-            let title = |row: &String| row.starts_with("╭─ 1 Task");
+            let title = |row: &String| row.starts_with("╭─ task 1  Task");
             let at = rows.iter().position(title).unwrap() + 1;
             // The emulator does not join emoji, and shows a family in parts.
             if language != "a family" {

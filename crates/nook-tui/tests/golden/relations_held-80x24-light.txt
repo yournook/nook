@@ -1,0 +1,160 @@
+ nook app  ? help                   1 need you  1/4 running  5 queued  1 closed
+ Needs you 1
+  ✗ 6   Sort the export                   checks failed · 1 waits        before
+ Working 1
+  ⠋ 2   Parse the new config              the agent works · 2 wait for this  4m
+ Queued 5
+  · 3   Move the settings                 after task 2 · urgent · 1 waits   40s
+  · 5   Drop the old settings             after task 3                      40s
+  · 4   Write the manual                  after task 2 · low                40s
+ ▌· 7   Send the export                   task 6 failed                     40s
+  · 8 ─ #52 Translate the menu            after #9                          40s
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   C change   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:2-2 red bold
+2:4-4 dim
+2:8-11 bold
+2:13-15 bold
+2:17-22 bold
+2:42-47 red
+2:49-54 red
+2:56-56 red
+2:58-58 red
+2:60-64 red
+2:73-78 blue bold
+3:1-7 blue bold
+3:9-9 dim
+4:2-2 blue bold
+4:4-4 dim
+4:42-44 dim
+4:46-50 dim
+4:52-56 dim
+4:58-58 dim
+4:60-60 dim
+4:62-65 dim
+4:67-69 dim
+4:71-74 dim
+4:77-78 dim
+5:1-6 dim bold
+5:8-8 dim
+6:2-2 dim bold
+6:4-4 dim
+6:42-46 dim
+6:48-51 dim
+6:53-53 dim
+6:55-55 dim
+6:57-62 dim
+6:64-64 dim
+6:66-66 dim
+6:68-72 dim
+6:76-78 dim
+7:2-2 dim bold
+7:4-4 dim
+7:42-46 dim
+7:48-51 dim
+7:53-53 dim
+7:76-78 dim
+8:2-2 dim bold
+8:4-4 dim
+8:42-46 dim
+8:48-51 dim
+8:53-53 dim
+8:55-55 dim
+8:57-59 dim
+8:76-78 dim
+9:0-0 on surface
+9:1-1 dim on surface
+9:2-2 dim on surface bold
+9:3-3 on surface
+9:4-4 dim on surface
+9:5-7 on surface
+9:8-11 on surface bold
+9:12-12 on surface
+9:13-15 on surface bold
+9:16-16 on surface
+9:17-22 on surface bold
+9:23-41 on surface
+9:42-45 dim on surface
+9:46-46 on surface
+9:47-47 dim on surface
+9:48-48 on surface
+9:49-54 dim on surface
+9:55-75 on surface
+9:76-78 dim on surface
+9:79-79 on surface
+10:2-2 dim bold
+10:4-4 dim
+10:6-6 line
+10:8-10 dim underlined
+10:42-46 dim
+10:48-49 dim
+10:76-78 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-36 on surface
+23:37-37 on panel
+23:38-38 on surface
+23:39-39 yellow on surface bold
+23:40-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-53 on surface
+23:54-54 on panel
+23:55-55 on surface
+23:56-56 yellow on surface bold
+23:57-62 on surface
+23:63-79 on panel

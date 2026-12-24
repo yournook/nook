@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 23 Update the changelog for 0.4.0 ────────────────────────────────────────────────────────────╮
+                     │╭─ task 23  Update the changelog for 0.4.0 ──────────────────────────────────────────────────────╮
                      ││ waits for a slot                                                                               │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -322,19 +322,21 @@
 26:21-21 line
 26:22-23 dim on panel
 26:24-24 on panel
-26:25-26 dim on panel bold
-26:27-27 on panel
-26:28-33 dim on panel bold
-26:34-34 on panel
-26:35-37 dim on panel bold
-26:38-38 on panel
-26:39-47 dim on panel bold
-26:48-48 on panel
-26:49-51 dim on panel bold
-26:52-52 on panel
-26:53-57 dim on panel bold
+26:25-28 dim on panel bold
+26:29-29 on panel
+26:30-31 dim on panel bold
+26:32-33 on panel
+26:34-39 dim on panel bold
+26:40-40 on panel
+26:41-43 dim on panel bold
+26:44-44 on panel
+26:45-53 dim on panel bold
+26:54-54 on panel
+26:55-57 dim on panel bold
 26:58-58 on panel
-26:59-119 dim on panel
+26:59-63 dim on panel bold
+26:64-64 on panel
+26:65-119 dim on panel
 27:21-21 line
 27:22-22 dim on panel
 27:23-23 on panel

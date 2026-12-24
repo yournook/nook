@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 18 Add rate limiting to the login endpoint ───────────────────────────────────────────────────╮
+                     │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
                      ││ every check passed, but Specs are approved by humans                                           │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -435,23 +435,25 @@
 26:21-21 yellow bold
 26:22-23 #8c806f on #1b1b2a
 26:24-24 on #1b1b2a
-26:25-26 #8c806f on #1b1b2a bold
-26:27-27 on #1b1b2a
-26:28-30 #8c806f on #1b1b2a bold
-26:31-31 on #1b1b2a
-26:32-35 #8c806f on #1b1b2a bold
-26:36-36 on #1b1b2a
-26:37-44 #8c806f on #1b1b2a bold
-26:45-45 on #1b1b2a
-26:46-47 #8c806f on #1b1b2a bold
-26:48-48 on #1b1b2a
-26:49-51 #8c806f on #1b1b2a bold
-26:52-52 on #1b1b2a
-26:53-57 #8c806f on #1b1b2a bold
+26:25-28 #8c806f on #1b1b2a bold
+26:29-29 on #1b1b2a
+26:30-31 #8c806f on #1b1b2a bold
+26:32-33 on #1b1b2a
+26:34-36 #8c806f on #1b1b2a bold
+26:37-37 on #1b1b2a
+26:38-41 #8c806f on #1b1b2a bold
+26:42-42 on #1b1b2a
+26:43-50 #8c806f on #1b1b2a bold
+26:51-51 on #1b1b2a
+26:52-53 #8c806f on #1b1b2a bold
+26:54-54 on #1b1b2a
+26:55-57 #8c806f on #1b1b2a bold
 26:58-58 on #1b1b2a
-26:59-66 #8c806f on #1b1b2a bold
-26:67-67 on #1b1b2a
-26:68-119 #8c806f on #1b1b2a
+26:59-63 #8c806f on #1b1b2a bold
+26:64-64 on #1b1b2a
+26:65-72 #8c806f on #1b1b2a bold
+26:73-73 on #1b1b2a
+26:74-119 #8c806f on #1b1b2a
 27:21-21 yellow bold
 27:22-22 #8c806f on #1b1b2a
 27:23-23 on #1b1b2a

@@ -14,7 +14,7 @@
                                       ↓ 6 more
 
 
-╭─ 7 Café à crème brûlée, ガード Café à crème brûlée, ガード Café à crème brûlée, ガード Café à … ─╮
+╭─ task 7  Café à crème brûlée, ガード Café à crème brûlée, ガード Café à crème brûlée, ガード C… ─╮
 │ Café à crème brûlée, ガード                                                                      │
 │                                                                                                  │
 │                                                                                                  │
@@ -86,31 +86,30 @@
 13:38-38 dim
 13:40-40 dim
 13:42-45 dim
-16:3-3 bold
-16:5-8 bold
-16:10-10 bold
-16:12-16 bold
-16:18-24 bold
-16:26-26 bold
-16:28-28 bold
-16:30-30 bold
-16:33-36 bold
-16:38-38 bold
-16:40-44 bold
-16:46-52 bold
-16:54-54 bold
-16:56-56 bold
-16:58-58 bold
-16:61-64 bold
-16:66-66 bold
-16:68-72 bold
-16:74-80 bold
-16:82-82 bold
-16:84-84 bold
-16:86-86 bold
-16:89-92 bold
-16:94-94 bold
-16:96-96 bold
+16:3-6 bold
+16:8-8 bold
+16:11-14 bold
+16:16-16 bold
+16:18-22 bold
+16:24-30 bold
+16:32-32 bold
+16:34-34 bold
+16:36-36 bold
+16:39-42 bold
+16:44-44 bold
+16:46-50 bold
+16:52-58 bold
+16:60-60 bold
+16:62-62 bold
+16:64-64 bold
+16:67-70 bold
+16:72-72 bold
+16:74-78 bold
+16:80-86 bold
+16:88-88 bold
+16:90-90 bold
+16:92-92 bold
+16:95-96 bold
 20:2-5 dim
 20:7-7 dim
 20:9-13 dim

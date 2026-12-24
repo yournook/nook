@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 20 Sort the search results by newest first ───────────────────────────────────────────────────╮
+                     │╭─ task 20  Sort the search results by newest first ─────────────────────────────────────────────╮
                      ││ the agent works                                                                                │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -256,14 +256,15 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-31 bold
-26:33-35 bold
-26:37-42 bold
-26:44-50 bold
-26:52-53 bold
-26:55-60 bold
-26:62-66 bold
+26:25-28 bold
+26:30-31 bold
+26:34-37 bold
+26:39-41 bold
+26:43-48 bold
+26:50-56 bold
+26:58-59 bold
+26:61-66 bold
+26:68-72 bold
 27:21-21 dim
 27:24-26 dim
 27:28-32 dim

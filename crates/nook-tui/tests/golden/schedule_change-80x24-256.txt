@@ -1,9 +1,9 @@
  nook app  ? help                   2 need you  1/4 running  3 queued  1 closed
  Needs you 2
-  ? 6   Use the new parser                waits for task 1 (dropped)        40s
+  ? 6   Use the new parser                task 1 was dropped                40s
   ? 3   Log requests to a file            why                                1m
  Working 1
-  ⠋ 2   Add a login page                  the agent works                    1m
+  ⠋ 2   Add a login page                  the agent works                before
  Q╭─ Change when task 4 starts ────────────────────────────────────────── ✕ ─╮
  ▌│ Test the login page                                                      │m
   │                                                                          │m
@@ -61,11 +61,10 @@
 2:12-14 bold
 2:16-18 bold
 2:20-25 bold
-2:42-46 223
-2:48-50 223
-2:52-55 223
-2:57-57 223
-2:59-67 223
+2:42-45 223
+2:47-47 223
+2:49-51 223
+2:53-59 223
 2:76-78 103
 3:2-2 223 bold
 3:4-4 103
@@ -83,7 +82,7 @@
 5:42-44 103
 5:46-50 103
 5:52-56 103
-5:77-78 103
+5:73-78 111 bold
 6:1-1 103 bold
 6:2-3 111 on 234
 6:4-4 on 234

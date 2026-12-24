@@ -5,7 +5,7 @@
  W│ What should the agent do?                                                │
  ▌│  Release the login                                                       │m
  Q│                                                                          │
-  │                                                                          │m
+  │                                                                          │r
   │                                                                          │m
   │                                                                          │m
   │                                                                          │
@@ -106,7 +106,7 @@
 7:4-75 on surface
 7:76-76 on panel
 7:77-77 blue on panel
-7:78-78 dim
+7:78-78 blue bold
 8:2-2 blue on panel
 8:3-3 on panel
 8:4-75 on surface

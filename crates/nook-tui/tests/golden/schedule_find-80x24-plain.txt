@@ -5,7 +5,7 @@
  W│                                                                          │
  ▌│ [ ]    5 Describe the login                                 queued       │m
  Q│ [ ]    4 Test the login page                                waiting      │
-  │ [ ]    2 Add a login page                                   running      │m
+  │ [ ]    2 Add a login page                                   running      │r
   │                                                                          │m
   │                                                                          │m
   │                                                                          │
@@ -74,8 +74,7 @@
 6:77-77 bold
 7:2-2 bold
 7:64-70 dim
-7:77-77 bold
-7:78-78 dim
+7:77-78 bold
 8:2-2 bold
 8:77-77 bold
 8:78-78 dim

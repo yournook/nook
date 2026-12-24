@@ -7,7 +7,7 @@
  Q│ [ ]    6 Use the new parser                                 waiting      │
   │ [ ]    4 Test the login page                                waiting      │m
  ▌│ [ ]    3 Log requests to a file                             needs review │m
-  │ [ ]    2 Add a login page                                   running      │m
+  │ [ ]    2 Add a login page                                   running      │r
   │                                                                          │
   │                                                                          │
   │                                                                          │
@@ -156,7 +156,7 @@
 9:64-70 103 on 234
 9:71-76 on 234
 9:77-77 111 on 234
-9:78-78 103
+9:78-78 111 bold
 10:2-2 111 on 234
 10:3-76 on 234
 10:77-77 111 on 234

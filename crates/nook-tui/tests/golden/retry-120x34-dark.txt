@@ -24,7 +24,7 @@
                      ││                                                                          │
                      ││  enter run   esc cancel   ctrl+j new line  tab next                      │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │╭─ 17 Export the customer list as CSV ───────────────────────────────────────────────────────────╮
+                     │╭─ task 17  Export the customer list as CSV ─────────────────────────────────────────────────────╮
                      ││ test: exit code 101                                                                            │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -330,21 +330,23 @@
 26:21-21 line
 26:22-23 red on panel
 26:24-24 on panel
-26:25-26 red on panel bold
-26:27-27 on panel
-26:28-33 red on panel bold
-26:34-34 on panel
-26:35-37 red on panel bold
-26:38-38 on panel
-26:39-46 red on panel bold
-26:47-47 on panel
-26:48-51 red on panel bold
-26:52-52 on panel
-26:53-54 red on panel bold
-26:55-55 on panel
-26:56-58 red on panel bold
-26:59-59 on panel
-26:60-119 red on panel
+26:25-28 red on panel bold
+26:29-29 on panel
+26:30-31 red on panel bold
+26:32-33 on panel
+26:34-39 red on panel bold
+26:40-40 on panel
+26:41-43 red on panel bold
+26:44-44 on panel
+26:45-52 red on panel bold
+26:53-53 on panel
+26:54-57 red on panel bold
+26:58-58 on panel
+26:59-60 red on panel bold
+26:61-61 on panel
+26:62-64 red on panel bold
+26:65-65 on panel
+26:66-119 red on panel
 27:21-21 line
 27:22-22 red on panel
 27:23-23 on panel

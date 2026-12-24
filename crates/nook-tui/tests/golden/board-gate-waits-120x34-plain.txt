@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 21 Sort the results by date ──────────────────────────────────────────────────────────────────╮
+                     │╭─ task 21  Sort the results by date ────────────────────────────────────────────────────────────╮
                      ││ mutants waits for task 19                                                                      │
                      ││                                                                                                │
                      ││ gates  ✓ format  ✓ lint  ✓ test  · mutants waits                             1 commit, 1 file  │
@@ -102,12 +102,13 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-31 bold
-26:33-35 bold
-26:37-43 bold
-26:45-46 bold
-26:48-51 bold
+26:25-28 bold
+26:30-31 bold
+26:34-37 bold
+26:39-41 bold
+26:43-49 bold
+26:51-52 bold
+26:54-57 bold
 27:21-21 dim
 27:24-30 dim
 27:32-36 dim

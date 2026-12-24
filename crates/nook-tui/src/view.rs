@@ -24,6 +24,7 @@ use crate::parts::{Button, Look, columns, message, scrolled};
 use crate::project_form::stop_sentence;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
+use crate::relations::{Relations, with_notes};
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
@@ -476,7 +477,9 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
         };
         ui.hits.push((card.intersection(area), Does::Task(id)));
         let chosen = space.selected == Some(id) && !has_keys;
-        card::draw(&mut ui, card, overview, chosen, app.clock);
+        let selected = space.selected_task().filter(|_| !has_keys);
+        let relations = Relations::of(overview, selected, &space.live);
+        card::draw(&mut ui, card, overview, chosen, relations, app.clock);
         y += CARD_HEIGHT + 1;
     }
     let below = total - first - visible;
@@ -493,7 +496,8 @@ fn box_below(app: &App, overview: &Task, ui: &mut Ui<'_>, area: Rect) {
     let hue = Standing::of(overview).hue;
     ui.fill(area, Hue::Panel);
     let room = usize::from(area.width).saturating_sub(6);
-    let heading = fit(&format!("{} {}", overview.id, title(overview)), room);
+    let heading = format!("task {}  {}", overview.id, title(overview));
+    let heading = fit(&heading, room);
     let mut inner = ui.titled(area, (&THIN, theme.fg(hue)), (&heading, hue));
     inner.take_left(1);
     inner.take_right(2);
@@ -756,7 +760,9 @@ fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
                 };
                 ui.hits.push((line, Does::Task(id)));
                 let chosen = space.selected == Some(id) && !has_keys;
-                task_row(ui, line, overview, chosen, widths, app.clock);
+                let selected = space.selected_task().filter(|_| !has_keys);
+                let relations = Relations::of(overview, selected, &space.live);
+                task_row(ui, line, overview, chosen, relations, widths, app.clock);
             }
         }
     }
@@ -800,6 +806,7 @@ fn task_row(
     area: Rect,
     overview: &Task,
     chosen: bool,
+    relations: Relations,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
 ) {
@@ -811,9 +818,14 @@ fn task_row(
     let start = 5 + id_width.max(3);
     let mut rest = area;
     ui.row_ground(area, chosen);
-    if whole >= start + age_width + 6 {
-        let age = format!("{:>age_width$} ", age(overview.state_since, now));
-        ui.put(rest.take_right(columns(&age)), &age, dim);
+    // A task before or after the selected one says that in place of its age.
+    let (age, age_style) = match relations.side {
+        Some(side) => (side.word().to_owned(), theme.bold(Hue::Blue)),
+        None => (age(overview.state_since, now), dim),
+    };
+    let age = format!("{age:>age_width$} ");
+    if whole >= start + width(&age) + 5 {
+        ui.put(rest.take_right(columns(&age)), &age, age_style);
     }
     let room = usize::from(rest.width).saturating_sub(start);
     let title_width = if room >= 30 {
@@ -852,7 +864,10 @@ fn task_row(
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
     ui.put(left, title(overview), title_style);
     let mut right = rest.inset();
-    let reason = fit_reason(overview, now, right.width.into(), true);
+    let notes = relations.notes(overview);
+    let reason = with_notes(notes, right.width.into(), |room| {
+        fit_reason(overview, now, room, true)
+    });
     let to = Numbered::in_reason(overview);
     ui.put_linked(&mut right, &reason, reason_style, to.as_ref());
 }
@@ -1333,7 +1348,7 @@ mod tests {
         let mut app = app(Scheme::Plain, tasks);
         let mut with_box = |height| {
             let screen = lines(&mut app, 100, height).join("\n");
-            screen.contains("─ 1 Task number 1")
+            screen.contains("─ task 1  Task number 1")
         };
 
         // Above the cards, a card, the box with its border, and the last two rows.
@@ -1723,6 +1738,21 @@ mod tests {
         for line in lines(&mut app, 60, 30) {
             assert!(crate::text::width(&line) <= 60, "{line:?}");
         }
+    }
+
+    #[test]
+    fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room() {
+        let tasks = vec![
+            task(1, TaskState::Running, "ready", 40),
+            waits_for(2, &[(1, TaskState::Running)], None),
+        ];
+        let mut app = app(Scheme::Plain, tasks);
+        let mut row = |width| {
+            let shown = lines(&mut app, width, 12);
+            shown.into_iter().find(|row| row.contains("· 2")).unwrap()
+        };
+        assert_eq!(row(19), "  · 2   Task…after");
+        assert_eq!(row(18), "  · 2   Task numb…");
     }
 
     #[test]

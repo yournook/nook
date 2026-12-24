@@ -50,6 +50,7 @@ mod operations;
 mod project;
 mod pull_request;
 mod queue;
+mod relations;
 mod retry;
 mod review;
 mod schedule;

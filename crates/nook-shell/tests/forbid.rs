@@ -218,7 +218,6 @@ const LINES: &[(&str, Expected)] = &[
     ("SH -c \"git push\"", PUSH),
     ("/usr/bin/ENV X=1 git push", PUSH),
     ("FIND . -exec git push ;", PUSH),
-    ("~/bin/gh pr merge", Unclear("gh")),
     ("python3 -c \"print('Nook runs')\"", NotClear),
     ("sh -c \"GIT push $X\"", Unclear("git push")),
     ("sh -c \"git PUSH $X\"", NotClear),

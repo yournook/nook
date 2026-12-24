@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::changed_files::changed_files;
 use crate::rules::CI;
-use crate::{Env, Gate, Parallel, Preset, Rule, Setup};
+use crate::{Env, Gate, Parallel, Preset, Rule, Setup, Write};
 
 pub(crate) static RUBY: Preset = Preset {
     name: "ruby",
@@ -52,6 +52,12 @@ pub(crate) static RUBY: Preset = Preset {
             applies: |dir| has_gem(dir, "jsbundling-rails") || has_gem(dir, "cssbundling-rails"),
         },
     ],
+    // Where RuboCop keeps its results. Standard runs RuboCop.
+    write: &[Write {
+        dirs: &["~/.cache/rubocop_cache"],
+        applies: |dir| has_gem(dir, "rubocop") || uses_standard(dir),
+    }],
+    localhost: |dir| database(dir) != Database::None,
     gates: &[
         // RuboCop skips files that its settings exclude only with --force-exclusion if they are
         // named.
@@ -389,7 +395,7 @@ fn has_gem(dir: &Path, name: &str) -> bool {
 mod tests {
     use toml::{Table, Value};
 
-    use crate::fixture::{allowed, file, gates, setup};
+    use crate::fixture::{allowed, file, gates, needs_localhost, setup, writes};
 
     const LOCK: &str = "GEM\n  remote: https://rubygems.org/\n  specs:\n    \
                         brakeman (7.1.0)\n    rubocop (1.80.0)\n      rubocop-ast (>= 1.0)\n\n\
@@ -523,6 +529,8 @@ mod tests {
             let file = rails(&[("config/database.yml", settings), ("test/a_test.rb", "")]);
             assert_eq!(database_url(&file), url.as_deref(), "{settings}");
             assert_eq!(runs_alone(&file), alone, "{settings}");
+            let on_a_server = url.is_some() || alone;
+            assert_eq!(needs_localhost(&file), on_a_server, "{settings}");
             let prepares = setup(&file).unwrap().contains("db:create");
             assert_eq!(prepares, url.is_some(), "{settings}");
         }
@@ -568,7 +576,10 @@ mod tests {
             let names: Vec<_> = gates(&file).iter().map(|(name, _)| *name).collect();
             let expected = if standard { "standard" } else { "rubocop" };
             assert_eq!(names, [expected], "{content}");
+            assert_eq!(writes(&file), ["~/.cache/rubocop_cache"], "{content}");
         }
+        let only_settings = file("ruby", &[("Gemfile", ""), (".standard.yml", "")]);
+        assert_eq!(writes(&only_settings), ["~/.cache/rubocop_cache"]);
 
         let settings = [
             ("Gemfile", "gem 'rubocop'\n"),
@@ -633,6 +644,7 @@ mod tests {
         let lock = ("Gemfile.lock", "GEM\n  specs:\n    minitest (5.25.0)\n");
         let with_tests = rails(&[lock, ("test/a_test.rb", "")]);
         assert_eq!(gates(&with_tests), [("test", "bin/rails test")]);
+        assert_eq!(writes(&with_tests), [""; 0]);
         let prepared = "bundle install && bin/rails test:prepare";
         assert_eq!(setup(&with_tests), Some(prepared));
 

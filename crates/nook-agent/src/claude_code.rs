@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::text::short_line;
 use crate::usage::NEAR;
-use crate::{Adapter, Hook, Limit, LimitKind, Report, Start, StartContext, UsageQuery};
+use crate::{Adapter, Hook, Limit, LimitKind, Report, Sandbox, Start, StartContext, UsageQuery};
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
 
@@ -50,7 +50,7 @@ impl Adapter for ClaudeCode {
         "claude"
     }
 
-    fn template(&self, commands: &[&str]) -> String {
+    fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String {
         let rules = commands
             .iter()
             .map(|command| format!(", {:?}", format!("Bash({command} *)")));
@@ -60,7 +60,11 @@ impl Adapter for ClaudeCode {
         } else {
             format!("\"--allowedTools\"{},", rules.collect::<String>())
         };
-        TEMPLATE.replace("{allowed}", &allowed)
+        TEMPLATE
+            .replace("{allowed}", &allowed)
+            .replace("{hosts}", &format!("{:?}", sandbox.hosts))
+            .replace("{write}", &format!("{:?}", sandbox.write))
+            .replace("{localhost}", &sandbox.localhost.to_string())
     }
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
@@ -191,7 +195,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{CHANGED, ClaudeCode, NO_PLAN, NOT_FOUND_OUT, read};
-    use crate::{Adapter as _, Limit, LimitKind, Report};
+    use crate::{Adapter as _, Limit, LimitKind, Report, Sandbox};
 
     /// What Claude Code 2.1.353 answered, without what is not about the limits.
     const RECORDED: &str = include_str!("../../nook-core/tests/fixtures/claude-usage.jsonl");
@@ -307,7 +311,8 @@ mod tests {
     #[test]
     fn the_template_allows_the_commands_of_the_gates_and_nothing_else_of_the_shell() {
         let args_after_the_mode = |commands: &[&str]| {
-            let root: toml::Table = ClaudeCode.template(commands).parse().unwrap();
+            let template = ClaudeCode.template(commands, &Sandbox::default());
+            let root: toml::Table = template.parse().unwrap();
             let agent = &root["agent"][0];
             assert_eq!(agent["kind"].as_str(), Some(ClaudeCode.name()));
             assert_eq!(agent["command"].as_str(), Some(ClaudeCode.program()));
@@ -327,5 +332,20 @@ mod tests {
             ]
         );
         assert_eq!(args_after_the_mode(&[]), ["--", "{prompt}"]);
+    }
+
+    #[test]
+    fn the_sandbox_of_the_template_opens_what_it_is_given() {
+        let sandbox = Sandbox {
+            hosts: vec!["a.io".to_owned()],
+            write: vec!["~/a".to_owned(), "/b \"c\"".to_owned()],
+            localhost: true,
+        };
+        let root: toml::Table = ClaudeCode.template(&[], &sandbox).parse().unwrap();
+        let agent = &root["agent"][0];
+        assert_eq!(agent["sandbox"].as_bool(), Some(true));
+        assert_eq!(agent["sandbox_hosts"], vec!["a.io"].into());
+        assert_eq!(agent["sandbox_write"], vec!["~/a", "/b \"c\""].into());
+        assert_eq!(agent["sandbox_localhost"].as_bool(), Some(true));
     }
 }

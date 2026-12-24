@@ -1,2 +1,7 @@
-{"type":"restart_daemon"}
-{"type":"restart_planned","active_tasks":2}
+{
+  "type": "restart_daemon"
+}
+{
+  "type": "restart_planned",
+  "active_tasks": 2
+}

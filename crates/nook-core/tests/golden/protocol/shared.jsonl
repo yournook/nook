@@ -1,11 +1,53 @@
-{"type":"hello","protocol":79}
-{"type":"ping"}
-{"type":"welcome","protocol":79,"version":"0.1.0"}
-{"type":"pong"}
-{"type":"error","code":"request_failed","message":"no task 7"}
-{"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}
-{"type":"error","code":"invalid_request","message":"a request has a \"type\""}
-{"type":"error","code":"unknown_command","message":"unknown command \"nope\""}
-{"type":"error","code":"handshake_required","message":"send hello first"}
-{"type":"error","code":"line_too_long","message":"the line is too long"}
-{"type":"error","code":"version_mismatch","daemon_protocol":1,"client_protocol":2,"active_tasks":0,"message":"the daemon speaks protocol 1, but the client speaks protocol 2"}
+{
+  "type": "hello",
+  "protocol": 79
+}
+{
+  "type": "ping"
+}
+{
+  "type": "welcome",
+  "protocol": 79,
+  "version": "0.1.0"
+}
+{
+  "type": "pong"
+}
+{
+  "type": "error",
+  "code": "request_failed",
+  "message": "no task 7"
+}
+{
+  "type": "error",
+  "code": "invalid_json",
+  "message": "expected value at line 1 column 1"
+}
+{
+  "type": "error",
+  "code": "invalid_request",
+  "message": "a request has a \"type\""
+}
+{
+  "type": "error",
+  "code": "unknown_command",
+  "message": "unknown command \"nope\""
+}
+{
+  "type": "error",
+  "code": "handshake_required",
+  "message": "send hello first"
+}
+{
+  "type": "error",
+  "code": "line_too_long",
+  "message": "the line is too long"
+}
+{
+  "type": "error",
+  "code": "version_mismatch",
+  "daemon_protocol": 1,
+  "client_protocol": 2,
+  "active_tasks": 0,
+  "message": "the daemon speaks protocol 1, but the client speaks protocol 2"
+}

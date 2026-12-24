@@ -606,21 +606,24 @@ impl Scheduler {
 mod exclusive_tests;
 
 #[cfg(test)]
+mod fixture;
+
+#[cfg(test)]
 mod rules;
 
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::num::NonZeroUsize;
-    use std::sync::Arc;
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
-    use nook_test_support::{TempHome, TestRepo, run_until_stopped, wait_until};
+    use nook_test_support::{run_until_stopped, wait_until};
     use tokio::sync::oneshot;
     use tokio::task::spawn_blocking;
     use tokio::time::{resume, timeout};
 
+    use super::fixture::{App, DO_NOTHING};
     use super::{STORE_RETRY, Scheduler};
     use crate::Error;
     use crate::branch::BranchName;
@@ -630,9 +633,6 @@ mod tests {
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
-    use crate::scheduler::{NewTask, Work};
-    use crate::store::EventStore;
-    use crate::supervisor::Supervisor;
     use crate::task::{Task, TaskId, TaskState};
 
     /// The paused clock moves on only when every task is idle and no blocking
@@ -640,22 +640,14 @@ mod tests {
     /// and the waiting client have met the broken store and wait to try again.
     #[tokio::test(start_paused = true)]
     async fn a_task_whose_store_cannot_be_opened_ends_once_it_can() {
-        let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml(
-            "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-        );
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let app = App::new(&format!("max_parallel = 1\n{DO_NOTHING}"));
+        let (scheduler, project, nook) = (&app.scheduler, &app.project, &app.nook);
+        let mut store = app.open_store();
         let mut request = || {
             let limits = Limits::new(NonZeroUsize::MIN);
             let created = store.request_task(&limits, false, &[], &[], |id, trigger, _| {
                 let branch = BranchName::for_task(id);
-                let worktree = nook.task_worktree(&project, &branch);
+                let worktree = nook.task_worktree(project, &branch);
                 let branch = branch.as_str().to_owned();
                 let created = TaskCreated::new(trigger, branch, worktree, "requested".to_owned())?;
                 let created = created.with_agent("fake".to_owned());
@@ -664,31 +656,29 @@ mod tests {
             created.unwrap()
         };
         let (first, second) = (request(), request());
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        let loaded = load_project(&nook, &project).unwrap();
+        let loaded = load_project(nook, project).unwrap();
 
         // A file where the directory of the database should be.
-        let dir = nook.project_dir(&project);
-        let aside = home.path().join("aside");
+        let dir = nook.project_dir(project);
+        let aside = app.home.path().join("aside");
         fs::rename(&dir, &aside).unwrap();
         fs::write(&dir, "").unwrap();
         let id = first.id;
         let running = scheduler.running().as_mut().map(|running| {
-            running.start(&scheduler, &project, first, &loaded);
+            running.start(scheduler, project, first, &loaded);
         });
         assert!(running.is_some(), "the scheduler is open");
-        let early = timeout(STORE_RETRY / 2, scheduler.wait(&project, id)).await;
+        let early = timeout(STORE_RETRY / 2, scheduler.wait(project, id)).await;
         assert!(early.is_err(), "the client should still wait: {early:?}");
 
         fs::remove_file(&dir).unwrap();
         fs::rename(&aside, &dir).unwrap();
         resume();
 
-        let first = scheduler.wait(&project, id).await.unwrap();
+        let first = scheduler.wait(project, id).await.unwrap();
         assert_eq!(first.state, TaskState::Error);
         assert!(first.reason.contains("could not create"), "{first:?}");
-        let second = scheduler.wait(&project, second.id).await.unwrap();
+        let second = scheduler.wait(project, second.id).await.unwrap();
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
     }
 
@@ -699,26 +689,17 @@ mod tests {
         kind: &str,
         meanwhile: impl FnOnce(&NookDir, &ProjectName, &mut Option<super::Running>),
     ) -> (Result<Task, Error>, TaskState) {
-        let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml(
+        let app = App::new(
             "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
              interactive_args = [\"{prompt}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"false\"\n",
         );
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        let prompt = "a prompt".to_owned();
-        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
-        let id = request.await.unwrap().id;
-        let task = scheduler.wait(&project, id).await.unwrap();
+        let (scheduler, project) = (&app.scheduler, &app.project);
+        let id = app.request().await;
+        let task = scheduler.wait(project, id).await.unwrap();
         assert_eq!(task.state, TaskState::Failed, "{task:?}");
         block_until("the run is over", || {
-            scheduler.is_over(&project, id).unwrap()
+            scheduler.is_over(project, id).unwrap()
         });
 
         let mut held = scheduler.running();
@@ -733,15 +714,14 @@ mod tests {
             }
         });
         // It takes the project lock after it has read the configuration.
-        let lock = nook.project_lock(&project);
+        let lock = app.nook.project_lock(project);
         block_until("the run holds the project lock", || {
             ProjectLock::try_acquire(&lock).unwrap().is_none()
         });
-        meanwhile(&nook, &project, &mut held);
+        meanwhile(&app.nook, project, &mut held);
         drop(held);
         let asked = asked.join().unwrap();
-        let store = EventStore::open(&nook, &project).unwrap();
-        (asked, store.task(id).unwrap().state)
+        (asked, app.open_store().task(id).unwrap().state)
     }
 
     #[tokio::test]
@@ -778,50 +758,28 @@ mod tests {
 
     #[tokio::test]
     async fn no_task_is_created_once_the_scheduler_is_closed() {
-        let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"true\"\n");
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
-        drop(scheduler.close());
+        let app = App::new("[[agent]]\nname = \"fake\"\ncommand = \"true\"\n");
+        drop(app.scheduler.close());
 
-        let prompt = "a prompt".to_owned();
-        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
+        let request = app.scheduler.request(app.new_task());
 
         assert_eq!(
             request.await.unwrap_err().to_string(),
             "the daemon is stopping and accepts no new processes"
         );
-        let store = EventStore::open(&nook, &project).unwrap();
-        assert_eq!(store.tasks().unwrap(), []);
+        assert_eq!(app.open_store().tasks().unwrap(), []);
     }
 
     /// A daemon that runs tasks all day keeps only the runs that may still go on.
     #[tokio::test]
     async fn the_runs_that_are_over_are_not_kept() {
-        let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml(
-            "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-        );
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let app = App::new(DO_NOTHING);
+        let (scheduler, project) = (&app.scheduler, &app.project);
         for _ in 0..4 {
-            let prompt = "a prompt".to_owned();
-            let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
-            let id = request.await.unwrap().id;
-            scheduler.wait(&project, id).await.unwrap();
+            let id = app.request().await;
+            scheduler.wait(project, id).await.unwrap();
             block_until("the run is over", || {
-                scheduler.is_over(&project, id).unwrap()
+                scheduler.is_over(project, id).unwrap()
             });
         }
 
@@ -832,11 +790,9 @@ mod tests {
     /// Blocks until `is_so`, and panics if that takes too long.
     #[track_caller]
     fn block_until(what: &str, is_so: impl Fn() -> bool) {
-        let start = Instant::now();
-        while !is_so() {
-            assert!(start.elapsed() < Duration::from_secs(60), "not yet: {what}");
-            thread::sleep(Duration::from_millis(1));
-        }
+        wait_until(Duration::from_secs(60), || {
+            if is_so() { Ok(()) } else { Err(what) }
+        });
     }
 
     /// Interrupts a task in the step `during`, and lets `ask` ask for another run of it
@@ -857,25 +813,16 @@ mod tests {
             TaskState::Running => (runs.as_str(), "true"),
             _ => ("true", runs.as_str()),
         };
-        let home = TempHome::new();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml(&format!(
+        let app = App::new(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
              args = [\"-c\", \"{agent}\", \"{{prompt}}\"]\n\
              interactive_args = [\"-c\", \"{agent}\", \"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"
         ));
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let store = EventStore::open(&nook, &project).unwrap();
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let (scheduler, project) = (&app.scheduler, &app.project);
+        let store = app.open_store();
         let mut recorded = scheduler.0.stores.subscribe();
-        let prompt = "a prompt".to_owned();
-        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
-        let id = request.await.unwrap().id;
+        let id = app.request().await;
         // Nothing else is recorded before the step ends.
         let step_runs = async {
             while store.task(id).unwrap().state != during
@@ -926,6 +873,6 @@ mod tests {
             panic!("the request and the earlier run wait for each other");
         };
         assert_eq!(again.unwrap().unwrap().state, started);
-        scheduler.stop(&project, id).await.unwrap();
+        scheduler.stop(project, id).await.unwrap();
     }
 }

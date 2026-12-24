@@ -340,28 +340,16 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use std::time::UNIX_EPOCH;
-
     use super::StateChanged;
-    use crate::event::{Event, RecordedEvent};
-    use crate::store::fixture::{Fixture, created};
+    use crate::event::Event;
+    use crate::store::fixture::{self, Fixture, created, recorded};
+    use crate::task::Task;
     use crate::task::TaskState::{
         self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
     };
-    use crate::task::{Task, TaskId};
 
     fn change(from: TaskState, to: TaskState) -> StateChanged {
-        StateChanged {
-            from,
-            to,
-            reason: "test".to_owned(),
-            decision: None,
-            retry: None,
-            interrupted: false,
-            back_from: None,
-            more_time: Vec::new(),
-            usage_limit: None,
-        }
+        fixture::change(from, to, "test")
     }
 
     #[test]
@@ -376,15 +364,6 @@ mod tests {
         };
         assert!(back.is_by_user(true));
         assert_eq!(back.previous_state(), NeedsReview);
-    }
-
-    fn recorded(seq: u64, event: Event) -> RecordedEvent {
-        RecordedEvent {
-            seq,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event,
-        }
     }
 
     #[test]
@@ -421,10 +400,10 @@ mod tests {
             .chain(changes.map(Event::StateChanged));
 
         let mut task = None;
-        let runs: Vec<u32> = (1..)
-            .zip(events)
-            .map(|(seq, event)| {
-                task = Task::after(task.take(), &recorded(seq, event));
+        let runs: Vec<u32> = recorded(events)
+            .iter()
+            .map(|event| {
+                task = Task::after(task.take(), event);
                 task.as_ref().unwrap().runs
             })
             .collect();

@@ -1,1 +1,16 @@
-{"type":"event","seq":24,"task":7,"recorded_at_ms":1700000000024,"kind":"processes_left","data":{"step":"check-1","processes":[{"pid":4242,"command":"java GradleDaemon"}]}}
+{
+  "type": "event",
+  "seq": 24,
+  "task": 7,
+  "recorded_at_ms": 1700000000024,
+  "kind": "processes_left",
+  "data": {
+    "step": "check-1",
+    "processes": [
+      {
+        "pid": 4242,
+        "command": "java GradleDaemon"
+      }
+    ]
+  }
+}

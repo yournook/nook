@@ -1,11 +1,39 @@
 # requests
-{"type":"attach","project":"app","task":7,"rows":24,"cols":80}
-{"type":"finish_session","project":"app","task":7}
+{
+  "type": "attach",
+  "project": "app",
+  "task": 7,
+  "rows": 24,
+  "cols": 80
+}
+{
+  "type": "finish_session",
+  "project": "app",
+  "task": 7
+}
 # input of an attached client
-{"type":"input","bytes":"/wAN"}
-{"type":"resize","rows":24,"cols":80}
+{
+  "type": "input",
+  "bytes": "/wAN"
+}
+{
+  "type": "resize",
+  "rows": 24,
+  "cols": 80
+}
 # responses
-{"type":"finish_requested"}
-{"type":"session_resized","rows":24,"cols":80}
-{"type":"session_output","bytes":"/wAbW20="}
-{"type":"session_ended"}
+{
+  "type": "finish_requested"
+}
+{
+  "type": "session_resized",
+  "rows": 24,
+  "cols": 80
+}
+{
+  "type": "session_output",
+  "bytes": "/wAbW20="
+}
+{
+  "type": "session_ended"
+}

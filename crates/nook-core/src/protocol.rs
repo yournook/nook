@@ -6,9 +6,10 @@
 //! bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":45}` and the daemon answers with `welcome`. Any
-//! other command before that gets the `handshake_required` error. An error
-//! never closes the connection, except one that ends a subscription.
+//! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
+//! the daemon answers with `welcome`. Any other command before that gets the
+//! `handshake_required` error. An error never closes the connection, except one
+//! that ends a subscription.
 //!
 //! The answer to `wait` and to an accepted `stop_task` comes only when the task
 //! has ended, and the daemon reads no other line of that connection until then.
@@ -537,56 +538,27 @@ impl Request {
 
     /// Whether an agent that Nook runs may send this. It may read, and say what it does.
     /// Everything that changes something is for a person, and so is a plan of a change, which
-    /// is refused at once instead of after GitHub was asked.
+    /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
+    /// because a client that is attached can type.
+    ///
+    /// A request that is not named here is refused, so a new one that changes something needs
+    /// no line.
     pub(crate) fn is_for_agents(&self) -> bool {
-        match self {
+        matches!(
+            self,
             Self::Hello { .. }
-            | Self::Ping
-            | Self::ShowChanges { .. }
-            | Self::Wait { .. }
-            | Self::ListTasks { .. }
-            | Self::ShowTask { .. }
-            | Self::ListIssues { .. }
-            | Self::ReadIssue { .. }
-            | Self::Subscribe { .. }
-            | Self::WatchUsage
-            | Self::RefreshUsage
-            | Self::HearAgent { .. } => true,
-            // A client that is attached can type.
-            Self::Attach { .. }
-            | Self::Run(_)
-            | Self::RunAll { .. }
-            | Self::FinishSession { .. }
-            | Self::Interrupt { .. }
-            | Self::StopTask { .. }
-            | Self::ChangeTask { .. }
-            | Self::UpdateTask { .. }
-            | Self::CleanTask { .. }
-            | Self::DropTask { .. }
-            | Self::DecideTask { .. }
-            | Self::RecheckTask { .. }
-            | Self::RetryTask { .. }
-            | Self::PlanFix { .. }
-            | Self::FixTask { .. }
-            | Self::SyncIssues { .. }
-            | Self::PlanIssues { .. }
-            | Self::PlanAgreement { .. }
-            | Self::AgreeToIssue { .. }
-            | Self::StartConversation { .. }
-            | Self::PlanPullRequest { .. }
-            | Self::OpenPullRequest { .. }
-            | Self::PlanMerge { .. }
-            | Self::MergePullRequest { .. }
-            | Self::ClosePullRequest { .. }
-            | Self::DraftIssue { .. }
-            | Self::OpenIssue { .. }
-            | Self::TryGates { .. }
-            | Self::DeleteLogs { .. }
-            | Self::RemoveProject { .. }
-            | Self::RestartDaemon
-            | Self::StopProject { .. }
-            | Self::StartProject { .. } => false,
-        }
+                | Self::Ping
+                | Self::ShowChanges { .. }
+                | Self::Wait { .. }
+                | Self::ListTasks { .. }
+                | Self::ShowTask { .. }
+                | Self::ListIssues { .. }
+                | Self::ReadIssue { .. }
+                | Self::Subscribe { .. }
+                | Self::WatchUsage
+                | Self::RefreshUsage
+                | Self::HearAgent { .. }
+        )
     }
 }
 
@@ -997,10 +969,12 @@ mod tests {
             .collect()
     }
 
+    /// The JSON of the `messages` with each field on a line of its own. On the wire, a message
+    /// is one line, but Git could not merge two new fields in the same one.
     fn to_lines<T: serde::Serialize>(messages: &[T]) -> String {
         messages
             .iter()
-            .map(|message| serde_json::to_string(message).unwrap() + "\n")
+            .map(|message| serde_json::to_string_pretty(message).unwrap() + "\n")
             .collect()
     }
 

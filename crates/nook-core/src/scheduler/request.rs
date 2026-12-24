@@ -287,49 +287,14 @@ pub(super) fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::sync::Arc;
-
-    use nook_test_support::{TempHome, TestRepo};
 
     use super::{NewTask, Work};
     use crate::Error;
     use crate::issue::Issue;
-    use crate::paths::NookDir;
-    use crate::project::ProjectName;
-    use crate::scheduler::Scheduler;
-    use crate::supervisor::Supervisor;
+    use crate::scheduler::fixture::{App, DO_NOTHING};
     use crate::task::{Task, TaskState};
 
-    /// The project `app`, whose agent and gate do nothing.
-    struct Fixture {
-        repo: TestRepo,
-        project: ProjectName,
-        nook: NookDir,
-        scheduler: Scheduler,
-        _home: TempHome,
-    }
-
-    impl Fixture {
-        fn new() -> Self {
-            let home = TempHome::new();
-            let repo = TestRepo::init(home.path().join("repo"));
-            repo.write_nook_toml(
-                "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n\
-                 [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            );
-            repo.commit("initial commit");
-            home.register_project("app", repo.path());
-            let nook = NookDir::new(home.nook_dir());
-            let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-            Self {
-                repo,
-                project: "app".parse().unwrap(),
-                scheduler: Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment),
-                nook,
-                _home: home,
-            }
-        }
-
+    impl App {
         /// Starts a task from an issue with `title`, and waits for its end.
         async fn start(&self, branch: Option<&str>, title: &str) -> Result<Task, Error> {
             let new = NewTask {
@@ -365,7 +330,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_task_from_an_issue_gets_a_free_name_whatever_has_the_one_from_the_title() {
-        let fixture = Fixture::new();
+        let fixture = App::new(DO_NOTHING);
         fixture.repo.git(&["branch", "Fix-Local"]);
         fixture.repo.git(&["branch", "fix/login"]);
         let on_origin = "refs/remotes/origin/fix-remote";
@@ -408,7 +373,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_name_that_the_user_typed_is_taken_as_it_is_or_refused() {
-        let fixture = Fixture::new();
+        let fixture = App::new(DO_NOTHING);
         let task = fixture.start(Some("mine"), "Fix the crash").await.unwrap();
         assert_eq!(task.branch, "mine");
         let again = fixture.start(Some("mine"), "Fix the crash").await;

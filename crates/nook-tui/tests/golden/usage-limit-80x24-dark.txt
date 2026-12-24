@@ -1,0 +1,94 @@
+ nook app  ? help                                       1 need you  0/4 running
+ Needs you 1
+ ▌! 1   Task number 1                     usage limit                        1m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   i talk   t retry        claude  ! limit until 11:00
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-54 on panel
+0:55-55 on yellow
+0:56-56 ink on yellow bold
+0:57-57 on yellow
+0:58-61 ink on yellow bold
+0:62-62 on yellow
+0:63-65 ink on yellow bold
+0:66-66 on yellow
+0:67-67 on panel
+0:68-70 dim on panel
+0:71-71 on panel
+0:72-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 red on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-18 on surface bold
+2:19-19 on surface
+2:20-20 on surface bold
+2:21-41 on surface
+2:42-46 red on surface
+2:47-47 on surface
+2:48-52 red on surface
+2:53-76 on surface
+2:77-78 dim on surface
+2:79-79 on surface
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-44 on surface
+23:45-51 on panel
+23:52-57 dim on panel
+23:58-59 on panel
+23:60-60 yellow on panel bold
+23:61-61 on panel
+23:62-66 yellow on panel bold
+23:67-67 on panel
+23:68-72 yellow on panel bold
+23:73-73 on panel
+23:74-78 yellow on panel bold
+23:79-79 on panel

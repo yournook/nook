@@ -84,10 +84,9 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
 /// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
 /// [`Event::PriorityChanged`] and
-/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 56 added
-/// [`RefsChanged::heard`](crate::event::RefsChanged::heard) and
-/// [`Subject::Refs`](crate::event::Subject::Refs).
-const VERSION: u32 = 56;
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 57 added
+/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit).
+const VERSION: u32 = 57;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -1125,8 +1124,8 @@ mod tests {
     use crate::dependency::Holder;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink,
-        TaskCreated, WorktreePrepared,
+        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
+        WorktreePrepared,
     };
     use crate::hold::Limits;
     use crate::issue::event::samples::sample_blockers;
@@ -1513,7 +1512,6 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }],
-            heard: HeardOfRefs::NoChange,
         };
         store.record_refs_changed(id, changed).unwrap();
         let prompted = AgentPrompted {
@@ -1571,7 +1569,6 @@ mod tests {
             data(3),
             serde_json::json!({
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
-                "heard": "no_change",
             })
         );
         assert_eq!(rows[4].0, "agent_prompted");

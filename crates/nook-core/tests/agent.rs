@@ -1,21 +1,22 @@
 //! Running the agent of a task (#18), with shell scripts as fake agents.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use nook_core::agent::{self, AgentRun};
 use nook_core::config::{self, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{AgentExtended, AgentNote, AgentUnheard, Event, TaskCreated};
 use nook_core::note::FORM;
-use nook_core::operation::{Hooks, RefWatch};
+use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
+use nook_core::usage::LimitKind;
 use nook_test_support::{
     AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, kill_process_group,
     live_processes_in_group, write_executable,
@@ -475,6 +476,125 @@ async fn another_exit_code_moves_the_task_to_error_with_the_code() {
 
     assert_eq!(task.state, TaskState::Error);
     assert!(task.reason.contains("code 7"), "{}", task.reason);
+}
+
+/// What Claude Code wrote at a limit into the file of its conversation.
+const LIMIT: &str = include_str!("fixtures/claude-limit.jsonl");
+
+/// Runs an agent of `kind` that exits with `code`, and tells Nook before that these files are
+/// the one of its conversation, one after the other. `None` stands for a message without one.
+async fn end_with_transcripts(
+    kind: Option<Kind>,
+    code: i32,
+    transcripts: &[Option<&Path>],
+) -> Task {
+    let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+    let agent = agent.step(Step::WaitForFile("heard".into())).exit(code);
+    let mut fixture = Fixture::new(&agent);
+    if let Some(kind) = kind {
+        fixture.agent.kind = Some(kind);
+        kind.program().clone_into(&mut fixture.agent.command);
+        let program = fixture.home.path().join(kind.program());
+        write_executable(&program, "#!/bin/sh\nexec agent.sh \"$@\"\n");
+    }
+    let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+    let worktree = fixture.task.worktree.clone();
+    let while_it_runs = async {
+        while !worktree.join("asks").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        // Only an agent with a kind has a secret.
+        if kind.is_some() {
+            let secret = script.env()["NOOK_HOOK_SECRET"].clone();
+            for transcript in transcripts {
+                let message = Message {
+                    session: None,
+                    transcript: transcript.map(Path::to_owned),
+                    said: Said::Started,
+                };
+                hooks.hear(&secret, message).unwrap();
+            }
+        }
+        std::fs::write(worktree.join("heard"), "").unwrap();
+        std::future::pending::<()>().await;
+    };
+    fixture.run("a prompt", while_it_runs).await
+}
+
+fn claude_code() -> Kind {
+    "claude-code".parse().unwrap()
+}
+
+#[tokio::test]
+async fn an_agent_that_failed_at_a_limit_says_so_and_when_it_ends() {
+    let home = TempHome::new();
+    let limit = home.path().join("limit.jsonl");
+    std::fs::write(&limit, LIMIT).unwrap();
+    // What is not of the conversation can be long.
+    let more = home.path().join("more.jsonl");
+    let system = serde_json::json!({ "type": "system", "text": "x".repeat(100_000) });
+    std::fs::write(&more, format!("{}\n{system}\n", LIMIT.trim_end())).unwrap();
+    // A message without a file changes nothing about the one before.
+    for transcripts in [
+        &[Some(&*limit)][..],
+        &[Some(&*more)],
+        &[Some(&*limit), None],
+        &[Some(Path::new("/none")), Some(&*limit)],
+    ] {
+        let task = end_with_transcripts(Some(claude_code()), 1, transcripts).await;
+
+        assert_eq!(task.state, TaskState::Error);
+        assert_eq!(task.reason, "usage limit");
+        let stop = task.stopped_at_limit.unwrap();
+        assert_eq!(stop.limit.kind, LimitKind::FiveHours);
+        let ends_at = stop.limit.ends_at.duration_since(UNIX_EPOCH).unwrap();
+        assert_eq!(ends_at.as_secs(), 1_793_595_600);
+        assert_eq!(stop.at, task.state_since);
+    }
+}
+
+#[tokio::test]
+async fn a_failure_without_a_proof_of_a_limit_says_the_exit_code() {
+    let home = TempHome::new();
+    let file = |name: &str, text: &str| {
+        let path = home.path().join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let limit = file("limit.jsonl", LIMIT);
+    let other = file("other.jsonl", "{\"type\":\"user\"}\n");
+    let missing = home.path().join("missing.jsonl");
+    let pipe = home.path().join("pipe");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    let claude = Some(claude_code());
+    for (kind, transcripts) in [
+        (claude, &[Some(&*other)][..]),
+        (claude, &[Some(&*limit), Some(&*other)]),
+        (claude, &[Some(&*missing)]),
+        (claude, &[Some(&*pipe)]),
+        (claude, &[None]),
+        (Some(Kind::new(&OTHER_AGENT)), &[Some(&*limit)]),
+        (None, &[]),
+    ] {
+        let task = end_with_transcripts(kind, 1, transcripts).await;
+
+        assert_eq!(task.state, TaskState::Error);
+        assert_eq!(task.reason, "the agent exited with code 1");
+        assert_eq!(task.stopped_at_limit, None, "{transcripts:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_agent_that_succeeds_did_not_stop_at_a_limit() {
+    let home = TempHome::new();
+    let limit = home.path().join("limit.jsonl");
+    std::fs::write(&limit, LIMIT).unwrap();
+
+    let task = end_with_transcripts(Some(claude_code()), 0, &[Some(&*limit)]).await;
+
+    assert_eq!(task.state, TaskState::Verifying);
+    assert_eq!(task.stopped_at_limit, None);
 }
 
 #[tokio::test]

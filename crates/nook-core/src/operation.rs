@@ -12,7 +12,9 @@
 //! an event too. All of it is what the agent says, so it never decides about a task. A refused
 //! operation did not happen, so it does not either. Two things can hold a task back: that an
 //! agent said nothing at all, because its hook did not run, and that it told of an operation
-//! that can change a branch when one changed ([`RefWatch`]).
+//! that can change a branch when one changed ([`RefWatch`]). The
+//! file of the conversation that an agent names can only change the words for a failure, see
+//! [`crate::agent`].
 
 pub(crate) mod event;
 mod guard;
@@ -95,6 +97,8 @@ struct Run {
     log: OperationLog,
     /// The ID that the agent gave its conversation last.
     session: Option<String>,
+    /// The file that the agent named last as the one of its conversation.
+    transcript: Option<PathBuf>,
     /// Whether the agent has said anything.
     is_heard: bool,
     refs: RefWatch,
@@ -142,6 +146,7 @@ impl Hooks {
             guard,
             log: OperationLog::create(logs)?,
             session: None,
+            transcript: None,
             is_heard: false,
             refs,
         }));
@@ -169,6 +174,9 @@ impl Hooks {
         let mut run = lock(&run);
         run.is_heard = true;
         run.refs.hear(false);
+        if message.transcript.is_some() {
+            run.transcript = message.transcript;
+        }
         let (task, number, at) = (run.task, run.number, SystemTime::now());
         if let Some(session) = message.session
             && run.session.as_ref() != Some(&session)
@@ -264,6 +272,11 @@ impl Asking<'_> {
     pub(crate) fn is_heard(&self) -> bool {
         lock(&self.run).is_heard
     }
+
+    /// The file in which the agent keeps its conversation, as it says, if it named one.
+    pub(crate) fn transcript(&self) -> Option<PathBuf> {
+        lock(&self.run).transcript.clone()
+    }
 }
 
 impl Drop for Asking<'_> {
@@ -320,6 +333,7 @@ mod tests {
         let answers = asks.iter().map(|&(session, text)| {
             let message = Message {
                 session: Some(session.to_owned()),
+                transcript: None,
                 said: Said::Asks {
                     call: None,
                     operation: command(text),

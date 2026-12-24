@@ -1,0 +1,28 @@
+[[agent]]
+name = "codex"
+# Which agent this is, so that Nook can refuse what is forbidden before it happens. Any
+# other agent works without this key. Codex runs the hook that Nook needs for this only
+# once you trust it. Until then, every task needs a review, which says what to do.
+kind = "codex"
+command = "codex"
+# The commands of the agent, and all that they start, run in the sandbox of Codex.
+# They can write only in the worktree and in the directories for temporary files, and
+# reach only the hosts named here, such as "crates.io". A host is open for everything:
+# with "github.com", a script can push. So install dependencies with `setup` below,
+# which runs before the agent and outside of the sandbox. The gates run outside of it
+# too, with whatever code the agent wrote.
+sandbox = true
+sandbox_hosts = []
+# "workspace-write" lets the agent edit files in its worktree and run commands in the
+# sandbox, such as those of the gates below. Without it, Codex can only read.
+args = ["exec", "--sandbox", "workspace-write", "--", "{prompt}"]
+# The arguments for `nook run --interactive`, where you talk to the agent in your
+# terminal. Without a prompt, an argument that contains {prompt} is left out.
+interactive_args = ["--sandbox", "workspace-write", "--", "{prompt}"]
+# How long the agent may run. While you talk to it, only the time without any
+# input or output counts.
+timeout = "1h"
+# A text around {task}, which stands for what you wrote. The whole text replaces
+# {prompt} in the arguments. Without this key, it is only what you wrote. After it,
+# Nook tells an agent that you do not talk to how to leave a note for you.
+# prompt = "{task} Add a test for every change in behavior."

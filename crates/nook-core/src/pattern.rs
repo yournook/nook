@@ -1,5 +1,7 @@
 //! Patterns for the paths of files in a repository.
 
+mod overlap;
+
 use std::fmt;
 use std::str::FromStr;
 
@@ -52,6 +54,13 @@ impl PathPattern {
         self.globs
             .iter()
             .any(|glob| glob.matches_with(path, OPTIONS))
+    }
+
+    /// Whether there can be a file that this pattern and `other` both match. If that is not
+    /// sure, such as for `[a-m]` and `[n-z]`, it says yes.
+    #[must_use]
+    pub fn may_overlap(&self, other: &Self) -> bool {
+        overlap::may_overlap(&self.globs, &other.globs)
     }
 }
 

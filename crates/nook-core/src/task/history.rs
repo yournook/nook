@@ -708,6 +708,7 @@ mod tests {
         expected.push(Hook);
         assert_eq!(sources(&events), expected);
         events.push(Event::AgentUnheard(AgentUnheard {
+            advice: None,
             agent: "Claude Code".to_owned(),
         }));
         *expected.last_mut().unwrap() = Unheard;

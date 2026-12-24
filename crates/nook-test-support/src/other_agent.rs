@@ -58,6 +58,7 @@ impl Adapter for OtherAgent {
         start.env.insert("OTHER_CONFIG".to_owned(), variable);
         let ask = format!("{} hook {}\n", context.nook.display(), self.name());
         start.files.push(("hooks".to_owned(), ask));
+        start.if_unheard = Some("Turn its hooks on".to_owned());
         Ok(start)
     }
 

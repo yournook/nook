@@ -94,6 +94,9 @@ pub struct Start {
     /// The names and the contents of files that Nook writes into [`StartContext::files`]
     /// before the start.
     pub files: Vec<(String, String)>,
+    /// What the user can do if the agent then never tells Nook that it has started, without a
+    /// full stop. Only for an agent with an [`Adapter::hook`].
+    pub if_unheard: Option<String>,
 }
 
 impl Start {

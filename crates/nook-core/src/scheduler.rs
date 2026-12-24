@@ -1,4 +1,4 @@
-//! Starting tasks within the limit of their project.
+//! Starting tasks within the limits that the user has set.
 //!
 //! At most `max_parallel` tasks of a project are active, that is Preparing,
 //! Running, or Verifying. The rest wait in Queued and start in the order that
@@ -7,8 +7,11 @@
 //! [`crate::dependency`], and is queued then. The event store is the only record of all
 //! this, so a restarted daemon goes on from it.
 //!
-//! When a task ends or is approved, the scheduler starts queued tasks until the slots
-//! are full again. The limit is read from both `nook.toml` files each time, so a
+//! Other limits hold a task back although a slot is free, see [`crate::hold`]. One of them
+//! counts over all projects, which share the slots as `share.rs` says.
+//!
+//! When a task ends or is approved, the scheduler starts queued tasks until one of the limits
+//! is reached again. They are read from both `nook.toml` files each time, so a
 //! change takes effect without a restart. After a lower limit, the tasks that run go on,
 //! and none starts until there are fewer.
 //!
@@ -46,6 +49,7 @@ mod request;
 mod retry;
 mod run_again;
 mod session;
+mod share;
 mod status;
 mod subscription;
 mod task_log;
@@ -62,7 +66,7 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::changes;
-use crate::config::{LoadedConfig, load_project};
+use crate::config::LoadedConfig;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::StateChanged;
@@ -125,6 +129,8 @@ struct Running {
     /// The tasks that are being pushed, so that no two requests open a pull request
     /// for the same one.
     pushing: HashSet<(ProjectName, TaskId)>,
+    /// The projects that have started a task in a slot, the last one at the end.
+    turns: Vec<ProjectName>,
 }
 
 /// What reaches a task that is running.
@@ -137,6 +143,9 @@ struct Controls {
     terminal: Terminal,
     /// What the agent of a conversation has changed so far.
     changes: changes::Shared,
+    /// Whether the run counts for the limits of tasks that run at once, which that of a
+    /// conversation does not.
+    takes_slot: bool,
 }
 
 /// Keeps the queued tasks of a project from starting until it is dropped.
@@ -182,7 +191,11 @@ impl Running {
             interrupt,
             terminal,
             changes: changes.clone(),
+            takes_slot: task.takes_slot(),
         };
+        if controls.takes_slot {
+            self.took_turn(project);
+        }
         self.controls.insert((project.clone(), task.id), controls);
         let run = scheduler.clone().run(
             project.clone(),
@@ -250,11 +263,10 @@ impl Scheduler {
     ) -> Task {
         if !task.state.is_pending() {
             running.start(self, project, task.clone(), loaded);
-            return task;
         }
-        // Usually the slots are full and there is nothing to start. There is if
-        // the limit was raised or could not be read earlier, and the new task
-        // may then start too.
+        // Usually there is nothing to start. There is if a limit was raised or could not be
+        // read earlier, and the new task may then start too, or if the task was one of too
+        // many in Needs review.
         let current = self
             .fill(running, store, project, loaded)
             .and_then(|()| store.task(task.id));
@@ -306,9 +318,11 @@ impl Scheduler {
     }
 
     /// Tells those who wait that a task may have ended, and starts queued tasks,
-    /// because a slot may have become free during the pause.
+    /// because a slot may have become free during the pause, or one task fewer needs review.
+    /// An update before a push may have waited for that too.
     fn after_closing(&self, project: &ProjectName) {
         self.0.ended.send_replace(());
+        self.0.to_push.notify_one();
         self.start_queued_of_now(project);
     }
 
@@ -361,72 +375,6 @@ impl Scheduler {
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         Ok(!running.controls.contains_key(&(project.clone(), id)))
-    }
-
-    /// Starts the queued tasks of every project, as far as slots are free. A
-    /// project that cannot be read is logged and its tasks stay queued.
-    pub(crate) async fn start_queued(&self) {
-        match Registry::load(&self.0.nook) {
-            Ok(registry) => {
-                for project in registry.projects() {
-                    if self.0.nook.database(&project.name).exists() {
-                        self.start_queued_of(project.name).await;
-                    }
-                }
-            }
-            Err(error) => tracing::error!(%error, "could not start the queued tasks"),
-        }
-    }
-
-    async fn start_queued_of(&self, project: ProjectName) {
-        let this = self.clone();
-        // A panic is already reported by the panic hook.
-        let _ = spawn_blocking(move || this.start_queued_of_now(&project)).await;
-    }
-
-    /// Starts the queued tasks of `project`, as far as slots are free, or logs why not.
-    fn start_queued_of_now(&self, project: &ProjectName) {
-        if let Err(error) = self.try_start_queued_of(project) {
-            tracing::error!(
-                project = project.as_str(),
-                error = describe(&error),
-                "could not start the queued tasks of the project"
-            );
-        }
-    }
-
-    fn try_start_queued_of(&self, project: &ProjectName) -> Result<(), Error> {
-        // Checked first, so that a broken store does not delay the shutdown.
-        if self.running().is_none() {
-            return Ok(());
-        }
-        let mut store = self.open_store(project)?;
-        if !store.has_queued()? {
-            return Ok(());
-        }
-        let loaded = load_project(&self.0.nook, project)?;
-        match self.running().as_mut() {
-            Some(running) => self.fill(running, &mut store, project, &loaded),
-            None => Ok(()),
-        }
-    }
-
-    /// Starts queued tasks of `project` until as many slots are in use as `loaded`, which
-    /// is as for [`Running::start`], allows.
-    fn fill(
-        &self,
-        running: &mut Running,
-        store: &mut EventStore,
-        project: &ProjectName,
-        loaded: &(Project, LoadedConfig),
-    ) -> Result<(), Error> {
-        if running.closing.contains(project) {
-            return Ok(());
-        }
-        while let Some(task) = store.start_next(loaded.1.config.max_parallel)? {
-            running.start(self, project, task, loaded);
-        }
-        Ok(())
     }
 
     /// Runs an active task to its end, then gives its slot to the next.
@@ -654,6 +602,7 @@ mod tests {
     use crate::branch::BranchName;
     use crate::config::load_project;
     use crate::event::{Event, TaskCreated};
+    use crate::hold::Limits;
     use crate::lock::ProjectLock;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
@@ -679,7 +628,8 @@ mod tests {
         home.register_project("app", repo.path());
         let mut store = EventStore::open(&nook, &project).unwrap();
         let mut request = || {
-            let created = store.request_task(NonZeroUsize::MIN, false, &[], |id, trigger| {
+            let limits = Limits::new(NonZeroUsize::MIN);
+            let created = store.request_task(&limits, false, &[], &[], |id, trigger, _| {
                 let branch = BranchName::for_task(id);
                 let worktree = nook.task_worktree(&project, &branch);
                 let branch = branch.as_str().to_owned();

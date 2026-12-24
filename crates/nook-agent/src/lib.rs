@@ -12,6 +12,7 @@
 
 mod adapter;
 mod claude_code;
+mod codex;
 mod kind;
 mod operation;
 mod sandbox;

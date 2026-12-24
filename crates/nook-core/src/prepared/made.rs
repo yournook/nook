@@ -298,7 +298,10 @@ mod tests {
     fn sixteen_mebibytes_are_compared_and_no_more() {
         let home = TempHome::new();
         let repo = repo(&home);
-        for (path, bytes) in [("a/small", 1024 * 1024), ("b/large", 15 * 1024 * 1024 + 1)] {
+        for (path, bytes) in [
+            ("a/small", 2 * 1024 * 1024),
+            ("b/large", 14 * 1024 * 1024 + 1),
+        ] {
             let file = repo.write(path, "").path().join(path);
             let file = fs::File::options().write(true).open(file).unwrap();
             file.set_len(bytes).unwrap();

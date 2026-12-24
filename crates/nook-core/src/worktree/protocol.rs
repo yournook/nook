@@ -21,14 +21,18 @@ pub struct Ended<O> {
     pub worktree: PathBuf,
     /// What happened to the worktree and the branch.
     pub outcome: O,
+    /// Why the teardown did not succeed, such as `the teardown exited with code 1, see its
+    /// log`. The worktree is gone all the same. The reason of the task says it too.
+    pub teardown_failure: Option<String>,
 }
 
 impl<O> Ended<O> {
-    pub(super) fn new(task: Task, outcome: O) -> Self {
+    pub(super) fn new(task: Task, outcome: O, teardown_failure: Option<String>) -> Self {
         Self {
             worktree: task.worktree.clone(),
             task: Box::new(task.into()),
             outcome,
+            teardown_failure,
         }
     }
 }
@@ -52,6 +56,7 @@ pub(crate) mod samples {
             }),
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
+            teardown_failure: None,
         })
     }
 
@@ -64,6 +69,7 @@ pub(crate) mod samples {
             }),
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
+            teardown_failure: Some("the teardown exited with code 1, see its log".to_owned()),
         })
     }
 

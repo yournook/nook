@@ -3,4 +3,5 @@
 {"type":"trial","progress":"ended","step":"setup","duration_ms":1234,"failure":null}
 {"type":"trial","progress":"waiting","step":{"gate":"test"},"waits_for":{"project":"web","task":19}}
 {"type":"trial","progress":"ended","step":{"gate":"test"},"duration_ms":2000,"failure":{"reason":"exited with code 1","output":"1 failed\n"}}
+{"type":"trial","progress":"started","step":"teardown"}
 {"type":"trial","progress":"over","is_stopped":false,"left":[{"pid":4242,"command":"java GradleDaemon"}]}

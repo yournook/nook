@@ -639,6 +639,8 @@ fn step_log(
                 ended.is_some() || past(&[Preparing, Running, Verifying]),
             )
         }
+        // The task is closed right after it.
+        Step::Teardown => (Some("teardown"), state.is_none_or(TaskState::is_closed)),
     };
     let step = task_log::step_id(number, &step.id());
     StepLog {
@@ -667,8 +669,8 @@ mod tests {
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
         CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, NoteIssue, OtherTask,
-        PlannedCheck, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged, TaskCreated,
-        Verdict,
+        PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged,
+        TaskCreated, Verdict,
     };
     use crate::logging::logged;
     use crate::operation;
@@ -836,6 +838,33 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn a_teardown_has_ended_once_the_task_is_closed_and_is_not_the_check_that_was_interrupted() {
+        let mut fixture = Fixture::new();
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.starts(1, "test");
+        fixture.change(Trigger::DaemonCrashed);
+        fs::create_dir_all(&fixture.logs).unwrap();
+        for stream in ["stdout", "stderr"] {
+            fs::write(fixture.logs.join(format!("teardown.{stream}")), "").unwrap();
+        }
+        let left = ProcessesLeft {
+            step: "teardown".to_owned(),
+            processes: Vec::new(),
+        };
+        let recorded = fixture.store.record_processes_left(fixture.task.id, left);
+        recorded.unwrap();
+
+        let details = fixture.details();
+        assert_eq!(logs(&details), [("teardown", 1, "teardown", false)]);
+        assert_eq!(details.left_running[0].name, "teardown");
+
+        fixture.change(Trigger::Drop);
+        let details = fixture.details();
+        assert_eq!(logs(&details), [("teardown", 1, "teardown", true)]);
     }
 
     #[test]

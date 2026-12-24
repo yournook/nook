@@ -499,12 +499,22 @@ impl Reader {
         self.unknown_keys(
             table,
             "worktree",
-            &["base", "setup", "setup_timeout", "copy", "shared"],
+            &[
+                "base",
+                "setup",
+                "setup_timeout",
+                "teardown",
+                "teardown_timeout",
+                "copy",
+                "shared",
+            ],
         );
         WorktreeSettings {
             base: self.text(table, "worktree", "base"),
             setup: self.text(table, "worktree", "setup"),
             setup_timeout: self.duration(table, "worktree", "setup_timeout"),
+            teardown: self.text(table, "worktree", "teardown"),
+            teardown_timeout: self.duration(table, "worktree", "teardown_timeout"),
             copy: self.relative_paths(table, "worktree", "copy"),
             shared: self.relative_paths(table, "worktree", "shared"),
         }

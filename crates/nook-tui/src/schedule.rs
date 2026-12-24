@@ -132,7 +132,7 @@ impl App {
     pub(crate) fn list_key(&self, form: &mut Form, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => form.leave_list(),
-            KeyCode::Enter if key.modifiers.is_empty() => {
+            KeyCode::Enter => {
                 // A circle has to be solved here, where its tasks are.
                 form.error = self.circle(form);
                 if form.error.is_none() {
@@ -148,7 +148,6 @@ impl App {
                     self.switch_after(form, task);
                 }
             }
-            KeyCode::Tab | KeyCode::BackTab => {}
             _ => {
                 if let Some(list) = &mut form.schedule.list {
                     list.find.key(key);

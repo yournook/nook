@@ -136,6 +136,23 @@ fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     }
 }
 
+/// The daemon answers the change that was asked for with the task `changed`.
+#[track_caller]
+fn answer_change(app: &mut App, changed: Task) {
+    let (form, asked) = answers::asked(app.asks.pop().unwrap());
+    let Asked::Do(project, purpose, _) = asked else {
+        panic!("{asked:?}");
+    };
+    assert!(matches!(purpose, Purpose::Act(..)));
+    let response = Response::Task(changed.into());
+    app.answered(answers::done(
+        form,
+        project,
+        purpose,
+        Ok(Box::new(response)),
+    ));
+}
+
 /// What a new task has that `enter` sends: its text, its earlier tasks, and its priority.
 #[track_caller]
 fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
@@ -246,19 +263,10 @@ fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
         not_after: [id(2)].into(),
     };
     assert_eq!(change, expected);
-    let (form, asked) = answers::asked(app.asks.pop().unwrap());
-    let Asked::Do(project, purpose, _) = asked else {
-        panic!("{asked:?}");
-    };
-    assert!(matches!(purpose, Purpose::Act(..)));
-    let changed = named_task(4, "Test the login page", TaskState::Waiting, &[3]);
-    let response = Response::Task(changed.into());
-    app.answered(answers::done(
-        form,
-        project,
-        purpose,
-        Ok(Box::new(response)),
-    ));
+    answer_change(
+        &mut app,
+        named_task(4, "Test the login page", TaskState::Waiting, &[3]),
+    );
     assert!(app.form.is_none());
     assert_shows(&mut app, "Changed task 4. It waits for other tasks.");
     assert_eq!(app.spaces.shown().selected, Some(id(4)));
@@ -417,4 +425,94 @@ fn a_task_that_has_started_has_no_dialog_for_a_change() {
     assert!(app.form.is_none());
     let why = "Task 2 is running, so it cannot be changed.";
     assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
+}
+
+#[test]
+fn a_closed_task_that_was_unmarked_can_be_marked_again() {
+    let mut app = start(6, &["C", "\t ", "another"]);
+    assert_shows(&mut app, "Try another parser");
+    let listed = |app: &App| -> Vec<TaskId> {
+        let tasks = app.tasks_to_wait_for(app.form.as_ref().unwrap());
+        tasks.iter().map(|task| task.id).collect()
+    };
+    press_keys(&mut app, " ");
+    assert_eq!(app.form.as_ref().unwrap().schedule.after, [].into());
+    assert_eq!(listed(&app), [id(1)]);
+    press_keys(&mut app, " ");
+    assert_eq!(app.form.as_ref().unwrap().schedule.after, [id(1)].into());
+}
+
+#[test]
+fn the_list_can_be_drawn_on_every_small_screen() {
+    let mut app = start(2, &["n", "x", TO_THE_LIST]);
+    for width in 1..=20 {
+        for height in 1..=20 {
+            render(&mut app, width, height);
+        }
+    }
+    assert_shows(&mut app, "The new task starts after");
+}
+
+#[test]
+fn the_list_shows_the_state_of_a_task_only_where_it_does_not_cover_its_number() {
+    let list = |width| {
+        let mut app = start(2, &["n", "x", TO_THE_LIST]);
+        let screen = text(&render(&mut app, width, 24));
+        let is_there = app.hits.place(&Does::After(id(3))).is_some();
+        (is_there, screen)
+    };
+    let (is_there, screen) = list(30);
+    assert!(is_there && screen.contains("needs review"), "{screen}");
+    let (is_there, screen) = list(29);
+    assert!(is_there && !screen.contains("needs review"), "{screen}");
+
+    assert!(list(16).0);
+    assert!(!list(15).0);
+}
+
+#[test]
+fn a_list_that_does_not_fit_says_how_many_are_above_and_below() {
+    let mut app = start(2, &["n", "x", TO_THE_LIST]);
+    let shows = |app: &mut App, expected: &str| {
+        let screen = text(&render(app, 80, 10));
+        assert!(screen.contains(expected), "{expected}\n{screen}");
+    };
+    shows(&mut app, "↑ 0  ↓ 3 more");
+    for _ in 0..9 {
+        press(&mut app, KeyCode::Down);
+    }
+    shows(&mut app, "↑ 3  ↓ 0 more");
+    assert!(!screen(&mut app).contains("more"));
+}
+
+#[test]
+fn the_arrows_move_the_mark_both_ways() {
+    let mut app = start(2, &["n", "x", TO_THE_LIST]);
+    for code in [KeyCode::Down, KeyCode::Down, KeyCode::Up] {
+        press(&mut app, code);
+    }
+    press_keys(&mut app, " ");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(confirm_new(&mut app).1, [id(6)]);
+}
+
+#[test]
+fn the_wheel_scrolls_a_dialog_without_a_list() {
+    let mut app = start(4, &["D"]);
+    let mut scrolled = |steps| {
+        app.scroll_form(steps);
+        app.form.as_ref().unwrap().scroll
+    };
+    assert_eq!([1, 1, -1, -1, -1].map(&mut scrolled), [1, 2, 1, 0, 0]);
+}
+
+#[test]
+fn a_task_that_waits_for_nothing_after_the_change_starts() {
+    let mut app = start(6, &["C", "x"]);
+    confirm_change(&mut app, 6);
+    answer_change(
+        &mut app,
+        named_task(6, "Use the new parser", TaskState::Preparing, &[]),
+    );
+    assert_shows(&mut app, "Changed task 6. It starts now.");
 }

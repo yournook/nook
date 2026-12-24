@@ -9,8 +9,6 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 
 [The script](../scripts/install.sh) finds your system and processor, downloads the program from the latest release, and compares its checksum. Then it puts `nook` into `~/.local/bin`, without `sudo`. If that directory is not in your `PATH`, it prints the line to add. If anything is wrong, it exits with an error, and a `nook` that is there already stays as it is.
 
-Run the same command to get a newer version.
-
 | Variable | What it does |
 | --- | --- |
 | `NOOK_INSTALL_DIR` | Installs into another directory, given as an absolute path. |
@@ -24,6 +22,43 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 ```
 
 The checksum comes from the same release as the program. It finds a download that is damaged or incomplete, but not a release that somebody has tampered with.
+
+## Update it
+
+```sh
+nook self update
+```
+
+This downloads the newest release for your system, compares its checksum, and replaces the program in one step. If anything goes wrong before that, the version that you have stays as it is. Nook never updates itself without this command.
+
+- **No task is active.** The daemon starts again with the new version.
+- **A task is active.** It goes on with the version before, and so does the daemon, which also starts queued tasks until nothing is active anymore. Then it starts again with the new version. The command says so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. A second update is possible after that.
+- **The terminal UI is open.** It goes on as long as it understands the daemon. If it does not, it asks you to leave and open it again.
+
+If you installed Nook with Homebrew, `nook self update` changes nothing. Run `brew upgrade nook` instead, and then `nook daemon stop` when no task is active. The next command starts the daemon with the new version.
+
+`NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which says the version, and the address has to begin with `https://` or `file:///`. No `nook.toml` can set it, so no repository decides where your update comes from. For the same reason, a task cannot update Nook.
+
+### Go back
+
+```sh
+nook self rollback
+```
+
+Nook keeps the program before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has changed a database in a way that the older one cannot read, the command says so and changes nothing.
+
+### Learn about a new version
+
+When you use a command in a terminal, Nook asks GitHub at most once a day for the newest version. If there is a newer one, a later command says so in one line at its end. No command waits for the answer. The line never appears in JSON or if a script runs the command or its output goes to a file.
+
+The question is a download of the file `nook.rb` of the latest release. It contains nothing about you or your projects, only the name `nook` for the program that asks. GitHub sees your IP address, as with any download.
+
+To turn this off, put this into `~/.nook/nook.toml`, or set the environment variable `NOOK_NO_UPDATE_CHECK` to `1`:
+
+```toml
+[update]
+check = false
+```
 
 ## Where it runs
 

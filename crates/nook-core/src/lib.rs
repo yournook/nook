@@ -70,6 +70,7 @@ pub mod text;
 pub mod transition;
 pub mod trial;
 pub mod turn;
+pub mod update;
 pub mod usage;
 pub mod worktree;
 

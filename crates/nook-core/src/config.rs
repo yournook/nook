@@ -2128,6 +2128,32 @@ mod tests {
     }
 
     #[test]
+    fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
+        let check = |text: &str| {
+            let settings = Settings::parse(ConfigFile::Home, text).unwrap();
+            settings.update.check
+        };
+        assert!(check(""));
+        assert!(check("[update]\ncheck = true"));
+        assert!(!check("[update]\ncheck = false"));
+
+        // No file says where an update comes from, least of all that of a repository.
+        let text = "[update]\ncheck = 1\nurl = \"https://example.com\"";
+        let message = Settings::parse(ConfigFile::Home, text)
+            .unwrap_err()
+            .to_string();
+        for part in [
+            "update.check: expected a boolean",
+            "update.url: unknown key",
+        ] {
+            assert!(message.contains(part), "{message}");
+        }
+        assert_eq!(issue_paths(text), ["update.check", "update.url"]);
+        let message = &issues(text)[0].message;
+        assert!(message.contains("~/.nook/nook.toml"), "{message}");
+    }
+
+    #[test]
     fn only_the_home_file_turns_the_motion_off() {
         let motion = |text: &str| {
             let settings = Settings::parse(ConfigFile::Home, text).unwrap();

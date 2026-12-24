@@ -108,6 +108,7 @@ impl LiveTasks {
             | Response::LogsDeleted { .. }
             | Response::ProjectRemoved
             | Response::OperationAnswered(_)
+            | Response::RestartPlanned { .. }
             | Response::Usage(_)
             | Response::RefreshRequested
             | Response::SessionResized(_)

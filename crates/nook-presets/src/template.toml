@@ -107,5 +107,6 @@
 # task and the name of its project. Nothing else is replaced.
 {env}
 
-# [notify], [clipboard], and [screen] are about your own screen, so only
-# ~/.nook/nook.toml can have them. The same goes for [forbid_default].
+# [notify], [clipboard], and [screen] are about your own screen, and [update] about
+# your nook, so only ~/.nook/nook.toml can have them. The same goes for
+# [forbid_default].

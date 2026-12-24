@@ -16,6 +16,7 @@ mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
+mod readable;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
@@ -30,6 +31,7 @@ use rusqlite::{Connection, ErrorCode, Params, Transaction, TransactionBehavior, 
 use serde_json::Value;
 use tokio::sync::watch;
 
+pub use self::readable::ensure_readable;
 use crate::Error;
 use crate::dependency::{self, Blocker};
 use crate::error::describe;

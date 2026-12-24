@@ -17,6 +17,7 @@ use super::{
     Sandbox, Screen, TASK,
 };
 use crate::limit;
+use crate::update::Update;
 
 /// The keys of `[forbid_default]`.
 const DEFAULTS: [(&str, DefaultRule); 3] = [
@@ -112,6 +113,7 @@ impl Reader {
                 "notify",
                 "clipboard",
                 "screen",
+                "update",
             ],
         );
         Settings {
@@ -130,6 +132,7 @@ impl Reader {
             notify: self.notify(root),
             clipboard: self.clipboard(root),
             screen: self.screen(root),
+            update: self.update(root),
         }
     }
 
@@ -469,6 +472,14 @@ impl Reader {
         let motion = self.get(table, "screen", "motion", "a boolean", Value::as_bool);
         Screen {
             motion: motion.unwrap_or(Screen::default().motion),
+        }
+    }
+
+    fn update(&mut self, root: &Table) -> Update {
+        let table = self.personal(root, "update", &["check"]);
+        let check = self.get(table, "update", "check", "a boolean", Value::as_bool);
+        Update {
+            check: check.unwrap_or(Update::default().check),
         }
     }
 

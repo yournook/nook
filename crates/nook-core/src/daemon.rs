@@ -11,6 +11,9 @@
 //! A client of a newer protocol version that finds the daemon idle makes it
 //! stop, so the client can start a daemon of its own version.
 //!
+//! After an update, a client asks the daemon to start again. It then ends as soon as no task
+//! is active, and whoever ran it starts the new program, see [`Ended`].
+//!
 //! The socket lives in the data directory, which only its owner can enter. The
 //! single-instance lock is taken first, so the daemon that holds it may
 //! remove a socket file that an earlier daemon left behind.
@@ -20,6 +23,7 @@ use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -40,6 +44,15 @@ use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
 use crate::usage::Asker;
+
+/// Why [`Daemon::run`] returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// The daemon was told to stop.
+    Stopped,
+    /// The daemon is to start again, with the program that is now where its own was.
+    ToRestart,
+}
 
 /// How long to wait after a failed `accept` before trying again, so that a
 /// persistent failure such as running out of descriptors does not spin.
@@ -263,14 +276,19 @@ impl Daemon {
     /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
     /// how much of a plan is used while a client shows it, and serves clients until
     /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
-    /// daemon with no active task. Then it removes the socket, starts no more queued tasks, shuts the supervisor down, lets the
-    /// tasks it stopped record how they ended, and returns. Open connections end
-    /// when it returns. The lock is released when the daemon is dropped on return.
+    /// daemon with no active task. Then it removes the socket, starts no more queued tasks,
+    /// shuts the supervisor down, lets the tasks it stopped record how they ended, and
+    /// returns. Open connections end when it returns. The lock is released when the daemon is
+    /// dropped on return.
+    ///
+    /// It also ends once no task is active after a client has asked for
+    /// [a restart](crate::protocol::Request::RestartDaemon). Clients that wait for an answer,
+    /// such as for the end of the last task, get a few seconds to receive it.
     ///
     /// # Errors
     ///
     /// Returns the error of [`Supervisor::shutdown`].
-    pub async fn run(mut self) -> Result<(), Error> {
+    pub async fn run(mut self) -> Result<Ended, Error> {
         self.scheduler.start_queued().await;
         // Dropping the set aborts it.
         let mut on_github = JoinSet::new();
@@ -291,18 +309,20 @@ impl Daemon {
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();
-        loop {
+        let scheduler = self.scheduler.clone();
+        let mut closed_to_restart = pin!(scheduler.closed_to_restart());
+        let ended = loop {
             tokio::select! {
                 // A daemon that has to stop takes no new client, which would lose its
                 // request.
                 biased;
                 _ = terminate.recv() => {
                     tracing::info!("received SIGTERM");
-                    break;
+                    break Ended::Stopped;
                 }
                 _ = interrupt.recv() => {
                     tracing::info!("received SIGINT");
-                    break;
+                    break Ended::Stopped;
                 }
                 // Collect finished connections. With none open this branch is
                 // disabled for the iteration.
@@ -311,8 +331,12 @@ impl Daemon {
                         tracing::info!(
                             "a client of a newer protocol version asked an idle daemon to stop"
                         );
-                        break;
+                        break Ended::Stopped;
                     }
+                }
+                () = &mut closed_to_restart => {
+                    tracing::info!("starting again after an update of nook");
+                    break Ended::ToRestart;
                 }
                 accepted = self.listener.accept() => match accepted {
                     Ok((stream, _)) => {
@@ -331,21 +355,25 @@ impl Daemon {
                     }
                 },
             }
-        }
+        };
         match fs::remove_file(&self.socket) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => tracing::warn!(%error, "could not remove the socket"),
         }
+        if ended == Ended::ToRestart {
+            // One that waits for a task that is not active gets no answer.
+            let _ = timeout(GRACE, self.engine.all_answered()).await;
+        }
         // Closed first, or a task that ends in the shutdown would hand its slot
         // to a queued one.
         let mut running = self.scheduler.close();
         let result = self.supervisor.shutdown().await;
-        let ended = async { while running.join_next().await.is_some() {} };
-        if timeout(GRACE, ended).await.is_err() {
+        let recorded = async { while running.join_next().await.is_some() {} };
+        if timeout(GRACE, recorded).await.is_err() {
             tracing::warn!("tasks did not end in time; the next daemon marks them as error");
         }
-        result
+        result.map(|()| ended)
     }
 }
 

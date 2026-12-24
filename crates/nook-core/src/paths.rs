@@ -12,6 +12,8 @@
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── last-project                      # the project whose board was open last
+//! ├── update-check.json                 # whether there is a newer version of nook
+//! ├── replaced-nook                     # the program before the last update
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -140,6 +142,18 @@ impl NookDir {
         self.root.join("last-project")
     }
 
+    /// The file with the last answer to whether there is a newer version.
+    pub(crate) fn update_check(&self) -> PathBuf {
+        self.root.join("update-check.json")
+    }
+
+    /// The program that the last update or rollback has replaced. `nook self rollback` goes
+    /// back to it, and an agent that the replaced one still runs asks through it.
+    #[must_use]
+    pub fn replaced_program(&self) -> PathBuf {
+        self.root.join("replaced-nook")
+    }
+
     /// The directory holding the data of `project`.
     #[must_use]
     pub(crate) fn project_dir(&self, project: &ProjectName) -> PathBuf {
@@ -252,6 +266,8 @@ mod tests {
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.last_project(), Path::new("/n/last-project"));
+        assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
+        assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
         let home = TempHome::new();

@@ -1,19 +1,21 @@
 //! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
+use std::collections::HashSet;
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tokio::process::Command;
+use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{StateChanged, WorktreePrepared};
-use crate::prepared;
+use crate::prepared::{self, made};
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
@@ -37,6 +39,8 @@ pub struct Preparation<'a> {
     /// What an earlier preparation that did not finish put in the worktree, or
     /// `None` for a new worktree.
     pub earlier: Option<&'a WorktreePrepared>,
+    /// Whether an agent has run in the worktree already, so that its work can be there.
+    pub has_run: bool,
     /// The environment of the project, with its `[env]` applied.
     pub environment: &'a Environment,
     /// The log directory of the task, from
@@ -51,11 +55,13 @@ pub struct Preparation<'a> {
 /// `setup.stdout` and `setup.stderr` in the log directory.
 ///
 /// The copies and links are recorded in `store` for [`clean`](super::clean()), before setup
-/// runs and again after it if setup changed them.
+/// runs and again after it if setup changed them. What setup made and Git does not ignore is
+/// recorded then too, because it is no part of the change of the task.
 ///
 /// After an earlier preparation that did not finish, everything is done again,
 /// and setup runs from the start. A copy that was edited since is kept, and so is a
-/// link that is there already.
+/// link that is there already. What an agent or a person has added since is not taken for
+/// something that setup made.
 ///
 /// If a step fails, the task moves to Error with the failure as the reason, and
 /// the failure is returned. On success the state does not change; whoever starts
@@ -98,13 +104,9 @@ async fn run_steps(
     let Preparation {
         task, repo, config, ..
     } = *preparation;
-    let kept = preparation.earlier.map_or_else(
-        || WorktreePrepared {
-            copied: Vec::new(),
-            shared: Vec::new(),
-        },
-        |earlier| prepared::kept(earlier, &task.worktree, config),
-    );
+    let kept = preparation
+        .earlier
+        .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
     let placed = place_files(repo, &task.worktree, config, &kept);
     // Also after a failure, because the entries before it are in place.
     let before = prepared::scan(repo, &task.worktree, config, &kept);
@@ -113,15 +115,43 @@ async fn run_steps(
     }
     placed?;
     if let Some(setup) = &config.setup {
+        let others = made_by_others(preparation, &before)?;
         let result = run_setup(supervisor, store, preparation, setup, cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
-        let after = prepared::scan(repo, &task.worktree, config, &kept);
+        let mut after = prepared::scan(repo, &task.worktree, config, &kept);
+        let worktree = task.worktree.clone();
+        // Also after a setup that failed, so that the worktree can be removed.
+        let found = spawn_blocking(move || made::find(&worktree, &others))
+            .await
+            .expect("looking for files does not panic")
+            .map(|made| after.made = Some(made));
         if after != before {
             store.record_prepared(task.id, after)?;
         }
         result?;
+        found?;
     }
     Ok(())
+}
+
+/// The untracked paths that are in the worktree before setup runs and that setup did not
+/// make: what nook placed there, of which `before` is the record, and the work of an agent or
+/// a person. There is no such work if no agent has run and no setup has ended. What is there
+/// then is from a setup that was cut short together with the daemon.
+fn made_by_others(
+    preparation: &Preparation<'_>,
+    before: &WorktreePrepared,
+) -> Result<HashSet<PathBuf>, Error> {
+    let worktree = &preparation.task.worktree;
+    let mut others: HashSet<PathBuf> = prepared::paths(preparation.config).collect();
+    others.extend(before.copied.iter().map(|file| file.path.clone()));
+    others.extend(before.shared.iter().map(|link| link.path.clone()));
+    if preparation.has_run || before.made.is_some() {
+        let ours = prepared::unchanged(before, worktree);
+        let there = made::untracked(worktree)?.into_iter().map(PathBuf::from);
+        others.extend(there.filter(|path| !made::is_below(&ours, path)));
+    }
+    Ok(others)
 }
 
 /// Copies and links into `worktree` what `config` says, except for the copies in `kept`.

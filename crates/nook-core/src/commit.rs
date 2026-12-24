@@ -8,7 +8,8 @@
 //! the worktree by nook, so they are left out of the commit unless the
 //! branch already tracks them. A copied `.env` can hold secrets, and a link
 //! such as `target` is not ignored by the pattern `target/`, which matches only
-//! directories.
+//! directories. What the setup made and nobody has changed since is left out too, see
+//! `prepared/made.rs`.
 //!
 //! The subject of the commit is the title of the task, because people read it in the
 //! history of the base branch. The number of the task is in a trailer.
@@ -22,7 +23,7 @@ pub(crate) mod event;
 
 use std::collections::HashSet;
 use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
@@ -32,6 +33,7 @@ use crate::config;
 use crate::earlier;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
@@ -96,14 +98,14 @@ async fn commit_and_record(
     let (recorded, summary, taken) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
-        let prepared: Vec<PathBuf> = config.copy.iter().chain(&config.shared).cloned().collect();
+        let left_out = LeftOut::new(config, history.placed.as_ref());
         spawn_blocking(move || {
             let taken = earlier::taken_since(&git, &now, &history, &base_commit)?;
             let mut bases = history.bases;
             bases.add(taken.as_ref().and_then(|taken| taken.from_github.clone()));
             let start = taken.as_ref().map_or(&base_commit, |taken| &taken.start);
             let base_commit = bases.merged(&git, start)?;
-            let recorded = commit(&git, &task, &base_commit, &prepared)?;
+            let recorded = commit(&git, &task, &base_commit, &left_out)?;
             let patch = git.diff(&base_commit, &recorded.commit)?;
             write_private(&diff, &patch).map_err(|source| {
                 Error::failed(
@@ -132,17 +134,16 @@ async fn commit_and_record(
     Ok((recorded, summary))
 }
 
-/// Commits what is left in the worktree after the last run of `task`, except the `prepared` paths.
+/// Commits what is left in the worktree after the last run of `task`, except what is `left_out`.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
     base_commit: &str,
-    prepared: &[PathBuf],
+    left_out: &LeftOut,
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
     git.read("HEAD")?;
-    git.git(["add", "--all"]).run()?;
-    git.leave_out(prepared)?;
+    git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
 
     let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];

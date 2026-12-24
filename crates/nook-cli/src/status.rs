@@ -28,7 +28,7 @@ use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, age, one_line, quiet};
+use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
 
 use crate::{Here, terminal};
 
@@ -382,6 +382,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         push_failed: _,
         update_conflict: _,
         left_running,
+        made_by_setup,
         logs,
     } = details;
     let facts = facts(details, now);
@@ -392,6 +393,14 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
     if !left_running.is_empty() {
         let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
         text += &section("still ran after its step had ended", &rows);
+    }
+    if !made_by_setup.is_empty() {
+        let rows: Vec<_> = made_by_setup
+            .iter()
+            .map(|made| [one_line(&made.ignore), made_rule(made).to_owned()])
+            .collect();
+        text += &section("made by the setup and left out of the change", &rows);
+        let _ = writeln!(text, "  {MADE_ADVICE}");
     }
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));

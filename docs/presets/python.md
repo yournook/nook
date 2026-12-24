@@ -16,7 +16,7 @@ The lock file decides what prepares each worktree and runs the programs. If ther
 
 - If an extra has a program of the gates, uv, Poetry, and PDM install all extras. If a dependency group other than `dev` has one, uv installs all groups.
 - pip installs the first of these files that exists: `requirements/local.txt`, `requirements/dev.txt`, `requirements/test.txt`, `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt`. It installs `requirements.txt` too, unless that file includes another one with `-r`. Without any of them, it installs `requirements.txt`. Nook also reads the files that these include. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
-- Git must ignore `.venv` and `__pycache__`. Otherwise they become a part of the change, or stop the gates that run after them.
+- Let Git ignore `.venv`, `*.egg-info/`, which pip makes when it installs the project, and `__pycache__`. What the setup makes [is left out of the change](../task-model.md#what-the-setup-made) in any case, and the details of the task name the lines for the `.gitignore`. A `__pycache__` that the agent or a gate makes is not: it becomes a part of the change, or stops the gates that run after it.
 - Each worktree gets a copy of `.env` if it exists when you run `nook init` and Git does not have it. `nook init` says so before it writes the file. The agent can read the copy.
 
 ## Gates

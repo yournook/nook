@@ -28,6 +28,7 @@ use crate::Error;
 use crate::bases::Bases;
 use crate::commits::{FILE_HEADER, name_in_header};
 use crate::error::describe;
+use crate::prepared::made::{LeftOut, is_below};
 use crate::protocol::base64_text;
 use crate::task_git::{Differing, TaskGit};
 
@@ -129,8 +130,8 @@ pub(crate) struct Changes {
     bases: Bases,
     /// What [`Bases::merged`] said at the start.
     merged_at_start: String,
-    /// What nook puts in the worktree, which is not a change unless it is committed.
-    prepared: Vec<PathBuf>,
+    /// What is not a change unless it is committed.
+    left_out: LeftOut,
     /// How often the changes were computed.
     computed: u64,
     /// The computation that found something else than the one before.
@@ -144,8 +145,8 @@ pub(crate) struct Changes {
 impl Changes {
     /// Keeps the files of the worktree of `git` as they are. No agent may run.
     ///
-    /// `base_commit` is the commit that the task branch started at, `prepared` what
-    /// nook put in the worktree, and `objects` a directory that nothing else uses.
+    /// `base_commit` is the commit that the task branch started at, `left_out` what is not
+    /// committed, and `objects` a directory that nothing else uses.
     ///
     /// # Errors
     ///
@@ -155,11 +156,11 @@ impl Changes {
         mut git: TaskGit,
         base_commit: String,
         bases: Bases,
-        prepared: Vec<PathBuf>,
+        left_out: LeftOut,
         objects: PathBuf,
     ) -> Result<Self, Error> {
         let head = git.head()?;
-        let start = match git.keep_files(objects, &prepared) {
+        let start = match git.keep_files(objects, &left_out) {
             Ok(tree) => tree,
             Err(error) => {
                 let error = describe(&error);
@@ -174,7 +175,7 @@ impl Changes {
             head_at_start: head,
             base_commit,
             bases,
-            prepared,
+            left_out,
             computed: 0,
             changed_at: 0,
             latest: Ok(ChangesSoFar::default()),
@@ -229,16 +230,14 @@ impl Changes {
         Ok(tracked.is_empty() && new.is_empty() && !self.git.has_submodules()?)
     }
 
-    /// The paths of the files that are not as in `start`, without what nook put in the
-    /// worktree.
+    /// The paths of the files that are not as in `start`, without what is left out.
     fn differing(&self, start: &str) -> Result<Differing, Error> {
         self.git.read(start)?;
         let mut differing = self.git.paths_that_differ(start)?;
-        // They are not committed either.
-        differing.new.retain(|path| {
-            let mut prepared = self.prepared.iter();
-            !prepared.any(|entry| Path::new(path).starts_with(entry))
-        });
+        // It is not committed either.
+        let left_out = self.left_out.paths_in(self.git.worktree());
+        let new = &mut differing.new;
+        new.retain(|path| !is_below(&left_out, Path::new(path)));
         Ok(differing)
     }
 
@@ -437,6 +436,7 @@ fn lines_of_new(bytes: &[u8]) -> Content {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
     use std::fs;
     use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::{Path, PathBuf};
@@ -449,6 +449,9 @@ mod tests {
         Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
     };
     use crate::bases::Bases;
+    use crate::config;
+    use crate::event::WorktreePrepared;
+    use crate::prepared::made::{self, LeftOut};
     use crate::task_git::TaskGit;
 
     fn repo(home: &TempHome) -> TestRepo {
@@ -460,10 +463,20 @@ mod tests {
     }
 
     fn open(home: &TempHome, repo: &TestRepo, bases: Bases, prepared: &[&str]) -> Changes {
+        let config = config::Worktree {
+            base: None,
+            setup: None,
+            setup_timeout: Duration::from_secs(1),
+            copy: prepared.iter().map(PathBuf::from).collect(),
+            shared: Vec::new(),
+        };
+        open_without(home, repo, bases, LeftOut::new(&config, None))
+    }
+
+    fn open_without(home: &TempHome, repo: &TestRepo, bases: Bases, left_out: LeftOut) -> Changes {
         let git = TaskGit::open(repo.path(), home.path().join("changes")).unwrap();
-        let prepared = prepared.iter().map(PathBuf::from).collect();
         let objects = home.path().join("changes: \"objects\"");
-        Changes::open(git, repo.head(), bases, prepared, objects).unwrap()
+        Changes::open(git, repo.head(), bases, left_out, objects).unwrap()
     }
 
     /// The changes as they are now, without waiting for the next computation.
@@ -631,6 +644,38 @@ mod tests {
         let found = now(&mut changes);
         assert_eq!(found.total, 1);
         assert_eq!(found.files[0].path, "tracked.env");
+    }
+
+    #[test]
+    fn what_the_setup_made_is_a_change_once_somebody_changes_it() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write("code", "x\n").commit("base");
+        repo.write("made/edited", "one\n").write("made/same", "x\n");
+        let recorded = WorktreePrepared {
+            made: Some(made::find(repo.path(), &HashSet::new()).unwrap()),
+            ..WorktreePrepared::default()
+        };
+        let config = config::Worktree {
+            base: None,
+            setup: None,
+            setup_timeout: Duration::from_secs(1),
+            copy: Vec::new(),
+            shared: Vec::new(),
+        };
+        let left_out = LeftOut::new(&config, Some(&recorded));
+        let mut changes = open_without(&home, &repo, Bases::default(), left_out);
+        assert_eq!(now(&mut changes).total, 0);
+        assert!(changes.is_untouched("main").unwrap());
+
+        repo.write("made/edited", "two\n");
+
+        let found = now(&mut changes);
+        assert_eq!(
+            lines(&found),
+            [r#"Added made/edited +1 -0 "@@ -0,0 +1,1 @@\n+two\n""#]
+        );
+        assert!(!changes.is_untouched("main").unwrap());
     }
 
     #[test]

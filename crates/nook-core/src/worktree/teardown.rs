@@ -87,9 +87,7 @@ pub(super) fn tear_down(
 /// - A submodule was filled in. Its commits may be nowhere else.
 /// - The user locked the worktree.
 fn check_removable(worktree: &Path, untracked_prepared: &[PathBuf]) -> Result<(), Error> {
-    check_no_changes(worktree, |path| {
-        untracked_prepared.iter().any(|ours| ours == path)
-    })?;
+    check_no_changes(worktree, &untracked_prepared.iter().cloned().collect())?;
     let refused = |why: &str| {
         Err(Error::other(format!(
             "the worktree {} was not removed, because {why}",

@@ -1092,8 +1092,10 @@ fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
 }
 
 #[test]
-fn what_the_setup_of_such_a_retry_left_is_in_a_commit_on_the_branch() {
-    let setup = "setup = \"echo run >> ../../../../setups; cp ../../../../setups made\"\n";
+fn what_the_setup_of_such_a_retry_changed_is_in_a_commit_on_the_branch() {
+    // The branch has `added` when the setup of the retry runs.
+    let setup = "setup = \"echo run >> ../../../../setups; cp ../../../../setups added; \
+                 touch made\"\n";
     let fixture = exits_without_a_message("true", setup);
     let _stop = StopDaemon(&fixture.home);
 
@@ -1101,7 +1103,8 @@ fn what_the_setup_of_such_a_retry_left_is_in_a_commit_on_the_branch() {
 
     assert_eq!(retried.state, TaskState::Dropped, "{}", retried.reason);
     assert!(!fixture.worktree().exists());
-    assert_eq!(fixture.repo.git(&["show", "nook/1:made"]), "run\nrun");
+    assert_eq!(fixture.repo.git(&["show", "nook/1:added"]), "run\nrun");
+    assert_eq!(fixture.repo.git(&["ls-tree", "nook/1", "made"]), "");
     let head = fixture.repo.git(&["rev-parse", "nook/1"]);
     let saved = format!("(uncommitted changes are in commit {})", &head[..12]);
     assert_eq!(retried.reason, format!("{} {saved}", dropped.reason));

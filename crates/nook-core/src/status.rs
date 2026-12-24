@@ -16,8 +16,8 @@ use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, Risk, Signal,
-    UpdateConflict,
+    IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
+    Risk, Signal, UpdateConflict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -160,6 +160,8 @@ pub struct TaskDetails {
     /// The steps of every run that left something running, in the order in which they
     /// ended.
     pub left_running: Vec<LeftRunning>,
+    /// What the setup made and Git does not ignore, which is left out of the commit.
+    pub made_by_setup: Vec<MadeEntry>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -516,6 +518,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         decision: found.decision,
         diff: found.diff,
         left_running: history.left_running,
+        made_by_setup: { history.placed.and_then(|placed| placed.made) }
+            .map_or_default(|made| made.entries),
         logs,
     }
 }

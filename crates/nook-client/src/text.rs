@@ -8,12 +8,27 @@
 use std::time::SystemTime;
 
 use nook_core::activity::Activity;
+use nook_core::event::MadeEntry;
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
 
 /// What is said of a step that left something running, if its processes are not known.
 pub const NOT_FOUND: &str = "something that Nook could not find";
+
+/// What can be done about what the setup of a task made.
+pub const MADE_ADVICE: &str = "Git does not ignore this. To make it, add these lines to the \
+                               .gitignore in the root of the repository.";
+
+/// Until when `made` is no part of the change.
+#[must_use]
+pub fn made_rule(made: &MadeEntry) -> &'static str {
+    if made.as_a_whole {
+        "left out, with everything that changes in it"
+    } else {
+        "left out, except for files that change later"
+    }
+}
 
 /// How long ago `since` was, in the largest whole unit: `40s`, `12m`, `5h`,
 /// `3d`. A time in the future is `0s`.

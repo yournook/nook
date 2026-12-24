@@ -295,6 +295,22 @@ mod tests {
     }
 
     #[test]
+    fn sixteen_mebibytes_are_compared_and_no_more() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        for (path, bytes) in [("a/small", 1024 * 1024), ("b/large", 15 * 1024 * 1024 + 1)] {
+            let file = repo.write(path, "").path().join(path);
+            let file = fs::File::options().write(true).open(file).unwrap();
+            file.set_len(bytes).unwrap();
+        }
+
+        let made = super::find(repo.path(), &HashSet::new()).unwrap();
+
+        assert_eq!(files(&made), ["a/small"]);
+        assert_eq!(dirs(&made), ["b"]);
+    }
+
+    #[test]
     fn a_repository_of_its_own_is_left_out_as_a_whole() {
         let home = TempHome::new();
         let repo = repo(&home);

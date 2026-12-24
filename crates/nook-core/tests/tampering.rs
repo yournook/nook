@@ -20,7 +20,7 @@ use nook_test_support::{TempHome, TestRepo, wait_for_a_new_second};
 const LONG: Duration = Duration::from_secs(60);
 
 struct Fixture {
-    _home: TempHome,
+    home: TempHome,
     repo: TestRepo,
     project: ProjectName,
     store: EventStore,
@@ -67,7 +67,7 @@ impl Fixture {
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
         Self {
-            _home: home,
+            home,
             repo,
             project,
             store,
@@ -310,21 +310,32 @@ async fn the_last_check_cannot_change_a_setting_and_its_value_is_not_shown() {
     assert!(!events.contains("secret-token"), "{events}");
 }
 
-/// The settings from before the agent are recorded, for a daemon that starts after a crash.
+/// The settings from before the agent are in the database until the run ends, for a daemon that
+/// starts after a crash.
 #[tokio::test]
 async fn a_login_in_the_name_of_a_setting_is_not_recorded() {
     let fixture = Fixture::new(&["true"]);
     let name = "url.https://secret@github.com/.insteadOf";
     fixture.repo.git(&["config", name, "gh:"]);
+    let database = NookDir::new(fixture.home.nook_dir()).database(&fixture.project);
+    let database = rusqlite::Connection::open(database).unwrap();
+    database
+        .execute_batch(
+            "CREATE TABLE seen (data TEXT);
+             CREATE TRIGGER see AFTER INSERT ON refs_read
+             BEGIN INSERT INTO seen VALUES (NEW.data); END",
+        )
+        .unwrap();
 
     let task = fixture.run("echo x > code").await;
 
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let read: String = database
+        .query_row("SELECT data FROM seen", [], |row| row.get(0))
+        .unwrap();
+    assert!(read.contains("url.https://github.com/.insteadof"), "{read}");
+    assert!(!read.contains("secret"), "{read}");
     let events = format!("{:?}", fixture.store.events(task.id).unwrap());
-    assert!(
-        events.contains("url.https://github.com/.insteadof"),
-        "{events}"
-    );
     assert!(!events.contains("secret"), "{events}");
 }
 

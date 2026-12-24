@@ -9,7 +9,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `i` | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
-| `t` | Lets the agent [fix what is wrong](fix.md) | Failed, Passed with a pull request that needs you, or Needs review or Passed with a conflict with the last changes of a task that it needs | |
+| `t` | Lets the agent [fix what is wrong](fix.md) | Failed, Passed with a pull request that needs you, or Needs review or Passed with a conflict with the last changes of a task that it needs | [`nook task fix`](fix.md#from-the-command-line), which does not ask |
 | `t` | Runs the agent again in the same worktree, with what you asked for before and what you add to it. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit, or gives those that [did not finish](gates.md#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
 | `U` | Merges [the last changes of the tasks that it needs](../task-model.md#when-an-earlier-task-changes) into the task, and runs the gates again | Needs review, Failed, or Passed, if one of these tasks has a new commit or was merged, and you did not reject the task | `nook task update` |

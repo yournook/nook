@@ -297,7 +297,7 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
         let refused = fixture.update_error(2).await;
 
         let says = "the last changes of task 1 conflict with those of task 2 in code; a fix, `t` \
-                    in the terminal UI, lets its agent solve that";
+                    in the terminal UI or `nook task fix 2`, lets its agent solve that";
         assert_eq!(refused, says);
         let task = fixture.second();
         assert_eq!(

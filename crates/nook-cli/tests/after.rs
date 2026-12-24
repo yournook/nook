@@ -497,3 +497,45 @@ fn a_retry_of_a_task_says_what_it_waits_for() {
     );
     assert_eq!(fixture.states(), [Dropped, Waiting]);
 }
+
+#[test]
+fn a_fix_without_a_free_slot_is_queued() {
+    let fixture = Fixture::with_slots(1);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.touch("go-1");
+    fixture.nook(&["run", "the first", "--wait"], 4);
+    fixture.nook(&["run", "the second"], 0);
+    assert_eq!(fixture.states(), [Failed, Preparing]);
+
+    assert_eq!(
+        fixture.stdout(&["task", "fix", "1"]),
+        "queued a fix of task 1: gate did not pass: test\n"
+    );
+    assert_eq!(fixture.states(), [Queued, Preparing]);
+
+    fixture.fix();
+    fixture.touch("go-2");
+    fixture.wait_for(&[Passed, Passed]);
+}
+
+#[test]
+fn a_fix_of_a_task_says_what_it_waits_for() {
+    let fixture = Fixture::new();
+    let config = fs::read_to_string(fixture.repo.path().join("nook.toml"));
+    let config = config.expect("it should be read");
+    let config = config.replace("$NOOK_TASK_ID != 1", "$NOOK_TASK_ID != 2");
+    fixture.repo.write_nook_toml(&config);
+    fixture.repo.commit("Let the gate fail the second task");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.touch("go-1");
+    fixture.touch("go-2");
+    fixture.nook(&["run", "the first", "--wait"], 0);
+    fixture.nook(&["run", "the second", "--after", "1", "--wait"], 4);
+    fixture.nook(&["task", "drop", "1"], 0);
+
+    assert_eq!(
+        fixture.stdout(&["task", "fix", "2"]),
+        "task 2 waits for task 1 (dropped), and then its agent fixes: gate did not pass: test\n"
+    );
+    assert_eq!(fixture.states(), [Dropped, Waiting]);
+}

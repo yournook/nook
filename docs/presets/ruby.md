@@ -55,9 +55,23 @@ RAILS_ENV = "test"
 DATABASE_URL = "postgresql:///nook-$NOOK_TASK_ID-$NOOK_PROJECT"
 ```
 
+If the project also has DatabaseCleaner, the `[env]` sets `DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL = "true"`. DatabaseCleaner refuses a `DATABASE_URL` that does not name a local host, and this one names none.
+
 Rails takes only the adapter and the name of the database from this `DATABASE_URL`. The host, the user, and the password still come from `config/database.yml`. The setup creates the database, and the agent and the gates use it.
 
 Nook does not delete these databases. Their names start with `nook-`, followed by the number of the task. `dropdb` deletes one on PostgreSQL.
+
+A port is shared too. If your tests listen on a fixed one, for example with `Capybara.server_port = 7654` for system specs, Nook cannot know that, and the gates of two tasks fail when they run at the same time. Add `exclusive = true` to that gate:
+
+```toml
+[[gate]]
+name = "rspec"
+command = "bin/rails db:test:prepare spec:prepare && bundle exec rspec"
+timeout = "30m"
+exclusive = true
+```
+
+At most one exclusive gate runs at a time, also among the tasks of one project, and the others wait. That covers [only the gates](../terminal-ui/gates.md#exclusive-gates). If an agent runs these tests while another task does, they can still fail, unless you set `max_parallel = 1`.
 
 Other servers, such as Redis, are still shared. If your tests write to one, put `$NOOK_TASK_ID` into its settings as well, or set `max_parallel = 1`.
 

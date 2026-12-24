@@ -39,12 +39,19 @@ pub(crate) static RUBY: Preset = Preset {
             applies: |dir| !has_own_database(dir) && !has_rails_specs(dir) && has_rails_tests(dir),
         },
     ],
-    // jsbundling-rails reads this name also with npm, and so does cssbundling-rails.
-    env: &[Env {
-        env: &[("SKIP_YARN_INSTALL", "1")],
-        why: INSTALLED,
-        applies: |dir| has_gem(dir, "jsbundling-rails") || has_gem(dir, "cssbundling-rails"),
-    }],
+    env: &[
+        Env {
+            env: &[("DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL", "true")],
+            why: NOT_REMOTE,
+            applies: |dir| has_own_database(dir) && has_gem(dir, "database_cleaner"),
+        },
+        // jsbundling-rails reads this name also with npm, and so does cssbundling-rails.
+        Env {
+            env: &[("SKIP_YARN_INSTALL", "1")],
+            why: INSTALLED,
+            applies: |dir| has_gem(dir, "jsbundling-rails") || has_gem(dir, "cssbundling-rails"),
+        },
+    ],
     gates: &[
         // RuboCop skips files that its settings exclude only with --force-exclusion if they are
         // named.
@@ -171,6 +178,10 @@ pub(crate) static RUBY: Preset = Preset {
         Database::Shared => Parallel::OneAtATime { why: SHARED },
     },
 };
+
+const NOT_REMOTE: &str = "\
+DatabaseCleaner refuses a DATABASE_URL that does not name a local host. This one names no
+host at all, so config/database.yml decides it, and its database belongs to the task.";
 
 const INSTALLED: &str = "\
 jsbundling-rails and cssbundling-rails install the packages again before each build, which
@@ -572,6 +583,31 @@ mod tests {
         let protected = file["protect"][0]["paths"].as_array().unwrap();
         for pattern in ["**/.standard.yml", "**/.standard_todo.yml"] {
             assert!(protected.contains(&Value::from(pattern)), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn database_cleaner_may_clean_the_database_of_the_task_and_no_other() {
+        for (gem, adapter, allowed) in [
+            ("database_cleaner", "postgresql", true),
+            ("database_cleaner-core", "mysql2", true),
+            ("database_cleaner-active_record", "postgresql", true),
+            ("database_cleanerish", "postgresql", false),
+            // There is no DATABASE_URL here.
+            ("database_cleaner", "sqlite3", false),
+            ("database_cleaner", "oracle", false),
+        ] {
+            let gemfile = format!("gem '{gem}'\n");
+            let settings = format!("test:\n  adapter: {adapter}\n");
+            let file = rails(&[
+                ("Gemfile", &gemfile),
+                ("config/database.yml", &settings),
+                ("test/a_test.rb", ""),
+            ]);
+            let variable = "DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL";
+            let value = file.get("env").and_then(|env| env.get(variable));
+            let value = value.and_then(Value::as_str);
+            assert_eq!(value, allowed.then_some("true"), "{gem} with {adapter}");
         }
     }
 

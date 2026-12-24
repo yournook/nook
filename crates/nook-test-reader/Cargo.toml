@@ -1,0 +1,16 @@
+[package]
+name = "nook-test-reader"
+description = "Finds the tests in source files, and what keeps them from running."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tree-sitter.workspace = true
+tree-sitter-go.workspace = true
+tree-sitter-language.workspace = true
+
+[lints]
+workspace = true

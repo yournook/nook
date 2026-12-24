@@ -26,13 +26,16 @@ test -z "$files"
 `git apply --numstat` reads the names of the files from the diff of the task and changes nothing. `gofmt -l` exits with code 0 even if it lists files. The gate therefore looks at the list. It prints the names, and it also fails if `gofmt` cannot read a file.
 
 - `./...` covers only the module in the top directory. For another module of the repository, add a gate such as `cd tools && go test ./...`.
+- A gate for mutation testing with [gremlins](https://gremlins.dev) is in the file as a comment. It changes the Go code of the task and tells whether a test notices. To use it, install gremlins, remove the `#` signs, and replace `main` if your tasks start from another branch.
 
 ## Files that need a person
 
 | Files | Rule |
 |---|---|
 | `.golangci.*` and `staticcheck.conf` | Protected |
-| `*_test.go` and everything in `testdata` | Protected, but a task may add new ones |
+| Everything in `testdata` | Protected, but a task may add new files |
 | `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor`, `migrations`, and the settings of CI | High risk |
+
+The `*_test.go` files are not protected, because Nook compares the tests in them. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against), such as the tests of Ginkgo, is listed under weak tests. To see every changed test file, for example because the project uses Ginkgo, add a `[[protect]]` rule for `**/*_test.go` with `added = false`.
 
 No gate runs `golangci-lint`. If your project uses it, add a gate with `golangci-lint run`.

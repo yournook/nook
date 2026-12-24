@@ -1,7 +1,6 @@
-//! The tests in the Rust files that a task changed.
+//! The tests in a Rust file.
 //!
-//! Both versions of a file are read from Git, and nothing is run. The tests are
-//! found in the tokens of the file and not in its syntax tree, for three
+//! The tests are found in the tokens of the file and not in its syntax tree, for three
 //! reasons. The arguments of a macro such as `proptest!` have tokens but no
 //! syntax tree. Syntax that is newer than this program does not matter. And a
 //! parser calls itself for nested code, so a file that an agent wrote could
@@ -22,14 +21,8 @@
 
 use std::borrow::Cow;
 
+pub use nook_test_reader::{Test as RustTest, TestFile as RustFile};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
-
-use crate::Error;
-use crate::event::DiffSummary;
-use crate::task_git::TaskGit;
-
-/// The largest file that is read, in bytes.
-const MAX_SIZE: usize = 4 * 1024 * 1024;
 
 /// How many brackets may be nested, so that the functions here that call
 /// themselves do not exhaust the stack.
@@ -42,110 +35,9 @@ const MAX_CONDITIONS: usize = 16 * 1024 * 1024;
 const ASSERTION_MACROS: [&str; 3] = ["assert", "debug_assert", "prop_assert"];
 const FAILING_MACROS: [&str; 2] = ["panic", "unreachable"];
 
-/// A changed Rust file. The tests of a version are `Err` with the reason if they
-/// could not be read, and empty if the file did not exist in it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RustFile {
-    /// The path of the file, relative to the repository root.
-    pub path: String,
-    /// The tests in the base commit of the task.
-    pub before: Result<Vec<RustTest>, String>,
-    /// The tests in the recorded commit of the task.
-    pub after: Result<Vec<RustTest>, String>,
-}
-
-/// A test in one version of a file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RustTest {
-    /// Its name after the modules in the file, such as `tests::adds`.
-    pub name: String,
-    /// The line of its name, from 1.
-    pub line: u32,
-    /// Whether it has `#[ignore]`. If only under a condition, that is one of the
-    /// `conditions` instead.
-    pub is_ignored: bool,
-    /// What has to hold for `cargo test` to run it, in a form that does not depend
-    /// on how it is written. `cfg(test)` always holds, so it is not here.
-    pub conditions: Vec<String>,
-    /// Whether it passes only if it panics.
-    pub should_panic: bool,
-    /// How many assertions it has.
-    pub assertions: usize,
-    /// Its parameters and body, without comments and line breaks.
-    pub code: String,
-}
-
-impl RustTest {
-    /// The name without the modules.
-    #[must_use]
-    pub fn short_name(&self) -> &str {
-        self.name.rsplit("::").next().unwrap_or(&self.name)
-    }
-}
-
-/// Reads the tests of every Rust file in `changes`, as they are in the base
-/// commit and in `commit`.
-///
-/// # Errors
-///
-/// Fails if git cannot list the changed files. A file that cannot be read is not an error
-/// here: its [`RustFile`] says so.
-pub(crate) fn read(
-    git: &TaskGit,
-    changes: &DiffSummary,
-    commit: &str,
-) -> Result<Vec<RustFile>, Error> {
-    if !changes.files.iter().any(|file| is_rust(&file.path)) {
-        return Ok(Vec::new());
-    }
-    let output = git.git([
-        "diff-tree",
-        "-r",
-        "-z",
-        "--raw",
-        "--no-abbrev",
-        "--no-renames",
-        &changes.base_commit,
-        commit,
-    ]);
-    let output = output.text()?;
-    let mut fields = output.split_terminator('\0');
-    let mut files = Vec::new();
-    while let (Some(entry), Some(path)) = (fields.next(), fields.next()) {
-        if !is_rust(path) {
-            continue;
-        }
-        let entry: Vec<&str> = entry.trim_start_matches(':').split(' ').collect();
-        let &[old_mode, new_mode, old_id, new_id, _] = entry.as_slice() else {
-            return Err(Error::git("diff-tree", "unexpected output"));
-        };
-        files.push(RustFile {
-            path: path.to_owned(),
-            before: tests_of(git, old_mode, old_id),
-            after: tests_of(git, new_mode, new_id),
-        });
-    }
-    Ok(files)
-}
-
-fn is_rust(path: &str) -> bool {
+pub(crate) fn is_rust(path: &str) -> bool {
     let extension = path.rsplit_once('.').map(|(_, extension)| extension);
     extension.is_some_and(|extension| extension.eq_ignore_ascii_case("rs"))
-}
-
-fn tests_of(git: &TaskGit, mode: &str, id: &str) -> Result<Vec<RustTest>, String> {
-    // Anything else is no file, a link, or another repository.
-    if !mode.starts_with("100") {
-        return Ok(Vec::new());
-    }
-    let content = git
-        .blob(id, MAX_SIZE + 1)
-        .map_err(|error| format!("it could not be read: {error}"))?;
-    if content.len() > MAX_SIZE {
-        return Err(format!("it is larger than {} MiB", MAX_SIZE >> 20));
-    }
-    let source = str::from_utf8(&content).map_err(|_| "it is not UTF-8".to_owned())?;
-    tests_in(source)
 }
 
 /// The tests in `source`, in the order of the file, or why they cannot be found.

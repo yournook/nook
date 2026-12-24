@@ -155,11 +155,10 @@ pub enum SignalKind {
     /// A check had another outcome in an earlier run of the task, on the same
     /// commit, with the same command and the same environment.
     ResultChanged,
-    /// A Rust test was removed, runs less often, or asserts less, or tests moved to other
-    /// files.
+    /// A test was removed, runs less often, or asserts less, or tests moved to other files.
     TestWeakened,
-    /// The tests of a changed Rust file could not be read, so a weakened one may
-    /// have been missed.
+    /// The tests of a changed file could not be read, so a weakened one may have been
+    /// missed.
     TestsNotCompared,
     /// A branch or tag other than the task branch, or a shared Git setting,
     /// changed while the task ran.

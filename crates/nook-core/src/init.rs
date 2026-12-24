@@ -302,7 +302,7 @@ mod tests {
             ("javascript", "src/latest.ts", "free"),
             ("javascript", "app/page.tsx", "free"),
             ("go", ".golangci.yml", "protected"),
-            ("go", "internal/a_test.go", "test"),
+            ("go", "internal/a_test.go", "free"),
             ("go", "internal/testdata/a.golden", "test"),
             ("go", "go.sum", "high risk"),
             ("go", "go.mod", "high risk"),

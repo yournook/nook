@@ -231,11 +231,12 @@ impl App {
             KeyCode::Char(' ') => self.menu = Some(0),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),
-            KeyCode::Char('e') if !self.spaces.is_empty() => {
+            // Without a project, no dialog opens about one.
+            KeyCode::Char('e') => {
                 let project = self.spaces.shown().project.clone();
                 self.open_project_form(Change::Rename(project));
             }
-            KeyCode::Char('s') if !self.spaces.is_empty() => {
+            KeyCode::Char('s') => {
                 let space = self.spaces.shown();
                 let project = space.project.clone();
                 self.open_project_form(match space.live.stop() {
@@ -243,7 +244,7 @@ impl App {
                     None => Change::Stop(project),
                 });
             }
-            KeyCode::Char('D') if !self.spaces.is_empty() => {
+            KeyCode::Char('D') => {
                 let project = self.spaces.shown().project.clone();
                 self.open_project_form(Change::Remove(project));
             }

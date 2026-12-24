@@ -12,6 +12,7 @@ use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::store::EventStore;
+use nook_core::task::TaskState;
 use nook_test_support::{
     TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_while_exists, write_executable,
 };
@@ -158,6 +159,16 @@ impl Fixture {
         states
             .map(|state| state.expect("a string").to_owned())
             .collect()
+    }
+
+    /// The events of the task `id` of `app`.
+    fn events(&self, id: &str) -> Vec<Event> {
+        let nook = NookDir::new(self.home.nook_dir());
+        let project = "app".parse().expect("the name is valid");
+        let store = EventStore::open(&nook, &project).expect("the store should open");
+        let events = store.events(id.parse().expect("it is an ID"));
+        let events = events.expect("the events should be read").into_iter();
+        events.map(|recorded| recorded.event).collect()
     }
 
     #[track_caller]
@@ -424,14 +435,8 @@ fn with_now_the_tasks_that_run_are_interrupted_and_the_queued_ones_stay() {
     fixture.nook(&["project", "stop", "--now"]);
     assert_eq!(fixture.states("app"), ["error", "error", "error"]);
     assert_eq!(fixture.log("agent app/"), ["nook-1", "nook-2"]);
-    let nook = NookDir::new(fixture.home.nook_dir());
-    let project = "app".parse().expect("the name is valid");
-    let store = EventStore::open(&nook, &project).expect("the store should open");
-    let events = store.events("3".parse().expect("it is an ID"));
-    let events = events.expect("the events should be read");
-    let is_by_user = events.into_iter().any(
-        |recorded| matches!(recorded.event, Event::StateChanged(change) if change.interrupted),
-    );
+    let is_by_user = { fixture.events("3").into_iter() }
+        .any(|event| matches!(event, Event::StateChanged(change) if change.interrupted));
     assert!(is_by_user, "it counts as interrupted by the user");
 }
 
@@ -449,6 +454,13 @@ fn an_agent_or_a_gate_that_changes_a_hook_stops_its_project_and_not_another_one(
 
         let stop = fixture.status("app")["stop"].take();
         assert_eq!(stop["by"], "nook", "{step}: {stop}");
+        // Nobody sees the task ended and the project not yet stopped.
+        let events = fixture.events("1");
+        let changed = { events.iter() }.position(|it| matches!(it, Event::RefsChanged(_)));
+        let ended = { events.iter() }.position(
+            |it| matches!(it, Event::StateChanged(change) if change.to == TaskState::Error),
+        );
+        assert!(changed.is_some() && changed < ended, "{step}: {events:?}");
         let reason = stop["reason"].as_str().expect("there is a reason");
         assert!(
             reason.starts_with("while task 1 ran, hooks/pre-commit "),

@@ -659,10 +659,13 @@ fn the_stream_ends_when_the_daemon_stops_even_for_a_client_that_does_not_read() 
     queue_and_cancel(&mut control, &project.name, 30);
     let mut received = Received::after(None);
     received.read_until(&mut reading, "the start of the agent", |received| {
-        received.has_event(|recorded| {
-            matches!(&recorded.event, Event::StateChanged(change)
-                if recorded.task == running && change.to == TaskState::Running)
-        })
+        // The snapshot can be from after it.
+        let mut in_snapshot = received.snapshot.iter().flat_map(|(_, tasks)| tasks);
+        in_snapshot.any(|task| task.id == running && task.state == TaskState::Running)
+            || received.has_event(|recorded| {
+                matches!(&recorded.event, Event::StateChanged(change)
+                    if recorded.task == running && change.to == TaskState::Running)
+            })
     });
 
     world.daemon.terminate();

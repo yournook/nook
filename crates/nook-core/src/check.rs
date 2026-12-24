@@ -213,8 +213,11 @@ pub async fn run(
     let checks = match run_all(supervisor, store, &run, &gates, pin!(cancel)).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
+            // Before the task ends, so that nobody sees it ended and its project not yet stopped.
+            let noted = changed_refs.await;
+            let noted = noted.and_then(|changed| refs::note(store, id, changed));
             let task = store.change_state(id, end(trigger, reason)?)?;
-            return refs::record(store, task, changed_refs.await?);
+            return noted.map(|()| task);
         }
     };
     let task = refs::record(store, run.task.clone(), changed_refs.await?)?;

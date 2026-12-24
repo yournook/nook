@@ -31,7 +31,7 @@ The model is in [Project.lean](../formal/Nook/Project.lean) and the proofs are i
 The proofs hold only with these details:
 
 - **A queued task can lose its turn.** A dependency that was Passed runs again if a person starts a conversation about it or a fix. A task that depends on it and is already Queued must not start then. So the dependencies are looked at when a task starts, not only when it leaves Waiting.
-- **A conversation or a recheck does not wait for dependencies.** Both are about a task that was prepared before, when its dependencies were done. A new conversation with dependencies does wait for them.
+- **A conversation, a recheck, or an update does not wait for dependencies.** All are about a task that was prepared before, when its dependencies were done. A new conversation with dependencies does wait for them.
 - **A closed dependency can hold a task forever.** Cleaned does not count as Passed, and nothing leaves it. The task that depends on it waits until a person removes the dependency. So the tasks behind a Dropped or Cleaned one, also through others, are shown among those that need a person. They stay Waiting: what they need a person for comes from the other task, and it is over once a Dropped one is retried.
 - **A stop also applies to conversations.** Rule 4 is stronger than rule 5: in a stopped project, a conversation is refused.
 - **A stop applies between the steps of a run.** The agent of a task that is Preparing does not start, and neither does the next gate of a task that is Verifying. A task whose agent ends may still become Verifying, and its gates wait.
@@ -53,9 +53,26 @@ A task that needs no other one starts at the default branch here. One that needs
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
-- **The pull request compares with the default branch.** While the earlier task is not merged, the pull request of the later one shows the changes of both. After a merge commit it shows only its own. After a squash or a rebase it goes on to show both, and it has a conflict if both tasks changed the same lines. [A fix](terminal-ui/fix.md) solves that. So merge the earlier one first, with a merge commit if you can.
+- **The pull request compares with the default branch.** Until the earlier tasks are merged, it shows their changes too.
 
 If the changes conflict, the task does not start. It goes back to Waiting and says which tasks conflict in which files. It starts by itself once one of these tasks has a new commit or is merged, if that solves the conflict. `nook task change --not-after` also takes one of them away.
+
+### When an earlier task changes
+
+An earlier task can get a new commit after it passed, for example from a retry or a fix. What happens to a task that needs it depends on where that one is:
+
+| The later task | What happens |
+| --- | --- |
+| Has not started | It starts from the new commit |
+| Runs | It goes on. When its gates have run, it needs review, with a signal that names the commit that it has and the new one |
+| Needs review, Failed, or Passed | Its card and its details name both commits. If it passed, it moves to Needs you |
+
+You have two ways to go on:
+
+- **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask.
+- **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
+
+If the new changes conflict with those of the task, nothing changes, and Nook says which files conflict. In [a conversation](terminal-ui/talking.md), the agent can merge the branch of the earlier task. The task then counts as started from what it merged.
 
 ## Which task is next
 

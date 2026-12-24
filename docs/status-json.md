@@ -25,6 +25,7 @@ If the command fails, for example because the task does not exist, it prints not
       "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -36,6 +37,7 @@ If the command fails, for example because the task does not exist, it prints not
       "reason": "the worktree is ready",
       "waiting_check": null,
       "held_back_by": [],
+      "about_earlier": null,
       "priority": "normal",
       "turn": null,
       "activity": null
@@ -58,6 +60,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
+| `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
 | `priority` | string | The priority that the user gave the task: `urgent`, `normal`, or `low`. |
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
@@ -93,6 +96,7 @@ If the command fails, for example because the task does not exist, it prints not
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null,
@@ -300,7 +304,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `priority`, `turn`, and `activity` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `about_earlier`, `priority`, `turn`, and `activity` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -315,7 +319,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task retry`, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. A run from before Nook recorded them has none. |
@@ -389,6 +393,7 @@ Each item of `logs`:
     "reason": "every check passed",
     "waiting_check": null,
     "held_back_by": [],
+    "about_earlier": null,
     "priority": "normal",
     "turn": null,
     "activity": null

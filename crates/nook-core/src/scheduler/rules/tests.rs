@@ -395,7 +395,8 @@ impl Queue {
         };
         if let Ok(change) = StateChanged::new(state, Trigger::Recheck, "again".to_owned()) {
             // It is refused if every slot is in use.
-            let asked = { &mut self.store }.change_state_in_slot(id_of(task), change, self.limit);
+            let store = &mut self.store;
+            let asked = store.change_state_in_slot(id_of(task), Vec::new(), change, self.limit);
             if asked.is_ok() {
                 self.talks[task].1 = false;
             }

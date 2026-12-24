@@ -456,6 +456,7 @@ fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
                             reason: "a slot was free".to_owned(),
                             waiting_check: None,
                             held_back_by: Vec::new(),
+                            about_earlier: None,
                             priority: Priority::Normal,
                             turn: None,
                             activity: None,

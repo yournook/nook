@@ -11,7 +11,7 @@ open Lean
 /-- The theorems of the four rules of a task, of the five rules of a project, and of the order in
 which its tasks start. -/
 def rules : List Name :=
-  [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_or_fix,
+  [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_fix_or_update,
     `Nook.failed_or_error_needs_verdict, `Nook.new_needs_verdict,
     `Nook.cleaned_and_merged_stay, `Nook.dropped_stays_until_person,
     `Nook.needsReview_stays_until_person_or_merge,

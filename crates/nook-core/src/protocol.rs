@@ -123,7 +123,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 63;
+pub const PROTOCOL_VERSION: u32 = 64;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -250,6 +250,14 @@ pub enum Request {
         /// run again, and the others keep theirs.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         more_time: Vec<GateLimit>,
+    },
+    /// Brings the last changes of the earlier tasks into the branch of a task that started
+    /// from them, runs its checks again, and returns at once. It answers
+    /// [`Response::Task`] with the task as it is then, which is Verifying. It is refused if
+    /// the task cannot be updated, also because of a conflict.
+    UpdateTask {
+        project: ProjectName,
+        task: TaskId,
     },
     /// Runs the agent of a task that failed, ended in an error, or was dropped
     /// again, in the worktree of the task, and returns at once. It answers [`Response::Task`]
@@ -469,6 +477,7 @@ impl Request {
             | Self::Interrupt { .. }
             | Self::StopTask { .. }
             | Self::ChangeTask { .. }
+            | Self::UpdateTask { .. }
             | Self::CleanTask { .. }
             | Self::DropTask { .. }
             | Self::DecideTask { .. }
@@ -947,7 +956,13 @@ mod tests {
             "hear_agent",
         ];
         assert_eq!(for_agents, expected.map(str::to_owned).into());
-        for name in ["run", "decide_task", "merge_pull_request", "attach"] {
+        for name in [
+            "run",
+            "decide_task",
+            "update_task",
+            "merge_pull_request",
+            "attach",
+        ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }
     }

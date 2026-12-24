@@ -56,12 +56,12 @@ pub fn init(InitArgs { name, presets }: InitArgs) -> anyhow::Result<()> {
     } = init::init(&nook, &dir, name, |proposal| {
         let draft = if !presets.is_empty() {
             about_the_file = kinds(&presets);
-            Some(proposal.draft(&presets))
+            Some(without_asking(proposal, &presets))
         } else if io::stdin().is_terminal() && io::stdout().is_terminal() {
             ask(proposal)?
         } else {
             about_the_file = format!("{}{ONLY_THE_TOP}\n", kinds(&proposal.found));
-            Some(proposal.draft(&proposal.found))
+            Some(without_asking(proposal, &proposal.found))
         };
         if draft.as_ref().is_some_and(|draft| !draft.has_gate) {
             about_the_file += "It has no gate, so a person has to look at every task until you \
@@ -113,6 +113,24 @@ fn kinds(presets: &[&Preset]) -> String {
     format!("kind of project: {}\n", titles.join(" and "))
 }
 
+/// The line that says which files each worktree gets a copy of, or nothing if there are none.
+fn copies(draft: &Draft) -> String {
+    if draft.copied.is_empty() {
+        return String::new();
+    }
+    format!(
+        "Git does not have {}. The worktree of each task gets a copy, which the agent can read.\n",
+        draft.copied.join(", ")
+    )
+}
+
+/// The file for the kinds `presets`. Says which files it has copied before it is written.
+fn without_asking(proposal: &Proposal, presets: &[&'static Preset]) -> Draft {
+    let draft = proposal.draft(presets);
+    print!("{}", copies(&draft));
+    draft
+}
+
 /// What the user answers to the question whether to create the file.
 enum Answer {
     Create,
@@ -127,7 +145,12 @@ fn ask(proposal: &Proposal) -> io::Result<Option<Draft>> {
     let mut presets = proposal.found.clone();
     loop {
         let draft = proposal.draft(&presets);
-        println!("{}\n{}{ONLY_THE_TOP}", draft.text, kinds(&presets));
+        println!(
+            "{}\n{}{}{ONLY_THE_TOP}",
+            draft.text,
+            kinds(&presets),
+            copies(&draft)
+        );
         match read_answer(&path)? {
             Answer::Create => return Ok(Some(draft)),
             Answer::Decline => return Ok(None),

@@ -1,6 +1,6 @@
 //! Rust projects, which Cargo builds.
 
-use crate::{Gate, Preset, Rule};
+use crate::{Gate, Parallel, Preset, Rule};
 
 pub(crate) static RUST: Preset = Preset {
     name: "rust",
@@ -8,6 +8,8 @@ pub(crate) static RUST: Preset = Preset {
     found_by: &["Cargo.toml"],
     setup: &[],
     // --all and --workspace also cover the other packages if the top directory has one itself.
+    prepare: &[],
+    env: &[],
     gates: &[
         Gate {
             name: "fmt",
@@ -61,4 +63,5 @@ exclusive = true"#,
         reason: "Dependency or lint change",
     }],
     copy: &[".env"],
+    parallel: |_| Parallel::Safe,
 };

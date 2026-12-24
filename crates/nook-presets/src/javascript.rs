@@ -8,7 +8,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::rules::{CI, MIGRATIONS};
-use crate::{Gate, Preset, Rule, Setup};
+use crate::{Gate, Parallel, Preset, Rule, Setup};
 
 use Manager::{Bun, Npm, Pnpm, Yarn};
 
@@ -60,6 +60,8 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     ],
     // The build is the last one, because it can write files that Git does not ignore. Nook
     // starts no gate in a worktree that differs from the commit.
+    prepare: &[],
+    env: &[],
     gates: &[
         gate("typecheck", "npm run typecheck", |dir| {
             runs(dir, Npm, "typecheck")
@@ -188,6 +190,7 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
         CI,
     ],
     copy: &[".env", ".env.local"],
+    parallel: |_| Parallel::Safe,
 };
 
 /// What installs the packages of a project and runs its scripts.

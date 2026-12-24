@@ -22,6 +22,9 @@ const READS: &str = "read-only";
 /// The feature that limits the hosts. Without it, a profile with a network opens all of them.
 const PROXY: &str = "network_proxy";
 
+/// The key with the directories that commands may write to, only for [`WRITES`].
+const ROOTS: &str = "sandbox_workspace_write.writable_roots";
+
 /// The keys that decide about the sandbox, each with everything below it.
 const DECIDING: [&str; 6] = [
     "approval_policy",
@@ -53,10 +56,28 @@ pub(super) fn turn_on(
              or set sandbox = false in its [[agent]]"
         ));
     }
+    if sandbox.localhost {
+        return Err(
+            "`sandbox_localhost` of its [[agent]] is true, and nobody has tried how Codex opens \
+             only this machine: take it out, or set sandbox = false"
+                .to_owned(),
+        );
+    }
+    let writable = sandbox.writable(context.environment)?;
+    if !writable.is_empty() && (mode != WRITES || !sandbox.hosts.is_empty()) {
+        return Err(format!(
+            "`sandbox_write` of its [[agent]] needs `--sandbox {WRITES}` in its args and no \
+             `sandbox_hosts`: nobody has tried what Codex makes of anything else"
+        ));
+    }
     let mut added = if sandbox.hosts.is_empty() {
         check_files(context, "default_permissions")?;
         let mut added = vec!["--sandbox".to_owned(), mode];
         added.extend(config("sandbox_workspace_write.network_access", "false"));
+        if !writable.is_empty() {
+            let dirs: Vec<_> = writable.iter().map(|dir| quoted(dir)).collect();
+            added.extend(config(ROOTS, &format!("[{}]", dirs.join(","))));
+        }
         added
     } else {
         check_files(context, "sandbox_mode")?;
@@ -104,6 +125,12 @@ fn check_args(user: &[String]) -> Result<(), String> {
         is_bypass || arg.contains(PROXY)
     };
     let keys = overridden(user)?;
+    if keys.iter().any(|key| key == ROOTS) {
+        return Err(format!(
+            "`{ROOTS}` is in its args: name these directories in `sandbox_write` of its [[agent]] \
+             instead"
+        ));
+    }
     // The table around a deciding key counts as well.
     let decides = |key: &&String| {
         DECIDING.iter().any(|&deciding| {
@@ -180,15 +207,23 @@ mod tests {
         /// The arguments for an agent with `args` whose sandbox reaches `hosts`, without the
         /// hooks.
         fn started(&self, args: &[&str], hosts: &[&str]) -> Result<Vec<String>, String> {
+            let sandbox = Sandbox {
+                hosts: hosts.iter().map(|&host| host.to_owned()).collect(),
+                ..Sandbox::default()
+            };
+            self.started_in(&sandbox, args)
+        }
+
+        /// The same for any sandbox.
+        fn started_in(&self, sandbox: &Sandbox, args: &[&str]) -> Result<Vec<String>, String> {
             let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
-            let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
             let environment: BTreeMap<OsString, OsString> = BTreeMap::from([
                 ("HOME".into(), self.0.join("home").into()),
                 ("PATH".into(), self.0.join("bin").into()),
             ]);
             let start = Codex.start(&StartContext {
                 args: &args,
-                sandbox: Some(&Sandbox { hosts }),
+                sandbox: Some(sandbox),
                 environment: &environment,
                 worktree: &self.0.join("worktree"),
                 files: "/n/files".as_ref(),
@@ -306,12 +341,73 @@ mod tests {
     }
 
     #[test]
-    fn the_args_can_open_a_directory_and_the_prompt_is_no_option() {
+    fn directories_are_opened_only_where_codex_is_known_to_do_that() {
         let fixture = Fixture::new("codex-open");
+        let mut sandbox = Sandbox {
+            write: vec!["~/.cache/uv".to_owned(), "/no-cache".to_owned()],
+            ..Sandbox::default()
+        };
+        let write = ["exec", "-s", "workspace-write"];
+        let cache = fixture.0.canonicalize().unwrap().join("home/.cache/uv");
+        let roots = format!(
+            "sandbox_workspace_write.writable_roots=[\"{}\",\"/no-cache\"]",
+            cache.display()
+        );
+        assert_eq!(
+            fixture.started_in(&sandbox, &write).unwrap(),
+            [
+                "exec",
+                "--sandbox",
+                "workspace-write",
+                "-c",
+                "sandbox_workspace_write.network_access=false",
+                "-c",
+                &roots,
+                "-c",
+                NEVER,
+            ]
+        );
+
+        let needs = "`sandbox_write` of its [[agent]] needs `--sandbox workspace-write` in its \
+                     args and no `sandbox_hosts`: ";
+        let error = fixture.started_in(&sandbox, &["exec", "-s", "read-only"]);
+        assert!(error.unwrap_err().starts_with(needs));
+        sandbox.hosts = vec!["crates.io".to_owned()];
+        let error = fixture.started_in(&sandbox, &write).unwrap_err();
+        assert!(error.starts_with(needs), "{error}");
+
+        sandbox.write = vec!["~/.codex".to_owned()];
+        let error = fixture.started_in(&sandbox, &write).unwrap_err();
+        assert!(error.contains("get around the sandbox"), "{error}");
+    }
+
+    #[test]
+    fn codex_does_not_start_if_only_this_machine_is_to_be_open() {
+        let fixture = Fixture::new("codex-localhost");
+        let sandbox = Sandbox {
+            localhost: true,
+            ..Sandbox::default()
+        };
+        let error = fixture.started_in(&sandbox, &["exec", "-s", "workspace-write"]);
+        let error = error.unwrap_err();
+        assert!(error.starts_with("`sandbox_localhost` of its "), "{error}");
+    }
+
+    #[test]
+    fn the_args_open_no_directory_and_the_prompt_is_no_option() {
+        let fixture = Fixture::new("codex-roots");
+        let start = |args: &[&str]| {
+            let args = [&["exec", "-s", "workspace-write"], args].concat();
+            fixture.started(&args, &[])
+        };
         let roots = "sandbox_workspace_write.writable_roots=[\"/cache\"]";
-        let args = ["exec", "-s", "workspace-write", "-c", roots, "--", "--yolo"];
-        let started = fixture.started(&args, &[]).unwrap();
-        assert!(started.iter().any(|arg| arg == roots), "{started:?}");
+        assert_eq!(
+            start(&["-c", roots]).unwrap_err(),
+            "`sandbox_workspace_write.writable_roots` is in its args: name these directories in \
+             `sandbox_write` of its [[agent]] instead"
+        );
+        let other = "sandbox_workspace_write.exclude_slash_tmp=true";
+        assert!(start(&["-c", other, "--", "--yolo"]).is_ok());
     }
 
     #[test]

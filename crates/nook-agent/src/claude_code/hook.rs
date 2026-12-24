@@ -46,7 +46,7 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
             context.environment,
             &sandbox::PROGRAMS,
         )?;
-        sandbox::turn_on(&mut settings, wanted)?;
+        sandbox::turn_on(&mut settings, wanted, context.environment)?;
     }
     let file = context.files.join(FILE);
     let file = file

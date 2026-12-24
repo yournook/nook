@@ -12,7 +12,8 @@ use nook_client::text::{lines, one_line};
 use nook_core::task_log::reports_failure;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::text::{fit_row, fold, word_rows, wrap};
+use crate::details::operations::REFUSED;
+use crate::text::{fit, fit_row, fold, word_rows, wrap};
 
 /// The most bytes of one line. What follows is shown as another line.
 const MAX_LINE: usize = 4096;
@@ -27,6 +28,8 @@ pub(crate) enum Kind {
     Log,
     /// The output of [`patch`](crate::patch::readable).
     Patch,
+    /// The rows that [`rows`](crate::details::operations::rows) gives.
+    Operations,
     /// Lines that were given with their kinds, as in [`Doc::add`].
     Styled,
 }
@@ -38,6 +41,8 @@ pub(crate) enum Breaks {
     Anywhere,
     /// Between words, for what a person or an agent wrote in sentences.
     BetweenWords,
+    /// Nowhere. A line is one row, and what does not fit is cut off.
+    Never,
 }
 
 /// What a line of a patch or a log is.
@@ -186,6 +191,7 @@ impl Doc {
         let mut rows = match self.breaks {
             Breaks::Anywhere => wrap(&text, columns, usize::MAX),
             Breaks::BetweenWords => word_rows(&text, columns),
+            Breaks::Never => vec![fit(text.trim_end(), columns)],
         };
         if rows.is_empty() {
             rows.push(String::new());
@@ -244,6 +250,13 @@ impl Doc {
         let text = &self.bytes[self.starts[line]..];
         if self.kind == Kind::Log {
             return if reports_failure(self.line(line)) {
+                LineKind::Failure
+            } else {
+                LineKind::Plain
+            };
+        }
+        if self.kind == Kind::Operations {
+            return if text.starts_with(REFUSED.as_bytes()) {
                 LineKind::Failure
             } else {
                 LineKind::Plain

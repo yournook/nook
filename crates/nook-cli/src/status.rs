@@ -948,7 +948,11 @@ mod tests {
                 is_cut,
                 file: "agent.operations".into(),
             });
-            operations(&Operations { refused, log })
+            operations(&Operations {
+                refused,
+                log,
+                ..Operations::default()
+            })
         };
         assert_eq!(counted(None, 0), None);
         assert_eq!(counted(None, 2).as_deref(), Some("2 refused"));

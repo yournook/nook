@@ -24,6 +24,7 @@ vt100.workspace = true
 [dev-dependencies]
 nook-test-support.workspace = true
 proptest.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

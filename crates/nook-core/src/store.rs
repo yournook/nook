@@ -38,7 +38,7 @@ use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::queue::{self, Reschedule};
-use crate::task::fold::fold;
+use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
@@ -213,34 +213,50 @@ impl Folded {
                 *self = Self::default();
             }
         }
-        each_event(
-            conn,
-            path,
-            EVENTS_AFTER,
-            params![self.seq(), -1],
-            |stored| {
-                self.take(&stored, path);
-                Ok(())
-            },
-        )
+        self.take_all(conn, path, EVENTS_AFTER, params![self.seq(), -1])
     }
 
-    /// Takes in the next event. One that cannot be read is left out, so that the other tasks
-    /// stay usable. If it changed the state of its task, that state is not known, which is an
-    /// error of this task alone.
-    fn take(&mut self, stored: &StoredEvent, path: &Path) {
+    /// Takes in the events that the query `sql` selects with `params`, which come after the
+    /// last one.
+    fn take_all(
+        &mut self,
+        conn: &Connection,
+        path: &Path,
+        sql: &str,
+        params: impl Params,
+    ) -> Result<(), Error> {
+        let mut is_arranged = true;
+        let taken = each_event(conn, path, sql, params, |stored| {
+            if self.take(&stored, path) {
+                is_arranged = false;
+            }
+            Ok(())
+        });
+        // Also after an error, because the events before it are not read again.
+        if !is_arranged {
+            queue::arrange(&mut self.tasks);
+        }
+        taken
+    }
+
+    /// Takes in the next event, and returns whether the tasks have to be
+    /// [arranged](queue::arrange) then. One that cannot be read is left out, so that the
+    /// other tasks stay usable. If it changed the state of its task, that state is not
+    /// known, which is an error of this task alone.
+    fn take(&mut self, stored: &StoredEvent, path: &Path) -> bool {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
         match stored.read(path) {
-            Ok(recorded) => fold(&mut self.tasks, &recorded),
+            Ok(recorded) => fold_unarranged(&mut self.tasks, &recorded),
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
                 if stored.kind == "state_changed"
                     && let Some(task) = self.tasks.get_mut(&stored.task)
                 {
                     task.lose_state(error.to_string());
-                    queue::arrange(&mut self.tasks);
+                    return true;
                 }
+                false
             }
         }
     }
@@ -766,10 +782,7 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn tasks_after(&self, seq: u64) -> Result<BTreeMap<TaskId, Task>, Error> {
         let mut folded = Folded::default();
-        each_event(&self.conn, &self.path, EVENTS_UP_TO, [seq], |stored| {
-            folded.take(&stored, &self.path);
-            Ok(())
-        })?;
+        folded.take_all(&self.conn, &self.path, EVENTS_UP_TO, [seq])?;
         Ok(folded.tasks)
     }
 
@@ -1007,6 +1020,7 @@ mod tests {
         DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
         WorktreePrepared,
     };
+    use crate::queue::{Priority, Reschedule};
     use crate::task::{TaskId, TaskState};
 
     fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
@@ -1530,6 +1544,58 @@ mod tests {
         assert_eq!(before[2].prompt.as_deref(), Some("a prompt"));
 
         assert_eq!(fixture.open().tasks().unwrap(), before);
+    }
+
+    #[test]
+    fn what_holds_tasks_back_is_the_same_for_a_store_that_reads_every_event_again() {
+        use TaskState::{Dropped, Error, Preparing};
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let first = store.create_task(|_| created("nook/1")).unwrap().id;
+        let new = |id: TaskId, trigger| {
+            let worktree = PathBuf::from(format!("/w/{id}"));
+            TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
+        };
+        let mut request = |after: &[TaskId]| {
+            let task = store.request_task(NonZeroUsize::MIN, false, after, new);
+            task.unwrap().id
+        };
+        let waits = request(&[first]);
+        let (queued, urgent) = (request(&[]), request(&[]));
+        let is_urgent = Reschedule {
+            priority: Some(Priority::Urgent),
+            ..Reschedule::default()
+        };
+        store.reschedule(urgent, &is_urgent).unwrap();
+        // The store has read one event at a time, and the other one reads them all at once.
+        let same = |store: &EventStore| {
+            let tasks = store.tasks().unwrap();
+            assert_eq!(fixture.open().tasks().unwrap(), tasks);
+            tasks
+        };
+
+        let tasks = same(&store);
+        let place = |id: TaskId| {
+            let task = tasks.iter().find(|task| task.id == id).unwrap();
+            task.turn.as_ref().unwrap().place
+        };
+        let places = [urgent, waits, queued].map(place);
+        assert_eq!(places, [Some(1), Some(2), Some(3)]);
+
+        let fails = change(Preparing, Error, "it failed");
+        store.change_state(first, fails).unwrap();
+        let held = |state| [Holder { task: first, state }];
+        assert_eq!(same(&store)[1].held_back_by, held(Error));
+
+        let dropped = change(Error, Dropped, "the user dropped it");
+        store.change_state(first, dropped).unwrap();
+        let tasks = same(&store);
+        assert_eq!(tasks[1].held_back_by, held(Dropped));
+        let turn = tasks[1].turn.as_ref().unwrap();
+        assert_eq!(
+            (turn.place, &turn.stuck_behind[..]),
+            (None, &held(Dropped)[..])
+        );
     }
 
     #[test]

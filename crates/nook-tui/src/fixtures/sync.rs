@@ -570,6 +570,27 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
 }
 
 #[test]
+fn the_button_to_agree_stands_out_only_while_it_does_something() {
+    let mut app = sync_text(Scheme::Dark, NARROW);
+    let button = |app: &mut App| {
+        let drawn = render(app, NARROW.0, NARROW.1);
+        let rows = text(&drawn);
+        let (row, line) = { rows.lines().enumerate() }
+            .find(|(_, line)| line.contains("a agree"))
+            .unwrap();
+        let (before, _) = line.split_once("a agree").unwrap();
+        let column = u16::try_from(before.chars().count()).unwrap();
+        drawn[(column, u16::try_from(row).unwrap())].bg
+    };
+    let stands_out = button(&mut app);
+    type_keys(&mut app, "a");
+    let (_, then) = asked(&mut app);
+    assert_ne!(button(&mut app), stands_out);
+    respond(&mut app, then, Err("no daemon"));
+    assert_eq!(button(&mut app), stands_out);
+}
+
+#[test]
 fn a_text_that_could_not_be_read_says_why_and_enter_tries_again() {
     let mut app = synced(Scheme::Plain, NARROW);
     type_keys(&mut app, "A\n");
@@ -794,6 +815,17 @@ fn a_long_text_scrolls_with_the_keys_and_the_wheel() {
         app.event(Event::Key(control(key)));
         assert_eq!(first_row(&mut app), says, "ctrl+{key}");
     }
+    // Without `ctrl`, they do nothing.
+    type_keys(&mut app, "d");
+    assert_eq!(first_row(&mut app), author);
+    type_keys(&mut app, "ju");
+    assert_ne!(first_row(&mut app), author);
+    type_keys(&mut app, "g");
+    // Any other key than `esc` takes back the question whether to leave, and still works.
+    app.event(Event::Key(control('c')));
+    type_keys(&mut app, "G");
+    assert_eq!(first_row(&mut app), "line 37.");
+    type_keys(&mut app, "g");
     wheel(&mut app, MouseEventKind::ScrollDown);
     let title = "Let me log in with my phone number";
     assert_eq!(first_row(&mut app), title);

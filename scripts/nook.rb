@@ -30,6 +30,7 @@ class Nook < Formula
 
   def install
     bin.install "nook"
+    prefix.install "THIRD-PARTY-LICENSES.txt"
   end
 
   test do

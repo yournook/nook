@@ -2,7 +2,7 @@
 # What .github/workflows/release.yml needs to make the draft of a release:
 #
 #     scripts/release.sh tag REF RUN
-#     scripts/release.sh package PROGRAM TARGET DIRECTORY
+#     scripts/release.sh package PROGRAM TARGET DIRECTORY LICENSES
 #     scripts/release.sh assemble DIRECTORY
 #     scripts/release.sh notes TAG
 #     scripts/release.sh draft TAG DIRECTORY
@@ -11,7 +11,8 @@
 # it is that one, which has to be the version in Cargo.toml after a `v`. For a branch
 # release-test/..., it is a name for a test, which is no version.
 #
-# `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY.
+# `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY, with the
+# license of Nook and with LICENSES, the file that scripts/licenses.py wrote.
 #
 # `assemble` adds what else a release has to the four archives in DIRECTORY: install.sh,
 # the formula for Homebrew, and the checksums of all files.
@@ -44,15 +45,17 @@ tag() {
 }
 
 package() {
+    [ -s "$4" ] || fail "there are no licenses of the libraries in $4"
     # Not local, because the trap runs after this function.
     stage="$(mktemp -d)"
     trap 'rm -rf "$stage"' EXIT
     cp "$1" "$stage/nook"
     chmod 755 "$stage/nook"
     cp "$root/LICENSE" "$stage/LICENSE"
+    cp "$4" "$stage/THIRD-PARTY-LICENSES.txt"
     mkdir -p "$3"
     # Without the variable, the tar of macOS can add files such as ._nook.
-    COPYFILE_DISABLE=1 tar -czf "$3/nook-$2.tar.gz" -C "$stage" nook LICENSE
+    COPYFILE_DISABLE=1 tar -czf "$3/nook-$2.tar.gz" -C "$stage" nook LICENSE THIRD-PARTY-LICENSES.txt
 }
 
 # Prints the checksums of the files in the current directory that are given.
@@ -107,9 +110,9 @@ draft() {
 }
 
 case "$#:${1:-}" in
-    3:tag | 4:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
+    3:tag | 5:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
     *)
-        echo "usage: scripts/release.sh tag REF RUN | package PROGRAM TARGET DIRECTORY | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
+        echo "usage: scripts/release.sh tag REF RUN | package PROGRAM TARGET DIRECTORY LICENSES | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
         exit 64
         ;;
 esac

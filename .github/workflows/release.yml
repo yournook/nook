@@ -40,9 +40,42 @@ jobs:
           tag="$(bash scripts/release.sh tag "$GITHUB_REF" "$RUN")"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+  # Before anything is built, so that a license that nobody has agreed to stops the run
+  # early. The tool runs in a job of its own, away from the programs.
+  licenses:
+    name: Collect the licenses
+    needs: tag
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_ABOUT_VERSION: 0.8.2
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # Only its license is used.
+      - name: Install musl
+        run: sudo apt-get update && sudo apt-get install -y musl
+      # With all features, because the program itself can be one that is off by default.
+      - name: Install cargo-about
+        run: cargo install "cargo-about@$CARGO_ABOUT_VERSION" --locked --all-features
+      - name: Collect
+        run: python3 scripts/licenses.py /usr/share/doc/musl/copyright licenses/THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: licenses
+          path: licenses
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     name: Build (${{ matrix.target }})
-    needs: tag
+    needs: licenses
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -77,8 +110,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
         run: cargo build --release --locked --package nook-cli --target "$TARGET"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: licenses
+          path: licenses
       - name: Package
-        run: bash scripts/release.sh package "target/$TARGET/release/nook" "$TARGET" files
+        run: bash scripts/release.sh package "target/$TARGET/release/nook" "$TARGET" files licenses/THIRD-PARTY-LICENSES.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: nook-${{ matrix.target }}

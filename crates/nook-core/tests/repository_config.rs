@@ -125,6 +125,49 @@ fn the_release_workflow_names_actions_by_commit_and_lets_one_job_write() {
     assert_eq!(writes, ["contents: write"]);
 }
 
+#[test]
+fn the_licenses_are_collected_for_the_targets_of_the_release() {
+    let read = |path: &str| fs::read_to_string(root().join(path)).expect("the file exists");
+    let workflow = read(".github/workflows/release.yml");
+    let mut built: Vec<_> = workflow
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("- target: "))
+        .collect();
+    let settings: toml::Table = read("scripts/about.toml").parse().expect("it is TOML");
+    let targets = settings["targets"].as_array().expect("there are targets");
+    let mut targets: Vec<_> = targets.iter().filter_map(toml::Value::as_str).collect();
+    built.sort_unstable();
+    targets.sort_unstable();
+    assert_eq!(targets, built);
+}
+
+/// Otherwise only the workflow of a release would find it.
+#[test]
+fn the_licenses_name_every_crate_with_c_code() {
+    let read = |path: &str| fs::read_to_string(root().join(path)).expect("the file exists");
+    let lock: toml::Table = read("Cargo.lock").parse().expect("it is TOML");
+    let script = read("scripts/licenses.py");
+    let packages = lock["package"].as_array().expect("there are packages");
+    let builds_c = |package: &&toml::Value| {
+        let dependencies = package.get("dependencies").and_then(toml::Value::as_array);
+        dependencies.is_some_and(|all| all.iter().any(|one| one.as_str() == Some("cc")))
+    };
+    let names: Vec<_> = packages
+        .iter()
+        .filter(builds_c)
+        .filter_map(|package| package["name"].as_str())
+        // Only for WebAssembly.
+        .filter(|name| *name != "sqlite-wasm-rs")
+        .collect();
+    assert!(names.contains(&"libsqlite3-sys"), "{names:?}");
+    for name in names {
+        assert!(
+            script.contains(&format!("\n    \"{name}\": [")),
+            "C_CODE in scripts/licenses.py does not name {name}"
+        );
+    }
+}
+
 /// A file that `tests/all/main.rs` does not name is not compiled, and its tests
 /// never run.
 #[test]

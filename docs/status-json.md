@@ -85,6 +85,7 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `last_output_ms` | number or null | When it last printed something, in milliseconds since 1970 in UTC, or null if it has printed nothing yet. Some agents, such as `claude --print`, print nothing until they end. |
+| `last_operation_ms` | number or null | When Nook last heard that an operation of the agent starts or has ended, in milliseconds since 1970 in UTC. Null if the agent has told of none, for a check, and in a conversation. The task is [quiet](terminal-ui/board.md#quiet-or-waiting-for-you) since the later one of this and `last_output_ms`. |
 | `waits_for_user` | boolean | Whether the agent of a conversation [waits for the user](terminal-ui/board.md#whose-turn-it-is). `state` is `running` nevertheless. False if Nook cannot tell. |
 
 `waiting_check`:

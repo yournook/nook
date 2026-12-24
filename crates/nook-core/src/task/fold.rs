@@ -294,6 +294,7 @@ mod tests {
             note: Some("look at the docs".to_owned()),
             activity: Some(Activity {
                 last_output: None,
+                last_operation: None,
                 waits_for_user: true,
             }),
             ..task(state)

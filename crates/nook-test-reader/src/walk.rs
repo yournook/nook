@@ -227,9 +227,11 @@ impl Found {
                         }
                         Role::Marker(conditions) => {
                             let around = deciding(open, language, place);
-                            let size = |condition: &String| condition.len() + around.len();
-                            let size: usize = conditions.iter().map(size).sum();
-                            take(&mut self.left, around.len() + size)?;
+                            take(&mut self.left, around.len())?;
+                            for condition in &conditions {
+                                take(&mut self.left, condition.len())?;
+                                take(&mut self.left, around.len())?;
+                            }
                             let conditions = if conditions.is_empty() {
                                 open.skip(&around)
                             } else {

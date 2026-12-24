@@ -336,8 +336,10 @@ fn what_a_test_or_a_skip_is_in_is_a_condition() {
     }
     let left = first(&body("pytest.skip() or a"));
     assert!(left.is_ignored && left.conditions.is_empty());
-    let asked = first(&body("a if pytest.skip() else b"));
-    assert!(asked.is_ignored && asked.conditions.is_empty());
+    for asked in ["a if pytest.skip() else b", "if pytest.skip(): a"] {
+        let asked = first(&body(asked));
+        assert!(asked.is_ignored && asked.conditions.is_empty());
+    }
 }
 
 #[test]

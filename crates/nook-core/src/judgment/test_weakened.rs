@@ -178,7 +178,7 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
 /// The line of the marker because of which `new` runs less often than `old`, if there is one
 /// and nothing else is weaker.
 fn new_marker(old: &Test, new: &Test) -> Option<u32> {
-    if old.is_ignored || new.assertions < old.assertions {
+    if new.assertions < old.assertions {
         return None;
     }
     let is_new = |condition: &String| !old.conditions.contains(condition);

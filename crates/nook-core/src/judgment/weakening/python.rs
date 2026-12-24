@@ -492,6 +492,23 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
                 "the test test_b at test_a.py:3 is now skipped",
             ],
         ),
+        (
+            two.clone(),
+            format!("{skip}{}", two.replace("assert 1", "pass")),
+            &[
+                "the test test_a at test_a.py:2 is now skipped and has 0 assertions instead of 1",
+                "the test test_b at test_a.py:3 is now skipped and has 0 assertions instead of 1",
+            ],
+        ),
+        // More assertions make up for nothing.
+        (
+            two.clone(),
+            format!("{skip}{}", two.replace("assert 1", "assert 1; assert 2")),
+            &[
+                "each of 2 tests is now skipped, because of the marker at test_a.py:1: \
+               test_a, test_b",
+            ],
+        ),
         // The marker was there before.
         (
             format!("{skipif}{two}"),

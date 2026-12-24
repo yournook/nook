@@ -25,6 +25,7 @@ use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
+use crate::preview::Preview;
 use crate::reader::Reading;
 use crate::review::{Review, why_none};
 use crate::schedule::Schedule;
@@ -32,7 +33,7 @@ use crate::ui::Does;
 
 /// What a dialog says when a click beside it would close it and lose what the user
 /// wrote.
-pub(crate) const KEPT: &str = "Still open, to keep what you wrote. esc closes it.";
+const KEPT: &str = "Still open, to keep what you wrote. esc closes it.";
 
 /// What a dialog is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,9 +141,7 @@ pub(crate) struct Form {
 #[derive(Debug, Default)]
 pub(crate) struct ForPullRequest {
     /// What would be done, or what is missing for it, once GitHub has answered.
-    pub(crate) plan: Option<Result<Box<Plan>, String>>,
-    /// Whether that was drawn.
-    pub(crate) is_shown: bool,
+    pub(crate) plan: Preview<Plan>,
     pub(crate) draft: bool,
 }
 
@@ -150,9 +149,7 @@ pub(crate) struct ForPullRequest {
 #[derive(Debug, Default)]
 pub(crate) struct ForMerge {
     /// What would be merged, or why nothing can be, once GitHub has answered.
-    pub(crate) plan: Option<Result<Box<MergePlan>, String>>,
-    /// Whether that was drawn.
-    pub(crate) is_shown: bool,
+    pub(crate) plan: Preview<MergePlan>,
     /// How the user wants it merged, if they chose that.
     pub(crate) chosen: Option<MergeMethod>,
 }
@@ -160,10 +157,7 @@ pub(crate) struct ForMerge {
 impl ForMerge {
     /// How the repository allows a merge, with the default first.
     pub(crate) fn methods(&self) -> &[MergeMethod] {
-        match &self.plan {
-            Some(Ok(plan)) => &plan.methods,
-            _ => &[],
-        }
+        self.plan.plan().map_or(&[], |plan| &plan.methods)
     }
 
     /// The place of the method that is marked, among [`Self::methods`].
@@ -185,9 +179,7 @@ impl ForMerge {
 #[derive(Debug, Default)]
 pub(crate) struct ForFix {
     /// What is wrong, or why nothing can be fixed, once the daemon has answered.
-    pub(crate) plan: Option<Result<Box<FixPlan>, String>>,
-    /// Whether that was drawn.
-    pub(crate) is_shown: bool,
+    pub(crate) plan: Preview<FixPlan>,
     /// Whether the user changes what the agent is told.
     pub(crate) edits: bool,
     /// Whether the text of the user is about what was wrong before.
@@ -200,9 +192,7 @@ pub(crate) struct ForIssue {
     /// The run whose note it is from, or `None` for the last note without an issue.
     pub(crate) run: Option<u32>,
     /// What Nook drafted, or why there is nothing to draft, once the daemon has answered.
-    pub(crate) draft: Option<Result<Box<IssueDraft>, String>>,
-    /// Whether that was drawn.
-    pub(crate) is_shown: bool,
+    pub(crate) draft: Preview<IssueDraft>,
     pub(crate) title: Field,
     /// What was in the title before the user changed it.
     first_title: String,
@@ -212,8 +202,7 @@ impl Default for ForIssue {
     fn default() -> Self {
         Self {
             run: None,
-            draft: None,
-            is_shown: false,
+            draft: Preview::default(),
             title: Field::line(),
             first_title: String::new(),
         }
@@ -300,9 +289,7 @@ impl Form {
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
             Purpose::Act(Action::Merge, _) if self.merge.methods().len() > 1 => &[Row::Method],
-            Purpose::Issue(_) if matches!(self.issue.draft, Some(Ok(_))) => {
-                &[Row::Title, Row::Text]
-            }
+            Purpose::Issue(_) if self.issue.draft.plan().is_some() => &[Row::Title, Row::Text],
             Purpose::Act(
                 Action::Stop
                 | Action::Fix
@@ -318,16 +305,17 @@ impl Form {
 
     /// Whether a new pull request is opened, as far as GitHub has answered.
     fn opens_one(&self) -> bool {
-        matches!(&self.pull_request.plan, Some(Ok(plan)) if plan.target.pull_request.is_none())
+        let plan = self.pull_request.plan.plan();
+        plan.is_some_and(|plan| plan.target.pull_request.is_none())
     }
 
     /// Whether the dialog cannot say yet what would be done.
     fn waits_for_plan(&self) -> bool {
         match self.purpose {
-            Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.is_none(),
-            Purpose::Act(Action::Merge, _) => self.merge.plan.is_none(),
-            Purpose::Act(Action::Fix, _) => self.fix.plan.is_none(),
-            Purpose::Issue(_) => self.issue.draft.is_none(),
+            Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.said.is_none(),
+            Purpose::Act(Action::Merge, _) => self.merge.plan.said.is_none(),
+            Purpose::Act(Action::Fix, _) => self.fix.plan.said.is_none(),
+            Purpose::Issue(_) => self.issue.draft.said.is_none(),
             Purpose::New => self.way == Way::Review && self.review.is_reading,
             Purpose::Act(..) => false,
         }
@@ -335,14 +323,13 @@ impl Form {
 
     /// Whether the daemon said what is missing for what the dialog is about.
     pub(crate) fn lacks_something(&self) -> bool {
-        matches!(self.pull_request.plan, Some(Err(_)))
-            || matches!(self.merge.plan, Some(Err(_)))
-            || matches!(self.fix.plan, Some(Err(_)))
-            || matches!(self.issue.draft, Some(Err(_)))
+        self.pull_request.plan.is_refused()
+            || self.merge.plan.is_refused()
+            || self.fix.plan.is_refused()
+            || self.issue.draft.is_refused()
             || self.way == Way::Review && self.review.failure.is_some()
     }
 
-    /// Takes in what Nook drafted from the note. What the user wrote stays.
     /// Whether `response` is what the dialog shows before it is confirmed.
     fn is_plan(&self, response: &Response) -> bool {
         matches!(
@@ -375,6 +362,14 @@ impl Form {
         }
     }
 
+    /// Goes to the first row if the dialog does not have the one with the keys anymore.
+    fn keep_a_row(&mut self) {
+        if self.row.is_none_or(|row| !self.rows().contains(&row)) {
+            self.row = self.rows().first().copied();
+        }
+    }
+
+    /// Takes in what Nook drafted from the note. What the user wrote stays.
     fn take_issue_draft(&mut self, draft: Result<Box<IssueDraft>, String>) {
         if let Ok(draft) = &draft {
             if self.text.text() == self.first {
@@ -389,11 +384,8 @@ impl Form {
                 title.title.text().clone_into(&mut title.first_title);
             }
         }
-        self.issue.draft = Some(draft);
-        self.issue.is_shown = false;
-        if self.row.is_none_or(|row| !self.rows().contains(&row)) {
-            self.row = self.rows().first().copied();
-        }
+        self.issue.draft.take(draft);
+        self.keep_a_row();
     }
 
     fn take_more_time(&mut self, gates: &str) {
@@ -421,8 +413,7 @@ impl Form {
                 self.fix.is_old = true;
             }
         }
-        self.fix.plan = Some(plan);
-        self.fix.is_shown = false;
+        self.fix.plan.take(plan);
     }
 
     /// Takes in what GitHub says. What the user wrote stays.
@@ -434,23 +425,19 @@ impl Form {
             self.text.insert(&plan.title);
             self.text.text().clone_into(&mut self.first);
         }
-        self.pull_request.plan = Some(plan);
-        self.pull_request.is_shown = false;
-        if self.row.is_none_or(|row| !self.rows().contains(&row)) {
-            self.row = self.rows().first().copied();
-        }
+        self.pull_request.plan.take(plan);
+        self.keep_a_row();
     }
 
     /// Takes in what would be merged. The method that the user chose stays.
     fn take_merge_plan(&mut self, plan: Result<Box<MergePlan>, String>) {
-        self.merge.plan = Some(plan);
-        self.merge.is_shown = false;
+        self.merge.plan.take(plan);
         self.row = self.rows().first().copied();
     }
 
     /// Whether a pull request that was closed is to be done again.
     pub(crate) fn is_about_closed(&self) -> bool {
-        let plan = self.fix.plan.as_ref().and_then(|plan| plan.as_ref().ok());
+        let plan = self.fix.plan.plan();
         plan.is_some_and(|plan| plan.faults().contains(&Fault::Closed))
     }
 
@@ -699,38 +686,28 @@ impl App {
             self.ask_for_review(form);
             return;
         }
-        if let Purpose::Issue(task) = form.purpose {
-            let error = self.ensure_same_version().err();
-            form.issue.draft = error.clone().map(Err);
-            if error.is_none() {
-                let project = self.spaces.shown().project.clone();
-                let run = form.issue.run;
-                let request = Request::DraftIssue { project, task, run };
-                let then = Then::Plan { form: form.number };
-                self.asks.push(Ask::daemon(request, then));
-            }
-            return;
-        }
-        let Purpose::Act(action, task) = form.purpose else {
-            return;
-        };
         let error = self.ensure_same_version().err();
         let can_ask = error.is_none();
         let project = self.spaces.shown().project.clone();
-        let request = match action {
-            Action::Fix => {
-                form.fix.plan = error.map(Err);
+        let request = match form.purpose {
+            Purpose::Issue(task) => {
+                form.issue.draft.said = error.map(Err);
+                let run = form.issue.run;
+                Request::DraftIssue { project, task, run }
+            }
+            Purpose::Act(Action::Fix, task) => {
+                form.fix.plan.said = error.map(Err);
                 Request::PlanFix { project, task }
             }
-            Action::PullRequest => {
-                form.pull_request.plan = error.map(Err);
+            Purpose::Act(Action::PullRequest, task) => {
+                form.pull_request.plan.said = error.map(Err);
                 Request::PlanPullRequest { project, task }
             }
-            Action::Merge => {
-                form.merge.plan = error.map(Err);
+            Purpose::Act(Action::Merge, task) => {
+                form.merge.plan.said = error.map(Err);
                 Request::PlanMerge { project, task }
             }
-            _ => return,
+            Purpose::New | Purpose::Act(..) => return,
         };
         if can_ask {
             let then = Then::Plan { form: form.number };
@@ -742,7 +719,7 @@ impl App {
     /// Returns whether the dialog is done.
     fn fix_key(&mut self, form: &mut Form, key: char) -> bool {
         match key {
-            'e' if matches!(form.fix.plan, Some(Ok(_))) => {
+            'e' if form.fix.plan.plan().is_some() => {
                 form.fix.edits = true;
                 form.row = Some(Row::Text);
                 self.ask_for_agents(form);
@@ -1463,10 +1440,8 @@ fn request_for_fix(
     task: TaskId,
     agent: Option<String>,
 ) -> Result<Request, String> {
-    let plan = form.fix.plan.as_ref().filter(|_| form.fix.is_shown);
-    let Some(Ok(plan)) = plan else {
-        return Err("What is wrong has just been read. Look at it first.".to_owned());
-    };
+    let plan = form.fix.plan.seen();
+    let plan = plan.ok_or("What is wrong has just been read. Look at it first.")?;
     let text = form.text.text();
     if text.trim().is_empty() {
         return Err("The prompt is empty.".to_owned());
@@ -1491,14 +1466,8 @@ fn request_for_pull_request(
     project: ProjectName,
     task: TaskId,
 ) -> Result<Request, String> {
-    let Some(Ok(plan)) = form
-        .pull_request
-        .plan
-        .as_ref()
-        .filter(|_| form.pull_request.is_shown)
-    else {
-        return Err("GitHub has just answered. Look at it first.".to_owned());
-    };
+    let plan = form.pull_request.plan.seen();
+    let plan = plan.ok_or("GitHub has just answered. Look at it first.")?;
     let title = form.text.text().trim();
     if form.opens_one() && title.is_empty() {
         return Err("The title is empty.".to_owned());
@@ -1513,10 +1482,8 @@ fn request_for_pull_request(
 }
 
 fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
-    let plan = form.merge.plan.as_ref().filter(|_| form.merge.is_shown);
-    let Some(Ok(plan)) = plan else {
-        return Err("GitHub has just answered. Look at it first.".to_owned());
-    };
+    let plan = form.merge.plan.seen();
+    let plan = plan.ok_or("GitHub has just answered. Look at it first.")?;
     let method = plan.methods.get(form.merge.at());
     Ok(Request::MergePullRequest {
         project,
@@ -1529,10 +1496,8 @@ fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<
 /// The issue exactly as the dialog shows it, to the repository that it names. Only
 /// the spaces around the title go.
 fn request_for_issue(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
-    let draft = form.issue.draft.as_ref().filter(|_| form.issue.is_shown);
-    let Some(Ok(draft)) = draft else {
-        return Err("The issue has just been drafted. Look at it first.".to_owned());
-    };
+    let draft = form.issue.draft.seen();
+    let draft = draft.ok_or("The issue has just been drafted. Look at it first.")?;
     let title = form.issue.title.text().trim();
     if title.is_empty() {
         return Err("The title is empty.".to_owned());
@@ -1726,13 +1691,10 @@ mod tests {
     use nook_core::queue::Priority;
     use nook_core::scheduler::{NewTask, Work};
     use nook_core::status::TaskReport;
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{Task, TaskState};
     use nook_core::usage::LimitKind;
     use nook_core::worktree::{DropOutcome, Ended};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-        MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
     use ratatui::layout::Rect;
 
     use crate::action::Action;
@@ -1749,35 +1711,8 @@ mod tests {
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
-    }
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for key in keys.chars() {
-            press(app, KeyCode::Char(key));
-        }
-    }
-
-    fn click(app: &mut App, column: u16, row: u16) {
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
     fn click_on(app: &mut App, area: Rect) {
-        click(app, area.x, area.y);
-    }
-
-    fn screen(app: &mut App, size: (u16, u16)) -> String {
-        text(&render(app, size.0, size.1))
+        click(app, (area.x, area.y));
     }
 
     /// A task in each state that allows something, with task 1 in `state` chosen. Its
@@ -2195,7 +2130,7 @@ mod tests {
         give_merge_plan(&mut app, Ok(merge_plan()));
         let area = app.hits.place(&Does::Method(Rebase)).unwrap();
         let (x, y) = (area.x + 1, area.y);
-        click(&mut app, x, y);
+        click(&mut app, (x, y));
         press(&mut app, KeyCode::Enter);
         assert_eq!(method_sent(&mut app), Rebase);
     }
@@ -2578,6 +2513,23 @@ mod tests {
         assert!(app.form.is_none());
         let said = "Task 1 is in pull request #40. m merges it once GitHub allows it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
+    }
+
+    #[test]
+    fn the_keys_stay_in_their_row_when_a_refused_pull_request_is_planned_again() {
+        let mut app = board(TaskState::Passed, (120, 34));
+        type_keys(&mut app, "p");
+        give_plan(&mut app, Ok(plan(1, None)));
+        press(&mut app, KeyCode::Tab);
+        type_keys(&mut app, " ");
+        press(&mut app, KeyCode::Enter);
+        answers::refuse_last(&mut app, "no answer");
+
+        let shown = give_plan(&mut app, Ok(plan(1, None)));
+        assert!(shown.contains("[x] Open it as a draft"), "{shown}");
+        type_keys(&mut app, " ");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("[ ] Open it as a draft"), "{shown}");
     }
 
     #[track_caller]
@@ -3254,7 +3206,7 @@ mod tests {
                             click_on(&mut app, button.unwrap());
                         }
                         "the cross" => click_on(&mut app, cross),
-                        _ => click(&mut app, frame.x - 1, frame.y),
+                        _ => click(&mut app, (frame.x - 1, frame.y)),
                     }
 
                     assert!(app.form.is_none(), "{key} {way_out}");
@@ -3287,7 +3239,7 @@ mod tests {
             type_keys(&mut app, "keep me");
             render(&mut app, 120, 34);
 
-            click(&mut app, 0, 0);
+            click(&mut app, (0, 0));
 
             let shown = screen(&mut app, (120, 34));
             assert!(shown.contains("keep me"), "{keys:?} {row}: {shown}");
@@ -3583,7 +3535,7 @@ mod tests {
         let branch = app.hits.place(&Does::Row(super::Row::Branch)).unwrap();
 
         click_on(&mut app, agent);
-        click(&mut app, branch.x + 10, branch.y);
+        click(&mut app, (branch.x + 10, branch.y));
         type_keys(&mut app, "b");
         press(&mut app, KeyCode::Enter);
 
@@ -4040,7 +3992,7 @@ mod tests {
             type_keys(&mut app, &format!("{command} keep me"));
             press(&mut app, KeyCode::Enter);
             render(&mut app, 120, 34);
-            click(&mut app, 0, 0);
+            click(&mut app, (0, 0));
             assert!(screen(&mut app, (120, 34)).contains("keep me"), "{command}");
         }
         // Also while the daemon is asked, because it can refuse.
@@ -4048,7 +4000,7 @@ mod tests {
         type_keys(&mut app, ":reject keep me");
         press(&mut app, KeyCode::Enter);
         render(&mut app, 120, 34);
-        click(&mut app, 0, 0);
+        click(&mut app, (0, 0));
         assert!(screen(&mut app, (120, 34)).contains("keep me"));
     }
 
@@ -4381,10 +4333,10 @@ mod tests {
 
             app.event(Event::Paste("pasted".to_owned()));
             type_keys(&mut app, "typed");
-            click(&mut app, row.0, row.1);
+            click(&mut app, row);
             if app.has_dialog_text() {
                 // Beside it, which would close it without a text.
-                click(&mut app, 0, size.1 - 1);
+                click(&mut app, (0, size.1 - 1));
             }
             press(&mut app, KeyCode::Enter);
 

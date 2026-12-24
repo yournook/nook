@@ -224,7 +224,7 @@ fn said(error: impl Into<anyhow::Error>) -> String {
 
 /// The Git repositories to offer: the one in the folder `first` unless it is
 /// registered, and then those beside the registered ones and below `home`.
-pub(crate) fn find_repositories(
+fn find_repositories(
     nook: &NookDir,
     home: Option<&Path>,
     first: Option<PathBuf>,
@@ -261,7 +261,7 @@ fn listed(nook: &NookDir) -> Result<Vec<(Project, String)>, String> {
 
 /// Does `work`, and reads the projects again, because a label changes when another
 /// project with the same name comes or goes.
-pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, String> {
+fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, String> {
     let added = match work {
         Work::Add(folder, file) => Some(add(nook, &folder, file)?),
         Work::Rename(project, name) => {
@@ -378,10 +378,11 @@ mod tests {
 
     use nook_core::init::{NookToml, Preset};
     use nook_core::paths::NookDir;
-    use nook_core::project::{DisplayName, ProjectName, Registry};
+    use nook_core::project::{DisplayName, Registry};
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{File, Got, Offer, Want, Work, change_projects, find_repositories};
+    use crate::fixtures::name;
     use crate::project_form::How;
 
     fn adding(folder: &Path) -> Work {
@@ -396,10 +397,6 @@ mod tests {
 
     fn nook(home: &TempHome) -> NookDir {
         NookDir::new(home.nook_dir())
-    }
-
-    fn name(name: &str) -> ProjectName {
-        name.parse().unwrap()
     }
 
     fn display(name: &str) -> DisplayName {

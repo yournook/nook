@@ -202,7 +202,17 @@ pub(crate) fn scrolled(
     })
 }
 
-/// What is said at the right end of the lower edge of a frame.
+/// How many of the `total` rows of a list are above and below the `room` rows from `first`,
+/// for [`edge_hint`]. Empty if all of them are in view.
+pub(crate) fn out_of_view(first: usize, room: usize, total: usize) -> String {
+    let below = total.saturating_sub(first + room);
+    if first + below == 0 {
+        return String::new();
+    }
+    format!("↑ {first}  ↓ {below} more")
+}
+
+/// What is said at the right end of the lower edge of a frame, if it is not empty.
 pub(crate) fn edge_hint(canvas: &mut Canvas<'_>, area: Rect, hint: &str, theme: Theme) {
     let wanted = columns(hint);
     if wanted > 0 && wanted.saturating_add(6) <= area.width && area.height > 0 {
@@ -270,4 +280,18 @@ pub(crate) fn error_below_list(error: Option<&str>, width: u16, rows: u16) -> (V
     let error = wrap(error, usize::from(width), usize::from(rows.max(1)));
     let taken = u16::try_from(error.len()).unwrap_or(1) - 1;
     (error, rows - taken)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::out_of_view;
+
+    #[test]
+    fn a_list_says_how_much_of_it_is_out_of_view_and_nothing_if_all_is_in_view() {
+        assert_eq!(out_of_view(0, 3, 3), "");
+        assert_eq!(out_of_view(0, 5, 3), "");
+        assert_eq!(out_of_view(0, 3, 5), "↑ 0  ↓ 2 more");
+        assert_eq!(out_of_view(1, 3, 5), "↑ 1  ↓ 1 more");
+        assert_eq!(out_of_view(2, 3, 5), "↑ 2  ↓ 0 more");
+    }
 }

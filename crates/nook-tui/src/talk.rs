@@ -725,13 +725,12 @@ mod tests {
     use crate::asker::{Then, Want};
     use std::time::{Duration, SystemTime};
 
-    use nook_core::protocol::{Request, Response, SessionOutput};
+    use nook_core::protocol::{Request, Response};
     use nook_core::task::{Task, TaskId, TaskState};
     use nook_core::terminal::TerminalSize;
     use nook_core::transition::{Trigger, transitions};
     use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-        MouseEventKind,
+        Event, KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEventKind,
     };
 
     use super::{Answered, Phase, control};
@@ -745,10 +744,6 @@ mod tests {
     use nook_core::changes::{Change, ChangesSoFar};
 
     const SIZE: (u16, u16) = (120, 34);
-
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
-    }
 
     fn interactive(overview: Task) -> Task {
         Task {
@@ -771,18 +766,6 @@ mod tests {
         let mut app = board();
         talk_to(&mut app, 5, SIZE, output.as_bytes());
         app
-    }
-
-    fn press(app: &mut App, key: impl Into<KeyEvent>) {
-        app.event(Event::Key(key.into()));
-    }
-
-    fn print(app: &mut App, output: &str) {
-        let bytes = output.as_bytes().to_vec();
-        tell(
-            app,
-            What::Message(Response::SessionOutput(SessionOutput { bytes })),
-        );
     }
 
     /// What the agent was sent since the last call.
@@ -1478,15 +1461,6 @@ mod tests {
         assert_eq!(started(&mut app), []);
         let said = Bottom::Wrong("Task 6 was merged, so its worktree is gone.".to_owned());
         assert_eq!(app.bottom, said);
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
     }
 
     #[test]

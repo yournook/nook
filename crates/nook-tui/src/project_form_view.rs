@@ -7,7 +7,9 @@ use ratatui::style::Style;
 use crate::app::App;
 use crate::canvas::Canvas;
 use crate::form_view::{VALUE_AT, WIDTH, centered, field};
-use crate::parts::{Button, Look, buttons, edge_hint, error_below_list, row_ground};
+use crate::parts::{
+    Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
+};
 use crate::project_form::{Change, PATH_HINT, ProjectForm};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -102,14 +104,8 @@ fn draw_add(
         }
     }
     let rows = form.rows().len();
-    let visible = usize::from(listed);
-    let (first, below) = (
-        form.first_row,
-        rows.saturating_sub(form.first_row + visible),
-    );
-    if first + below > 0 {
-        edge_hint(canvas, frame, &format!("↑ {first}  ↓ {below} more"), theme);
-    }
+    let hint = out_of_view(form.first_row, usize::from(listed), rows);
+    edge_hint(canvas, frame, &hint, theme);
     let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "add").filled(Hue::Blue));
     let hint = Some("↑ ↓  choose");
     last_row(form, (canvas, look, hits), last, (adds, hint, Hue::Blue));
@@ -141,10 +137,7 @@ fn repositories(
     let rows = form.rows();
     let visible = usize::from(area.height);
     let at = form.at(rows.len());
-    let first = form
-        .first_row
-        .min(rows.len().saturating_sub(visible))
-        .clamp((at + 1).saturating_sub(visible), at);
+    let first = scrolled(form.first_row, Some(at..=at), visible, rows.len());
     form.first_row = first;
     let name_width = (area.width / 3).clamp(6, NAME_WIDTH);
     let path_at = area.x + name_width + 1;

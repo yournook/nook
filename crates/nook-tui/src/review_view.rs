@@ -11,7 +11,7 @@ use crate::form::Form;
 use crate::form_view::{VALUE_AT, WIDTH, agents, centered};
 use crate::issues_view::tabs;
 use crate::number::Numbered;
-use crate::parts::{Button, scrolled};
+use crate::parts::{Button, out_of_view, scrolled};
 use crate::review::{Entry, can_be_added, ignored};
 use crate::text::wrap_words;
 use crate::theme::Hue;
@@ -80,13 +80,9 @@ pub(crate) fn draw(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) {
         ui.hits.push((row, Does::Planned(entry.number())));
         draw_entry(&mut ui, row, (place + 1, place == at), entry);
     }
-    let below = count.saturating_sub(first + visible);
-    let more = if first + below > 0 {
-        format!("↑ {first}  ↓ {below} more   ")
-    } else {
-        String::new()
-    };
-    ui.hint(frame, &format!("{more}↑ ↓  choose   ← →  another agent"));
+    let more = out_of_view(first, visible, count);
+    let hint = format!("{more}   ↑ ↓  choose   ← →  another agent");
+    ui.hint(frame, hint.trim_start());
     if count == 0 && !form.review.is_reading {
         ui.put(area.row(0), "Nothing to create.", dim);
     }

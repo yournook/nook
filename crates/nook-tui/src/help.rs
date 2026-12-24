@@ -402,9 +402,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use nook_core::task::{TaskId, TaskState};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
     use ratatui::layout::Rect;
 
     use super::{Meaning, Topic};
@@ -419,23 +417,6 @@ mod tests {
     use crate::ui::Does;
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn click(app: &mut App, at: (u16, u16)) {
-        mouse(app, MouseEventKind::Down(MouseButton::Left), at);
-    }
 
     fn middle(area: Rect) -> (u16, u16) {
         (area.x + area.width / 2, area.y)

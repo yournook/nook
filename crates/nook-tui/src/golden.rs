@@ -14,9 +14,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::usage::LimitKind;
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
@@ -718,12 +716,7 @@ fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
             (MouseEventKind::Down(MouseButton::Left), 3, 1),
             (MouseEventKind::Drag(MouseButton::Left), 20, 3),
         ] {
-            app.event(Event::Mouse(MouseEvent {
-                kind,
-                column: area.x + column,
-                row: area.y + row,
-                modifiers: KeyModifiers::NONE,
-            }));
+            mouse(&mut app, kind, (area.x + column, area.y + row));
         }
         app
     };

@@ -4,7 +4,6 @@
 use nook_core::issue::OpenIssues;
 use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::TaskId;
-use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
 use crate::app::App;
@@ -20,7 +19,7 @@ pub(crate) const REFUSED: &str = "the task was changed by another client while t
      decide whether you still want to do this, because the answer may be another one";
 
 /// Why there is no plan, with what to do at the end.
-pub(crate) const NO_PLAN: &str = "the branch nook/11 cannot be pushed, because the repository has no remote that \
+const NO_PLAN: &str = "the branch nook/11 cannot be pushed, because the repository has no remote that \
      git may push to; add one with `git remote add origin <url>`, or choose one with \
      `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
      GitHub, and then open this dialog again";
@@ -81,18 +80,6 @@ fn projects(size: Size) -> App {
     app
 }
 
-/// Only presses `keys`, so that what was asked for is not answered.
-fn press_only(app: &mut App, keys: &str) {
-    for key in keys.chars() {
-        let key = if key == '\n' {
-            KeyCode::Enter
-        } else {
-            KeyCode::Char(key)
-        };
-        app.event(Event::Key(key.into()));
-    }
-}
-
 /// The dialog after each of the `steps`, each of which is drawn before the next.
 fn after(make: impl Fn(Size) -> App + 'static, steps: &'static [&'static str]) -> Make {
     Box::new(move |size| {
@@ -112,7 +99,7 @@ fn asking(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     Box::new(move |size| {
         let mut app = make(size);
         app.asks.clear();
-        press_only(&mut app, key);
+        type_keys(&mut app, key);
         app
     })
 }
@@ -131,7 +118,7 @@ fn without(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
 fn refused(make: Make) -> Make {
     Box::new(move |size| {
         let mut app = make(size);
-        press_only(&mut app, "\n");
+        type_keys(&mut app, "\n");
         answers::refuse_last(&mut app, REFUSED);
         // A dialog with a plan asks for it again.
         press_keys(&mut app, "");
@@ -141,7 +128,7 @@ fn refused(make: Make) -> Make {
 
 fn issue_of_a_note(size: Size) -> App {
     let mut app = noted(size);
-    press_only(&mut app, "I");
+    type_keys(&mut app, "I");
     give_draft(&mut app, Ok(note_draft(&with_a_note().1)));
     render(&mut app, size.0, size.1);
     app
@@ -152,7 +139,7 @@ fn no_issues(size: Size) -> App {
     app.asks.clear();
     press_keys(&mut app, "n");
     app.asks.clear();
-    app.event(Event::Key(crate::parts::control('t')));
+    press(&mut app, control('t'));
     let form = app.form.as_ref().expect("a dialog is open").number;
     let none = OpenIssues {
         issues: Vec::new(),
@@ -165,7 +152,7 @@ fn no_issues(size: Size) -> App {
 /// A merge of which the repository allows one way only.
 fn one_method(size: Size) -> App {
     let mut app = ready(size);
-    press_only(&mut app, "m");
+    type_keys(&mut app, "m");
     let form = app.form.as_ref().expect("a dialog is open").number;
     let mut plan = merge_plan();
     plan.methods.truncate(1);
@@ -183,7 +170,7 @@ fn given_up(size: Size) -> App {
 /// A push of commits into the pull request that is open.
 fn push(size: Size) -> App {
     let mut app = chosen(11)(size);
-    press_only(&mut app, "p");
+    type_keys(&mut app, "p");
     let form = app.form.as_ref().expect("a dialog is open").number;
     app.answered(answers::plan(form, Ok(plan(11, Some(40)))));
     app
@@ -223,7 +210,7 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
             Box::new(|size| {
                 let mut app = after(chosen(12), &["n"])(size);
                 app.asks.clear();
-                app.event(Event::Key(crate::parts::control('t')));
+                press(&mut app, control('t'));
                 answers::refuse_last(&mut app, NO_PLAN);
                 app
             }),

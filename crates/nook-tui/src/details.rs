@@ -154,16 +154,15 @@ pub(crate) struct Item {
 /// patch, where each column counts. Everything else was written in sentences, also the
 /// code blocks and tables in what an agent said, so it is broken between words.
 fn doc_of(show: &Show) -> Option<Doc> {
-    let doc = match show {
-        Show::Read(_) => return None,
+    match show {
+        Show::Read(_) => None,
         Show::Text(text) => {
             let mut doc = Doc::new(Kind::Plain);
             doc.push(text.as_bytes());
-            doc
+            Some(doc.broken(Breaks::BetweenWords))
         }
-        Show::Styled(lines) => Doc::styled(lines.iter().map(|(kind, text)| (*kind, text.as_str()))),
-    };
-    Some(doc.broken(Breaks::BetweenWords))
+        Show::Styled(lines) => Some(Doc::written(lines)),
+    }
 }
 
 /// Whether the user has looked at `signal` of the task.
@@ -177,7 +176,7 @@ fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
 }
 
 /// What a signal is about, in the fewest words.
-pub(crate) fn about_of(signal: &Signal) -> Option<String> {
+fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
@@ -1700,9 +1699,7 @@ mod tests {
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
     use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
     use nook_core::task::{Task, TaskId, TaskState};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
     use super::{ItemId, Pane, Show};
     use crate::app::App;
@@ -1725,28 +1722,11 @@ mod tests {
         app
     }
 
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)));
-    }
-
     /// Presses a key, and reads what is chosen then.
     fn press_and_read(app: &mut App, code: KeyCode) -> String {
         press(app, code);
         answer(app, &named);
         screen(app)
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn click(app: &mut App, at: (u16, u16)) {
-        mouse(app, MouseEventKind::Down(MouseButton::Left), at);
     }
 
     /// The column and the row of `what` on the screen.

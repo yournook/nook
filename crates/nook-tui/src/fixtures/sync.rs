@@ -8,7 +8,7 @@ use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
 use nook_core::protocol::Request;
 use nook_core::subscription::LiveTasks;
 use ratatui::buffer::Cell;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 
 use super::*;
 use crate::app::Bottom;
@@ -108,28 +108,6 @@ pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
     tell_sync(&mut app, Some(sync_of_three()));
     render(&mut app, size.0, size.1);
     app
-}
-
-fn press(app: &mut App, code: KeyCode) {
-    app.event(Event::Key(code.into()));
-}
-
-/// Presses these keys and leaves what they ask for where it is.
-fn type_keys(app: &mut App, keys: &str) {
-    for key in keys.chars() {
-        press(
-            app,
-            match key {
-                '\n' => KeyCode::Enter,
-                '\u{1b}' => KeyCode::Esc,
-                key => KeyCode::Char(key),
-            },
-        );
-    }
-}
-
-fn screen(app: &mut App, size: (u16, u16)) -> String {
-    text(&render(app, size.0, size.1))
 }
 
 /// The only thing that the app asks the daemon for.
@@ -802,12 +780,7 @@ fn first_row(app: &mut App) -> String {
 }
 
 fn wheel(app: &mut App, kind: MouseEventKind) {
-    app.event(Event::Mouse(MouseEvent {
-        kind,
-        column: 40,
-        row: 10,
-        modifiers: KeyModifiers::NONE,
-    }));
+    mouse(app, kind, (40, 10));
 }
 
 #[test]
@@ -868,12 +841,7 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
     let click = |app: &mut App, does: &Does| {
         screen(app, NARROW);
         let area = app.hits.place(does).unwrap();
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: area.right() - 1,
-            row: area.y,
-            modifiers: KeyModifiers::NONE,
-        }));
+        super::click(app, (area.right() - 1, area.y));
     };
     click(&mut app, &Does::Key(KeyCode::Char('A').into()));
     click(&mut app, &Does::Pick(1));

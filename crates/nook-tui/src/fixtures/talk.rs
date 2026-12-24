@@ -24,7 +24,12 @@ pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
     });
     let size: TerminalSize = given.expect("the session was opened");
     tell(app, What::Message(Response::SessionResized(size)));
-    let bytes = output.to_vec();
+    print(app, output);
+}
+
+/// Has the agent of the open conversation print `output` on its screen.
+pub(crate) fn print(app: &mut App, output: &(impl AsRef<[u8]> + ?Sized)) {
+    let bytes = output.as_ref().to_vec();
     tell(
         app,
         What::Message(Response::SessionOutput(SessionOutput { bytes })),

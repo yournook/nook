@@ -12,7 +12,7 @@ use crate::app::{App, Bottom};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::number::Numbered;
-use crate::parts::{Button, scrolled};
+use crate::parts::{Button, out_of_view, scrolled};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::view::widths;
@@ -147,10 +147,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         let is_chosen = closed.selected == Some(overview.id);
         closed_row(ui, row, overview, is_chosen, widths, app.clock);
     }
-    let below = tasks.len().saturating_sub(first + closed.room);
-    if first > 0 || below > 0 {
-        ui.hint(frame, &format!("↑ {first}  ↓ {below} more"));
-    }
+    ui.hint(frame, &out_of_view(first, closed.room, tasks.len()));
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
@@ -216,11 +213,9 @@ fn closed_row(
 mod tests {
     use crate::fixtures::answers::Asked;
     use nook_core::protocol::{Request, Response};
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{Task, TaskState};
     use nook_core::worktree::{DropOutcome, Ended};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::KeyCode;
     use ratatui::layout::Rect;
 
     use crate::app::{App, Bottom};
@@ -230,25 +225,8 @@ mod tests {
 
     const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
-    }
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
-    }
-
     fn click_on(app: &mut App, area: Rect) {
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: area.x,
-            row: area.y,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn screen(app: &mut App, size: (u16, u16)) -> String {
-        text(&render(app, size.0, size.1))
+        click(app, (area.x, area.y));
     }
 
     fn dropped(number: u64, seconds: u64) -> Task {

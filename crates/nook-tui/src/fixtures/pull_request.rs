@@ -275,7 +275,7 @@ pub(crate) fn test_fails_on_github() -> PullRequestStatus {
 }
 
 /// What GitHub says when `main` changed the files of the task, and the checks passed.
-pub(crate) fn main_moved_on() -> PullRequestStatus {
+fn main_moved_on() -> PullRequestStatus {
     use PullRequestCheckOutcome::Passed;
     let status = with_check(with_check(github(), "build", Passed), "test", Passed);
     conflicting(status, Some(&["src/export.ts", "src/main.ts"]))
@@ -306,7 +306,7 @@ fn title_of(overview: &Task) -> String {
 /// The tasks of [`like_the_design`], and the results of task 12, which passed, and
 /// whose pull request has the `status` of GitHub, as in the picture
 /// `pull-request-details`.
-pub(crate) fn like_the_design_with_a_review(status: PullRequestStatus) -> (Vec<Task>, Results) {
+fn like_the_design_with_a_review(status: PullRequestStatus) -> (Vec<Task>, Results) {
     let (mut tasks, _) = like_the_design();
     let chosen = by_id(&mut tasks, 12);
     with_github(chosen, status);

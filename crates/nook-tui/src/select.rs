@@ -631,11 +631,8 @@ mod tests {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use nook_core::protocol::{Response, SessionOutput};
     use nook_core::task::TaskState;
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
     use ratatui::style::Modifier;
     use unicode_segmentation::UnicodeSegmentation;
 
@@ -644,7 +641,7 @@ mod tests {
     use crate::reader::{Piece, Read};
     use crate::said::STAYS;
     use crate::select::Place;
-    use crate::session::{Command, What};
+    use crate::session::Command;
     use crate::text::width;
     use crate::theme::Scheme;
 
@@ -678,14 +675,6 @@ mod tests {
         app
     }
 
-    fn print(app: &mut App, output: &str) {
-        let bytes = output.as_bytes().to_vec();
-        tell(
-            app,
-            What::Message(Response::SessionOutput(SessionOutput { bytes })),
-        );
-    }
-
     fn draw(app: &mut App) -> String {
         text(&render(app, SIZE.0, SIZE.1))
     }
@@ -704,15 +693,6 @@ mod tests {
     fn end_of(app: &mut App, part: &str) -> (u16, u16) {
         let (x, y) = place(app, part);
         (x + u16::try_from(width(part)).unwrap() - 1, y)
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
     }
 
     fn click(app: &mut App, at: (u16, u16)) {

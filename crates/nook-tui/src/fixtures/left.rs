@@ -13,7 +13,7 @@ use crate::theme::Scheme;
 /// Task 11 of [`like_the_design`], which passed. Its setup left something that could not be
 /// found, and its gate a daemon of a build tool and a program whose arguments try to control
 /// the terminal.
-pub(crate) fn with_processes_left() -> (Task, Results) {
+fn with_processes_left() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
     let files = [("src/mailer.rs", Some((12, 5)))];

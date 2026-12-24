@@ -1,0 +1,55 @@
+//! What a user does with the keys and the mouse, and what they see then.
+
+use nook_core::project::ProjectName;
+use nook_core::task::TaskId;
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+
+use super::{render, text};
+use crate::app::App;
+
+pub(crate) fn id(number: u64) -> TaskId {
+    TaskId::new(number).unwrap()
+}
+
+pub(crate) fn name(name: &str) -> ProjectName {
+    name.parse().unwrap()
+}
+
+/// The whole screen as text.
+pub(crate) fn screen(app: &mut App, size: (u16, u16)) -> String {
+    text(&render(app, size.0, size.1))
+}
+
+pub(crate) fn press(app: &mut App, key: impl Into<KeyEvent>) {
+    app.event(Event::Key(key.into()));
+}
+
+/// Presses a key for each of `keys`, where `\n` is enter and `\u{1b}` is esc. Unlike
+/// [`press_keys`](super::press_keys), it leaves what they ask for where it is.
+pub(crate) fn type_keys(app: &mut App, keys: &str) {
+    for key in keys.chars() {
+        let key = match key {
+            '\n' => KeyCode::Enter,
+            '\u{1b}' => KeyCode::Esc,
+            key => KeyCode::Char(key),
+        };
+        press(app, key);
+    }
+}
+
+/// Does `kind` with the mouse at a column and a row.
+pub(crate) fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
+    app.event(Event::Mouse(MouseEvent {
+        kind,
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    }));
+}
+
+/// Presses the left button at a column and a row, which is what most places wait for.
+pub(crate) fn click(app: &mut App, at: (u16, u16)) {
+    mouse(app, MouseEventKind::Down(MouseButton::Left), at);
+}

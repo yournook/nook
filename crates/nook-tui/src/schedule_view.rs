@@ -12,7 +12,7 @@ use crate::card::title;
 use crate::form::{Form, Purpose};
 use crate::form_view::{WIDTH, centered, draw_chip, field};
 use crate::parts::{
-    Button, Look, buttons, columns, edge_hint, error_below_list, row_ground, scrolled,
+    Button, Look, buttons, columns, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
 use crate::schedule::{PRIORITIES, state_said};
 use crate::text::fit;
@@ -142,10 +142,8 @@ pub(crate) fn draw(
         draw_task(task, is_chosen, index == at, canvas, look, row(y));
         hits.push((row(y), Does::After(task.id)));
     }
-    let below = tasks.len().saturating_sub(first + visible);
-    if first + below > 0 {
-        edge_hint(canvas, frame, &format!("↑ {first}  ↓ {below} more"), theme);
-    }
+    let hint = out_of_view(first, visible, tasks.len());
+    edge_hint(canvas, frame, &hint, theme);
     let errors_at = height - 2 - u16::try_from(error.len()).unwrap_or(0);
     for (line, y) in error.iter().zip(errors_at..) {
         canvas.put(frame.x + 2, frame.y + y, line, theme.bold(Hue::Red));

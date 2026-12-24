@@ -4,19 +4,13 @@ use nook_core::protocol::Request;
 use nook_core::queue::{Priority, Reschedule};
 use nook_core::scheduler::Work;
 use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::*;
 use crate::app::{App, Bottom};
 use crate::form::Purpose;
 use crate::theme::Scheme;
 use crate::ui::Does;
-
-fn id(number: u64) -> TaskId {
-    TaskId::new(number).unwrap()
-}
 
 /// The task `number` with a title, which waits for the tasks in `after`.
 fn named_task(number: u64, title: &str, state: TaskState, after: &[u64]) -> Task {
@@ -94,10 +88,6 @@ fn start(chosen: u64, steps: &[&str]) -> App {
     after_keys(Scheme::Plain, SIZE, chosen, steps)
 }
 
-fn press(app: &mut App, code: KeyCode) {
-    app.event(Event::Key(code.into()));
-}
-
 fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
@@ -173,12 +163,7 @@ fn click(app: &mut App, does: &Does) {
     render(app, SIZE.0, SIZE.1);
     let place = app.hits.places.iter().rev().find(|(_, it)| it == does);
     let area = place.expect("nothing there does that").0;
-    app.event(Event::Mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: area.x,
-        row: area.y,
-        modifiers: KeyModifiers::NONE,
-    }));
+    super::click(app, (area.x, area.y));
 }
 
 #[test]
@@ -309,12 +294,7 @@ fn esc_and_a_click_beside_the_list_bring_the_earlier_choice_back() {
     assert_shows(&mut app, "task 2  Add a login page");
     press_keys(&mut app, "  ");
     assert_shows(&mut app, "2 chosen");
-    app.event(Event::Mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: 0,
-        row: 12,
-        modifiers: KeyModifiers::NONE,
-    }));
+    super::click(&mut app, (0, 12));
     assert_shows(&mut app, "task 2  Add a login page");
     assert_shows(&mut app, "Change when task 4 starts");
 }
@@ -340,12 +320,7 @@ fn clicks_choose_the_priority_and_the_earlier_tasks() {
 fn the_wheel_moves_the_mark_in_the_list_and_stops_at_its_ends() {
     let wheel = |app: &mut App, kind| {
         render(app, SIZE.0, SIZE.1);
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column: 40,
-            row: 12,
-            modifiers: KeyModifiers::NONE,
-        }));
+        mouse(app, kind, (40, 12));
     };
     for (kind, chosen) in [
         (MouseEventKind::ScrollDown, 2),

@@ -362,9 +362,7 @@ mod tests {
     use nook_core::event::LeftProcess;
     use nook_core::init::{HOW_TO_COMMIT, NookToml};
     use nook_core::protocol::{TrialProgress, TrialStep};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
     use crate::app::{App, Bottom};
     use crate::asker::{File, Work};
@@ -379,29 +377,6 @@ mod tests {
 
     /// What happens to a trial before the user agreed to one.
     const NOTHING: [Command; 0] = [];
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for key in keys.chars() {
-            press(app, KeyCode::Char(key));
-        }
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn click(app: &mut App, at: (u16, u16)) {
-        mouse(app, MouseEventKind::Down(MouseButton::Left), at);
-    }
 
     fn screen(app: &mut App) -> String {
         text(&render(app, 120, 34))

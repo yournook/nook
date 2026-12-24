@@ -10,6 +10,7 @@ use std::ops::Range;
 
 use nook_client::text::{lines, one_line};
 use nook_core::task_log::reports_failure;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::details::operations::REFUSED;
@@ -99,6 +100,12 @@ impl Doc {
             doc.add(kind, text);
         }
         doc
+    }
+
+    /// The same for sentences, which are broken between words.
+    pub(crate) fn written(lines: &[(LineKind, String)]) -> Self {
+        let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
+        Self::styled(lines).broken(Breaks::BetweenWords)
     }
 
     /// The same text, with its rows broken as `breaks` says.
@@ -560,10 +567,26 @@ impl Pager {
         let half = isize::try_from(self.size.1 / 2).unwrap_or(1).max(1);
         self.scroll(if down { half } else { -half });
     }
+
+    /// Does what `key` does to the text of a dialog, which is not shown beside another part.
+    pub(crate) fn key(&mut self, key: KeyEvent) {
+        let is_control = key.modifiers == KeyModifiers::CONTROL;
+        match key.code {
+            KeyCode::Char('d') if is_control => self.half_page(true),
+            KeyCode::Char('u') if is_control => self.half_page(false),
+            _ if is_control => {}
+            KeyCode::Char('j') | KeyCode::Down => self.scroll(1),
+            KeyCode::Char('k') | KeyCode::Up => self.scroll(-1),
+            KeyCode::Char('g') | KeyCode::Home => self.go_to_start(),
+            KeyCode::Char('G') | KeyCode::End => self.go_to_end(),
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use unicode_segmentation::UnicodeSegmentation;
 
     use super::{Breaks, Doc, Kind, LineKind, MAX_LINE, Pager};
@@ -646,6 +669,34 @@ mod tests {
         assert_eq!(view(&mut pager, 3, 3), ["1", "abc", "def"]);
         pager.half_page(true);
         assert_eq!(view(&mut pager, 3, 3), ["abc", "def", "3"]);
+    }
+
+    #[test]
+    fn the_keys_of_a_dialog_scroll_its_text() {
+        let control = |char| KeyEvent::new(KeyCode::Char(char), KeyModifiers::CONTROL);
+        let plain = |char| KeyEvent::from(KeyCode::Char(char));
+        let mut pager = Pager::new(doc(b"1\n2\n3\n4\n5\n6\n7\n8\n9\n"), false);
+        assert_eq!(view(&mut pager, 3, 4)[0], "1");
+        for (key, first) in [
+            (plain('j'), "2"),
+            (KeyCode::Down.into(), "3"),
+            (plain('k'), "2"),
+            (KeyCode::Up.into(), "1"),
+            (control('d'), "3"),
+            // Without ctrl, these two are no keys of the text, and with it, the others are none.
+            (plain('d'), "3"),
+            (plain('u'), "3"),
+            (control('j'), "3"),
+            (control('G'), "3"),
+            (control('u'), "1"),
+            (plain('G'), "6"),
+            (plain('g'), "1"),
+            (KeyCode::End.into(), "6"),
+            (KeyCode::Home.into(), "1"),
+        ] {
+            pager.key(key);
+            assert_eq!(view(&mut pager, 3, 4)[0], first, "{key:?}");
+        }
     }
 
     #[test]

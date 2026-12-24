@@ -296,8 +296,18 @@ impl App {
         });
     }
 
-    /// Opens `url`, which is the page of what is called `name`.
-    pub(crate) fn open_in_the_browser(&mut self, name: &str, url: String) {
+    /// Opens `url`, which is the page of what is called `name`, or says that it is none on
+    /// GitHub.
+    pub(crate) fn open_if_on_github(&mut self, name: &str, url: String) {
+        // Nothing but a page is ever passed to the program that opens it.
+        if url.starts_with(GITHUB) {
+            self.open_in_the_browser(name, url);
+        } else {
+            self.bottom = Bottom::Wrong(format!("The address of {name} is not on GitHub."));
+        }
+    }
+
+    fn open_in_the_browser(&mut self, name: &str, url: String) {
         self.bottom = Bottom::done(format!("Opening {name} in the browser."));
         self.asks.push(Ask {
             want: Want::Open(url),
@@ -314,9 +324,7 @@ mod tests {
     use nook_core::protocol::{Request, Response};
     use nook_core::scheduler::{NewTask, Work};
     use nook_core::task::{Task, TaskId, TaskState};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
     use ratatui::layout::Rect;
 
     use crate::app::{App, Bottom};
@@ -329,28 +337,13 @@ mod tests {
 
     const SIZE: (u16, u16) = (120, 34);
 
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)));
-    }
-
     /// Presses the key for the other tab.
     fn switch(app: &mut App) {
-        app.event(Event::Key(control('t')));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for key in keys.chars() {
-            press(app, KeyCode::Char(key));
-        }
+        press(app, control('t'));
     }
 
     fn click(app: &mut App, area: Rect) {
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column: area.x + 2,
-            row: area.y,
-            modifiers: KeyModifiers::NONE,
-        }));
+        crate::fixtures::click(app, (area.x + 2, area.y));
     }
 
     fn screen(app: &mut App) -> String {
@@ -836,6 +829,16 @@ mod tests {
         };
         click(&mut app, title);
         shows(&mut app, "New task for issue #10");
+    }
+
+    #[test]
+    fn a_list_that_is_all_in_view_has_nothing_in_its_edge() {
+        let few = OpenIssues {
+            has_more: true,
+            ..issues()
+        };
+        let mut app = picking(Ok(few));
+        assert!(!screen(&mut app).contains("older ones on GitHub"));
     }
 
     #[test]

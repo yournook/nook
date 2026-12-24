@@ -118,6 +118,11 @@ mod tests {
     use super::OTHER_AGENT;
 
     #[test]
+    fn its_settings_are_in_a_directory_of_its_own() {
+        assert_eq!(OTHER_AGENT.settings(), format!(".{}", OTHER_AGENT.name()));
+    }
+
+    #[test]
     fn its_hook_reads_and_answers_the_common_form() {
         let hook = OTHER_AGENT.hook().unwrap();
 

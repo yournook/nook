@@ -7,7 +7,7 @@ use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
 use crate::event::{Decider, Decision, Verdict};
-use crate::issue::event::samples::sample_change;
+use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
@@ -43,9 +43,10 @@ pub(crate) fn sample_task() -> TaskReport {
             task: TaskId::new(5).unwrap(),
             state: TaskState::NeedsReview,
         }],
+        blocked_by: sample_blockers(),
         about_earlier: Some("task 6 has commit c2 now, and this one has its commit c1".to_owned()),
         priority: Priority::Low,
-        turn: Some(sample_turn()),
+        turn: Some(Box::new(sample_turn())),
         activity: None,
     }
 }
@@ -164,8 +165,9 @@ pub(crate) fn sample_sync() -> IssueSync {
         left_out: vec![LeftOut {
             number: 7,
             title: "Fix it".to_owned(),
-            reason: "it is blocked by #4".to_owned(),
+            reason: "it would wait for itself: #7 needs #8 needs #7".to_owned(),
         }],
+        circles: vec!["#7 needs #8 needs #7".to_owned()],
     }
 }
 

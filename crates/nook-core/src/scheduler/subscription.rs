@@ -7,7 +7,7 @@ use std::num::NonZeroUsize;
 
 use super::Scheduler;
 use crate::Error;
-use crate::config::load_project;
+use crate::config::{Config, load_project};
 use crate::error::describe;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
@@ -47,15 +47,20 @@ impl Scheduler {
 
     /// The limit of active tasks of `project`, as configured now, or `None` if it cannot be read.
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
+        { self.config_of(project).await }.map(|config| config.max_parallel)
+    }
+
+    /// The settings of `project` as they are now, or `None` if they cannot be read.
+    pub(super) async fn config_of(&self, project: &ProjectName) -> Option<Config> {
         let name = project.clone();
         let loaded = { self.blocking(move |this| load_project(&this.0.nook, &name)) }.await;
         match loaded {
-            Ok((_, loaded)) => Some(loaded.config.max_parallel),
+            Ok((_, loaded)) => Some(loaded.config),
             Err(error) => {
                 tracing::debug!(
                     project = project.as_str(),
                     error = describe(&error),
-                    "could not read max_parallel"
+                    "could not read the settings of the project"
                 );
                 None
             }

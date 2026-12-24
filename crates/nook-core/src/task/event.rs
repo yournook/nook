@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::dependency::Blocker;
 use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
@@ -50,10 +51,14 @@ pub struct TaskCreated {
     /// drops it until it starts. `false` in events older than this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_label: bool,
-    /// The tasks that have to be done before this one starts. Empty in events older than
+    /// The tasks that the user wants done before this one starts. Empty in events older than
     /// this field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
+    /// The issues that block that of the task on GitHub. Empty in events older than this
+    /// field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<Blocker>,
     /// The priority that the user gave the task. `normal` in events older than this field.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
@@ -146,6 +151,7 @@ pub(crate) mod samples {
 
     use super::{StateChanged, TaskCreated};
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
+    use crate::issue::event::samples::sample_blockers;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
     use crate::protocol::samples::fix::sample_faults;
@@ -171,6 +177,7 @@ pub(crate) mod samples {
                     title: Some("Fix \"it\"".parse().unwrap()),
                     by_label: true,
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
+                    blocked_by: sample_blockers(),
                     priority: Priority::Low,
                 }),
             ),

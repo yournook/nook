@@ -6,6 +6,9 @@
 //! said that the pull request was merged, and that has the change however it was merged. If
 //! the branch here does not have that commit, it is fetched, and the branch stays as it is.
 //!
+//! An issue that was closed without a task can be done in any commit of that branch. So the
+//! start has the last one that the branch had when Nook saw that the issue was closed.
+//!
 //! A change that is not merged is in the commit of its task that passed. If the changes are
 //! in several commits, Nook merges those. That makes objects only: no ref moves, and no file
 //! of a worktree is written, also if there is a conflict.
@@ -17,6 +20,7 @@ use std::path::Path;
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
+use crate::dependency::BlockerStatus;
 use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
 use crate::git::git;
@@ -71,11 +75,16 @@ impl Starts<'_> {
     /// Fails if one of them is not done, if a commit is neither here nor on GitHub, and if
     /// git fails.
     pub(crate) fn find(&self, store: &EventStore, task: &Task) -> Result<Start, Error> {
-        let mut ids = task.after.clone();
+        let mut ids = task.needs();
         ids.sort_unstable();
         let earlier = ids.into_iter().map(|id| self.read(store, id));
         let earlier: Vec<Earlier> = earlier.collect::<Result<_, _>>()?;
-        let (parts, from_github) = self.parts(&earlier)?;
+        let closed = { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
+            BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
+            _ => None,
+        });
+        let closed: Vec<&str> = closed.collect();
+        let (parts, from_github) = self.parts(&earlier, &closed)?;
         self.join(task.id, &parts, from_github, &earlier)
     }
 
@@ -106,22 +115,23 @@ impl Starts<'_> {
         })
     }
 
-    /// The commits that have the changes of `earlier`, the base branch first, and the one
-    /// that GitHub named if the base branch here does not have it.
-    fn parts<'a>(&self, earlier: &'a [Earlier]) -> Result<(Vec<Part<'a>>, Option<String>), Error> {
+    /// The commits that have the changes of `earlier` and those in `closed`, commits of the
+    /// base branch on GitHub. The base branch comes first. With them is the newest one that
+    /// GitHub named, if the base branch here does not have it.
+    fn parts<'a>(
+        &self,
+        earlier: &'a [Earlier],
+        closed: &[&str],
+    ) -> Result<(Vec<Part<'a>>, Option<String>), Error> {
         let here = resolve_branch(self.repo, self.base)?;
         let mut on_github: Option<String> = None;
+        for named in closed {
+            self.take_newer(&mut on_github, named)?;
+        }
         let (mut in_base, mut open) = (Vec::new(), Vec::new());
         for task in earlier {
             if let Some(named) = &task.merged {
-                fetch(self.repo, self.environment, named)?;
-                let is_newer = match &on_github {
-                    Some(newest) => is_ancestor(self.repo, newest, named)?,
-                    None => true,
-                };
-                if is_newer {
-                    on_github = Some(named.clone());
-                }
+                self.take_newer(&mut on_github, named)?;
                 in_base.push(task);
             } else if let Some(commit) = &task.has {
                 fetch(self.repo, self.environment, commit)?;
@@ -136,7 +146,7 @@ impl Starts<'_> {
         }
         if !open.is_empty() {
             in_base = self.not_in(in_base, &open)?;
-            if in_base.is_empty() {
+            if in_base.is_empty() && closed.is_empty() {
                 return Ok((open, None));
             }
         }
@@ -150,6 +160,20 @@ impl Starts<'_> {
             of: in_base,
         };
         Ok((std::iter::once(base).chain(open).collect(), on_github))
+    }
+
+    /// Fetches `named`, a commit of the base branch on GitHub, which becomes the `newest` one
+    /// if it has that.
+    fn take_newer(&self, newest: &mut Option<String>, named: &str) -> Result<(), Error> {
+        fetch(self.repo, self.environment, named)?;
+        let is_newer = match newest {
+            Some(newest) => is_ancestor(self.repo, newest, named)?,
+            None => true,
+        };
+        if is_newer {
+            *newest = Some(named.to_owned());
+        }
+        Ok(())
     }
 
     /// Those of `tasks` that no commit in `open` was made on top of. After a squash, a merge

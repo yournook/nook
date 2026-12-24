@@ -28,11 +28,8 @@ pub enum Error {
     #[error("task {id} is being pushed; try again when that is over")]
     PushInProgress { id: crate::task::TaskId },
     /// The checks of a task that has ended were to run again.
-    #[error(
-        "all {limit} slots of the project are in use, so the task was not rechecked; try again \
-         when a task has ended"
-    )]
-    NoFreeSlot { limit: std::num::NonZeroUsize },
+    #[error("{hold}, so the task was not rechecked; try again when that has changed")]
+    HeldBack { hold: crate::hold::Hold },
     #[error(
         "the local branch {branch:?} does not exist in this repository; if it is the \
          worktree.base of nook.toml or ~/.nook/nook.toml, change it there"

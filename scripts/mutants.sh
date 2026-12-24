@@ -121,6 +121,21 @@ filter = 'test(/::($slow)\$/)'
 priority = 25
 EOF
 
+# A mutant can make a test fill the memory, such as a loop that never ends and collects
+# something. Linux then stops other processes too, or GitHub the whole machine. With a
+# limit, only that test fails. It is for the tests alone, because the compiler needs more.
+# macOS does not have such a limit.
+if [ "$(uname)" = Linux ]; then
+    cat > "$run/limited" <<'END'
+#!/bin/sh
+ulimit -v 4194304
+exec "$@"
+END
+    chmod +x "$run/limited"
+    machine="$(uname -m | tr '[:lower:]' '[:upper:]')"
+    export "CARGO_TARGET_${machine}_UNKNOWN_LINUX_GNU_RUNNER=$run/limited"
+fi
+
 # Nothing reads debug info here, and linking is faster without it.
 export CARGO_PROFILE_DEV_DEBUG=0
 # The actions that set up Rust in CI turn this off, which suits a single build. Here,

@@ -70,6 +70,10 @@ impl fmt::Display for ConfigFile {
 pub struct Config {
     /// How many tasks may run at once.
     pub max_parallel: NonZeroUsize,
+    /// How many tasks may run at once over all projects, if `~/.nook/nook.toml` limits it.
+    pub max_parallel_total: Option<NonZeroUsize>,
+    /// With how many tasks in Needs review no other one starts, if a file limits it.
+    pub max_in_review: Option<NonZeroUsize>,
     /// The coding agents, those of the project first and then in file order. The
     /// first is the default. Empty if neither file has one.
     pub agents: Vec<Agent>,
@@ -495,6 +499,28 @@ pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
     let bytes = fs::read(root.join(CONFIG_FILE)).ok();
     let project = bytes.and_then(|bytes| parse_bytes(ConfigFile::Project, bytes).ok());
     Config::merge(home, project.unwrap_or_default()).kind_hints()
+}
+
+/// The configuration that a project gets once the `nook.toml` in `root`, the root of a
+/// working tree, is committed as it is now. Without that file, only `~/.nook/nook.toml`
+/// counts.
+///
+/// # Errors
+///
+/// Fails if a file cannot be read or is not valid.
+pub(crate) fn load_as_written(nook: &NookDir, root: &Path) -> Result<Config, Error> {
+    let path = root.join(CONFIG_FILE);
+    let project = match fs::read(&path) {
+        Ok(bytes) => parse_bytes(ConfigFile::Project, bytes)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
+        Err(source) => {
+            return Err(Error::failed(
+                format!("could not read {}", path.display()),
+                source,
+            ));
+        }
+    };
+    Ok(Config::merge(home_settings(nook)?, project))
 }
 
 /// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
@@ -978,6 +1004,41 @@ mod tests {
     }
 
     #[test]
+    fn the_lower_limit_of_the_tasks_in_review_counts_and_only_home_limits_all_projects() {
+        let print = |config: &Config| format!("{:?}", config.max_in_review);
+        let (low, high) = ("max_in_review = 2", "max_in_review = 5");
+        assert_merged(&[
+            (low, high, print, ["None", "Some(2)", "Some(5)", "Some(2)"]),
+            (high, low, print, ["None", "Some(5)", "Some(2)", "Some(2)"]),
+            (
+                "max_parallel_total = 4",
+                "",
+                |config| format!("{:?}", config.max_parallel_total),
+                ["None", "Some(4)", "None", "Some(4)"],
+            ),
+        ]);
+        let found = issues("max_parallel_total = 4\nmax_in_review = 0");
+        let found: Vec<_> = { found.iter() }
+            .map(|issue| (issue.path.as_str(), issue.message.as_str()))
+            .collect();
+        let of_home =
+            "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
+        assert_eq!(
+            found,
+            [
+                ("max_parallel_total", of_home),
+                ("max_in_review", "must be at least 1"),
+            ]
+        );
+        let zero = Settings::parse(ConfigFile::Home, "max_parallel_total = 0").unwrap_err();
+        let zero = zero.to_string();
+        assert!(
+            zero.ends_with("\nmax_parallel_total: must be at least 1"),
+            "{zero}"
+        );
+    }
+
+    #[test]
     fn issues_are_read_only_if_a_file_turns_it_on_and_the_project_has_the_last_word() {
         let print = |config: &Config| {
             let label = config.reads_issues.then_some(&config.issue_label);
@@ -1192,7 +1253,7 @@ mod tests {
         let project = agent("p", "claude")
             + &agent("k", "claude")
             + &format!("kind = {:?}\n", kind.name())
-            + &agent("o", "codex");
+            + &agent("o", "other");
         let home = Settings::parse(ConfigFile::Home, &home).unwrap();
         let config = Config::merge(
             home,

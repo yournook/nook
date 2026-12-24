@@ -8,6 +8,7 @@ use nook_client::text::{WAITS_FOR_YOU, quiet};
 use nook_core::dependency;
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
+use nook_core::queue::Turn;
 use nook_core::task::{Task, TaskState};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -61,7 +62,9 @@ impl Standing {
         let (group, mark, hue, steps) = match overview.state {
             // It would wait forever.
             TaskState::Waiting
-                if !overview.stuck_behind().is_empty() || overview.open_conflict().is_some() =>
+                if !overview.stuck_behind().is_empty()
+                    || overview.waits_for_not_planned()
+                    || overview.open_conflict().is_some() =>
             {
                 (Some(NeedsYou), "?", Yellow, ["·", "·", "?"])
             }
@@ -188,13 +191,20 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
                 return (conflict.to_string(), String::new());
             }
             let stuck_behind = overview.stuck_behind();
-            let whole = dependency::describe_stuck(&overview.held_back_by, stuck_behind);
+            let whole = dependency::describe_stuck(
+                &overview.held_back_by,
+                &overview.blocked_by,
+                stuck_behind,
+            );
             let end = { whole.find(" stuck behind") }.unwrap_or("waits for".len());
             let (words, tasks) = whole.split_at(end);
             return (words.to_owned(), tasks.to_owned());
         }
-        TaskState::Queued
-        | TaskState::Failed
+        // Known now, while the reason is from when it was queued.
+        TaskState::Queued => { overview.turn.as_deref() }
+            .and_then(Turn::same_files_hold)
+            .map_or_else(|| overview.reason.clone(), |hold| hold.to_string()),
+        TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
         | TaskState::Dropped
@@ -427,9 +437,10 @@ pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, n
 
 #[cfg(test)]
 mod tests {
-    use nook_core::dependency::Holder;
+    use nook_core::dependency::{Blocker, BlockerStatus, Holder};
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
+    use nook_core::issue::known::IssueRef;
     use nook_core::task::{Task, TaskId, TaskState};
 
     use nook_core::pull_request::{
@@ -622,6 +633,32 @@ mod tests {
         for stuck in [first, second] {
             assert_eq!(Standing::of(&stuck).group, Some(Group::NeedsYou));
             assert_eq!(Standing::of(&stuck).mark, Mark::Still("?"));
+        }
+    }
+
+    #[test]
+    fn a_task_whose_blocker_is_not_planned_needs_the_user_and_one_with_an_open_one_does_not() {
+        let waiting = |status| Task {
+            blocked_by: vec![Blocker {
+                issue: IssueRef {
+                    repository: None,
+                    number: 5,
+                },
+                status,
+            }],
+            ..task(21, TaskState::Waiting, "recorded", 1)
+        };
+        for (status, says, group) in [
+            (BlockerStatus::Open, "#5 (open)", Group::Queued),
+            (
+                BlockerStatus::NotPlanned,
+                "#5 (closed as not planned)",
+                Group::NeedsYou,
+            ),
+        ] {
+            let waiting = waiting(status);
+            assert_eq!(reason(&waiting, now()), format!("waits for {says}"));
+            assert_eq!(Standing::of(&waiting).group, Some(group));
         }
     }
 

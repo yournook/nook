@@ -14,6 +14,7 @@ use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CommitRecorded, DiffSummary, Event, RecordedEvent,
     StateChanged, TaskCreated, Verdict,
 };
+use nook_core::hold::Limits;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::{NewTask, Scheduler, Work};
@@ -320,8 +321,7 @@ async fn a_queued_task_takes_a_free_slot_before_a_recheck() {
 
     assert_eq!(
         recheck.await.unwrap_err().to_string(),
-        "all 2 slots of the project are in use, so the task was not rechecked; try again when a \
-         task has ended"
+        "all 2 slots are in use, so the task was not rechecked; try again when that has changed"
     );
     let states = fixture.states();
     assert_eq!(states[..2], [Failed, Running]);
@@ -483,14 +483,14 @@ fn a_slot_is_taken_until_the_task_has_ended() {
         ),
         (&[PreparationSucceeded, AgentFailed], TaskState::Error),
     ];
-    let limit = NonZeroUsize::MIN;
+    let limits = Limits::new(NonZeroUsize::MIN);
     for (triggers, end) in cases {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
         let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
         let mut request = || {
             store
-                .request_task(limit, false, &[], |id, trigger| {
+                .request_task(&limits, false, &[], &[], |id, trigger, _| {
                     TaskCreated::new(
                         trigger,
                         format!("nook/{id}"),
@@ -508,13 +508,16 @@ fn a_slot_is_taken_until_the_task_has_ended() {
         );
 
         for &trigger in triggers {
-            assert_eq!(store.start_next(limit).unwrap(), None, "{}", first.state);
+            assert_eq!(store.start_next(&limits).unwrap(), None, "{}", first.state);
             let change = StateChanged::new(first.state, trigger, "test".to_owned()).unwrap();
             first = store.change_state(first.id, change).unwrap();
         }
 
         assert_eq!(first.state, end);
-        let started = store.start_next(limit).unwrap().expect("the slot is free");
+        let started = store
+            .start_next(&limits)
+            .unwrap()
+            .expect("the slot is free");
         assert_eq!(
             (started.id, started.state),
             (second.id, TaskState::Preparing)
@@ -527,7 +530,7 @@ fn a_new_task_does_not_overtake_a_queued_one() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
     let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
-    let created = |id: TaskId, trigger| {
+    let created = |id: TaskId, trigger, _| {
         TaskCreated::new(
             trigger,
             format!("nook/{id}"),
@@ -536,10 +539,11 @@ fn a_new_task_does_not_overtake_a_queued_one() {
         )
     };
     store
-        .create_task(|id| created(id, Trigger::RunAtLimit).unwrap())
+        .create_task(|id| created(id, Trigger::RunAtLimit, None).unwrap())
         .unwrap();
 
-    let task = store.request_task(NonZeroUsize::MIN, false, &[], created);
+    let limits = Limits::new(NonZeroUsize::MIN);
+    let task = store.request_task(&limits, false, &[], &[], created);
     let task = task.unwrap();
 
     assert_eq!(task.state, TaskState::Queued);

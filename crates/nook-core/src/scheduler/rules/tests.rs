@@ -8,6 +8,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner
 
 use super::{Action, Fact, Subject, actions, keeps_the_rules};
 use crate::event::{Event, Retry, StateChanged, TaskCreated};
+use crate::hold::{Hold, Limits};
 use crate::queue::Reschedule;
 use crate::store::EventStore;
 use crate::store::fixture::Fixture;
@@ -309,7 +310,7 @@ impl Subject for Model {
 /// and the gates played by the test. It refuses what the store has no request for yet.
 struct Queue {
     store: EventStore,
-    limit: NonZeroUsize,
+    limits: Limits,
     /// The last event that was read.
     seq: u64,
     /// Whether each task was created as a conversation, and whether its last run is one.
@@ -322,7 +323,7 @@ impl Queue {
         let fixture = Fixture::new();
         Self {
             store: fixture.open(),
-            limit: NonZeroUsize::new(limit).unwrap(),
+            limits: Limits::new(NonZeroUsize::new(limit).unwrap()),
             seq: 0,
             talks: Vec::new(),
             fixture,
@@ -331,11 +332,12 @@ impl Queue {
 
     fn create(&mut self, conversation: bool, after: &[usize]) {
         let after: Vec<_> = after.iter().map(|&on| id_of(on)).collect();
-        let created = |id: TaskId, trigger| {
+        let created = |id: TaskId, trigger, _| {
             let (branch, worktree) = (format!("nook/{id}"), format!("/w/{id}").into());
             TaskCreated::new(trigger, branch, worktree, "the test asks".to_owned())
         };
-        let made = { &mut self.store }.request_task(self.limit, conversation, &after, created);
+        let store = &mut self.store;
+        let made = store.request_task(&self.limits, conversation, &after, &[], created);
         // It cannot need itself or a task that does not exist yet.
         let is_possible = after.iter().all(|&on| on < id_of(self.talks.len()));
         assert_eq!(made.is_ok(), is_possible, "{made:?}");
@@ -361,8 +363,8 @@ impl Queue {
             return;
         };
         let talks = self.talks[task].0;
-        let change = |may_start| {
-            let trigger = if may_start {
+        let change = |hold: Option<Hold>| {
+            let trigger = if hold.is_none() {
                 Trigger::Retry
             } else {
                 Trigger::RetryAtLimit
@@ -370,7 +372,7 @@ impl Queue {
             let change = StateChanged::new(state, trigger, "again".to_owned())?;
             Ok(change.with_retry(again(talks)))
         };
-        let asked = { &mut self.store }.request_retry(id_of(task), self.limit, talks, change);
+        let asked = { &mut self.store }.request_retry(id_of(task), &self.limits, talks, change);
         let can_retry = matches!(state, Failed | Error | Dropped);
         assert_eq!(asked.is_ok(), can_retry, "{asked:?}");
         if can_retry {
@@ -396,7 +398,7 @@ impl Queue {
         if let Ok(change) = StateChanged::new(state, Trigger::Recheck, "again".to_owned()) {
             // It is refused if every slot is in use.
             let store = &mut self.store;
-            let asked = store.change_state_in_slot(id_of(task), Vec::new(), change, self.limit);
+            let asked = store.change_state_in_slot(id_of(task), Vec::new(), change, &self.limits);
             if asked.is_ok() {
                 self.talks[task].1 = false;
             }
@@ -497,7 +499,7 @@ impl Subject for Queue {
                 self.change(task, &[Trigger::Merge]);
             }
             Action::Limit(limit) => {
-                self.limit = NonZeroUsize::new(limit).unwrap();
+                self.limits = Limits::new(NonZeroUsize::new(limit).unwrap());
                 changed = Some(Fact::Limit(limit));
             }
             Action::Restart => self.restart(),
@@ -519,7 +521,7 @@ impl Subject for Queue {
             }
             Action::Stop | Action::Resume => {}
         }
-        while self.store.start_next(self.limit).unwrap().is_some() {}
+        while self.store.start_next(&self.limits).unwrap().is_some() {}
         changed.into_iter().chain(self.facts()).collect()
     }
 }

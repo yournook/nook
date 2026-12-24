@@ -335,7 +335,7 @@ fn note_circles(tasks: &[PlannedTask], needs: &[Vec<usize>], mistakes: &mut Mist
         if seen.contains(&place) {
             continue;
         }
-        let Some(circle) = dependency::circle(place, &needs[place], |on| &needs[on]) else {
+        let Some(circle) = dependency::circle(place, &needs[place], |on| needs[on].clone()) else {
             continue;
         };
         let next = circle.get(1).unwrap_or(&place);

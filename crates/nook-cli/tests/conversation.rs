@@ -70,11 +70,21 @@ impl Fixture {
         let script = AGENT.replace("{move_the_screen}", &keep_printing(".", 50));
         let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
         write_executable(&agent, &script);
-        // It takes no notice of the two arguments that Nook adds for its kind.
-        let deaf = home.path().join("deaf.sh");
-        let script = format!("#!/bin/sh\nshift 2\nexec '{}' \"$@\"\n", agent.display());
-        write_executable(&deaf, &script);
-        let deaf = deaf.display();
+        // Each takes no notice of the arguments that Nook adds for its kind.
+        let deaf = [("claude-code", 2), ("codex", 5)].map(|(kind, added)| {
+            let deaf = home.path().join(format!("deaf-{kind}.sh"));
+            let script = format!(
+                "#!/bin/sh\nshift {added}\nexec '{}' \"$@\"\n",
+                agent.display()
+            );
+            write_executable(&deaf, &script);
+            format!(
+                "[[agent]]\nname = \"deaf-{kind}\"\nkind = \"{kind}\"\ncommand = \"{}\"\n\
+                 args = [\"work\", \"{{prompt}}\"]\ninteractive_args = [\"talk\", \"{{prompt}}\"]\n",
+                deaf.display()
+            )
+        });
+        let deaf = deaf.concat();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["config", "user.name", "Dev"]);
         repo.git(&["config", "user.email", "dev@example.com"]);
@@ -84,9 +94,7 @@ impl Fixture {
              [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
              interactive_args = [\"talk\", \"{{prompt}}\"]\n\
              [[agent]]\nname = \"mute\"\ncommand = \"{agent}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
-             [[agent]]\nname = \"deaf\"\nkind = \"claude-code\"\ncommand = \"{deaf}\"\n\
-             args = [\"work\", \"{{prompt}}\"]\ninteractive_args = [\"talk\", \"{{prompt}}\"]\n\
-             {config}"
+             {deaf}{config}"
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -355,21 +363,36 @@ fn a_task_that_needs_review_still_does_if_nothing_changed() {
 }
 
 #[test]
-fn a_conversation_whose_agent_ran_no_hook_needs_a_look_unless_nothing_happened() {
+fn a_conversation_whose_claude_code_ran_no_hook_needs_a_look_unless_nothing_happened() {
+    needs_a_look_unless_nothing_happened("claude-code", "Claude Code");
+}
+
+#[test]
+fn a_conversation_whose_codex_ran_no_hook_needs_a_look_unless_nothing_happened() {
+    needs_a_look_unless_nothing_happened("codex", "Codex");
+}
+
+#[track_caller]
+fn needs_a_look_unless_nothing_happened(kind: &str, title: &str) {
     let fixture = Fixture::new(3, GOOD);
     let _stop = StopDaemon(&fixture.home);
     let unheard = |run: u32| {
         format!(
-            "Claude Code never told Nook in run {run} that it had started, so Nook does not know \
-             what it did and could not have refused anything"
+            "{title} never told Nook in run {run} that it had started, so Nook does not know what \
+             it did and could not have refused anything"
         )
     };
+    // The detail can go on with what the user can do.
     let signals = || {
         let signals = fixture.details(1).signals.into_iter();
-        let signals = signals.map(|signal| (signal.kind, signal.detail));
+        let signals = signals.map(|signal| {
+            let detail = signal.detail.split(". ").next().map(str::to_owned);
+            (signal.kind, detail.unwrap_or_default())
+        });
         signals.collect::<Vec<_>>()
     };
-    fixture.nook(&["run", "--wait", "--agent", "deaf", WORKS], 6);
+    let agent = format!("deaf-{kind}");
+    fixture.nook(&["run", "--wait", "--agent", &agent, WORKS], 6);
     assert_eq!(signals(), [(SignalKind::AgentUnheard, unheard(1))]);
     fixture.nook(&["task", "approve", "1"], 0);
 

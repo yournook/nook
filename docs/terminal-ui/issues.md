@@ -37,6 +37,7 @@ What happens on GitHub decides about the task:
 | The label is added | is created | |
 | The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change |
 | The title or the text changes | starts with the new text | goes on with the old one, and Nook shows the change |
+| An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 
 `nook status <task-id>` shows the change as `issue now`, and the details have it under `the issue changed`.
 
@@ -44,11 +45,28 @@ What happens on GitHub decides about the task:
 - **Only the issues of an owner, a member, or a collaborator of the repository get a task.** Anyone can write an issue in a public repository, and the agent does what it says. Nook leaves out any other, also with the label. Read it, and start it yourself in the dialog or with `nook run --issue`.
 - An issue gets one task. If you drop that task, or it is done and the issue is still open, there is no second one. To get another one, remove the label, wait until Nook has seen that, and add it again.
 - A task that you started from an issue yourself counts as its task, and Nook never drops or changes it.
-- An issue that is blocked by an open one gets no task until that one is closed. The same goes for a blocker that GitHub does not show, such as a pull request or an issue in a repository that your login cannot see.
+- The task of an issue that others block [waits for them](#issues-that-block-each-other).
 - `nook status` lists each issue that has no task, and why.
 - `nook issue sync` reads the issues at once and does all of this, also if `sync` is off. If something could not be read, it changes no task and ends with the exit code 1.
-- An issue is blocked by what GitHub lists under "Blocked by", and by the issues in each line of its text that begins with `Depends on`, such as `**Depends on:** #12, yournook/other#7`. The page of an issue works too.
 - Nook asks for the issues in the same request as for the [pull requests](pull-requests.md), and less often while GitHub does not answer. It reads a text only if the issue is new or has changed, about a minute after it noticed that.
 - An issue that is missing in the list stays as it is until GitHub says, asked for that one, that it was closed, moved, or deleted, or lost the label.
 - `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then.
 - Turning it off removes the issues from the database, and the tasks stay. Another label or another repository removes them too, and Nook then reads the issues there. With another label, a task that has not started is dropped if its issue does not have that label.
+
+### Issues that block each other
+
+An issue is blocked by what GitHub lists under "Blocked by", and by the issues in each line of its text that begins with `Depends on`, such as `**Depends on:** #12, yournook/other#7`. The page of an issue works too. Its task waits until all of them are done:
+
+| The blocker | What the task does |
+| --- | --- |
+| Has a task | Waits until that task has passed or is merged, as with `nook run --after` |
+| Has no task and is open | Waits until the issue is closed as completed |
+| Has no task and was closed as completed | Starts, at least from the commit that the default branch had on GitHub when Nook saw that |
+| Has no task and was closed as not planned, or as a duplicate | Needs you. Remove the blocker on GitHub, reopen it, or drop the task |
+| Cannot be read, such as a pull request or an issue in a repository that your login cannot see | Waits, and says why |
+
+- The card and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
+- What comes from GitHub ends only there. `nook task change --not-after` refuses to remove it.
+- If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` names the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
+- If you drop the task of a blocker that is still open, the tasks behind it need you, as with [any other task](board.md#a-task-that-waits-for-others).
+- Only a task that the label made follows the blockers. One that you started from an issue does not.

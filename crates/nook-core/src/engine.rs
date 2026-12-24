@@ -84,6 +84,7 @@ impl Engine {
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
             Request::WatchUsage => return Ok(Reply::Usage(self.meter.watch())),
+            Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
             Request::RefreshUsage => {
                 self.meter.refresh();
                 Response::RefreshRequested

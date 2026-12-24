@@ -111,6 +111,7 @@ impl LiveTasks {
             | Response::SessionResized(_)
             | Response::SessionOutput { .. }
             | Response::SessionEnded
+            | Response::Trial(_)
             | Response::Error { .. } => {}
         }
     }
@@ -485,7 +486,7 @@ mod tests {
             total: 3,
             waits_for: OtherTask {
                 project: project.map(|name| name.parse().unwrap()),
-                task: TaskId::new(19).unwrap(),
+                task: TaskId::new(19),
             },
         }
     }
@@ -526,6 +527,7 @@ mod tests {
             title: None,
             by_label: false,
             after: first.into_iter().collect(),
+            blocked_by: Vec::new(),
             priority: Priority::Urgent,
         });
         created.unwrap();

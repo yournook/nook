@@ -24,7 +24,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{AgentExtended, AgentNote, AgentPrompted, AgentUnheard, StateChanged};
 use crate::note;
-use crate::operation::{Asking, Guard, Hooks};
+use crate::operation::{Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::EventStore;
@@ -57,6 +57,8 @@ pub struct AgentRun<'a> {
     pub logs: &'a Path,
     /// Where the agent can say what it does while it runs, if its kind does so.
     pub hooks: &'a Hooks,
+    /// Gets what the agent says there about operations that can change branches.
+    pub refs: &'a RefWatch,
 }
 
 impl<'a> AgentRun<'a> {
@@ -324,7 +326,9 @@ async fn command<'h, 'a>(
     let mut asking = if asks {
         let rules = store.history(run.task.id)?.forbidden();
         let guard = guard(rules, run, host.is_some()).await?;
-        Some(run.hooks.begin(run.project, run.task, run.logs, guard)?)
+        let refs = run.refs.clone();
+        let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs)?;
+        Some(asking)
     } else {
         None
     };
@@ -423,7 +427,7 @@ mod tests {
     use crate::config::{Agent, ConfigFile};
     use crate::environment::Environment;
     use crate::event::TaskCreated;
-    use crate::operation::Hooks;
+    use crate::operation::{Hooks, RefWatch};
     use crate::store::Stores;
     use crate::store::fixture::{Fixture, created};
     use crate::supervisor::Supervisor;
@@ -467,6 +471,7 @@ mod tests {
                 environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
                 logs: &fixture.nook.task_logs(&fixture.project, task.id),
                 hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+                refs: &RefWatch::default(),
             };
             let (host, _terminal) = channel();
             let unchanged = ready(Some(Trigger::NothingChanged));

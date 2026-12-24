@@ -10,8 +10,9 @@
 //!
 //! Every operation goes into a file next to the logs of the run ([`log`]), and a refused one is
 //! an event too. All of it is what the agent says, so it never decides about a task. A refused
-//! operation did not happen, so it does not either. Only that an agent said nothing at all
-//! does: its hook did not run, and a person has to look.
+//! operation did not happen, so it does not either. Two things can hold a task back: that an
+//! agent said nothing at all, because its hook did not run, and that it told of an operation
+//! that can change a branch when one changed ([`RefWatch`]).
 
 pub(crate) mod event;
 mod guard;
@@ -31,7 +32,7 @@ pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Sa
 
 use crate::Error;
 use crate::error::describe;
-use crate::event::{OperationRefused, SessionReported};
+use crate::event::{HeardOfRefs, OperationRefused, SessionReported};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::store::{EventStore, Stores};
@@ -45,6 +46,31 @@ pub const SECRET: &str = "NOOK_HOOK_SECRET";
 /// The variable with the data directory of the daemon to ask. The `[env]` of a project can
 /// change `HOME`, so `nook hook` must not look there.
 pub const DIR: &str = "NOOK_HOOK_DIR";
+
+/// What was heard so far of an agent about branches and tags. A clone is the same one.
+#[derive(Debug, Clone, Default)]
+pub struct RefWatch(Arc<Mutex<HeardOfRefs>>);
+
+impl RefWatch {
+    /// The one for a run without an agent.
+    pub(crate) fn without_agent() -> Self {
+        Self(Arc::new(Mutex::new(HeardOfRefs::NoChange)))
+    }
+
+    pub(crate) fn heard(&self) -> HeardOfRefs {
+        *lock(&self.0)
+    }
+
+    /// Keeps that the agent said something, and whether that can change a ref.
+    fn hear(&self, can_change: bool) {
+        let mut heard = lock(&self.0);
+        *heard = match *heard {
+            _ if can_change => HeardOfRefs::Change,
+            HeardOfRefs::Nothing => HeardOfRefs::NoChange,
+            before => before,
+        };
+    }
+}
 
 /// The runs of agents that can ask now.
 #[derive(Debug)]
@@ -71,6 +97,7 @@ struct Run {
     session: Option<String>,
     /// Whether the agent has said anything.
     is_heard: bool,
+    refs: RefWatch,
 }
 
 impl Hooks {
@@ -97,13 +124,14 @@ impl Hooks {
     }
 
     /// Lets the agent of `task` ask `guard` until the returned value is dropped. Its operations
-    /// go into `logs`, the directory of the run.
+    /// go into `logs`, the directory of the run, and `refs` gets what they say about refs.
     pub(crate) fn begin(
         &self,
         project: &ProjectName,
         task: &Task,
         logs: &Path,
         guard: Guard,
+        refs: RefWatch,
     ) -> Result<Asking<'_>, Error> {
         let secret = new_secret()
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
@@ -115,6 +143,7 @@ impl Hooks {
             log: OperationLog::create(logs)?,
             session: None,
             is_heard: false,
+            refs,
         }));
         lock(&self.runs).insert(secret.clone(), run.clone());
         Ok(Asking {
@@ -139,6 +168,7 @@ impl Hooks {
         // Locked to the end, so that the operations are kept in the order of their answers.
         let mut run = lock(&run);
         run.is_heard = true;
+        run.refs.hear(false);
         let (task, number, at) = (run.task, run.number, SystemTime::now());
         if let Some(session) = message.session
             && run.session.as_ref() != Some(&session)
@@ -160,6 +190,10 @@ impl Hooks {
             }
             Said::Asks { call, operation } => {
                 let answer = run.guard.answer(&operation);
+                // Before it is cut. What is refused does not happen.
+                if answer == Answer::Allow && run.guard.may_change_refs(&operation) {
+                    run.refs.hear(true);
+                }
                 let operation = operation.to_keep();
                 if let Answer::Refuse(refusal) = &answer {
                     let refused = OperationRefused {
@@ -257,7 +291,7 @@ mod tests {
     use nook_shell::Rules;
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{Answer, Guard, Hooks, Message, Operation, SECRET, Said, log};
+    use super::{Answer, Guard, Hooks, Message, Operation, RefWatch, SECRET, Said, log};
     use crate::environment::Environment;
     use crate::event::{Event, OperationRefused, SessionReported};
     use crate::logging::logged;
@@ -280,7 +314,8 @@ mod tests {
         let repo = TestRepo::init(home.path().join("repo"));
         let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
         let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
-        let asking = { hooks.begin(&fixture.project, task, &logs, guard) }.unwrap();
+        let refs = RefWatch::default();
+        let asking = { hooks.begin(&fixture.project, task, &logs, guard, refs) }.unwrap();
         let secret = &asking.variables()[SECRET];
         let answers = asks.iter().map(|&(session, text)| {
             let message = Message {

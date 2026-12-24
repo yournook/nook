@@ -68,6 +68,8 @@ mod pull_request;
 mod recheck;
 #[path = "../recovery.rs"]
 mod recovery;
+#[path = "../refs.rs"]
+mod refs;
 #[path = "../rename.rs"]
 mod rename;
 #[path = "../retry.rs"]

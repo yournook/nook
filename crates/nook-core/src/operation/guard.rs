@@ -93,6 +93,16 @@ impl Guard {
         refusal.map_or(Answer::Allow, Answer::Refuse)
     }
 
+    /// Whether `operation` can change another branch than that of the task, or a tag. What a
+    /// tool of an MCP server does is not known, so it can.
+    pub(crate) fn may_change_refs(&self, operation: &Operation) -> bool {
+        match operation {
+            Operation::Command { command } => nook_shell::may_change_refs(command, &self.aliases),
+            Operation::Other { name, .. } => name.starts_with("mcp__"),
+            _ => false,
+        }
+    }
+
     fn command(&self, line: &str) -> Option<Refusal> {
         let Decision::Forbidden(refusal) = self.rules.check(line, &self.aliases) else {
             return None;
@@ -439,6 +449,24 @@ mod tests {
         }
         for line in ["git safe", "git late"] {
             assert_eq!(guard.answer(&command(line)), Answer::Allow, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_command_and_a_tool_of_a_server_can_change_a_branch_and_an_edit_cannot() {
+        let fixture = Fixture::new();
+        fixture.repo.git(&["config", "alias.up", "pull"]);
+        let guard = fixture.guard(false);
+        let other = |name: &str| Operation::Other {
+            name: name.to_owned(),
+            input: serde_json::Value::Null,
+        };
+
+        for operation in [command("git pull"), command("git up"), other("mcp__git__x")] {
+            assert!(guard.may_change_refs(&operation), "{operation:?}");
+        }
+        for operation in [command("ls"), edit(&["git pull"]), other("TodoWrite")] {
+            assert!(!guard.may_change_refs(&operation), "{operation:?}");
         }
     }
 

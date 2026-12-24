@@ -39,7 +39,7 @@ use crate::Error;
 use crate::config::{LoadedConfig, OnFail};
 use crate::earlier::Earlier;
 use crate::event::{
-    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefChange, Risk, Signal, SignalKind,
+    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
     SignalsFound,
 };
 use crate::rust_tests::RustFile;
@@ -68,7 +68,7 @@ pub struct Facts<'a> {
     pub other_files: &'a [TestFile],
     /// Every ref and shared Git setting that changed while this run or an earlier
     /// one was active, oldest first.
-    pub ref_changes: &'a [RefChange],
+    pub ref_changes: &'a [RefsChanged],
     /// The notes of this run and of earlier ones that no person has decided about yet,
     /// each with its run, oldest first.
     pub notes: &'a [(u32, AgentNote)],

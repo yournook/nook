@@ -78,10 +78,12 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
 /// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
 /// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
-/// [`OtherTask::task`](crate::event::OtherTask::task) optional, and 51 added
+/// [`OtherTask::task`](crate::event::OtherTask::task) optional, 51 added
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
-/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned).
-const VERSION: u32 = 51;
+/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), and 56
+/// added [`RefsChanged::heard`](crate::event::RefsChanged::heard) and
+/// [`Subject::Refs`](crate::event::Subject::Refs).
+const VERSION: u32 = 56;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -1117,8 +1119,8 @@ mod tests {
     use crate::dependency::Holder;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
-        WorktreePrepared,
+        DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink,
+        TaskCreated, WorktreePrepared,
     };
     use crate::hold::Limits;
     use crate::issue::event::samples::sample_blockers;
@@ -1505,6 +1507,7 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }],
+            heard: HeardOfRefs::NoChange,
         };
         store.record_refs_changed(id, changed).unwrap();
         let prompted = AgentPrompted {
@@ -1562,6 +1565,7 @@ mod tests {
             data(3),
             serde_json::json!({
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
+                "heard": "no_change",
             })
         );
         assert_eq!(rows[4].0, "agent_prompted");

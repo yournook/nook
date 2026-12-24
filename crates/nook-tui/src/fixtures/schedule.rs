@@ -521,7 +521,12 @@ fn a_task_that_waits_for_nothing_after_the_change_starts() {
 fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
     let mut app = start(2, &["n", "x", TO_THE_LIST, "zebra"]);
     let screen = screen(&mut app);
-    let row = |text: &str| screen.lines().position(|line| line.contains(text));
-    let find = row("find  zebra").expect(&screen);
-    assert_eq!(row("No open task matches."), Some(find + 2), "{screen}");
+    // The row and the column.
+    let place = |text: &str| {
+        let mut lines = screen.lines().enumerate();
+        lines.find_map(|(row, line)| Some((row, line.split_once(text)?.0.chars().count())))
+    };
+    let (row, column) = place("find  zebra").expect(&screen);
+    let says = place("No open task matches.");
+    assert_eq!(says, Some((row + 2, column)), "{screen}");
 }

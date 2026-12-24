@@ -132,6 +132,7 @@ fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
     let inner = "try inner-approve \"$nook\" task approve 2\n\
                  try merge \"$nook\" task merge 1 --pr 1\n\
                  try run \"$nook\" run 'Another task'\n\
+                 try agree \"$nook\" issue agree 7\n\
                  try status \"$nook\" status\n\
                  try log \"$nook\" task log 1\n\
                  try diff \"$nook\" task diff 1";
@@ -146,7 +147,14 @@ fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
             .ok_or("the agent still asks")
     });
 
-    for name in ["approve", "inner-approve", "merge", "run", "orphan"] {
+    for name in [
+        "approve",
+        "inner-approve",
+        "merge",
+        "run",
+        "agree",
+        "orphan",
+    ] {
         fixture.assert_refused(name, PERSON);
     }
     for name in ["status", "log", "diff"] {

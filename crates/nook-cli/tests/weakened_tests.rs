@@ -638,11 +638,97 @@ fn a_change_that_weakens_no_typescript_test_passes() {
     assert_eq!(ended.state, "passed");
 }
 
+const PYTEST: &str = "\
+import pytest
+
+from shop.cart import Cart
+
+
+def test_starts_empty():
+    assert Cart().total() == 0
+
+
+class TestCoupon:
+    def test_is_cheaper(self):
+        assert Cart([10]).redeem(\"HALF\").total() == 5
+
+    def test_refuses_an_old_one(self):
+        with pytest.raises(ValueError):
+            Cart().redeem(\"OLD\")
+";
+
+const DJANGO: &str = "\
+from django.test import TestCase
+
+
+class IndexTests(TestCase):
+    def test_no_questions(self):
+        response = self.client.get(\"/polls/\")
+        self.assertContains(response, \"No polls\")
+";
+
+/// How a task ends whose agent is `agent`, in a project with [`PYTEST`] and [`DJANGO`].
+fn run_in_python(agent: &FakeAgent) -> Ended {
+    let files = [
+        ("polls/tests.py", DJANGO),
+        ("tests/broken.py", "def test_is(): pass\n"),
+        ("tests/test_cart.py", PYTEST),
+    ];
+    run_in(&files, agent)
+}
+
 #[test]
-fn a_project_without_a_rust_file_has_no_signal() {
-    let agent = FakeAgent::new().write("test.py", "def test_b(): pass\n");
-    let Ended { state, signals, .. } =
-        run_in(&[("test.py", "def test_a(): assert True\n")], &agent);
+fn a_python_test_that_is_skipped_or_weaker_needs_review_and_is_named() {
+    let skipped = "    def test_no_questions(self):\n        self.skipTest(\"flaky\")\n";
+    let marker = "import Cart\n\npytestmark = pytest.mark.skip(reason=\"flaky\")\n";
+    let agent = FakeAgent::new()
+        .write(
+            "polls/tests.py",
+            &DJANGO.replace("    def test_no_questions(self):\n", skipped),
+        )
+        .write("tests/broken.py", "def test_is(:\n")
+        .write(
+            "tests/test_cart.py",
+            &PYTEST.replace("import Cart\n", marker),
+        );
+
+    let ended = run_in_python(&agent);
+
+    let of_django = "the test IndexTests::test_no_questions at polls/tests.py:5 is now skipped";
+    let of_pytest = "each of 3 tests is now skipped, because of the marker at \
+                     tests/test_cart.py:5: test_starts_empty, TestCoupon::test_is_cheaper, \
+                     TestCoupon::test_refuses_an_old_one";
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        weakened("polls/tests.py", 5, of_django),
+        weakened("tests/test_cart.py", 5, of_pytest),
+        {
+            "kind": "tests_not_compared",
+            "subject": { "type": "file", "path": "tests/broken.py" },
+            "detail": "the tests in tests/broken.py were not compared, because in the commit \
+                       of the task it is not valid Python near line 1",
+        },
+    ]);
+    assert_eq!(ended.signals, expected);
+    let line = format!("  test_weakened       tests/test_cart.py:5: {of_pytest}\n");
+    assert!(ended.text.contains(&line), "{}", ended.text);
+}
+
+#[test]
+fn a_change_that_weakens_no_python_test_passes() {
+    let more = "def test_adds():\n    assert Cart([1]).total() == 1\n\n\ndef test_is_empty_first";
+    let changed = PYTEST.replace("def test_starts_empty", more);
+
+    let ended = run_in_python(&FakeAgent::new().write("tests/test_cart.py", &changed));
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
+#[test]
+fn a_project_without_a_language_that_is_compared_has_no_signal() {
+    let agent = FakeAgent::new().write("a_test.rb", "def test_b; end\n");
+    let Ended { state, signals, .. } = run_in(&[("a_test.rb", "def test_a; end\n")], &agent);
     assert_eq!(state, "passed");
     assert_eq!(signals, json!([]));
 }

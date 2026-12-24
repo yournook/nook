@@ -188,6 +188,13 @@ impl Engine {
                     tasks: tasks.into_iter().map(TaskReport::from).collect(),
                 }
             }
+            Request::PlanAgreement { project, number } => {
+                Response::AgreementPlan(Box::new(s.plan_agreement(project, number).await?))
+            }
+            Request::AgreeToIssue { project, issue } => {
+                s.agree_to_issue(project, issue).await?;
+                Response::AgreementRecorded
+            }
             Request::PlanPullRequest { project, task } => {
                 Response::PullRequestPlan(Box::new(s.plan_pull_request(project, task).await?))
             }

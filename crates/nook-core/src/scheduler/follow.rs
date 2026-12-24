@@ -207,6 +207,7 @@ impl Scheduler {
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
             base: loaded.base_branch(),
+            teardown: self.teardown(project, id, &loaded),
         };
         let closed = {
             let _pause = QueuePause::new(self, project);

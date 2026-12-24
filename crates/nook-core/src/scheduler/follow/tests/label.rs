@@ -11,6 +11,8 @@ use crate::event::IssueChange;
 use crate::issue::Issue;
 use crate::queue::Reschedule;
 
+mod agreement;
+
 /// Waits for [`Fixture::free`], or until the test is gone, with the script that
 /// [`Fixture::holding`] writes.
 const HOLD: &str = r#". "$home/hold""#;
@@ -184,7 +186,7 @@ async fn only_members_of_the_repository_start_a_task_with_a_label() {
     let left_out = [4, 5, 6].map(|number| {
         format!(
             "#{number} mika, who wrote it, is no member of the repository; \
-             read it, and start it with `nook run --issue {number}`"
+             read it and agree to it with `nook issue agree {number}`"
         )
     });
     assert_eq!(fixture.left_out(), left_out);
@@ -282,9 +284,9 @@ async fn the_new_text_of_an_author_who_is_no_member_any_more_reaches_no_agent() 
     fixture.follow(&[OLD]).await;
     fixture.follow(&[of_a_stranger(NEW)]).await;
 
-    let dropped = "2 dropped: the text of issue #7 changed, and its author is no member of the \
-                   repository any more";
+    let dropped = "2 dropped: the text of issue #7 changed, and nobody has agreed to the new one";
     assert_eq!(fixture.tasks(), [dropped]);
+    assert!(fixture.sync().left_out[0].needs_agreement);
 }
 
 #[tokio::test]
@@ -583,6 +585,7 @@ async fn a_circle_on_github_changes_nothing_and_is_shown() {
     assert_eq!(fixture.sync().circles, circles);
     let left_out = "#10 it would wait for itself: #10 needs #10";
     assert_eq!(fixture.left_out(), [left_out]);
+    assert!(!fixture.sync().left_out[0].needs_agreement);
 
     // The other way around there is none.
     fixture.follow(&[around, issue(9, &[])]).await;

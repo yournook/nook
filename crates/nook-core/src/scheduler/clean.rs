@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
-use crate::config::load_project;
+use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, DropOutcome, Ended, Outcome};
+use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -40,13 +40,31 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let lock = self.0.nook.project_lock(project);
+        let teardown = self.teardown(project, id, &loaded);
         let cleaned = {
-            // `running` is not locked meanwhile, because git may take long.
+            // `running` is not locked meanwhile, because git and the teardown may take long.
             let _pause = QueuePause::new(self, project);
-            worktree::clean(&mut store, &lock, &registered.git_dir, id, base)
+            let repo = &registered.git_dir;
+            worktree::clean(&mut store, &lock, repo, id, base, teardown.as_ref())
         };
         self.after_closing(project);
         cleaned
+    }
+
+    /// The teardown of `loaded` for the worktree of task `id`, if it has one.
+    pub(super) fn teardown<'a>(
+        &'a self,
+        project: &'a ProjectName,
+        id: TaskId,
+        loaded: &LoadedConfig,
+    ) -> Option<Teardown<'a>> {
+        Some(Teardown {
+            supervisor: &self.0.supervisor,
+            project,
+            config: loaded.config.teardown.clone()?,
+            environment: self.0.environment.with_overrides(&loaded.config.env),
+            logs: self.0.nook.task_logs(project, id),
+        })
     }
 
     /// Gives up a task that is queued or has ended, with a `note` of the user on
@@ -87,6 +105,7 @@ impl Scheduler {
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
             base,
+            teardown: self.teardown(project, id, &loaded),
         };
         let note = note.filter(|note| !note.trim().is_empty());
         let dropped = {

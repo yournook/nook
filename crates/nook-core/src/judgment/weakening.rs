@@ -11,6 +11,7 @@
 mod ginkgo;
 mod go;
 mod javascript;
+mod python;
 mod rust;
 
 use nook_test_reader::{TestFile, Tests, language_of};

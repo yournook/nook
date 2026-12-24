@@ -1,15 +1,15 @@
 //! The events recorded for a task.
 //!
 //! An event is stored as its kind and its data as JSON. Both are part of the
-//! database format: the kind names and field names below must never change,
-//! and a new field must be optional so that older events still read.
+//! database format, and a nook reads only databases of its own `VERSION` in
+//! [`crate::store`].
 //!
 //! The data of an event is in an `event.rs` next to the code of its feature, and
 //! [`Event`] has one line for each kind.
 //!
 //! A new kind of event is a new variant of [`Event`]. The next release then has a higher
-//! `VERSION` in [`crate::store`], so that an older nook refuses the database as too new
-//! instead of failing on an event it cannot read.
+//! `VERSION`, so that no nook fails on an event that it cannot read. The same goes for a
+//! kind or a field that is renamed or removed, and for a new field that is not optional.
 //!
 //! Events are also part of the wire protocol, where a client that follows a
 //! project receives them as they are recorded. After a new kind of event, the next
@@ -80,7 +80,6 @@ pub enum Event {
     PullRequestUnreachable(PullRequestUnreachable),
     PushFailed(PushFailed),
     IssueOpened(IssueOpened),
-    RefsRead(RefsRead),
     ProcessesLeft(ProcessesLeft),
     AgentExtended(AgentExtended),
     IssueChanged(IssueChange),
@@ -194,29 +193,5 @@ pub(crate) mod millis {
         deserializer: D,
     ) -> Result<Duration, D::Error> {
         u64::deserialize(deserializer).map(Duration::from_millis)
-    }
-
-    /// The same for a duration that may be missing.
-    pub(crate) mod optional {
-        use std::time::Duration;
-
-        use serde::{Deserialize, Deserializer, Serializer};
-
-        #[expect(clippy::ref_option, reason = "serde passes a reference to the field")]
-        pub(crate) fn serialize<S: Serializer>(
-            duration: &Option<Duration>,
-            serializer: S,
-        ) -> Result<S::Ok, S::Error> {
-            match duration {
-                Some(duration) => super::serialize(duration, serializer),
-                None => serializer.serialize_none(),
-            }
-        }
-
-        pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-            deserializer: D,
-        ) -> Result<Option<Duration>, D::Error> {
-            Option::<u64>::deserialize(deserializer).map(|millis| millis.map(Duration::from_millis))
-        }
     }
 }

@@ -35,8 +35,7 @@ pub struct PushFailed {
     /// Why, and whether only the pull request is missing.
     pub detail: String,
     /// Whether it was the update before the push that failed, see [`crate::earlier`]. The
-    /// task then needs the user. Events older than this field are from before there was one.
-    #[serde(default)]
+    /// task then needs the user.
     pub in_update: bool,
 }
 

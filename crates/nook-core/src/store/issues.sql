@@ -1,14 +1,14 @@
-CREATE TABLE IF NOT EXISTS issues (
+CREATE TABLE issues (
     number INTEGER PRIMARY KEY,
     data TEXT NOT NULL
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS agreed_issues (
+CREATE TABLE agreed_issues (
     number INTEGER PRIMARY KEY,
     data TEXT NOT NULL
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS issue_sync (
+CREATE TABLE issue_sync (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     data TEXT NOT NULL
 ) STRICT;

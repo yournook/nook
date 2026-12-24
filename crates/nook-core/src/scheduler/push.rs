@@ -204,44 +204,33 @@ impl Scheduler {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::time::UNIX_EPOCH;
 
-    use crate::event::RecordedEvent;
+    use crate::config::event::samples::sample_config;
+    use crate::event::{ConfigRecorded, Event, RecordedEvent};
+    use crate::task::TaskId;
     use crate::task::history::History;
 
-    /// Otherwise the first daemon after an update would push every old task.
     #[test]
-    fn a_task_that_ran_before_the_setting_existed_is_not_pushed() {
-        let recorded = |seq: u64, auto: Option<bool>| {
-            let mut data = json!({
-                "config_commit": "c0f1",
-                "max_parallel": 1,
-                "agents": [],
-                "gates": [],
-                "worktree": {
-                    "base": null, "setup": null, "setup_timeout_ms": 1, "copy": [], "shared": [],
-                },
-                "env": [],
-            });
-            if let Some(auto) = auto {
-                data["auto_pull_request"] = auto.into();
-            }
-            let event = json!({
-                "seq": seq, "task": 1, "recorded_at_ms": 0, "kind": "config_recorded", "data": data,
-            });
-            serde_json::from_value(event).unwrap()
+    fn a_task_is_pushed_if_the_settings_of_its_last_run_say_so() {
+        let ran_with_auto = |runs: &[bool]| {
+            let events = (1..)
+                .zip(runs)
+                .map(|(seq, &auto_pull_request)| RecordedEvent {
+                    seq,
+                    task: TaskId::new(1).unwrap(),
+                    recorded_at: UNIX_EPOCH,
+                    event: Event::ConfigRecorded(ConfigRecorded {
+                        auto_pull_request,
+                        ..sample_config()
+                    }),
+                });
+            History::read(events.collect()).ran_with_auto()
         };
 
-        let ran_with_auto =
-            |events: &[RecordedEvent]| History::read(events.to_vec()).ran_with_auto();
-
         assert!(!ran_with_auto(&[]));
-        assert!(!ran_with_auto(&[recorded(1, None)]));
-        // The last run counts.
-        assert!(ran_with_auto(&[recorded(1, None), recorded(2, Some(true))]));
-        assert!(!ran_with_auto(&[
-            recorded(1, Some(true)),
-            recorded(2, Some(false))
-        ]));
+        assert!(!ran_with_auto(&[false]));
+        assert!(ran_with_auto(&[false, true]));
+        assert!(!ran_with_auto(&[true, false]));
     }
 }

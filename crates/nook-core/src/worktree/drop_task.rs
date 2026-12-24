@@ -203,9 +203,6 @@ fn merged_reason(pull_request: &PullRequest) -> String {
 /// Whether Nook deleted the branch of `task` when it closed the task as merged. If not, the
 /// reason of the task begins with the detail from [`delete_merged_branch`], or with that about
 /// the commit that the pull request does not have.
-///
-/// A version of Nook that kept every branch gave no detail, so this is only for a task that
-/// this daemon has closed.
 pub(crate) fn was_branch_deleted(task: &Task) -> bool {
     let Some(pull_request) = &task.pull_request else {
         return false;
@@ -281,7 +278,7 @@ fn close_worktree(
     let untracked = check_no_changes(&task.worktree, &not_committed)?;
     let teardown_failure = tear_down(store, place.repo, task, &untracked, teardown)?;
     if history.base_commit.is_none() {
-        // A task from before this was recorded. A later run needs it.
+        // The daemon was killed before it recorded this. A later run needs it.
         let created = WorktreeCreated {
             base_commit,
             contains: Vec::new(),

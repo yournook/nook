@@ -18,9 +18,7 @@ use crate::task::TaskId;
 pub struct CheckResult {
     /// The name of the check.
     pub name: String,
-    /// What it means for the task if the check did not pass. Events older than
-    /// this field have only checks that fail the task.
-    #[serde(default)]
+    /// What it means for the task if the check did not pass.
     pub on_fail: OnFail,
     /// How the check ended.
     pub outcome: CheckOutcome,
@@ -32,19 +30,13 @@ pub struct CheckResult {
     /// The commit the check ran against.
     pub commit: String,
     /// The commit that the `nook.toml` of the repository was read from, or that
-    /// has none. Older events call it `base_commit`.
-    #[serde(alias = "base_commit")]
+    /// has none.
     pub config_commit: String,
     /// A hash of the environment the check ran with.
     pub env_hash: String,
-    /// How long the check was allowed to take. `None` in events older than this field.
-    #[serde(
-        default,
-        rename = "timeout_ms",
-        with = "millis::optional",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub timeout: Option<Duration>,
+    /// How long the check was allowed to take.
+    #[serde(rename = "timeout_ms", with = "millis")]
+    pub timeout: Duration,
     /// The run in which the check ran, if this run took its result over instead
     /// of running it again, because it went on with more time for the checks that
     /// did not finish.
@@ -54,13 +46,11 @@ pub struct CheckResult {
 
 impl CheckResult {
     /// How a person reads that the check did not finish: `did not finish in 45m`.
-    /// `None` if it did, or if its limit was not recorded.
+    /// `None` if it did.
     #[must_use]
     pub fn did_not_finish(&self) -> Option<String> {
-        let limit = self
-            .timeout
-            .filter(|_| self.outcome == CheckOutcome::TimedOut)?;
-        Some(format!("did not finish in {}", crate::limit::show(limit)))
+        (self.outcome == CheckOutcome::TimedOut)
+            .then(|| format!("did not finish in {}", crate::limit::show(self.timeout)))
     }
 }
 
@@ -242,7 +232,7 @@ pub(crate) mod samples {
             commit: "c0ffee".to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: "e1".to_owned(),
-            timeout: Some(Duration::from_secs(60)),
+            timeout: Duration::from_secs(60),
             taken_from: Some(1),
         }
     }
@@ -286,44 +276,5 @@ pub(crate) mod samples {
                 }),
             ),
         ]
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::config::OnFail;
-    use crate::event::Event;
-    use crate::store::fixture::{Fixture, created};
-
-    #[test]
-    fn a_check_result_of_an_older_nook_is_read() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let data = serde_json::json!({
-            "name": "test",
-            "outcome": "passed",
-            "exit_code": 0,
-            "duration_ms": 1234,
-            "commit": "c0ffee",
-            "base_commit": "ba5e",
-            "env_hash": "e1",
-        });
-        store
-            .conn()
-            .execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at)
-                 VALUES (?1, 'check_result', ?2, 0)",
-                (1, data.to_string()),
-            )
-            .unwrap();
-
-        let events = store.events(id).unwrap();
-
-        let Event::CheckResult(result) = &events[1].event else {
-            panic!("expected a check result, got {:?}", events[1].event);
-        };
-        assert_eq!(result.config_commit, "ba5e");
-        assert_eq!(result.on_fail, OnFail::Fail);
     }
 }

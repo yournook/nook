@@ -104,8 +104,8 @@ impl History {
                 base_commit: commit.clone(),
             });
         }
-        // Not recorded, because the task is older or the daemon was killed right
-        // after it had created the worktree.
+        // Not recorded, because the daemon was killed right after it had created the
+        // worktree.
         let base_head = resolve_branch(repo, base)?;
         git(repo, ["merge-base", &head, &base_head])
             .line()?

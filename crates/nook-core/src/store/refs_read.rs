@@ -91,18 +91,4 @@ mod tests {
         assert_eq!(store.refs_read(one).unwrap(), None);
         assert_eq!(store.refs_read(other).unwrap(), Some(read("c")));
     }
-
-    /// The version was not raised for the table.
-    #[test]
-    fn a_database_that_was_made_before_the_table_gets_it() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        store.conn().execute_batch("DROP TABLE refs_read").unwrap();
-
-        let mut store = fixture.open();
-        store.keep_refs_read(id, &read("a")).unwrap();
-
-        assert_eq!(store.refs_read(id).unwrap(), Some(read("a")));
-    }
 }

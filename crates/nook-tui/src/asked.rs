@@ -192,8 +192,7 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
         }
         if several {
             let last = if is_last { ", the last one" } else { "" };
-            let agent = run.agent.as_deref().unwrap_or("unknown agent");
-            let heading = format!("run {}{last}  {agent}", run.run);
+            let heading = format!("run {}{last}  {}", run.run, run.agent);
             lines.push((LineKind::File, heading));
         } else if issue.is_some() {
             lines.push((LineKind::File, "the prompt".to_owned()));
@@ -451,22 +450,22 @@ mod tests {
     }
 
     #[test]
-    fn a_task_from_before_the_prompts_were_recorded_says_so() {
-        let mut old = agent_run(1, "", "", "");
-        (old.agent, old.prompt, old.agent_prompt) = (None, None, None);
-        let once = details(vec![old.clone()]);
+    fn a_conversation_that_began_without_a_prompt_says_so() {
+        let mut first = agent_run(1, "claude", "", "");
+        (first.prompt, first.agent_prompt) = (None, None);
+        let once = details(vec![first.clone()]);
         assert_eq!(shown(&once), ["No prompt was recorded."]);
         assert_eq!(name(&once), "not recorded");
 
-        let mut other = old.clone();
+        let mut other = first.clone();
         other.run = 2;
-        let again = details(vec![old, other]);
+        let again = details(vec![first, other]);
         let expected = [
             "Asked in 2 runs, the last one first. The rest is below.",
-            "run 2, the last one  unknown agent",
+            "run 2, the last one  claude",
             "No prompt was recorded.",
             "",
-            "run 1  unknown agent",
+            "run 1  claude",
             "No prompt was recorded.",
         ];
         assert_eq!(shown(&again), expected);

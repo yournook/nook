@@ -70,7 +70,7 @@ impl Scheduler {
                 let retry = Retry {
                     prompt: Some(prompt.clone()),
                     agent: agent.name.clone(),
-                    interactive: Some(false),
+                    interactive: false,
                     fix: confirmed.clone(),
                 };
                 Ok(Again {

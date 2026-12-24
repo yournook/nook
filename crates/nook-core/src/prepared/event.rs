@@ -17,8 +17,7 @@ pub struct WorktreePrepared {
     pub copied: Vec<CopiedFile>,
     /// The symlinks made for `worktree.shared`.
     pub shared: Vec<SharedLink>,
-    /// What `worktree.setup` made, or `None` if no setup has ended yet, there is none, or
-    /// an older nook prepared the worktree.
+    /// What `worktree.setup` made, or `None` if no setup has ended yet or there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<MadeBySetup>,
 }

@@ -76,4 +76,4 @@ The heading says how many operations Nook refused and how many others there were
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
 - **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
-- **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.
+- **A conversation that you started without a prompt** says `No prompt was recorded`.

@@ -187,7 +187,6 @@ impl Task {
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::RefsChanged(_)
-            | Event::RefsRead(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
             | Event::ChecksPlanned(_)

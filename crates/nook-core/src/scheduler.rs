@@ -657,8 +657,9 @@ mod tests {
                 let branch = BranchName::for_task(id);
                 let worktree = nook.task_worktree(&project, &branch);
                 let branch = branch.as_str().to_owned();
-                TaskCreated::new(trigger, branch, worktree, "requested".to_owned())
-                    .map(|created| created.with_prompt("a prompt".to_owned()))
+                let created = TaskCreated::new(trigger, branch, worktree, "requested".to_owned())?;
+                let created = created.with_agent("fake".to_owned());
+                Ok(created.with_prompt("a prompt".to_owned()))
             });
             created.unwrap()
         };

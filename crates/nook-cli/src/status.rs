@@ -569,7 +569,7 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         let rows: Vec<_> = runs
             .iter()
             .map(|run| {
-                let mut agent = one_line(run.agent.as_deref().unwrap_or("unknown"));
+                let mut agent = one_line(&run.agent);
                 if !run.fix.is_empty() {
                     let faults: Vec<_> = run.fix.iter().map(ToString::to_string).collect();
                     let _ = write!(agent, "  fix: {}", one_line(&faults.join(", ")));
@@ -765,9 +765,7 @@ fn check_outcome(result: &CheckResult, given: Option<Duration>) -> String {
             format!("failed with exit code {code} after {seconds:.1}s")
         }
         (CheckOutcome::Failed, None) => format!("killed by a signal after {seconds:.1}s"),
-        (CheckOutcome::TimedOut, _) => result
-            .did_not_finish()
-            .unwrap_or_else(|| format!("timed out after {seconds:.1}s")),
+        (CheckOutcome::TimedOut, _) => result.did_not_finish().unwrap_or_default(),
     };
     match given {
         Some(_) if result.outcome == CheckOutcome::TimedOut => {
@@ -932,7 +930,7 @@ mod tests {
     fn a_note_says_which_run_left_it_if_there_are_several() {
         let left = |run, is_cut| AgentReport {
             run,
-            agent: None,
+            agent: "claude".to_owned(),
             prompt: None,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -973,7 +971,7 @@ mod tests {
     fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters() {
         let run = AgentReport {
             run: 1,
-            agent: None,
+            agent: "claude".to_owned(),
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
             added: AgentExtended {

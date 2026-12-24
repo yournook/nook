@@ -22,14 +22,14 @@
 //! added_at_ms = 1767225600000
 //! ```
 //!
-//! An entry without `name`, as older versions of nook wrote them, shows its
-//! key as the display name. The entry is not rewritten until it is renamed.
+//! An entry without `name`, as a person may write it, shows its key as the
+//! display name. The entry is not rewritten until it is renamed.
 //!
 //! `added_at_ms` is the time at which [`register`] added the project, in
 //! milliseconds since the epoch. [`Registry::in_order_added`] orders the
 //! projects by it, the oldest first, so that a project keeps its place. An
-//! entry without it, as older versions of nook wrote them, comes before the
-//! others, and equal times are ordered by internal name.
+//! entry without it comes before the others, and equal times are ordered by
+//! internal name.
 //!
 //! A project that was removed keeps its entry, with the time in
 //! `removed_at_ms`. Nook then acts as if the project were not registered, and
@@ -251,7 +251,7 @@ pub struct Registry {
 struct Entry {
     #[serde(deserialize_with = "absolute")]
     git_dir: PathBuf,
-    /// An entry without it, as older versions of nook wrote them, shows its key.
+    /// An entry without it shows its key.
     name: Option<DisplayName>,
     /// In milliseconds since the epoch. An entry without it comes before the others.
     added_at_ms: Option<i64>,
@@ -1274,7 +1274,7 @@ mod tests {
             Some(true),
             "{text}"
         );
-        // The entry from before display names is not rewritten.
+        // The entry without a display name is not rewritten.
         assert!(
             !document["projects"]["old"]
                 .as_table()
@@ -1295,7 +1295,7 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_from_before_display_names_shows_its_key() {
+    fn an_entry_without_a_display_name_shows_its_key() {
         let temp = TempHome::new();
         let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
@@ -1352,7 +1352,7 @@ mod tests {
     }
 
     #[test]
-    fn rename_of_an_entry_from_before_display_names_adds_the_name() {
+    fn rename_of_an_entry_without_a_display_name_adds_the_name() {
         let temp = TempHome::new();
         let nook = NookDir::new(temp.nook_dir());
         let repo = temp.path().join("repo");
@@ -1842,7 +1842,7 @@ mod tests {
     }
 
     #[test]
-    fn a_legacy_key_is_the_display_name_and_can_equal_another_one() {
+    fn a_key_that_is_the_display_name_can_equal_another_one() {
         let registry = Registry::parse(
             "[projects.api]\ngit_dir = \"/src/x/.git\"\n\
              [projects.api-1111]\nname = \"api\"\ngit_dir = \"/src/api/.git\"\n",

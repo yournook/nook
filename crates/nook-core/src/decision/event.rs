@@ -36,12 +36,12 @@ pub enum Verdict {
 #[cfg(test)]
 mod tests {
     use super::{Decider, Decision, Verdict};
-    use crate::event::{Event, StateChanged};
+    use crate::event::StateChanged;
     use crate::store::fixture::{Fixture, change, created};
     use crate::task::TaskState;
 
     #[test]
-    fn a_decision_is_stored_with_stable_names_and_older_changes_have_none() {
+    fn a_decision_is_stored_with_stable_names() {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
@@ -61,15 +61,6 @@ mod tests {
         };
         let change_rejected = decided(TaskState::Passed, TaskState::Failed, rejected);
         store.change_state(id, change_rejected).unwrap();
-        let old = r#"{"from":"failed","to":"cleaned","reason":"old"}"#;
-        store
-            .conn()
-            .execute(
-                "INSERT INTO events (task_id, kind, data, recorded_at)
-                 VALUES (?1, 'state_changed', ?2, 0)",
-                rusqlite::params![id, old],
-            )
-            .unwrap();
 
         let rows: Vec<(String, String)> = store
             .conn()
@@ -105,10 +96,5 @@ mod tests {
                 "reason": "no",
             })
         );
-        let events = store.events(id).unwrap();
-        let Some(Event::StateChanged(last)) = events.last().map(|recorded| &recorded.event) else {
-            panic!("the last event is not a state change: {events:?}");
-        };
-        assert_eq!(last.decision, None);
     }
 }

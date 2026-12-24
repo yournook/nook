@@ -48,7 +48,7 @@ pub(crate) fn created(branch: &str) -> TaskCreated {
         state: TaskState::Preparing,
         reason: "started".to_owned(),
         prompt: None,
-        agent: None,
+        agent: Some("fake".to_owned()),
         scope: Vec::new(),
         interactive: false,
         issue: None,

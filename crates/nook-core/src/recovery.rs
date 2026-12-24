@@ -190,10 +190,7 @@ fn record_ref_changes(
     store: &mut EventStore,
     task: &Task,
 ) -> Result<(), Error> {
-    let run = store.history(task.id)?.runs.pop();
-    // The daemon that stopped may have been an older nook, which recorded an event.
-    let recorded = run.and_then(|run| run.refs_read);
-    let Some(read) = recorded.or(store.refs_read(task.id)?) else {
+    let Some(read) = store.refs_read(task.id)? else {
         return Ok(());
     };
     let snapshot = Snapshot::kept(store, read)?;
@@ -254,9 +251,7 @@ mod tests {
     };
 
     use super::{REASON, boot_id, recover};
-    use crate::event::{
-        Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated,
-    };
+    use crate::event::{ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated};
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState;
@@ -343,36 +338,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_ref_that_is_gone_is_found_also_if_an_older_nook_recorded_what_it_read() {
-        for is_older in [false, true] {
-            let home = TempHome::new();
-            let (nook, mut store) = running_task(&home, 1, "another boot".to_owned());
-            let id = store.tasks().unwrap()[0].id;
-            let read = RefsRead {
-                as_of: store.last_seq().unwrap(),
-                refs: [("refs/tags/v1".to_owned(), "c0ffee".to_owned())].into(),
-                settings: [].into(),
-            };
-            if is_older {
-                store.record(id, Event::RefsRead(read)).unwrap();
-            } else {
-                store.keep_refs_read(id, &read).unwrap();
-            }
+    async fn a_ref_that_is_gone_is_found() {
+        let home = TempHome::new();
+        let (nook, mut store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        let read = RefsRead {
+            as_of: store.last_seq().unwrap(),
+            refs: [("refs/tags/v1".to_owned(), "c0ffee".to_owned())].into(),
+            settings: [].into(),
+        };
+        store.keep_refs_read(id, &read).unwrap();
 
-            recover(&nook).await.unwrap();
+        recover(&nook).await.unwrap();
 
-            let run = store.history(id).unwrap().runs.pop().unwrap();
-            let changes: Vec<_> = { run.ref_changes.into_iter() }
-                .flat_map(|changed| changed.changes)
-                .filter(|change| change.name.starts_with("refs/"))
-                .collect();
-            let gone = RefChange {
-                name: "refs/tags/v1".to_owned(),
-                old: Some("c0ffee".to_owned()),
-                new: None,
-            };
-            assert_eq!(changes, [gone], "older: {is_older}");
-        }
+        let run = store.history(id).unwrap().runs.pop().unwrap();
+        let changes: Vec<_> = { run.ref_changes.into_iter() }
+            .flat_map(|changed| changed.changes)
+            .filter(|change| change.name.starts_with("refs/"))
+            .collect();
+        let gone = RefChange {
+            name: "refs/tags/v1".to_owned(),
+            old: Some("c0ffee".to_owned()),
+            new: None,
+        };
+        assert_eq!(changes, [gone]);
     }
 
     #[tokio::test]

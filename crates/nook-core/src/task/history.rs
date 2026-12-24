@@ -11,8 +11,8 @@ use crate::bases::Bases;
 use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
-    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefsChanged, RefsRead, Risk, Signal,
-    StateChanged, Update, UpdateConflict, WorktreePrepared,
+    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefsChanged, Risk, Signal, StateChanged,
+    Update, UpdateConflict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -57,7 +57,7 @@ pub(crate) struct History {
     /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
     /// The commit that the task branch started at. `None` if nook has not
-    /// created the branch, or created it before this was recorded.
+    /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
     /// The tasks whose changes that commit has, because this one needs them.
     pub(crate) contains: Vec<TaskId>,
@@ -95,8 +95,7 @@ pub(crate) struct History {
 pub(crate) struct Run {
     /// Whether the user talks to the agent on a terminal.
     pub(crate) talks: bool,
-    /// Every check that the run is to have. Empty for a run from before they were
-    /// recorded.
+    /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
     /// one. It stays when the run was cut short, so that the log still has its
@@ -104,8 +103,6 @@ pub(crate) struct Run {
     pub(crate) running: Option<String>,
     /// The refs that changed, as they were recorded one after the other.
     pub(crate) ref_changes: Vec<RefsChanged>,
-    /// What the refs were before the agent or the checks started, if an older nook ran it.
-    pub(crate) refs_read: Option<RefsRead>,
 }
 
 /// What the checks and a person found about the changes of a task. A retry and a
@@ -170,8 +167,8 @@ impl History {
             Event::TaskCreated(created) => {
                 run.talks = created.interactive;
                 self.scope = created.scope;
-                let report = AgentReport::new(number, created.agent, created.prompt);
-                self.agent_runs.push(report);
+                let report = |agent| AgentReport::new(number, agent, created.prompt);
+                self.agent_runs.extend(created.agent.map(report));
             }
             Event::StateChanged(change) => self.change_state(change),
             Event::ConfigRecorded(config) => self.take_config(config),
@@ -195,7 +192,6 @@ impl History {
             Event::ProcessGroupStarted(started) => self.process_group = Some(started),
             Event::AgentPrompted(prompted) => {
                 if let Some(last) = self.agent_runs.last_mut() {
-                    last.agent = Some(prompted.agent);
                     last.agent_prompt = Some(prompted.prompt);
                 }
             }
@@ -228,18 +224,15 @@ impl History {
                 }
             }
             // The task has not started, so there is only the first run.
-            Event::IssueUpdated(issue) => self.agent_runs[0].prompt = Some(issue.text()),
+            Event::IssueUpdated(issue) => {
+                if let Some(first) = self.agent_runs.first_mut() {
+                    first.prompt = Some(issue.text());
+                }
+            }
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
-            Event::RefsRead(read) => run.refs_read = Some(read),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
-            Event::DiffSummaryRecorded(summary) => {
-                // A task from before `WorktreeCreated` has at least this one if its agent
-                // ended well.
-                self.base_commit
-                    .get_or_insert_with(|| summary.base_commit.clone());
-                self.found.diff = Some(summary);
-            }
+            Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
             Event::ChecksPlanned(planned) => run.planned = planned.checks,
             Event::CheckStarted(started) => run.running = Some(started.name),
             Event::CheckResult(result) => {
@@ -334,7 +327,7 @@ impl History {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             self.agent_runs.push(AgentReport {
                 fix: retry.fix,
-                ..AgentReport::new(run, Some(retry.agent), retry.prompt)
+                ..AgentReport::new(run, retry.agent, retry.prompt)
             });
         }
         self.found.run = run;
@@ -359,7 +352,7 @@ impl History {
             return;
         };
         let mut agents = self.config.iter().flat_map(|config| &config.agents);
-        let agent = agents.find(|agent| Some(&agent.name) == last.agent.as_ref());
+        let agent = agents.find(|agent| agent.name == last.agent);
         let kind = agent.and_then(|agent| agent.kind);
         last.operations.source = match kind.map(|kind| kind.hook().is_some()) {
             None => OperationsSource::NoKind,
@@ -372,7 +365,7 @@ impl History {
     /// last one of an agent, because no recheck waits.
     fn change_agent(&mut self, agent: Option<String>) {
         if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
-            last.agent = Some(agent);
+            last.agent = agent;
         }
     }
 
@@ -448,7 +441,7 @@ impl History {
 
     /// The agent of the last run that has one.
     pub(crate) fn agent(&self) -> Option<&str> {
-        self.agent_runs.last()?.agent.as_deref()
+        self.agent_runs.last().map(|run| run.agent.as_str())
     }
 
     /// The settings of the worktree in the last run that recorded them.
@@ -520,7 +513,7 @@ mod tests {
         fix.retry = Some(Retry {
             prompt: None,
             agent: "fake".to_owned(),
-            interactive: None,
+            interactive: false,
             fix: vec![Fault::Closed],
         });
         let mut events = vec![Event::StateChanged(fix)];
@@ -573,7 +566,7 @@ mod tests {
                 change.retry = Some(Retry {
                     prompt: None,
                     agent: "fake".to_owned(),
-                    interactive: None,
+                    interactive: false,
                     fix,
                 });
                 let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
@@ -602,7 +595,7 @@ mod tests {
         retry.retry = Some(Retry {
             prompt: None,
             agent: "fake".to_owned(),
-            interactive: None,
+            interactive: false,
             fix: Vec::new(),
         });
 
@@ -685,7 +678,7 @@ mod tests {
                 retry: Some(Retry {
                     prompt: None,
                     agent: agent.to_owned(),
-                    interactive: None,
+                    interactive: false,
                     fix: Vec::new(),
                 }),
                 ..changed(TaskState::Failed, trigger)

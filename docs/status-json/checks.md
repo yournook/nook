@@ -16,7 +16,7 @@ Each item of `checks`:
 | `commit` | string | The commit that the check ran against. |
 | `config_commit` | string | The commit that the `nook.toml` of the repository was read from, or that has none. `~/.nook/nook.toml` is in no commit. It can differ from `base_commit` of `diff`, for example when `worktree.base` is set. |
 | `env_hash` | string | A hash of the environment that the check ran with. |
-| `timeout_ms` | number | Only if it is known: the limit that the check ran with, in milliseconds. A check that reached it has the `outcome` `timed_out`. Missing for a check from before Nook recorded it. |
+| `timeout_ms` | number | The limit that the check ran with, in milliseconds. A check that reached it has the `outcome` `timed_out`. |
 | `taken_from` | number | Only if the check did not run in this run: the run whose result it keeps. When the user gives gates more time, the others keep the results that they had on the same commit, command, and environment. |
 
 Each item of `unfinished_checks`:

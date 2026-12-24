@@ -130,7 +130,7 @@ fn list(details: &TaskDetails, run: &AgentReport) -> Item {
         let id = ItemId::Operations(run.run);
         Item::new(id, of_run(details, text, run.run), Show::Text(why))
     };
-    let agent = one_line(run.agent.as_deref().unwrap_or("of this run"));
+    let agent = one_line(&run.agent);
     match (run.operations.source, &run.operations.log) {
         (OperationsSource::NoKind, _) => nothing(
             "not known, it has no kind",

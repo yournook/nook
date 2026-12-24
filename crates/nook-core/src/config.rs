@@ -132,8 +132,7 @@ impl Default for IssueLabels {
 pub struct Agent {
     /// The unique, non-empty name of the agent.
     pub name: String,
-    /// Which agent it is, so that Nook can do more for it. `None` for any command, also in
-    /// events older than this field.
+    /// Which agent it is, so that Nook can do more for it. `None` for any command.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,
     /// The program to run. Never empty.
@@ -235,11 +234,10 @@ impl Agent {
 }
 
 /// What happens if a gate does not pass. The gates run in this order.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OnFail {
     /// The task is Failed.
-    #[default]
     Fail,
     /// A person has to look at the task. For a check of the tests themselves.
     Review,
@@ -255,13 +253,10 @@ pub struct Gate {
     /// How long the check may take.
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
-    /// What happens if the check does not pass. Events older than this field
-    /// have only gates that fail the task.
-    #[serde(default)]
+    /// What happens if the check does not pass.
     pub on_fail: OnFail,
     /// Whether the check runs only while no other exclusive one does, in any
-    /// project of the daemon. Events older than this field have no such gates.
-    #[serde(default)]
+    /// project of the daemon.
     pub exclusive: bool,
     /// The file that the entry is from.
     pub file: ConfigFile,
@@ -273,18 +268,12 @@ pub struct Gate {
 pub struct Protect {
     /// The patterns of the files. Never empty.
     pub paths: Vec<PathPattern>,
-    /// Whether a task that adds such a file counts too. Events older than this field have
-    /// only rules for which it does.
-    #[serde(default = "yes")]
+    /// Whether a task that adds such a file counts too.
     pub added: bool,
     /// Why they are protected. Never empty.
     pub reason: String,
     /// The file that the entry is from.
     pub file: ConfigFile,
-}
-
-fn yes() -> bool {
-    true
 }
 
 /// How much harm a change does if it is wrong, from the least to the most.
@@ -2239,13 +2228,6 @@ mod tests {
         assert!(!gate("").exclusive);
         assert!(!gate("exclusive = false").exclusive);
         assert!(gate("exclusive = true").exclusive);
-
-        // Nook recorded gates without the field before there was one.
-        let mut recorded = serde_json::to_value(gate("exclusive = true")).unwrap();
-        assert_eq!(recorded["exclusive"], true);
-        recorded.as_object_mut().unwrap().remove("exclusive");
-        let old: super::Gate = serde_json::from_value(recorded).unwrap();
-        assert!(!old.exclusive);
     }
 
     #[test]

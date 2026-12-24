@@ -117,18 +117,6 @@ mod tests {
         assert_eq!(fixture.open().stop().unwrap(), None);
     }
 
-    /// The daemon that runs Nook itself has such a database, because the version was not raised.
-    #[test]
-    fn a_database_that_was_made_before_there_were_stops_gets_the_table() {
-        let fixture = Fixture::new();
-        let store = fixture.open();
-        store
-            .conn()
-            .execute_batch("DROP TABLE project_stop")
-            .unwrap();
-        assert_eq!(fixture.open().stop().unwrap(), None);
-    }
-
     #[test]
     fn a_stop_and_a_start_wake_who_follows_the_store() {
         let fixture = Fixture::new();

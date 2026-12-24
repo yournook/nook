@@ -443,7 +443,7 @@ $ nook status 2 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -457,7 +457,7 @@ $ nook status 2 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -619,7 +619,7 @@ $ nook status 4 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -633,7 +633,7 @@ $ nook status 4 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -867,7 +867,7 @@ $ nook status 6 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -881,7 +881,7 @@ $ nook status 6 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1063,7 +1063,7 @@ $ nook status 7 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1077,7 +1077,7 @@ $ nook status 7 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1147,7 +1147,7 @@ $ nook status 8 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1161,7 +1161,7 @@ $ nook status 8 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1250,7 +1250,7 @@ $ nook status 9 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1264,7 +1264,7 @@ $ nook status 9 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1441,7 +1441,7 @@ $ nook status 10 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1455,7 +1455,7 @@ $ nook status 10 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1637,7 +1637,7 @@ $ nook status 11 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1651,7 +1651,7 @@ $ nook status 11 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1833,7 +1833,7 @@ $ nook status 12 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -1847,7 +1847,7 @@ $ nook status 12 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1988,7 +1988,7 @@ $ nook status 13 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2002,7 +2002,7 @@ $ nook status 13 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2141,7 +2141,7 @@ $ nook status 14 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2155,7 +2155,7 @@ $ nook status 14 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2292,7 +2292,7 @@ $ nook status 15 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2306,7 +2306,7 @@ $ nook status 15 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2448,7 +2448,7 @@ $ nook status 16 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2462,7 +2462,7 @@ $ nook status 16 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2594,7 +2594,7 @@ $ nook status 17 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2608,7 +2608,7 @@ $ nook status 17 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2732,7 +2732,7 @@ $ nook status 18 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2746,7 +2746,7 @@ $ nook status 18 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2899,7 +2899,7 @@ $ nook status 19 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -2913,7 +2913,7 @@ $ nook status 19 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3066,7 +3066,7 @@ $ nook status 20 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -3080,7 +3080,7 @@ $ nook status 20 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3240,7 +3240,7 @@ $ nook status 21 --json
     "turn": null,
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -3254,7 +3254,7 @@ $ nook status 21 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3429,7 +3429,7 @@ $ nook status 22 --json
     },
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
-    "agent": null,
+    "agent": "plain",
     "interactive": false,
     "prompt": null,
     "issue": null,
@@ -3443,7 +3443,7 @@ $ nook status 22 --json
     "agent_runs": [
       {
         "run": 1,
-        "agent": null,
+        "agent": "plain",
         "prompt": null,
         "agent_prompt": null,
         "added": {

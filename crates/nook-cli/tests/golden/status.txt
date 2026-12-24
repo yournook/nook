@@ -41,6 +41,7 @@ task 2 preparing
   reason    a slot was free
   branch    nook/2
   worktree  /home/dev/.nook/worktrees/app/nook-2
+  agent     plain
 
 logs
   setup  /home/dev/.nook/projects/app/logs/2/setup.{stdout,stderr}
@@ -73,6 +74,7 @@ task 4 verifying
   reason    the agent exited with code 0
   branch    nook/4
   worktree  /home/dev/.nook/worktrees/app/nook-4
+  agent     plain
   commit    c0ffee
 
 checks
@@ -114,6 +116,7 @@ task 6 failed
   reason    checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
   branch    nook/6
   worktree  /home/dev/.nook/worktrees/app/nook-6
+  agent     plain
   commit    c0ffee
 
 checks
@@ -139,6 +142,7 @@ task 7 error
   reason    setup exited with code 1: no \u{1b}[31mlockfile
   branch    nook/7
   worktree  /home/dev/.nook/worktrees/app/nook-7
+  agent     plain
 
 logs
   setup  /home/dev/.nook/projects/app/logs/7/setup.{stdout,stderr}
@@ -147,6 +151,7 @@ $ nook status 8
 task 8 cleaned
   reason  cleaned by the user
   branch  nook/8
+  agent   plain
   commit  c0ffee
 
 changed files (2)
@@ -161,6 +166,7 @@ task 9 needs_review
   reason    every check passed, but nothing changed compared to the base commit ba5e
   branch    nook/9
   worktree  /home/dev/.nook/worktrees/app/nook-9
+  agent     plain
   commit    c0ffee
 
 checks
@@ -189,6 +195,7 @@ task 10 passed
   reason    the empty change is intended
   branch    nook/10
   worktree  /home/dev/.nook/worktrees/app/nook-10
+  agent     plain
   commit    c0ffee
 
 checks
@@ -222,6 +229,7 @@ task 11 failed
   reason    not wanted: \u{1b}[31mred
   branch    nook/11
   worktree  /home/dev/.nook/worktrees/app/nook-11
+  agent     plain
   commit    c0ffee
 
 checks
@@ -255,6 +263,7 @@ task 12 needs_review
   reason    the gate "mutants" exited with code 2
   branch    nook/12
   worktree  /home/dev/.nook/worktrees/app/nook-12
+  agent     plain
   commit    c0ffee
 
 checks
@@ -278,6 +287,7 @@ task 13 needs_review
   reason    every check passed, but the risk is high because src/lib.rs changed (public API)
   branch    nook/13
   worktree  /home/dev/.nook/worktrees/app/nook-13
+  agent     plain
   commit    c0ffee
 
 checks
@@ -303,6 +313,7 @@ task 14 passed
   reason        every check passed
   branch        nook/14
   worktree      /home/dev/.nook/worktrees/app/nook-14
+  agent         plain
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     conflicts with main, changes requested, CI failed: test
@@ -316,6 +327,7 @@ $ nook status 15
 task 15 merged
   reason        PR #40
   branch        nook/15
+  agent         plain
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     merged
@@ -330,6 +342,7 @@ task 16 verifying
   reason    the agent exited with code 0
   branch    nook/16
   worktree  /home/dev/.nook/worktrees/app/nook-16
+  agent     plain
   commit    c0ffee
 
 checks
@@ -351,6 +364,7 @@ task 17 verifying
   reason    the agent exited with code 0
   branch    nook/17
   worktree  /home/dev/.nook/worktrees/app/nook-17
+  agent     plain
   commit    c0ffee
 
 checks
@@ -371,6 +385,7 @@ task 18 verifying
   reason    the agent exited with code 0
   branch    nook/18
   worktree  /home/dev/.nook/worktrees/app/nook-18
+  agent     plain
   commit    c0ffee
 
 checks
@@ -394,6 +409,7 @@ task 19 error
   reason    stopped by the user
   branch    nook/19
   worktree  /home/dev/.nook/worktrees/app/nook-19
+  agent     plain
   commit    c0ffee
 
 checks
@@ -417,6 +433,7 @@ task 20 failed
   reason    checks failed: "clippy" exited with code 101
   branch    nook/20
   worktree  /home/dev/.nook/worktrees/app/nook-20
+  agent     plain
   commit    c0ffee
 
 checks
@@ -440,6 +457,7 @@ task 21 passed
   reason    every check passed
   branch    nook/21
   worktree  /home/dev/.nook/worktrees/app/nook-21
+  agent     plain
   commit    c0ffee
 
 checks
@@ -467,4 +485,5 @@ task 22 waiting
   queue      no place in the order yet, waited 5m
   reason     a task that it needs is not done
   branch     nook/22
+  agent      plain
 

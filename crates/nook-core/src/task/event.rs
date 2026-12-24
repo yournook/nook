@@ -25,43 +25,38 @@ pub struct TaskCreated {
     pub state: TaskState,
     /// Why the task starts in that state.
     pub reason: String,
-    /// What the user wrote. `None` in events older than this field.
+    /// What the user wrote. `None` if they started a conversation without a prompt, and for a
+    /// [trial](crate::trial) of the gates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// The name of the agent. `None` in events older than this
-    /// field, whose tasks run with the default agent.
+    /// The name of the agent. `None` for a [trial](crate::trial) of the gates, which runs none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// The files that the user expects the task to change. Empty if the user gave
-    /// no scope, and in events older than this field.
+    /// no scope.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
-    /// Whether the user talks to the agent on a terminal. Only then can a task
-    /// that is newer than `prompt` have none.
+    /// Whether the user talks to the agent on a terminal.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interactive: bool,
-    /// The issue that the user started the task from, as they read it. `None` if there
-    /// was none, and in events older than this field.
+    /// The issue that the user started the task from, as they read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
-    /// The title that the user gave the task. `None` if they gave none, and in events
-    /// older than this field.
+    /// The title that the user gave the task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
     /// Whether the label of the issue made the task, so that the issue also changes and
-    /// drops it until it starts. `false` in events older than this field.
+    /// drops it until it starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_label: bool,
-    /// The tasks that the user wants done before this one starts. Empty in events older than
-    /// this field.
+    /// The tasks that the user wants done before this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// The issues that block that of the task on GitHub. Empty in events older than this
-    /// field.
+    /// The issues that block that of the task on GitHub.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Blocker>,
     /// The priority that the user gave the task, or that the labels of its issue did if
-    /// `by_label`. `normal` in events older than this field.
+    /// `by_label`.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }
@@ -82,23 +77,20 @@ pub struct StateChanged {
     /// starts a conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
-    /// Whether the user interrupted the task with this change. `false` in events older
-    /// than this field.
+    /// Whether the user interrupted the task with this change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
     /// The state from which the task once came to `to`, if this change brings it back
     /// there after a conversation in which nothing happened. The reason and the decision
-    /// are then those of that time. `None` in events older than this field.
+    /// are then those of that time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub back_from: Option<TaskState>,
     /// The new limits of the gates that did not finish, if the person let them go on
     /// with more time in a recheck. The other gates keep their results then. Each
-    /// limit applies to the later runs of the task too. Empty in events older than
-    /// this field.
+    /// limit applies to the later runs of the task too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub more_time: Vec<GateLimit>,
     /// The limit of the plan at which the agent stopped, if that is why the state changed.
-    /// `None` in events older than this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_limit: Option<ReachedLimit>,
 }
@@ -145,9 +137,9 @@ impl StateChanged {
         self.starts_run() && self.to == TaskState::Running
     }
 
-    /// Whether the user talks to the agent from this change on, if it says so.
+    /// Whether the user talks to the agent from this change on, if it runs one again.
     pub(crate) fn interactive(&self) -> Option<bool> {
-        self.retry.as_ref().and_then(|retry| retry.interactive)
+        self.retry.as_ref().map(|retry| retry.interactive)
     }
 }
 
@@ -272,7 +264,7 @@ pub(crate) mod samples {
                     retry: Some(Retry {
                         prompt: Some("fix the lint".to_owned()),
                         agent: "plain".to_owned(),
-                        interactive: None,
+                        interactive: false,
                         fix: Vec::new(),
                     }),
                     interrupted: false,
@@ -291,7 +283,7 @@ pub(crate) mod samples {
                     retry: Some(Retry {
                         prompt: None,
                         agent: "plain".to_owned(),
-                        interactive: Some(true),
+                        interactive: true,
                         fix: sample_faults(),
                     }),
                     interrupted: false,

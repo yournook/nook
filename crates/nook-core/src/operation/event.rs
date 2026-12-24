@@ -33,8 +33,7 @@ pub struct SessionReported {
 pub struct AgentUnheard {
     /// What people call the kind of the agent.
     pub agent: String,
-    /// What the user can do about it, if its kind knows something. Events older than this field
-    /// have none.
+    /// What the user can do about it, if its kind knows something.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advice: Option<String>,
 }

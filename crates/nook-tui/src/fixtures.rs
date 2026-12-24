@@ -333,7 +333,7 @@ pub(crate) fn text(buffer: &Buffer) -> String {
 pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
-        agent: Some("claude".to_owned()),
+        agent: "claude".to_owned(),
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
         added: AgentExtended::default(),
@@ -445,7 +445,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
             commit: "c0de".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "hash".to_owned(),
-            timeout: None,
+            timeout: Duration::from_mins(10),
             taken_from: None,
         },
     });

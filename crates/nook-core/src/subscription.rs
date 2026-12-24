@@ -461,7 +461,7 @@ mod tests {
             retry: interactive.map(|interactive| Retry {
                 prompt: None,
                 agent: "plain".to_owned(),
-                interactive: Some(interactive),
+                interactive,
                 fix: Vec::new(),
             }),
             interrupted: false,
@@ -554,7 +554,7 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "e1".to_owned(),
-            timeout: None,
+            timeout: Duration::from_secs(60),
             taken_from: None,
         };
         store.record_check(id, result).unwrap();

@@ -21,17 +21,15 @@ const PROTECTED: [&str; 6] = [
 /// A sandbox around the commands of an agent and what they start. The system itself limits
 /// where they can write and which hosts they can reach.
 ///
-/// It is stored with each task, so a new field must be optional.
+/// It is stored with each task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sandbox {
     /// The hosts that stay reachable, each of which [`Sandbox::is_host`] takes.
     pub hosts: Vec<String>,
     /// The directories that commands may write to in addition to those that the agent opens
     /// itself, as in `nook.toml`. [`Sandbox::is_directory`] takes each of them.
-    #[serde(default)]
     pub write: Vec<String>,
     /// Whether commands reach the servers on this machine and can start some themselves.
-    #[serde(default)]
     pub localhost: bool,
 }
 

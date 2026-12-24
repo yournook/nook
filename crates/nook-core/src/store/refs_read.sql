@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS refs_read (
+CREATE TABLE refs_read (
     task_id INTEGER PRIMARY KEY,
     data TEXT NOT NULL
 ) STRICT;

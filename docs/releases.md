@@ -12,7 +12,7 @@ Do this in one pull request, and merge it.
 
 ### Raise the versions of the formats
 
-`VERSION` in [store.rs](../crates/nook-core/src/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-core/src/protocol.rs) that of the messages between `nook` and its daemon. An older `nook` refuses what has a higher version, instead of failing at something that it does not know.
+`VERSION` in [store.rs](../crates/nook-core/src/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-core/src/protocol.rs) that of the messages between `nook` and its daemon. An older `nook` refuses what has a higher version, instead of failing at something that it does not know. A `nook` also refuses a database with a lower `VERSION`, because it reads only its own and cannot convert one. So after a raise, everybody [starts again without the old tasks](terminal-ui/projects.md).
 
 Only a release raises them. If each pull request did, all open ones would conflict. So look at what changed since the last release, here `v0.1.0`:
 
@@ -26,13 +26,13 @@ git diff v0.1.0 -- crates/nook-core/src/store/ crates/nook-core/tests/golden/pro
 | An event in the golden files: a new kind, a new field, or a new value, such as a state, a signal, or a kind of agent | `VERSION` and `PROTOCOL_VERSION` |
 | Another message in the golden files | `PROTOCOL_VERSION` |
 
-If nothing of this changed, leave both as they are. Raise each one once, however much changed. Say in the comment above `VERSION` what is new, and then write the golden files again, because two messages contain `PROTOCOL_VERSION`:
+If nothing of this changed, leave both as they are. Raise each one once, however much changed. Then write the golden files again, because two messages contain `PROTOCOL_VERSION`:
 
 ```sh
 UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::
 ```
 
-For `0.1.0`, both have been raised for everything up to #464. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
+For `0.1.0`, `PROTOCOL_VERSION` has been raised for everything up to #464. `VERSION` is 59, since Nook reads only databases of its own version. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
 
 ## Try the workflow
 
@@ -64,7 +64,7 @@ git push origin --delete release-test/1
 ## Check the draft
 
 1. The draft has seven files: four archives, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite.
-2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what a user does not notice, join what belongs together, and begin with what somebody has to do after the update. If `VERSION` was raised, say that an older `nook` cannot open the database any more. For the first release, write the notes yourself.
+2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what a user does not notice, join what belongs together, and begin with what somebody has to do after the update. If `VERSION` was raised, say that this `nook` cannot read the tasks of an older one, nor the other way round, and [what to do](terminal-ui/projects.md). For the first release, write the notes yourself.
 3. Install from the files of the draft on your own machine, and run a task:
 
    ```sh

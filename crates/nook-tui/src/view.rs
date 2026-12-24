@@ -1261,20 +1261,6 @@ mod tests {
     }
 
     #[test]
-    fn the_box_of_a_task_from_before_the_names_were_recorded_shows_the_gates_that_began() {
-        let (overview, results) = third_gate_runs();
-        let runs = gates_in_the_box((overview, without_names(results)), 120);
-        let (gates, changed) = runs.split_once("   ").unwrap();
-        assert_eq!(gates, "gates  ✓ format  ✓ lint  ⠋ test 1m 20s");
-        assert_eq!(changed.trim(), "1 commit, 1 file");
-
-        let (overview, results) = second_gate_failed();
-        let failed = gates_in_the_box((overview, without_names(results)), 120);
-        let (gates, _) = failed.split_once("   ").unwrap();
-        assert_eq!(gates, "gates  ✓ format  ✗ lint");
-    }
-
-    #[test]
     fn the_box_shows_only_the_gates_after_the_one_that_runs_as_still_to_come() {
         // The results are those from before the third gate began.
         let (overview, results) = third_gate_runs();

@@ -169,6 +169,7 @@ impl Hooks {
                 }
                 let line = Line::Operation(LoggedOperation {
                     run: number,
+                    number: run.log.next_number(),
                     at,
                     call,
                     operation,

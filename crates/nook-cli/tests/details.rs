@@ -103,8 +103,9 @@ fn each_commit_of_a_task_shows_its_own_changes() {
 
     // Nothing more is added to the list after this.
     terminal.wait_for_text(LONG, "no pull request");
-    // From the top past what was asked, the whole text, and the reason, to the gate.
-    terminal.send(b"gjjj");
+    // From the top past what was asked, the whole text, the reason, and the gate, to what the
+    // agent did.
+    terminal.send(b"gjjjj");
     for name in ["first", "second", "third"] {
         terminal.send(b"j");
         terminal.wait_for_text(LONG, &format!("+text of the {name}"));

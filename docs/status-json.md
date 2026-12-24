@@ -134,7 +134,9 @@ If the command fails, for example because the task does not exist, it prints not
         "issue": null,
         "session": null,
         "operations": {
+          "source": "no_kind",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }

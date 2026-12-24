@@ -17,17 +17,22 @@ use crate::task::{Task, TaskId, TaskState};
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
 /// creation is not known is left out.
 pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
-    let after = Task::after(tasks.remove(&recorded.task), recorded);
-    tasks.extend(after.map(|task| (task.id, task)));
-    if matches!(
-        recorded.event,
-        Event::TaskCreated(_)
-            | Event::StateChanged(_)
-            | Event::Rescheduled(_)
-            | Event::StartConflicted(_)
-    ) {
+    if fold_unarranged(tasks, recorded) {
         arrange(tasks);
     }
+}
+
+/// Takes in `recorded` like [`fold`], but returns whether the caller has to [`arrange`] the
+/// tasks instead of doing it. That goes through all of them and depends only on what they
+/// are at the end, so once is enough after many events.
+#[must_use]
+pub(crate) fn fold_unarranged(
+    tasks: &mut BTreeMap<TaskId, Task>,
+    recorded: &RecordedEvent,
+) -> bool {
+    let after = Task::after(tasks.remove(&recorded.task), recorded);
+    tasks.extend(after.map(|task| (task.id, task)));
+    // Later events use what this finds, so it cannot wait for the last one.
     if matches!(
         recorded.event,
         Event::StateChanged(_)
@@ -38,6 +43,13 @@ pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent)
     ) {
         look(tasks);
     }
+    matches!(
+        recorded.event,
+        Event::TaskCreated(_)
+            | Event::StateChanged(_)
+            | Event::Rescheduled(_)
+            | Event::StartConflicted(_)
+    )
 }
 
 impl Task {

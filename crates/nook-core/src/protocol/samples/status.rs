@@ -16,6 +16,7 @@ use crate::limit::GateLimit;
 use crate::note::LastMessage;
 use crate::note::event::samples::sample_note;
 use crate::note_issue::event::samples::sample_issue_opened;
+use crate::operation::event::samples::sample_refused;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
@@ -26,8 +27,8 @@ use crate::pull_request::event::samples::{
 };
 use crate::queue::{Next, Priority};
 use crate::status::{
-    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, StartedAt, StepLog,
-    TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, OperationsSource, StartedAt,
+    StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -73,7 +74,9 @@ fn sample_details() -> TaskDetails {
             issue: Some(sample_issue_opened().issue),
             session: Some("caca5620".to_owned()),
             operations: Operations {
+                source: OperationsSource::Hook,
                 refused: 1,
+                last_refused: vec![sample_refused()],
                 log: Some(OperationsLog {
                     total: 12,
                     is_cut: true,

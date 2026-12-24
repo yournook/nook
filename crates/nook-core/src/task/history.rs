@@ -18,7 +18,7 @@ use crate::fix::Fault;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::requests::Requests;
-use crate::status::{AgentReport, CheckReport, LeftRunning};
+use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
 use crate::task_log;
@@ -172,7 +172,7 @@ impl History {
                 self.agent_runs.push(report);
             }
             Event::StateChanged(change) => self.change_state(change),
-            Event::ConfigRecorded(config) => self.config = Some(config),
+            Event::ConfigRecorded(config) => self.take_config(config),
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
@@ -208,9 +208,9 @@ impl History {
                     last.note = Some(note);
                 }
             }
-            Event::OperationRefused(_) => {
+            Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
-                    last.operations.refused += 1;
+                    last.operations.add_refused(refused);
                 }
             }
             Event::SessionReported(reported) => {
@@ -218,7 +218,7 @@ impl History {
                     last.session = Some(reported.session);
                 }
             }
-            Event::AgentUnheard(unheard) => self.unheard.push((number, unheard)),
+            Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::IssueOpened(opened) => {
                 let mut reports = self.agent_runs.iter_mut();
                 if let Some(report) = reports.find(|report| report.run == opened.run) {
@@ -269,6 +269,9 @@ impl History {
     fn change_state(&mut self, change: StateChanged) {
         if change.starts_run() {
             self.start_run(&change);
+        }
+        if change.to == TaskState::Running {
+            self.find_source();
         }
         let run = self.run();
         if change.back_from.is_some() {
@@ -330,6 +333,39 @@ impl History {
         self.found.run = run;
         self.found.risk = None;
         self.found.signals.clear();
+    }
+
+    fn take_config(&mut self, config: ConfigRecorded) {
+        self.config = Some(config);
+        // A conversation starts before its settings are recorded.
+        let mut last = self.agent_runs.last().into_iter();
+        if last.any(|last| last.operations.source != OperationsSource::NotStarted) {
+            self.find_source();
+        }
+    }
+
+    /// Notes whether the agent of this run, which starts now, tells Nook what it does. A
+    /// recheck has no agent.
+    fn find_source(&mut self) {
+        let run = self.run();
+        let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
+            return;
+        };
+        let mut agents = self.config.iter().flat_map(|config| &config.agents);
+        let agent = agents.find(|agent| Some(&agent.name) == last.agent.as_ref());
+        let kind = agent.and_then(|agent| agent.kind);
+        last.operations.source = match kind.map(|kind| kind.hook().is_some()) {
+            None => OperationsSource::NoKind,
+            Some(false) => OperationsSource::NoHook,
+            Some(true) => OperationsSource::Hook,
+        };
+    }
+
+    fn add_unheard(&mut self, unheard: AgentUnheard) {
+        self.unheard.push((self.run(), unheard));
+        if let Some(last) = self.agent_runs.last_mut() {
+            last.operations.source = OperationsSource::Unheard;
+        }
     }
 
     fn end_check(&mut self, run: u32, result: CheckResult) {
@@ -432,16 +468,19 @@ mod tests {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
+    use nook_agent::{Adapter, Kind};
     use nook_shell::{Rule, Rules};
 
-    use super::History;
+    use super::{History, OperationsSource};
+    use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry, StateChanged,
-        WorktreePrepared,
+        AgentUnheard, CopiedFile, Event, OperationRefused, PullRequest, RecordedEvent, Retry,
+        StateChanged, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
+    use crate::status::LAST_REFUSED;
     use crate::store::fixture::created;
     use crate::task::{TaskId, TaskState};
     use crate::transition::{Trigger, transitions};
@@ -563,6 +602,116 @@ mod tests {
         let runs = history.agent_runs.iter();
         let counts: Vec<u32> = runs.map(|run| run.operations.refused).collect();
         assert_eq!(counts, [2, 1]);
+    }
+
+    #[test]
+    fn a_run_has_the_last_operations_that_were_refused_in_order() {
+        let refused = |number: usize| OperationRefused {
+            operation: Operation::Read {
+                path: number.to_string(),
+            },
+            refusal: Refusal {
+                reason: "no".to_owned(),
+                instead: "go on".to_owned(),
+            },
+        };
+        let last_refused = |count: usize| {
+            let mut events = vec![Event::TaskCreated(created("nook/1"))];
+            events.extend((1..=count).map(|number| Event::OperationRefused(refused(number))));
+            history(events).agent_runs.remove(0).operations.last_refused
+        };
+        let all: Vec<_> = (1..=LAST_REFUSED).map(refused).collect();
+        assert_eq!(last_refused(LAST_REFUSED), all);
+        let last: Vec<_> = (3..=LAST_REFUSED + 2).map(refused).collect();
+        assert_eq!(last_refused(LAST_REFUSED + 2), last);
+    }
+
+    /// A kind of agent that cannot tell what it does.
+    #[derive(Debug)]
+    struct Mute;
+
+    impl Adapter for Mute {
+        fn name(&self) -> &'static str {
+            "mute"
+        }
+
+        fn title(&self) -> &'static str {
+            "Mute"
+        }
+
+        fn program(&self) -> &'static str {
+            "mute"
+        }
+
+        fn template(&self, _: &[&str]) -> String {
+            String::new()
+        }
+    }
+
+    #[test]
+    fn each_run_says_whether_nook_hears_of_the_operations_and_if_not_why() {
+        use OperationsSource::{Hook, NoHook, NoKind, NotStarted, Unheard};
+        let mut config = sample_config();
+        let agent = config.agents.remove(0);
+        let kinds = [
+            ("bare", None),
+            ("mute", Some(Kind::new(&Mute))),
+            ("asks", Some(Kind::of_template())),
+        ];
+        config.agents.extend(kinds.map(|(name, kind)| Agent {
+            name: name.to_owned(),
+            kind,
+            ..agent.clone()
+        }));
+        let configured = Event::ConfigRecorded(config);
+        let retry = |trigger, to, agent: &str| {
+            Event::StateChanged(StateChanged {
+                to,
+                retry: Some(Retry {
+                    prompt: None,
+                    agent: agent.to_owned(),
+                    interactive: None,
+                    fix: Vec::new(),
+                }),
+                ..changed(TaskState::Failed, trigger)
+            })
+        };
+        let starts = || {
+            let trigger = Trigger::PreparationSucceeded;
+            Event::StateChanged(changed(TaskState::Preparing, trigger))
+        };
+        let sources = |events: &[Event]| -> Vec<OperationsSource> {
+            let runs = history(events.to_vec()).agent_runs.into_iter();
+            runs.map(|run| run.operations.source).collect()
+        };
+
+        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        let mut expected = vec![NotStarted];
+        for (agent, source) in [("bare", NoKind), ("mute", NoHook), ("asks", Hook)] {
+            events.push(retry(Trigger::Retry, TaskState::Queued, agent));
+            events.push(configured.clone());
+            expected.push(NotStarted);
+            assert_eq!(sources(&events), expected, "{agent} has not started");
+            events.push(starts());
+            *expected.last_mut().unwrap() = source;
+            assert_eq!(sources(&events), expected, "{agent}");
+        }
+        // Another kind in the settings for a recheck says nothing about the agent before it.
+        let recheck = changed(TaskState::Failed, Trigger::Recheck);
+        events.push(Event::StateChanged(recheck));
+        events.push(Event::ConfigRecorded(sample_config()));
+        assert_eq!(sources(&events), expected);
+
+        // A conversation starts at once, and its settings are recorded then.
+        events.push(retry(Trigger::Talk, TaskState::Running, "asks"));
+        events.push(configured);
+        expected.push(Hook);
+        assert_eq!(sources(&events), expected);
+        events.push(Event::AgentUnheard(AgentUnheard {
+            agent: "Claude Code".to_owned(),
+        }));
+        *expected.last_mut().unwrap() = Unheard;
+        assert_eq!(sources(&events), expected);
     }
 
     #[test]

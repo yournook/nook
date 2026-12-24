@@ -89,6 +89,14 @@ impl Engine {
                 Response::RefreshRequested
             }
             Request::Run(new) => s.request(new).await?.into(),
+            Request::RunAll {
+                project,
+                tasks,
+                only_check,
+            } => match s.request_all(project, tasks, only_check).await? {
+                Ok(tasks) => Response::TasksRequested { tasks },
+                Err(mistakes) => Response::TasksRefused { mistakes },
+            },
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested

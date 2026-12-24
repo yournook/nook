@@ -12,6 +12,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
@@ -182,7 +183,7 @@ pub struct EventStore {
 }
 
 /// The tasks of a project as of the last event that was read.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Folded {
     /// The sequence number of that event, and when it was recorded. A database that took
     /// the place of this one does not have both.
@@ -363,6 +364,21 @@ impl Folded {
             settled.push((task.id, Event::StateChanged(change)));
         }
         Ok(settled)
+    }
+
+    /// The ID that the next new task gets.
+    fn next_id(&self) -> TaskId {
+        let id = self.last_task.map_or(1, |last| last.get() + 1);
+        TaskId::new(id).expect("it is not 0")
+    }
+
+    /// Fails if the path of the worktree is not UTF-8, and if a task that has not been closed
+    /// uses the branch or the worktree.
+    fn ensure_can_create(&self, created: &TaskCreated) -> Result<(), Error> {
+        if created.worktree.to_str().is_none() {
+            return Err(Error::non_utf8_path(&created.worktree));
+        }
+        self.ensure_not_in_use(&created.branch, &created.worktree)
     }
 
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
@@ -556,13 +572,9 @@ impl EventStore {
         init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
-            let id = tasks.last_task.map_or(1, |last| last.get() + 1);
-            let id = TaskId::new(id).expect("it is not 0");
+            let id = tasks.next_id();
             let created = init(tasks, id)?;
-            if created.worktree.to_str().is_none() {
-                return Err(Error::non_utf8_path(&created.worktree));
-            }
-            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
+            tasks.ensure_can_create(&created)?;
             Ok(Some((id, vec![Event::TaskCreated(created)])))
         })?;
         Ok(task.expect("the task was created"))

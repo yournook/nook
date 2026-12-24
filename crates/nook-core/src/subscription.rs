@@ -84,6 +84,8 @@ impl LiveTasks {
             Response::Welcome { .. }
             | Response::Pong
             | Response::Task(_)
+            | Response::TasksRequested { .. }
+            | Response::TasksRefused { .. }
             | Response::InterruptRequested
             | Response::FinishRequested
             | Response::Changes { .. }

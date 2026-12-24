@@ -77,14 +77,15 @@ pub fn describe_stuck(holders: &[Holder], stuck_behind: &[Holder]) -> String {
 }
 
 /// The tasks of the circle that there would be if `id` needed the tasks in `after`, from
-/// `id` on, each one before one that it needs. `after_of` gives what another task needs.
-pub(crate) fn circle<'a>(
-    id: TaskId,
-    after: &'a [TaskId],
-    after_of: impl Fn(TaskId) -> &'a [TaskId],
-) -> Option<Vec<TaskId>> {
+/// `id` on, each one before one that it needs. `after_of` gives what another task needs. A
+/// task that has no ID yet can stand here as anything else.
+pub(crate) fn circle<'a, T: Copy + Ord>(
+    id: T,
+    after: &'a [T],
+    after_of: impl Fn(T) -> &'a [T],
+) -> Option<Vec<T>> {
     let mut seen = BTreeSet::new();
-    let mut paths: Vec<Vec<TaskId>> = after.iter().map(|&task| vec![id, task]).collect();
+    let mut paths: Vec<Vec<T>> = after.iter().map(|&task| vec![id, task]).collect();
     while let Some(mut path) = paths.pop() {
         let last = *path.last().expect("a path has a task");
         if last == id {

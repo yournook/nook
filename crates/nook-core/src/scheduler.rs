@@ -45,6 +45,7 @@ mod recheck;
 mod request;
 mod retry;
 mod run_again;
+mod run_all;
 mod session;
 mod status;
 mod subscription;
@@ -81,6 +82,7 @@ use crate::transition::Trigger;
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
+pub use run_all::{Field, Mistake, Needed, PlannedTask, RequestedTask};
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);

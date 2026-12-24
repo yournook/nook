@@ -93,6 +93,17 @@ impl BranchName {
         name
     }
 
+    /// Whether there cannot be a branch of this name next to `other`: both are the same, or one
+    /// is a directory of the other. The case does not count, as in [`BranchName::first_free`].
+    pub(crate) fn excludes(&self, other: &str) -> bool {
+        let (name, other) = (self.0.to_ascii_lowercase(), other.to_ascii_lowercase());
+        let is_in = |name: &str, directory: &str| {
+            let rest = name.strip_prefix(directory);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        is_in(&name, &other) || is_in(&other, &name)
+    }
+
     /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -335,6 +346,17 @@ mod tests {
         assert_eq!(first_free(&["FIX"], ""), "fix-2");
         assert_eq!(first_free(&["fix/login"], ""), "fix-2");
         assert_eq!(first_free(&["fix", "fix-2"], "fix-3"), "fix-4");
+    }
+
+    #[test]
+    fn a_name_excludes_itself_in_any_case_and_what_is_above_or_below_it() {
+        let name = BranchName("fix/Login".to_owned());
+        for other in ["fix/login", "fix", "FIX/login/form"] {
+            assert!(name.excludes(other), "{other}");
+        }
+        for other in ["fix/log", "fix/login-2", "fi", "login", "fix/other"] {
+            assert!(!name.excludes(other), "{other}");
+        }
     }
 
     #[test]

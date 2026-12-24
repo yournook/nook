@@ -56,7 +56,7 @@ use crate::worktree;
 const SHOWN_LINES: usize = 20;
 
 /// The most bytes of the end of each output that are read for these lines.
-const SHOWN_BYTES: usize = 16 * 1024;
+const SHOWN_BYTES: usize = 16_384;
 
 /// What to try.
 #[derive(Debug, Clone)]

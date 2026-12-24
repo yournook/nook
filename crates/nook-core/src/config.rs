@@ -603,6 +603,7 @@ fn invalid(file: ConfigFile, issues: &[String]) -> Error {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
@@ -2139,6 +2140,25 @@ mod tests {
             found[0].message.contains("write [[gate]]"),
             "{:?}",
             found[0]
+        );
+    }
+
+    #[test]
+    fn only_a_missing_file_counts_as_one_without_settings() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let root = home.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let load = || super::load_as_written(&nook, &root);
+        assert!(load().unwrap().gates.is_empty());
+
+        // It is there, but it cannot be read.
+        let file = root.join("nook.toml");
+        fs::create_dir(&file).unwrap();
+        let error = load().unwrap_err().to_string();
+        assert!(
+            error.starts_with(&format!("could not read {}", file.display())),
+            "{error}"
         );
     }
 }

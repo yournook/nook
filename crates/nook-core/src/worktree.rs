@@ -32,9 +32,13 @@
 //! A task whose pull request was merged is closed like a dropped one, but its branch is
 //! deleted if it points to the commit that GitHub merged.
 //!
+//! All of these run `worktree.teardown` in the worktree right before they remove it, after
+//! every check that could still refuse. If it fails or takes too long, the worktree is
+//! removed all the same, and the reason of the task says so.
+//!
 //! [`create`], [`clean()`], dropping, and restoring change the repository's
-//! metadata, so each holds the [`ProjectLock`] of the project while it works: they
-//! run one at a time per project and in parallel across projects. `prepare` and
+//! metadata, so each holds the [`ProjectLock`] of the project while it works, also during
+//! the teardown: they run one at a time per project and in parallel across projects. `prepare` and
 //! everything that happens inside a worktree do not take it.
 
 use std::path::{Path, PathBuf};
@@ -51,6 +55,7 @@ mod drop_task;
 pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
+mod teardown;
 
 pub(crate) use clean::has_worktree;
 pub use clean::{KeptBecause, Outcome, clean};
@@ -59,6 +64,7 @@ pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branc
 pub(crate) use prepare::place_files;
 pub use prepare::{Preparation, prepare};
 pub use protocol::Ended;
+pub use teardown::Teardown;
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.

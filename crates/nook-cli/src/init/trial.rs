@@ -14,8 +14,9 @@ use tokio::task::spawn_blocking;
 /// Asks whether to run the commands of the project now. Only a yes is one.
 pub fn wants_trial() -> io::Result<bool> {
     print!(
-        "Nook can try the setup and the gates now, on the present commit. This runs these \
-         commands of the project on your computer, in a worktree that is removed afterwards.\n\
+        "Nook can try the setup and the gates now, on the present commit, and then the teardown \
+         if there is one. This runs these commands of the project on your computer, in a \
+         worktree that is removed afterwards.\n\
          Try them? [y/N] "
     );
     io::stdout().flush()?;

@@ -180,6 +180,7 @@ pub(crate) static PYTHON: Preset = Preset {
         },
     ],
     prepare: &[],
+    teardown: &[],
     env: &[],
     // `uv run` opens its cache for writing also if everything is installed.
     write: &[Write {

@@ -88,6 +88,12 @@
 # long it may take.
 {setup}
 # setup_timeout = "10m"
+# A shell command that runs in the worktree before it is removed, when the task is
+# dropped, merged, or cleaned. It is there to delete what the task has outside the
+# worktree, such as a database. If it fails or takes too long, the worktree is removed
+# all the same, and Nook tells you. It can run twice.
+{teardown}
+# teardown_timeout = "2m"
 # Files that Git does not track and that a task needs. Each worktree gets a copy, which
 # the agent can read. If one is missing in your repository, no task can start.
 {copy}
@@ -95,10 +101,10 @@
 # them, for the other tasks and for you.
 # shared = ["data"]
 
-# Variables for the setup command, the agents, and the gates, in addition to those of
-# your login shell. Do not put secrets here, because this file is in the repository. In
-# a value, $NOOK_TASK_ID and $NOOK_PROJECT stand for the number of the task and the name
-# of its project. Nothing else is replaced.
+# Variables for the setup, the teardown, the agents, and the gates, in addition to
+# those of your login shell. Do not put secrets here, because this file is in the
+# repository. In a value, $NOOK_TASK_ID and $NOOK_PROJECT stand for the number of the
+# task and the name of its project. Nothing else is replaced.
 {env}
 
 # [notify], [clipboard], and [screen] are about your own screen, so only

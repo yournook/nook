@@ -23,8 +23,8 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 
 /// Print what a step of a task printed, or list the steps that have a log.
 ///
-/// A step is setup, the agent, or a check. Only its standard output is
-/// printed, unless you give --stderr.
+/// A step is setup, the agent, a check, or the teardown. Only its standard
+/// output is printed, unless you give --stderr.
 ///
 /// If the output is a terminal, control characters are shown escaped,
 /// because the log comes from the agent. Otherwise every byte is printed as
@@ -39,9 +39,9 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 pub struct LogArgs {
     /// The ID of the task.
     task_id: TaskId,
-    /// `setup`, `agent`, the name of a check, or the ID of a step such as
-    /// `check-1`, or `run-2/check-1` for the second run [default: list the
-    /// steps].
+    /// `setup`, `agent`, `teardown`, the name of a check, or the ID of a step
+    /// such as `check-1`, or `run-2/check-1` for the second run [default: list
+    /// the steps].
     step: Option<String>,
     /// Print the operations of the agent instead.
     #[arg(long)]

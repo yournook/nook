@@ -218,7 +218,12 @@ fn uncommitted_changes_are_in_a_commit_on_the_branch() {
 #[test]
 fn a_copied_file_that_was_edited_is_not_removed_without_a_word() {
     let agent = FakeAgent::new().write("added", "x\n");
-    let config = format!("[worktree]\ncopy = [\".env\"]\n{PASSING}");
+    let home = TempHome::new();
+    let torn_down = home.path().join("torn_down");
+    let config = format!(
+        "[worktree]\ncopy = [\".env\"]\nteardown = \"touch '{}'\"\n{PASSING}",
+        torn_down.display()
+    );
     let fixture = Fixture::new(&agent, &config);
     let _stop = StopDaemon(&fixture.home);
     // Not ignored, so git lists the copy.
@@ -235,11 +240,37 @@ fn a_copied_file_that_was_edited_is_not_removed_without_a_word() {
     assert_eq!(fixture.task(1).state, TaskState::Passed);
     assert_eq!(std::fs::read_to_string(&copy).unwrap(), "TOKEN=2\n");
     assert_eq!(fixture.head(1), head);
+    // The task stays, so it still needs its database.
+    assert!(!torn_down.exists());
 
     std::fs::write(&copy, "TOKEN=1\n").expect("the copy should be written");
     fixture.nook(&["task", "drop", "1"], 0);
+    assert!(torn_down.exists());
     assert!(!fixture.worktree(1).exists());
     assert_eq!(fixture.head(1), head);
+}
+
+#[test]
+fn a_teardown_that_fails_is_named_and_its_output_is_in_the_log() {
+    let agent = FakeAgent::new().write("added", "x\n");
+    let config = format!("[worktree]\nteardown = \"echo no server; exit 3\"\n{PASSING}");
+    let fixture = Fixture::new(&agent, &config);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+
+    let dropped = fixture.nook(&["task", "drop", "1"], 0);
+    let cleaned = fixture.nook(&["task", "clean", "2"], 0);
+
+    let warning = "warning: the teardown exited with code 3, see its log; \
+                   what it should delete may still be there\n";
+    assert_eq!(stderr_of(&dropped), warning);
+    assert_eq!(stderr_of(&cleaned), warning);
+    for id in 1..=2 {
+        assert!(!fixture.worktree(id).exists());
+        let log = fixture.nook(&["task", "log", &id.to_string(), "teardown"], 0);
+        assert_eq!(stdout_of(&log), "no server\n");
+    }
 }
 
 #[test]

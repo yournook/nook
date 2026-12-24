@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Ended;
+use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
@@ -83,8 +84,10 @@ impl fmt::Display for Outcome {
 /// deleted only by its exact name and only if it still points to the commit
 /// that was checked as merged; otherwise it is kept, and so is a branch whose
 /// worktree was not found, because it may not be the task's own. Nothing is
-/// forced, and nothing is changed until every check has passed. The logs of the
-/// task are kept.
+/// changed until every check has passed. The logs of the task are kept.
+///
+/// With a `teardown`, its command then runs in the worktree. The worktree is removed even if
+/// that fails, and the reason of the task says so. This needs a Tokio runtime.
 ///
 /// `repo` is any path inside the repository, and `lock` the lock file of the
 /// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
@@ -96,21 +99,22 @@ impl fmt::Display for Outcome {
 ///
 /// Fails if the project lock cannot be taken, if there is no such task, if it is
 /// Preparing, Running, Verifying, or already Cleaned, if the worktree has uncommitted
-/// changes, if a prepared file cannot be removed, if `base` is not a local branch, and if
-/// git cannot be run or a git command fails. Also fails as [`EventStore::change_state`]
-/// does.
+/// changes, if a prepared file cannot be removed, if `base` is not a local branch, if the
+/// daemon stops during the teardown, and if git cannot be run or a git command fails. Also
+/// fails as [`EventStore::change_state`] does.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,
     repo: &Path,
     id: TaskId,
     base: &str,
+    teardown: Option<&Teardown<'_>>,
 ) -> Result<Ended<Outcome>, Error> {
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
-    let outcome = if task.never_ran() {
-        Outcome::Cancelled
+    let (outcome, teardown_failure) = if task.never_ran() {
+        (Outcome::Cancelled, None)
     } else {
         // Held until the new state is recorded, so that whoever compares the
         // refs under the lock never sees the branch gone and the task not yet
@@ -121,11 +125,21 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let prepared = last_prepared(store, id)?;
-        remove_worktree_and_branch(repo, &task, base, prepared.as_ref())?
+        remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?
     };
-    let change = StateChanged::new(task.state, trigger, outcome.to_string())?;
+    let reason = with_details(outcome.to_string(), teardown_failure.clone());
+    let change = StateChanged::new(task.state, trigger, reason)?;
     let task = store.change_state(id, change)?;
-    Ok(Ended::new(task, outcome))
+    Ok(Ended::new(task, outcome, teardown_failure))
+}
+
+/// `reason` with the `details` after it, if there are any.
+pub(super) fn with_details(reason: String, details: impl IntoIterator<Item = String>) -> String {
+    let details: Vec<String> = details.into_iter().collect();
+    if details.is_empty() {
+        return reason;
+    }
+    format!("{reason} ({})", details.join("; "))
 }
 
 /// Reads task `id` and the trigger that cleans it, or fails if its state cannot
@@ -146,23 +160,28 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     Ok((task, trigger))
 }
 
-/// The caller holds the [`ProjectLock`].
+/// Returns why the teardown did not succeed too. The caller holds the [`ProjectLock`].
 fn remove_worktree_and_branch(
+    store: &mut EventStore,
     repo: &Path,
     task: &Task,
     base: &str,
     prepared: Option<&WorktreePrepared>,
-) -> Result<Outcome, Error> {
+    teardown: Option<&Teardown<'_>>,
+) -> Result<(Outcome, Option<String>), Error> {
     let branch_commit = branch_commit(repo, &task.branch)?;
     if !has_worktree(repo, task)? {
-        return Ok(if branch_commit.is_some() {
+        let outcome = if branch_commit.is_some() {
             Outcome::BranchKept(KeptBecause::WorktreeNotFound)
         } else {
             Outcome::NothingFound
-        });
+        };
+        return Ok((outcome, None));
     }
     let untracked_prepared = if task.worktree.exists() {
-        check_no_changes(&task.worktree, prepared)?
+        let unchanged =
+            prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
+        check_no_changes(&task.worktree, |path| unchanged.contains(path))?
     } else {
         Vec::new()
     };
@@ -172,14 +191,14 @@ fn remove_worktree_and_branch(
     })?;
     let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
 
-    remove_worktree(repo, &task.worktree, &untracked_prepared)?;
+    let teardown_failure = tear_down(store, repo, task, &untracked_prepared, teardown)?;
     if !merged {
-        return Ok(Outcome::BranchKept(KeptBecause::Unmerged {
-            base: base.to_owned(),
-        }));
+        let base = base.to_owned();
+        let outcome = Outcome::BranchKept(KeptBecause::Unmerged { base });
+        return Ok((outcome, teardown_failure));
     }
     delete_branch(repo, &task.branch, &branch_commit)?;
-    Ok(Outcome::BranchDeleted)
+    Ok((Outcome::BranchDeleted, teardown_failure))
 }
 
 /// Deletes the local branch `branch` if it still points to `commit`. Git compares and
@@ -206,18 +225,17 @@ pub(super) fn remove_worktree(
     })
 }
 
-/// Fails if `worktree` has uncommitted changes other than untracked paths of
-/// `prepared` that are still as they were recorded, and returns those paths.
-fn check_no_changes(
+/// Fails if `worktree` has uncommitted changes other than untracked paths that nook put
+/// there, which `is_ours` tells, and returns those paths.
+pub(super) fn check_no_changes(
     worktree: &Path,
-    prepared: Option<&WorktreePrepared>,
+    is_ours: impl Fn(&Path) -> bool,
 ) -> Result<Vec<PathBuf>, Error> {
-    let unchanged = prepared.map_or_default(|prepared| prepared::unchanged(prepared, worktree));
     let mut ours = Vec::new();
     let mut changes = Vec::new();
     for entry in git(worktree, STATUS).entries()? {
         match untracked_path(&entry) {
-            Some(path) if unchanged.contains(path) => ours.push(path.to_path_buf()),
+            Some(path) if is_ours(path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }

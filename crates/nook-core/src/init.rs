@@ -239,6 +239,7 @@ mod tests {
             applies: |_| true,
         }],
         prepare: &[],
+        teardown: &[],
         env: &[],
         write: &[],
         localhost: |_| false,

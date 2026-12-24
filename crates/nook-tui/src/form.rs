@@ -12,7 +12,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
-use nook_core::queue::Priority;
+use nook_core::queue::{Priority, Turn};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -1517,7 +1517,9 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             return Bottom::Wrong(one_line(&error.to_string()));
         }
         Purpose::New if waits => {
-            format!("Created task {id} on {}. It waits for a slot.", task.branch)
+            let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
+            let why = hold.map_or("for a slot".to_owned(), |hold| format!("because {hold}"));
+            format!("Created task {id} on {}. It waits {why}.", task.branch)
         }
         Purpose::New => format!("Created task {id} on {}.", task.branch),
         Purpose::Act(Action::Approve, _) if is_pushed => {
@@ -3336,6 +3338,19 @@ mod tests {
             app.bottom,
             Bottom::done("Created task 4 on nook/4. It waits for a slot.")
         );
+    }
+
+    #[test]
+    fn a_new_task_says_which_task_with_the_same_files_it_waits_for() {
+        let mut app = board(TaskState::Passed, SIZES[0]);
+        press(&mut app, KeyCode::Char('n'));
+        type_keys(&mut app, "do it");
+        press(&mut app, KeyCode::Enter);
+        let asked = only_request(&mut app);
+        done(&mut app, asked, crate::fixtures::same_files(4, 2).into());
+        let says = "Created task 4 on nook/4. It waits because task 2 runs and may change the \
+                    same files.";
+        assert_eq!(app.bottom, Bottom::done(says));
     }
 
     #[test]

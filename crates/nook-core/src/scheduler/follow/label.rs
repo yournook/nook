@@ -273,9 +273,8 @@ impl Round<'_> {
     fn drop_unstarted(&mut self, task: &Task, reason: String) -> Result<(), Error> {
         let change = StateChanged::new(task.state, Trigger::Drop, reason)?;
         let dropped = vec![Event::StateChanged(change)];
-        self.store.record_if(task.id, dropped, |now| {
-            now.never_ran() && now.state == task.state
-        })?;
+        self.store
+            .record_if(task.id, dropped, |now| now.state_event == task.state_event)?;
         self.scheduler.0.ended.send_replace(());
         Ok(())
     }

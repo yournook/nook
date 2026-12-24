@@ -320,8 +320,15 @@ async fn what_a_person_did_with_the_tasks_of_an_issue_stays() {
         ..NewTask::new(project(), Work::Prompt(read(&mine).text()))
     };
     fixture.scheduler.request(by_hand).await.unwrap();
+    // It does not wait for what blocks the issue either, and that is not shown.
+    let mine = LabeledIssue {
+        blocked_by: &[("yournook/app", 4)],
+        ..mine
+    };
     fixture.follow(&[mine, OLD]).await;
     assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+    let by_hand = fixture.store().task(id(2)).unwrap();
+    assert_eq!(by_hand.issue_change, IssueChange::default());
 
     let reason = Some("not now".to_owned());
     let dropped = fixture.scheduler.drop_task(project(), id(3), reason);
@@ -410,6 +417,8 @@ async fn a_task_says_why_a_repository_that_blocks_it_cannot_be_read() {
     };
     fixture.follow(&[waits]).await;
     assert_eq!(fixture.tasks(), ["2 waiting"]);
+    let task = fixture.store().task(id(2)).unwrap();
+    assert_eq!(task.reason, "its issue is blocked");
     assert_eq!(
         fixture.waits(2),
         "waits for yournook/hidden#6 (GitHub has no repository yournook/hidden that your login \
@@ -499,6 +508,51 @@ async fn a_blocker_is_followed_until_the_start_and_only_shown_after_it() {
     let after = fixture.store().task(id(2)).unwrap();
     assert_eq!(after.state, TaskState::Passed);
     assert_eq!(after.blocked_by, before.blocked_by);
+}
+
+#[tokio::test]
+async fn a_task_starts_at_once_when_nothing_blocks_its_issue_any_more() {
+    let mut fixture = Fixture::holding(SYNC);
+    let open = LabeledIssue {
+        labels: &[],
+        ..LabeledIssue::new(4)
+    };
+    let blocked = LabeledIssue {
+        blocked_by: &[("yournook/app", 4)],
+        ..OLD
+    };
+    fixture.follow(&[blocked, open]).await;
+    assert_eq!(fixture.tasks(), ["1 waiting"]);
+    fixture.github.set_labeled_issues(&[OLD, open]);
+    while fixture.tasks() == ["1 waiting"] {
+        fixture.round().await;
+    }
+    // In the same round, not only in the next one.
+    let task = fixture.store().task(id(1)).unwrap();
+    assert!(task.state.is_active(), "{task:?}");
+}
+
+#[tokio::test]
+async fn an_open_blocker_whose_task_was_dropped_needs_a_person_unless_it_lost_the_label() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let blocked = LabeledIssue {
+        blocked_by: &[("yournook/app", 8), ("yournook/app", 9)],
+        ..OLD
+    };
+    let [given_up, unlabeled] = [8, 9].map(|number| LabeledIssue { number, ..OLD });
+    fixture.follow(&[given_up, unlabeled]).await;
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+    let dropped = fixture.scheduler.drop_task(project(), id(2), None);
+    dropped.await.unwrap();
+    let unlabeled = LabeledIssue {
+        number: 9,
+        ..UNLABELED
+    };
+    fixture.follow(&[given_up, unlabeled, blocked]).await;
+    assert_eq!(
+        fixture.waits(4),
+        "waits for task 2 (dropped, #8 on GitHub), #9 (open)"
+    );
 }
 
 #[tokio::test]

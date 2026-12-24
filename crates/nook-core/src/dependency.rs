@@ -241,7 +241,8 @@ pub(crate) fn describe_circle<T: Copy>(circle: &[T], name: impl Fn(T) -> String)
 mod tests {
     use super::{Blocker, BlockerStatus, Holder, circle, describe, describe_stuck, holders};
     use crate::issue::known::IssueRef;
-    use crate::task::{TaskId, TaskState};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskId, TaskState};
     use strum::VariantArray as _;
 
     fn ids<const N: usize>(ids: [u64; N]) -> Vec<TaskId> {
@@ -299,6 +300,37 @@ mod tests {
             "waits for task 1 (running), task 2 (running, #4 on GitHub), #5 (open), \
              #7 (closed as not planned), a/b#8 (GitHub does not show it)"
         );
+    }
+
+    #[test]
+    fn a_task_from_a_label_follows_the_blockers_until_its_first_run() {
+        let open = Blocker {
+            issue: IssueRef {
+                repository: None,
+                number: 4,
+            },
+            status: BlockerStatus::Open,
+        };
+        for (state, runs, is_blocked, follows) in [
+            (TaskState::Queued, 1, false, true),
+            (TaskState::Running, 1, false, false),
+            (TaskState::Queued, 2, false, false),
+            (TaskState::Waiting, 2, true, true),
+            (TaskState::Running, 2, true, false),
+        ] {
+            let by_label = Task {
+                runs,
+                by_label: true,
+                blocked_by: { is_blocked.then(|| open.clone()) }.into_iter().collect(),
+                ..task(state)
+            };
+            assert_eq!(by_label.follows_blockers(), follows, "{state}, run {runs}");
+            let by_a_person = Task {
+                by_label: false,
+                ..by_label
+            };
+            assert!(!by_a_person.follows_blockers());
+        }
     }
 
     #[test]

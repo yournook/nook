@@ -132,10 +132,12 @@ jobs:
       # The job before this one left them in the cache.
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      # Round robin, because the mutants that make tests wait until their time is over are
+      # often next to each other, and one job would get them all.
       - name: Try the mutants
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: scripts/mutants.sh 'HEAD^1' --in-place --shard "$SHARD"
+        run: scripts/mutants.sh 'HEAD^1' --in-place --shard "$SHARD" --sharding round-robin
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:

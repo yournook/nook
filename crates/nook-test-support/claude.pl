@@ -1,4 +1,4 @@
-# Stands in for Claude Code, see `FakeClaude` in src/claude.rs. What it does with hooks is
+# Stands in for Claude Code, see `Cli::ClaudeCode` in src/cli.rs. What it does with hooks is
 # what docs/agent-behavior.md describes in 1.1 to 1.4.
 use strict;
 use warnings;

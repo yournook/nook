@@ -1,11 +1,12 @@
 //! Changing a task that waits to start, and saying why the next one does not start yet.
 
-use super::Scheduler;
+use super::{Running, Scheduler};
 use crate::Error;
 use crate::dependency;
 use crate::project::{ProjectName, Registry};
 use crate::queue::{Next, Reschedule};
 use crate::status::TaskReport;
+#[cfg(doc)]
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -34,8 +35,8 @@ impl Scheduler {
         .await
     }
 
-    /// The first of `tasks`, which are those of `project`, in the order in which they start,
-    /// and why it has not started yet.
+    /// The one of `tasks`, which are those of `project`, that starts [next](Next), and why it
+    /// has not started yet.
     ///
     /// # Errors
     ///
@@ -45,36 +46,38 @@ impl Scheduler {
         project: &ProjectName,
         tasks: &[TaskReport],
     ) -> Result<Option<Next>, Error> {
-        let is_first = |task: &&TaskReport| {
-            let place = task.turn.as_ref().and_then(|turn| turn.place);
-            place == Some(1)
+        let in_order = |task: &TaskReport| {
+            let turn = task.turn.as_ref()?;
+            Some((!turn.same_files.is_empty(), turn.place?))
         };
-        let Some(first) = tasks.iter().find(is_first) else {
+        let next = { tasks.iter() }.filter_map(|task| Some((in_order(task)?, task)));
+        let Some((_, next)) = next.min_by_key(|(order, _)| *order) else {
             return Ok(None);
         };
-        let reason = if first.state == TaskState::Waiting {
-            dependency::describe(&first.held_back_by, &first.blocked_by)
+        let task = next.id;
+        let reason = if next.state == TaskState::Waiting {
+            dependency::describe(&next.held_back_by, &next.blocked_by)
         } else {
-            self.why_queued(project).await?
+            self.why_queued(project, task).await?
         };
-        let task = first.id;
         Ok(Some(Next { task, reason }))
     }
 
-    /// Why the queued tasks of `project` do not start.
-    async fn why_queued(&self, project: &ProjectName) -> Result<String, Error> {
-        let Some(limit) = self.max_parallel(project).await else {
+    /// Why the queued task `id` of `project` does not start.
+    async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<String, Error> {
+        let Some(config) = self.config_of(project).await else {
             return Ok("the settings of the project cannot be read".to_owned());
         };
-        let limit = u32::try_from(limit.get()).unwrap_or(u32::MAX);
-        let used = self.with_store(project, EventStore::used_slots).await?;
-        let running = self.running();
-        let is_paused = { running.as_ref() }.is_some_and(|it| it.closing.contains(project));
-        Ok(match limit {
-            1 if used >= 1 => "the only slot is in use".to_owned(),
-            _ if used >= limit => format!("all {limit} slots are in use"),
-            _ if is_paused => "a task is being cleaned or dropped".to_owned(),
-            _ => "a slot is free, so it starts in a moment".to_owned(),
+        let (limits, is_paused) = {
+            let (running, closed) = (self.running(), Running::default());
+            let running = running.as_ref().unwrap_or(&closed);
+            (running.limits(&config), running.closing.contains(project))
+        };
+        let hold = self.with_store(project, move |store| store.hold(&limits, id));
+        Ok(match hold.await? {
+            Some(hold) => hold.to_string(),
+            None if is_paused => "a task is being cleaned or dropped".to_owned(),
+            None => "a slot is free, so it starts in a moment".to_owned(),
         })
     }
 }

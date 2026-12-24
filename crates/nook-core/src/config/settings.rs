@@ -24,6 +24,8 @@ const DEFAULT_ISSUE_LABEL: &str = "nook";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settings {
     pub(super) max_parallel: Option<NonZeroUsize>,
+    pub(super) max_parallel_total: Option<NonZeroUsize>,
+    pub(super) max_in_review: Option<NonZeroUsize>,
     pub(super) agents: Vec<Agent>,
     pub(super) gates: Vec<Gate>,
     pub(super) protect: Vec<Protect>,
@@ -102,6 +104,9 @@ impl Config {
     /// - The rules for protected files, for forbidden commands, and for the risk of
     ///   both apply, so that a project cannot turn off those of `home`. Only `home`
     ///   says which commands are not forbidden by default.
+    /// - Only `home` limits the tasks of all projects together. Of two limits for the tasks
+    ///   in Needs review, the lower one counts, so that a project cannot raise that of
+    ///   `home`.
     /// - Nook opens pull requests on its own only if neither file turns that off, so
     ///   that a project cannot turn it on against `home`.
     #[must_use]
@@ -133,6 +138,10 @@ impl Config {
                 .max_parallel
                 .or(home.max_parallel)
                 .unwrap_or(DEFAULT_MAX_PARALLEL),
+            max_parallel_total: home.max_parallel_total,
+            max_in_review: { home.max_in_review.into_iter() }
+                .chain(project.max_in_review)
+                .min(),
             agents,
             gates,
             protect: protect_rules,

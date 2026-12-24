@@ -4,7 +4,7 @@ The tasks are in four groups.
 
 | Group | Its tasks | Order |
 |---|---|---|
-| Queued | Wait for a free slot (`max_parallel`), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
+| Queued | Wait for a free slot (`max_parallel`) or [another limit](../task-model.md#what-else-holds-a-task-back), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
 | Working | The setup, the agent, or the gates run | The newest first |
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, or behind some that conflict](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |

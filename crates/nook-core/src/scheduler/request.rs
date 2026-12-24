@@ -8,6 +8,7 @@ use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
 use crate::dependency::Blocker;
 use crate::event::TaskCreated;
+use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
@@ -75,7 +76,8 @@ pub struct NewTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// The files that the task is expected to change. A change of another one makes its
-    /// risk high. Nothing is judged if it is empty.
+    /// risk high, and it waits while a task runs that may change the same ones, see
+    /// [`crate::hold`]. Neither is so if it is empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
     #[serde(flatten)]
@@ -131,7 +133,7 @@ pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
 
 impl Scheduler {
     /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
-    /// that it needs is not done, Preparing if a slot is free or it needs none, and Queued
+    /// that it needs is not done, Preparing if nothing else holds it back, and Queued
     /// otherwise.
     ///
     /// # Errors
@@ -172,7 +174,6 @@ impl Scheduler {
         }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
-        let limit = loaded.config.max_parallel;
         let agent = loaded.config.agent(agent.as_deref())?;
         if let Work::Conversation(prompt) = &work {
             agent.check_interactive(prompt.is_some())?;
@@ -210,8 +211,14 @@ impl Scheduler {
             Work::Conversation(prompt) => (true, prompt),
         };
         let blocked_by = by_label.map_or(&[][..], |by_label| &by_label.blocked_by);
-        let task =
-            store.request_blocked_task(limit, talks, &after, blocked_by, |id, trigger| {
+        let limits = running.limits(&loaded.config);
+        let task = store.request_blocked_task(
+            &limits,
+            talks,
+            &after,
+            blocked_by,
+            &scope,
+            |id, trigger, hold| {
                 let branch = branch.unwrap_or_else(|| {
                     let name = { issue.as_ref() }
                         .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
@@ -227,7 +234,7 @@ impl Scheduler {
                     Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
                     Trigger::Run if talks => "a conversation needs no slot".to_owned(),
                     Trigger::Run => "a slot was free".to_owned(),
-                    _ => format!("waiting for one of {limit} slots"),
+                    _ => format!("waiting {}", hold.unwrap_or(Hold::Others).why(&limits)),
                 };
                 let worktree = self.0.nook.task_worktree(project, &branch);
                 let created =
@@ -239,11 +246,11 @@ impl Scheduler {
                 };
                 let created = created
                     .with_agent(agent)
-                    .with_scope(scope)
                     .with_issue(issue)
                     .with_title(title);
                 Ok(TaskCreated { prompt, ..created })
-            })?;
+            },
+        )?;
         Ok(self.start_requested(running, &mut store, project, &read, task))
     }
 }

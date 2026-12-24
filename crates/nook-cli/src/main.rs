@@ -121,7 +121,7 @@ fn main() -> ExitCode {
 fn run() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
         None => return open_board_or_help(),
-        Some(Command::Init(args)) => init::init(args)?,
+        Some(Command::Init(args)) => return init::init(args),
         Some(Command::Run(args)) => return run::run(args),
         Some(Command::Status(args)) => status::status(args)?,
         Some(Command::Project { action }) => project::run(action)?,

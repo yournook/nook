@@ -34,6 +34,8 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) logs: &'a Path,
     /// What only a check gets.
     pub(crate) check: Option<CheckVariables<'a>>,
+    /// Whether `task` only stands for a [trial](crate::trial), which has no ID.
+    pub(crate) is_trial: bool,
 }
 
 /// A command that is ready to run as a step, with what limits its logs.
@@ -72,7 +74,7 @@ impl Surroundings<'_> {
         self.environment.apply(
             &mut command,
             &TaskVariables {
-                id: self.task.id,
+                id: (!self.is_trial).then_some(self.task.id),
                 worktree: &self.task.worktree,
                 project: self.project,
                 branch: &self.task.branch,

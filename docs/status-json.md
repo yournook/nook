@@ -83,7 +83,7 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `name` | string | The name of the gate. |
 | `number`, `total` | number | Which check of the task it is, from 1, and how many the task has. |
-| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
+| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID, and is missing if `nook init` is trying the gates of a project. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
 
 ## One task
 

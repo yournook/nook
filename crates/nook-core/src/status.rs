@@ -74,7 +74,7 @@ impl From<Task> for TaskReport {
             held_back_by: task.held_back_by,
             blocked_by: task.blocked_by,
             priority: task.priority,
-            turn: task.turn.map(Box::new),
+            turn: task.turn,
             activity: task.activity,
         }
     }
@@ -1250,7 +1250,7 @@ mod tests {
             total: 2,
             waits_for: OtherTask {
                 project: None,
-                task: TaskId::new(19).unwrap(),
+                task: TaskId::new(19),
             },
         };
         { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();

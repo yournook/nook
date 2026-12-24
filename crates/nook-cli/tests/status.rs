@@ -183,7 +183,7 @@ impl Fixture {
     /// Starts the daemon and records one task in each state.
     fn record_every_state(&self) -> Vec<TaskId> {
         self.stdout(&["daemon", "start"]);
-        [
+        let tasks = vec![
             Recorded {
                 request: Some(("pstack", "fix the login")),
                 ..Recorded::new(TaskState::Queued, "waiting for one of 3 slots")
@@ -277,9 +277,8 @@ impl Fixture {
                 after: &[5, 8, 11],
                 ..Recorded::new(TaskState::Waiting, "a task that it needs is not done")
             },
-        ]
-        .map(|task| self.record(task))
-        .to_vec()
+        ];
+        tasks.into_iter().map(|task| self.record(task)).collect()
     }
 }
 
@@ -484,7 +483,7 @@ fn waits_for(project: Option<&str>) -> Recorded {
             total: 3,
             waits_for: OtherTask {
                 project: project.map(|name| name.parse().expect("the name is valid")),
-                task: TaskId::new(19).expect("the ID is valid"),
+                task: TaskId::new(19),
             },
         }),
         steps: &["agent", "check-1"],

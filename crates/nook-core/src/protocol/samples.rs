@@ -81,6 +81,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("task", task::all()),
         ("task_log", task_log::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
+        ("trial", crate::trial::protocol::samples::all()),
         ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),
     ]

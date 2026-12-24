@@ -346,6 +346,7 @@ async fn a_run_that_is_over_leaves_the_controls_of_a_later_one_alone() {
         interrupt: watch::channel(false).0,
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
+        takes_slot: true,
     };
     let insert = |controls| {
         let mut running = fixture.scheduler.running();

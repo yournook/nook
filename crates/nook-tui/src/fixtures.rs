@@ -103,6 +103,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
         talks: false,
+        scope: Vec::new(),
         after: Vec::new(),
         held_back_by: Vec::new(),
         blocked_by: Vec::new(),

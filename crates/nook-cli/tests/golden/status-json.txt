@@ -19,7 +19,8 @@ $ nook status --json
         "place": 1,
         "taken_over": null,
         "stuck_behind": [],
-        "conflict": null
+        "conflict": null,
+        "same_files": []
       },
       "activity": null
     },
@@ -328,7 +329,8 @@ $ nook status --json
             "state": "cleaned"
           }
         ],
-        "conflict": null
+        "conflict": null,
+        "same_files": []
       },
       "activity": null
     }
@@ -360,7 +362,8 @@ $ nook status 1 --json
       "place": 1,
       "taken_over": null,
       "stuck_behind": [],
-      "conflict": null
+      "conflict": null,
+      "same_files": []
     },
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
@@ -3321,7 +3324,8 @@ $ nook status 22 --json
           "state": "cleaned"
         }
       ],
-      "conflict": null
+      "conflict": null,
+      "same_files": []
     },
     "activity": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",

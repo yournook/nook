@@ -12,4 +12,4 @@
 {"type":"operation_answered","answer":"refuse","reason":"It leaves the machine.","instead":"Commit it."}
 {"type":"event","seq":29,"task":7,"recorded_at_ms":1700000000029,"kind":"operation_refused","data":{"operation":{"kind":"command","command":"git push"},"refusal":{"reason":"It leaves the machine.","instead":"Commit it."}}}
 {"type":"event","seq":30,"task":7,"recorded_at_ms":1700000000030,"kind":"session_reported","data":{"session":"caca5620"}}
-{"type":"event","seq":31,"task":7,"recorded_at_ms":1700000000031,"kind":"agent_unheard","data":{"agent":"Claude Code"}}
+{"type":"event","seq":31,"task":7,"recorded_at_ms":1700000000031,"kind":"agent_unheard","data":{"agent":"The Other Agent","advice":"turn its hooks on"}}

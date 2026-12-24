@@ -16,8 +16,10 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
             subject: None,
             detail: format!(
                 "{} never told Nook in run {run} that it had started, so Nook does not know what \
-                 it did and could not have refused anything",
-                unheard.agent
+                 it did and could not have refused anything{}",
+                unheard.agent,
+                { unheard.advice.as_ref() }
+                    .map_or_else(String::new, |advice| format!(". {advice}"))
             ),
         })
         .collect()
@@ -32,10 +34,14 @@ mod tests {
 
     #[test]
     fn every_run_whose_agent_was_not_heard_is_a_signal_that_says_what_this_means() {
-        let agent = |name: &str| AgentUnheard {
+        let agent = |name: &str, advice: Option<&str>| AgentUnheard {
             agent: name.to_owned(),
+            advice: advice.map(str::to_owned),
         };
-        let unheard = [(1, agent("Claude Code")), (3, agent("The Other Agent"))];
+        let unheard = [
+            (1, agent("Claude Code", None)),
+            (3, agent("The Other Agent", Some("Turn its hooks on"))),
+        ];
         let changes = DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
@@ -61,7 +67,7 @@ mod tests {
                 ),
                 signal(
                     "The Other Agent never told Nook in run 3 that it had started, so Nook does \
-                     not know what it did and could not have refused anything"
+                     not know what it did and could not have refused anything. Turn its hooks on"
                 ),
             ]
         );

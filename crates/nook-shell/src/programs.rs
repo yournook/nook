@@ -334,42 +334,60 @@ const SCRIPTS: &[(&[&str], Reason)] = &[
     (&["source", "."], Reason::ScriptFile),
 ];
 
+/// What reads a script from the standard input of a command.
+pub enum Reader {
+    /// A shell, with the part that says so if the script is not known.
+    Shell(Part),
+    /// A program for another language.
+    Other,
+}
+
 /// The words of a call after its options.
 struct Call {
     options: Vec<(String, Word)>,
     rest: Vec<Word>,
 }
 
-/// Adds the command with these words, and what it runs.
-pub fn run(words: &[Word], levels: usize, parts: &mut Vec<Part>) {
-    let name = match words.first() {
-        None => return,
-        Some(Word::Unknown(_)) => return parts.push(unknown(Reason::ProgramName, words)),
-        Some(Word::Known(path)) => path.rsplit('/').next().unwrap_or(path),
+/// Adds the command with these words, and what it runs. Returns what reads a script from its
+/// standard input, if something does.
+pub fn run(words: &[Word], levels: usize, parts: &mut Vec<Part>) -> Option<Reader> {
+    let name = match words.first()? {
+        Word::Unknown(_) => {
+            parts.push(unknown(Reason::ProgramName, words));
+            return None;
+        }
+        Word::Known(path) => path.rsplit('/').next().unwrap_or(path),
     };
     let Some(levels) = levels.checked_sub(1) else {
-        return parts.push(unknown(Reason::TooDeep, words));
+        parts.push(unknown(Reason::TooDeep, words));
+        return None;
     };
     parts.push(Part::Command(words.to_vec()));
     if let Some((_, reason)) = SCRIPTS.iter().find(|(names, _)| names.contains(&name)) {
         parts.push(unknown(*reason, words));
     }
-    if let Some(program) = PROGRAMS.iter().find(|one| one.names.contains(&name)) {
-        program.run(words, levels, parts);
-    }
     if name == "find" {
         find(words, levels, parts);
+    }
+    let program = PROGRAMS.iter().find(|one| one.names.contains(&name))?;
+    program.run(words, levels, parts)
+}
+
+/// Like [`run`] for a command whose standard input is not that of the program that runs it, or
+/// is shared with other commands. So what it reads is not known.
+fn run_without_input(words: &[Word], levels: usize, parts: &mut Vec<Part>) {
+    if let Some(Reader::Shell(part)) = run(words, levels, parts) {
+        parts.push(part);
     }
 }
 
 impl Program {
-    fn run(&self, words: &[Word], levels: usize, parts: &mut Vec<Part>) {
+    fn run(&self, words: &[Word], levels: usize, parts: &mut Vec<Part>) -> Option<Reader> {
         let Ok(call) = self.call(words) else {
-            return parts.push(unknown(Reason::Option, words));
+            parts.push(unknown(Reason::Option, words));
+            return None;
         };
-        let Some(Call { options, mut rest }) = call else {
-            return;
-        };
+        let Call { options, mut rest } = call?;
         match self.runs {
             Runs::Rest => {}
             Runs::AfterOne => drop(rest.drain(..rest.len().min(1))),
@@ -388,19 +406,25 @@ impl Program {
                     Some((_, mark)) => fill(&mut rest, mark),
                     None => rest.push(Word::Unknown("{}".to_owned())),
                 }
+                run_without_input(&rest, levels, parts);
+                return None;
             }
             Runs::Script => {
                 let mut names = options.iter().map(|(name, _)| name.as_str());
                 let from = names.find(|name| ["-c", "-s"].contains(name));
                 let reason = match (from, rest.first()) {
                     (Some("-c"), Some(Word::Known(script))) => {
-                        return syntax::read(script, levels, parts);
+                        syntax::read(script, levels, parts);
+                        return None;
                     }
                     (Some("-c"), Some(Word::Unknown(_))) => Reason::Script,
                     (None, Some(_)) => Reason::ScriptFile,
-                    (Some(_), _) | (None, None) => Reason::StandardInput,
+                    (Some(_), _) | (None, None) => {
+                        return Some(Reader::Shell(unknown(Reason::StandardInput, words)));
+                    }
                 };
-                return parts.push(unknown(reason, words));
+                parts.push(unknown(reason, words));
+                return None;
             }
             Runs::Code(code) => {
                 if options
@@ -408,17 +432,18 @@ impl Program {
                     .any(|(name, _)| code.contains(&name.as_str()))
                 {
                     parts.push(unknown(Reason::Script, words));
+                    return None;
                 }
-                return;
+                return rest.is_empty().then_some(Reader::Other);
             }
             Runs::Remote => {
                 if rest.len() > 1 {
                     parts.push(unknown(Reason::Script, words));
                 }
-                return;
+                return None;
             }
         }
-        run(&rest, levels, parts);
+        run(&rest, levels, parts)
     }
 
     /// Reads the options. `None` if it runs nothing with them, and an error if one of them
@@ -430,6 +455,13 @@ impl Program {
             let text = word.text();
             if text == "--" {
                 break;
+            }
+            if text == "-" && matches!(self.runs, Runs::Code(_)) {
+                // The code comes from the standard input, and the words after it belong to it.
+                return Ok(Some(Call {
+                    options,
+                    rest: Vec::new(),
+                }));
             }
             let is_long = text.starts_with("--");
             // The letters of `-abc` are options, up to one with a value, as in `-xvalue`.
@@ -498,7 +530,7 @@ fn find(words: &[Word], levels: usize, parts: &mut Vec<Part>) {
             }
         }
         fill(&mut command, &Word::Known("{}".to_owned()));
-        run(&command, levels, parts);
+        run_without_input(&command, levels, parts);
     }
 }
 

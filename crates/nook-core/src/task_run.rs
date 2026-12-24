@@ -23,9 +23,7 @@ use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{
-    CommitRecorded, DiffSummary, HeardOfRefs, RefsChanged, StateChanged, WorktreeCreated,
-};
+use crate::event::{CommitRecorded, DiffSummary, RefsChanged, StateChanged, WorktreeCreated};
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
@@ -557,11 +555,8 @@ impl TaskRun<'_> {
         let (refs, git) = (before.refs.clone(), before.git.clone());
         let (heard, environment) = (before.heard.heard(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            let mut changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
-            if heard == HeardOfRefs::NoChange {
-                changes = refs.without_pulled(changes, &git_dir, &environment);
-            }
-            Ok(RefsChanged { changes, heard })
+            let changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
+            Ok(refs.sort_out(changes, heard, &git_dir, &environment))
         })
         .await
         .inspect_err(|error| {

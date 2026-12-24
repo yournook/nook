@@ -815,6 +815,7 @@ mod tests {
             push_failed: None,
             update_conflict: None,
             left_running: Vec::new(),
+            pulled: Vec::new(),
             made_by_setup: Vec::new(),
             logs: Vec::new(),
         }

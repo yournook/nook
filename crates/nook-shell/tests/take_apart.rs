@@ -124,7 +124,20 @@ const CASES: &[(&str, &str)] = cases! {
     "bash a.sh b" => "[bash][a.sh][b] ScriptFile(bash a.sh b)",
     "bash <(a)" => "[a] [bash][?<(a)] ScriptFile(bash <(a))",
     "a | sh" => "[a] [sh] StandardInput(sh)",
-    "sh <<'EOF'\ngit push\nEOF" => "[sh] StandardInput(sh)",
+    "sh <<'EOF'\ngit push\nEOF" => "[sh] [git][push]",
+    "sudo -n bash -s a <<EOF && b\ngit \\$X\nEOF\nc" => "[sudo][-n][bash][-s][a] [bash][-s][a] [b] [git][?$X] [c]",
+    "sh <<EOF\ngit push $X\nEOF" => "[sh] StandardInput(sh)",
+    "sh <<A <<B\na\nA\nb\nB" => "[sh] [b]",
+    "sh <<A; sh <<B\na\nA\nb\nB" => "[sh] [sh] [a] [b]",
+    "sh <<A 2>&1\na\nA" => "[sh] [a]",
+    "sh 2>&1 <<A\na\nA" => "[sh] [a]",
+    "sh 3<<A\na\nA" => "[sh] StandardInput(sh)",
+    "sh <<A < b\na\nA" => "[sh] StandardInput(sh)",
+    "a <<A | sh\nb\nA" => "[a] [sh] StandardInput(sh)",
+    "a <<A; sh\nb\nA" => "[a] [sh] StandardInput(sh)",
+    "sh <<A" => "[sh]",
+    "xargs -I% sh <<A\na\nA" => "[xargs][-I%][sh] [sh] StandardInput(sh)",
+    "find . -exec sh \\; <<A\na\nA" => "[find][.][-exec][sh][;] [sh] StandardInput(sh)",
     "bash -s -- a < b" => "[bash][-s][--][a] StandardInput(bash -s -- a)",
     "bash --version" => "[bash][--version]",
     "bash --new a" => "[bash][--new][a] Option(bash --new a)",
@@ -175,7 +188,13 @@ const CASES: &[(&str, &str)] = cases! {
     "python -c 'a b'" => "[python][-c][a b] Script(python -c a b)",
     "/usr/bin/python3 -W ignore -Bc a --help" => "[/usr/bin/python3][-W][ignore][-Bc][a][--help] Script(/usr/bin/python3 -W ignore -Bc a --help)",
     "python3 a.py -c b; python3 -m pytest -c b; python3" => "[python3][a.py][-c][b] [python3][-m][pytest][-c][b] [python3]",
-    "python3 --new a" => "[python3][--new][a] Option(python3 --new a)",
+    "python3 <<'A'\na $b\nA" => "[python3] Code([a $b\n])",
+    "env X=1 python3 -u - --b c <<A\na\nA" => "[env][X=1][python3][-u][-][--b][c] [python3][-u][-][--b][c] Code([a\n])",
+    "python3 - <<A\n$a\nA" => "[python3][-] Code([?$a\n])",
+    "python3 a.py <<A\na\nA" => "[python3][a.py]",
+    "python3 -c a <<A\nb\nA" => "[python3][-c][a] Script(python3 -c a)",
+    "python3 - < a" => "[python3][-]",
+    "python3 --new a" =>"[python3][--new][a] Option(python3 --new a)",
     "node -e a; node --eval=a; node -pe a; node --print a; node -r b -p a" => "[node][-e][a] Script(node -e a) [node][--eval=a] Script(node --eval=a) [node][-pe][a] Script(node -pe a) [node][--print][a] Script(node --print a) [node][-r][b][-p][a] Script(node -r b -p a)",
     "node --test --max-old-space-size=9 a.js -e b" => "[node][--test][--max-old-space-size=9][a.js][-e][b]",
     "ruby -I lib -ne a; ruby a.rb -e b" => "[ruby][-I][lib][-ne][a] Script(ruby -I lib -ne a) [ruby][a.rb][-e][b]",
@@ -217,6 +236,7 @@ fn shown(line: &str) -> String {
         .map(|part| match part {
             Part::Command(words) => words.iter().map(word).collect(),
             Part::Unknown { reason, text } => format!("{reason:?}({text})"),
+            Part::Code(code) => format!("Code({})", word(code)),
         })
         .collect();
     parts.join(" ")
@@ -347,6 +367,7 @@ fn what_is_nested_too_deeply_is_said_to_be_unknown() {
         ("x=(", ")"),
         ("sudo ", ""),
         ("find -exec ", ""),
+        ("sh <<'E'\n", ""),
     ] {
         let line = |depth| format!("{}git push{}", open.repeat(depth), close.repeat(depth));
         let deep = take_apart(&line(10_000));

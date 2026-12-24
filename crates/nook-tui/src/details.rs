@@ -10,7 +10,8 @@ use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::NoteIssue;
 use nook_core::event::{
-    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, Risk, Signal, Subject, Verdict,
+    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
+    Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
@@ -90,6 +91,8 @@ enum ItemId {
     Step(u32, String),
     /// What a step left running.
     Left(String),
+    /// A branch that only moved forward to what the remote has.
+    Pulled(RefChange),
     /// What the setup made and Git does not ignore.
     Made,
     /// The note of a run that is no signal, or not anymore.
@@ -899,10 +902,7 @@ fn sections(results: &Results) -> Vec<Section> {
     all.extend(details.risk.as_ref().map(risk));
     let last = details.checked_run();
     all.extend(gates(results, last));
-    if !details.left_running.is_empty() {
-        let left = details.left_running.iter().rev().map(left_running);
-        all.push(section("still ran afterwards", Tone::Busy, left.collect()));
-    }
+    all.extend(beside_the_task(details));
     all.extend(made_by_setup(&details.made_by_setup));
     all.extend(decision(details));
     all.extend(operations::operations(details));
@@ -1553,6 +1553,19 @@ fn step_name(name: &str, run: u32) -> String {
     }
 }
 
+/// What happened beside the work of the task and does not count for its state.
+fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
+    let left = details.left_running.iter().rev().map(left_running);
+    let pulled = details.pulled.iter().map(pulled);
+    [
+        section("still ran afterwards", Tone::Busy, left.collect()),
+        section("pulled while it ran", Tone::Busy, pulled.collect()),
+    ]
+    .into_iter()
+    .filter(|section| !section.items.is_empty())
+    .collect()
+}
+
 /// The item of what a step left running.
 fn left_running(left: &LeftRunning) -> Item {
     let name = step_name(&left.name, left.run);
@@ -1576,6 +1589,23 @@ fn left_running(left: &LeftRunning) -> Item {
             ItemId::Left(left.step.clone()),
             name,
             Show::Text(format!("{processes}\n{why}\n")),
+        )
+    }
+}
+
+/// The item of a branch that only moved forward to what the remote has.
+fn pulled(change: &RefChange) -> Item {
+    let moved = one_line(&change.to_string());
+    let name = change.name.strip_prefix("refs/heads/");
+    let name = one_line(name.unwrap_or(&change.name));
+    let why = "The remote has this commit on the same branch, so it is no reason to look at the \
+               task.";
+    Item {
+        title: format!("{name} was pulled"),
+        ..Item::new(
+            ItemId::Pulled(change.clone()),
+            &name,
+            Show::Text(format!("{moved}\n\n{why}\n")),
         )
     }
 }

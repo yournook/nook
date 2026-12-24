@@ -9,8 +9,8 @@ use anyhow::Context;
 use clap::Args;
 use nook_core::config::{OnFail, load_project};
 use nook_core::event::{
-    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
-    Subject, Verdict,
+    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
+    Risk, Subject, Verdict,
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
@@ -382,6 +382,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         push_failed: _,
         update_conflict: _,
         left_running,
+        pulled,
         made_by_setup,
         logs,
     } = details;
@@ -394,14 +395,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
         text += &section("still ran after its step had ended", &rows);
     }
-    if !made_by_setup.is_empty() {
-        let rows: Vec<_> = made_by_setup
-            .iter()
-            .map(|made| [one_line(&made.ignore), made_rule(made).to_owned()])
-            .collect();
-        text += &section("made by the setup and left out of the change", &rows);
-        let _ = writeln!(text, "  {MADE_ADVICE}");
-    }
+    text += &made_section(made_by_setup);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
@@ -434,6 +428,12 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
             })
             .collect();
         text += &section("signals", &rows);
+    }
+    if !pulled.is_empty() {
+        let rows: Vec<_> = { pulled.iter() }
+            .map(|change| [one_line(&change.to_string())])
+            .collect();
+        text += &section("pulled while the task ran, which is no signal", &rows);
     }
     if let Some(decision) = decision {
         text += &section("decision", &decision_rows(decision));
@@ -545,6 +545,18 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
 /// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
+}
+
+/// What the setup made and Git does not ignore, or nothing if there is none.
+fn made_section(made_by_setup: &[MadeEntry]) -> String {
+    if made_by_setup.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = { made_by_setup.iter() }
+        .map(|made| [one_line(&made.ignore), made_rule(made).to_owned()])
+        .collect();
+    let title = "made by the setup and left out of the change";
+    section(title, &rows) + &format!("  {MADE_ADVICE}\n")
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it

@@ -419,6 +419,7 @@ $ nook status 1 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": []
   }
@@ -493,6 +494,7 @@ $ nook status 2 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -576,6 +578,7 @@ $ nook status 3 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -700,6 +703,7 @@ $ nook status 4 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -822,6 +826,7 @@ $ nook status 5 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -985,6 +990,7 @@ $ nook status 6 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1108,6 +1114,7 @@ $ nook status 7 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1210,6 +1217,7 @@ $ nook status 8 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1392,6 +1400,7 @@ $ nook status 9 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1587,6 +1596,7 @@ $ nook status 10 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1782,6 +1792,7 @@ $ nook status 11 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -1928,6 +1939,7 @@ $ nook status 12 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -2088,6 +2100,7 @@ $ nook status 13 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -2255,6 +2268,7 @@ $ nook status 14 --json
     },
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": []
   }
@@ -2402,6 +2416,7 @@ $ nook status 15 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": []
   }
@@ -2530,6 +2545,7 @@ $ nook status 16 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -2675,6 +2691,7 @@ $ nook status 17 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -2825,6 +2842,7 @@ $ nook status 18 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -2991,6 +3009,7 @@ $ nook status 19 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -3164,6 +3183,7 @@ $ nook status 20 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -3339,6 +3359,7 @@ $ nook status 21 --json
         ]
       }
     ],
+    "pulled": [],
     "made_by_setup": [],
     "logs": [
       {
@@ -3459,6 +3480,7 @@ $ nook status 22 --json
     "pull_request_unreachable": null,
     "push_failed": null,
     "left_running": [],
+    "pulled": [],
     "made_by_setup": [],
     "logs": []
   }

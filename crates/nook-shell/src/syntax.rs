@@ -6,13 +6,14 @@
 use std::mem::{replace, take};
 use std::str::Chars;
 
-use crate::{Part, Reason, Word, is_assignment, programs};
+use crate::programs::{self, Reader};
+use crate::{Part, Reason, Word, is_assignment};
 
 /// Adds everything that the script runs.
 pub fn read(script: &str, levels: usize, parts: &mut Vec<Part>) {
     let mut scanner = Scanner::new(script, levels);
     scanner.list(Vec::new());
-    parts.append(&mut scanner.parts);
+    parts.append(&mut scanner.into_parts());
 }
 
 struct Scanner<'a> {
@@ -29,9 +30,13 @@ struct Scanner<'a> {
 }
 
 struct Document<'a> {
+    /// How much of the text was left where it is named, which is another number for each.
+    id: usize,
     end: Token<'a>,
     /// The tabs at the start of its lines do not count.
     has_tabs: bool,
+    /// What reads it as a script.
+    reader: Option<Reader>,
 }
 
 /// A word, and how it is written.
@@ -54,6 +59,10 @@ struct Piece {
 struct List<'a> {
     /// The words of the current command.
     words: Vec<Token<'a>>,
+    /// The here-document that is the standard input of the current command.
+    input: Option<usize>,
+    /// Whether a number is in front of the next redirection, as in `3<<EOF`.
+    has_number: bool,
     open: Vec<Block>,
 }
 
@@ -129,6 +138,13 @@ impl<'a> Scanner<'a> {
         }
     }
 
+    /// The parts of the text, all of which was read.
+    fn into_parts(mut self) -> Vec<Part> {
+        // Those that are named in the last line are empty.
+        self.read_documents();
+        self.parts
+    }
+
     /// Reads the text if it is next.
     fn eat(&mut self, expected: &str) -> bool {
         let rest = self.rest.as_str().strip_prefix(expected);
@@ -183,8 +199,13 @@ impl<'a> Scanner<'a> {
     /// Reads commands up to the end of the text, or up to the end of a substitution if that
     /// is what is open.
     fn list(&mut self, open: Vec<Block>) {
-        let words = Vec::new();
-        self.deeper(|scanner| scanner.commands(&mut List { words, open }));
+        let mut list = List {
+            words: Vec::new(),
+            input: None,
+            has_number: false,
+            open,
+        };
+        self.deeper(|scanner| scanner.commands(&mut list));
     }
 
     fn commands(&mut self, list: &mut List<'a>) {
@@ -193,7 +214,7 @@ impl<'a> Scanner<'a> {
             if let Some(token) = self.word() {
                 self.take_word(token, list);
             } else if let Some(redirection) = self.eat_one(REDIRECTIONS) {
-                self.redirect(redirection);
+                self.redirect(redirection, list);
             } else if let Some(operator) = self.eat_one(OPERATORS) {
                 self.finish(list);
                 match operator {
@@ -230,7 +251,16 @@ impl<'a> Scanner<'a> {
             .skip_while(|token| is_assignment(token.written))
             .map(|token| token.word)
             .collect();
-        programs::run(&words, self.levels, &mut self.parts);
+        let input = list.input.take();
+        let Some(reader) = programs::run(&words, self.levels, &mut self.parts) else {
+            return;
+        };
+        let mut documents = self.documents.iter_mut();
+        if let Some(document) = documents.find(|document| Some(document.id) == input) {
+            document.reader = Some(reader);
+        } else if let Reader::Shell(part) = reader {
+            self.parts.push(part);
+        }
     }
 
     fn close(&mut self, list: &mut List, block: Block) {
@@ -241,21 +271,25 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    fn redirect(&mut self, redirection: &str) {
+    fn redirect(&mut self, redirection: &str, list: &mut List) {
+        let has_number = take(&mut list.has_number);
+        if redirection.starts_with('<') {
+            // The last one counts.
+            list.input = None;
+        }
         self.skip(false);
         let Some(end) = self.word() else {
             return self.not_understood(Reason::Syntax);
         };
-        match redirection {
-            "<<" => self.documents.push(Document {
+        if ["<<", "<<-"].contains(&redirection) {
+            let id = self.rest.as_str().len();
+            list.input = (!has_number).then_some(id);
+            self.documents.push(Document {
+                id,
                 end,
-                has_tabs: false,
-            }),
-            "<<-" => self.documents.push(Document {
-                end,
-                has_tabs: true,
-            }),
-            _ => {}
+                has_tabs: redirection == "<<-",
+                reader: None,
+            });
         }
     }
 
@@ -276,10 +310,26 @@ impl<'a> Scanner<'a> {
                 body.push_str(line);
             }
             // With quotes around its end, a here-document is plain text.
-            if document.end.written == end {
+            let text = if document.end.written == end {
+                let mut piece = Piece::default();
                 let mut scanner = Scanner::new(&body, self.levels);
-                scanner.quoted(None, &mut Piece::default());
-                self.parts.append(&mut scanner.parts);
+                scanner.quoted(None, &mut piece);
+                self.parts.append(&mut scanner.into_parts());
+                if piece.is_unknown {
+                    Word::Unknown(body)
+                } else {
+                    Word::Known(piece.text)
+                }
+            } else {
+                Word::Known(body)
+            };
+            match (document.reader, text) {
+                (None, _) => {}
+                (Some(Reader::Other), text) => self.parts.push(Part::Code(text)),
+                (Some(Reader::Shell(_)), Word::Known(script)) => {
+                    read(&script, self.levels, &mut self.parts);
+                }
+                (Some(Reader::Shell(part)), Word::Unknown(_)) => self.parts.push(part),
             }
         }
     }
@@ -317,6 +367,7 @@ impl<'a> Scanner<'a> {
         let is_number = token.written.bytes().all(|byte| byte.is_ascii_digit());
         if is_number && self.rest.as_str().starts_with(['<', '>']) {
             // It says what is redirected, as in `2>&1`.
+            list.has_number = true;
             return;
         }
         let mut keywords = KEYWORDS.iter().filter(|_| list.words.is_empty());

@@ -206,8 +206,14 @@ fn record_ref_changes(
         .ok();
     let lock = nook.project_lock(project);
     let changes = snapshot.changes(store, &lock, git_dir, git.as_ref())?;
-    let heard = HeardOfRefs::Nothing;
-    refs::note(store, task.id, RefsChanged { changes, heard })
+    // The remote is not asked, because the daemon would start only after it has answered.
+    let (pulled, heard) = (Vec::new(), HeardOfRefs::Nothing);
+    let found = RefsChanged {
+        changes,
+        pulled,
+        heard,
+    };
+    refs::note(store, task.id, found)
 }
 
 /// The active tasks of `project` and the process groups to stop for them: the

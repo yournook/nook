@@ -34,9 +34,9 @@
 //! that moves no branch. When Nook closes a task as merged, it deletes the branch or says in
 //! the reason why not. A deletion by anybody else is reported.
 //!
-//! The snapshot is recorded before the agent or the checks start. If the daemon stops while
-//! they run, the next one compares with it at [`recovery`](crate::recovery), so that the
-//! changes reach a person after a retry too.
+//! The snapshot is kept in the database from before the agent or the checks start until the
+//! run ends. If the daemon stops while they run, the next one compares with it at
+//! [`recovery`](crate::recovery), so that the changes reach a person after a retry too.
 
 mod elsewhere;
 pub(crate) mod event;
@@ -121,8 +121,8 @@ pub(crate) struct Snapshot {
 }
 
 impl Snapshot {
-    /// Takes the snapshot that [`changes`](Self::changes) compares with, and records it
-    /// for the task `id`.
+    /// Takes the snapshot that [`changes`](Self::changes) compares with, and keeps it
+    /// for the run of the task `id`.
     ///
     /// `repo` is the Git directory of the original repository. A worktree
     /// would not do, because the agent can point it to another repository.
@@ -149,7 +149,7 @@ impl Snapshot {
             refs: refs.clone(),
             settings: settings.0.clone(),
         };
-        store.record_refs_read(id, read)?;
+        store.keep_refs_read(id, &read)?;
         Ok(Self {
             refs,
             settings: Arc::new(settings),
@@ -158,7 +158,7 @@ impl Snapshot {
         })
     }
 
-    /// The snapshot that `read` recorded, with the tasks from `store`.
+    /// The snapshot that `read` is from, with the tasks from `store`.
     pub(crate) fn kept(store: &EventStore, read: RefsRead) -> Result<Self, Error> {
         Ok(Self {
             refs: read.refs,

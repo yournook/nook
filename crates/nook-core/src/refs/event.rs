@@ -35,9 +35,12 @@ pub enum HeardOfRefs {
     Nothing,
 }
 
-/// The data of [`Event::RefsRead`]. What the refs and the Git settings were before the agent
-/// or the checks of a run started, for a daemon that starts after the one that ran it
-/// stopped, so that it can compare them as that one would have.
+/// What the refs and the Git settings were before the agent or the checks of a run started,
+/// for a daemon that starts after the one that ran it stopped, so that it can compare them as
+/// that one would have. The store keeps it [until the run ends](EventStore::keep_refs_read).
+///
+/// It is also the data of [`Event::RefsRead`], which is not recorded anymore. An older nook
+/// recorded it in every run, so databases have it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefsRead {
     /// The last event that was recorded when the tasks were read, which tells the states
@@ -93,16 +96,6 @@ impl EventStore {
         changed: RefsChanged,
     ) -> Result<(), Error> {
         self.record(id, Event::RefsChanged(changed))
-    }
-
-    /// Records what the refs and the settings were before the agent or the checks of a
-    /// task started.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
-    pub(crate) fn record_refs_read(&mut self, id: TaskId, read: RefsRead) -> Result<(), Error> {
-        self.record(id, Event::RefsRead(read))
     }
 }
 

@@ -102,7 +102,7 @@ pub(crate) struct Run {
     pub(crate) running: Option<String>,
     /// The refs that changed, as they were recorded one after the other.
     pub(crate) ref_changes: Vec<RefsChanged>,
-    /// What the refs were before the agent or the checks started.
+    /// What the refs were before the agent or the checks started, if an older nook ran it.
     pub(crate) refs_read: Option<RefsRead>,
 }
 

@@ -845,6 +845,27 @@ fn a_tag_that_the_agent_created_before_a_crash_needs_a_person_after_a_retry() {
     assert_eq!(details["signals"][0]["subject"]["name"], "refs/tags/v1");
 }
 
+/// Otherwise the events would grow with the square of the tasks, because the branch of each one
+/// stays until it is cleaned.
+#[test]
+fn the_events_of_a_run_do_not_name_the_branches_of_other_tasks() {
+    let fixture = Fixture::new(MUST);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.set_agent(&writes("code", "good\n"));
+    for (id, prompt) in [(1, "the first prompt"), (2, "another one")] {
+        fixture.nook(&["run", prompt], 0);
+        assert_eq!(fixture.wait_until_ended(id), TaskState::Passed);
+    }
+    let store = fixture.store();
+    let branch = store.task(task_id(1)).expect("the task is there").branch;
+    let branches = fixture.repo.git(&["branch", "--list", &branch]);
+    assert!(branches.contains(&branch), "it stays: {branches}");
+
+    let events = format!("{:?}", fixture.events(2));
+
+    assert!(!events.contains(&branch), "{branch}: {events}");
+}
+
 #[test]
 fn a_crash_during_a_recheck_ends_in_an_error() {
     let fixture = failed();

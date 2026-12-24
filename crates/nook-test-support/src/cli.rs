@@ -81,16 +81,21 @@ impl FakeCli {
             Cli::Codex => concat!(env!("CARGO_MANIFEST_DIR"), "/codex.pl"),
             Cli::OpenCode => concat!(env!("CARGO_MANIFEST_DIR"), "/opencode.mjs"),
         };
-        let interpreter = match cli {
-            Cli::ClaudeCode | Cli::Codex => "perl".to_owned(),
-            Cli::OpenCode => quote(&node().to_string_lossy()),
+        let start = match cli {
+            Cli::ClaudeCode | Cli::Codex => "exec perl".to_owned(),
+            // `scripts/mutants.sh` limits the memory, and `node` reserves more than that when
+            // it starts.
+            Cli::OpenCode => format!(
+                "ulimit -S -v unlimited 2>/dev/null\nexec {}",
+                quote(&node().to_string_lossy())
+            ),
         };
         let fake = Self {
             cli,
             dir: dir.to_owned(),
         };
         let text = format!(
-            "#!/bin/sh\nexec {interpreter} {} {} \"$@\"\n",
+            "#!/bin/sh\n{start} {} {} \"$@\"\n",
             quote(script),
             quote(&dir.to_string_lossy())
         );

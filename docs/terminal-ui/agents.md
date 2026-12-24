@@ -23,7 +23,7 @@ command = "claude"
 | Kind | Agent | What Nook does for it |
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
-| `codex` | Codex of OpenAI | The same. All but the usage needs that [you trust the hooks of Nook](#codex). |
+| `codex` | Codex of OpenAI | The same. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). |
 | `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
@@ -70,7 +70,7 @@ What differs in [the sandbox](#the-sandbox):
 - **Every host in `sandbox_hosts` needs its full name.** `*.example.com` is an error. The hosts need `workspace-write` and the feature `network_proxy`, which Codex calls experimental.
 - **Codex never asks whether a command may run outside of the sandbox.** Such a command fails, also in a conversation.
 - **Nothing else may decide about the sandbox.** Options such as `--yolo`, `-c sandbox_mode=…`, or `-c approval_policy=…` in the `args` are an error. So is `default_permissions` in a `config.toml` of Codex if there are no `sandbox_hosts`, and `sandbox_mode` if there are some. The task says what to take out.
-- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` in the `args` is an error.
+- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` or `--add-dir` in the `args` is an error.
 - **`sandbox_localhost = true` is an error.** Nobody has tried how to open only this machine. Tests that start a server or need a database fail when the agent runs them, and still work as gates. `nook init --agent codex` leaves the key out.
 - **The Git directory is closed.** A commit of the agent can fail. Nook commits what the agent left.
 - **On Linux, it needs only `bubblewrap`.**
@@ -232,7 +232,7 @@ reason = "Changes something outside the worktree"
 - **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task, and those in the Git directory of the repository. No setting turns this off.
 - **Pushes and decisions are stopped without a rule.** For every agent, and also in a script, a `git push` to another machine fails, and the daemon refuses each request that changes something, such as `nook task approve`. No setting turns this off. The error says that Nook pushes after the checks passed, or that a person has to do this. `git fetch` and `nook status` work. [The security model](../security-model.md#what-an-agent-is-refused) says what gets around it.
 - **It prevents mistakes.** It is not a boundary for security, because a script can run the same command without being seen. [The security model](../security-model.md#what-an-agent-is-refused) says what is blocked and what is not seen.
-- **A command is its first words.** `terraform apply *` and `terraform apply` mean the same, and both match `terraform apply -auto-approve`. A `*` can only be the last word. Words are compared as a whole, so `git push` does not match `git stash push`.
+- **A command is its first words.** `terraform apply *` and `terraform apply` mean the same, and both match `terraform apply -auto-approve`. A `*` can only be the last word. Words are compared as a whole, so `git push` does not match `git stash push`. Only the name of the program matches in any case, because a Mac runs `gh` for `GH` too.
 - **Options in front of a word do not count.** `terraform apply` also matches `terraform -chdir=infra apply`. If an option has its value in a word of its own, the rule does not match. Only the options of Git are known, so `git push` also matches `git -C path push`, and an alias for it.
 - **Variables and redirections are not compared.** A rule cannot name `X=1` in front of a command, or `> file` behind it.
 - **What is not clear is mostly allowed.** In `sh -c "$X"`, Nook cannot know what runs. That is forbidden only if it has the words of a rule, as in `$X push`, and the agent is asked to write it plainly.

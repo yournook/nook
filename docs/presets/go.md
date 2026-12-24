@@ -9,7 +9,7 @@ If the top directory of a repository has a `go.mod`, `nook init` writes a `nook.
 The agent runs in [a sandbox](../terminal-ui/agents.md#the-sandbox), whose commands cannot write in your home folder. The build cache is there, and Go builds nothing without it, so `sandbox_write` in the `nook.toml` opens `~/Library/Caches/go-build` and `~/.cache/go-build`, its places on macOS and on Linux. If `go env GOCACHE` prints another directory, name that one. The gates run outside of the sandbox and use the same cache.
 
 - The module cache stays closed. If the agent adds a dependency, `go mod download` fails for it.
-- If your tests start a server, such as one of `httptest`, set `sandbox_localhost = true`. Otherwise they fail when the agent runs them.
+- If your tests start a server, such as one of `httptest`, set `sandbox_localhost = true`. Otherwise they fail when the agent runs them. Codex does not start with that key, so there the agent cannot run such tests.
 
 | Gate | Command |
 |---|---|

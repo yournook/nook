@@ -521,6 +521,10 @@ pub enum Request {
         secret: String,
         message: Message,
     },
+    /// Starts the daemon again, with the program that is now where its own was, as soon as no
+    /// task is active. Until then it goes on as before. It answers
+    /// [`Response::RestartPlanned`].
+    RestartDaemon,
 }
 
 impl Request {
@@ -578,6 +582,7 @@ impl Request {
             | Self::TryGates { .. }
             | Self::DeleteLogs { .. }
             | Self::RemoveProject { .. }
+            | Self::RestartDaemon
             | Self::StopProject { .. }
             | Self::StartProject { .. } => false,
         }
@@ -732,6 +737,11 @@ pub enum Response {
         stop: Option<Stop>,
     },
     OperationAnswered(Answer),
+    /// The answer to [`Request::RestartDaemon`].
+    RestartPlanned {
+        /// How many tasks are active, whose end the daemon waits for.
+        active_tasks: u32,
+    },
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),
     Slots(Slots),
@@ -1082,6 +1092,7 @@ mod tests {
             "plan_issues",
             "plan_agreement",
             "agree_to_issue",
+            "restart_daemon",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }

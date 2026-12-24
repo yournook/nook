@@ -77,7 +77,7 @@ If something is wrong, delete the draft and the tag, repair it on `main`, and be
 
 ## Publish
 
-1. Publish the draft on GitHub as the latest release. From then on, [the command to install Nook](install.md) gets it.
+1. Publish the draft on GitHub as the latest release. From then on, [the command to install Nook](install.md) and `nook self update` get it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
 2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are filled in from the files of the release. Then `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
 3. After the first release, take the note at the top of [Install Nook](install.md) out.
 

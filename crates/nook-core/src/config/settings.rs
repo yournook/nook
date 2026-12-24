@@ -14,6 +14,7 @@ use super::{
     Teardown, Worktree, file_issue, invalid,
 };
 use crate::Error;
+use crate::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
@@ -44,6 +45,8 @@ pub struct Settings {
     pub clipboard: Clipboard,
     /// How the terminal UI draws. Like [`Self::notify`], it is about the person.
     pub screen: Screen,
+    /// Whether nook asks for a newer version. Like [`Self::notify`], it is about the person.
+    pub update: Update,
 }
 
 /// The `[github.issues]` section of one file.

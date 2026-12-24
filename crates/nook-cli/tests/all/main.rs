@@ -108,6 +108,8 @@ mod task_stop;
 mod transitions;
 #[path = "../trial.rs"]
 mod trial;
+#[path = "../update.rs"]
+mod update;
 #[path = "../usage.rs"]
 mod usage;
 #[path = "../usage_limit.rs"]

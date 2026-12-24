@@ -30,7 +30,7 @@ use std::time::SystemTime;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said};
+pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 
 use crate::Error;
 use crate::error::describe;

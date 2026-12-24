@@ -9,7 +9,7 @@ pub mod trial;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, mpsc};
 use std::thread::{self, sleep};
@@ -437,12 +437,15 @@ fn handshake(stream: UnixStream) -> anyhow::Result<Attempt> {
     }
 }
 
-/// Starts `nook daemon run` in the background. It moves to a session of its
-/// own, so Ctrl-C in the user's terminal does not reach it, and neither it nor
-/// anything it starts can use that terminal. It outlives this process.
-fn spawn_daemon() -> anyhow::Result<Child> {
-    let exe = std::env::current_exe().context("could not find the nook executable")?;
-    Command::new(exe)
+/// Starts `nook daemon run` of the nook `program` in the background. It moves to a
+/// session of its own, so Ctrl-C in the user's terminal does not reach it, and neither
+/// it nor anything it starts can use that terminal. It outlives this process.
+///
+/// # Errors
+///
+/// Returns an error if `program` cannot be started.
+pub fn spawn_daemon(program: &Path) -> anyhow::Result<Child> {
+    Command::new(program)
         // Not the leader of a process group, which could not start a session.
         .args(["daemon", "run", "--new-session"])
         .current_dir("/")
@@ -506,7 +509,11 @@ pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
             ),
             Attempt::OtherVersion { .. } | Attempt::Stopping => {}
             Attempt::NotRunning => match &mut starter {
-                None => starter = Some(spawn_daemon()?),
+                None => {
+                    let program = std::env::current_exe();
+                    let program = program.context("could not find the nook executable")?;
+                    starter = Some(spawn_daemon(&program)?);
+                }
                 Some(child) => match child.try_wait()? {
                     None => {}
                     Some(status)

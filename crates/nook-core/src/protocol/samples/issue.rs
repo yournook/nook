@@ -54,6 +54,10 @@ pub(crate) fn all() -> Samples {
             issues: sample_sync(),
             tasks: vec![sample_task()],
         },
+        Response::IssueSync {
+            issues: Some(sample_sync()),
+        },
+        Response::IssueSync { issues: None },
         Response::IssuesPlanned {
             issues: vec![sample_plan()],
         },
@@ -69,6 +73,7 @@ pub(crate) fn all() -> Samples {
             issue: sample_issue(),
             author: "mika".to_owned(),
             agreement,
+            agreed_before: (agreement == Agreement::Outdated).then(sample_issue),
         }))
     }));
     responses.push(Response::AgreementRecorded);

@@ -148,13 +148,21 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **Columns do not jump.** The widths depend on the width of the terminal and on whether a task is queued, and on nothing else. An empty Needs you keeps its room, because a task that begins to need the user must not move the other columns.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
 - **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
-- **Quiet.** After a minute without output, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
+- **Quiet.** After a minute without output or an operation, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
 - **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?`, the step `?agent`, and the reason `waits for you`, all in `yellow`.
 - **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```
   ╭─ ⠹ 4 ─ issue #176 ──── 3m ─╮
   ╭─ ⠹ 4 ─ #176 ──── 3m ─╮
+  ```
+
+- **A task from the sync.** The word is `sync` in place of `issue`, and the row of the list has it too if there is room. What is different on GitHub since the task started is after the reason, or in the bottom line, like the priority: `issue: closed, new text`, or only the first of them where there is less room.
+- **The sync in the second row.** The background is `ground`. `? 3 issues wait for you` is bold `yellow`, and the rest is `dim`: `all read 40s ago`. If the issues could not be read, it is `red` after `!`, with the reason. The buttons `A look` and `S read now` are at the right end while the board has the keys, and go first if there is no room. A lost connection and a stopped project take the row in its place, and without `sync` the row is not there:
+
+  ```
+   ? 3 issues wait for you · all read 40s ago                A look   S read now
+   ! issues last read 4m ago: gh: could not resolve host             S read now
   ```
 
 - **The run on a card.** `run 2` follows the issue, or the number of the task if there is no issue. A card of a task that ran once does not say so. If there is not enough room, the word `issue` goes first, then the run, then the age, and the number of the issue last. A card without room for the run is that of a task that ran once, so the word `issue` is there again if it fits. With numbers as short as these, the run needs 30 cells beside an issue and 23 without one. The rows of the list do not have it:
@@ -310,6 +318,29 @@ Show a pull request or an issue, in `blue`. It only shows something, so its last
 ```
 
 It can be over another dialog, which stays as it is behind it.
+
+The issues that wait for a person are a list in `blue`, with the numbers in bold `yellow`. Below the list is why the chosen one waits, in `dim`. The text of an issue is in `green`, because its main button agrees. That button has `a`, not `enter`, so that a second `enter` does not agree to a text that nobody read. It is `dim` on `surface` until the end of the text was on the screen. Each line of the text has `│` at its left, so that it cannot look like what Nook says. What changed since an earlier agreement is above it, in the colors of a diff:
+
+```text
+╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
+│ mallory wrote it, and is no member of the repository.                    │
+│ An agent would do what this text says, on your computer.                 │
+│                                                                          │
+│ It changed since you agreed to it:                                       │
+│ - It should end after a day.                                             │
+│ + It should end after 10 minutes.                                        │
+│                                                                          │
+│ The whole text now:                                                      │
+│ │ Let me log in with my phone number                                     │
+│ │                                                                        │
+│ │ It should end after 10 minutes.                                        │
+│                                                                          │
+│ https://github.com/yournook/app/issues/53                                │
+│                                                                          │
+│                                                                          │
+│  a agree   O on GitHub   esc leave it out                                │
+╰──────────────────────────────────────────────────────────────────────────╯
+```
 
 Drop a task:
 

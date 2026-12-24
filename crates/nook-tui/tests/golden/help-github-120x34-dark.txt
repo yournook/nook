@@ -10,13 +10,13 @@
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ The line on a card     │ O           Opens the PR or issue on GitHub.                            │eature… │
           │ Gates                  │ P           Shows it here. Or click its #40.                            │        │
-          │ Approve, reject, drop  │ issue       n, ctrl+t lists the open issues.                            │·PR ────╯
-          │ Talking to the agent   │ I           Opens an issue from a note.                                 │
-          │ GitHub                 │ review      If it asks for changes, or a check fails, the task needs    │
-          │ Agents                 │             you. t lets the agent fix it, i talks to it.                │
-          │ Keys                   │ m           Merges it, once you confirm.                                │
-          │                        │ X           Only closes it. The task stays.                             │
-          │                        │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Approve, reject, drop  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
+          │ Talking to the agent   │             you. t lets the agent fix it, i talks to it.                │
+          │ GitHub                 │ m           Merges it, once you confirm.                                │
+          │ Issues                 │ X           Only closes it. The task stays.                             │
+          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Keys                   │                                                                         │
+          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -203,17 +203,15 @@
 12:11-34 on panel
 12:35-35 line on panel
 12:36-36 on panel
-12:37-41 yellow on panel bold
-12:42-108 on panel
+12:37-42 yellow on panel bold
+12:43-108 on panel
 12:109-109 blue on panel
 12:110-112 dim
 12:114-118 line
 13:10-10 blue on panel
 13:11-34 on panel
 13:35-35 line on panel
-13:36-36 on panel
-13:37-37 yellow on panel bold
-13:38-108 on panel
+13:36-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-11 on surface
@@ -222,34 +220,32 @@
 14:34-34 on panel
 14:35-35 line on panel
 14:36-36 on panel
-14:37-42 yellow on panel bold
-14:43-108 on panel
+14:37-37 yellow on panel bold
+14:38-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
 15:35-35 line on panel
-15:36-108 on panel
+15:36-36 on panel
+15:37-37 yellow on panel bold
+15:38-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
-16:37-37 yellow on panel bold
-16:38-108 on panel
+16:37-39 yellow on panel bold
+16:40-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-36 on panel
-17:37-37 yellow on panel bold
-17:38-108 on panel
+17:36-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel
 18:35-35 line on panel
-18:36-36 on panel
-18:37-39 yellow on panel bold
-18:40-108 on panel
+18:36-108 on panel
 18:109-109 blue on panel
 19:10-10 blue on panel
 19:11-34 on panel

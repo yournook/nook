@@ -19,6 +19,7 @@ pub(crate) enum Topic {
     Decisions,
     Talking,
     GitHub,
+    Issues,
     Agents,
     Keys,
 }
@@ -218,8 +219,6 @@ const GITHUB: Page = Page {
         says("p", "Does so by hand, once you confirm."),
         says("O", "Opens the PR or issue on GitHub."),
         says("P", "Shows it here. Or click its #40."),
-        says("issue", "n, ctrl+t lists the open issues."),
-        says("I", "Opens an issue from a note."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \
@@ -229,6 +228,27 @@ const GITHUB: Page = Page {
         says("X", "Only closes it. The task stays."),
         says("#40", "A number of GitHub. Task 18 is one of nook."),
     ]],
+};
+
+const ISSUES: Page = Page {
+    title: "Issues",
+    address: "terminal-ui/issues.md",
+    groups: &[
+        &[
+            says("issue", "n, ctrl+t lists the open issues."),
+            says("I", "Opens an issue from a note."),
+        ],
+        &[
+            says("sync #7", "Nook made the task: #7 has the label."),
+            says(
+                "issue:",
+                "What changed there since the task started, such as closed.",
+            ),
+            says("A", "Lists the issues that wait for you."),
+            says("a", "Agrees to the text that you read."),
+            says("S", "Reads the issues with the label now."),
+        ],
+    ],
 };
 
 const AGENTS: Page = Page {
@@ -287,7 +307,7 @@ const KEYS: Page = Page {
 
 impl Topic {
     /// From top to bottom in the list.
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Columns,
         Self::Projects,
         Self::Card,
@@ -295,6 +315,7 @@ impl Topic {
         Self::Decisions,
         Self::Talking,
         Self::GitHub,
+        Self::Issues,
         Self::Agents,
         Self::Keys,
     ];
@@ -308,6 +329,7 @@ impl Topic {
             Self::Decisions => &DECISIONS,
             Self::Talking => &TALKING,
             Self::GitHub => &GITHUB,
+            Self::Issues => &ISSUES,
             Self::Agents => &AGENTS,
             Self::Keys => &KEYS,
         }

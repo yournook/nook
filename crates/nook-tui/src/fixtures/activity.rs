@@ -13,6 +13,7 @@ use crate::app::{App, Update};
 fn activity(seconds: u64, waits_for_user: bool) -> Activity {
     Activity {
         last_output: Some(now() - Duration::from_secs(seconds)),
+        last_operation: None,
         waits_for_user,
     }
 }

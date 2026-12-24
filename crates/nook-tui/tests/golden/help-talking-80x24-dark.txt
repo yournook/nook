@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │ a           Marks it as decided, for yourself.  │m
   │ Talking to the agent   │ f           Ends the conversation. Then the     │h
  W│ GitHub                 │             gates run, and if they pass, a PR   │
-  │ Agents                 │             opens. If you said nothing and      │s
-  │ Keys                   │             nothing changed, all is as before.  │m
-  │                        │ q           Only leaves. The agent goes on.     │m
+  │ Issues                 │             opens. If you said nothing and      │s
+  │ Agents                 │             nothing changed, all is as before.  │m
+  │ Keys                   │ q           Only leaves. The agent goes on.     │m
   │                        │                                                 │m
  Q│                        │ ⠹ working   The agent is busy.                  │
   │                        │ ? undecided The agent is quiet: your turn.      │m

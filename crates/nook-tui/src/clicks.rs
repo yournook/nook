@@ -46,6 +46,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Started { .. }, _) => "Talk",
         (Then::Finished { .. }, _) => "Finish",
         (Then::Changes { .. }, _) => "Changes",
+        (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",
         (Then::Tried, _) => "RefreshUsage",
     }
@@ -71,6 +72,18 @@ fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
     all
 }
 
+/// What the dialog about the issues that wait for a person shows.
+fn reads_issues(app: &mut App) -> String {
+    let Some(dialog) = &mut app.agree else {
+        return "closed".to_owned();
+    };
+    let Some(open) = &mut dialog.open else {
+        return format!("list at {}", dialog.at);
+    };
+    let row = open.pager.view(30, 5, None).first().map(|row| row.line);
+    format!("#{} from {row:?}", open.issue)
+}
+
 /// What the user can see or notice of the state of `app`, one line for each part.
 fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     let mut all = vec![
@@ -82,6 +95,7 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("help {:?}", app.help),
         format!("usage {}", app.shows_usage),
         format!("number {:?}", app.number.as_ref().map(|open| &open.about)),
+        format!("issues that wait {}", reads_issues(app)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
         format!("project form {}", app.project_form.is_some()),
         format!("new project {}", app.new_project.is_some()),
@@ -383,6 +397,21 @@ fn a_click_is_never_for_what_is_behind_a_question_or_a_number() {
         app.show_current_number();
         app
     });
+}
+
+#[test]
+fn a_click_on_the_line_about_the_issues_is_for_what_is_drawn_there() {
+    map("sync-board", |size| synced(Scheme::Plain, size));
+}
+
+#[test]
+fn a_click_in_the_list_of_issues_that_wait_is_for_what_is_drawn_there() {
+    map("sync-list", |size| sync_list(Scheme::Plain, size));
+}
+
+#[test]
+fn a_click_in_the_text_of_an_issue_that_waits_is_for_what_is_drawn_there() {
+    map("sync-text", |size| sync_text(Scheme::Plain, size));
 }
 
 #[test]

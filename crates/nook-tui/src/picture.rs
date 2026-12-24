@@ -458,6 +458,7 @@ fn write_pictures() {
                 relations_screens(scheme, size),
                 earlier_screens(scheme, size),
                 stop_screens(scheme, size),
+                sync_screens(scheme, size),
                 schedule_screens(scheme, size),
                 review_screens(scheme, size),
             ];

@@ -52,6 +52,7 @@ pub(crate) mod samples {
     fn sample_activity() -> Activity {
         Activity {
             last_output: Some(UNIX_EPOCH + Duration::from_millis(1_700_000_000_789)),
+            last_operation: Some(UNIX_EPOCH + Duration::from_millis(1_700_000_000_790)),
             waits_for_user: true,
         }
     }
@@ -123,6 +124,7 @@ pub(crate) mod samples {
                         waiting_check: Some(Box::new(sample_waiting(Some("web")))),
                         activity: Some(Activity {
                             last_output: None,
+                            last_operation: None,
                             waits_for_user: false,
                         }),
                         prompt: None,

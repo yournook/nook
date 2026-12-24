@@ -10,7 +10,7 @@ use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::Attempt;
@@ -20,6 +20,7 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::store::EventStore;
+use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of,
@@ -63,6 +64,7 @@ for_every_kind! {
     an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
     a_rule_that_is_added_while_a_task_runs_is_for_later_tasks
     every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon
+    an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations
     a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so
     an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not
     a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations
@@ -728,6 +730,57 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
     fixture.nook(&["run", "--wait", "--agent", "plain", "do it"], 0);
     let error = fixture.nook(&["task", "log", "2", "--operations"], 1);
     assert!(error.contains("has no `kind` that tells Nook"), "{error}");
+}
+
+fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cli) {
+    // Without its kind, Nook hears of no operation.
+    for (agent, quiet) in [("fake", None), ("plain", Some("quiet 46m"))] {
+        let fixture = Fixture::new(cli);
+        let _stop = StopDaemon(&fixture.home);
+        let program = fixture.agent.path();
+        let text = fs::read_to_string(program.with_extension("sh.body"));
+        let text = text.expect("the agent should be read");
+        // The program itself is a link to what all fake programs share.
+        write_executable(
+            &program,
+            &text.replacen('\n', "\necho 'a warning' >&2\n", 1),
+        );
+        let (began, end) = (
+            fixture.home.path().join("began"),
+            fixture.home.path().join("end"),
+        );
+        let waits = wait_until_exists(&format!("'{}'", end.display()));
+        fixture
+            .agent
+            .will_call(&[fixture.make_and("began", &waits)]);
+        fixture.nook(&["run", "--agent", agent, "do it"], 0);
+        wait_until(LONG, || began.exists().then_some(()).ok_or("not begun"));
+
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let log = nook.task_logs(&project(), task_id()).join("agent.stderr");
+        let printed = SystemTime::now() - Duration::from_mins(46);
+        let file = fs::File::options().append(true).open(log);
+        let set = file.and_then(|file| file.set_modified(printed));
+        set.expect("the time of the log should change");
+
+        let status = fixture.nook(&["status"], 0);
+        let Ok(Attempt::Ready(connection)) = nook_client::attempt(&nook) else {
+            panic!("the daemon should answer");
+        };
+        let mut subscription = { connection.subscribe(project()) }.expect("the request is sent");
+        let snapshot = subscription.next().expect("the snapshot should come");
+        let mut live = LiveTasks::default();
+        live.apply(snapshot);
+        let activity = live.task(task_id()).and_then(|task| task.activity);
+        fs::write(end, "").expect("the file should be written");
+
+        assert!(activity.is_some(), "the agent runs");
+        let told = nook_client::text::quiet(activity, SystemTime::now());
+        assert_eq!(told.as_deref(), quiet);
+        assert!(status.contains("running"), "{status}");
+        assert_eq!(status.contains("quiet"), quiet.is_some(), "{status}");
+        assert!(status.contains(quiet.unwrap_or_default()), "{status}");
+    }
 }
 
 /// Codex skips the hooks of Nook until the user has done what the review says.

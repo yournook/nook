@@ -42,12 +42,14 @@ impl Scheduler {
                     "GitHub shows no open issue #{number} in {repository}"
                 ))
             })?;
-            let agreed = this.open_store(&project)?.agreed_issues()?;
-            let agreement = Agreement::of(&known.author_role, &issue, agreed.get(&number));
+            let mut agreed = this.open_store(&project)?.agreed_issues()?;
+            let agreed = agreed.remove(&number);
+            let agreement = Agreement::of(&known.author_role, &issue, agreed.as_ref());
             Ok(AgreementPlan {
                 issue,
                 author: known.author,
                 agreement,
+                agreed_before: agreed.filter(|_| agreement == Agreement::Outdated),
             })
         })
         .await

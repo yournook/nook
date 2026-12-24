@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
+use nook_core::activity::Watch;
 use nook_core::agent::{self, AgentRun};
 use nook_core::branch::BranchName;
 use nook_core::commit;
@@ -142,6 +143,7 @@ impl Fixture {
             logs: &logs,
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
             refs: &RefWatch::default(),
+            watch: &Watch::default(),
         };
         let task = agent::run(
             &supervisor,

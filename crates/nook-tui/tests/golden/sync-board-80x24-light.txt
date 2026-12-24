@@ -1,0 +1,261 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ? 3 issues wait for you · all read 40s ago                A look   S read now
+ Needs you 6
+ ▌? 18 ─ sync #52 Add rate limiting to t… every check pass… · issue: closed 12m
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ sync #47 Delete accounts never … every check passed, but high ris…  2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ Working 4
+  ⠋ 22  Show unread messages in the side… setup                              0s
+  ⠋ 21  Rework the settings page          the agent works                   21m
+  ⠋ 20  Sort the search results by newes… the agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+ Queued 1
+  · 23  Update the changelog for 0.4.0    waits for a slot                   1m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  every check passed                 5h
+  ✓ 10  Remove the unused feature flags   every check passed                 1d
+
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-1 yellow bold
+1:3-3 yellow bold
+1:5-10 yellow bold
+1:12-15 yellow bold
+1:17-19 yellow bold
+1:21-23 yellow bold
+1:25-25 dim
+1:27-29 dim
+1:31-34 dim
+1:36-38 dim
+1:40-42 dim
+1:58-58 on surface
+1:59-59 yellow on surface bold
+1:60-65 on surface
+1:67-67 on surface
+1:68-68 yellow on surface bold
+1:69-78 on surface
+2:1-5 yellow bold
+2:7-9 yellow bold
+2:11-11 dim
+3:0-0 on surface
+3:1-1 yellow on surface
+3:2-2 yellow on surface bold
+3:3-3 on surface
+3:4-5 dim on surface
+3:6-6 on surface
+3:7-7 line on surface
+3:8-8 on surface
+3:9-12 dim on surface underlined
+3:13-13 on surface
+3:14-16 dim on surface underlined
+3:17-17 on surface
+3:18-20 on surface bold
+3:21-21 on surface
+3:22-25 on surface bold
+3:26-26 on surface
+3:27-34 on surface bold
+3:35-35 on surface
+3:36-37 on surface bold
+3:38-38 on surface
+3:39-40 on surface bold
+3:41-41 on surface
+3:42-46 yellow on surface
+3:47-47 on surface
+3:48-52 yellow on surface
+3:53-53 on surface
+3:54-58 yellow on surface
+3:59-59 on surface
+3:60-60 yellow on surface
+3:61-61 on surface
+3:62-67 yellow on surface
+3:68-68 on surface
+3:69-74 yellow on surface
+3:75-75 on surface
+3:76-78 dim on surface
+3:79-79 on surface
+4:2-2 yellow bold
+4:4-5 dim
+4:8-17 bold
+4:19-21 bold
+4:23-25 bold
+4:27-32 bold
+4:34-37 bold
+4:39-40 bold
+4:42-46 yellow
+4:48-52 yellow
+4:54-60 yellow
+4:62-64 yellow
+4:66-70 yellow
+4:72-74 yellow
+4:76-78 dim
+5:2-2 yellow bold
+5:4-5 dim
+5:7-7 line
+5:9-11 dim underlined
+5:13-15 bold
+5:17-19 bold
+5:21-25 bold
+5:27-30 bold
+5:32-34 bold
+5:36-40 bold
+5:42-44 yellow
+5:46-49 yellow
+5:51-57 yellow
+5:59-65 yellow
+5:77-78 dim
+6:2-2 yellow bold
+6:4-5 dim
+6:7-7 line
+6:9-12 dim underlined
+6:14-16 dim underlined
+6:18-23 bold
+6:25-32 bold
+6:34-38 bold
+6:40-40 bold
+6:42-46 yellow
+6:48-52 yellow
+6:54-60 yellow
+6:62-64 yellow
+6:66-69 yellow
+6:71-74 yellow
+6:77-78 dim
+7:2-2 red bold
+7:4-5 dim
+7:7-7 line
+7:9-11 dim underlined
+7:13-18 bold
+7:20-22 bold
+7:24-31 bold
+7:33-36 bold
+7:38-40 bold
+7:42-46 red
+7:48-51 red
+7:53-56 red
+7:58-60 red
+7:76-78 dim
+8:2-2 red bold
+8:4-5 dim
+8:8-11 bold
+8:13-17 bold
+8:19-25 bold
+8:27-28 bold
+8:30-30 bold
+8:32-40 bold
+8:42-47 red
+8:49-52 red
+8:54-57 red
+8:59-59 red
+8:77-78 dim
+9:1-7 blue bold
+9:9-9 dim
+10:2-2 blue bold
+10:4-5 dim
+10:42-46 dim
+10:77-78 dim
+11:2-2 blue bold
+11:4-5 dim
+11:42-44 dim
+11:46-50 dim
+11:52-56 dim
+11:76-78 dim
+12:2-2 blue bold
+12:4-5 dim
+12:42-44 dim
+12:46-50 dim
+12:52-56 dim
+12:77-78 dim
+13:2-2 cyan bold
+13:4-5 dim
+13:42-45 dim
+13:47-47 dim
+13:49-50 dim
+13:52-53 dim
+13:55-58 dim
+13:77-78 dim
+14:1-6 dim bold
+14:8-8 dim
+15:2-2 dim bold
+15:4-5 dim
+15:42-46 dim
+15:48-50 dim
+15:52-52 dim
+15:54-57 dim
+15:77-78 dim
+16:1-5 green bold
+16:7-7 dim
+17:2-2 green bold
+17:4-5 dim
+17:42-46 dim
+17:48-52 dim
+17:54-59 dim
+17:77-78 dim
+18:2-2 green bold
+18:4-5 dim
+18:42-46 dim
+18:48-52 dim
+18:54-59 dim
+18:77-78 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-57 on surface
+23:58-58 on panel
+23:59-59 on surface
+23:60-60 yellow on surface bold
+23:61-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
+23:79-79 on panel

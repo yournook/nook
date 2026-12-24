@@ -15,6 +15,7 @@ base64.workspace = true
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 ratatui.workspace = true
 signal-hook.workspace = true
+similar.workspace = true
 terminal-colorsaurus.workspace = true
 unicode-normalization.workspace = true
 unicode-segmentation.workspace = true

@@ -372,6 +372,8 @@ class Nook:
             "TERM": "xterm-256color",
             "COLORTERM": "truecolor",
             "LANG": "en_US.UTF-8",
+            # The daemon ends with this script, also if the script is killed.
+            "NOOK_STOP_WITH_PID": str(os.getpid()),
         }
         # What a login shell gives to the agents and to `gh`.
         (self.home / ".profile").write_text(

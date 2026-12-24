@@ -43,8 +43,8 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
     }
 }
 
-/// How long what does `activity` has printed nothing, such as `quiet 4m`, once that is
-/// long enough to say so.
+/// How long what does `activity` has given no sign, such as `quiet 4m`, once that is long
+/// enough to say so.
 #[must_use]
 pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
     let quiet = activity?.quiet_for(now)?;
@@ -162,6 +162,7 @@ mod tests {
         let activity = |last_output| {
             Some(Activity {
                 last_output,
+                last_operation: None,
                 waits_for_user: false,
             })
         };

@@ -93,6 +93,11 @@ impl Git {
         let mut command = Command::new("git");
         if let Some(environment) = environment {
             environment.apply_alone(&mut command);
+        } else {
+            // The unit tests may run in a task of Nook, whose options for the Git of the
+            // agent would hold for the repositories of the tests too.
+            #[cfg(test)]
+            command.env_remove(crate::no_push::COUNT);
         }
         for var in GIT_LOCATION_VARS {
             command.env_remove(var);
@@ -290,11 +295,52 @@ pub(crate) fn without_logins(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::process::Command;
 
     use nook_test_support::{TempHome, TestRepo, write_executable};
 
     use super::{GIT_LOCATION_VARS, Hooks, git, git_with_remote};
     use crate::environment::Environment;
+    use crate::github::repository_of;
+
+    /// Set in the environment of the child of the test below.
+    const CHILD: &str = "NOOK_GIT_OPTIONS_CHILD";
+
+    /// An agent that works on Nook runs these tests with options that change where its Git
+    /// pushes to, see `no_push`.
+    #[test]
+    fn the_options_of_an_agent_do_not_reach_the_repositories_of_the_tests() {
+        if std::env::var_os(CHILD).is_some() {
+            let home = TempHome::new();
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.git(&["remote", "add", "origin", "git@github.com:me/app.git"]);
+            let mut plain = Command::new("git");
+            plain.arg("-C").arg(repo.path());
+            plain.args(["remote", "get-url", "--push", "origin"]);
+            let plain = crate::spawn::output(&mut plain).unwrap();
+            assert_eq!(String::from_utf8_lossy(&plain.stdout), "/nowhere/\n");
+
+            assert_eq!(repository_of(repo.path()).unwrap(), "me/app");
+            return;
+        }
+        let name = "the_options_of_an_agent_do_not_reach_the_repositories_of_the_tests";
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child
+            .args(["--exact", &format!("git::tests::{name}"), "--nocapture"])
+            .env(CHILD, "1")
+            .env("GIT_CONFIG_COUNT", "2")
+            .env("GIT_CONFIG_KEY_0", "url./nowhere/.pushInsteadOf")
+            .env("GIT_CONFIG_VALUE_0", "")
+            .env("GIT_CONFIG_KEY_1", "remote.origin.pushurl")
+            .env("GIT_CONFIG_VALUE_1", "/nowhere/");
+
+        let output = crate::spawn::output(&mut child).unwrap();
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}\n{stderr}");
+        assert!(stdout.contains("1 passed"), "{stdout}\n{stderr}");
+    }
 
     #[test]
     fn a_failure_says_only_what_went_wrong() {

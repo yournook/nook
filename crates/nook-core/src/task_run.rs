@@ -110,9 +110,9 @@ impl TaskRun<'_> {
         host: &mut Option<Host>,
         changes: &changes::Shared,
     ) -> Result<(), Error> {
-        if let Some(host) = host {
-            host.watch.follow(self.logs(task));
-        }
+        let watch = host.as_ref().map(|host| host.watch.clone());
+        let watch = watch.unwrap_or_default();
+        watch.follow(self.logs(task));
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
             *host = None;
@@ -168,6 +168,7 @@ impl TaskRun<'_> {
             logs: &self.logs(task),
             hooks: self.hooks,
             refs: &before.heard,
+            watch: &watch,
         };
         let cancel = self.interruption();
         let ended = match host {

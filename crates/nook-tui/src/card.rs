@@ -337,10 +337,12 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
 /// the number of the task. `has_room` says whether they fit, with the age at their right or
 /// without it. The user looks for a task by its issue, so its number goes last. The word
 /// `issue` goes before the run does, and the age after it. Without the run, the line is that
-/// of a task that ran once.
+/// of a task that ran once. If Nook made the task because of the label of the issue, the word
+/// is `sync`.
 fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let long = short.as_ref().map(|short| format!("issue {short}"));
+    let word = if overview.by_label { "sync" } else { "issue" };
+    let long = short.as_ref().map(|short| format!("{word} {short}"));
     let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
     let ways = [
         ([&long, &run], true),

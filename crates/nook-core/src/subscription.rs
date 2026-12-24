@@ -10,9 +10,10 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped comes after the first slots, and
-//! again whenever it changes. The events are handed out in batches, so that a client that is
-//! far behind catches up without the daemon reading everything at once.
+//! that changed them. Whether the project is stopped, and then how far its issues are read,
+//! come after the first slots, and again whenever they change. The events are handed out in
+//! batches, so that a client that is far behind catches up without the daemon reading
+//! everything at once.
 //!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
@@ -29,6 +30,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{Response, Snapshot, TaskActivity};
 use crate::scheduler::Scheduler;
@@ -56,8 +58,8 @@ pub struct Slots {
     pub used: u32,
 }
 
-/// What a client that follows a project knows: its tasks, its slots, and whether it is
-/// stopped, kept up to date from the messages of a [`Subscription`].
+/// What a client that follows a project knows: its tasks, its slots, whether it is stopped,
+/// and how far its issues are read, kept up to date from the messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -66,12 +68,13 @@ pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
     stop: Option<Stop>,
+    issues: Option<IssueSync>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
-    /// tasks, an event or an activity changes one, and `slots` and `project_stop` replace the
-    /// slots and the stop. Any other message is ignored.
+    /// tasks, an event or an activity changes one, and `slots`, `project_stop`, and
+    /// `issue_sync` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -80,6 +83,7 @@ impl LiveTasks {
             Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
             Response::ProjectStop { stop } => self.stop = stop,
+            Response::IssueSync { issues } => self.issues = issues,
             Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(task) = self.tasks.get_mut(&task) {
                     task.tell(Some(activity));
@@ -146,6 +150,12 @@ impl LiveTasks {
     pub fn stop(&self) -> Option<&Stop> {
         self.stop.as_ref()
     }
+
+    /// How far the issues are read, if the daemon has said that Nook reads them.
+    #[must_use]
+    pub fn issues(&self) -> Option<&IssueSync> {
+        self.issues.as_ref()
+    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -159,8 +169,11 @@ pub struct Subscription {
     after: Option<u64>,
     /// The slots that were handed out last, or `None` while none were.
     slots: Option<Slots>,
-    /// The message about the stop, or that there is none, that was handed out last.
-    stop: Option<Response>,
+    /// The message about the stop, or that there is none, that was handed out last. It is
+    /// boxed, so that a subscription stays small.
+    stop: Option<Box<Response>>,
+    /// The same about how far the issues are read.
+    issues: Option<Box<Response>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -179,6 +192,7 @@ impl Subscription {
             after,
             slots: None,
             stop: None,
+            issues: None,
             activities: BTreeMap::new(),
         }
     }
@@ -232,14 +246,20 @@ impl Subscription {
                     messages.push(Response::Slots(slots));
                 }
             }
-            let stop = self
+            let (stop, issues) = self
                 .scheduler
-                .with_store(&self.project, EventStore::stop)
+                .with_store(&self.project, |store| {
+                    Ok((store.stop()?, store.issue_sync()?))
+                })
                 .await?;
-            let stop = Response::ProjectStop { stop };
-            if self.stop.as_ref() != Some(&stop) {
-                self.stop = Some(stop.clone());
-                messages.push(stop);
+            for (message, last) in [
+                (Response::ProjectStop { stop }, &mut self.stop),
+                (Response::IssueSync { issues }, &mut self.issues),
+            ] {
+                if last.as_deref() != Some(&message) {
+                    *last = Some(Box::new(message.clone()));
+                    messages.push(message);
+                }
             }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
@@ -916,6 +936,7 @@ mod tests {
                 task: id,
                 activity: Activity {
                     last_output: None,
+                    last_operation: None,
                     waits_for_user: true,
                 },
             }));

@@ -1171,6 +1171,7 @@ mod tests {
         let printed = UNIX_EPOCH + Duration::from_secs(100);
         let activity = |waits_for_user| Activity {
             last_output: Some(printed),
+            last_operation: None,
             waits_for_user,
         };
         let mut fixture = Fixture::new();

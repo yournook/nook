@@ -1,0 +1,478 @@
+//! The issues that wait for a person: the list of them, and the dialog in which the user
+//! reads the text of one that somebody else wrote and agrees to it.
+//!
+//! What is agreed to is the issue that the dialog drew, and not the one that GitHub has by
+//! then. So nobody can agree to a text that they did not have on the screen.
+
+use nook_client::text::{everything, one_line};
+use nook_core::issue::agreement::{Agreement, AgreementPlan};
+use nook_core::issue::known::{IssueSync, LeftOut};
+use nook_core::project::ProjectName;
+use nook_core::protocol::{Request, Response};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use similar::{ChangeTag, TextDiff};
+
+use crate::app::{App, Bottom};
+use crate::asked::all_lines;
+use crate::asker::{Ask, Got, Then};
+use crate::doc::{Breaks, Doc, LineKind, Pager};
+use crate::form::sentence;
+use crate::input::{LETTER_HINT, WHEEL_ROWS};
+use crate::issues::GITHUB;
+
+/// What is said about the keys of the sync while Nook does not read the issues.
+const IS_OFF: &str = "Nook does not read the issues of this project. \
+                      sync = true in [github.issues] turns it on.";
+
+/// What an answer about the sync is for. `ask` is the number of the request.
+#[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) enum AboutSync {
+    /// What came of reading the issues of the project.
+    Read(ProjectName),
+    /// The text of an issue to agree to.
+    Text { ask: u64 },
+    /// Whether it is recorded that the user agrees to `issue`.
+    Agreed {
+        ask: u64,
+        project: ProjectName,
+        issue: u64,
+    },
+}
+
+/// Something that no task comes from before a person does something.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Waiting {
+    /// An issue whose text nobody has agreed to.
+    Issue(LeftOut),
+    /// Issues that would wait for each other.
+    Circle(String),
+}
+
+/// What of `sync` waits for a person, with the issues that they can read first.
+pub(crate) fn waiting(sync: &IssueSync) -> Vec<Waiting> {
+    let issues = sync.left_out.iter().filter(|issue| issue.needs_agreement);
+    let circles = sync.circles.iter().cloned().map(Waiting::Circle);
+    issues.cloned().map(Waiting::Issue).chain(circles).collect()
+}
+
+/// The dialog, while it is open.
+#[derive(Debug, Default)]
+pub(crate) struct AgreeDialog {
+    /// The place of the chosen row in the list.
+    pub(crate) at: usize,
+    /// The first row of the list that is in view.
+    pub(crate) first: usize,
+    /// The issue that is open over the list.
+    pub(crate) open: Option<Opened>,
+}
+
+/// An issue that the user reads.
+#[derive(Debug)]
+pub(crate) struct Opened {
+    /// The number of the last request for it, so that an answer to another one is not taken
+    /// for its text.
+    ask: u64,
+    pub(crate) issue: u64,
+    pub(crate) pager: Pager,
+    pub(crate) state: State,
+}
+
+#[derive(Debug)]
+pub(crate) enum State {
+    /// GitHub was asked for it.
+    Asked,
+    /// It could not be read. The text says why.
+    Refused,
+    Read(Box<Shown>),
+}
+
+/// An issue whose text is in the dialog.
+#[derive(Debug)]
+pub(crate) struct Shown {
+    pub(crate) plan: AgreementPlan,
+    /// Whether the end of the text was on the screen.
+    pub(crate) is_read: bool,
+    /// Whether the daemon was told that the user agrees, and has not answered yet.
+    pub(crate) is_sending: bool,
+    /// Why the daemon did not record it.
+    pub(crate) error: Option<String>,
+}
+
+impl Shown {
+    /// Whether the user can still agree to the text.
+    pub(crate) fn needs_agreement(&self) -> bool {
+        !self.plan.agreement.is_enough()
+    }
+}
+
+fn doc_of(lines: &[(LineKind, String)]) -> Doc {
+    let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
+    Doc::styled(lines).broken(Breaks::BetweenWords)
+}
+
+/// The lines of `now` that `before` lacks, and the other way round.
+fn changed_lines(before: &str, now: &str) -> Vec<(LineKind, String)> {
+    // Without a line break at its end, the last line would be another one.
+    let [before, now] = [before, now].map(|text| format!("{text}\n"));
+    let diff = TextDiff::from_lines(&before, &now);
+    let changes = diff.iter_all_changes().filter_map(|change| {
+        let (kind, mark) = match change.tag() {
+            ChangeTag::Equal => return None,
+            ChangeTag::Delete => (LineKind::Removed, "-"),
+            ChangeTag::Insert => (LineKind::Added, "+"),
+        };
+        let line = change.value().trim_end_matches('\n');
+        Some((kind, format!("{mark} {line}")))
+    });
+    let changes: Vec<_> = changes.collect();
+    if changes.is_empty() {
+        let blanks = "Only blanks at its start or its end.".to_owned();
+        return vec![(LineKind::Quiet, blanks)];
+    }
+    changes
+}
+
+/// Who wrote the issue, what agreeing means, what changed since the user agreed, and the
+/// whole text that an agent would get, with a line at its left as `nook issue agree` has it.
+fn lines_of(plan: &AgreementPlan) -> Vec<(LineKind, String)> {
+    let blank = || (LineKind::Plain, String::new());
+    let author = one_line(&plan.author);
+    let (is_member, kind, means) = match plan.agreement {
+        Agreement::NotNeeded => ("a member", LineKind::Quiet, "Nobody has to agree to it."),
+        Agreement::Given => {
+            let given = "You have agreed to this text already.";
+            ("no member", LineKind::Quiet, given)
+        }
+        Agreement::Missing | Agreement::Outdated => {
+            let means = "An agent would do what this text says, on your computer.";
+            ("no member", LineKind::Waits, means)
+        }
+    };
+    let about = format!("{author} wrote it, and is {is_member} of the repository.");
+    let mut lines = vec![(LineKind::Author, about), (kind, means.to_owned()), blank()];
+    let text = everything(&plan.issue.text());
+    if let Some(before) = &plan.agreed_before {
+        let changed = "It changed since you agreed to it:".to_owned();
+        lines.push((LineKind::Waits, changed));
+        lines.extend(changed_lines(&everything(&before.text()), &text));
+        lines.push(blank());
+        lines.push((LineKind::Waits, "The whole text now:".to_owned()));
+    }
+    let quoted = all_lines(LineKind::Plain, &text);
+    lines.extend(quoted.map(|(kind, line)| (kind, format!("│ {line}"))));
+    lines
+}
+
+impl App {
+    /// What waits for a person in the issues of the shown project.
+    pub(crate) fn waiting_issues(&self) -> Vec<Waiting> {
+        let sync = self.spaces.shown().live.issues();
+        sync.map_or_default(waiting)
+    }
+
+    /// Whether Nook reads the issues of the shown project. Says so if it does not.
+    fn ensure_sync(&mut self) -> bool {
+        let is_on = self.spaces.shown().live.issues().is_some();
+        if !is_on {
+            self.bottom = Bottom::Message(IS_OFF.to_owned());
+        }
+        is_on
+    }
+
+    /// Has the daemon read the issues now.
+    pub(crate) fn read_issues_now(&mut self) {
+        if !self.ensure_sync() {
+            return;
+        }
+        let project = self.spaces.shown().project.clone();
+        self.bottom = Bottom::Message("Reading the issues…".to_owned());
+        let request = Request::SyncIssues {
+            project: project.clone(),
+        };
+        let then = Then::Sync(AboutSync::Read(project));
+        self.asks.push(Ask::daemon(request, then));
+    }
+
+    /// Takes in an answer about the sync. One of another kind than was asked for is said as
+    /// an error.
+    pub(crate) fn sync_answered(&mut self, about: AboutSync, got: Result<Got, String>) {
+        match about {
+            AboutSync::Read(project) => {
+                let result = got.and_then(|got| match got {
+                    Got::Response(Response::IssuesSynced { issues, tasks }) => {
+                        Ok((issues, tasks.len()))
+                    }
+                    other => Err(other.unexpected()),
+                });
+                self.issues_synced(&project, result);
+            }
+            AboutSync::Text { ask } => {
+                let plan = got.and_then(|got| match got {
+                    Got::Response(Response::AgreementPlan(plan)) => Ok(*plan),
+                    other => Err(other.unexpected()),
+                });
+                self.agreement_read(ask, plan);
+            }
+            AboutSync::Agreed {
+                ask,
+                project,
+                issue,
+            } => {
+                let result = got.and_then(|got| match got {
+                    Got::Response(Response::AgreementRecorded) => Ok(()),
+                    other => Err(other.unexpected()),
+                });
+                self.agreed(ask, &project, issue, result);
+            }
+        }
+    }
+
+    /// Takes in what came of reading the issues of `project`: how far they are read, and how
+    /// many tasks changed.
+    fn issues_synced(&mut self, project: &ProjectName, result: Result<(IssueSync, usize), String>) {
+        let problem = match result {
+            Ok((
+                IssueSync {
+                    problem: Some(problem),
+                    ..
+                },
+                _,
+            ))
+            | Err(problem) => problem,
+            Ok((_, changed)) => {
+                let tasks = match changed {
+                    0 => "No task changed.".to_owned(),
+                    1 => "1 task changed.".to_owned(),
+                    count => format!("{count} tasks changed."),
+                };
+                let said = Bottom::done(format!("Read the issues. {tasks}"));
+                return self.tell_about(project, said);
+            }
+        };
+        let said = format!("The issues were not read: {}", one_line(&problem));
+        self.tell_about(project, Bottom::Wrong(said));
+    }
+
+    /// Opens the list of what waits for a person.
+    pub(crate) fn open_waiting_issues(&mut self) {
+        if self.ensure_sync() {
+            self.agree = Some(Box::default());
+        }
+    }
+
+    /// Chooses the row at `at` of the list, and opens its issue.
+    pub(crate) fn open_waiting_issue(&mut self, at: usize) {
+        let row = self.waiting_issues().into_iter().nth(at);
+        if let Some(dialog) = &mut self.agree {
+            dialog.at = at;
+        }
+        if let Some(Waiting::Issue(LeftOut { number, .. })) = row {
+            self.ask_for_text(number);
+        }
+    }
+
+    fn ask_for_text(&mut self, issue: u64) {
+        let ask = self.next_number();
+        let project = self.spaces.shown().project.clone();
+        let Some(dialog) = &mut self.agree else {
+            return;
+        };
+        let reading = (LineKind::Quiet, "Reading it on GitHub…".to_owned());
+        dialog.open = Some(Opened {
+            ask,
+            issue,
+            pager: Pager::new(doc_of(&[reading]), false),
+            state: State::Asked,
+        });
+        let request = Request::PlanAgreement {
+            project,
+            number: issue,
+        };
+        let then = Then::Sync(AboutSync::Text { ask });
+        self.asks.push(Ask::daemon(request, then));
+    }
+
+    /// The issue that was asked for with the number `ask`, if it is still open.
+    fn opened(&mut self, ask: u64) -> Option<&mut Opened> {
+        let open = self.agree.as_mut()?.open.as_mut()?;
+        (open.ask == ask).then_some(open)
+    }
+
+    /// Takes in the text of an issue, or why there is none.
+    fn agreement_read(&mut self, ask: u64, plan: Result<AgreementPlan, String>) {
+        let Some(open) = self.opened(ask) else {
+            return;
+        };
+        let lines = match &plan {
+            Ok(plan) => lines_of(plan),
+            Err(error) => vec![(LineKind::Failure, sentence(&one_line(error)))],
+        };
+        open.pager = Pager::new(doc_of(&lines), false);
+        open.state = match plan {
+            Ok(plan) => State::Read(Box::new(Shown {
+                plan,
+                is_read: false,
+                is_sending: false,
+                error: None,
+            })),
+            Err(_) => State::Refused,
+        };
+    }
+
+    /// Agrees to the text that is shown, once its end was on the screen.
+    fn agree_to_shown(&mut self) {
+        let project = self.spaces.shown().project.clone();
+        let open = self.agree.as_mut().and_then(|dialog| dialog.open.as_mut());
+        let Some(Opened {
+            ask,
+            issue,
+            state: State::Read(shown),
+            ..
+        }) = open
+        else {
+            return;
+        };
+        if !shown.needs_agreement() || shown.is_sending {
+            return;
+        }
+        if !shown.is_read {
+            let first = "Read it to its end first. G goes there.";
+            self.bottom = Bottom::Wrong(first.to_owned());
+            return;
+        }
+        shown.is_sending = true;
+        shown.error = None;
+        let request = Request::AgreeToIssue {
+            project: project.clone(),
+            issue: shown.plan.issue.clone(),
+        };
+        let about = AboutSync::Agreed {
+            ask: *ask,
+            project,
+            issue: *issue,
+        };
+        self.asks.push(Ask::daemon(request, Then::Sync(about)));
+    }
+
+    /// Takes in whether the daemon recorded that the user agrees to `issue`.
+    fn agreed(&mut self, ask: u64, project: &ProjectName, issue: u64, result: Result<(), String>) {
+        let error = match result {
+            Ok(()) => {
+                if self.opened(ask).is_some() {
+                    // The daemon has not said yet that this one does not wait anymore.
+                    let is_other =
+                        |row: &Waiting| !matches!(row, Waiting::Issue(it) if it.number == issue);
+                    let others = self.waiting_issues().iter().any(is_other);
+                    self.agree = others.then(Box::default);
+                }
+                let said = format!("Agreed to the text of issue #{issue}. Its task follows.");
+                return self.tell_about(project, Bottom::done(said));
+            }
+            Err(error) => one_line(&error),
+        };
+        if let Some(Opened {
+            state: State::Read(shown),
+            ..
+        }) = self.opened(ask)
+        {
+            shown.is_sending = false;
+            shown.error = Some(sentence(&error));
+            return;
+        }
+        let said = format!("Issue #{issue} was not agreed to: {error}");
+        self.tell_about(project, Bottom::Wrong(said));
+    }
+
+    /// Opens the page of the issue that is shown in the browser.
+    pub(crate) fn open_page_of_agreement(&mut self) {
+        let open = self.agree.as_ref().and_then(|dialog| dialog.open.as_ref());
+        let Some(Opened {
+            issue,
+            state: State::Read(shown),
+            ..
+        }) = open
+        else {
+            return;
+        };
+        let (name, url) = (format!("issue #{issue}"), shown.plan.issue.url.clone());
+        // Nothing but a page is ever passed to the program that opens it.
+        if url.starts_with(GITHUB) {
+            self.open_in_the_browser(&name, url);
+        } else {
+            self.bottom = Bottom::Wrong(format!("The address of {name} is not on GitHub."));
+        }
+    }
+
+    /// Does what `key` does while the dialog is open.
+    pub(crate) fn agree_key(&mut self, key: KeyEvent) {
+        let Some(dialog) = &mut self.agree else {
+            return;
+        };
+        if let KeyCode::Char(char) = key.code
+            && !char.is_ascii()
+        {
+            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            return;
+        }
+        let is_control = key.modifiers == KeyModifiers::CONTROL;
+        if !is_control && !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+            return;
+        }
+        let Some(open) = &mut dialog.open else {
+            if !is_control {
+                self.key_in_the_list(key.code);
+            }
+            return;
+        };
+        match key.code {
+            KeyCode::Char('d') if is_control => open.pager.half_page(true),
+            KeyCode::Char('u') if is_control => open.pager.half_page(false),
+            _ if is_control => {}
+            KeyCode::Esc | KeyCode::Char('q') => dialog.open = None,
+            KeyCode::Enter if matches!(open.state, State::Refused) => {
+                let issue = open.issue;
+                self.ask_for_text(issue);
+            }
+            KeyCode::Char('a') => self.agree_to_shown(),
+            KeyCode::Char('O') => self.open_page_of_agreement(),
+            KeyCode::Char('j') | KeyCode::Down => open.pager.scroll(1),
+            KeyCode::Char('k') | KeyCode::Up => open.pager.scroll(-1),
+            KeyCode::Char('g') | KeyCode::Home => open.pager.go_to_start(),
+            KeyCode::Char('G') | KeyCode::End => open.pager.go_to_end(),
+            _ => {}
+        }
+    }
+
+    fn key_in_the_list(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc | KeyCode::Char('q' | 'A') => self.agree = None,
+            KeyCode::Char('S') => self.read_issues_now(),
+            KeyCode::Char('j') | KeyCode::Down => self.step_in_the_list(1),
+            KeyCode::Char('k') | KeyCode::Up => self.step_in_the_list(-1),
+            KeyCode::Char('g') | KeyCode::Home => self.step_in_the_list(isize::MIN),
+            KeyCode::Char('G') | KeyCode::End => self.step_in_the_list(isize::MAX),
+            KeyCode::Enter => {
+                let at = self.agree.as_ref().map_or(0, |dialog| dialog.at);
+                self.open_waiting_issue(at);
+            }
+            _ => {}
+        }
+    }
+
+    fn step_in_the_list(&mut self, steps: isize) {
+        let last = self.waiting_issues().len().saturating_sub(1);
+        if let Some(dialog) = &mut self.agree {
+            dialog.at = dialog.at.saturating_add_signed(steps).min(last);
+        }
+    }
+
+    /// Moves the text, or else what is chosen in the list, by `steps` of the wheel.
+    pub(crate) fn scroll_agreement(&mut self, steps: isize) {
+        let open = self.agree.as_mut().and_then(|dialog| dialog.open.as_mut());
+        match open {
+            Some(open) => open.pager.scroll(steps * WHEEL_ROWS),
+            None => self.step_in_the_list(steps),
+        }
+    }
+}

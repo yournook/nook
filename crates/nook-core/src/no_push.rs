@@ -27,8 +27,8 @@ const NOWHERE: &str =
 /// How an address begins that is on this machine.
 const LOCAL: [&str; 3] = ["/", ".", "file://"];
 
-/// How many options the environment sets.
-const COUNT: &str = "GIT_CONFIG_COUNT";
+/// How many options the environment sets. Without it, Git reads none of them.
+pub(crate) const COUNT: &str = "GIT_CONFIG_COUNT";
 
 /// The addresses of a remote.
 #[derive(Debug, Default)]

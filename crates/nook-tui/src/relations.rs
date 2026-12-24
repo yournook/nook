@@ -2,6 +2,8 @@
 //! wait for it, and the way from the details of one task to those of another and back.
 
 use nook_core::dependency::BlockerStatus;
+use nook_core::event::IssueChange;
+use nook_core::issue::known::KnownIssueState;
 use nook_core::queue::Priority;
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -61,8 +63,9 @@ impl Relations {
         }
     }
 
-    /// The priority of `task` if it is to start and that is not the usual one, and how many
-    /// tasks wait for it: in full, and in fewer words.
+    /// What is different on GitHub since `task` started, its priority if it is to start and
+    /// that is not the usual one, and how many tasks wait for it: in full, and in fewer
+    /// words.
     pub(crate) fn notes(self, task: &Task) -> Option<[String; 2]> {
         let priority = task.effective_priority();
         let has_word = task.state.is_pending() && priority != Priority::Normal;
@@ -78,13 +81,48 @@ impl Relations {
             count => Some(format!("{count} wait")),
         };
         let waiting = waiting.map(|short| [format!("{short} for this"), short]);
-        match (priority, waiting) {
-            (Some([full, short]), Some([all_wait, wait])) => {
-                Some([format!("{full} · {all_wait}"), format!("{short} · {wait}")])
-            }
-            (priority, waiting) => priority.or(waiting),
-        }
+        let all = [changed_issue(task), priority, waiting]
+            .into_iter()
+            .flatten();
+        all.reduce(|[full, short], [more, less]| {
+            [format!("{full} · {more}"), format!("{short} · {less}")]
+        })
     }
+}
+
+/// How the issue of `task` is not anymore as it was when the task started, in full and in
+/// fewer words. The details have it in sentences.
+fn changed_issue(task: &Task) -> Option<[String; 2]> {
+    if task.state.is_closed() {
+        return None;
+    }
+    let IssueChange {
+        state,
+        lost_label,
+        has_new_text,
+        new_blockers,
+        lost_blockers,
+        ..
+    } = &task.issue_change;
+    let state = match state {
+        KnownIssueState::Open => None,
+        KnownIssueState::Closed => Some("closed"),
+        KnownIssueState::NotPlanned => Some("not planned"),
+        KnownIssueState::Gone => Some("gone"),
+    };
+    let blockers = !new_blockers.is_empty() || !lost_blockers.is_empty();
+    let changes = [
+        state,
+        has_new_text.then_some("new text"),
+        blockers.then_some("other blockers"),
+        lost_label.then_some("no label"),
+    ];
+    let changes: Vec<&str> = changes.into_iter().flatten().collect();
+    let first = changes.first()?;
+    Some([
+        format!("issue: {}", changes.join(", ")),
+        format!("issue: {first}"),
+    ])
 }
 
 /// The reason that `fit` cuts to a width, with the `notes` after it, in at most `room`

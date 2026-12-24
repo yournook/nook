@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
+use nook_core::activity::Watch;
 use nook_core::agent::{self, AgentRun};
 use nook_core::config::{self, Kind, Sandbox};
 use nook_core::environment::Environment;
@@ -109,6 +110,7 @@ impl Fixture {
                 logs: &self.logs,
                 hooks: &self.hooks,
                 refs: &RefWatch::default(),
+                watch: &Watch::default(),
             },
             cancel,
             std::future::ready(unchanged),

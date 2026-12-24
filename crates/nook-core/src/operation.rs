@@ -15,6 +15,9 @@
 //! that can change a branch when one changed ([`RefWatch`]). The
 //! file of the conversation that an agent names can only change the words for a failure, see
 //! [`crate::agent`].
+//!
+//! When an operation last started or ended is also a sign that the agent is not quiet, see
+//! [`crate::activity`].
 
 pub(crate) mod event;
 mod guard;
@@ -33,6 +36,7 @@ use base64::engine::general_purpose::STANDARD;
 pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 
 use crate::Error;
+use crate::activity::Watch;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, OperationRefused, SessionReported};
 use crate::paths::NookDir;
@@ -102,6 +106,7 @@ struct Run {
     /// Whether the agent has said anything.
     is_heard: bool,
     refs: RefWatch,
+    watch: Watch,
 }
 
 impl Hooks {
@@ -128,7 +133,8 @@ impl Hooks {
     }
 
     /// Lets the agent of `task` ask `guard` until the returned value is dropped. Its operations
-    /// go into `logs`, the directory of the run, and `refs` gets what they say about refs.
+    /// go into `logs`, the directory of the run, `refs` gets what they say about refs, and
+    /// `watch` when they start and end.
     pub(crate) fn begin(
         &self,
         project: &ProjectName,
@@ -136,6 +142,7 @@ impl Hooks {
         logs: &Path,
         guard: Guard,
         refs: RefWatch,
+        watch: Watch,
     ) -> Result<Asking<'_>, Error> {
         let secret = new_secret()
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
@@ -149,6 +156,7 @@ impl Hooks {
             transcript: None,
             is_heard: false,
             refs,
+            watch,
         }));
         lock(&self.runs).insert(secret.clone(), run.clone());
         Ok(Asking {
@@ -222,6 +230,8 @@ impl Hooks {
                 (line, answer)
             }
         };
+        // Also if the file has no room for it.
+        run.watch.heard_operation(at);
         if let Err(error) = run.log.add(&line) {
             run.not_kept(&error);
         }
@@ -299,12 +309,17 @@ fn new_secret() -> std::io::Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use nook_shell::Rules;
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{Answer, Guard, Hooks, Message, Operation, RefWatch, SECRET, Said, log};
+    use super::{
+        Answer, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, log,
+    };
+    use crate::activity::Watch;
     use crate::environment::Environment;
     use crate::event::{Event, OperationRefused, SessionReported};
     use crate::logging::logged;
@@ -321,27 +336,79 @@ mod tests {
     /// Lets the agent of `task` ask in the conversation `session` before it runs each command.
     /// What is forbidden by default is refused.
     fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, PathBuf) {
+        let messages = asks.iter().map(|&(session, text)| Message {
+            session: Some(session.to_owned()),
+            transcript: None,
+            said: Said::Asks {
+                call: None,
+                operation: command(text),
+            },
+        });
+        tell(fixture, task, &Watch::default(), messages)
+    }
+
+    /// Lets the agent of `task`, at which `watch` looks, say these `messages`.
+    fn tell(
+        fixture: &Fixture,
+        task: &Task,
+        watch: &Watch,
+        messages: impl IntoIterator<Item = Message>,
+    ) -> (Vec<Answer>, PathBuf) {
         let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
         let logs = fixture.nook.task_logs(&fixture.project, task.id);
         let (home, rules) = (TempHome::new(), Rules::default());
         let repo = TestRepo::init(home.path().join("repo"));
         let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
         let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
-        let refs = RefWatch::default();
-        let asking = { hooks.begin(&fixture.project, task, &logs, guard, refs) }.unwrap();
+        let (refs, watch) = (RefWatch::default(), watch.clone());
+        let asking = { hooks.begin(&fixture.project, task, &logs, guard, refs, watch) }.unwrap();
         let secret = &asking.variables()[SECRET];
-        let answers = asks.iter().map(|&(session, text)| {
-            let message = Message {
-                session: Some(session.to_owned()),
-                transcript: None,
-                said: Said::Asks {
-                    call: None,
-                    operation: command(text),
-                },
-            };
-            hooks.hear(secret, message).unwrap()
-        });
+        let answers = messages.into_iter();
+        let answers = answers.map(|message| hooks.hear(secret, message).unwrap());
         (answers.collect(), log::path(&logs))
+    }
+
+    #[test]
+    fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_none() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        let asks = |text| Said::Asks {
+            call: None,
+            operation: command(text),
+        };
+        let ended = Said::Ended {
+            call: "a".to_owned(),
+            end: OperationEnd::Failed,
+        };
+        for (said, is_sign) in [
+            (Said::Started, false),
+            (asks("ls"), true),
+            (asks("git push"), true),
+            (ended, true),
+        ] {
+            let watch = Watch::default();
+            watch.follow(logs.clone());
+            let message = Message {
+                session: None,
+                transcript: None,
+                said: said.clone(),
+            };
+            let (_, file) = tell(&fixture, &task, &watch, [message]);
+            fs::write(logs.join("agent.stdout"), "").unwrap();
+
+            // The same time as in the list, which has whole milliseconds.
+            let millis = |at: SystemTime| at.duration_since(UNIX_EPOCH).unwrap().as_millis();
+            let heard = watch.activity().unwrap().last_operation.map(millis);
+            let listed = fs::read_to_string(file).unwrap();
+            let listed = listed.lines().next().map(|line| {
+                let line: serde_json::Value = serde_json::from_str(line).unwrap();
+                u128::from(line["at_ms"].as_u64().unwrap())
+            });
+            assert_eq!(heard, listed, "{said:?}");
+            assert_eq!(heard.is_some(), is_sign, "{said:?}");
+        }
     }
 
     #[test]

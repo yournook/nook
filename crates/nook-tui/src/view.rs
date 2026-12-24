@@ -29,8 +29,8 @@ use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    closed, dialog, form_view, help_view, menu, new_project_view, number, project_form_view,
-    projects_view, talk, talk_view, usage,
+    agree_view, closed, dialog, form_view, help_view, menu, new_project_view, number,
+    project_form_view, projects_view, talk, talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -177,6 +177,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     new_project_view::draw(app, ui, area);
     menu::draw(app, ui, area);
     help_view::draw(app, ui, area);
+    agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.
     number::draw(app, ui, area);
     cursor.filter(|_| app.number.is_none())
@@ -312,17 +313,19 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
 /// Whether the second row says something.
 fn has_notice(app: &App) -> bool {
     let space = app.spaces.shown();
-    matches!(space.link, Link::Lost(_) | Link::OtherVersion) || space.live.stop().is_some()
+    matches!(space.link, Link::Lost(_) | Link::OtherVersion)
+        || space.live.stop().is_some()
+        || space.live.issues().is_some()
 }
 
 /// Says in the second `row` that the tasks may be out of date, or else that the project is
-/// stopped, also behind an open task.
+/// stopped, or else how far its issues are read, also behind an open task.
 fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
     let space = app.spaces.shown();
     let (notice, hue) = match &space.link {
         Link::Connecting | Link::Live => match space.live.stop() {
             Some(stop) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
-            None => return,
+            None => return agree_view::line(app, ui, row),
         },
         Link::Lost(reason) => {
             let lost = format!("Connection lost: {reason}. Tasks may be out of date.");
@@ -519,7 +522,12 @@ fn box_below(app: &App, overview: &Task, ui: &mut Ui<'_>, area: Rect) {
     }
     let mut row = inner.row(1);
     if let Some(issue) = Numbered::issue_of(overview) {
-        ui.put_linked(&mut row, &issue.name(), theme.fg(Hue::Blue), Some(&issue));
+        let mut name = issue.name();
+        if overview.by_label {
+            // A narrow card has no room for the word.
+            name = name.replace("issue", "sync");
+        }
+        ui.put_linked(&mut row, &name, theme.fg(Hue::Blue), Some(&issue));
         row.take_left(2);
     }
     let asked = overview.prompt.as_deref().unwrap_or("not recorded");
@@ -848,8 +856,15 @@ fn task_row(
     // The issue takes its room from the title of its row alone, so that the others
     // stay where they are. A line separates the two numbers, as on a card.
     let issue = overview.issue.as_ref();
-    let issue = issue.map(|issue| format!("#{}", issue.number));
-    let with_issue = issue.filter(|it| 4 + width(it) + TITLE_BESIDE_ISSUE <= left.width.into());
+    let ways = issue.map(|issue| {
+        let short = format!("#{}", issue.number);
+        [
+            overview.by_label.then(|| format!("sync {short}")),
+            Some(short),
+        ]
+    });
+    let mut ways = ways.into_iter().flatten().flatten();
+    let with_issue = ways.find(|it| 4 + width(it) + TITLE_BESIDE_ISSUE <= left.width.into());
     if let Some(issue) = with_issue {
         left.take_left(1);
         ui.put_next(&mut left, "─", theme.fg(Hue::Line));

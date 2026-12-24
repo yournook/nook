@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │ ■           Stopped. Nothing starts in it.      │m
   │ Talking to the agent   │                                                 │h
  W│ GitHub                 │ w           Goes to the list, or back.          │
-  │ Agents                 │ 1-9         Goes to the project of that number. │s
-  │ Keys                   │ b           Hides the list, or shows it.        │m
-  │                        │ n +         In the list: adds a repository.     │m
+  │ Issues                 │ 1-9         Goes to the project of that number. │s
+  │ Agents                 │ b           Hides the list, or shows it.        │m
+  │ Keys                   │ n +         In the list: adds a repository.     │m
   │                        │ e           In the list: changes the name.      │m
  Q│                        │ s           In the list: stops or starts it.    │
   │                        │ D           In the list: removes the project.   │m

@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │                                                 │m
   │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ GitHub                 │ ?           waits for you                       │
-  │ Agents                 │ ✓           done                                │s
-  │ Keys                   │ ✗ !         did not pass, or had an error       │m
-  │                        │ · -         not yet, or not needed              │m
+  │ Issues                 │ ✓           done                                │s
+  │ Agents                 │ ✗ !         did not pass, or had an error       │m
+  │ Keys                   │ · -         not yet, or not needed              │m
   │                        │ ·           no merge: a rule, or other commits  │m
  Q│                        │                                                 │
   │                        │ ▌ ▸         In front of a row: it is chosen.    │m

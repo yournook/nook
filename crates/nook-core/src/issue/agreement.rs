@@ -53,4 +53,7 @@ pub struct AgreementPlan {
     pub author: String,
     /// What a person has agreed to so far.
     pub agreement: Agreement,
+    /// The issue as a person agreed to it before, if that is [`Agreement::Outdated`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agreed_before: Option<Issue>,
 }

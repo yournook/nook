@@ -67,7 +67,9 @@ impl EventStore {
             )
             .in_db(path)?;
         }
-        tx.commit().in_db(path)
+        tx.commit().in_db(path)?;
+        self.recorded.send_replace(());
+        Ok(())
     }
 
     /// The issues whose text a person has agreed to, as they read them, by their numbers.
@@ -101,7 +103,9 @@ impl EventStore {
     pub(crate) fn forget_issues(&mut self) -> Result<(), Error> {
         self.conn
             .execute_batch("BEGIN IMMEDIATE; DELETE FROM issues; DELETE FROM issue_sync; COMMIT;")
-            .in_db(&self.path)
+            .in_db(&self.path)?;
+        self.recorded.send_replace(());
+        Ok(())
     }
 }
 

@@ -1,0 +1,284 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ?╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
+ N│ mallory wrote it, and is no member of the repository.                    │
+ ▌│ An agent would do what this text says, on your computer.                 │m
+  │                                                                          │m
+  │ It changed since you agreed to it:                                       │h
+  │ - It should end after a day.                                             │h
+  │ + It should end after 10 minutes.                                        │m
+  │                                                                          │h
+ W│ The whole text now:                                                      │
+  │ │ Let me log in with my phone number                                     │s
+  │ │                                                                        │m
+  │ │ I lost my password, and have no email address.                         │m
+  │ │                                                                        │m
+ Q│ │ Send a code to the phone number of the account.                        │
+  │ │ It should end after 10 minutes.                                        │m
+ R│                                                                          │
+  │ https://github.com/yournook/app/issues/53                                │h
+  │                                                                          │d
+  │                                                                          │
+  │  a agree   O on GitHub   esc leave it out                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-1 yellow bold
+1:2-3 green on panel
+1:4-4 on panel
+1:5-9 green on panel bold
+1:10-10 on panel
+1:11-13 green on panel bold
+1:14-14 on panel
+1:15-72 green on panel
+1:73-73 on surface
+1:74-74 on surface bold
+1:75-75 on surface
+1:76-77 green on panel
+1:78-78 on surface
+2:1-1 yellow bold
+2:2-2 green on panel
+2:3-3 on panel
+2:4-10 mauve on panel
+2:11-11 on panel
+2:12-16 mauve on panel
+2:17-17 on panel
+2:18-20 mauve on panel
+2:21-21 on panel
+2:22-24 mauve on panel
+2:25-25 on panel
+2:26-27 mauve on panel
+2:28-28 on panel
+2:29-30 mauve on panel
+2:31-31 on panel
+2:32-37 mauve on panel
+2:38-38 on panel
+2:39-40 mauve on panel
+2:41-41 on panel
+2:42-44 mauve on panel
+2:45-45 on panel
+2:46-56 mauve on panel
+2:57-76 on panel
+2:77-77 green on panel
+3:0-0 on surface
+3:1-1 yellow on surface
+3:2-2 green on panel
+3:3-3 on panel
+3:4-5 yellow on panel
+3:6-6 on panel
+3:7-11 yellow on panel
+3:12-12 on panel
+3:13-17 yellow on panel
+3:18-18 on panel
+3:19-20 yellow on panel
+3:21-21 on panel
+3:22-25 yellow on panel
+3:26-26 on panel
+3:27-30 yellow on panel
+3:31-31 on panel
+3:32-35 yellow on panel
+3:36-36 on panel
+3:37-41 yellow on panel
+3:42-42 on panel
+3:43-44 yellow on panel
+3:45-45 on panel
+3:46-49 yellow on panel
+3:50-50 on panel
+3:51-59 yellow on panel
+3:60-76 on panel
+3:77-77 green on panel
+3:78-78 dim on surface
+3:79-79 on surface
+4:2-2 green on panel
+4:3-76 on panel
+4:77-77 green on panel
+4:78-78 dim
+5:2-2 green on panel
+5:3-3 on panel
+5:4-5 yellow on panel
+5:6-6 on panel
+5:7-13 yellow on panel
+5:14-14 on panel
+5:15-19 yellow on panel
+5:20-20 on panel
+5:21-23 yellow on panel
+5:24-24 on panel
+5:25-30 yellow on panel
+5:31-31 on panel
+5:32-33 yellow on panel
+5:34-34 on panel
+5:35-37 yellow on panel
+5:38-76 on panel
+5:77-77 green on panel
+5:78-78 dim
+6:2-2 green on panel
+6:3-3 on panel
+6:4-4 red on removed
+6:5-5 on removed
+6:6-7 red on removed
+6:8-8 on removed
+6:9-14 red on removed
+6:15-15 on removed
+6:16-18 red on removed
+6:19-19 on removed
+6:20-24 red on removed
+6:25-25 on removed
+6:26-26 red on removed
+6:27-27 on removed
+6:28-31 red on removed
+6:32-75 on removed
+6:76-76 on panel
+6:77-77 green on panel
+6:78-78 dim
+7:2-2 green on panel
+7:3-3 on panel
+7:4-4 green on added
+7:5-5 on added
+7:6-7 green on added
+7:8-8 on added
+7:9-14 green on added
+7:15-15 on added
+7:16-18 green on added
+7:19-19 on added
+7:20-24 green on added
+7:25-25 on added
+7:26-27 green on added
+7:28-28 on added
+7:29-36 green on added
+7:37-75 on added
+7:76-76 on panel
+7:77-77 green on panel
+7:78-78 dim
+8:2-2 green on panel
+8:3-76 on panel
+8:77-77 green on panel
+8:78-78 dim
+9:1-1 blue bold
+9:2-2 green on panel
+9:3-3 on panel
+9:4-6 yellow on panel
+9:7-7 on panel
+9:8-12 yellow on panel
+9:13-13 on panel
+9:14-17 yellow on panel
+9:18-18 on panel
+9:19-22 yellow on panel
+9:23-76 on panel
+9:77-77 green on panel
+10:2-2 green on panel
+10:3-76 on panel
+10:77-77 green on panel
+10:78-78 dim
+11:2-2 green on panel
+11:3-76 on panel
+11:77-77 green on panel
+11:78-78 dim
+12:2-2 green on panel
+12:3-76 on panel
+12:77-77 green on panel
+12:78-78 dim
+13:2-2 green on panel
+13:3-76 on panel
+13:77-77 green on panel
+13:78-78 dim
+14:1-1 dim bold
+14:2-2 green on panel
+14:3-76 on panel
+14:77-77 green on panel
+15:2-2 green on panel
+15:3-76 on panel
+15:77-77 green on panel
+15:78-78 dim
+16:1-1 green bold
+16:2-2 green on panel
+16:3-76 on panel
+16:77-77 green on panel
+17:2-2 green on panel
+17:3-3 on panel
+17:4-44 blue on panel underlined
+17:45-76 on panel
+17:77-77 green on panel
+17:78-78 dim
+18:2-2 green on panel
+18:3-76 on panel
+18:77-77 green on panel
+18:78-78 dim
+19:2-2 green on panel
+19:3-76 on panel
+19:77-77 green on panel
+20:2-2 green on panel
+20:3-3 on panel
+20:4-4 on green
+20:5-5 ink on green bold
+20:6-6 on green
+20:7-11 ink on green bold
+20:12-12 on green
+20:13-13 on panel
+20:14-14 on surface
+20:15-15 yellow on surface bold
+20:16-26 on surface
+20:27-27 on panel
+20:28-28 on surface
+20:29-31 yellow on surface bold
+20:32-45 on surface
+20:46-76 on panel
+20:77-77 green on panel
+21:2-77 green on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-57 on surface
+23:58-58 on panel
+23:59-59 on surface
+23:60-60 yellow on surface bold
+23:61-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
+23:79-79 on panel

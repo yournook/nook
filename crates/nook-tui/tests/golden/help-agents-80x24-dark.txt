@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │             to the gates.                       │m
   │ Talking to the agent   │ note        The agent has to tell you           │h
  W│ GitHub                 │             something. The task goes on once    │
-  │ Agents                 │             you approve it.                     │s
-  │ Keys                   │                                                 │m
-  │                        │ {task}      Stands for what you write, in the   │m
+  │ Issues                 │             you approve it.                     │s
+  │ Agents                 │                                                 │m
+  │ Keys                   │ {task}      Stands for what you write, in the   │m
   │                        │             prompt there.                       │m
  Q│                        │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
@@ -120,16 +120,16 @@
 8:28-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
-9:3-3 on surface
-9:4-9 blue on surface bold
-9:10-25 on surface
-9:26-26 on panel
+9:3-26 on panel
 9:27-27 line on panel
 9:28-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
-10:3-26 on panel
+10:3-3 on surface
+10:4-9 blue on surface bold
+10:10-25 on surface
+10:26-26 on panel
 10:27-27 line on panel
 10:28-76 on panel
 10:77-77 blue on panel

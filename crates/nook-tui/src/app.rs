@@ -13,6 +13,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::usage::Usage;
 use ratatui::layout::Position;
 
+use crate::agree::AgreeDialog;
 use crate::asker::Ask;
 use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
@@ -318,6 +319,8 @@ pub(crate) struct App {
     /// The dialog about a pull request or an issue, over everything else. It is boxed, so
     /// that the state of the UI stays small.
     pub(crate) number: Option<Box<NumberDialog>>,
+    /// The dialog with the issues that wait for a person, over the board.
+    pub(crate) agree: Option<Box<AgreeDialog>>,
     /// Where the user is, for the time of a reset.
     pub(crate) zone: TimeZone,
     /// What the asking thread has to do, until it is given to it.
@@ -377,6 +380,7 @@ impl App {
             usage: None,
             shows_usage: false,
             number: None,
+            agree: None,
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
@@ -418,6 +422,7 @@ impl App {
             || self.help.is_some()
             || self.shows_usage
             || self.number.is_some()
+            || self.agree.is_some()
     }
 
     /// How things are drawn that only a dialog, the list of keys, or the help can
@@ -695,6 +700,7 @@ impl App {
         // The dialogs are about a task of the board that is left.
         self.form = None;
         self.number = None;
+        self.agree = None;
         self.glance = None;
     }
 

@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │ q esc       Goes one step back.                 │m
   │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ GitHub                 │                                                 │
-  │ Agents                 │ h j k l     Move, like the arrows.              │s
-  │ Keys                   │ gg G        Go to the first, and to the last.   │m
-  │                        │ ctrl+d/u    Moves further down, or up.          │m
+  │ Issues                 │ h j k l     Move, like the arrows.              │s
+  │ Agents                 │ gg G        Go to the first, and to the last.   │m
+  │ Keys                   │ ctrl+d/u    Moves further down, or up.          │m
   │                        │ / n N       Finds. Then goes on, or back.       │m
  Q│                        │ :           Takes a command, such as :new.      │
   │                        │ ✕           Closes, as a click outside does.    │m
@@ -138,10 +138,7 @@
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
-10:3-3 on surface
-10:4-7 blue on surface bold
-10:8-25 on surface
-10:26-26 on panel
+10:3-26 on panel
 10:27-27 line on panel
 10:28-28 on panel
 10:29-30 yellow on panel bold
@@ -151,7 +148,10 @@
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
-11:3-26 on panel
+11:3-3 on surface
+11:4-7 blue on surface bold
+11:8-25 on surface
+11:26-26 on panel
 11:27-27 line on panel
 11:28-28 on panel
 11:29-36 yellow on panel bold

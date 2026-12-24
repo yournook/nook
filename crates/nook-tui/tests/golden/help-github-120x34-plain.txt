@@ -10,13 +10,13 @@
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ The line on a card     │ O           Opens the PR or issue on GitHub.                            │eature… │
           │ Gates                  │ P           Shows it here. Or click its #40.                            │        │
-          │ Approve, reject, drop  │ issue       n, ctrl+t lists the open issues.                            │·PR ────╯
-          │ Talking to the agent   │ I           Opens an issue from a note.                                 │
-          │ GitHub                 │ review      If it asks for changes, or a check fails, the task needs    │
-          │ Agents                 │             you. t lets the agent fix it, i talks to it.                │
-          │ Keys                   │ m           Merges it, once you confirm.                                │
-          │                        │ X           Only closes it. The task stays.                             │
-          │                        │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Approve, reject, drop  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
+          │ Talking to the agent   │             you. t lets the agent fix it, i talks to it.                │
+          │ GitHub                 │ m           Merges it, once you confirm.                                │
+          │ Issues                 │ X           Only closes it. The task stays.                             │
+          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Keys                   │                                                                         │
+          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -144,33 +144,31 @@
 11:118-118 dim
 12:10-10 bold
 12:35-35 dim
-12:37-41 bold
+12:37-42 bold
 12:109-109 bold
 12:110-112 dim
 12:114-118 dim
 13:10-10 bold
 13:35-35 dim
-13:37-37 bold
 13:109-109 bold
 14:10-10 bold
 14:12-17 bold
 14:35-35 dim
-14:37-42 bold
+14:37-37 bold
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
+15:37-37 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
-16:37-37 bold
+16:37-39 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
-17:37-37 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim
-18:37-39 bold
 18:109-109 bold
 19:10-10 bold
 19:35-35 dim

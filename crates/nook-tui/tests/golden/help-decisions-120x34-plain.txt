@@ -13,9 +13,9 @@
           │ Approve, reject, drop  │ t fix       The agent fixes it, or runs again.                          │·PR ────╯
           │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
           │ GitHub                 │ C change    Its priority and earlier tasks.                             │
-          │ Agents                 │ s stop      Stops the agent or the gates.                               │
-          │ Keys                   │ D drop      Ends it. Keeps its branch and logs.                         │
-          │                        │                                                                         │
+          │ Issues                 │ s stop      Stops the agent or the gates.                               │
+          │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
+          │ Keys                   │                                                                         │
           │                        │ o           Shows what was asked in every run, and what nook added.     │
           │                        │ e           Shows the other output of a log.                            │
           │                        │                                                                         │

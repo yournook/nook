@@ -1,0 +1,131 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ? 3 issues wait for you · all read 40s ago                A look   S read now
+ Needs you 6
+ ▌? 18 ─ sync #52 Add rate limiting to t… every check pass… · issue: closed 12m
+  ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
+  │ mallory wrote it, and is no member of the repository.                    │h
+  │ An agent would do what this text says, on your computer.                 │h
+  │                                                                          │m
+  │ │ Let me log in with my phone number                                     │h
+ W│ │                                                                        │
+  │ │ I lost my password, and have no email address.                         │s
+  │ │                                                                        │m
+  │ │ Send a code to the phone number of the account.                        │m
+  │ │ It should end after 10 minutes.                                        │m
+ Q│                                                                          │
+  │ https://github.com/yournook/app/issues/53                                │m
+ R│                                                                          │
+  │                                                                          │h
+  │  a agree   O on GitHub   esc leave it out                                │d
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-1 bold
+1:3-3 bold
+1:5-10 bold
+1:12-15 bold
+1:17-19 bold
+1:21-23 bold
+1:25-25 dim
+1:27-29 dim
+1:31-34 dim
+1:36-38 dim
+1:40-42 dim
+1:59-59 bold
+1:68-68 bold
+2:1-5 bold
+2:7-9 bold
+2:11-11 dim
+3:2-2 bold
+3:4-5 dim
+3:7-7 dim
+3:9-12 dim | underlined
+3:14-16 dim | underlined
+3:18-20 bold
+3:22-25 bold
+3:27-34 bold
+3:36-37 bold
+3:39-40 bold
+3:76-78 dim
+4:2-3 bold
+4:5-9 bold
+4:11-13 bold
+4:15-72 bold
+4:74-74 bold
+4:76-77 bold
+4:78-78 dim
+5:2-2 bold
+5:77-77 bold
+5:78-78 dim
+6:2-2 bold
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:77-77 bold
+7:78-78 dim
+8:2-2 bold
+8:77-77 bold
+8:78-78 dim
+9:1-2 bold
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:77-77 bold
+12:78-78 dim
+13:2-2 bold
+13:77-77 bold
+13:78-78 dim
+14:1-1 bold | dim
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:4-44 underlined
+15:77-77 bold
+15:78-78 dim
+16:1-2 bold
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+17:78-78 dim
+18:2-2 bold
+18:4-4 reversed
+18:5-5 bold | reversed
+18:6-6 reversed
+18:7-11 bold | reversed
+18:12-12 reversed
+18:15-15 bold
+18:29-31 bold
+18:77-77 bold
+18:78-78 dim
+19:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:60-60 bold
+23:72-72 bold

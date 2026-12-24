@@ -44,7 +44,7 @@ Each feature has a page of its own:
 
 ## Help
 
-`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in nine topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
+`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in ten topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
 
 | Key | What it does |
 |---|---|

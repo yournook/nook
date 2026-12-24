@@ -898,6 +898,7 @@ dependencies = [
  "ratatui",
  "serde_json",
  "signal-hook",
+ "similar",
  "terminal-colorsaurus",
  "unicode-normalization",
  "unicode-segmentation",

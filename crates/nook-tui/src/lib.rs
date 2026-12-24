@@ -10,6 +10,8 @@
 //! reported too, so that the UI ends with an error and does not hang.
 
 mod action;
+mod agree;
+mod agree_view;
 mod app;
 mod asked;
 mod asker;

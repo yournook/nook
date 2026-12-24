@@ -517,6 +517,11 @@ impl Pager {
         }
     }
 
+    /// Whether the end of the text was in view in the last drawing.
+    pub(crate) fn shows_its_end(&self) -> bool {
+        self.place() == self.last_place()
+    }
+
     /// Moves by `by` rows. Moving to the end stays there when more text comes.
     pub(crate) fn scroll(&mut self, by: isize) {
         let (columns, last) = (self.size.0, self.last_place());

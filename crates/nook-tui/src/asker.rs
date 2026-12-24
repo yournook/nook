@@ -20,6 +20,7 @@ use nook_core::repositories;
 use nook_core::task::TaskId;
 
 use crate::Message;
+use crate::agree::AboutSync;
 use crate::daemon::connect;
 use crate::form::Purpose;
 use crate::project_form::{Added, Change, Changed, How};
@@ -78,6 +79,8 @@ pub(crate) enum Then {
     Finished { talk: u64 },
     /// What the agent of a conversation has changed.
     Changes { talk: u64 },
+    /// Something about the sync with the issues of GitHub.
+    Sync(AboutSync),
     /// Nothing but what went wrong, which is said at the bottom.
     Tried,
 }

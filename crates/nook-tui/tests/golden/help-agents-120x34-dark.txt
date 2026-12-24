@@ -13,9 +13,9 @@
           │ Approve, reject, drop  │             you approve it.                                             │·PR ────╯
           │ Talking to the agent   │                                                                         │
           │ GitHub                 │ {task}      Stands for what you write, in the prompt there.             │
-          │ Agents                 │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ Keys                   │ to talk     An agent needs interactive_args.                            │
-          │                        │                                                                         │
+          │ Issues                 │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ Agents                 │ to talk     An agent needs interactive_args.                            │
+          │ Keys                   │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -223,17 +223,17 @@
 14:43-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
-15:11-11 on surface
-15:12-17 blue on surface bold
-15:18-33 on surface
-15:34-34 on panel
+15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
 15:37-44 yellow on panel bold
 15:45-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
-16:11-34 on panel
+16:11-11 on surface
+16:12-17 blue on surface bold
+16:18-33 on surface
+16:34-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
 16:37-38 yellow on panel bold

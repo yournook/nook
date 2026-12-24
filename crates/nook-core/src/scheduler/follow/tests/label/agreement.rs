@@ -37,11 +37,11 @@ async fn an_issue_of_somebody_else_starts_with_the_text_that_a_person_agreed_to(
     assert_eq!(plan.issue, read(&THEIRS));
     assert_eq!(plan.author, "mika");
     assert_eq!(plan.agreement, Agreement::Missing);
+    assert_eq!(plan.agreed_before, None);
     fixture.agree_to(&THEIRS).await;
-    assert_eq!(
-        fixture.plan_to_agree(7).await.unwrap().agreement,
-        Agreement::Given
-    );
+    let plan = fixture.plan_to_agree(7).await.unwrap();
+    assert_eq!(plan.agreement, Agreement::Given);
+    assert_eq!(plan.agreed_before, None);
     fixture.follow(&[THEIRS]).await;
     assert_eq!(fixture.tasks(), ["2 queued"]);
     assert_eq!(fixture.left_out(), Vec::<String>::new());
@@ -77,6 +77,7 @@ async fn a_text_that_changed_after_a_person_read_it_starts_nothing() {
         assert_eq!(fixture.left_out(), [OUTDATED]);
         let plan = fixture.plan_to_agree(7).await.unwrap();
         assert_eq!(plan.agreement, Agreement::Outdated);
+        assert_eq!(plan.agreed_before, Some(read(&THEIRS)));
         assert_eq!(plan.issue, read(&changed));
     }
 

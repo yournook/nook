@@ -13,9 +13,9 @@
           │ Approve, reject, drop  │ a           Marks it as decided, for yourself.                          │·PR ────╯
           │ Talking to the agent   │ f           Ends the conversation. Then the gates run, and if they      │
           │ GitHub                 │             pass, a PR opens. If you said nothing and nothing changed,  │
-          │ Agents                 │             all is as before.                                           │
-          │ Keys                   │ q           Only leaves. The agent goes on.                             │
-          │                        │                                                                         │
+          │ Issues                 │             all is as before.                                           │
+          │ Agents                 │ q           Only leaves. The agent goes on.                             │
+          │ Keys                   │                                                                         │
           │                        │ ⠹ working   The agent is busy.                                          │
           │                        │ ? undecided The agent is quiet: your turn.                              │
           │                        │ ✓ decided   You pressed a.                                              │

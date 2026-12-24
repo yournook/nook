@@ -1746,6 +1746,27 @@ mod tests {
     }
 
     #[test]
+    fn a_focused_test_is_on_the_card_and_in_the_details() {
+        let (overview, results) = with_a_focused_test();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app);
+        give_results(&mut app, results.clone());
+        let shown = screen(&mut app);
+        for says in [
+            "every check passed, but only foc…",
+            "● test focused cart/cart_test.go:33",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+
+        open(&mut app, results, &named);
+        let shown = screen(&mut app);
+        for says in ["▸ test focused", "only focused tests run, because \"Cart::"] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+    }
+
+    #[test]
     fn approving_a_note_says_that_it_was_read() {
         let (overview, results) = with_a_note();
         let mut app = opened(overview, results.clone(), &named);

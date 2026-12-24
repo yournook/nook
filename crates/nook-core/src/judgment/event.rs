@@ -1,5 +1,6 @@
 //! What is recorded about the signals.
 
+use std::borrow::Cow;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -104,7 +105,23 @@ pub struct MovedTest {
 
 impl fmt::Display for MovedTest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} from {} to {}", self.name, self.from, self.to)
+        write!(
+            f,
+            "{} from {} to {}",
+            quoted(&self.name),
+            self.from,
+            self.to
+        )
+    }
+}
+
+/// The name of a test as it is in a sentence: in quotes if it is a sentence itself, as in
+/// Ginkgo.
+pub(super) fn quoted(name: &str) -> Cow<'_, str> {
+    if name.contains(' ') {
+        format!("\"{name}\"").into()
+    } else {
+        name.into()
     }
 }
 
@@ -157,6 +174,8 @@ pub enum SignalKind {
     ResultChanged,
     /// A test was removed, runs less often, or asserts less, or tests moved to other files.
     TestWeakened,
+    /// A test or a group of tests was focused, so that the others do not run.
+    TestFocused,
     /// The tests of a changed file could not be read, so a weakened one may have been
     /// missed.
     TestsNotCompared,

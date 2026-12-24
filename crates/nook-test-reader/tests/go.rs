@@ -1,10 +1,10 @@
-//! What is found in the test files of Go.
+//! What is found in the test files of Go that use the package `testing`.
 
 use nook_test_reader::{Test, language_of};
 
 fn tests_in(source: &str) -> Result<Vec<Test>, String> {
     let language = language_of("a_test.go").expect("Go is known");
-    language.tests_in(source)
+    language.tests_in(source).map(|tests| tests.all)
 }
 
 /// The tests in a file of the package `a` with `code` on its second line.

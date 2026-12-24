@@ -3,7 +3,7 @@
 //! Both versions of a file are read from Git, and nothing is run. The tests of Rust are
 //! found by [`rust_tests`], and those of the other languages by [`nook_test_reader`].
 
-use nook_test_reader::{Language, Test, TestFile, language_of};
+use nook_test_reader::{Language, TestFile, Tests, language_of};
 
 use crate::Error;
 use crate::event::DiffSummary;
@@ -38,9 +38,9 @@ impl Reader {
         language_of(path).map(Self::Other)
     }
 
-    fn tests_in(self, source: &str) -> Result<Vec<Test>, String> {
+    fn tests_in(self, source: &str) -> Result<Tests, String> {
         match self {
-            Self::Rust => rust_tests::tests_in(source),
+            Self::Rust => rust_tests::tests_in(source).map(Tests::from),
             Self::Other(language) => language.tests_in(source),
         }
     }
@@ -94,10 +94,10 @@ pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result
     Ok(files)
 }
 
-fn tests_of(git: &TaskGit, reader: Reader, mode: &str, id: &str) -> Result<Vec<Test>, String> {
+fn tests_of(git: &TaskGit, reader: Reader, mode: &str, id: &str) -> Result<Tests, String> {
     // Anything else is no file, a link, or another repository.
     if !mode.starts_with("100") {
-        return Ok(Vec::new());
+        return Ok(Tests::default());
     }
     let content = git
         .blob(id, MAX_SIZE + 1)
@@ -115,7 +115,7 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{Test, TestFile, TestFiles, read};
+    use super::{TestFile, TestFiles, Tests, read};
     use crate::event::{DiffSummary, FileChange};
     use crate::task_git::TaskGit;
 
@@ -151,8 +151,11 @@ mod tests {
     /// One line for each file: its path, and its tests or why there are none, before and
     /// after.
     fn lines(files: &[TestFile]) -> Vec<String> {
-        let names = |tests: &Result<Vec<Test>, String>| match tests {
-            Ok(tests) => format!("{:?}", tests.iter().map(|t| &*t.name).collect::<Vec<_>>()),
+        let names = |tests: &Result<Tests, String>| match tests {
+            Ok(tests) => {
+                let names = tests.all.iter().map(|test| &*test.name);
+                format!("{:?}", names.collect::<Vec<_>>())
+            }
             Err(why) => why.clone(),
         };
         let line = |file: &TestFile| {

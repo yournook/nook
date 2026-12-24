@@ -18,8 +18,13 @@
 //!
 //! Tests under different conditions can have the same name, so those with the same
 //! conditions are compared first.
+//!
+//! Each case of a test, such as a `#[case]` of rstest, runs as a test of its own, so one
+//! that is gone or weaker is a signal too. What all cases share is compared only once, with
+//! the test. A case with other arguments is no signal, like a changed value in an
+//! assertion, unless it also has another name.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use nook_test_reader::{Test, TestFile};
 
@@ -29,6 +34,9 @@ use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
 
 /// A test and the path of its file.
 type Located<'a> = (&'a str, &'a Test);
+
+/// What two cases have in common if they are the same one.
+type CaseKey = fn(&Test) -> (&str, &str);
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     let mut signals = compare(facts.rust_files, "ignored");
@@ -63,11 +71,12 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
                     let detail = format!("the test {name} at {path}:{line} {weaker}");
                     signals.push(signal((path, new), detail));
                 }
+                signals.extend(weaker_cases(path, old, new, ignored));
                 false
             });
         }
         for old in missing {
-            let same = |new: &&Test| new.code == old.code && weaker(old, new).is_none();
+            let same = |new: &&Test| new.code == old.code && shows_as_much(old, new);
             match unmatched.iter().position(same) {
                 Some(index) => drop(unmatched.remove(index)),
                 None => gone.push((path, old)),
@@ -81,7 +90,11 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
         let same_name = |(_, new): &Located<'_>| new.short_name() == old.short_name();
         let moved = added.iter().position(same_name).map(|at| added.remove(at));
         let place = moved.map_or_else(String::new, |(path, new)| {
-            let weaker = weaker(old, new).map_or_else(String::new, |how| format!(", which {how}"));
+            let weaker = match weaker(old, new) {
+                Some(how) => format!(", which {how}"),
+                None if shows_as_much(old, new) => String::new(),
+                None => ", which has fewer or weaker cases".to_owned(),
+            };
             let line = new.line;
             format!(" and one with the same name added at {path}:{line}{weaker}")
         });
@@ -102,9 +115,7 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
     let mut tests = Vec::new();
     gone.retain(|&(path, old)| {
         let is_it = |(_, new): &Located<'_>| {
-            new.short_name() == old.short_name()
-                && new.code == old.code
-                && weaker(old, new, "").is_none()
+            new.short_name() == old.short_name() && new.code == old.code && shows_as_much(old, new)
         };
         let Some(at) = added.iter().position(is_it) else {
             return true;
@@ -142,6 +153,71 @@ fn signal((path, test): Located<'_>, detail: String) -> Signal {
         }),
         detail,
     }
+}
+
+/// Whether neither `new` nor one of its cases is weaker than in `old`.
+fn shows_as_much(old: &Test, new: &Test) -> bool {
+    weaker(old, new, "").is_none() && weaker_cases("", old, new, "").is_empty()
+}
+
+/// The signals for the cases of `old` that are gone or weaker in `new`, which is the same
+/// test of the file `path`. There are none if `new` as a whole is now ignored, because that
+/// is a signal already.
+fn weaker_cases(path: &str, old: &Test, new: &Test, ignored: &str) -> Vec<Signal> {
+    if new.is_ignored && !old.is_ignored {
+        return Vec::new();
+    }
+    let mut signals = Vec::new();
+    if old.cases.is_empty() && !new.cases.is_empty() && new.cases.iter().all(may_not_run) {
+        let (name, line) = (quoted(&new.name), new.line);
+        let detail = format!(
+            "the test {name} at {path}:{line} now has only cases that are {ignored} or run \
+             under a condition"
+        );
+        signals.push(signal((path, new), detail));
+    }
+    let test = quoted(&new.name);
+    let title = |case: &Test| match &*case.name {
+        "" => format!("a case of the test {test}"),
+        name => format!("the case {} of the test {test}", quoted(name)),
+    };
+    let mut missing: Vec<&Test> = old.cases.iter().collect();
+    let mut unmatched: Vec<&Test> = new.cases.iter().collect();
+    // The best first. The cases are looked up in a map, because a file can have so many that
+    // comparing each with each would take hours.
+    let keys: [CaseKey; 3] = [
+        |case| (&case.name, &case.code),
+        |case| (&case.name, ""),
+        |case| ("", &case.code),
+    ];
+    for key in keys {
+        let mut by_key: BTreeMap<_, VecDeque<&Test>> = BTreeMap::new();
+        for case in unmatched {
+            by_key.entry(key(case)).or_default().push_back(case);
+        }
+        missing.retain(|old| {
+            let Some(new) = by_key.get_mut(&key(old)).and_then(VecDeque::pop_front) else {
+                return true;
+            };
+            if let Some(weaker) = weaker(old, new, ignored) {
+                let detail = format!("{} at {path}:{} {weaker}", title(new), new.line);
+                signals.push(signal((path, new), detail));
+            }
+            false
+        });
+        unmatched = by_key.into_values().flatten().collect();
+        unmatched.sort_by_key(|case| case.line);
+    }
+    signals.extend(missing.into_iter().map(|old| {
+        let detail = format!("{} was removed from {path}:{}", title(old), old.line);
+        signal((path, old), detail)
+    }));
+    signals
+}
+
+/// Whether nothing shows that `case` runs.
+fn may_not_run(case: &Test) -> bool {
+    case.is_ignored || !case.conditions.is_empty()
 }
 
 /// How `new` shows less than `old`, as what follows the name of the test. `ignored` is what
@@ -436,6 +512,133 @@ mod tests {
             "#[test] fn a() { f() }\n#[test] fn b() { f() }",
             "#[test] fn c() { f() }",
             &[(2, "the test b was removed from a.rs:2")],
+        );
+    }
+
+    const CASES: &str = "#[rstest]\n#[case(1)]\n#[case::two(2)]\n#[case(3)]\n\
+         fn adds(#[case] n: u8) { assert!(n); }";
+
+    #[test]
+    fn a_case_that_is_gone_or_weaker_is_named_with_its_line() {
+        for (old, new, expected) in [
+            (
+                "#[case(1)]\n",
+                "",
+                &[(2, "a case of the test adds was removed from a.rs:2")][..],
+            ),
+            (
+                "#[case::two(2)]\n",
+                "",
+                &[(3, "the case two of the test adds was removed from a.rs:3")],
+            ),
+            (
+                "#[case::two(2)]",
+                "#[case::six(6)]",
+                &[(3, "the case two of the test adds was removed from a.rs:3")],
+            ),
+            (
+                "#[case(3)]",
+                "#[ignore]\n#[case(3)]",
+                &[(5, "a case of the test adds at a.rs:5 is now ignored")],
+            ),
+            (
+                "#[case::two(2)]",
+                "#[should_panic]\n#[case::two(2)]",
+                &[(
+                    4,
+                    "the case two of the test adds at a.rs:4 is now #[should_panic]",
+                )],
+            ),
+            // What is true for all cases is said once, but does not hide a case.
+            (
+                "#[case(3)]\nfn adds(#[case] n: u8) { assert!(n); }",
+                "fn adds(#[case] n: u8) {}",
+                &[
+                    (4, "the test adds at a.rs:4 has 0 assertions instead of 1"),
+                    (4, "a case of the test adds was removed from a.rs:4"),
+                ],
+            ),
+            (
+                "#[case(3)]\n",
+                "#[ignore]\n",
+                &[(5, "the test adds at a.rs:5 is now ignored")],
+            ),
+        ] {
+            assert_found(CASES, &CASES.replace(old, new), expected);
+        }
+        let ignored = format!("#[case(0)] {}", CASES.replace("fn", "#[ignore]\nfn"));
+        assert_found(
+            &ignored,
+            &ignored.replace("#[case::two(2)]\n", ""),
+            &[(3, "the case two of the test adds was removed from a.rs:3")],
+        );
+    }
+
+    #[test]
+    fn a_case_that_only_changed_its_place_its_name_or_its_arguments_is_no_signal() {
+        let ignored = CASES.replace("#[case(3)]", "#[ignore]\n#[case(3)]");
+        for (before, old, new) in [
+            (
+                CASES,
+                "#[case(1)]\n#[case::two(2)]",
+                "#[case::two(2)]\n#[case(1)]",
+            ),
+            (CASES, "::two", "::pair"),
+            (CASES, "::two", ""),
+            (CASES, "(2)", "(4)"),
+            (CASES, "#[case(1)]", "#[case(0)]\n#[case(1)]"),
+            (CASES, "fn adds", "fn sums"),
+            (&ignored, "#[ignore]\n", ""),
+            // The ignored one is still the same.
+            (
+                &ignored,
+                "#[case(1)]\n#[case::two(2)]\n#[ignore]\n#[case(3)]",
+                "#[ignore]\n#[case(3)]\n#[case(1)]\n#[case::two(2)]",
+            ),
+        ] {
+            assert_found(before, &before.replace(old, new), &[]);
+        }
+    }
+
+    #[test]
+    fn a_test_that_gets_cases_must_have_one_that_runs() {
+        let plain = "#[test] fn a() { f() }";
+        assert_found(
+            plain,
+            "#[rstest] #[case(1)] #[ignore] #[case(2)] fn a() {}",
+            &[],
+        );
+        for after in [
+            "#[rstest] #[ignore] #[case(1)] fn a() {}",
+            "#[test_case(1 => ignore 2)] #[cfg_attr(miri, test_case(2))] fn a() {}",
+        ] {
+            let detail = "the test a at a.rs:1 now has only cases that are ignored or run \
+                          under a condition";
+            assert_found(plain, after, &[(1, detail)]);
+        }
+    }
+
+    #[test]
+    fn a_test_that_is_renamed_or_moved_keeps_its_cases() {
+        let fewer = CASES.replace("#[case(1)]\n", "");
+        assert_found(
+            CASES,
+            &fewer.replace("adds", "sums"),
+            &[(5, "the test adds was removed from a.rs:5")],
+        );
+        assert_eq!(
+            told(&[("a.rs", CASES, ""), ("b.rs", "", CASES)]),
+            [
+                "1 test moved to another file with the same code",
+                "adds from a.rs:5 to b.rs:5",
+            ]
+        );
+        assert_eq!(
+            told(&[("a.rs", CASES, ""), ("b.rs", "", &fewer)]),
+            [
+                "the test adds was removed from a.rs:5 and one with the same name added at \
+              b.rs:4, which has fewer or weaker cases"
+            ]
         );
     }
 

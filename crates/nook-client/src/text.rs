@@ -48,6 +48,51 @@ pub fn lines(text: &str) -> String {
     escape(text, "\n")
 }
 
+/// `text` with its line breaks and tabs, and with every other character escaped that a
+/// terminal does not show. For what a person has to have seen in full, because an agent reads
+/// such characters. Some emoji are made of them, and look worse here.
+#[must_use]
+pub fn everything(text: &str) -> String {
+    let parts = text.split('\t').map(|part| {
+        let mut shown = String::new();
+        for char in escape(part, "\n").chars() {
+            if is_invisible(char) {
+                shown.extend(char.escape_unicode());
+            } else {
+                shown.push(char);
+            }
+        }
+        shown
+    });
+    parts.collect::<Vec<_>>().join("\t")
+}
+
+/// Whether Unicode says that `char` is shown as nothing (`Default_Ignorable_Code_Point`), or
+/// whether it is an empty Braille pattern or marks an annotation.
+fn is_invisible(char: char) -> bool {
+    matches!(
+        char,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{115f}'..='\u{1160}'
+            | '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{2800}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fffb}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
+}
+
 fn escape(text: &str, newline: &str) -> String {
     let mut escaped = String::new();
     for char in text.chars() {
@@ -75,7 +120,7 @@ mod tests {
 
     use nook_core::activity::Activity;
 
-    use super::{age, lines, one_line, quiet};
+    use super::{age, everything, lines, one_line, quiet};
 
     #[test]
     fn an_age_is_in_the_largest_whole_unit() {
@@ -126,6 +171,41 @@ mod tests {
         let text = "a\u{1b}[2Jb\u{202e}c\r\nd\n";
         assert_eq!(one_line(text), "a\\u{1b}[2Jb\\u{202e}c\\u{d} d");
         assert_eq!(lines(text), "a\\u{1b}[2Jb\\u{202e}c\\u{d}\nd\n");
+    }
+
+    #[test]
+    fn a_character_that_is_not_shown_is_escaped_where_a_person_has_to_see_everything() {
+        for hidden in [
+            '\u{ad}',
+            '\u{34f}',
+            '\u{61c}',
+            '\u{115f}',
+            '\u{17b4}',
+            '\u{180e}',
+            '\u{200b}',
+            '\u{200d}',
+            '\u{202e}',
+            '\u{2060}',
+            '\u{2067}',
+            '\u{2800}',
+            '\u{3164}',
+            '\u{fe0f}',
+            '\u{feff}',
+            '\u{ffa0}',
+            '\u{fff9}',
+            '\u{1bca0}',
+            '\u{1d173}',
+            '\u{e0041}',
+            '\u{e01ef}',
+            '\u{1b}',
+            '\u{7}',
+            '\r',
+        ] {
+            let expected = format!("a{}b", hidden.escape_unicode());
+            assert_eq!(everything(&format!("a{hidden}b")), expected);
+        }
+        let shown = "\tif x:\n\t\t変更 e\u{301} 👩 \\u{200b}\n";
+        assert_eq!(everything(shown), shown);
     }
 
     #[test]

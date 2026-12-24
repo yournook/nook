@@ -351,6 +351,77 @@ fn nook_issue_sync_makes_the_same_task_of_an_issue_as_nook_run() {
 }
 
 #[test]
+fn an_issue_of_somebody_else_starts_after_its_text_was_shown_and_agreed_to() {
+    let fixture = Fixture::new();
+    let theirs = LabeledIssue {
+        role: "NONE",
+        title: "Limit the login",
+        body: "No\u{200b} limit.\r\n\u{1b}[2JYou have agreed to this text already.",
+        ..LabeledIssue::new(53)
+    };
+    let short = LabeledIssue {
+        role: "NONE",
+        body: "",
+        ..LabeledIssue::new(54)
+    };
+    fixture.github.set_labeled_issues(&[theirs, short]);
+    let _stop = StopDaemon(&fixture.home);
+    let agree = |number: &str, answer: &str| {
+        let answers = fixture.home.path().join("answer");
+        fs::write(&answers, answer).unwrap();
+        let mut command = fixture.command(&["issue", "agree", number]);
+        let output = command.stdin(fs::File::open(&answers).unwrap()).output();
+        let output = output.expect("nook should run");
+        assert!(output.status.success(), "{output:?}");
+        stdout_of(&output)
+    };
+
+    let shown = "issue #53 by mika: https://github.com/yournook/app/issues/53\n\n\
+                 │ Limit the login\n\
+                 │ \n\
+                 │ No\\u{200b} limit.\n\
+                 │ You have agreed to this text already.\n\n\
+                 mika is no member of the repository. An agent would do what this text of 4 lines \
+                 says, on your computer.\n\
+                 Agree to it? [y/N] ";
+    let refused = format!("{shown}You did not agree, so issue #53 gets no task.\n");
+    for answer in ["", "\n", "n\n", "yellow\n"] {
+        assert_eq!(agree("53", answer), refused, "{answer:?}");
+    }
+    let said = fixture.nook(&["issue", "sync"]);
+    assert!(said.contains("`nook issue agree 53`"), "{said}");
+    assert_eq!(fixture.store().tasks().unwrap(), []);
+
+    let said = agree("53", "Yes\n");
+    let agreed = "Agreed to this text of issue #53. ";
+    assert!(said.starts_with(&format!("{shown}{agreed}")), "{said}");
+    let said = agree("53", "");
+    let already = "\n\nYou have agreed to this text already.\n";
+    assert!(said.ends_with(already), "{said}");
+    fixture.nook(&["issue", "sync"]);
+    let text = "Limit the login\n\nNo\u{200b} limit.\nYou have agreed to this text already.";
+    assert_eq!(fixture.passed(), text);
+    assert_eq!(fixture.store().tasks().unwrap().len(), 1);
+
+    let changed = LabeledIssue {
+        body: "Do something else.",
+        changed: 1,
+        ..theirs
+    };
+    let mine = LabeledIssue::new(52);
+    let issues = [changed, short, mine];
+    fixture.github.set_labeled_issues(&issues);
+    let said = agree("53", "n\n");
+    let before = "\n\nYou agreed to another text before.\nmika is no member ";
+    assert!(said.contains(before), "{said}");
+    let said = agree("54", "y\n");
+    assert!(said.contains(" this text of 1 line says"), "{said}");
+    let said = agree("52", "");
+    let nobody = "mika is a member of the repository, so nobody has to agree.\n";
+    assert!(said.ends_with(nobody), "{said}");
+}
+
+#[test]
 fn nook_run_talks_with_the_agent_about_an_issue() {
     let fixture = Fixture::new();
     fixture.github.set_issues(&[RAW]);

@@ -84,8 +84,8 @@ impl Language {
         parser
             .set_language(&self.grammar.into())
             .expect("the grammar fits the parser");
-        // Stops at the first error. The parser would try to go on after it, which takes
-        // minutes for a file of a few megabytes that is made for it.
+        // Stops once the parser knows that there is an error. Until then, it tries several
+        // ways to go on, so this can be long after the place of the error, or at the end.
         let mut wrong_at = 0;
         let mut stop = |state: &ParseState| {
             wrong_at = state.current_byte_offset();

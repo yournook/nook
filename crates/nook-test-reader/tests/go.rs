@@ -250,8 +250,7 @@ fn a_file_that_cannot_be_read_says_why() {
     );
     assert_eq!(error("package a\n)\n"), "it is not valid Go near line 2");
 
-    // Long enough that the parser is stopped at the error, and deep enough to exhaust the
-    // stack of a function that calls itself.
+    // Deep enough to exhaust the stack of a function that calls itself.
     let deep = format!("package a\n\nvar x = {}", "(".repeat(20_000));
     assert_eq!(error(&deep), "it is not valid Go near line 3");
     let good = "func f() { g(1) }\n".repeat(999);

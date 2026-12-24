@@ -116,7 +116,10 @@
     "by": "nook",
     "reason": "while task 7 ran, hooks/pre-commit changed",
     "at_ms": 1700000000123
-  }
+  },
+  "hints": [
+    "the agent \"main\" has no `kind`"
+  ]
 }
 {
   "type": "task_details",

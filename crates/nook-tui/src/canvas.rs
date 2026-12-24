@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU16;
 
-use ratatui::buffer::{Buffer, CellDiffOption};
+use ratatui::buffer::{Buffer, Cell, CellDiffOption};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
@@ -37,6 +37,13 @@ pub(crate) const THICK: Border = Border {
     horizontal: "━",
     vertical: "┃",
 };
+
+/// Empties `cell` for something in `style`. The background stays, unless `style` has one.
+fn empty(cell: &mut Cell, style: Style) {
+    let ground = cell.bg;
+    cell.reset();
+    cell.set_bg(ground).set_style(style);
+}
 
 /// A buffer that can be written to only inside `clip`, which lies inside it.
 /// Nothing that is drawn can reach outside, so no size of terminal can make a
@@ -83,10 +90,7 @@ impl<'a> Canvas<'a> {
                 continue;
             }
             for at in column..end {
-                let cell = &mut self.buffer[(at, y)];
-                let ground = cell.bg;
-                cell.reset();
-                cell.set_bg(ground).set_style(style);
+                empty(&mut self.buffer[(at, y)], style);
             }
             let cell = &mut self.buffer[(column, y)];
             cell.set_symbol(grapheme);
@@ -114,10 +118,18 @@ impl<'a> Canvas<'a> {
         area
     }
 
-    /// Writes `symbol` into `count` cells from (`x`, `y`) on.
+    /// Writes `symbol`, which is one column wide, into `count` cells from (`x`, `y`) on. Most
+    /// cells of a drawing are written here, so the symbol is not measured for each.
     pub(crate) fn repeat(&mut self, x: u16, y: u16, symbol: &str, count: u16, style: Style) {
-        for offset in 0..count {
-            self.put(x.saturating_add(offset), y, symbol, style);
+        let row = self.clip.intersection(Rect::new(x, y, count, 1));
+        if row.is_empty() {
+            return;
+        }
+        for column in row.left()..row.right() {
+            let cell = &mut self.buffer[(column, y)];
+            empty(cell, style);
+            cell.set_symbol(symbol)
+                .set_diff_option(CellDiffOption::ForcedWidth(NonZeroU16::MIN));
         }
     }
 
@@ -174,6 +186,43 @@ impl<'a> Canvas<'a> {
                 }
             }
             self.repeat(area.x, y, " ", area.width, ground);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::buffer::Buffer;
+    use ratatui::layout::Rect;
+    use ratatui::style::{Color, Style};
+
+    use super::Canvas;
+
+    #[test]
+    fn a_repeated_symbol_is_drawn_like_a_text_of_it_and_only_inside_the_clip() {
+        let style = Style::new().fg(Color::Red);
+        let drawn = |draw: &dyn Fn(&mut Canvas<'_>) -> u16| {
+            let mut buffer = Buffer::empty(Rect::new(0, 0, 8, 5));
+            let mut canvas = Canvas::new(&mut buffer);
+            canvas.put(0, 2, "検索結果", Style::new().bg(Color::Blue));
+            draw(&mut canvas.within(Rect::new(2, 1, 4, 3)));
+            buffer
+        };
+        let nothing = drawn(&|_| 0);
+        for y in 0..5 {
+            for x in 0..8 {
+                for count in 0..8 {
+                    let line = "─".repeat(count.into());
+                    let repeated = drawn(&|canvas| {
+                        canvas.repeat(x, y, "─", count, style);
+                        count
+                    });
+                    let put = drawn(&|canvas| canvas.put(x, y, &line, style));
+                    assert_eq!(repeated, put, "{count} from ({x}, {y}) on");
+                    let is_inside = (1..4).contains(&y) && x < 6 && x + count > 2 && count > 0;
+                    assert_eq!(repeated != nothing, is_inside, "{count} from ({x}, {y}) on");
+                }
+            }
         }
     }
 }

@@ -655,6 +655,10 @@ pub enum Response {
         issues: Option<IssueSync>,
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Box<Stop>>,
+        /// What to add to the settings, see
+        /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
+        /// cannot be read.
+        hints: Vec<String>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskCleaned(Ended<Outcome>),

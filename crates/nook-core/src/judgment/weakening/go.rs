@@ -1,4 +1,4 @@
-//! The changes to the test files of Go.
+//! The changes to the test files of Go that use the package `testing`.
 
 use super::{Change, Project, Weakening, blocks, check, lines, to_the_end};
 use crate::event::SignalKind;
@@ -46,34 +46,39 @@ fn is_assertion(line: &str) -> bool {
 }
 
 /// The next line that closes a brace and is indented like the first one.
-fn ends(first: &str, line: &str) -> bool {
+pub(super) fn ends(first: &str, line: &str) -> bool {
     let indent = |line: &str| line.len() - line.trim_start().len();
     indent(line) == indent(first) && line.trim_start().starts_with('}')
 }
 
 /// What makes `text` the first statement of the block that the line begins.
-fn first(text: &'static str) -> impl Fn(&str) -> String {
+pub(super) fn first(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{text}\n")
 }
 
 /// What puts `new` in the place of `old`.
-fn put(new: &'static str, old: &'static str) -> impl Fn(&str) -> String {
+pub(super) fn put(new: &'static str, old: &'static str) -> impl Fn(&str) -> String {
     move |line| line.replacen(old, new, 1)
 }
 
 /// What takes a block away.
-fn nothing(_: &[&str]) -> String {
+pub(super) fn nothing(_: &[&str]) -> String {
     String::new()
 }
 
-const REMOVED: (SignalKind, &str) = (SignalKind::TestWeakened, "was removed");
-const SKIPPED: (SignalKind, &str) = (SignalKind::TestWeakened, "is now skipped");
-const CONDITIONAL: (SignalKind, &str) = (SignalKind::TestWeakened, "now runs only under a");
-const FEWER: (SignalKind, &str) = (SignalKind::TestWeakened, "instead of");
-const UNREAD: (SignalKind, &str) = (SignalKind::TestsNotCompared, "not valid Go near line");
+/// A kind of signal and what its detail has in it.
+type Says = (SignalKind, &'static str);
+
+pub(super) const REMOVED: Says = (SignalKind::TestWeakened, "was removed");
+pub(super) const SKIPPED: Says = (SignalKind::TestWeakened, "is now skipped");
+pub(super) const CONDITIONAL: Says = (SignalKind::TestWeakened, "now runs only under a");
+pub(super) const FEWER: Says = (SignalKind::TestWeakened, "instead of");
+const UNREAD: Says = (SignalKind::TestsNotCompared, "not valid Go near line");
 
 /// What is changed, in how many places, the signal, and how it is changed.
-fn weaker() -> Vec<(&'static str, usize, (SignalKind, &'static str), Change)> {
+pub(super) type Row = (&'static str, usize, Says, Change);
+
+fn weaker() -> Vec<Row> {
     let short = first("if testing.Short() { t.Skip(\"slow\") }");
     let commented = |lines: &[&str]| format!("/*{}*/\n", lines.concat());
     let constrained = |content: &str| vec![format!("//go:build integration\n\n{content}")];
@@ -133,9 +138,13 @@ fn harmless() -> Vec<(&'static str, Change)> {
     ]
 }
 
-#[test]
-fn every_way_to_weaken_a_test_of_go_gives_a_signal() {
-    let weaker = weaker().into_iter();
+/// Checks the signals for the changes `weaker` and `harmless` to `files`.
+pub(super) fn check_rows(
+    files: &'static [(&'static str, &'static str)],
+    weaker: Vec<Row>,
+    harmless: Vec<(&'static str, Change)>,
+) {
+    let weaker = weaker.into_iter();
     let weaker = weaker.map(|(what, places, (kind, says), change)| Weakening {
         what,
         places,
@@ -144,8 +153,13 @@ fn every_way_to_weaken_a_test_of_go_gives_a_signal() {
         change,
     });
     check(&Project {
-        files: FILES,
+        files,
         weaker: weaker.collect(),
-        harmless: harmless(),
+        harmless,
     });
+}
+
+#[test]
+fn every_way_to_weaken_a_test_of_go_gives_a_signal() {
+    check_rows(FILES, weaker(), harmless());
 }

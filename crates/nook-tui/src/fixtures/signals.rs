@@ -44,6 +44,23 @@ pub(crate) fn moved_tests() -> Signal {
     )
 }
 
+/// A task that focused a test, with its results.
+pub(crate) fn with_a_focused_test() -> (Task, Results) {
+    let detail = "only focused tests run, because \"Cart::sums the prices\" at \
+                  cart/cart_test.go:33 is focused";
+    let reason = format!("every check passed, but {detail}");
+    let overview = task(18, TaskState::NeedsReview, &reason, 12 * 60);
+    let files = [("cart/cart_test.go", Some((1, 1)))];
+    let results = changed(results(&overview), &["Fix the sum"], &files);
+    let mut results = checked(results, "test", 0, OnFail::Fail);
+    let subject = Subject::File {
+        path: "cart/cart_test.go".to_owned(),
+        line: Some(33),
+    };
+    results.details.signals = vec![signal(SignalKind::TestFocused, Some(subject), detail)];
+    (overview, results)
+}
+
 /// A task that needs a decision for four reasons, with its results.
 pub(crate) fn several_signals() -> (Task, Results) {
     let overview = Task {

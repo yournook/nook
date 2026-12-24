@@ -8,7 +8,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 | `"review"` | The task is Needs review, and you judge the result. These gates run only after all the others passed |
 
 - A task without any gate is Needs review, because nothing was checked.
-- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed a test, or because the agent left [a note](notes.md). Each such reason is a signal in the details.
+- A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed or focused a test, or because the agent left [a note](notes.md). Each such reason is a signal in the details.
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, and `t` lets the agent [fix what did not pass](fix.md).
 

@@ -1,6 +1,6 @@
-{"type":"hello","protocol":64}
+{"type":"hello","protocol":66}
 {"type":"ping"}
-{"type":"welcome","protocol":64,"version":"0.1.0"}
+{"type":"welcome","protocol":66,"version":"0.1.0"}
 {"type":"pong"}
 {"type":"error","code":"request_failed","message":"no task 7"}
 {"type":"error","code":"invalid_json","message":"expected value at line 1 column 1"}

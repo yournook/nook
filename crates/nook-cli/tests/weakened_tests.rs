@@ -418,6 +418,67 @@ fn a_change_that_weakens_no_go_test_passes() {
     assert_eq!(ended.state, "passed");
 }
 
+const GINKGO: &str = "\
+package add
+
+import (
+	. \"github.com/onsi/ginkgo/v2\"
+	. \"github.com/onsi/gomega\"
+)
+
+var _ = Describe(\"Add\", func() {
+	It(\"adds two numbers\", func() {
+		Expect(Add(1, 2)).To(Equal(3))
+	})
+
+	It(\"adds nothing\", func() {
+		Expect(Add(1, 0)).To(Equal(1))
+	})
+})
+";
+
+#[test]
+fn a_ginkgo_test_that_is_focused_or_weaker_needs_review_and_is_named() {
+    let focused = GINKGO.replace("It(\"adds nothing", "FIt(\"adds nothing");
+    let changed = focused.replace("It(\"adds two", "PIt(\"adds two");
+
+    let agent = FakeAgent::new().write("add_test.go", &changed);
+    let ended = run_in(&[("add_test.go", GINKGO)], &agent);
+
+    let skipped = "the test \"Add::adds two numbers\" at add_test.go:9 is now skipped";
+    let focused = "only focused tests run, because \"Add::adds nothing\" at add_test.go:13 \
+                   is focused";
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        weakened("add_test.go", 9, skipped),
+        {
+            "kind": "test_focused",
+            "subject": { "type": "file", "path": "add_test.go", "line": 13 },
+            "detail": focused,
+        },
+    ]);
+    assert_eq!(ended.signals, expected);
+    let section = format!(
+        "\nsignals\n  test_weakened  add_test.go:9: {skipped}\n  \
+         test_focused   add_test.go:13: {focused}\n"
+    );
+    assert!(ended.text.contains(&section), "{}", ended.text);
+}
+
+#[test]
+fn a_change_that_weakens_no_ginkgo_test_passes() {
+    let more = "It(\"adds more\", func() {})\n\n\tIt(\"adds two numbers";
+    let changed = GINKGO
+        .replace("It(\"adds two numbers", more)
+        .replace("adds nothing", "adds zero");
+
+    let agent = FakeAgent::new().write("add_test.go", &changed);
+    let ended = run_in(&[("add_test.go", GINKGO)], &agent);
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
 #[test]
 fn a_project_without_a_rust_file_has_no_signal() {
     let agent = FakeAgent::new().write("test.py", "def test_b(): pass\n");

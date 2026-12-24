@@ -8,7 +8,7 @@ use std::fmt::Display;
 use tree_sitter::{Node, ParseOptions, ParseState, Parser};
 use tree_sitter_language::LanguageFn;
 
-use crate::Test;
+use crate::{Focus, Test, Tests};
 
 /// How deep the syntax tree may be. A block in a block is about four deeper.
 const MAX_DEPTH: usize = 1024;
@@ -49,9 +49,9 @@ pub enum Role<'t> {
     /// Nothing.
     Other,
     /// It can have tests in it. One without a name only bounds what a skip in it is about.
-    Group(Scope),
-    /// It is a test, whose code is these nodes.
-    Test(Scope, Vec<Node<'t>>),
+    Group(Scope<'t>),
+    /// It is a test.
+    Test(Scope<'t>),
     /// What is around it, a test or every test of a group, does not run if this is reached.
     Skip,
     /// It can fail the test around it.
@@ -60,9 +60,13 @@ pub enum Role<'t> {
 
 /// What is known about a test or a group where it begins.
 #[derive(Debug, Default)]
-pub struct Scope {
+pub struct Scope<'t> {
     /// Its name, without the names of what it is in.
     pub name: String,
+    /// Its code after the name. It matters only for a test and for what is focused.
+    pub body: Vec<Node<'t>>,
+    /// Whether it says that the tests that are not focused do not run.
+    pub is_focused: bool,
     /// Whether it says that it is skipped.
     pub is_skipped: bool,
     /// What has to hold for it to run.
@@ -70,7 +74,7 @@ pub struct Scope {
 }
 
 impl Language {
-    /// The tests in `source`, in the order of the file.
+    /// The tests in `source`.
     ///
     /// # Errors
     ///
@@ -79,7 +83,7 @@ impl Language {
     /// # Panics
     ///
     /// Panics if the grammar was made for another version of the parser.
-    pub fn tests_in(&self, source: &str) -> Result<Vec<Test>, String> {
+    pub fn tests_in(&self, source: &str) -> Result<Tests, String> {
         let mut parser = Parser::new();
         parser
             .set_language(&self.grammar.into())
@@ -103,7 +107,7 @@ impl Language {
         })?;
 
         let mut found = Found {
-            tests: Vec::new(),
+            tests: Tests::default(),
             open: Vec::new(),
             left: MAX_TEXT,
         };
@@ -149,7 +153,7 @@ impl Language {
 
 /// What was found so far.
 struct Found {
-    tests: Vec<Test>,
+    tests: Tests,
     /// The tests and groups that the current node is in, the innermost last.
     open: Vec<Open>,
     /// How many bytes of [`MAX_TEXT`] are left.
@@ -185,9 +189,9 @@ impl Found {
         node: Node<'_>,
     ) -> Result<(), String> {
         let depth = place.path.len();
-        let (scope, body) = match (language.role)(place) {
-            Role::Group(scope) => (scope, None),
-            Role::Test(scope, body) => (scope, Some(body)),
+        let (scope, is_test) = match (language.role)(place) {
+            Role::Group(scope) => (scope, false),
+            Role::Test(scope) => (scope, true),
             inside => {
                 if let Some(open) = self.open.last_mut() {
                     match inside {
@@ -200,7 +204,9 @@ impl Found {
                                 open.add_condition(format!("skipped in {condition}"));
                             }
                         }
-                        Role::Assertion if open.is_test => self.tests[open.first].assertions += 1,
+                        Role::Assertion if open.is_test => {
+                            self.tests.all[open.first].assertions += 1;
+                        }
                         _ => {}
                     }
                 }
@@ -213,8 +219,8 @@ impl Found {
         let mut open = Open {
             depth,
             prefix: format!("{name}{end}"),
-            first: self.tests.len(),
-            is_test: body.is_some(),
+            first: self.tests.all.len(),
+            is_test,
             is_skipped: scope.is_skipped,
             conditions: BTreeMap::new(),
         };
@@ -223,21 +229,35 @@ impl Found {
         }
         self.open.push(open);
         take(&mut self.left, name.len())?;
-        if let Some(body) = body {
-            let size = body.iter().map(|node| node.byte_range().len()).sum();
-            take(&mut self.left, size)?;
-            let code: Vec<String> = body.iter().map(|part| text(*part, place.source)).collect();
-            self.tests.push(Test {
+        if scope.is_focused {
+            let code = self.code(&scope.body, place.source)?;
+            self.tests.focused.push(Focus {
+                name: name.clone(),
+                line: line(node),
+                code,
+            });
+        }
+        if is_test {
+            let code = self.code(&scope.body, place.source)?;
+            self.tests.all.push(Test {
                 name,
                 line: line(node),
                 is_ignored: false,
                 conditions: Vec::new(),
                 should_panic: false,
                 assertions: 0,
-                code: code.join(" "),
+                code,
             });
         }
         Ok(())
+    }
+
+    /// The code of all nodes of `body`, as [`text`] gives it.
+    fn code(&mut self, body: &[Node<'_>], source: &str) -> Result<String, String> {
+        let size = body.iter().map(|node| node.byte_range().len()).sum();
+        take(&mut self.left, size)?;
+        let code: Vec<String> = body.iter().map(|part| text(*part, source)).collect();
+        Ok(code.join(" "))
     }
 
     /// Ends the test or group with `depth` nodes in the path to it, if there is one. What
@@ -250,7 +270,7 @@ impl Found {
             |(condition, count)| (1..=count).map(move |number| format!("{condition} ({number})"));
         let conditions: Vec<String> = open.conditions.into_iter().flat_map(numbered).collect();
         let size: usize = conditions.iter().map(String::len).sum();
-        for test in &mut self.tests[open.first..] {
+        for test in &mut self.tests.all[open.first..] {
             take(&mut self.left, size)?;
             if open.is_skipped {
                 test.is_ignored = true;

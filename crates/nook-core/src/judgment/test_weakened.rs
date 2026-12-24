@@ -24,6 +24,7 @@ use std::collections::BTreeSet;
 use nook_test_reader::{Test, TestFile};
 
 use super::Facts;
+use super::event::quoted;
 use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
 
 /// A test and the path of its file.
@@ -46,8 +47,8 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
             continue;
         };
         let path = file.path.as_str();
-        let mut unmatched: Vec<&Test> = after.iter().collect();
-        let mut missing: Vec<&Test> = before.iter().collect();
+        let mut unmatched: Vec<&Test> = after.all.iter().collect();
+        let mut missing: Vec<&Test> = before.all.iter().collect();
         for same_conditions in [true, false] {
             missing.retain(|old| {
                 let is_it = |new: &&Test| {
@@ -58,7 +59,7 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
                 };
                 let new = unmatched.remove(index);
                 if let Some(weaker) = weaker(old, new) {
-                    let (name, line) = (&new.name, new.line);
+                    let (name, line) = (quoted(&new.name), new.line);
                     let detail = format!("the test {name} at {path}:{line} {weaker}");
                     signals.push(signal((path, new), detail));
                 }
@@ -84,7 +85,7 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
             let line = new.line;
             format!(" and one with the same name added at {path}:{line}{weaker}")
         });
-        let (name, line) = (&old.name, old.line);
+        let (name, line) = (quoted(&old.name), old.line);
         let detail = format!("the test {name} was removed from {path}:{line}{place}");
         signals.push(signal((path, old), detail));
     }
@@ -191,8 +192,8 @@ mod tests {
             .iter()
             .map(|(path, before, after)| RustFile {
                 path: (*path).to_owned(),
-                before: tests_in(before),
-                after: tests_in(after),
+                before: tests_in(before).map(Into::into),
+                after: tests_in(after).map(Into::into),
             })
             .collect();
         let changes = DiffSummary {

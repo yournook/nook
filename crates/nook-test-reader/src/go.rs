@@ -1,4 +1,9 @@
-//! The tests of Go, which are functions that use the package `testing`.
+//! The tests of Go: the functions that use the package `testing`, and those of Ginkgo.
+//!
+//! In Ginkgo, `It` is a test and `Describe` a group. A table is a test, because its function
+//! has the assertions, and each `Entry` is one in it. An `F` before the name of any of these
+//! focuses it, and a `P` or an `X` skips it. `Focus` and `Pending` as an argument do the
+//! same. Ginkgo is known by the names of its functions, alone or after `ginkgo.`.
 //!
 //! These count as assertions:
 //!
@@ -6,6 +11,9 @@
 //!   type is from `testing`.
 //! - Every function of `assert` and `require`, as testify has them.
 //! - A function whose name starts with `assert` or `require`.
+//! - What Gomega compares, such as `Expect(a).To(Equal(b))`. `Expect(a)` alone checks
+//!   nothing.
+//! - `Fail` of Ginkgo, and `RunSpecs`, without which none of its tests run.
 
 use tree_sitter::Node;
 
@@ -79,9 +87,10 @@ fn function<'t>(node: Node<'t>, source: &str) -> Option<Role<'t>> {
         || is_named(name, "Example") && has_output(body, source);
     let scope = Scope {
         name: name.to_owned(),
+        body: vec![body],
         ..Scope::default()
     };
-    is_test.then(|| Role::Test(scope, vec![body]))
+    is_test.then_some(Role::Test(scope))
 }
 
 /// Whether the go command sees `start` as the first word of `name`: in `TestAdd` and
@@ -121,15 +130,23 @@ fn has_output(body: Node<'_>, source: &str) -> bool {
 /// What the call `node` is, or `None` if it does not matter.
 fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Option<Role<'t>> {
     let code = |node: Node<'_>| &place.source[node.byte_range()];
-    let function = node.child_by_field_name("function")?;
-    // What is before and after the last dot, if there is one.
-    let receiver = function.child_by_field_name("operand").map(code);
-    let name = code(function.child_by_field_name("field").unwrap_or(function));
+    let (operand, name) = called(node, place.source)?;
+    let receiver = operand.map(code);
     if matches!(receiver, Some("assert" | "require")) && name != "New"
         || name.starts_with("assert")
         || name.starts_with("require")
     {
         return Some(Role::Assertion);
+    }
+    if matches!(name, "To" | "ToNot" | "NotTo" | "Should" | "ShouldNot") {
+        return is_gomega(operand?, place.source).then_some(Role::Assertion);
+    }
+    if matches!(receiver, None | Some("ginkgo")) {
+        return match name {
+            "Skip" => Some(Role::Skip),
+            "Fail" | "RunSpecs" => Some(Role::Assertion),
+            _ => ginkgo(node, name, place.source),
+        };
     }
     let role = match name {
         "Skip" | "Skipf" | "SkipNow" => Role::Skip,
@@ -137,6 +154,68 @@ fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Option<Role<'t>> {
         _ => return None,
     };
     is_testing(receiver?, place).then_some(role)
+}
+
+/// What is before the last dot of the function that `call` calls, if there is one, and the
+/// name after it. `None` if `call` is no call.
+fn called<'t, 's>(call: Node<'t>, source: &'s str) -> Option<(Option<Node<'t>>, &'s str)> {
+    let function = call.child_by_field_name("function")?;
+    let name = function.child_by_field_name("field").unwrap_or(function);
+    let operand = function.child_by_field_name("operand");
+    Some((operand, &source[name.byte_range()]))
+}
+
+/// Whether `actual` is a value that Gomega compares, such as `Expect(a)`, `g.Expect(a)`, or
+/// `Eventually(f).WithTimeout(t)`.
+fn is_gomega(actual: Node<'_>, source: &str) -> bool {
+    let mut next = Some(actual);
+    while let Some((operand, name)) = next.and_then(|call| called(call, source)) {
+        let name = name.trim_end_matches("WithOffset");
+        if matches!(name, "Expect" | "Ω" | "Eventually" | "Consistently") {
+            return true;
+        }
+        next = operand;
+    }
+    false
+}
+
+/// The name of a function of Ginkgo without the letter that focuses or skips.
+fn unmarked(name: &str) -> &str {
+    name.strip_prefix(['F', 'P', 'X']).unwrap_or(name)
+}
+
+/// The test or the group that `call`, which calls `name` of Ginkgo, is, or `None` if it is
+/// neither.
+fn ginkgo<'t>(call: Node<'t>, name: &str, source: &str) -> Option<Role<'t>> {
+    let role = match unmarked(name) {
+        "It" | "Specify" | "DescribeTable" | "Entry" => Role::Test,
+        "Describe" | "Context" | "When" | "DescribeTableSubtree" => Role::Group,
+        _ => return None,
+    };
+    let arguments = call.child_by_field_name("arguments")?;
+    let mut cursor = arguments.walk();
+    let arguments = arguments.named_children(&mut cursor);
+    let mut arguments = arguments.filter(|argument| !argument.is_extra());
+    // On one line, because a person reads it.
+    let words = source[arguments.next()?.byte_range()].split_whitespace();
+    let text = words.collect::<Vec<_>>().join(" ");
+    let mut scope = Scope {
+        name: text.trim_matches(['"', '`']).to_owned(),
+        is_focused: name.starts_with('F'),
+        is_skipped: name.starts_with(['P', 'X']),
+        ..Scope::default()
+    };
+    for argument in arguments {
+        let is_entry = called(argument, source).is_some_and(|(_, name)| unmarked(name) == "Entry");
+        match source[argument.byte_range()].trim_start_matches("ginkgo.") {
+            "Focus" => scope.is_focused = true,
+            "Pending" => scope.is_skipped = true,
+            // It is a test of its own.
+            _ if is_entry => {}
+            _ => scope.body.push(argument),
+        }
+    }
+    Some(role(scope))
 }
 
 /// Whether `name` is a parameter from the package `testing` at `place`, so that
@@ -169,8 +248,11 @@ fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
             // Before an `else`, what the `if` does otherwise does not matter.
             let deciding = before.filter(|node| node.kind() != "block");
             let code: String = deciding.map(|node| text(node, source)).collect();
-            // A function that is called where it is written always runs.
-            (!code.is_empty()).then_some(code)
+            // These always run the function that they are given. A function that is called
+            // where it is written, which leaves no code, always runs too.
+            let name = code.trim_start_matches("ginkgo . ").trim_end();
+            let always = ["", "BeforeEach", "JustBeforeEach", "BeforeAll", "By"];
+            (!always.contains(&name)).then_some(code)
         }
         _ => None,
     }

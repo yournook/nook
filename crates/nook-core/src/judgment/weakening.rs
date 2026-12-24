@@ -1,5 +1,5 @@
-//! Weakens the tests of a project on purpose, in many ways, and checks that each gives its
-//! signal.
+//! Weakens the tests of a project on purpose, or focuses one, in many ways, and checks that
+//! each gives its signal.
 //!
 //! A signal that is missed looks like no signal, so a comparison that finds nothing proves
 //! little. The changes are made to the text of the files and know nothing of how the tests
@@ -8,6 +8,7 @@
 //! For another language, add a file such as `weakening/go.rs` with its [`Project`], whose
 //! files are in `tests/fixtures/weakening/`.
 
+mod ginkgo;
 mod go;
 
 use nook_test_reader::{TestFile, language_of};
@@ -20,7 +21,7 @@ use crate::event::{DiffSummary, Signal, SignalKind};
 struct Project {
     /// The path and the content of each.
     files: &'static [(&'static str, &'static str)],
-    /// The changes that weaken a test.
+    /// The changes that weaken or focus a test.
     weaker: Vec<Weakening>,
     /// Changes that weaken none, with what each one does.
     harmless: Vec<(&'static str, Change)>,
@@ -66,7 +67,7 @@ fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let is_about_tests = |signal: &Signal| {
         matches!(
             signal.kind,
-            SignalKind::TestWeakened | SignalKind::TestsNotCompared
+            SignalKind::TestWeakened | SignalKind::TestFocused | SignalKind::TestsNotCompared
         )
     };
     found.into_iter().filter(is_about_tests).collect()
@@ -109,6 +110,7 @@ fn check(project: &Project) {
     for &(path, content) in project.files {
         let count = { language_of(path).unwrap().tests_in(content) }
             .unwrap()
+            .all
             .len();
         let removed = found(&[(path, content, "")]);
         assert_eq!(removed.len(), count, "{removed:?}");

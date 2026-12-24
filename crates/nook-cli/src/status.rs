@@ -924,6 +924,7 @@ mod tests {
             added: AgentExtended {
                 args: vec!["--settings".to_owned(), "a\u{1b}[2J".to_owned()],
                 variables: vec!["AGENT_CONFIG".to_owned()],
+                sandbox: None,
             },
             fix: Vec::new(),
             last_message: None,
@@ -934,7 +935,7 @@ mod tests {
         };
         assert_eq!(
             agent_sections(&[run]),
-            "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  --settings\n  a\\u{1b}[2J\n  \
+            "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
              the variable AGENT_CONFIG\n"
         );
     }

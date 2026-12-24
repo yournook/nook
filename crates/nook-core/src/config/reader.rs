@@ -13,8 +13,8 @@ use toml::{Table, Value};
 
 use super::settings::{IssueSettings, Settings, WorktreeSettings};
 use super::{
-    Agent, Clipboard, ConfigFile, Gate, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
-    Screen, TASK,
+    Agent, Clipboard, ConfigFile, Gate, Kind, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
+    Sandbox, Screen, TASK,
 };
 use crate::limit;
 
@@ -41,6 +41,22 @@ fn join(parent: &str, key: &str) -> String {
         key.to_owned()
     } else {
         format!("{parent}.{key}")
+    }
+}
+
+/// Why Nook cannot turn on a sandbox for an agent of this `kind`, or `None` if it can.
+fn no_sandbox(kind: Option<Kind>) -> Option<String> {
+    match kind {
+        Some(kind) if kind.has_sandbox() => None,
+        Some(kind) => Some(format!(
+            "{} has no sandbox that Nook can turn on",
+            kind.title()
+        )),
+        None => Some(
+            "Nook can turn on a sandbox only for an agent whose `kind` has one, and this one \
+             has no `kind`"
+                .to_owned(),
+        ),
     }
 }
 
@@ -132,6 +148,8 @@ impl Reader {
             "command",
             "args",
             "interactive_args",
+            "sandbox",
+            "sandbox_hosts",
             "prompt",
             "timeout",
         ];
@@ -176,6 +194,7 @@ impl Reader {
                     command: self.required_text(table, path, "command"),
                     args,
                     interactive_args,
+                    sandbox: self.sandbox(entry.table, path, kind),
                     prompt: prompt.unwrap_or_else(|| TASK.to_owned()),
                     timeout: self
                         .duration(table, path, "timeout")
@@ -184,6 +203,41 @@ impl Reader {
                 }
             })
             .collect()
+    }
+
+    /// The sandbox of an agent of this `kind`, if it is turned on.
+    fn sandbox(&mut self, agent: &Table, path: &str, kind: Option<Kind>) -> Option<Sandbox> {
+        let table = Some(agent);
+        let is_on = self.get(table, path, "sandbox", "a boolean", Value::as_bool);
+        let mut hosts = Vec::new();
+        let texts = self.strings(table, path, "sandbox_hosts");
+        for (item_path, text) in texts.into_iter().flatten() {
+            if Sandbox::is_host(&text) {
+                hosts.push(text);
+            } else {
+                self.issue(
+                    item_path,
+                    "must be the name of a host, such as \"crates.io\" or \"*.example.com\", \
+                     without a scheme, a port, or a path",
+                );
+            }
+        }
+        if agent.contains_key("sandbox_hosts") && !agent.contains_key("sandbox") {
+            self.issue(
+                join(path, "sandbox_hosts"),
+                "has no effect without sandbox = true",
+            );
+        }
+        if is_on != Some(true) {
+            return None;
+        }
+        // A `kind` that is not valid is reported already.
+        if (kind.is_some() || !agent.contains_key("kind"))
+            && let Some(message) = no_sandbox(kind)
+        {
+            self.issue(join(path, "sandbox"), message);
+        }
+        Some(Sandbox { hosts })
     }
 
     fn gates(&mut self, root: &Table) -> Vec<Gate> {
@@ -617,5 +671,21 @@ impl Reader {
         limit::parse(text)
             .map_err(|message| self.issue(join(path, key), message))
             .ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_test_support::OTHER_AGENT;
+
+    use super::{Kind, no_sandbox};
+
+    #[test]
+    fn a_kind_without_a_sandbox_is_named() {
+        assert_eq!(
+            no_sandbox(Some(Kind::new(&OTHER_AGENT))).as_deref(),
+            Some("The Other Agent has no sandbox that Nook can turn on")
+        );
+        assert_eq!(no_sandbox(Some(Kind::of_template())), None);
     }
 }

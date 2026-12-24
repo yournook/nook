@@ -139,7 +139,7 @@ mod tests {
 
     use super::{Draft, Initialized, NookToml, Preset, Proposal};
     use crate::Error;
-    use crate::config::{Config, ConfigFile, Kind, Settings};
+    use crate::config::{Config, ConfigFile, Kind, Sandbox, Settings};
     use crate::paths::NookDir;
     use crate::pattern::PathPattern;
     use crate::project::{DisplayName, Registration, Registry};
@@ -239,6 +239,7 @@ mod tests {
             assert_eq!(config.agents.len(), 1);
             let agent = &config.agents[0];
             assert_eq!(agent.kind, Some(Kind::of_template()));
+            assert_eq!(agent.sandbox, Some(Sandbox { hosts: Vec::new() }));
             assert_eq!(config.kind_hints(), [""; 0]);
             for gate in &config.gates {
                 let command: Vec<_> = gate.command.split(' ').take(2).collect();
@@ -302,7 +303,7 @@ mod tests {
             ("javascript", "src/latest.ts", "free"),
             ("javascript", "app/page.tsx", "free"),
             ("go", ".golangci.yml", "protected"),
-            ("go", "internal/a_test.go", "test"),
+            ("go", "internal/a_test.go", "free"),
             ("go", "internal/testdata/a.golden", "test"),
             ("go", "go.sum", "high risk"),
             ("go", "go.mod", "high risk"),

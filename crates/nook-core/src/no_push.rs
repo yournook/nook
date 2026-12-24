@@ -178,8 +178,8 @@ mod tests {
     fn run(environment: &Environment, repo: &TestRepo, args: &[&str]) -> Result<String, String> {
         let mut command = Command::new("git");
         environment.apply_alone(&mut command);
-        let output = command.arg("-C").arg(repo.path()).args(args).output();
-        let output = output.unwrap();
+        command.arg("-C").arg(repo.path()).args(args);
+        let output = crate::spawn::output(&mut command).unwrap();
         if output.status.success() {
             Ok(String::from_utf8(output.stdout).unwrap())
         } else {

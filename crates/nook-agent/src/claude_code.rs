@@ -4,6 +4,7 @@
 //! adds with those that the user has in `args`.
 
 mod hook;
+mod sandbox;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -68,6 +69,10 @@ impl Adapter for ClaudeCode {
 
     fn hook(&self) -> Option<Hook> {
         Some(hook::HOOK)
+    }
+
+    fn has_sandbox(&self) -> bool {
+        true
     }
 
     fn usage(&self) -> Option<UsageQuery> {

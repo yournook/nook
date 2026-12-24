@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::Path;
 
-use crate::{Hook, Report};
+use crate::{Hook, Report, Sandbox};
 
 /// Everything that Nook does for one kind of agent and not for another.
 ///
@@ -51,6 +51,13 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// Whether the agent has a sandbox for its commands. If it has, [`Adapter::start`] turns
+    /// it on for a [`StartContext::sandbox`], so that the agent does not start without it and
+    /// runs no command outside of it.
+    fn has_sandbox(&self) -> bool {
+        false
+    }
+
     /// How the agent tells how much of its plan is used, or `None` if it cannot.
     fn usage(&self) -> Option<UsageQuery> {
         None
@@ -63,6 +70,8 @@ pub struct StartContext<'a> {
     /// The arguments in `nook.toml`, where `{prompt}` still stands for the prompt, so that no
     /// adapter takes the text of a prompt for an option.
     pub args: &'a [String],
+    /// The sandbox that the user wants, only for an agent with [`Adapter::has_sandbox`].
+    pub sandbox: Option<&'a Sandbox>,
     /// The variables that the agent gets, with the `[env]` of the project.
     pub environment: &'a BTreeMap<OsString, OsString>,
     /// The directory that the agent runs in.

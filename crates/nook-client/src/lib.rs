@@ -4,6 +4,7 @@
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
 pub mod text;
+pub mod trial;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;

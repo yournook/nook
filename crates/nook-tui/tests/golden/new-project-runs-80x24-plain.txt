@@ -1,0 +1,91 @@
+ nook shop  ? help                         0 need you  ●+8 elsewhere  0 running
+
+
+
+
+  ╭─ The trial ────────────────────────────────────────────────────────── ✕ ─╮
+  │ ~/shop/api/nook.toml                                                     │
+  │                                                                          │
+  │ the setup passed (2.3s)                                                  │
+  │ the gate "test" runs                                                     │
+  │ the gate "coverage" waits for task 19 of web                             │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  esc stop                                                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+  space keys   n new
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:12-12 bold
+0:43-43 dim
+0:45-48 dim
+0:50-52 dim
+0:55-57 bold
+0:59-67 bold
+0:70-70 dim
+0:72-78 dim
+5:2-3 bold
+5:5-7 bold
+5:9-13 bold
+5:15-72 bold
+5:74-74 bold
+5:76-77 bold
+6:2-2 bold
+6:4-23 bold
+6:77-77 bold
+7:2-2 bold
+7:77-77 bold
+8:2-2 bold
+8:4-6 bold
+8:8-12 bold
+8:14-19 bold
+8:21-26 bold
+8:77-77 bold
+9:2-2 bold
+9:4-6 bold
+9:8-11 bold
+9:13-18 bold
+9:20-23 bold
+9:77-77 bold
+10:2-2 bold
+10:4-6 dim
+10:8-11 dim
+10:13-22 dim
+10:24-28 dim
+10:30-32 dim
+10:34-37 dim
+10:39-40 dim
+10:42-43 dim
+10:45-47 dim
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:4-4 reversed
+17:5-7 bold | reversed
+17:8-8 reversed
+17:9-12 bold | reversed
+17:13-13 reversed
+17:77-77 bold
+18:2-77 bold
+23:2-6 bold
+23:15-15 bold

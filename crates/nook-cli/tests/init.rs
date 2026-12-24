@@ -310,6 +310,7 @@ fn the_agent_that_is_given_is_the_one_in_the_file() {
         (&[][..], "claude-code"),
         (&["--agent", "codex"], "codex"),
         (&["--agent", "codex", "--preset", "rust"], "codex"),
+        (&["--agent", "opencode"], "opencode"),
     ] {
         let repo = repo(&home, &format!("{kind}-{}", args.len()));
         succeed(&init(&home, repo.path(), args));
@@ -325,7 +326,8 @@ fn the_agent_that_is_given_is_the_one_in_the_file() {
 
     let other = repo(&home, "other");
     let stderr = fail(&init(&home, other.path(), &["--agent", "gemini"]));
-    let expected = "unknown kind \"gemini\", expected one of: \"claude-code\", \"codex\"";
+    let expected = "unknown kind \"gemini\", expected one of: \"claude-code\", \"codex\", \
+                    \"opencode\"";
     assert!(stderr.contains(expected), "{stderr}");
     assert!(!other.path().join("nook.toml").exists());
 }

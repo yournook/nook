@@ -21,4 +21,4 @@ mod rules;
 mod rust;
 
 pub use file::{Draft, Needs, draft};
-pub use preset::{Env, Gate, Parallel, Preset, Rule, Setup, UnknownPreset, Write};
+pub use preset::{Env, Gate, PRESETS, Parallel, Preset, Rule, Setup, UnknownPreset, Write};

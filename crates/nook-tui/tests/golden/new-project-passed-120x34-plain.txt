@@ -1,0 +1,180 @@
+ nook shop  ? help                                                                                0 need you  0 running
+                     │
+  Projects           │
+                     │
+  1 app              │
+    ?6  ▸4  ·1  ✓2   │
+                     │
+ ●2 api              │╭─ The trial ────────────────────────────────────────────────────────── ✕ ─╮
+    ?2  ▸1  ✓1       ││ ~/shop/api/nook.toml                                                     │
+                     ││                                                                          │
+  3 website          ││ the setup passed (2.3s)                                                  │
+    ✓1               ││ the gate "test" passed (2.3s)                                            │
+                     ││                                                                          │
+  4 docs             ││                                                                          │
+    no open tasks    ││                                                                          │
+                     ││                                                                          │
+▌ 5 shop             ││                                                                          │
+▌   connecting…      ││                                                                          │
+                     ││ Everything passed. The worktree of the trial is gone.                    │
+                     ││                                                                          │
+                     ││ Review nook.toml, then commit it to the default branch. Nook reads it    │
+                     ││ only from there.                                                         │
+                     ││ In ~/shop/api:                                                           │
+                     ││   git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml    │
+                     ││                                                                          │
+                     ││  enter close                                                             │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  space keys   n new
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:12-12 bold
+0:98-98 dim
+0:100-103 dim
+0:105-107 dim
+0:110-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+3:21-21 dim
+4:2-2 dim
+4:21-21 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 dim
+6:21-21 dim
+7:1-1 bold
+7:2-2 dim
+7:21-21 dim
+7:22-23 bold
+7:25-27 bold
+7:29-33 bold
+7:35-92 bold
+7:94-94 bold
+7:96-97 bold
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:21-21 dim
+8:22-22 bold
+8:24-43 bold
+8:97-97 bold
+9:21-21 dim
+9:22-22 bold
+9:97-97 bold
+10:2-2 dim
+10:21-21 dim
+10:22-22 bold
+10:24-26 bold
+10:28-32 bold
+10:34-39 bold
+10:41-46 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:24-26 bold
+11:28-31 bold
+11:33-38 bold
+11:40-45 bold
+11:47-52 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:2-2 dim
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:0-0 dim
+16:2-2 dim
+16:4-7 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:0-0 dim
+17:4-14 dim
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:24-33 bold
+18:35-41 bold
+18:43-45 bold
+18:47-54 bold
+18:56-57 bold
+18:59-61 bold
+18:63-67 bold
+18:69-70 bold
+18:72-76 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:26-28 bold
+23:30-32 bold
+23:34-44 bold
+23:46-47 bold
+23:49-51 bold
+23:53-58 bold
+23:60-61 bold
+23:63-66 bold
+23:68-77 bold
+23:79-80 bold
+23:82-92 bold
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:97-97 bold
+25:21-21 dim
+25:22-22 bold
+25:24-24 reversed
+25:25-29 bold | reversed
+25:30-30 reversed
+25:31-35 bold | reversed
+25:36-36 reversed
+25:97-97 bold
+26:21-21 dim
+26:22-97 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-15 bold

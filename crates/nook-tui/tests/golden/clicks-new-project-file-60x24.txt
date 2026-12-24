@@ -1,0 +1,43 @@
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaabbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbccccccccbbddddddbbeeeeeeeebbffffffffffbbggggggggggggbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbhhhhhhhhhhhhhibiiiiiiiiiiibaaaaaaaaaaaabbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+
+a click: new project false
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+b click: 
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+c click: asks for ["Project"]; row 4 ▌ │ [ ] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascr… │h [▌│[ ] rust│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+d click: asks for ["Project"]; row 4 ▌ │ [x] rust  [x] go  [ ] ruby  [ ] python  [ ] javascr… │h [▌│[x] go│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+e click: asks for ["Project"]; row 4 ▌ │ [x] rust  [ ] go  [x] ruby  [ ] python  [ ] javascr… │h [▌│[x] ruby│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+f click: asks for ["Project"]; row 4 ▌ │ [x] rust  [ ] go  [ ] ruby  [x] python  [ ] javascr… │h [▌│[x] python│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+g click: asks for ["Project"]; row 4 ▌ │ [x] rust  [ ] go  [ ] ruby  [ ] python  [x] javascr… │h [▌│[x] javascr…│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+h click: asks for ["Project"]; row 20 │ Adding the project…                                  │ [│Adding the project…│]; row 22 │  esc close                                           │ [│escclose│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]
+i click: asks for ["Project"]; row 20 │ Adding the project…                                  │ [│Adding the project…│]; row 22 │  esc close                                           │ [│esc│]
+  wheel: row 6 │ [[agent]]                                            │m [││]; row 7 ●│ name = "main"                                        │h [●││]

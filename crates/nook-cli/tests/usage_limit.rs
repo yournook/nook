@@ -46,6 +46,7 @@ impl Fixture {
         let args = match cli {
             Cli::ClaudeCode => options,
             Cli::Codex => [vec!["exec".to_owned()], options].concat(),
+            Cli::OpenCode => unreachable!("Nook does not know its limits"),
         };
         let args = { args.iter() }.map(|arg| format!("'{arg}', "));
         let program = format!(

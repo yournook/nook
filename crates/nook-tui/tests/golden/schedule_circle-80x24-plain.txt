@@ -1,0 +1,154 @@
+ nook app  ? help                   2 need you  1/4 running  3 queued  1 closed
+ Needs you 2
+  ╭─ Task 5 starts after ──────────────────────────────────────────────── ✕ ─╮s
+  │ find  a word of the title, a state, or a number                          │m
+ W│                                                                          │
+  │ [x]    7 Translate the docs                                 waiting      │m
+ Q│ [ ]    6 Use the new parser                                 waiting      │
+  │ [ ]    4 Test the login page                                waiting      │m
+ ▌│ [ ]    3 Log requests to a file                             needs review │m
+  │ [ ]    2 Add a login page                                   running      │m
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │ The tasks would wait for each other in a circle: task 5 needs task 7 nee │
+  │ ds task 5.                                                               │
+  │  enter done   space choose   esc back   ↑ ↓  move   1 chosen             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   C change   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-3 bold
+2:5-8 bold
+2:10-10 bold
+2:12-17 bold
+2:19-23 bold
+2:25-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:4-7 dim
+3:10-10 dim
+3:12-15 dim
+3:17-18 dim
+3:20-22 dim
+3:24-29 dim
+3:31-31 dim
+3:33-38 dim
+3:40-41 dim
+3:43-43 dim
+3:45-50 dim
+3:77-77 bold
+3:78-78 dim
+4:1-2 bold
+4:77-77 bold
+5:2-2 bold
+5:4-6 bold
+5:11-11 bold
+5:13-21 bold
+5:23-25 bold
+5:27-30 bold
+5:64-70 dim
+5:77-77 bold
+5:78-78 dim
+6:1-1 bold | dim
+6:2-2 bold
+6:64-70 dim
+6:77-77 bold
+7:2-2 bold
+7:64-70 dim
+7:77-77 bold
+7:78-78 dim
+8:1-1 dim
+8:2-2 bold
+8:64-68 dim
+8:70-75 dim
+8:77-77 bold
+8:78-78 dim
+9:2-2 bold
+9:64-70 dim
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:4-6 bold
+17:8-12 bold
+17:14-18 bold
+17:20-23 bold
+17:25-27 bold
+17:29-32 bold
+17:34-38 bold
+17:40-41 bold
+17:43-43 bold
+17:45-51 bold
+17:53-56 bold
+17:58-58 bold
+17:60-64 bold
+17:66-69 bold
+17:71-71 bold
+17:73-75 bold
+17:77-77 bold
+18:2-2 bold
+18:4-5 bold
+18:7-10 bold
+18:12-13 bold
+18:77-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-14 bold | reversed
+19:15-15 reversed
+19:18-22 bold
+19:33-35 bold
+19:44-44 dim
+19:46-46 dim
+19:49-52 dim
+19:56-56 dim
+19:58-63 dim
+19:77-77 bold
+20:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:56-56 bold

@@ -111,7 +111,8 @@ pub fn issue_of(task: TaskId, blocked_by: &[Blocker]) -> Option<&IssueRef> {
 
 impl Task {
     /// The tasks that have to be done before this one starts, whoever said so.
-    pub(crate) fn needs(&self) -> Vec<TaskId> {
+    #[must_use]
+    pub fn needs(&self) -> Vec<TaskId> {
         needs(&self.after, &self.blocked_by)
     }
 
@@ -235,6 +236,17 @@ pub(crate) fn circle<T: Copy + Ord>(
         }
     }
     None
+}
+
+/// Says which tasks would wait for each other if `id` needed those in `after`, or returns
+/// `None` if there would be no circle. `needs_of` gives what another task needs.
+pub fn circle_of_tasks(
+    id: TaskId,
+    after: &[TaskId],
+    needs_of: impl Fn(TaskId) -> Vec<TaskId>,
+) -> Option<String> {
+    let circle = circle(id, after, needs_of)?;
+    Some(describe_circle(&circle, |id| format!("task {id}")))
 }
 
 /// Says who needs whom in `circle`: `task 1 needs task 2 needs task 1`. `name` names each.

@@ -400,6 +400,13 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
         fixture.request_after(&[], &wait).await;
     }
     fixture.merge_and_ask(1, Merge::Squash).await;
+    // Says why if one of them has ended, which happened once in CI.
+    let tasks = fixture.store().tasks().unwrap().into_iter();
+    let ended = tasks.filter(|task| task.id > id(2) && !task.state.is_active());
+    let ended: Vec<_> = ended
+        .map(|task| (task.id, task.state, task.reason))
+        .collect();
+    assert_eq!(ended, []);
     let refused = fixture.update_error(2).await;
     assert!(refused.starts_with("all 10 slots"), "{refused}");
 

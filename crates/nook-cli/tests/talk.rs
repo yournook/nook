@@ -282,8 +282,9 @@ fn each_change_of_the_agent_is_shown_without_a_key() {
 
 #[test]
 fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() {
+    // Only the size of the file is set, because writing it can take longer than the test waits.
     let script = "echo secret > ignored; mkdir out; echo secret > out/a\n\
-                  dd if=/dev/zero of=huge bs=1048576 count=100 2> /dev/null\n\
+                  dd if=/dev/zero of=huge bs=1048576 count=0 seek=100 2> /dev/null\n\
                   echo small > added\n\
                   while read -r line; do echo \"got $line\"; done\n";
     let fixture = Fixture::new(script);

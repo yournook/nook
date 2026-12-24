@@ -9,6 +9,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `i` | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
+| `C` | Changes [when the task starts](#when-a-task-starts): its priority, and the tasks that it waits for | Waiting or Queued | `nook task change` |
 | `t` | Lets the agent [fix what is wrong](fix.md) | Failed, Passed with a pull request that needs you, or Needs review or Passed with a conflict with the last changes of a task that it needs | [`nook task fix`](fix.md#from-the-command-line), which does not ask |
 | `t` | Runs the agent again in the same worktree, with what you asked for before and what you add to it. A dropped task gets a new worktree from its branch | Failed after you rejected the task, Error, or Dropped. For another Failed task, press `t` again in the dialog for a fix | `nook task retry` |
 | `c` | Runs the gates again on the same commit, or gives those that [did not finish](gates.md#gates-that-did-not-finish) more time | Needs review, Failed, or Error, if there is a commit and you did not reject the task | `nook task recheck` |
@@ -23,7 +24,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 - **Approve** lists every reason why the task needs you and says how many you have not looked at, also from the board. It can be confirmed once the reasons of the last run have been shown.
 - **An approval or a rejection is for the run that you saw.** If the task ran again in the meantime, for example because you ran its gates again in another terminal, nothing is decided, and the dialog says so. Look at the new results, and then confirm again.
 - **Run again** takes what you want to add. The agent gets the first prompt, with the text of the issue if there is one, then what you added in earlier retries, and this last. After a rejection, your reason is already in the field. After [a usage limit](usage.md#when-a-limit-is-reached), the field has a text that tells the agent to go on from its changes, and the dialog says when the limit ends. If you leave the field empty, the agent gets only the first prompt again. The agent is that of the last run until you choose another one.
-- **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](talking.md), the name of the branch, and the scope. A branch that you do not name is called `nook/<id>`, or after the title of the [issue](issues.md), with a number after it if that name is taken. Once the task is created, a message says the name that it got. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
+- **New task** takes the prompt, and after `tab` the agent, whether you [talk with it](talking.md), the name of the branch, the scope, and [when it starts](#when-a-task-starts). A branch that you do not name is called `nook/<id>`, or after the title of the [issue](issues.md), with a number after it if that name is taken. Once the task is created, a message says the name that it got. Patterns of the scope are separated by spaces, so a pattern with a space in it needs `nook run --scope`.
 - **Drop** commits what was not committed to the branch first, and says which commit that is. Ignored files, such as build output, are deleted. If you edited a file that Nook copied into the worktree, such as `.env`, the task is not dropped, because Nook does not commit those. Neither is a task that is being pushed: try again when that is over. To remove a merged branch too, use `nook task clean`. If the `nook.toml` has a `teardown`, it runs before the worktree is removed, and the message says so if it fails.
 - After an action in the details, they stay open and show the new state. Only dropping goes back to the board, and a merge that closed the task. On the board, the next task that needs you is chosen once this one does not need you anymore, unless you approved one that can get a pull request: it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
 
@@ -34,10 +35,31 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `tab` | Goes to the next row |
 | `shift+tab` | Goes to the previous row |
 | `ctrl+t` | For a new task, switches between writing it and the [open issues](issues.md) |
-| `left`, `right` | Chooses another agent, in its row, or another way of merging |
-| `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row |
+| `left`, `right` | Chooses another agent or priority, in its row, or another way of merging |
+| `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row. In the row `after`, lists the tasks to wait for |
 | `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
 
 A click outside closes a dialog too, but not one in which you wrote something.
 
 `space` lists what you can do on the screen that you see. Press the key of an entry, choose it with `up`, `down`, and `enter`, or click it. `esc`, `space`, or a click outside closes the list.
+
+## When a task starts
+
+The dialog for a new task ends with two rows, and `C` shows the same two for a task that is Waiting or Queued. [The order of the tasks](../task-model.md#which-task-is-next) says what they mean.
+
+- **`priority`** is `low`, `normal`, or `urgent`. A new task is `normal`.
+- **`after`** names the tasks that have to be Passed or Merged first. A new task waits for none.
+
+`space` in the row `after`, or a click on it, lists the open tasks of the project with their number, title, and state, the newest first. A closed task is only listed if this one waits for it already.
+
+| Key in the list | What it does |
+|---|---|
+| Any text | Finds tasks by a word of the title, the state, or the number |
+| `up`, `down`, the wheel | Goes to another task |
+| `space`, or a click | Chooses the task, or takes it away. So a space cannot be a part of what you look for |
+| `enter` | Goes back to the dialog with what you chose. Nothing is sent yet |
+| `esc`, or a click outside | Goes back with what was chosen before |
+
+- **Tasks cannot wait for each other in a circle.** The list says which tasks are in it as soon as you choose one that makes a circle, and `enter` does not leave it until you take one of them away.
+- **If a task that it waits for was dropped or cleaned,** the task never starts. The dialog of `C` says so, and has two more keys: `x` takes that task out of `after`, which `enter` then confirms, and `D` opens the dialog that drops this one too.
+- **If the task starts while its dialog is open,** the change is refused. The dialog says so and keeps what you chose.

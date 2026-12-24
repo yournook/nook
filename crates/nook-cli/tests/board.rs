@@ -875,12 +875,16 @@ fn the_unregistered_repository_is_offered_first_and_enter_adds_it() {
         let second = text.lines().position(|line| line.contains("/a-repo"))?;
         (first < second).then_some(())
     });
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Nook recognized no known kind");
     assert_eq!(registry_of(&home), None, "nothing is confirmed yet");
+    assert!(!repo.path().join("nook.toml").exists());
     terminal.send(b"\r");
 
     terminal.wait_for_text(LONG, "Added repo.");
-    wait_for_board_of(&terminal, "repo");
     assert!(repo.path().join("nook.toml").exists());
+    terminal.esc_until_gone(LONG, "Commit nook.toml");
+    wait_for_board_of(&terminal, "repo");
     leave_and_wait(terminal);
 }
 
@@ -1062,6 +1066,55 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "Press q again to leave nook.");
     terminal.send(b"q");
+    assert!(terminal.wait_for_exit(LONG).success());
+}
+
+#[test]
+fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_started() {
+    let home = TempHome::new();
+    let (agent, gate) = waiting_agent(&home);
+    let fixture = Fixture::in_home(home, &agent);
+    let _stop = fixture.daemon();
+    fixture.nook(&["run", "first"]);
+    let mut terminal = fixture.board(&size(40, 140));
+    terminal.wait_for_text(LONG, "the agent works");
+
+    terminal.send(b"n");
+    terminal.wait_for_text(LONG, "What should the agent do?");
+    type_text(&terminal, "second");
+    terminal.send(b"\t\t\t\t\t\t ");
+    terminal.wait_for_text(LONG, "The new task starts after");
+    terminal.send(b" ");
+    terminal.wait_for_text(LONG, "1 chosen");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "task 1  first");
+    terminal.send(b"\r");
+    fixture.wait_for_state(2, "waiting");
+    let second = &fixture.status()[1];
+    assert_eq!(second["held_back_by"][0]["task"], 1, "{second}");
+
+    // The new task is chosen, so its keys are shown.
+    terminal.wait_for_text(LONG, "C change");
+    terminal.send(b"C");
+    terminal.wait_for_text(LONG, "Change when task 2 starts");
+    terminal.send(b"\x1b[C");
+    open_gate(&gate);
+    wait_until(LONG, || {
+        let tasks = fixture.status();
+        match tasks[1]["state"].as_str() {
+            Some("waiting" | "queued") | None => Err(tasks),
+            Some(_) => Ok(()),
+        }
+    });
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "only a waiting or queued task can be changed");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("Change when task 2 starts"), "{screen}");
+    assert!(screen.contains("task 1  first"), "{screen}");
+    assert_eq!(fixture.status()[1]["priority"], "normal");
+
+    terminal.esc_until_gone(LONG, "Change when task 2 starts");
+    leave(&terminal);
     assert!(terminal.wait_for_exit(LONG).success());
 }
 

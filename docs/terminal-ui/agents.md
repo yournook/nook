@@ -24,11 +24,12 @@ command = "claude"
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
 | `codex` | Codex of OpenAI | The same. All but the usage needs that [you trust the hooks of Nook](#codex). |
+| `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
-- **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude` or `codex`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
+- **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
-- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. For OpenCode, it is the variables `OPENCODE_CONFIG_CONTENT`, which names the plugin for this run, and `OPENCODE_DISABLE_FREE_MODELS`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
 - **If Nook cannot be asked, the agent does not carry out the operation.** This happens, for example, when the daemon has stopped or does not answer in time. The agent is told why.
 
 ## Codex
@@ -85,20 +86,55 @@ What differs in [the sandbox](#the-sandbox):
 - Profiles (`-p`), settings in `/etc/codex`, and `writable_roots` together with `sandbox_hosts`. An organization can also turn hooks from the arguments off, and then every task needs a look.
 - Linux.
 
+## OpenCode
+
+`nook init --agent opencode` writes a `nook.toml` with this agent:
+
+```toml
+[[agent]]
+name = "opencode"
+kind = "opencode"
+command = "opencode"
+args = ["run", "--standalone", "--auto", "--", "{prompt}"]
+interactive_args = ["--standalone"]
+```
+
+**There is no sandbox, and `--auto` allows everything that OpenCode would ask you about.** A command can then do what you can do, except what [Nook refuses](#forbidden-commands). `sandbox = true` is an error for this kind. To allow less, take `--auto` out and commit an `opencode.json` with the `permissions` that the agent needs. The `nook.toml` has an example. OpenCode refuses everything else when it works alone. It is not known whether a rule for `npm test` also matches a longer command line that begins with it, so do not take the rules for a sandbox.
+
+- **It has to be OpenCode 2,** the package `@opencode/cli`. OpenCode 1 does not load the plugin of Nook, and its commands go on after Nook has stopped it.
+- **`--standalone` has to be in `args` and in `interactive_args`.** Otherwise a server in the background, which all sessions share, can run the tools. Nook could neither refuse nor stop anything there, so the agent does not start, and the task says why.
+- **Nook gives OpenCode a plugin for this run only.** The plugin asks Nook before each operation. Your settings and your own plugins stay as they are. If `OPENCODE_CONFIG_CONTENT` is set already, Nook adds its plugin to what is in there. If that is not possible, for example because of a comment in the JSON, the agent does not start.
+- **If the plugin does not load, the task is Needs review.** OpenCode goes on without it and writes the reason only into its log, `~/.local/share/opencode/log/opencode.log`.
+- **Your own plugins can change an operation** after Nook has allowed it, if they run later. Nook does not see that.
+- **Nook does not hear how an operation ended.** `nook task log <id> --operations` says `allowed` for each one that was not refused.
+- **A tool that Nook does not know has `mcp__` in front of its name,** because OpenCode does not say which tools are those of an MCP server. If a branch changes in the meantime, Nook does not take that for your own work.
+- **The tools `patch` and `apply_patch` are refused.** It is not known how they name the files that they change. The agent is told to use `edit` or `write`.
+- **Its commands end a moment after OpenCode.** Each has a process group of its own, which Nook does not know. They end once the server of OpenCode is gone, which took up to 6 seconds.
+- **A conversation starts only without a prompt.** Nobody has tried how the interactive program takes the first one, and Nook does not guess. So `nook run --interactive` works, and you type the prompt yourself. With a text it is refused, and so is a conversation about a task that has run already, because Nook tells the agent there why the task stopped. If you know the argument, add it with `{prompt}` to `interactive_args`, and both work.
+- **Without a provider, OpenCode does not use its free hosted models.** They would get your prompt and the output of commands. Nook sets `OPENCODE_DISABLE_FREE_MODELS=1` for this, unless you have set that variable yourself.
+- **Nook does not show how much of your plan is used.**
+
+**Not tried with a real model.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#4-opencode-267) say. They come from the source of OpenCode 2.6.7 (commit `e78283a2`), and from runs of it with a fake model. So these are open:
+
+- A whole task, and a conversation.
+- `--` in front of the prompt, and a plugin that starts a program.
+- The tools of MCP servers, code mode, and what you run yourself with `!` in a conversation. The latter does not reach the plugin, as its source says.
+- Linux.
+
 ## What an agent did
 
-An agent with a kind tells Nook when it starts, and before and after each operation: a command, a change of a file, a read, a request to the web, a skill, or the start of another agent. [Codex tells less](#codex).
+An agent with a kind tells Nook when it starts, and before and after each operation: a command, a change of a file, a read, a request to the web, a skill, or the start of another agent. [Codex](#codex) and [OpenCode](#opencode) tell less.
 
 - **The details of a task [show them](details.md#what-the-agent-did),** those that Nook refused first.
 - **`nook task log <id> --operations` prints them** in order, one on each line, with how each one ended. It takes the last run of the agent, and `--run 1` the first one. `nook status <id>` says how many there were and how many Nook refused, and names the conversation.
 - **It is what the agent says.** Nook decides nothing from it.
-- **An agent that never says that it has started needs a look.** Its hook did not run, for example because of `--safe-mode` or `disableAllHooks` of Claude Code, because [Codex does not trust it](#codex), or because a new version ignores it. The task is Needs review, and the signal stays until you approve or reject the task. If nothing happened in a conversation, the task goes back to what it was.
+- **An agent that never says that it has started needs a look.** Its hook did not run, for example because of `--safe-mode` or `disableAllHooks` of Claude Code, because [Codex does not trust it](#codex), because [OpenCode did not load the plugin](#opencode), or because a new version ignores it. The task is Needs review, and the signal stays until you approve or reject the task. If nothing happened in a conversation, the task goes back to what it was.
 - **Nook keeps no content of files and no output of commands.** But [a command line can contain a secret](../security-model.md#what-nook-protects). `nook task delete-logs` deletes the list.
 - **The list has a limit of 64 MiB for each run.** If there was more, its end says so.
 
 ## The sandbox
 
-A forbidden command can hide in a script. The sandbox of an agent does not look at commands: the system itself limits where they can write and which hosts they can reach. The `nook.toml` that `nook init` creates turns it on. This section describes the one of Claude Code, and [the section about Codex](#codex) says what differs there:
+A forbidden command can hide in a script. The sandbox of an agent does not look at commands: the system itself limits where they can write and which hosts they can reach. The `nook.toml` that `nook init` creates turns it on. This section describes the one of Claude Code, and [the section about Codex](#codex) says what differs there. [OpenCode](#opencode) has none.
 
 ```toml
 [[agent]]
@@ -149,7 +185,7 @@ Go has one path on macOS and another one on Linux, and the file names both. If y
 
 **`sandbox_write`** names directories that commands may write to, by their path from `/` or `~/`. Also open a directory in `worktree.shared` this way, if a command writes to it. Name only what a tool needs: your own builds, the gates, and other projects use what a command leaves there. These would undo the sandbox, so the agent does not start with them:
 
-- Your home folder, and every directory around `~/.nook`, `~/.claude`, `~/.codex`, `~/.ssh`, or `~/Library/LaunchAgents`, or in one of them.
+- Your home folder, and every directory around `~/.nook`, `~/.claude`, `~/.codex`, `~/.config/opencode`, `~/.ssh`, or `~/Library/LaunchAgents`, or in one of them.
 - A link or a file in place of the directory.
 
 **`sandbox_localhost = true`** opens every server on your machine that listens on `localhost`, not only the one for your tests, and lets commands start one. It also opens these sockets:

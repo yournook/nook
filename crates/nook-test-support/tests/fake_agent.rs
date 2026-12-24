@@ -334,7 +334,7 @@ fn a_file_that_the_agent_writes_is_there_only_once_it_is_whole() {
 
 #[test]
 fn the_results_of_a_fake_cli_are_there_only_once_they_are_whole() {
-    for kind in [Cli::ClaudeCode, Cli::Codex] {
+    for kind in [Cli::ClaudeCode, Cli::Codex, Cli::OpenCode] {
         let home = TempHome::new();
         let cli = FakeCli::write_to(&home.path().join("cli"), kind);
         // Only the results of all calls together are larger than a block.
@@ -348,6 +348,23 @@ fn the_results_of_a_fake_cli_are_there_only_once_they_are_whole() {
         let status = home.command(cli.path()).status().unwrap();
         assert!(status.success());
         assert_eq!(cli.results().unwrap(), vec![("Read".to_owned(), None); 200]);
+    }
+}
+
+#[test]
+fn a_hook_of_the_user_that_does_not_read_its_input_blocks_nothing() {
+    for kind in [Cli::ClaudeCode, Cli::Codex, Cli::OpenCode] {
+        let home = TempHome::new();
+        let cli = FakeCli::write_to(&home.path().join("cli"), kind);
+        let options = cli.configure(home.path(), "true", Path::new("/nook"), true);
+        // More than fits into a pipe.
+        let command = format!("true {}", "x".repeat(200_000));
+        cli.will_call(&[("Bash", serde_json::json!({ "command": command }))]);
+
+        let status = home.command(cli.path()).args(options).status().unwrap();
+
+        assert!(status.success());
+        assert_eq!(cli.results().unwrap(), [("Bash".to_owned(), None)]);
     }
 }
 

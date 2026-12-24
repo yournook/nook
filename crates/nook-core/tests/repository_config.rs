@@ -98,6 +98,33 @@ fn the_gates_are_the_commands_of_ci() {
     assert_eq!(in_ci, expected);
 }
 
+#[test]
+fn the_release_workflow_names_actions_by_commit_and_lets_one_job_write() {
+    let path = root().join(".github/workflows/release.yml");
+    let workflow = fs::read_to_string(path).expect("the workflow exists");
+    let lines = || {
+        workflow
+            .lines()
+            .map(|line| line.trim_start_matches([' ', '-']))
+    };
+
+    let actions: Vec<_> = lines()
+        .filter_map(|line| line.strip_prefix("uses: "))
+        .collect();
+    assert_ne!(actions.len(), 0, "the workflow uses no action");
+    for action in actions {
+        let (_, commit) = action.split_once('@').expect("the action has a version");
+        let commit = commit.split(' ').next().unwrap_or_default();
+        assert!(
+            commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{action} is not named by its commit"
+        );
+    }
+    assert!(workflow.contains("\npermissions: {}\n"), "{workflow}");
+    let writes: Vec<_> = lines().filter(|line| line.contains(": write")).collect();
+    assert_eq!(writes, ["contents: write"]);
+}
+
 /// A file that `tests/all/main.rs` does not name is not compiled, and its tests
 /// never run.
 #[test]

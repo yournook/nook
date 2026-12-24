@@ -1,0 +1,146 @@
+ nook shop  ? help                         0 need you  ●+8 elsewhere  0 running
+  ╭─ The trial ────────────────────────────────────────────────────────── ✕ ─╮
+  │ ~/shop/api/nook.toml                                                     │
+  │                                                                          │
+  │ the setup passed (2.3s)                                                  │
+  │ the gate "test" did not pass: exited with code 101 (2.3s)                │
+  │   running 12 tests                                                       │
+  │   test export::quotes_a_comma ... FAILED                                 │
+  │                                                                          │
+  │   test result: FAILED. 11 passed; 1 failed                               │
+  │ still runs, because it left its process group: 4242 /usr/bin/java        │
+  │ org.gradle.launcher.Daemon                                               │
+  │ What does not pass now fails in every task, whatever the agent does.     │
+  │ Correct the code, or take the command out of nook.toml. Then try again   │
+  │ with `nook init --try`.                                                  │
+  │                                                                          │
+  │ Review nook.toml, then commit it to the default branch. Nook reads it    │
+  │ only from there.                                                         │
+  │ In ~/shop/api:                                                           │
+  │   git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml    │
+  │                                                                          │
+  │  enter close                                                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  space keys   n new
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:12-12 bold
+0:43-43 dim
+0:45-48 dim
+0:50-52 dim
+0:55-57 bold
+0:59-67 bold
+0:70-70 dim
+0:72-78 dim
+1:2-3 bold
+1:5-7 bold
+1:9-13 bold
+1:15-72 bold
+1:74-74 bold
+1:76-77 bold
+2:2-2 bold
+2:4-23 bold
+2:77-77 bold
+3:2-2 bold
+3:77-77 bold
+4:2-2 bold
+4:4-6 bold
+4:8-12 bold
+4:14-19 bold
+4:21-26 bold
+4:77-77 bold
+5:2-2 bold
+5:4-6 bold
+5:8-11 bold
+5:13-18 bold
+5:20-22 bold
+5:24-26 bold
+5:28-32 bold
+5:34-39 bold
+5:41-44 bold
+5:46-49 bold
+5:51-53 bold
+5:55-60 bold
+5:77-77 bold
+6:2-2 bold
+6:77-77 bold
+7:2-2 bold
+7:77-77 bold
+8:2-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:4-7 bold
+12:9-12 bold
+12:14-16 bold
+12:18-21 bold
+12:23-25 bold
+12:27-31 bold
+12:33-34 bold
+12:36-40 bold
+12:42-46 bold
+12:48-55 bold
+12:57-59 bold
+12:61-65 bold
+12:67-71 bold
+12:77-77 bold
+13:2-2 bold
+13:4-10 bold
+13:12-14 bold
+13:16-20 bold
+13:22-23 bold
+13:25-28 bold
+13:30-32 bold
+13:34-40 bold
+13:42-44 bold
+13:46-47 bold
+13:49-58 bold
+13:60-63 bold
+13:65-67 bold
+13:69-73 bold
+13:77-77 bold
+14:2-2 bold
+14:4-7 bold
+14:9-13 bold
+14:15-18 bold
+14:20-26 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+18:2-2 bold
+18:77-77 bold
+19:2-2 bold
+19:6-8 bold
+19:10-12 bold
+19:14-24 bold
+19:26-27 bold
+19:29-31 bold
+19:33-38 bold
+19:40-41 bold
+19:43-46 bold
+19:48-57 bold
+19:59-60 bold
+19:62-72 bold
+19:77-77 bold
+20:2-2 bold
+20:77-77 bold
+21:2-2 bold
+21:4-4 reversed
+21:5-9 bold | reversed
+21:10-10 reversed
+21:11-15 bold | reversed
+21:16-16 reversed
+21:77-77 bold
+22:2-77 bold
+23:2-6 bold
+23:15-15 bold

@@ -4,28 +4,28 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
-                     │╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
-                     ││  Write it   From a GitHub issue                                   ctrl+t │
-                     ││                                                                          │─────────────── 1d ─╮
-                     ││ What should the agent do?                                                │the unused feature… │
-                     ││  Fix it                                                                  │heck passed         │
+                     │╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮heck passed         │
+                     ││  Write it   From a GitHub issue                                   ctrl+t │✓gates -you ·PR ────╯
+                     ││                                                                          │
+                     ││ What should the agent do?                                                │─────────────── 1d ─╮
+                     ││  Fix it                                                                  │the unused feature… │
+                     ││                                                                          │heck passed         │
                      ││                                                                          │✓gates -you ·PR ────╯
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
-                     ││                                                                          │
-                     ││ agent    claude   codex   tests                                          │
+                     ││ agent      claude   codex   tests                                        │
                      ││ [ ] Talk with the agent instead of letting it work alone                 │
-                     ││ branch   nook/<id>, unless you name one                                  │
-                     ││ scope    any file, or patterns: src/** docs/*.md                         │
+                     ││ branch     nook/<id>, unless you name one                                │
+                     ││ scope      any file, or patterns: src/** docs/*.md                       │
+                     ││ priority   low   normal   urgent                                         │
+                     ││ after      no other task                                                 │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter start   esc cancel   ctrl+j new line  tab next                    │
-                     │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
+                     ││  enter start   esc cancel   ctrl+j new line  tab next                    │─────────────────────╮
+                     │╰──────────────────────────────────────────────────────────────────────────╯                     │
                      ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
@@ -149,60 +149,42 @@
 5:87-87 yellow on surface
 5:89-89 line
 5:118-118 line
-6:21-22 line
-6:24-28 dim
-6:30-32 dim
-6:34-34 dim
-6:36-37 dim
-6:39-39 line
-6:41-41 line
-6:43-47 dim
-6:59-59 line
-6:61-61 yellow on surface
-6:62-62 on surface
-6:63-67 yellow on surface
-6:68-68 on surface
-6:69-73 yellow on surface
-6:74-74 on surface
-6:75-81 yellow on surface
-6:82-82 on surface
-6:83-85 yellow on surface
-6:86-86 on surface
-6:87-87 yellow on surface
-6:89-89 line
-6:91-95 dim
-6:97-101 dim
+6:21-21 line
+6:22-23 blue on panel
+6:24-24 on panel
+6:25-27 blue on panel bold
+6:28-28 on panel
+6:29-32 blue on panel bold
+6:33-33 on panel
+6:34-92 blue on panel
+6:93-93 on surface
+6:94-94 on surface bold
+6:95-95 on surface
+6:96-97 blue on panel
+6:98-101 dim
 6:103-108 dim
 6:118-118 line
 7:21-21 line
-7:22-23 blue on panel
-7:24-24 on panel
-7:25-27 blue on panel bold
-7:28-28 on panel
-7:29-32 blue on panel bold
-7:33-33 on panel
-7:34-92 blue on panel
-7:93-93 on surface
-7:94-94 on surface bold
-7:95-95 on surface
-7:96-97 blue on panel
+7:22-22 blue on panel
+7:23-23 on panel
+7:24-24 on blue
+7:25-29 ink on blue bold
+7:30-30 on blue
+7:31-32 ink on blue bold
+7:33-33 on blue
+7:34-34 on panel
+7:35-55 on surface
+7:56-89 on panel
+7:90-95 yellow on panel bold
+7:96-96 on panel
+7:97-97 blue on panel
 7:98-103 green
 7:105-108 dim
 7:110-112 dim
 7:114-118 line
 8:21-21 line
 8:22-22 blue on panel
-8:23-23 on panel
-8:24-24 on blue
-8:25-29 ink on blue bold
-8:30-30 on blue
-8:31-32 ink on blue bold
-8:33-33 on blue
-8:34-34 on panel
-8:35-55 on surface
-8:56-89 on panel
-8:90-95 yellow on panel bold
-8:96-96 on panel
+8:23-96 on panel
 8:97-97 blue on panel
 9:21-21 line
 9:22-22 blue on panel
@@ -213,7 +195,9 @@
 9:117-118 line
 10:21-21 line
 10:22-22 blue on panel
-10:23-96 on panel
+10:23-23 on panel
+10:24-95 on surface
+10:96-96 on panel
 10:97-97 blue on panel
 10:118-118 line
 11:21-21 line
@@ -261,67 +245,81 @@
 16:97-97 blue on panel
 17:21-21 line
 17:22-22 blue on panel
-17:23-23 on panel
-17:24-95 on surface
-17:96-96 on panel
+17:23-96 on panel
 17:97-97 blue on panel
 18:21-21 line
 18:22-22 blue on panel
-18:23-96 on panel
+18:23-33 on panel
+18:34-34 on blue
+18:35-40 ink on blue bold
+18:41-41 on blue
+18:42-42 on panel
+18:43-49 on surface
+18:50-50 on panel
+18:51-57 on surface
+18:58-96 on panel
 18:97-97 blue on panel
 19:21-21 line
 19:22-22 blue on panel
-19:23-31 on panel
-19:32-32 on blue
-19:33-38 ink on blue bold
-19:39-39 on blue
-19:40-40 on panel
-19:41-47 on surface
-19:48-48 on panel
-19:49-55 on surface
-19:56-96 on panel
+19:23-96 on panel
 19:97-97 blue on panel
 20:21-21 line
 20:22-22 blue on panel
-20:23-96 on panel
+20:23-33 on panel
+20:34-34 on surface
+20:35-44 dim on surface
+20:45-45 on surface
+20:46-51 dim on surface
+20:52-52 on surface
+20:53-55 dim on surface
+20:56-56 on surface
+20:57-60 dim on surface
+20:61-61 on surface
+20:62-64 dim on surface
+20:65-95 on surface
+20:96-96 on panel
 20:97-97 blue on panel
 21:21-21 line
 21:22-22 blue on panel
-21:23-31 on panel
-21:32-32 on surface
-21:33-42 dim on surface
-21:43-43 on surface
-21:44-49 dim on surface
-21:50-50 on surface
-21:51-53 dim on surface
-21:54-54 on surface
-21:55-58 dim on surface
-21:59-59 on surface
-21:60-62 dim on surface
-21:63-95 on surface
+21:23-33 on panel
+21:34-34 on surface
+21:35-37 dim on surface
+21:38-38 on surface
+21:39-43 dim on surface
+21:44-44 on surface
+21:45-46 dim on surface
+21:47-47 on surface
+21:48-56 dim on surface
+21:57-57 on surface
+21:58-63 dim on surface
+21:64-64 on surface
+21:65-73 dim on surface
+21:74-95 on surface
 21:96-96 on panel
 21:97-97 blue on panel
 22:21-21 line
 22:22-22 blue on panel
-22:23-31 on panel
-22:32-32 on surface
-22:33-35 dim on surface
-22:36-36 on surface
-22:37-41 dim on surface
-22:42-42 on surface
-22:43-44 dim on surface
-22:45-45 on surface
-22:46-54 dim on surface
-22:55-55 on surface
-22:56-61 dim on surface
-22:62-62 on surface
-22:63-71 dim on surface
-22:72-95 on surface
-22:96-96 on panel
+22:23-33 on panel
+22:34-38 on surface
+22:39-39 on panel
+22:40-40 on blue
+22:41-46 ink on blue bold
+22:47-47 on blue
+22:48-48 on panel
+22:49-56 on surface
+22:57-96 on panel
 22:97-97 blue on panel
 23:21-21 line
 23:22-22 blue on panel
-23:23-96 on panel
+23:23-33 on panel
+23:34-34 on surface
+23:35-36 dim on surface
+23:37-37 on surface
+23:38-42 dim on surface
+23:43-43 on surface
+23:44-47 dim on surface
+23:48-95 on surface
+23:96-96 on panel
 23:97-97 blue on panel
 24:21-21 line
 24:22-22 blue on panel
@@ -329,44 +327,36 @@
 24:97-97 blue on panel
 25:21-21 line
 25:22-22 blue on panel
-25:23-23 on panel
-25:24-24 on blue
-25:25-29 ink on blue bold
-25:30-30 on blue
-25:31-35 ink on blue bold
-25:36-36 on blue
-25:37-37 on panel
-25:38-38 on surface
-25:39-41 yellow on surface bold
-25:42-49 on surface
-25:50-51 on panel
-25:52-57 dim on panel
-25:58-58 on panel
-25:59-61 dim on panel
-25:62-62 on panel
-25:63-66 dim on panel
-25:67-68 on panel
-25:69-71 dim on panel
-25:72-72 on panel
-25:73-76 dim on panel
-25:77-96 on panel
+25:23-96 on panel
 25:97-97 blue on panel
 26:21-21 line
-26:22-97 blue on panel
+26:22-22 blue on panel
+26:23-23 on panel
+26:24-24 on blue
+26:25-29 ink on blue bold
+26:30-30 on blue
+26:31-35 ink on blue bold
+26:36-36 on blue
+26:37-37 on panel
+26:38-38 on surface
+26:39-41 yellow on surface bold
+26:42-49 on surface
+26:50-51 on panel
+26:52-57 dim on panel
+26:58-58 on panel
+26:59-61 dim on panel
+26:62-62 on panel
+26:63-66 dim on panel
+26:67-68 on panel
+26:69-71 dim on panel
+26:72-72 on panel
+26:73-76 dim on panel
+26:77-96 on panel
+26:97-97 blue on panel
 26:98-119 yellow on panel
 27:21-21 line
-27:22-22 yellow on panel
-27:23-23 on panel
-27:24-24 yellow on panel
-27:25-25 on panel
-27:26-34 on panel bold
-27:35-35 on panel
-27:36-39 on panel bold
-27:40-40 on panel
-27:41-47 on panel bold
-27:48-48 on panel
-27:49-68 dim on panel
-27:69-118 on panel
+27:22-97 blue on panel
+27:98-118 on panel
 27:119-119 yellow on panel
 28:21-21 line
 28:22-22 yellow on panel

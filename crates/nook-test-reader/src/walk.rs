@@ -362,7 +362,8 @@ pub(crate) fn text(node: Node<'_>, source: &str) -> String {
     // The nodes that are left, the next one last.
     let mut left = vec![node];
     while let Some(node) = left.pop() {
-        if node.is_extra() {
+        // In Ruby, the text of a heredoc can be anywhere, like a comment.
+        if node.is_extra() && node.kind() != "heredoc_body" {
             continue;
         }
         // In Python, the text of a string has only its escapes as children.

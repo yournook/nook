@@ -56,6 +56,7 @@ mod spawn;
 pub mod start;
 pub mod status;
 mod step;
+pub mod stop;
 pub mod store;
 pub mod subscription;
 pub mod supervisor;

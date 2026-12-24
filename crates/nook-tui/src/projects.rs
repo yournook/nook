@@ -231,11 +231,20 @@ impl App {
             KeyCode::Char(' ') => self.menu = Some(0),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),
-            KeyCode::Char('e') if !self.spaces.is_empty() => {
+            // Without a project, no dialog opens about one.
+            KeyCode::Char('e') => {
                 let project = self.spaces.shown().project.clone();
                 self.open_project_form(Change::Rename(project));
             }
-            KeyCode::Char('D') if !self.spaces.is_empty() => {
+            KeyCode::Char('s') => {
+                let space = self.spaces.shown();
+                let project = space.project.clone();
+                self.open_project_form(match space.live.stop() {
+                    Some(_) => Change::Start(project),
+                    None => Change::Stop(project),
+                });
+            }
+            KeyCode::Char('D') => {
                 let project = self.spaces.shown().project.clone();
                 self.open_project_form(Change::Remove(project));
             }
@@ -632,7 +641,7 @@ mod tests {
                 assert!(app.to_session.is_empty(), "{what}");
                 assert!(app.form.is_none(), "{what}: a dialog for a task opened");
                 // The keys that manage projects open a dialog about one.
-                let manages = matches!(key.code, KeyCode::Char('n' | 'e' | 'D'))
+                let manages = matches!(key.code, KeyCode::Char('n' | 'e' | 's' | 'D'))
                     && key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
                 assert_eq!(app.project_form.is_some(), manages, "{what}");
                 assert!(app.details.is_none() && app.talk.is_none(), "{what}");

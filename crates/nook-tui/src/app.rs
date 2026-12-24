@@ -304,9 +304,9 @@ pub(crate) struct App {
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
-    /// What the daemon knows of the usage of Claude Code, or `None` without a
+    /// What the daemon knows of the usage of each kind of agent, or `None` without a
     /// connection to it.
-    pub(crate) usage: Option<Usage>,
+    pub(crate) usage: Option<Vec<Usage>>,
     /// Whether the dialog with the usage is open, over everything else.
     pub(crate) shows_usage: bool,
     /// The dialog about a pull request or an issue, over everything else. It is boxed, so

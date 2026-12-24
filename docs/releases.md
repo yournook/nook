@@ -63,7 +63,7 @@ git push origin --delete release-test/1
 
 ## Check the draft
 
-1. The draft has seven files: four archives, `install.sh`, `nook.rb`, and `SHA256SUMS`.
+1. The draft has seven files: four archives, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite.
 2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what a user does not notice, join what belongs together, and begin with what somebody has to do after the update. If `VERSION` was raised, say that an older `nook` cannot open the database any more. For the first release, write the notes yourself.
 3. Install from the files of the draft on your own machine, and run a task:
 
@@ -80,6 +80,26 @@ If something is wrong, delete the draft and the tag, repair it on `main`, and be
 1. Publish the draft on GitHub as the latest release. From then on, [the command to install Nook](install.md) and `nook self update` get it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
 2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are filled in from the files of the release. Then `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
 3. After the first release, take the note at the top of [Install Nook](install.md) out.
+
+## When a new license appears
+
+`THIRD-PARTY-LICENSES.txt` has the licenses of everything that is built into `nook`. The workflow makes it from `Cargo.lock` with [cargo-about](https://github.com/EmbarkStudios/cargo-about) and [scripts/licenses.py](../scripts/licenses.py), before it builds anything. If the job "Collect the licenses" fails, its log says which of these it is:
+
+- **A library has a license that nobody has agreed to.** cargo-about names both. Read the license, and find out what it asks of a program that contains the library.
+  - If it only asks for its text to go with each copy, like MIT and BSD, add its [SPDX name](https://spdx.org/licenses/) to `accepted` in [scripts/about.toml](../scripts/about.toml), and say in the pull request why that is fine.
+  - If it asks for more, such as the source code of the whole program, like the GPL, or if you are not sure, do not add it. Use another library.
+- **A crate contains C code that `scripts/licenses.py` does not name.** cargo-about knows only the license of the crate. Look in the crate for the C code and its license, and add them to `C_CODE` in the script.
+
+The script does not notice if a crate that is in `C_CODE` already gets other C code. So look for it when you update one of them.
+
+A note in the log that there is no file with a license does not stop the workflow. It names libraries that do not contain the text of their license. The file then has the usual text, and the authors if the library names them.
+
+To try a change on your own machine, install the version of cargo-about that [the workflow](../.github/workflows/release.yml) names. The first argument is the file with the license of musl. Any other text does for a try:
+
+```sh
+cargo install cargo-about@0.8.2 --locked --all-features
+python3 scripts/licenses.py LICENSE target/THIRD-PARTY-LICENSES.txt
+```
 
 ## Update an action
 

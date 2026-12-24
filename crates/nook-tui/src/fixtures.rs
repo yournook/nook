@@ -53,6 +53,7 @@ mod queue;
 mod retry;
 mod schedule;
 mod signals;
+mod stop;
 mod talk;
 mod usage;
 

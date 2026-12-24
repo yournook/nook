@@ -171,7 +171,8 @@ impl Scheduler {
         commit: String,
     ) -> Result<(), Error> {
         match self.bring_up_to_date(project, id, AFTER_MERGE) {
-            Ok(_) | Err(Error::HeldBack { .. }) => Ok(()),
+            // The start of a stopped project comes back here too.
+            Ok(_) | Err(Error::HeldBack { .. } | Error::ProjectStopped { .. }) => Ok(()),
             Err(error) => self.leave_to_user(project, id, commit, &error, true),
         }
     }

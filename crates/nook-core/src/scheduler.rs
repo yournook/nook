@@ -13,7 +13,8 @@
 //! When a task ends or is approved, the scheduler starts queued tasks until one of the limits
 //! is reached again. They are read from both `nook.toml` files each time, so a
 //! change takes effect without a restart. After a lower limit, the tasks that run go on,
-//! and none starts until there are fewer.
+//! and none starts until there are fewer. In a project that the user stopped, none starts at
+//! all, see [`crate::stop`].
 //!
 //! At most one exclusive check runs at a time, over the tasks of every project. The
 //! others wait in the order in which they got there, see [`crate::exclusive`], and
@@ -54,6 +55,7 @@ mod run_all;
 mod session;
 mod share;
 mod status;
+mod stop;
 mod subscription;
 mod task_log;
 mod trial;
@@ -481,8 +483,10 @@ impl Scheduler {
             return Ok(());
         };
         let (project, id, reason) = (project.clone(), task.id, describe(&error));
+        // Only a step that waited for the start of its project leaves this to be recorded here.
+        let by_user = matches!(error, Error::Interrupted { .. });
         self.until_store_works(id, "could not record how the task ended", move |this| {
-            this.record_error(&project, id, reason.clone())
+            this.record_error(&project, id, reason.clone(), by_user)
         })
         .await
     }
@@ -515,11 +519,19 @@ impl Scheduler {
         self.0.stores.open(project)
     }
 
-    /// Moves the task to Error because of `reason`, unless it is not active.
-    fn record_error(&self, project: &ProjectName, id: TaskId, reason: String) -> Result<(), Error> {
+    /// Moves the task to Error because of `reason`, unless it is not active. `by_user` is
+    /// whether the user interrupted it.
+    fn record_error(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        reason: String,
+        by_user: bool,
+    ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
         let state = store.task(id)?.state;
         let trigger = match state {
+            _ if by_user && state.is_active() => Trigger::Interrupted,
             TaskState::Preparing => Trigger::PreparationFailed,
             TaskState::Running => Trigger::AgentFailed,
             TaskState::Verifying => Trigger::CheckNotStarted,

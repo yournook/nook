@@ -1,2 +1,8 @@
 {"type":"remove_project","project":"app"}
+{"type":"stop_project","project":"app","reason":"the disk is full","now":true}
+{"type":"stop_project","project":"app","now":false}
+{"type":"start_project","project":"app"}
 {"type":"project_removed"}
+{"type":"project_stop","stop":{"by":"nook","reason":"while task 7 ran, hooks/pre-commit changed","at_ms":1700000000123}}
+{"type":"project_stop","stop":{"by":"user","reason":null,"at_ms":1700000000123}}
+{"type":"project_stop","stop":null}

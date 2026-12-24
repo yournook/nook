@@ -208,7 +208,8 @@ fn pull_request_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str,
     ]
 }
 
-/// The pictures of the usage of Claude Code.
+/// The pictures of the usage of Claude Code alone. [`usage_of_two_screens`] has those with
+/// Codex.
 fn usage_pictures(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let with = |usage, keys| {
         let mut app = board(scheme, size);
@@ -445,6 +446,7 @@ fn write_pictures() {
                 pull_request_pictures(scheme, size),
                 pull_request_screens(scheme, size),
                 usage_pictures(scheme, size),
+                usage_of_two_screens(scheme, size),
                 running_pictures(scheme, size),
                 asked_screens(scheme, size),
                 left_screens(scheme, size),
@@ -453,6 +455,7 @@ fn write_pictures() {
                 operations_screens(scheme, size),
                 queue_screens(scheme, size),
                 earlier_screens(scheme, size),
+                stop_screens(scheme, size),
                 schedule_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {

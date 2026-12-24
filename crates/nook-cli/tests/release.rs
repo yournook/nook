@@ -17,6 +17,7 @@ const INSTALL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/instal
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
 const CARGO_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const LICENSES: &str = "The licenses of the libraries\n";
 
 const TARGETS: [&str; 4] = [
     "aarch64-apple-darwin",
@@ -103,7 +104,12 @@ impl Machine {
 
     fn package(&self, target: &str, program: &str) {
         fs::write(self.path("program"), program).expect("the program should be written");
-        succeeded(&self.release(&["package", "program", target, "files"]));
+        self.package_file("program", target);
+    }
+
+    fn package_file(&self, program: &str, target: &str) {
+        fs::write(self.path("licenses"), LICENSES).expect("the licenses should be written");
+        succeeded(&self.release(&["package", program, target, "files", "licenses"]));
     }
 
     fn assemble(&self) {
@@ -170,7 +176,7 @@ fn the_nook_of_this_build_is_installed_and_prints_its_version() {
         machine.package(target, "#!/bin/sh\nexit 1\n");
     }
     let nook = env!("CARGO_BIN_EXE_nook");
-    succeeded(&machine.release(&["package", nook, &this, "files"]));
+    machine.package_file(nook, &this);
     machine.assemble();
     machine.install_an_old_one();
 
@@ -484,13 +490,36 @@ fn a_release_has_the_archives_the_script_the_formula_and_the_checksums() {
         );
         assert!(formula.contains(&expected), "{expected}: {formula}");
     }
-    let archive = "files/nook-x86_64-apple-darwin.tar.gz";
-    let mut tar = machine.command("tar");
-    let listed = tar.args(["-tzf", archive]).output();
-    assert_eq!(
-        succeeded(&listed.expect("tar should run")),
-        "nook\nLICENSE\n"
-    );
+    let licenses = "prefix.install \"THIRD-PARTY-LICENSES.txt\"\n";
+    assert!(formula.contains(licenses), "{formula}");
+    for target in TARGETS {
+        let archive = format!("files/nook-{target}.tar.gz");
+        let tar = |arguments: &[&str]| {
+            let output = machine.command("tar").args(arguments).output();
+            succeeded(&output.expect("tar should run"))
+        };
+        assert_eq!(
+            tar(&["-tzf", &archive]),
+            "nook\nLICENSE\nTHIRD-PARTY-LICENSES.txt\n"
+        );
+        let licenses = tar(&["-xzOf", &archive, "THIRD-PARTY-LICENSES.txt"]);
+        assert_eq!(licenses, LICENSES);
+    }
+}
+
+#[test]
+fn an_archive_without_the_licenses_of_the_libraries_is_refused() {
+    let machine = Machine::without_files();
+    fs::write(machine.path("program"), "").expect("the program should be written");
+    fs::write(machine.path("empty"), "").expect("the file should be written");
+    for licenses in ["missing", "empty"] {
+        let output = machine.release(&["package", "program", TARGETS[0], "files", licenses]);
+
+        assert!(!output.status.success());
+        let says = format!("error: there are no licenses of the libraries in {licenses}\n");
+        assert_eq!(stderr_of(&output), says);
+        assert_eq!(names_in(&machine.path("files")), [""; 0]);
+    }
 }
 
 #[test]

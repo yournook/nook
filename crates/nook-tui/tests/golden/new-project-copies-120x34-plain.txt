@@ -31,7 +31,7 @@
                      ││                                                                          │sswords as fast as…  │
                      ││  enter create   n no file   esc cancel   ← → space  choose kinds         │─────────────────────╯
   + add a project    │╰────────────────────────────────────────────────────────── ↑ 0  ↓ 4 more ─╯
-  enter go to the board   n add   e edit   D remove   esc back   b hide
+  enter go to the board   n add   e edit   s stop   D remove   esc back   b hide
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -206,5 +206,6 @@
 33:26-26 bold
 33:34-34 bold
 33:43-43 bold
-33:54-56 bold
-33:65-65 bold
+33:52-52 bold
+33:63-65 bold
+33:74-74 bold

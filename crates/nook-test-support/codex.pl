@@ -11,6 +11,9 @@ use Digest::SHA qw(sha256_hex);
 use JSON::PP;
 
 my ($dir, @args) = @ARGV;
+# The board asks it for the usage while it also runs for a task. It knows none, and must not
+# make the calls of the task a second time.
+exit 1 if @args && $args[0] eq 'app-server';
 my $json = JSON::PP->new->utf8->canonical->allow_nonref;
 my $home = $ENV{CODEX_HOME} || "$ENV{HOME}/.codex";
 my $file = "$home/config.toml";
@@ -186,7 +189,7 @@ sub run_hooks {
     my ($event, %input) = @_;
     spew("$dir/input.json", {
         session_id => 'fake',
-        transcript_path => "$home/sessions/fake.jsonl",
+        transcript_path => "$dir/transcript.jsonl",
         hook_event_name => $event,
         cwd => getcwd(),
         model => 'mock-model',
@@ -220,3 +223,7 @@ for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     run_hooks('PostToolUse', %call);
 }
 spew("$dir/results.json", \@results);
+if (-e "$dir/failure") {
+    print slurp("$dir/failure");
+    exit 1;
+}

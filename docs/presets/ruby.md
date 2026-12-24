@@ -39,6 +39,14 @@ A project gets only the gates for what it has. Nook looks for the gems in the `G
 - Brakeman checks the whole application. If it already warns on your default branch, every task fails. Put those warnings into `config/brakeman.ignore` first.
 - The agent may run the commands of the gates, but not `bin/rails db:migrate`. To let it write migrations and update the schema, add `"Bash(bin/rails db:migrate *)"` to `args`.
 
+### Mutation testing
+
+A gate with [mutant](https://github.com/mbj/mutant) is in the file as a comment. It changes the Ruby code that differs from the branch `main`, and tells whether a test notices. mutant is free only for open source projects. Any other project needs a commercial license. To use it:
+
+1. Add mutant and its integration for RSpec or Minitest to the `Gemfile`.
+2. Write its settings into `.mutant.yml`: how to load your code, which classes to change, and which kind of license you use.
+3. Remove the `#` signs. If your tasks start from another branch than `main`, name that one in the command.
+
 ## The test database
 
 Tasks run at the same time. If their tests use the same database on a server, they change and delete each other's rows. The adapter for `test` in `config/database.yml` decides what the `nook.toml` does about that:
@@ -97,8 +105,17 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 
 | Files | Rule |
 |---|---|
-| `.rubocop.yml`, `.rubocop_todo.yml`, `.standard.yml`, `.standard_todo.yml`, `.rspec`, `config/brakeman.ignore`, and `config/brakeman.yml` | Protected |
-| `*_test.rb`, `*_spec.rb`, and everything in `test` and `spec` | Protected, but a task may add new ones |
+| `.rubocop.yml`, `.rubocop_todo.yml`, `.standard.yml`, `.standard_todo.yml`, `.rspec`, `config/brakeman.ignore`, `config/brakeman.yml`, `.mutant.yml`, `mutant.yml`, and `config/mutant.yml` | Protected |
+| `spec_helper.rb`, `rails_helper.rb`, `test_helper.rb`, and everything in `__snapshots__`, `cassettes`, and `fixtures` | Protected, but a task may add new ones |
 | `Gemfile`, `Gemfile.lock`, gemspecs, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
+
+The test files are not protected, because Nook compares the tests in them, those of RSpec, Minitest, Rails, and test-unit. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. For example, Nook does not look into shared examples or helpers for the assertions of a test. To see every changed file in `spec`, also the shared examples and helpers in `spec/support`, add this rule:
+
+```toml
+[[protect]]
+paths = ["spec/**"]
+reason = "Tests"
+added = false
+```
 
 If a repository is of several kinds, such as this one and JavaScript, a rule that they share, such as the one for CI, is written once.

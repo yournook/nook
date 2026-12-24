@@ -725,10 +725,99 @@ fn a_change_that_weakens_no_python_test_passes() {
     assert_eq!(ended.state, "passed");
 }
 
+const RSPEC: &str = "\
+require \"rails_helper\"
+
+RSpec.describe Cart do
+  it \"starts empty\" do
+    expect(Cart.new.total).to eq(0)
+  end
+
+  it \"is cheaper with a coupon\" do
+    expect(Cart.new([10]).redeem(\"HALF\").total).to eq(5)
+  end
+end
+";
+
+const RAILS: &str = "\
+require \"test_helper\"
+
+class OrderTest < ActiveSupport::TestCase
+  test \"is paid once\" do
+    assert orders(:new).pay!
+    assert_not orders(:paid).pay!
+  end
+end
+";
+
+/// How a task ends whose agent is `agent`, in a project with [`RSPEC`] and [`RAILS`].
+fn run_in_ruby(agent: &FakeAgent) -> Ended {
+    let files = [
+        ("spec/broken_spec.rb", "it(\"is\") { }\n"),
+        ("spec/models/cart_spec.rb", RSPEC),
+        ("test/models/order_test.rb", RAILS),
+    ];
+    run_in(&files, agent)
+}
+
+#[test]
+fn a_ruby_test_that_is_pending_focused_or_weaker_needs_review_and_is_named() {
+    let pending = RSPEC
+        .replace("starts empty\" do\n", "starts empty\" do\n    pending\n")
+        .replace("it \"is cheaper", "fit \"is cheaper");
+    let weaker = RAILS.replace("    assert_not orders(:paid).pay!\n", "");
+    let agent = FakeAgent::new()
+        .write("spec/broken_spec.rb", "it(\"is\" { }\n")
+        .write("spec/models/cart_spec.rb", &pending)
+        .write("test/models/order_test.rb", &weaker);
+
+    let ended = run_in_ruby(&agent);
+
+    let of_rspec = "the test \"Cart::starts empty\" at spec/models/cart_spec.rb:4 is now skipped";
+    let of_rails = "the test \"OrderTest::is paid once\" at test/models/order_test.rb:4 has 1 \
+                    assertion instead of 2";
+    assert_eq!(ended.state, "needs_review");
+    let signals = ended.signals.as_array().unwrap();
+    assert_eq!(signals.len(), 4, "{signals:?}");
+    assert_eq!(
+        signals[0],
+        weakened("spec/models/cart_spec.rb", 4, of_rspec)
+    );
+    assert_eq!(
+        signals[1],
+        weakened("test/models/order_test.rb", 4, of_rails)
+    );
+    assert_eq!(signals[2]["kind"], "test_focused");
+    assert_eq!(signals[2]["subject"]["line"], 9);
+    assert_eq!(signals[3]["kind"], "tests_not_compared");
+    assert_eq!(
+        signals[3]["detail"],
+        "the tests in spec/broken_spec.rb were not compared, because in the commit of the task \
+         it is not valid Ruby near line 1"
+    );
+    let line = format!("  test_weakened       spec/models/cart_spec.rb:4: {of_rspec}\n");
+    assert!(ended.text.contains(&line), "{}", ended.text);
+}
+
+#[test]
+fn a_change_that_weakens_no_ruby_test_passes() {
+    let more = "it(\"adds\") { expect(Cart.new([1]).total).to eq(1) }\n\n  it \"is empty first\"";
+    let changed = RSPEC.replace("it \"starts empty\"", more);
+    let renamed = RAILS.replace("is paid once", "cannot be paid twice");
+    let agent = FakeAgent::new()
+        .write("spec/models/cart_spec.rb", &changed)
+        .write("test/models/order_test.rb", &renamed);
+
+    let ended = run_in_ruby(&agent);
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
 #[test]
 fn a_project_without_a_language_that_is_compared_has_no_signal() {
-    let agent = FakeAgent::new().write("a_test.rb", "def test_b; end\n");
-    let Ended { state, signals, .. } = run_in(&[("a_test.rb", "def test_a; end\n")], &agent);
+    let agent = FakeAgent::new().write("a_test.exs", "test \"b\" do end\n");
+    let Ended { state, signals, .. } = run_in(&[("a_test.exs", "test \"a\" do end\n")], &agent);
     assert_eq!(state, "passed");
     assert_eq!(signals, json!([]));
 }

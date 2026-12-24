@@ -6,9 +6,9 @@ use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use nook_agent::UsageQuery;
-use tokio::io::{AsyncRead, AsyncReadExt};
-use tokio::process::Command;
+use nook_agent::{Dialog, Kind, Step, UsageQuery};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{ChildStdin, Command};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
@@ -27,11 +27,15 @@ use crate::text::{plain, short_line};
 /// busy machine. Nobody waits for it in front of the screen.
 const TIMEOUT: Duration = Duration::from_mins(2);
 
+/// How long an agent that has answered in a [`Dialog`] may take to end by itself. It may be
+/// writing something down, such as a new login, which a kill would cut off.
+const GOODBYE: Duration = Duration::from_secs(10);
+
 /// The most bytes that are read of each output.
 const OUTPUT_LIMIT: u64 = 4 * 1024 * 1024;
 
-/// Asks the first agent of the user that can tell its usage.
-#[derive(Debug)]
+/// Asks the first agent of a kind that the user has.
+#[derive(Debug, Clone)]
 pub(crate) struct Asker {
     pub(crate) nook: NookDir,
     /// The one that the `[env]` of a project is applied to.
@@ -39,15 +43,15 @@ pub(crate) struct Asker {
 }
 
 impl Asker {
-    /// Finds out the usage, and calls `begins` if there is an agent to ask. If this
+    /// Finds out the usage of `kind`, and calls `begins` if there is an agent to ask. If this
     /// is dropped, what it started is killed.
-    pub(crate) async fn ask(&self, begins: impl FnOnce()) -> Finding {
-        self.ask_within(TIMEOUT, begins).await
+    pub(crate) async fn ask(&self, kind: Kind, begins: impl FnOnce()) -> Finding {
+        self.ask_within(TIMEOUT, kind, begins).await
     }
 
-    async fn ask_within(&self, limit: Duration, begins: impl FnOnce()) -> Finding {
+    async fn ask_within(&self, limit: Duration, kind: Kind, begins: impl FnOnce()) -> Finding {
         let (nook, environment) = (self.nook.clone(), self.environment.clone());
-        let found = spawn_blocking(move || find(&nook, &environment)).await;
+        let found = spawn_blocking(move || find(kind, &nook, &environment)).await;
         let result = match found {
             Ok(Ok(None)) => return Finding::NotUsed,
             Ok(Ok(Some(question))) => {
@@ -60,7 +64,7 @@ impl Asker {
         match result {
             Ok(report) => Finding::Reported(report),
             Err(reason) => {
-                tracing::info!(reason, "the usage is unavailable");
+                tracing::info!(kind = kind.name(), reason, "the usage is unavailable");
                 Finding::Unavailable {
                     reason,
                     earlier: None,
@@ -70,15 +74,15 @@ impl Asker {
     }
 }
 
-/// The question for the first agent of any project that can tell its usage. A project whose
-/// settings cannot be read has none.
-fn find(nook: &NookDir, environment: &Environment) -> Result<Option<Question>, Error> {
+/// The question for the first agent of `kind` in any project. A project whose settings cannot
+/// be read has none.
+fn find(kind: Kind, nook: &NookDir, environment: &Environment) -> Result<Option<Question>, Error> {
     let projects = Registry::load(nook)?.in_order_added();
     Ok(projects.into_iter().find_map(|project| {
         let (_, loaded) = load_project(nook, &project.name).ok()?;
         let environment = environment.with_overrides(&loaded.config.env);
         let mut agents = loaded.config.agents.iter();
-        agents.find_map(|agent| Question::to(agent, &environment))
+        agents.find_map(|agent| Question::to(agent, kind, &environment))
     }))
 }
 
@@ -94,10 +98,14 @@ struct Question {
 }
 
 impl Question {
-    /// The question to `agent`, if it can tell its usage. Until the first release, an agent
-    /// without a kind is asked as the one that it probably is.
-    fn to(agent: &Agent, environment: &Environment) -> Option<Self> {
-        let kind = agent.probable_kind()?;
+    /// The question to `agent`, if it is of this `kind`, which can tell its usage. Until the
+    /// first release, an agent without a kind is asked too, but only if it probably is of the
+    /// one that was asked before there were kinds.
+    fn to(agent: &Agent, kind: Kind, environment: &Environment) -> Option<Self> {
+        let says_so = agent.kind.is_some() || kind == Kind::of_template();
+        if !says_so || agent.probable_kind() != Some(kind) {
+            return None;
+        }
         let program = &agent.command;
         // A path in the worktree of a task means nothing outside of it.
         if program.contains('/') && !Path::new(program).is_absolute() {
@@ -116,12 +124,13 @@ impl Question {
     async fn ask(&self, dir: &Path, limit: Duration) -> Result<Report, String> {
         let Self { title, program, .. } = self;
         let mut command = std::process::Command::new(program);
+        let dialog = self.query.dialog;
         self.environment
             .apply_alone(&mut command)
             .args(self.query.args)
             .envs(self.query.env.iter().copied())
             .current_dir(dir)
-            .stdin(Stdio::null())
+            .stdin(dialog.map_or_else(Stdio::null, |_| Stdio::piped()))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut command = Command::from(command);
@@ -133,11 +142,25 @@ impl Question {
             .and_then(ProcessGroup::orphan)
             .map(KillOnDrop::new);
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+        let stdin = child.stdin.take();
         let ended = timeout(limit, async {
-            let (stdout, stderr) = tokio::try_join!(read_all(stdout), read_all(stderr))?;
-            Ok::<_, std::io::Error>((child.wait().await?, stdout, stderr))
+            let stdout = async {
+                match (dialog, stdin, stdout) {
+                    (Some(dialog), Some(stdin), Some(stdout)) => {
+                        converse(dialog, stdin, stdout).await
+                    }
+                    (_, _, stdout) => Ok(read_all(stdout).await?),
+                }
+            };
+            let stderr = async { Ok(read_all(stderr).await?) };
+            let (stdout, stderr) = tokio::try_join!(stdout, stderr)?;
+            Ok((child.wait().await?, stdout, stderr))
         })
         .await;
+        if let Ok(Err(Early::Answered(_))) = ended {
+            // It ends with its input, which is closed now. If it does not, it is killed below.
+            let _ = timeout(GOODBYE, child.wait()).await;
+        }
         // Without this, nobody would reap a process that timed out.
         drop(child);
         if let Some(group) = group
@@ -148,8 +171,52 @@ impl Question {
         match ended {
             Ok(Ok((status, stdout, _))) if status.success() => (self.query.read)(&stdout),
             Ok(Ok((status, _, stderr))) => Err(failure(title, status, &stderr)),
-            Ok(Err(error)) => Err(format!("The answer of {title} could not be read: {error}")),
+            Ok(Err(Early::Answered(stdout))) => (self.query.read)(&stdout),
+            Ok(Err(Early::Failed(error))) => {
+                Err(format!("The answer of {title} could not be read: {error}"))
+            }
             Err(_) => Err(format!("{title} did not answer within {limit:?}.")),
+        }
+    }
+}
+
+/// Why nobody listens until an agent ends.
+#[derive(Debug)]
+enum Early {
+    /// It has said all that it was asked for, which is this.
+    Answered(Vec<u8>),
+    Failed(std::io::Error),
+}
+
+impl From<std::io::Error> for Early {
+    fn from(error: std::io::Error) -> Self {
+        Self::Failed(error)
+    }
+}
+
+/// Talks with an agent as `dialog` says. Returns what it has printed if it ends before the
+/// dialog does.
+async fn converse(
+    dialog: Dialog,
+    mut stdin: ChildStdin,
+    stdout: impl AsyncRead + Unpin,
+) -> Result<Vec<u8>, Early> {
+    let mut stdout = BufReader::new(stdout.take(OUTPUT_LIMIT));
+    let mut output = Vec::new();
+    let mut text = Some(dialog.opening);
+    loop {
+        if let Some(text) = text.take() {
+            // It fails if the agent has ended. Its output and exit code say why.
+            let _ = stdin.write_all(text.as_bytes()).await;
+        }
+        let start = output.len();
+        if stdout.read_until(b'\n', &mut output).await? == 0 {
+            return Ok(output);
+        }
+        match (dialog.next)(&output[start..]) {
+            Step::Wait => {}
+            Step::Say(next) => text = Some(next),
+            Step::End => return Err(Early::Answered(output)),
         }
     }
 }
@@ -183,7 +250,7 @@ mod tests {
     use std::path::Path;
     use std::time::{Duration, Instant};
 
-    use nook_agent::Kind;
+    use nook_agent::{Kind, Step};
     use nook_test_support::{
         OTHER_AGENT, TempHome, TestRepo, live_processes_in_group, run_until_stopped, test_is_there,
         wait_until, wait_until_exists, write_executable,
@@ -192,7 +259,7 @@ mod tests {
     use tokio::task::spawn_blocking;
     use tokio::time::{advance, pause, resume};
 
-    use super::{Asker, Question, read_all};
+    use super::{Asker, GOODBYE, Question, read_all};
     use crate::config::{Config, ConfigFile, Settings};
     use crate::environment::Environment;
     use crate::paths::NookDir;
@@ -216,8 +283,13 @@ mod tests {
         Kind::of_template().program()
     }
 
-    fn kind_line() -> String {
-        format!("kind = \"{}\"", Kind::of_template().name())
+    /// The kind that is asked in a [`Dialog`](nook_agent::Dialog).
+    fn codex() -> Kind {
+        "codex".parse().unwrap()
+    }
+
+    fn kind_line(kind: Kind) -> String {
+        format!("kind = \"{}\"", kind.name())
     }
 
     fn recorded() -> Report {
@@ -269,29 +341,41 @@ mod tests {
             group_in(&self.home.path().join("pid"))
         }
 
-        /// Waits until the agent runs.
-        async fn started(&self) {
-            let pid = self.home.path().join("pid");
-            spawn_blocking(move || group_in(&pid)).await.unwrap();
+        /// The agent has the kind `codex` and runs `script`.
+        fn codex(script: &str) -> Self {
+            Self::with_program("wrapper", &kind_line(codex()), Some(script))
         }
 
-        /// Lets the clock that measures the limit jump by `time` once the agent runs.
-        async fn jump(&self, time: Duration) {
-            self.started().await;
+        /// What came of asking for the usage of the kind that `nook init` writes.
+        async fn ask(&self, begins: impl FnOnce()) -> Finding {
+            self.asker.ask(Kind::of_template(), begins).await
+        }
+
+        /// Waits until the agent has written its ID into the file `name`. It writes `pid`
+        /// when it starts.
+        async fn has_written(&self, name: &str) {
+            let file = self.home.path().join(name);
+            spawn_blocking(move || group_in(&file)).await.unwrap();
+        }
+
+        /// Lets the clock that measures the limits jump by `time` once the agent has written
+        /// the file `name`.
+        async fn jump(&self, time: Duration, name: &str) {
+            self.has_written(name).await;
             pause();
             advance(time).await;
             resume();
         }
 
-        async fn reason(&self, limit: Duration) -> String {
-            match self.asker.ask_within(limit, || {}).await {
+        async fn reason(&self, kind: Kind) -> String {
+            match self.asker.ask_within(LONG, kind, || {}).await {
                 Finding::Unavailable { reason, .. } => reason,
                 other => panic!("{other:?}"),
             }
         }
     }
 
-    /// The ID that an agent writes into the file `pid` when it starts.
+    /// The ID of an agent, which it writes into the file `pid`.
     fn group_in(pid: &Path) -> u32 {
         wait_until(LONG, || {
             let text = fs::read_to_string(pid).unwrap_or_default();
@@ -314,7 +398,7 @@ mod tests {
         let fixture = Fixture::new(Some(&script));
 
         let mut has_begun = false;
-        let finding = fixture.asker.ask(|| has_begun = true).await;
+        let finding = fixture.ask(|| has_begun = true).await;
 
         assert!(has_begun);
         assert_eq!(finding, Finding::Reported(recorded()));
@@ -338,20 +422,102 @@ mod tests {
     #[tokio::test]
     async fn a_wrapper_is_asked_only_if_it_has_a_kind() {
         let wrapper = |kind| Fixture::with_program("wrapper", kind, Some(&answering()));
-        let kind = kind_line();
-        let finding = wrapper(&kind).asker.ask(|| {}).await;
+        let kind = kind_line(Kind::of_template());
+        let finding = wrapper(&kind).ask(|| {}).await;
         assert_eq!(finding, Finding::Reported(recorded()));
 
         let never = || panic!("nothing is asked");
-        assert_eq!(wrapper("").asker.ask(never).await, Finding::NotUsed);
+        assert_eq!(wrapper("").ask(never).await, Finding::NotUsed);
+    }
+
+    /// Answers like `codex app-server`, writes down what it is asked, and then waits for the
+    /// end of its input.
+    const TALKING: &str = "read -r hello\necho \"$hello\" > \"$home/asked\"\n\
+        echo '{\"id\":1,\"result\":{}}'\n\
+        read -r ready\nread -r question\n\
+        printf '%s\\n' \"$ready\" \"$question\" >> \"$home/asked\"\n\
+        echo '{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":41}}}}'\n\
+        cat > /dev/null\n";
+
+    #[tokio::test]
+    async fn codex_answers_in_a_dialog_and_may_tidy_up_after_it() {
+        let script = format!("{TALKING}echo tidy > \"$home/left\"\nexit 1");
+        let fixture = Fixture::codex(&script);
+
+        let mut has_begun = false;
+        let finding = fixture.asker.ask(codex(), || has_begun = true).await;
+
+        assert!(has_begun);
+        let Finding::Reported(report) = finding else {
+            panic!("{finding:?}");
+        };
+        assert_eq!(report.limits[0].percent, 41);
+        assert_eq!(fixture.written("left"), "tidy\n");
+        let dialog = codex().usage().unwrap().dialog.unwrap();
+        let Step::Say(question) = (dialog.next)(b"{\"id\":1,\"result\":{}}") else {
+            panic!("it asks nothing");
+        };
+        let expected = format!("{}{question}", dialog.opening);
+        assert_eq!(fixture.written("asked"), expected);
+    }
+
+    #[tokio::test]
+    async fn codex_that_goes_on_after_its_answer_is_stopped() {
+        let closed = format!("echo $$ > \"$home/closed\"\n{}", run_until_stopped());
+        let fixture = Fixture::codex(&format!("{TALKING}{closed}"));
+
+        let asking = fixture.asker.ask(codex(), || {});
+        let (finding, ()) = tokio::join!(asking, fixture.jump(GOODBYE, "closed"));
+
+        assert!(matches!(finding, Finding::Reported(_)), "{finding:?}");
+        assert_eq!(live_processes_in_group(fixture.group()), [0_u32; 0]);
+    }
+
+    #[tokio::test]
+    async fn codex_without_an_answer_says_why() {
+        let silent = Fixture::codex(&format!("read -r hello\n{}", run_until_stopped()));
+        let (reason, ()) = tokio::join!(silent.reason(codex()), silent.jump(LONG, "pid"));
+        assert_eq!(reason, "Codex did not answer within 30s.");
+        assert_eq!(live_processes_in_group(silent.group()), [0_u32; 0]);
+
+        for (script, expected) in [
+            (
+                "echo 'unknown command' >&2; exit 2",
+                "Codex exited with code 2: unknown command",
+            ),
+            (
+                "read -r hello; echo '{\"id\":1,\"error\":{\"message\":\"no\"}}'; cat",
+                "Codex reports no limits: no",
+            ),
+            (
+                "exit 0",
+                "The answer of Codex has a form that this version of nook does not know.",
+            ),
+        ] {
+            assert_eq!(Fixture::codex(script).reason(codex()).await, expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn each_kind_is_asked_only_for_its_own_usage() {
+        let never = || panic!("nothing is asked");
+        let fixture = Fixture::codex("exit 1");
+        assert_eq!(fixture.ask(never).await, Finding::NotUsed);
+        // Without a `kind`, nobody knows whether it is Codex.
+        for command in ["codex", known_program()] {
+            let fixture = Fixture::with_agent(TempHome::new(), command, "");
+            let finding = fixture.asker.ask(codex(), never).await;
+            assert_eq!(finding, Finding::NotUsed, "{command}");
+        }
     }
 
     #[tokio::test]
     async fn without_an_agent_that_can_be_asked_nothing_is_asked() {
         let never = || panic!("nothing is asked");
-        for (command, kind) in [("codex", ""), ("./tools/agent", &kind_line())] {
+        let kind = kind_line(Kind::of_template());
+        for (command, kind) in [("codex", ""), ("./tools/agent", &kind)] {
             let fixture = Fixture::with_agent(TempHome::new(), command, kind);
-            let finding = fixture.asker.ask(never).await;
+            let finding = fixture.ask(never).await;
             assert_eq!(finding, Finding::NotUsed, "{command}");
         }
 
@@ -360,7 +526,7 @@ mod tests {
             nook: NookDir::new(home.nook_dir()),
             environment: Environment::default(),
         };
-        let finding = asker.ask(never).await;
+        let finding = asker.ask(Kind::of_template(), never).await;
         assert_eq!(finding, Finding::NotUsed, "there is no project");
     }
 
@@ -377,9 +543,10 @@ mod tests {
         let mut agent = Config::merge(settings, Settings::default())
             .agents
             .remove(0);
-        agent.kind = Some(Kind::new(&OTHER_AGENT));
+        let kind = Kind::new(&OTHER_AGENT);
+        agent.kind = Some(kind);
 
-        let question = Question::to(&agent, &Environment::default()).unwrap();
+        let question = Question::to(&agent, kind, &Environment::default()).unwrap();
         let report = question.ask(home.path(), LONG).await.unwrap();
         assert_eq!(report.limits[0].percent, 7);
 
@@ -395,10 +562,10 @@ mod tests {
             "echo first >&2; printf '\\033[31mNot \\007logged in\\033[0m\\n\\n' >&2; exit 3",
         ));
         assert_eq!(
-            failing.reason(LONG).await,
+            failing.reason(Kind::of_template()).await,
             format!("{title} exited with code 3: Not logged in")
         );
-        let missing = Fixture::new(None).reason(LONG).await;
+        let missing = Fixture::new(None).reason(Kind::of_template()).await;
         let expected = format!("/{} could not be started", known_program());
         assert!(missing.contains(&expected), "{missing}");
     }
@@ -415,10 +582,10 @@ mod tests {
         let fixture = Fixture::new(Some(&script));
 
         let time_passes = async {
-            fixture.jump(Duration::from_secs(70)).await;
+            fixture.jump(Duration::from_secs(70), "pid").await;
             fs::write(fixture.home.path().join("go"), "").unwrap();
         };
-        let (finding, ()) = tokio::join!(fixture.asker.ask(|| {}), time_passes);
+        let (finding, ()) = tokio::join!(fixture.ask(|| {}), time_passes);
 
         assert_eq!(finding, Finding::Reported(recorded()));
     }
@@ -429,9 +596,10 @@ mod tests {
         let fixture = Fixture::new(Some(&script));
         let began = Instant::now();
 
-        let (reason, ()) = tokio::join!(fixture.reason(LONG), fixture.jump(LONG));
+        let kind = Kind::of_template();
+        let (reason, ()) = tokio::join!(fixture.reason(kind), fixture.jump(LONG, "pid"));
 
-        let title = Kind::of_template().title();
+        let title = kind.title();
         assert_eq!(reason, format!("{title} did not answer within 30s."));
         assert!(began.elapsed() < LONG);
         assert_eq!(live_processes_in_group(fixture.group()), [0_u32; 0]);
@@ -448,8 +616,8 @@ mod tests {
         let fixture = Fixture::new(Some(&script));
 
         tokio::select! {
-            finding = fixture.asker.ask(|| {}) => panic!("{finding:?}"),
-            () = fixture.started() => {}
+            finding = fixture.ask(|| {}) => panic!("{finding:?}"),
+            () = fixture.has_written("pid") => {}
         }
 
         let group = fixture.group();

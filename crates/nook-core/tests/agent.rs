@@ -554,6 +554,39 @@ async fn an_agent_that_failed_at_a_limit_says_so_and_when_it_ends() {
 }
 
 #[tokio::test]
+async fn codex_that_failed_at_a_limit_says_so_too() {
+    let home = TempHome::new();
+    let transcript = home.path().join("rollout.jsonl");
+    let window = |percent: u32, minutes: u32, ends_at: u64| {
+        serde_json::json!({
+            "used_percent": percent, "window_minutes": minutes, "resets_at": ends_at,
+        })
+    };
+    let limits = serde_json::json!({
+        "primary": window(12, 300, 1_793_500_000),
+        "secondary": window(100, 10_080, 1_793_595_600),
+    });
+    let error = serde_json::json!({ "codex_error_info": "usage_limit_exceeded" });
+    let lines = [
+        serde_json::json!({ "type": "token_count", "rate_limits": limits }),
+        serde_json::json!({ "type": "task_complete", "error": error }),
+    ];
+    let lines = lines.map(|payload| {
+        serde_json::json!({ "type": "event_msg", "payload": payload }).to_string() + "\n"
+    });
+    std::fs::write(&transcript, lines.concat()).unwrap();
+    let codex: Kind = "codex".parse().unwrap();
+
+    let task = end_with_transcripts(Some(codex), 1, &[Some(&*transcript)]).await;
+
+    assert_eq!(task.reason, "usage limit");
+    let limit = task.stopped_at_limit.unwrap().limit;
+    assert_eq!((limit.agent, limit.kind), (codex, LimitKind::Week));
+    let ends_at = limit.ends_at.duration_since(UNIX_EPOCH).unwrap();
+    assert_eq!(ends_at.as_secs(), 1_793_595_600);
+}
+
+#[tokio::test]
 async fn a_failure_without_a_proof_of_a_limit_says_the_exit_code() {
     let home = TempHome::new();
     let file = |name: &str, text: &str| {

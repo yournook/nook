@@ -1,17 +1,17 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ ? ▸ · ✓     Tasks that need you, work, wait, or │m
-  │ The projects           │             are ready.                          │m
-  │ The line on a card     │ ●           A task began to need you since you  │h
-  │ Gates                  │             last looked.                        │h
-  │ Approve, reject, drop  │ +2          Tasks that need you elsewhere.      │m
-  │ Talking to the agent   │ !           No connection. The numbers are old. │h
- W│ GitHub                 │                                                 │
-  │ Agents                 │ w           Goes to the list, or back.          │s
-  │ Keys                   │ 1-9         Goes to the project of that number. │m
-  │                        │ b           Hides the list, or shows it.        │m
+ ▌│ The columns            │ ? ▸ · ✓     Need you, at work, waiting, ready.  │m
+  │ The projects           │ ●           Needs you, and you have not looked. │m
+  │ The line on a card     │ +2          Tasks that need you elsewhere.      │h
+  │ Gates                  │ !           No connection. The numbers are old. │h
+  │ Approve, reject, drop  │ ■           Stopped. Nothing starts in it.      │m
+  │ Talking to the agent   │                                                 │h
+ W│ GitHub                 │ w           Goes to the list, or back.          │
+  │ Agents                 │ 1-9         Goes to the project of that number. │s
+  │ Keys                   │ b           Hides the list, or shows it.        │m
   │                        │ n +         In the list: adds a repository.     │m
- Q│                        │ e           In the list: changes the name.      │
+  │                        │ e           In the list: changes the name.      │m
+ Q│                        │ s           In the list: stops or starts it.    │
   │                        │ D           In the list: removes the project.   │m
  R│                        │             Nothing is deleted.                 │
   │                        │                                                 │h
@@ -56,49 +56,51 @@
 3:4-6 bold
 3:8-15 bold
 3:27-27 dim
+3:29-29 bold
 3:77-77 bold
 3:78-78 dim
 4:2-2 bold
 4:27-27 dim
-4:29-29 bold
+4:29-30 bold
 4:77-77 bold
 4:78-78 dim
 5:2-2 bold
 5:27-27 dim
+5:29-29 bold
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold
 6:27-27 dim
-6:29-30 bold
+6:29-29 bold
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
-7:29-29 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
+8:29-29 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
-9:29-29 bold
+9:29-31 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
-10:29-31 bold
+10:29-29 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
 11:27-27 dim
 11:29-29 bold
+11:31-31 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
 12:29-29 bold
-12:31-31 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim

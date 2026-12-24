@@ -1,10 +1,11 @@
-//! How much of the plan of Claude Code is used: in short in the last row of the board,
-//! and in full in a dialog.
+//! How much of the plan of each kind of agent is used: in short in the last row of the
+//! board, and in full in a dialog.
 
 use std::time::{Duration, SystemTime};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use nook_core::config::Kind;
 use nook_core::protocol::Request;
 use nook_core::task::LimitStop;
 use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
@@ -22,19 +23,18 @@ use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
-/// What the numbers are about. Nook asks no other agent yet.
-const TOOL: &str = "claude";
-
-/// What the board says in place of the numbers while there are none.
+/// What the board says in place of the numbers of Claude Code while there are none. Of
+/// another kind it says nothing then.
 const NO_NUMBER: &str = "-";
 
 /// The columns of the last row that the usage leaves free at least: an empty one, the
 /// button `space keys`, which lists all others, and three empty ones around the usage.
 const FREE_COLUMNS: u16 = 16;
 
-/// The columns that the words for a reached limit leave free, if shorter ones are left: the
-/// buttons up to those that approve and reject a task, the name, and the empty ones around.
-const DECISION_COLUMNS: u16 = 60;
+/// The columns that the usage leaves free if there is a shorter way to say it, at a reached
+/// limit or of several kinds: the buttons up to those that approve and reject a task, and
+/// the empty ones around.
+const DECISION_COLUMNS: u16 = 52;
 
 /// How wide the dialog is at most.
 const WIDTH: u16 = 56;
@@ -100,11 +100,27 @@ pub(crate) fn clock(at: SystemTime, now: SystemTime, zone: &TimeZone) -> Option<
     Some(there.strftime(format).to_string())
 }
 
-/// What is said of one limit on the board, and whether the user should notice it.
-fn in_short(limit: &Limit, now: SystemTime) -> (String, bool) {
+/// How much the board says of one kind of agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Detail {
+    /// The 5 hours and the week, with the time that is left.
+    Both,
+    /// One limit, with the time that is left.
+    One,
+    /// Only the share of one limit.
+    Share,
+}
+
+/// A text of the board, and whether the user should notice it.
+type Part = (String, bool);
+
+/// What is said of one limit on the board.
+fn in_short(limit: &Limit, now: SystemTime, detail: Detail) -> Part {
     let mark = if limit.is_near { "! " } else { "" };
     let mut text = format!("{mark}{}%", limit.percent);
-    if let Some(at) = limit.resets_at {
+    if let Some(at) = limit.resets_at
+        && detail != Detail::Share
+    {
         text += " ";
         text += &left(at, now);
     }
@@ -115,7 +131,7 @@ fn in_short(limit: &Limit, now: SystemTime) -> (String, bool) {
 /// only one, the limit that the report marks. They have no names: their order and the
 /// time that is left tell them apart. A share from before a reset is not true
 /// anymore, so it is left out.
-fn parts(report: &Report, now: SystemTime, only_one: bool) -> Vec<(String, bool)> {
+fn parts(report: &Report, now: SystemTime, detail: Detail) -> Vec<Part> {
     let find = |is_it: &dyn Fn(&Limit) -> bool| {
         let mut limits = report.limits.iter();
         limits.find(|limit| is_it(limit) && !limit.is_over(now))
@@ -124,19 +140,26 @@ fn parts(report: &Report, now: SystemTime, only_one: bool) -> Vec<(String, bool)
     let mut shown: Vec<&Limit> = both
         .filter_map(|kind| find(&|limit| limit.kind == kind))
         .collect();
-    if only_one || shown.is_empty() {
+    if detail != Detail::Both || shown.is_empty() {
         // Without a mark, the first one is better than none.
         let marked = find(&|limit| limit.is_active);
         shown = marked.into_iter().chain(shown).take(1).collect();
     }
-    shown.into_iter().map(|it| in_short(it, now)).collect()
+    let said = shown.into_iter().map(|it| in_short(it, now, detail));
+    said.collect()
+}
+
+/// What the daemon knows of the usage of `kind`.
+fn usage_of(app: &App, kind: Kind) -> Option<&Usage> {
+    let mut usages = app.usage.iter().flatten();
+    usages.find(|usage| usage.kind == kind)
 }
 
 /// Whether the limit at which an agent stopped still holds. It does not after its end, and if
-/// Claude Code said later that the limit is not even near, or that credits pay now. A share
+/// the agent said later that the limit is not even near, or that credits pay now. A share
 /// that is only a little too low can be from right before the limit.
 pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
-    let numbers = app.usage.as_ref().and_then(|it| it.numbers(app.clock));
+    let numbers = usage_of(app, stop.limit.agent).and_then(|it| it.numbers(app.clock));
     let is_taken_back = numbers.is_some_and(|(at, report)| {
         let mut limits = report.limits.iter();
         let is_free = limits.any(|limit| limit.kind == stop.limit.kind && !limit.is_near);
@@ -145,17 +168,18 @@ pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
     stop.limit.ends_at > app.clock && !is_taken_back
 }
 
-/// When an agent can work again, also for a person, if a limit is reached that stops every
-/// agent of the account. A limit of only one model does not. The task that stopped says it
-/// before Claude Code is asked again, whichever project it is of.
-fn reached_until(app: &App) -> Option<(SystemTime, String)> {
+/// When an agent of `kind` can work again, also for a person, if a limit is reached that
+/// stops every agent of the account. A limit of only one model does not. The task that
+/// stopped says it before the agent is asked again, whichever project it is of.
+fn reached_until(app: &App, kind: Kind) -> Option<(SystemTime, String)> {
     let stops_all = |kind| kind != LimitKind::Other;
     let tasks = app.spaces.iter().flat_map(|space| space.live.tasks());
     let stopped = tasks
         .filter_map(|task| task.stopped_at_limit)
+        .filter(|stop| stop.limit.agent == kind)
         .filter(|stop| stops_all(stop.limit.kind) && still_holds(app, stop))
         .map(|stop| stop.limit.ends_at);
-    let numbers = app.usage.as_ref().and_then(|it| it.numbers(app.clock));
+    let numbers = usage_of(app, kind).and_then(|it| it.numbers(app.clock));
     let report = numbers.map(|(_, report)| report);
     let told = report
         .filter(|report| report.credits != Some(true))
@@ -167,41 +191,113 @@ fn reached_until(app: &App) -> Option<(SystemTime, String)> {
     Some((at, clock(at, app.clock, &app.zone)?))
 }
 
-/// Says the usage at the right end of `row`, and takes its place away from the row. At a
-/// limit it says until when no agent can work, in place of the numbers. Says nothing if no
-/// agent runs Claude Code as far as is known, or if the row is too narrow.
-pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
-    // Below the width of the columns, the buttons need the room.
-    let only_one = app.layout == Layout::List;
-    let parts = if let Some((at, until)) = reached_until(app) {
-        let words = [
-            format!("! limit reached, no agent can work until {until}"),
-            format!("! limit until {until}"),
-        ];
-        let mut words = words.into_iter();
-        let fitting = words.find(|text| columns(text) + DECISION_COLUMNS <= row.width);
-        let text = fitting.unwrap_or_else(|| format!("! limit {}", left(at, app.clock)));
-        vec![(text, true)]
-    } else {
-        let Some(usage) = &app.usage else { return };
-        let is_used = match &usage.answer {
-            None => usage.asking,
-            Some(answer) => answer.finding != Finding::NotUsed,
-        };
-        if !is_used {
-            return;
+/// A kind of agent that a project uses, as far as is known.
+struct Used<'a> {
+    kind: Kind,
+    /// When its agents can work again, if a limit is reached, see [`reached_until`].
+    until: Option<(SystemTime, String)>,
+    /// What it told, if that is still true.
+    report: Option<&'a Report>,
+}
+
+/// The kinds of agents that are used, always in the same order.
+fn used(app: &App) -> Vec<Used<'_>> {
+    let all = Kind::all().filter_map(|kind| {
+        let usage = usage_of(app, kind);
+        let until = reached_until(app, kind);
+        let is_used = until.is_some() || usage.is_some_and(Usage::is_used);
+        is_used.then(|| Used {
+            kind,
+            until,
+            report: { usage.and_then(|it| it.numbers(app.clock)) }.map(|(_, report)| report),
+        })
+    });
+    all.collect()
+}
+
+impl Used<'_> {
+    /// What the board says of it beside other kinds, which can be nothing.
+    fn parts(&self, now: SystemTime, detail: Detail) -> Vec<Part> {
+        if let Some((at, until)) = &self.until {
+            let end = match detail {
+                Detail::Both => format!("until {until}"),
+                Detail::One | Detail::Share => left(*at, now),
+            };
+            return vec![(format!("! limit {end}"), true)];
         }
-        let numbers = usage.numbers(app.clock);
-        let mut parts = numbers.map_or_else(Vec::new, |(_, it)| parts(it, app.clock, only_one));
-        if parts.is_empty() {
+        let mut parts = { self.report }.map_or_else(Vec::new, |it| parts(it, now, detail));
+        if parts.is_empty() && self.kind == Kind::of_template() {
             parts.push((NO_NUMBER.to_owned(), false));
         }
         parts
-    };
-    // Two empty cells are after the name, and three between the parts.
-    let widths = parts.iter().map(|(text, _)| 3 + columns(text));
-    let width = columns(TOOL) + widths.sum::<u16>() - 1;
-    if row.width < width + FREE_COLUMNS {
+    }
+
+    /// What a row of the board that is `width` wide says if it says nothing of another kind.
+    /// `stops_all` is whether no agent can work at a limit of this kind.
+    fn parts_alone(&self, app: &App, width: u16, stops_all: bool) -> Vec<Part> {
+        let Some((_, until)) = &self.until else {
+            // Below the width of the columns, the buttons need the room.
+            let detail = if app.layout == Layout::List {
+                Detail::One
+            } else {
+                Detail::Both
+            };
+            return self.parts(app.clock, detail);
+        };
+        let long = format!("! limit reached, no agent can work until {until}");
+        let long = stops_all.then(|| vec![(long, true)]);
+        let shorter = self.parts(app.clock, Detail::Both);
+        let mut all = long.into_iter().chain([shorter]);
+        all.find(|parts| width_of(&[(self.kind, parts.clone())]) + DECISION_COLUMNS <= width)
+            .unwrap_or_else(|| self.parts(app.clock, Detail::One))
+    }
+}
+
+/// How wide the board says this. Two empty cells are after each name, and three between the
+/// parts and between the kinds.
+fn width_of(all: &[(Kind, Vec<Part>)]) -> u16 {
+    let widths = all.iter().map(|(kind, parts)| {
+        let parts = parts.iter().map(|(text, _)| columns(text) + 3);
+        columns(kind.program()) + 2 + parts.sum::<u16>()
+    });
+    widths.sum::<u16>().saturating_sub(3)
+}
+
+/// What a row of the board that is `width` wide says of each kind. If there is no room for
+/// all of them in any [`Detail`], it is the one that the user should notice most: one at a
+/// limit, then one that is near a limit, then the first.
+fn on_a_row(app: &App, width: u16) -> Vec<(Kind, Vec<Part>)> {
+    let used = used(app);
+    let is_only_one = used.len() == 1;
+    let says_something = |it: &&Used<'_>| !it.parts(app.clock, Detail::Both).is_empty();
+    let shown: Vec<_> = used.iter().filter(says_something).collect();
+    if shown.len() > 1 {
+        let details = [Detail::Both, Detail::One, Detail::Share].into_iter();
+        let mut ways = details.map(|detail| {
+            let all = shown.iter();
+            all.map(|it| (it.kind, it.parts(app.clock, detail)))
+                .collect::<Vec<_>>()
+        });
+        if let Some(way) = ways.find(|way| width_of(way) + DECISION_COLUMNS <= width) {
+            return way;
+        }
+    }
+    let first = shown.into_iter().min_by_key(|it| {
+        let parts = it.parts(app.clock, Detail::Both);
+        let stands_out = parts.iter().any(|(_, stands_out)| *stands_out);
+        (it.until.is_none(), !stands_out)
+    });
+    let alone = first.map(|it| (it.kind, it.parts_alone(app, width, is_only_one)));
+    alone.into_iter().collect()
+}
+
+/// Says the usage at the right end of `row`, and takes its place away from the row. At a
+/// limit it says until when no agent can work, in place of the numbers. Says nothing if no
+/// agent can tell its usage as far as is known, or if the row is too narrow.
+pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
+    let all = on_a_row(app, row.width);
+    let width = width_of(&all);
+    if all.is_empty() || row.width < width + FREE_COLUMNS {
         return;
     }
     row.take_right(1);
@@ -214,76 +310,120 @@ pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
     } else {
         theme.fg(Hue::Dim)
     };
-    ui.put_next(&mut rest, TOOL, name);
-    rest.take_left(2);
-    for (text, is_near) in &parts {
-        let style = if *is_near {
-            theme.bold(Hue::Yellow)
-        } else {
-            theme.fg(Hue::Dim)
-        };
-        ui.put_next(&mut rest, text, style);
-        rest.take_left(3);
+    for (kind, parts) in &all {
+        ui.put_next(&mut rest, kind.program(), name);
+        rest.take_left(2);
+        for (text, stands_out) in parts {
+            let style = if *stands_out {
+                theme.bold(Hue::Yellow)
+            } else {
+                theme.fg(Hue::Dim)
+            };
+            ui.put_next(&mut rest, text, style);
+            rest.take_left(3);
+        }
     }
 }
 
 /// One row of the dialog.
 enum Line<'a> {
-    /// The tool, and at the right how old the numbers are.
-    Head(String),
+    /// The kind of the agent, and at the right how old the numbers are.
+    Head(Kind, String),
     Limit(&'a Limit),
     Credits(bool),
     Text(String, Style),
 }
 
-/// What the dialog says.
-fn lines(usage: Option<&Usage>, now: SystemTime, look: Look, room: usize) -> Vec<Line<'_>> {
+/// The title of a failure, and under it the reason.
+fn failure<'a>(title: &str, reason: &str, look: Look, room: usize) -> Vec<Line<'a>> {
     let theme = look.theme;
-    let failure = |title: String, reason: &str| {
-        let rows = wrap_words(reason, room, REASON_ROWS).into_iter();
-        let mut all = vec![Line::Text(title, theme.bold(Hue::Red))];
-        all.extend(rows.map(|row| Line::Text(row, theme.fg(Hue::Text))));
-        all
-    };
-    let unavailable = || "usage unavailable".to_owned();
-    let Some(usage) = usage else {
-        return failure(unavailable(), "The daemon is not connected.");
-    };
+    let rows = wrap_words(reason, room, REASON_ROWS).into_iter();
+    let mut all = vec![Line::Text(title.to_owned(), theme.bold(Hue::Red))];
+    all.extend(rows.map(|row| Line::Text(row, theme.fg(Hue::Text))));
+    all
+}
+
+const UNAVAILABLE: &str = "usage unavailable";
+
+/// What the dialog says: a section for each kind that is used, and then which limits are
+/// reached.
+fn lines(app: &App, look: Look, room: usize) -> Vec<Line<'_>> {
+    let theme = look.theme;
+    let text = |text: &str| Line::Text(text.to_owned(), theme.fg(Hue::Text));
+    let mut all = Vec::new();
+    if let Some(usages) = &app.usage {
+        for usage in usages.iter().filter(|usage| usage.is_used()) {
+            if !all.is_empty() {
+                all.push(text(""));
+            }
+            all.extend(section(usage, app.clock, look, room));
+        }
+        if all.is_empty() {
+            let is_known = usages.iter().all(|usage| usage.answer.is_some());
+            all.push(text(if is_known {
+                "No agent of your projects can tell its usage."
+            } else {
+                "Nook looks for an agent that can tell its usage."
+            }));
+        }
+    } else {
+        let reason = "The daemon is not connected.";
+        all.extend(failure(UNAVAILABLE, reason, look, room));
+    }
+    // The numbers can be from before the limit.
+    let used = used(app);
+    for it in &used {
+        if let Some((_, until)) = &it.until {
+            let who = if used.len() == 1 {
+                "No agent".to_owned()
+            } else {
+                format!("No agent of {}", it.kind.title())
+            };
+            let text = format!("{who} can work until {until}.");
+            all.push(Line::Text(text, theme.bold(Hue::Yellow)));
+        }
+    }
+    all
+}
+
+/// What the dialog says of one kind of agent that is used.
+fn section(usage: &Usage, now: SystemTime, look: Look, room: usize) -> Vec<Line<'_>> {
+    let theme = look.theme;
     let numbers = usage.numbers(now);
     // The numbers have an age of their own if a later try failed.
     let answered = usage.answer.as_ref().map(|answer| answer.at);
     let updated = numbers.map(|(at, _)| at).or(answered);
     let updated = updated.map(|at| format!("updated {} ago", age(at, now)));
-    let mut all = vec![Line::Head(match updated {
+    let hint = match updated {
         Some(updated) if usage.asking && numbers.is_some() => format!("{updated}, asking…"),
         _ if usage.asking => "asking…".to_owned(),
         updated => updated.unwrap_or_default(),
-    })];
+    };
+    let mut all = vec![Line::Head(usage.kind, hint)];
     if let Some((_, report)) = numbers {
         all.extend(report.limits.iter().map(Line::Limit));
         all.extend(report.credits.map(Line::Credits));
     }
     let Some(Answer { at, finding }) = &usage.answer else {
-        let text = "Claude Code is asked. This can take 2 minutes.".to_owned();
+        let title = usage.kind.title();
+        let text = format!("{title} is asked. This can take 2 minutes.");
         all.push(Line::Text(text, theme.fg(Hue::Dim)));
         return all;
     };
     match finding {
-        Finding::NotUsed => all.push(Line::Text(
-            "No agent of your projects runs Claude Code.".to_owned(),
-            theme.fg(Hue::Text),
-        )),
         Finding::Unavailable { reason, .. } if numbers.is_some() => {
             all.push(Line::Text(String::new(), theme.fg(Hue::Text)));
             let title = format!("last try failed {} ago", age(*at, now));
-            all.extend(failure(title, reason));
+            all.extend(failure(&title, reason, look, room));
         }
-        Finding::Unavailable { reason, .. } => all.extend(failure(unavailable(), reason)),
+        Finding::Unavailable { reason, .. } => {
+            all.extend(failure(UNAVAILABLE, reason, look, room));
+        }
         Finding::Reported(_) if numbers.is_none() => all.push(Line::Text(
             "The last numbers are too old to be true.".to_owned(),
             theme.fg(Hue::Text),
         )),
-        Finding::Reported(_) => {}
+        Finding::Reported(_) | Finding::NotUsed => {}
     }
     all
 }
@@ -297,12 +437,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let dim = theme.fg(Hue::Dim);
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
-    let mut lines = lines(app.usage.as_ref(), app.clock, ui.look, room);
-    // The numbers can be from before the limit.
-    if let Some((_, until)) = reached_until(app) {
-        let text = format!("No agent can work until {until}.");
-        lines.push(Line::Text(text, theme.bold(Hue::Yellow)));
-    }
+    let lines = lines(app, ui.look, room);
     // The borders, an empty row, and the buttons.
     let wanted = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = wanted
@@ -322,10 +457,10 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     }
     for (line, mut row) in lines.iter().zip(inner.rows()) {
         match line {
-            Line::Head(hint) => {
+            Line::Head(kind, hint) => {
                 row.take_right(1);
                 ui.put_last(&mut row, hint, dim);
-                ui.put(row, TOOL, theme.bold(Hue::Text));
+                ui.put(row, kind.program(), theme.bold(Hue::Text));
             }
             Line::Limit(limit) => draw_limit(ui, row, limit, app),
             Line::Credits(are_on) => {
@@ -380,6 +515,7 @@ mod tests {
     use std::time::Duration;
 
     use jiff::tz::{TimeZone, offset};
+    use nook_core::config::Kind;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::usage::{Finding, Limit, LimitKind, Report, Usage};
     use ratatui::crossterm::event::{
@@ -445,11 +581,192 @@ mod tests {
         }));
     }
 
-    fn unavailable() -> Usage {
-        found(Finding::Unavailable {
+    fn no_answer() -> Finding {
+        Finding::Unavailable {
             reason: "Claude Code did not answer within 120s.".to_owned(),
             earlier: None,
-        })
+        }
+    }
+
+    fn unavailable() -> Vec<Usage> {
+        found(no_answer())
+    }
+
+    /// A board of a user who has agents of both kinds.
+    fn board_of_both(claude_code: [u32; 2], in_codex: [u32; 2]) -> App {
+        let mut app = board(claude_code);
+        app.usage = Some(usage_of_both(claude_code, in_codex));
+        app
+    }
+
+    /// What the last row says after the buttons.
+    fn said_of_both(app: &mut App, width: u16) -> String {
+        render(app, width, 24);
+        let place = place(app);
+        let buffer = render(app, width, 24);
+        let cells = (place.x..place.right()).map(|x| buffer[(x, 23)].symbol());
+        cells.collect()
+    }
+
+    #[test]
+    fn two_kinds_are_side_by_side_in_fewer_words_the_narrower_the_row_is() {
+        for (width, expected) in [
+            // It leaves the 52 columns before it to the buttons.
+            (
+                109,
+                "claude  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h",
+            ),
+            (108, "claude  49% 1d8h   codex  30% 2h10m"),
+            (87, "claude  49% 1d8h   codex  30% 2h10m"),
+            (86, "claude  49%   codex  30%"),
+            (76, "claude  49%   codex  30%"),
+            (75, "claude  49% 1d8h"),
+        ] {
+            let mut app = board_of_both([5, 49], [30, 12]);
+            assert_eq!(said_of_both(&mut app, width), expected, "{width}");
+        }
+    }
+
+    #[test]
+    fn if_only_one_kind_has_room_it_is_the_one_that_the_user_should_notice_most() {
+        for (claude_code, in_codex, expected) in [
+            ([5, 49], [30, 12], "claude  49% 1d8h"),
+            ([5, 49], [80, 12], "codex  ! 80% 2h10m"),
+            ([5, 80], [80, 12], "claude  ! 80% 1d8h"),
+            ([5, 99], [100, 12], "codex  ! limit 2h10m"),
+            ([5, 100], [100, 12], "claude  ! limit 1d8h"),
+        ] {
+            let mut app = board_of_both(claude_code, in_codex);
+            assert_eq!(said_of_both(&mut app, 70), expected);
+        }
+    }
+
+    #[test]
+    fn a_limit_of_one_kind_is_beside_the_numbers_of_the_other() {
+        let mut app = board_of_both([5, 49], [100, 12]);
+        for (width, expected) in [
+            (
+                160,
+                "claude  5% 3h41m   49% 1d8h   codex  ! limit until 10:10",
+            ),
+            (100, "claude  49% 1d8h   codex  ! limit 2h10m"),
+            // It does not say that no agent can work, because Claude Code can.
+            (80, "codex  ! limit until 10:10"),
+        ] {
+            assert_eq!(said_of_both(&mut app, width), expected, "{width}");
+        }
+        press_keys(&mut app, "u");
+        let shown = screen(&mut app, SIZE);
+        let line = " No agent of Codex can work until 10:10.";
+        assert!(shown.contains(line), "{shown}");
+
+        // The same if Codex tells nothing, which the row does not say.
+        let mut app = board_of_both([100, 49], [30, 12]);
+        app.usage.as_mut().unwrap()[1] = found_of(codex(), no_answer());
+        assert_eq!(said_of_both(&mut app, 160), "claude  ! limit until 11:41");
+    }
+
+    #[test]
+    fn a_task_says_only_of_its_own_kind_that_a_limit_is_reached() {
+        let at = |kind| at_limit_of(codex(), 1, kind, HOUR);
+        let mut app = board_of_both([5, 49], [80, 12]);
+        put(&mut app, at(LimitKind::FiveHours));
+        let expected = "claude  5% 3h41m   49% 1d8h   codex  ! limit until 09:00";
+        assert_eq!(said_of_both(&mut app, 160), expected);
+
+        // Only what Codex says later takes it back.
+        let mut app = board_of_both([5, 49], [79, 12]);
+        put(&mut app, at(LimitKind::FiveHours));
+        let expected = "claude  5% 3h41m   49% 1d8h   codex  79% 2h10m   12% 4d3h";
+        assert_eq!(said_of_both(&mut app, 160), expected);
+
+        let mut app = board([5, 49]);
+        app.usage = None;
+        put(&mut app, at(LimitKind::Week));
+        let expected = "codex  ! limit reached, no agent can work until 09:00";
+        assert_eq!(said_of_both(&mut app, 160), expected);
+    }
+
+    #[test]
+    fn codex_without_numbers_is_only_in_the_dialog() {
+        let refused = Finding::Unavailable {
+            reason: "Codex did not answer within 120s.".to_owned(),
+            earlier: None,
+        };
+        for (of_codex, why) in [
+            (
+                first_try_of(codex()),
+                " Codex is asked. This can take 2 minutes.",
+            ),
+            (
+                found_of(codex(), refused),
+                " Codex did not answer within 120s.",
+            ),
+        ] {
+            let mut app = board([5, 49]);
+            app.usage.as_mut().unwrap().push(of_codex.clone());
+            assert_eq!(said(&mut app, SIZE), "claude  5% 3h41m   49% 1d8h");
+            press_keys(&mut app, "u");
+            let shown = screen(&mut app, SIZE);
+            assert!(shown.contains(why) && shown.contains(" 49%"), "{shown}");
+
+            app.shows_usage = false;
+            app.usage = Some(vec![of_codex]);
+            render(&mut app, SIZE.0, SIZE.1);
+            assert_eq!(app.hits.button(KeyCode::Char('u')), None);
+        }
+        let mut app = board([5, 49]);
+        app.usage = Some(vec![usage_of_codex([30, 12])]);
+        assert_eq!(said_of_both(&mut app, 110), "codex  30% 2h10m   12% 4d3h");
+        assert_eq!(said_of_both(&mut app, 80), "codex  30% 2h10m");
+    }
+
+    #[test]
+    fn the_dialog_has_a_section_for_each_kind_that_is_used() {
+        let mut app = board_of_both([5, 49], [30, 12]);
+        press_keys(&mut app, "u");
+        let shown = screen(&mut app, (80, 24));
+        let inside = shown.lines().filter_map(|line| line.split('│').nth(1));
+        let inside: Vec<&str> = inside.map(str::trim).collect();
+        let at = |text: &str| {
+            let is_it = |line: &&str| line.starts_with(text);
+            inside.iter().position(is_it).expect(&shown)
+        };
+        let (claude, codex) = (at("claude "), at("codex "));
+        assert_eq!(codex, claude + 6, "{shown}");
+        assert_eq!(inside[codex - 1], "", "{shown}");
+        assert!(inside[codex + 1].contains("30%  10:10"), "{shown}");
+        assert!(inside[codex + 2].contains("12%  Tue 11:00"), "{shown}");
+        assert!(!shown.contains("can work until"), "{shown}");
+
+        app.usage.as_mut().unwrap()[1] = found_of("codex".parse().unwrap(), Finding::NotUsed);
+        let shown = screen(&mut app, (80, 24));
+        assert!(
+            shown.contains("claude ") && !shown.contains("codex"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn the_dialog_says_if_there_is_no_kind_to_show() {
+        let not_used = found(Finding::NotUsed).remove(0);
+        for (usage, expected) in [
+            (None, " The daemon is not connected."),
+            (
+                Some(vec![not_used.clone(), Usage::unknown(codex())]),
+                " Nook looks for an agent that can tell its usage.",
+            ),
+            (
+                Some(vec![not_used]),
+                " No agent of your projects can tell its usage.",
+            ),
+        ] {
+            let mut app = board([5, 49]);
+            app.usage = usage;
+            press_keys(&mut app, "u");
+            let shown = screen(&mut app, SIZE);
+            assert!(shown.contains(expected), "{shown}");
+        }
     }
 
     #[test]
@@ -508,11 +825,7 @@ mod tests {
         let mut unmarked = board([5, 49]);
         let mut over = board([5, 49]);
         let change = |app: &mut App, change: &dyn Fn(&mut Limit)| {
-            let answer = app.usage.as_mut().unwrap().answer.as_mut().unwrap();
-            let Finding::Reported(report) = &mut answer.finding else {
-                unreachable!()
-            };
-            report.limits.iter_mut().for_each(change);
+            change_report(app, |report| report.limits.iter_mut().for_each(change));
         };
         change(&mut unmarked, &|limit| limit.is_active = false);
         change(&mut over, &|limit| {
@@ -623,14 +936,14 @@ mod tests {
 
     #[test]
     fn without_a_number_the_board_has_a_hyphen_if_claude_code_is_asked_and_else_nothing() {
-        let asked_again = |usage| Usage {
-            asking: true,
-            ..usage
+        let asked_again = |mut usages: Vec<Usage>| {
+            usages[0].asking = true;
+            usages
         };
         let not_used = || found(Finding::NotUsed);
         let all = [
             (None, ""),
-            (Some(Usage::default()), ""),
+            (Some(vec![Usage::unknown(Kind::of_template())]), ""),
             (Some(not_used()), ""),
             (Some(asked_again(not_used())), ""),
             (Some(first_try()), "claude  -"),
@@ -657,7 +970,7 @@ mod tests {
 
     /// Changes what Claude Code has just told.
     fn change_report(app: &mut App, change: impl FnOnce(&mut Report)) {
-        let answer = app.usage.as_mut().unwrap().answer.as_mut().unwrap();
+        let answer = app.usage.as_mut().unwrap()[0].answer.as_mut().unwrap();
         let Finding::Reported(report) = &mut answer.finding else {
             unreachable!()
         };
@@ -784,7 +1097,7 @@ mod tests {
             }
             assert!(!shown.contains("unavailable"), "{shown}");
         }
-        app.usage.as_mut().unwrap().asking = true;
+        app.usage.as_mut().unwrap()[0].asking = true;
         let shown = screen(&mut app, SIZE);
         assert!(shown.contains(" updated 12m ago, asking… "), "{shown}");
         assert!(shown.contains("last try failed"), "{shown}");
@@ -822,7 +1135,7 @@ mod tests {
         let mut app = board([5, 49]);
         let mut at = |after| {
             // Claude Code has just told the same again.
-            let answer = app.usage.as_mut().unwrap().answer.as_mut().unwrap();
+            let answer = app.usage.as_mut().unwrap()[0].answer.as_mut().unwrap();
             answer.at = now() + after;
             let terminal = render_at(&mut app, now() + after, SIZE);
             let board = text(terminal.backend().buffer());
@@ -907,7 +1220,7 @@ mod tests {
         for line in expected {
             assert!(shown.contains(line), "{line}\n{shown}");
         }
-        app.usage.as_mut().unwrap().asking = true;
+        app.usage.as_mut().unwrap()[0].asking = true;
         assert!(screen(&mut app, SIZE).contains("asking…"));
     }
 

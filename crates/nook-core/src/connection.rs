@@ -188,8 +188,8 @@ async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 ) -> io::Result<Closed> {
     let sending = async {
         loop {
-            let usage = watcher.next().await;
-            write_all(writer, &[Response::Usage(usage)]).await?;
+            let usages = watcher.next().await;
+            write_all(writer, &[Response::Usage { usages }]).await?;
         }
     };
     let mut discard = sink();
@@ -512,10 +512,10 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            // The welcome, the snapshot, and the slots. Then the subscription
-            // waits for an event that never comes.
+            // The welcome, the snapshot, the slots, and that the project is not stopped.
+            // Then the subscription waits for an event that never comes.
             let mut responses = Vec::new();
-            for _ in 0..3 {
+            for _ in 0..4 {
                 let line = lines.next_line().await.unwrap().unwrap();
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
@@ -525,6 +525,7 @@ mod tests {
                 Response::Snapshot(Snapshot { seq: 0, .. })
             ));
             assert!(matches!(responses[2], Response::Slots(_)));
+            assert_eq!(responses[3], Response::ProjectStop { stop: None });
             // A daemon that starts again does not wait for the end of a subscription.
             engine.all_answered().await;
             write.shutdown().await.unwrap();

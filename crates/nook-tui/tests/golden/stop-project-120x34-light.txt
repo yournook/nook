@@ -1,0 +1,482 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
+                     ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
+ ●2 api              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+    ?2  ▸1  ✓1       │
+                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+  4 docs             │╭─ Stop app ─────────────────────────────────────────────────────────── ✕ ─╮
+    no open tasks    ││ No agent and no gate starts in it until you start it again. A step that  │
+                     ││ runs goes on to its end, and the queue stays as it is.                   │
+                     ││                                                                          │
+                     ││ why      you can leave this empty                                        │
+                     ││                                                                          │
+                     ││  enter stop   esc cancel                                                 │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                                         ↓ 2 more
+                     │
+                     │
+                     │╭─ 18 Add rate limiting to the login endpoint ───────────────────────────────────────────────────╮
+                     ││ every check passed, but Specs are approved by humans                                           │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back   b hide
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-74 on panel
+0:75-75 on yellow
+0:76-76 ink on yellow bold
+0:77-77 on yellow
+0:78-81 ink on yellow bold
+0:82-82 on yellow
+0:83-85 ink on yellow bold
+0:86-86 on yellow
+0:87-87 on panel
+0:88-90 dim on panel
+0:91-91 on panel
+0:92-98 dim on panel
+0:99-100 on panel
+0:101-101 dim on panel
+0:102-102 on panel
+0:103-108 dim on panel
+0:109-110 on panel
+0:111-111 dim on panel
+0:112-112 on panel
+0:113-118 dim on panel
+0:119-119 on panel
+1:21-21 yellow bold
+2:2-9 mauve bold
+2:21-21 yellow bold
+2:23-28 #aeb0bd bold
+2:38-38 #aeb0bd bold
+2:42-48 #87a7eb bold
+2:58-58 #87a7eb bold
+2:62-66 #bfa67b bold
+2:68-70 #bfa67b bold
+2:86-86 #bfa67b bold
+2:90-94 #8db688 bold
+2:117-117 #8db688 bold
+3:21-21 yellow bold
+3:23-38 #aeb0bd
+3:42-58 #87a7eb
+3:62-86 #bfa67b
+3:90-117 #8db688
+4:0-0 yellow on surface bold
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-21 yellow bold
+4:22-23 #c6c9d3
+4:25-25 #aeb0bd bold
+4:27-28 #aeb0bd
+4:30-33 #c6c9d3
+4:35-36 #aeb0bd
+4:38-39 #c6c9d3
+4:41-42 #c6c9d3
+4:44-44 #87a7eb bold
+4:46-47 #aeb0bd
+4:49-53 #c6c9d3
+4:55-56 #aeb0bd
+4:58-59 #c6c9d3
+4:61-62 #c6c9d3
+4:64-64 #bfa67b bold
+4:66-67 #aeb0bd
+4:69-69 #c6c9d3
+4:71-73 #aeb0bd underlined
+4:75-80 #c6c9d3
+4:82-84 #aeb0bd
+4:86-87 #c6c9d3
+4:89-90 #c6c9d3
+4:92-92 #8db688 bold
+4:94-95 #aeb0bd
+4:97-112 #c6c9d3
+4:114-115 #aeb0bd
+4:117-118 #c6c9d3
+5:0-0 yellow on surface bold
+5:1-2 on surface
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:7-7 on surface
+5:8-9 blue on surface
+5:10-11 on surface
+5:12-13 dim on surface
+5:14-15 on surface
+5:16-17 green on surface
+5:18-20 on surface
+5:21-21 yellow bold
+5:22-22 #c6c9d3
+5:24-29 #9698a7
+5:31-33 #9698a7
+5:35-37 #9698a7
+5:39-39 #c6c9d3
+5:41-41 #c6c9d3
+5:43-46 #9698a7
+5:48-53 #9698a7
+5:55-57 #9698a7
+5:59-59 #c6c9d3
+5:61-61 #c6c9d3
+5:63-65 #9698a7 bold
+5:67-70 #9698a7 bold
+5:72-79 #9698a7 bold
+5:81-82 #9698a7 bold
+5:84-85 #9698a7 bold
+5:87-87 #c6c9d3
+5:89-89 #c6c9d3
+5:91-93 #9698a7
+5:95-97 #9698a7
+5:99-101 #9698a7
+5:103-108 #9698a7
+5:110-111 #9698a7
+5:113-116 #9698a7
+5:118-118 #c6c9d3
+6:21-21 yellow bold
+6:22-22 #c6c9d3
+6:24-28 #aeb0bd
+6:30-32 #aeb0bd
+6:34-34 #aeb0bd
+6:36-37 #aeb0bd
+6:39-39 #c6c9d3
+6:41-41 #c6c9d3
+6:43-47 #aeb0bd
+6:59-59 #c6c9d3
+6:61-61 #c6c9d3
+6:63-67 #bfa67b
+6:69-73 #bfa67b
+6:75-81 #bfa67b
+6:83-85 #bfa67b
+6:87-87 #c6c9d3
+6:89-89 #c6c9d3
+6:91-95 #aeb0bd
+6:97-101 #aeb0bd
+6:103-108 #aeb0bd
+6:118-118 #c6c9d3
+7:1-1 yellow bold
+7:2-2 dim
+7:21-21 yellow bold
+7:22-39 #c6c9d3
+7:41-59 #c6c9d3
+7:61-61 #c6c9d3
+7:63-68 #8db688
+7:70-75 #d97f95 bold
+7:77-80 #bfa67b bold
+7:82-84 #aeb0bd
+7:86-87 #c6c9d3
+7:89-89 #c6c9d3
+7:91-96 #8db688
+7:98-103 #8db688
+7:105-108 #aeb0bd
+7:110-112 #aeb0bd
+7:114-118 #c6c9d3
+8:3-3 on yellow
+8:4-5 ink on yellow bold
+8:6-6 on yellow
+8:8-9 blue
+8:12-13 green
+8:21-21 yellow bold
+9:21-21 yellow bold
+9:41-42 #c6c9d3
+9:44-44 #87a7eb bold
+9:46-47 #aeb0bd
+9:49-52 #c6c9d3
+9:54-56 #aeb0bd
+9:58-59 #c6c9d3
+9:61-62 #c6c9d3
+9:64-64 #bfa67b bold
+9:66-67 #aeb0bd
+9:69-80 #c6c9d3
+9:82-84 #aeb0bd
+9:86-87 #c6c9d3
+9:89-90 #c6c9d3
+9:92-92 #8db688 bold
+9:94-95 #aeb0bd
+9:97-112 #c6c9d3
+9:114-115 #aeb0bd
+9:117-118 #c6c9d3
+10:2-2 dim
+10:21-21 yellow bold
+10:41-41 #c6c9d3
+10:43-48 #9698a7
+10:50-52 #9698a7
+10:54-57 #9698a7
+10:59-59 #c6c9d3
+10:61-61 #c6c9d3
+10:63-72 #9698a7 bold
+10:74-76 #9698a7 bold
+10:78-80 #9698a7 bold
+10:82-85 #9698a7 bold
+10:87-87 #c6c9d3
+10:89-89 #c6c9d3
+10:91-96 #9698a7
+10:98-100 #9698a7
+10:102-107 #9698a7
+10:109-116 #9698a7
+10:118-118 #c6c9d3
+11:4-5 green
+11:21-21 yellow bold
+11:41-41 #c6c9d3
+11:43-45 #aeb0bd
+11:47-51 #aeb0bd
+11:53-57 #aeb0bd
+11:59-59 #c6c9d3
+11:61-61 #c6c9d3
+11:63-67 #bfa67b
+11:69-73 #bfa67b
+11:75-81 #bfa67b
+11:83-85 #bfa67b
+11:87-87 #c6c9d3
+11:89-89 #c6c9d3
+11:91-95 #aeb0bd
+11:97-101 #aeb0bd
+11:103-108 #aeb0bd
+11:118-118 #c6c9d3
+12:21-21 yellow bold
+12:41-59 #c6c9d3
+12:61-61 #c6c9d3
+12:63-68 #8db688
+12:70-75 #d97f95 bold
+12:77-80 #bfa67b bold
+12:82-84 #aeb0bd
+12:86-87 #c6c9d3
+12:89-89 #c6c9d3
+12:91-96 #8db688
+12:98-103 #8db688
+12:105-108 #aeb0bd
+12:110-112 #aeb0bd
+12:114-118 #c6c9d3
+13:2-2 dim
+13:21-21 yellow bold
+13:22-23 yellow on panel
+13:24-24 on panel
+13:25-28 yellow on panel bold
+13:29-29 on panel
+13:30-32 yellow on panel bold
+13:33-33 on panel
+13:34-92 yellow on panel
+13:93-93 on surface
+13:94-94 on surface bold
+13:95-95 on surface
+13:96-97 yellow on panel
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 yellow bold
+14:22-22 yellow on panel
+14:23-96 on panel
+14:97-97 yellow on panel
+15:21-21 yellow bold
+15:22-22 yellow on panel
+15:23-96 on panel
+15:97-97 yellow on panel
+16:21-21 yellow bold
+16:22-22 yellow on panel
+16:23-96 on panel
+16:97-97 yellow on panel
+17:21-21 yellow bold
+17:22-22 yellow on panel
+17:23-31 on panel
+17:32-32 on surface
+17:33-35 dim on surface
+17:36-36 on surface
+17:37-39 dim on surface
+17:40-40 on surface
+17:41-45 dim on surface
+17:46-46 on surface
+17:47-50 dim on surface
+17:51-51 on surface
+17:52-56 dim on surface
+17:57-95 on surface
+17:96-96 on panel
+17:97-97 yellow on panel
+18:21-21 yellow bold
+18:22-22 yellow on panel
+18:23-96 on panel
+18:97-97 yellow on panel
+19:21-21 yellow bold
+19:22-22 yellow on panel
+19:23-23 on panel
+19:24-24 on yellow
+19:25-29 ink on yellow bold
+19:30-30 on yellow
+19:31-34 ink on yellow bold
+19:35-35 on yellow
+19:36-36 on panel
+19:37-37 on surface
+19:38-40 yellow on surface bold
+19:41-48 on surface
+19:49-96 on panel
+19:97-97 yellow on panel
+20:21-21 yellow bold
+20:22-97 yellow on panel
+21:21-21 yellow bold
+21:41-41 #c6c9d3
+21:43-46 #aeb0bd
+21:48-48 #aeb0bd
+21:50-51 #aeb0bd
+21:53-54 #aeb0bd
+21:56-57 #aeb0bd
+21:59-59 #c6c9d3
+21:61-61 #c6c9d3
+21:63-67 #bfa67b
+21:69-73 #bfa67b
+21:75-81 #bfa67b
+21:83-85 #bfa67b
+21:87-87 #c6c9d3
+22:21-21 yellow bold
+22:41-59 #c6c9d3
+22:61-61 #c6c9d3
+22:63-68 #8db688
+22:70-75 #8db688
+22:77-80 #bfa67b bold
+22:82-84 #aeb0bd
+22:86-87 #c6c9d3
+23:21-21 yellow bold
+23:63-63 #aeb0bd
+23:65-65 #aeb0bd
+23:67-70 #aeb0bd
+24:21-21 yellow bold
+25:21-21 yellow bold
+26:21-21 yellow bold
+26:22-23 #bfa67b on #ebedf2
+26:24-24 on #ebedf2
+26:25-26 #bfa67b on #ebedf2 bold
+26:27-27 on #ebedf2
+26:28-30 #bfa67b on #ebedf2 bold
+26:31-31 on #ebedf2
+26:32-35 #bfa67b on #ebedf2 bold
+26:36-36 on #ebedf2
+26:37-44 #bfa67b on #ebedf2 bold
+26:45-45 on #ebedf2
+26:46-47 #bfa67b on #ebedf2 bold
+26:48-48 on #ebedf2
+26:49-51 #bfa67b on #ebedf2 bold
+26:52-52 on #ebedf2
+26:53-57 #bfa67b on #ebedf2 bold
+26:58-58 on #ebedf2
+26:59-66 #bfa67b on #ebedf2 bold
+26:67-67 on #ebedf2
+26:68-119 #bfa67b on #ebedf2
+27:21-21 yellow bold
+27:22-22 #bfa67b on #ebedf2
+27:23-23 on #ebedf2
+27:24-28 #bfa67b on #ebedf2
+27:29-29 on #ebedf2
+27:30-34 #bfa67b on #ebedf2
+27:35-35 on #ebedf2
+27:36-42 #bfa67b on #ebedf2
+27:43-43 on #ebedf2
+27:44-46 #bfa67b on #ebedf2
+27:47-47 on #ebedf2
+27:48-52 #bfa67b on #ebedf2
+27:53-53 on #ebedf2
+27:54-56 #bfa67b on #ebedf2
+27:57-57 on #ebedf2
+27:58-65 #bfa67b on #ebedf2
+27:66-66 on #ebedf2
+27:67-68 #bfa67b on #ebedf2
+27:69-69 on #ebedf2
+27:70-75 #bfa67b on #ebedf2
+27:76-118 on #ebedf2
+27:119-119 #bfa67b on #ebedf2
+28:21-21 yellow bold
+28:22-22 #bfa67b on #ebedf2
+28:23-118 on #ebedf2
+28:119-119 #bfa67b on #ebedf2
+29:21-21 yellow bold
+29:22-22 #bfa67b on #ebedf2
+29:23-118 on #ebedf2
+29:119-119 #bfa67b on #ebedf2
+30:21-21 yellow bold
+30:22-22 #bfa67b on #ebedf2
+30:23-23 on #ebedf2
+30:24-28 #87a7eb on #ebedf2 underlined
+30:29-29 on #ebedf2
+30:30-32 #87a7eb on #ebedf2 underlined
+30:33-34 on #ebedf2
+30:35-37 #aeb0bd on #ebedf2
+30:38-38 on #ebedf2
+30:39-42 #aeb0bd on #ebedf2
+30:43-43 on #ebedf2
+30:44-51 #aeb0bd on #ebedf2
+30:52-52 on #ebedf2
+30:53-54 #aeb0bd on #ebedf2
+30:55-55 on #ebedf2
+30:56-58 #aeb0bd on #ebedf2
+30:59-59 on #ebedf2
+30:60-64 #aeb0bd on #ebedf2
+30:65-65 on #ebedf2
+30:66-73 #aeb0bd on #ebedf2
+30:74-75 on #ebedf2
+30:76-77 #aeb0bd on #ebedf2
+30:78-78 on #ebedf2
+30:79-86 #aeb0bd on #ebedf2
+30:87-87 on #ebedf2
+30:88-90 #aeb0bd on #ebedf2
+30:91-91 on #ebedf2
+30:92-94 #aeb0bd on #ebedf2
+30:95-95 on #ebedf2
+30:96-104 #aeb0bd on #ebedf2
+30:105-105 on #ebedf2
+30:106-107 #aeb0bd on #ebedf2
+30:108-108 on #ebedf2
+30:109-112 #aeb0bd on #ebedf2
+30:113-113 on #ebedf2
+30:114-116 #aeb0bd on #ebedf2
+30:117-118 on #ebedf2
+30:119-119 #bfa67b on #ebedf2
+31:21-21 yellow bold
+31:22-119 #bfa67b on #ebedf2
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 yellow bold
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-23 on surface
+33:24-24 on panel
+33:25-25 on surface
+33:26-26 yellow on surface bold
+33:27-31 on surface
+33:32-32 on panel
+33:33-33 on surface
+33:34-34 yellow on surface bold
+33:35-40 on surface
+33:41-41 on panel
+33:42-42 on surface
+33:43-43 yellow on surface bold
+33:44-49 on surface
+33:50-50 on panel
+33:51-51 on surface
+33:52-52 yellow on surface bold
+33:53-60 on surface
+33:61-61 on panel
+33:62-62 on surface
+33:63-65 yellow on surface bold
+33:66-71 on surface
+33:72-72 on panel
+33:73-73 on surface
+33:74-74 yellow on surface bold
+33:75-80 on surface
+33:81-119 on panel

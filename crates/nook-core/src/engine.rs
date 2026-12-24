@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use nook_agent::Kind;
 use tokio::sync::watch;
 
 use crate::Error;
@@ -41,9 +42,10 @@ impl Engine {
     /// An engine that runs its tasks with `scheduler`.
     #[must_use]
     pub fn new(scheduler: Scheduler) -> Self {
+        let tell_usage = Kind::all().filter(|kind| kind.usage().is_some());
         Self {
             scheduler,
-            meter: Arc::default(),
+            meter: Arc::new(Meter::new(tell_usage)),
             answering: watch::Sender::new(0),
         }
     }
@@ -149,10 +151,12 @@ impl Engine {
             Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
+                let stop = s.with_store(&project, EventStore::stop).await?;
                 Response::Tasks {
                     next: s.next_of(&project, &tasks).await?,
                     tasks,
                     issues: s.with_store(&project, EventStore::issue_sync).await?,
+                    stop: stop.map(Box::new),
                 }
             }
             Request::ChangeTask {
@@ -278,6 +282,17 @@ impl Engine {
             Request::RemoveProject { project } => {
                 s.remove_project(project).await?;
                 Response::ProjectRemoved
+            }
+            Request::StopProject {
+                project,
+                reason,
+                now,
+            } => Response::ProjectStop {
+                stop: Some(s.stop_project(project, reason, now).await?),
+            },
+            Request::StartProject { project } => {
+                s.start_project(project).await?;
+                Response::ProjectStop { stop: None }
             }
             Request::HearAgent { secret, message } => {
                 Response::OperationAnswered(s.hear_agent(secret, message).await?)

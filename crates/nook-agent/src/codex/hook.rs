@@ -5,7 +5,7 @@
 //! that trust itself, but the question is for the user. So it only says how to answer it.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -148,6 +148,7 @@ fn trusted_hash(event: &Event, command: &str) -> String {
 #[derive(Debug, Deserialize)]
 struct Input {
     session_id: Option<String>,
+    transcript_path: Option<PathBuf>,
     #[serde(flatten)]
     event: HookEvent,
 }
@@ -181,7 +182,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     };
     Ok(Message {
         session: input.session_id,
-        transcript: None,
+        transcript: input.transcript_path,
         said,
     })
 }
@@ -357,7 +358,8 @@ mod tests {
 
     fn read_with(change: &Value) -> Result<Message, String> {
         let mut input = json!({
-            "session_id": "s", "turn_id": "t", "cwd": "/w", "hook_event_name": "PreToolUse",
+            "session_id": "s", "transcript_path": "/t/s.jsonl", "turn_id": "t", "cwd": "/w",
+            "hook_event_name": "PreToolUse",
             "tool_name": "Bash", "tool_input": { "command": "ls" }, "tool_use_id": "call_0",
         });
         for (key, value) in change.as_object().unwrap() {
@@ -384,7 +386,7 @@ mod tests {
         for (event, said) in [("PreToolUse", asks), ("SessionStart", Said::Started)] {
             let message = Message {
                 session: Some("s".to_owned()),
-                transcript: None,
+                transcript: Some("/t/s.jsonl".into()),
                 said,
             };
             assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));

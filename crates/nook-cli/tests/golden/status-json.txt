@@ -339,7 +339,8 @@ $ nook status --json
     "task": 1,
     "reason": "the settings of the project cannot be read"
   },
-  "issues": null
+  "issues": null,
+  "stop": null
 }
 
 $ nook status 1 --json

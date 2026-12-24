@@ -155,7 +155,7 @@ impl StateChanged {
 pub(crate) mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
-    use nook_agent::{LimitKind, ReachedLimit};
+    use nook_agent::{Kind, LimitKind, ReachedLimit};
 
     use super::{StateChanged, TaskCreated};
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
@@ -170,6 +170,7 @@ pub(crate) mod samples {
 
     pub(crate) fn sample_limit() -> ReachedLimit {
         ReachedLimit {
+            agent: Kind::of_template(),
             kind: LimitKind::FiveHours,
             ends_at: UNIX_EPOCH + Duration::from_millis(1_700_010_000_123),
         }

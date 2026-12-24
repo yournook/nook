@@ -162,8 +162,9 @@ impl Machine {
     /// Makes a release of `version` whose program for every system is `program`.
     fn publish(&self, version: &str, program: &str) {
         fs::write(self.path("program"), program).expect("the program should be written");
+        fs::write(self.path("licenses"), "The licenses\n").expect("the licenses should be written");
         for target in TARGETS {
-            self.release(&["package", "program", target, "files"]);
+            self.release(&["package", "program", target, "files", "licenses"]);
         }
         self.assemble(version);
     }

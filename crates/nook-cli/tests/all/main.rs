@@ -48,6 +48,8 @@ mod issues;
 mod judgment;
 #[path = "../left.rs"]
 mod left;
+#[path = "../licenses.rs"]
+mod licenses;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
 #[path = "../note.rs"]
@@ -58,6 +60,8 @@ mod notify;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
+#[path = "../project_stop.rs"]
+mod project_stop;
 #[path = "../projects.rs"]
 mod projects;
 #[path = "../protect.rs"]

@@ -86,6 +86,7 @@ impl Adapter for OtherAgent {
         Some(UsageQuery {
             args: &["usage"],
             env: &[("OTHER_QUIET", "yes")],
+            dialog: None,
             read: |output| {
                 let text = String::from_utf8_lossy(output);
                 let percent = text.trim().strip_prefix("usage yes ");

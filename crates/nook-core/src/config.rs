@@ -2150,7 +2150,7 @@ mod tests {
         let root = home.path().join("root");
         fs::create_dir(&root).unwrap();
         let load = || super::load_as_written(&nook, &root);
-        assert!(load().unwrap().gates.is_empty());
+        assert_eq!(load().unwrap().gates, []);
 
         // It is there, but it cannot be read.
         let file = root.join("nook.toml");

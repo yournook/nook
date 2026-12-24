@@ -29,7 +29,7 @@ A click on a project opens its board. A click on the name of the project in the 
 
 **The `nook.toml` of a new project.** For any other repository, the dialog then shows which kinds of project Nook recognized from the files in the top directory, and the file that it would write. `←` and `→` go to a kind and `space` marks it or takes the mark away, as a click does, and the file changes with it. You can mark several kinds, or none. `enter` adds the project and writes the file as it is shown. `n` adds the project without a file. `esc` adds nothing.
 
-**Trying the gates.** After the file was written, the dialog offers to run the setup and every gate once on the present commit. These are commands of the project, so only `y` starts them. The dialog shows how each one ends, and the end of the output of one that did not pass. `esc` stops the trial at any time, and it also ends if you leave Nook. `nook init --try` in the repository tries the gates again later.
+**Trying the gates.** After the file was written, the dialog offers to run the setup, every gate, and the teardown once on the present commit. These are commands of the project, so only `y` starts them. The dialog shows how each one ends, and the end of the output of one that did not pass. `esc` stops the trial at any time, and it also ends if you leave Nook. `nook init --try` in the repository tries the gates again later.
 
 Nook reads `nook.toml` only from the default branch and does not commit it, because you have to review it first. The dialog ends with the command that commits it.
 

@@ -147,6 +147,10 @@ pub struct LeftOut {
     pub title: String,
     /// Why it has no task.
     pub reason: String,
+    /// Whether it gets one once a person has agreed to its text, with
+    /// [`Request::AgreeToIssue`](crate::protocol::Request::AgreeToIssue).
+    #[serde(default)]
+    pub needs_agreement: bool,
 }
 
 /// How far Nook has read the issues of a project.

@@ -39,6 +39,10 @@ pub(crate) static RUBY: Preset = Preset {
             applies: |dir| !has_own_database(dir) && !has_rails_specs(dir) && has_rails_tests(dir),
         },
     ],
+    teardown: &[Setup {
+        command: DROP_DATABASES,
+        applies: has_own_database,
+    }],
     env: &[
         Env {
             env: &[("DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL", "true")],
@@ -185,6 +189,30 @@ pub(crate) static RUBY: Preset = Preset {
         Database::Shared => Parallel::OneAtATime { why: SHARED },
     },
 };
+
+/// `config/database.yml` or the `[env]` can have changed since this was written, so it looks at
+/// what Rails would drop. In development, Rails would drop the test database as well.
+///
+/// It asks the server for the databases of parallel tests, because their number can differ
+/// between runs. For that it connects to no database of the task, which can be gone already if
+/// a teardown was stopped and runs again. The separator is `_` or `-`, by the version of Rails.
+const DROP_DATABASES: &str = r#"# Drops the database of the task, and those that Rails makes from it for parallel tests,
+# which have the same name with "_" or "-" and a number at the end. If Rails would drop
+# any other database, or does not run in test, this drops none and fails.
+bin/rails runner '
+  ours = "nook-#{ENV["NOOK_TASK_ID"]}-#{ENV["NOOK_PROJECT"]}"
+  configs = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
+  names = configs.map(&:database)
+  abort "Not only the database of the task: #{names}" unless Rails.env.test? && names.all?(ours)
+
+  server = configs.first.configuration_hash
+  postgresql = server[:adapter] == "postgresql"
+  ActiveRecord::Base.establish_connection(server.merge(database: postgresql ? "postgres" : nil))
+  ActiveRecord::Base.connection_pool.with_connection do |db|
+    all = db.select_values(postgresql ? "SELECT datname FROM pg_database" : "SHOW DATABASES")
+    all.grep(/\A#{Regexp.escape(ours)}[-_]\d+\z/).each { |name| db.drop_database(name) }
+  end
+' && bin/rails db:drop"#;
 
 const NOT_REMOTE: &str = "\
 DatabaseCleaner refuses a DATABASE_URL that does not name a local host. This one names no
@@ -534,7 +562,65 @@ mod tests {
             assert_eq!(needs_localhost(&file), on_a_server, "{settings}");
             let prepares = setup(&file).unwrap().contains("db:create");
             assert_eq!(prepares, url.is_some(), "{settings}");
+            let teardown = file["worktree"].get("teardown");
+            assert_eq!(teardown.is_some(), url.is_some(), "{settings}");
         }
+    }
+
+    /// Runs the teardown with a shell function in place of `bin/rails`, whose `runner` exits
+    /// with `code`. Returns what it was asked to do, and whether the teardown succeeded.
+    fn tear_down(code: u8) -> (Vec<String>, bool) {
+        let file = rails(&[("config/database.yml", POSTGRESQL), ("test/a_test.rb", "")]);
+        let teardown = file["worktree"]["teardown"].as_str().unwrap();
+        let teardown = teardown.replace("bin/rails", "rails");
+        let script = format!(
+            "rails() {{ printf '%s\\0' \"$*\"; test \"$1\" != runner || return {code}; }}\n{teardown}"
+        );
+        let ran = std::process::Command::new("/bin/sh")
+            .args(["-c", &script])
+            .output()
+            .unwrap();
+        let asked = String::from_utf8(ran.stdout).unwrap();
+        let asked = asked.split_terminator('\0').map(str::to_owned).collect();
+        (asked, ran.status.success())
+    }
+
+    #[test]
+    fn the_teardown_asks_rails_for_the_name_of_the_database_before_it_drops_it() {
+        let (asked, succeeded) = tear_down(0);
+        assert!(succeeded);
+        let [names, drop] = &asked[..] else {
+            panic!("{asked:?}");
+        };
+        // The same name as in DATABASE_URL.
+        let ours = "\"nook-#{ENV[\"NOOK_TASK_ID\"]}-#{ENV[\"NOOK_PROJECT\"]}\"";
+        assert!(
+            names.starts_with("runner ") && names.contains(ours),
+            "{names}"
+        );
+        // The check comes before anything is dropped, also a database of parallel tests.
+        let (before, after) = names.split_once("drop_database(name)").unwrap();
+        let check = "abort \"Not only the database of the task: #{names}\" \
+                     unless Rails.env.test? && names.all?(ours)\n";
+        assert!(before.contains(check), "{names}");
+        assert!(!after.contains("drop"), "{names}");
+        assert_eq!(drop, "db:drop");
+
+        // It has another name.
+        let (asked, succeeded) = tear_down(1);
+        assert!(!succeeded);
+        assert_eq!(asked.len(), 1, "{asked:?}");
+    }
+
+    /// There is no Rails in these tests, so this holds what was decided about the names.
+    #[test]
+    fn the_teardown_drops_the_databases_of_parallel_tests_by_their_whole_name() {
+        let (asked, _) = tear_down(0);
+        let names = r"all.grep(/\A#{Regexp.escape(ours)}[-_]\d+\z/).each";
+        assert!(asked[0].contains(names), "{asked:?}");
+        // Not the database of the task, which can be gone already.
+        let server = "server.merge(database: postgresql ? \"postgres\" : nil)";
+        assert!(asked[0].contains(server), "{asked:?}");
     }
 
     #[test]

@@ -262,8 +262,8 @@ pub enum TaskCommand {
     ///
     /// A task is closed once its pull request is merged, or it is cleaned or dropped.
     ///
-    /// The logs hold the output of setup, the agent, and the checks. What
-    /// `nook status` shows of the task besides them is kept.
+    /// The logs hold the output of setup, the agent, the checks, and the
+    /// teardown. What `nook status` shows of the task besides them is kept.
     #[command(group = ArgGroup::new("target").required(true).args(["task_id", "all"]))]
     DeleteLogs {
         /// The ID of the closed task.
@@ -337,7 +337,8 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                     task,
                     worktree,
                     outcome,
-                }) => print!("{}", drop_summary(&task, &worktree, &outcome)),
+                    teardown_failure,
+                }) => print_ended(&drop_summary(&task, &worktree, &outcome), teardown_failure),
                 other => return Err(client::unexpected(other)),
             }
         }
@@ -350,7 +351,8 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                     task,
                     worktree,
                     outcome,
-                }) => print!("{}", clean_summary(&task, &worktree, &outcome)),
+                    teardown_failure,
+                }) => print_ended(&clean_summary(&task, &worktree, &outcome), teardown_failure),
                 other => return Err(client::unexpected(other)),
             }
         }
@@ -569,6 +571,18 @@ fn with_more_time(
         known.timeout = gate.timeout;
     }
     Ok(limits)
+}
+
+/// Prints the `summary` of how a task was closed, and warns on the standard error if its
+/// teardown did not succeed. The task is closed all the same, so the command succeeds.
+fn print_ended(summary: &str, teardown_failure: Option<String>) {
+    print!("{summary}");
+    if let Some(failure) = teardown_failure {
+        eprintln!(
+            "warning: {}; what it should delete may still be there",
+            one_line(&failure)
+        );
+    }
 }
 
 fn drop_summary(task: &TaskReport, worktree: &Path, outcome: &DropOutcome) -> String {

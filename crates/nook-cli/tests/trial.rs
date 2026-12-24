@@ -244,9 +244,39 @@ fn no_gate_runs_after_a_setup_that_fails() {
     fixture.assert_nothing_left(1);
 }
 
-const SETUP_WAITS: &str = "[worktree]\nsetup = \"WAIT\"\n\
+/// The setup can have made a database before it failed.
+#[test]
+fn the_teardown_is_tried_last_also_after_a_setup_that_fails() {
+    for (setup, others) in [("true", 1), ("exit 1", 0)] {
+        let fixture = Fixture::new(&format!(
+            "[worktree]\nsetup = \"GROUP; {setup}\"\n\
+             teardown = \"GROUP; echo the database of $NOOK_TASK_ID; exit 3\"\n\
+             [[gate]]\nname = \"test\"\ncommand = \"GROUP\"\n"
+        ));
+        let _stop = StopDaemon(&fixture.home);
+
+        let output = fixture.output(&["init", "--try"]);
+
+        let stdout = stdout_of(&output);
+        assert_eq!(output.status.code(), Some(1), "{stdout}");
+        let parts = [
+            "the setup runs\n",
+            "the teardown runs\nthe teardown did not pass: ",
+            "\n  the database of 0\n",
+            SUGGESTION,
+        ];
+        assert_in_order(&stdout, &parts);
+        let (before, _) = stdout.split_once("the teardown runs").expect("it runs");
+        let gates = before.matches("the gate \"test\" passed").count();
+        assert_eq!(gates, others, "{stdout}");
+        fixture.assert_nothing_left(2 + others);
+    }
+}
+
+const SETUP_WAITS: &str = "[worktree]\nsetup = \"WAIT\"\nteardown = \"GROUP\"\n\
                            [[gate]]\nname = \"test\"\ncommand = \"GROUP\"\n";
-const GATE_WAITS: &str = "[[gate]]\nname = \"test\"\ncommand = \"WAIT\"\n\
+const GATE_WAITS: &str = "[worktree]\nteardown = \"GROUP\"\n\
+                          [[gate]]\nname = \"test\"\ncommand = \"WAIT\"\n\
                           [[gate]]\nname = \"lint\"\ncommand = \"GROUP\"\n";
 
 #[test]

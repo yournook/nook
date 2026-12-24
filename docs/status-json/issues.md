@@ -18,6 +18,7 @@ Each item of `left_out`:
 | `number` | number | Its number in the repository. |
 | `title` | string | Its title. |
 | `reason` | string | Why it has no task. The wording can change. |
+| `needs_agreement` | boolean | Whether it waits until a person [agrees to its text](../terminal-ui/issues.md#an-issue-of-somebody-else). |
 
 ## What blocks an issue
 

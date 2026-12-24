@@ -876,6 +876,7 @@ mod tests {
             number,
             title: title.to_owned(),
             reason: "it is blocked by #4".to_owned(),
+            needs_agreement: false,
         };
         assert_eq!(
             text(

@@ -245,7 +245,7 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
                     scope.spawn(move || {
                         let mut store = EventStore::open(nook, project).unwrap();
                         barrier.wait();
-                        worktree::clean(&mut store, lock, repo.path(), task.id, BASE)
+                        worktree::clean(&mut store, lock, repo.path(), task.id, BASE, None)
                     })
                 })
                 .collect();

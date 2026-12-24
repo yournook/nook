@@ -91,6 +91,7 @@ pub(crate) enum Step {
     Agent,
     /// The check at this position, from 1.
     Check(usize),
+    Teardown,
 }
 
 impl Step {
@@ -100,6 +101,7 @@ impl Step {
             Self::Setup => "setup".to_owned(),
             Self::Agent => "agent".to_owned(),
             Self::Check(number) => check_step(number),
+            Self::Teardown => "teardown".to_owned(),
         }
     }
 }
@@ -136,7 +138,8 @@ pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
     let checks = (1..)
         .map(|number| log_of(Step::Check(number)))
         .take_while(|log| log.stdout.exists());
-    before_checks.chain(checks).collect()
+    let teardown = Some(log_of(Step::Teardown)).filter(|log| log.stdout.exists());
+    before_checks.chain(checks).chain(teardown).collect()
 }
 
 /// Deletes the log directory `logs` of a task and returns whether there was one.

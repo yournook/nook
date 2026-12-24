@@ -28,6 +28,7 @@ const RISK: &str = r#"# [[risk.rule]]
 # level = "high"
 # reason = "CI change""#;
 const SETUP: &str = r#"# setup = "npm ci""#;
+const TEARDOWN: &str = r#"# teardown = "dropdb --if-exists \"shop-$NOOK_TASK_ID\"""#;
 const COPY: &str = r#"# copy = [".env"]"#;
 const MAX_PARALLEL: &str = "# max_parallel = 3";
 const ENV: &str = r#"# [env]
@@ -126,6 +127,11 @@ pub fn draft(
     let setup = distinct(setup.map(|setup| setup.command)).join(" && ");
     let setup = (!setup.is_empty()).then(|| format!("setup = {setup:?}"));
 
+    let teardown = presets.iter().flat_map(|preset| preset.teardown);
+    let teardown = teardown.filter(|teardown| (teardown.applies)(dir));
+    let teardown = distinct(teardown.map(|teardown| teardown.command)).join(" && ");
+    let teardown = (!teardown.is_empty()).then(|| format!("teardown = {}", command(&teardown)));
+
     let copy = presets.iter().flat_map(|preset| preset.copy).copied();
     let copied = distinct(copy.filter(|file| dir.join(file).is_file() && !is_tracked(file)));
     let copy = (!copied.is_empty()).then(|| format!("copy = {copied:?}"));
@@ -141,6 +147,7 @@ pub fn draft(
         .replace("{protect}", &or_example(protect, PROTECT))
         .replace("{risk}", &or_example(risk, RISK))
         .replace("{setup}", setup.as_deref().unwrap_or(SETUP))
+        .replace("{teardown}", teardown.as_deref().unwrap_or(TEARDOWN))
         .replace("{copy}", copy.as_deref().unwrap_or(COPY));
     Draft {
         text,
@@ -207,16 +214,20 @@ fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)
 }
 
 fn gate((name, gate): &(String, &Gate)) -> String {
-    // A command of several lines is written as it is, so that it can be read.
-    let command = if gate.command.contains('\n') {
-        format!("'''\n{}'''", gate.command)
-    } else {
-        format!("{:?}", gate.command)
-    };
     format!(
-        "[[gate]]\nname = {name:?}\ncommand = {command}\ntimeout = {:?}",
+        "[[gate]]\nname = {name:?}\ncommand = {}\ntimeout = {:?}",
+        command(gate.command),
         gate.timeout
     )
+}
+
+/// The value for `command`. One of several lines is written as it is, so that it can be read.
+fn command(command: &str) -> String {
+    if command.contains('\n') {
+        format!("'''\n{command}'''")
+    } else {
+        format!("{command:?}")
+    }
 }
 
 fn rule(table: &str, paths: &[&str], reason: &str) -> String {
@@ -265,7 +276,7 @@ fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
 mod tests {
     use toml::{Table, Value};
 
-    use super::draft;
+    use super::{command, draft};
     use crate::{Env, Gate, Needs, Parallel, Preset, Rule, Setup, Write};
 
     static WEB: Preset = Preset {
@@ -284,6 +295,10 @@ mod tests {
         ],
         prepare: &[Setup {
             command: "web prepare",
+            applies: |dir| dir.join("build").exists(),
+        }],
+        teardown: &[Setup {
+            command: "web forget --as \"ci\"",
             applies: |dir| dir.join("build").exists(),
         }],
         env: &[Env {
@@ -437,13 +452,22 @@ mod tests {
         let setup = &without["worktree"]["setup"];
         assert_eq!(setup.as_str(), Some("web install --as \"ci\""));
         assert_eq!(without["worktree"].get("copy"), None);
+        assert_eq!(without["worktree"].get("teardown"), None);
 
         let (with, _) = file(&["lint", "build", ".env.local"], &[&WEB]);
         assert_eq!(each(&with, "gate", "name"), ["lint", "test"]);
         let setup = &with["worktree"]["setup"];
         let all = "web install --as \"ci\" && web build && web prepare";
         assert_eq!(setup.as_str(), Some(all));
+        let teardown = &with["worktree"]["teardown"];
+        assert_eq!(teardown.as_str(), Some("web forget --as \"ci\""));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn a_command_of_several_lines_can_be_read_in_the_file() {
+        assert_eq!(command("a \"b\""), r#""a \"b\"""#);
+        assert_eq!(command("a \"b\" &&\n  c"), "'''\na \"b\" &&\n  c'''");
     }
 
     #[test]

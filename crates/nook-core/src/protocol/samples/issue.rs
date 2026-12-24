@@ -1,5 +1,6 @@
 //! The examples of the messages of `issue`.
 
+use crate::issue::agreement::{Agreement, AgreementPlan};
 use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues, event};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::{sample_sync, sample_task};
@@ -36,6 +37,20 @@ pub(crate) fn all() -> Samples {
             tasks: vec![sample_task()],
         },
     ];
+    let agreements = [
+        Agreement::NotNeeded,
+        Agreement::Missing,
+        Agreement::Outdated,
+        Agreement::Given,
+    ];
+    responses.extend(agreements.map(|agreement| {
+        Response::AgreementPlan(Box::new(AgreementPlan {
+            issue: sample_issue(),
+            author: "mika".to_owned(),
+            agreement,
+        }))
+    }));
+    responses.push(Response::AgreementRecorded);
     responses.extend(event::samples::all());
     Samples {
         requests: vec![
@@ -48,6 +63,14 @@ pub(crate) fn all() -> Samples {
             },
             Request::SyncIssues {
                 project: "app".parse().unwrap(),
+            },
+            Request::PlanAgreement {
+                project: "app".parse().unwrap(),
+                number: 52,
+            },
+            Request::AgreeToIssue {
+                project: "app".parse().unwrap(),
+                issue: sample_issue(),
             },
         ],
         responses,

@@ -1,6 +1,8 @@
 //! What Nook read about the issues of a project. Unlike the events, it is replaced when
-//! GitHub says something new, because GitHub keeps the history of an issue.
+//! GitHub says something new, because GitHub keeps the history of an issue. The texts that a
+//! person agreed to are here too, and stay when what was read is forgotten.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use rusqlite::{OptionalExtension as _, params};
@@ -9,6 +11,7 @@ use serde::de::DeserializeOwned;
 
 use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
+use crate::issue::Issue;
 use crate::issue::known::{IssueSync, KnownIssue};
 
 impl EventStore {
@@ -67,7 +70,34 @@ impl EventStore {
         tx.commit().in_db(path)
     }
 
-    /// Forgets everything about the issues.
+    /// The issues whose text a person has agreed to, as they read them, by their numbers.
+    pub(crate) fn agreed_issues(&self) -> Result<BTreeMap<u64, Issue>, Error> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT data FROM agreed_issues")
+            .in_db(&self.path)?;
+        let rows = statement
+            .query_map([], |row| row.get::<_, String>(0))
+            .in_db(&self.path)?;
+        rows.map(|data| {
+            let issue: Issue = decode(&data.in_db(&self.path)?, &self.path)?;
+            Ok((issue.number, issue))
+        })
+        .collect()
+    }
+
+    /// Keeps `issue` as the one that a person agreed to, in place of an earlier text of it.
+    pub(crate) fn agree_to_issue(&mut self, issue: &Issue) -> Result<(), Error> {
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO agreed_issues (number, data) VALUES (?1, ?2)",
+                params![issue.number, encode(issue)],
+            )
+            .in_db(&self.path)?;
+        Ok(())
+    }
+
+    /// Forgets everything that was read about the issues.
     pub(crate) fn forget_issues(&mut self) -> Result<(), Error> {
         self.conn
             .execute_batch("BEGIN IMMEDIATE; DELETE FROM issues; DELETE FROM issue_sync; COMMIT;")

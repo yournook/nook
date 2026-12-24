@@ -6,9 +6,9 @@ use nook_core::protocol::EndedStep;
 use crate::text::{lines, one_line};
 
 /// What the user has to know before they agree to a trial.
-pub const RUNS_COMMANDS: &str = "Nook can try the setup and the gates now, on the present commit. \
-     This runs these commands of the project on your computer, in a worktree that is removed \
-     afterwards.";
+pub const RUNS_COMMANDS: &str = "Nook can try the setup and the gates now, on the present commit, \
+     and then the teardown if there is one. This runs these commands of the project on your \
+     computer, in a worktree that is removed afterwards.";
 
 /// How a step ended, and the end of its output if it did not pass.
 #[must_use]

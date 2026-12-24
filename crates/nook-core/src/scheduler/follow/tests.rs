@@ -38,6 +38,7 @@ mod issues;
 mod label;
 mod priority;
 mod start;
+mod teardown;
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -208,10 +209,15 @@ impl Fixture {
 
     /// Starts a conversation about task 1, and returns what the agent was told.
     async fn talk(&self) -> String {
-        let told = self.home.path().join("told");
-        let _ = fs::remove_file(&told);
+        let _ = fs::remove_file(self.home.path().join("told"));
         let started = self.scheduler.start_conversation(project(), id(1));
         assert_eq!(started.await.unwrap().state, TaskState::Running);
+        self.told().await
+    }
+
+    /// Waits until the agent talks, and returns what it was told.
+    async fn told(&self) -> String {
+        let told = self.home.path().join("told");
         spawn_blocking(move || wait_until(LONG, || fs::read_to_string(&told)))
             .await
             .unwrap()

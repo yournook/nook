@@ -106,6 +106,7 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     // The build is the last one, because it can write files that Git does not ignore. Nook
     // starts no gate in a worktree that differs from the commit.
     prepare: &[],
+    teardown: &[],
     env: &[],
     // The caches of the package managers are for installing, which only the setup does.
     write: &[],

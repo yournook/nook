@@ -6,8 +6,8 @@
 //! never dropped or changed here, but the issue gets no other one.
 //!
 //! Anyone can write an issue in a public repository, and the agent does what it says. So
-//! only the issue of a member of the repository gets a task here. Any other is left out, and
-//! a person can read it and start it.
+//! the issue of anybody but a member of the repository is left out until a person has
+//! [agreed](crate::issue::agreement) to its text, and only that text reaches an agent.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
@@ -20,8 +20,9 @@ use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, IssueChange, StateChanged};
-use crate::github::{GitHub, is_member};
+use crate::github::GitHub;
 use crate::issue::Issue;
+use crate::issue::agreement::Agreement;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED};
 use crate::project::ProjectName;
 use crate::queue::Priority;
@@ -114,21 +115,27 @@ impl Round<'_> {
         } = reading;
         let label = &sync.label;
         let tasks = self.store.tasks()?;
+        let agreed = self.store.agreed_issues()?;
         let mut touched = Vec::new();
+        let mut waiting = Vec::new();
         let mut left_out = Vec::new();
         let mut leave_out = |issue: &KnownIssue, reason| {
             left_out.push(LeftOut {
                 number: issue.number,
                 title: issue.title.clone(),
                 reason,
+                needs_agreement: false,
             });
         };
         let mut ready = Vec::new();
         for issue in known.settled() {
+            let agreement = { issue.current() }.map(|current| {
+                Agreement::of(&issue.author_role, &current, agreed.get(&issue.number))
+            });
             let before = last_task_of(&tasks, issue.number);
             let last = match before {
                 Some(task) => {
-                    let task = self.follow_issue(task, issue, label)?;
+                    let task = self.follow_issue(task, issue, label, agreement)?;
                     Some(self.follow_priority(task, issue, labels)?)
                 }
                 None => None,
@@ -138,19 +145,14 @@ impl Round<'_> {
                     .filter(|now| Some(*now) != before)
                     .map(|now| now.id),
             );
-            let wants_task = { last.as_ref() }.is_none_or(|last| last.issue_change.lost_label);
-            if !wants_task || !issue.belongs_to(label) || issue.current().is_none() {
+            if !wants_task_after(last.as_ref()) || !issue.belongs_to(label) {
                 continue;
             }
-            if is_member(&issue.author_role) {
-                ready.push(issue);
-            } else {
-                let KnownIssue { number, author, .. } = issue;
-                let reason = format!(
-                    "{author}, who wrote it, is no member of the repository; \
-                     read it, and start it with `nook run --issue {number}`"
-                );
-                leave_out(issue, reason);
+            match agreement {
+                Some(agreement) if agreement.is_enough() => ready.push(issue),
+                Some(agreement) => waiting.push(waits_for_agreement(issue, agreement)),
+                // Its text is not read yet.
+                None => {}
             }
         }
         let circles = circles(known, label);
@@ -203,22 +205,25 @@ impl Round<'_> {
         touched.extend(changed);
         let circles: BTreeSet<String> = circles.into_values().chain(refused).collect();
         sync.circles = circles.into_iter().collect();
-        sync.left_out = left_out;
+        waiting.append(&mut left_out);
+        sync.left_out = waiting;
         Ok(touched)
     }
 
-    /// Takes over into `task`, the last one of `issue`, what GitHub says about the issue.
-    /// Returns the task as it is then.
+    /// Takes over into `task`, the last one of `issue`, what GitHub says about the issue. The
+    /// `agreement` is that about its present text, once that is read. Returns the task as it
+    /// is then.
     fn follow_issue(
         &mut self,
         task: &Task,
         issue: &KnownIssue,
         label: &str,
+        agreement: Option<Agreement>,
     ) -> Result<Task, Error> {
         let known = task.issue_change.clone();
         let current = issue.current();
         let lost_label = known.lost_label || !issue.has_label(label);
-        let change = if task.state.is_closed() {
+        let mut change = if task.state.is_closed() {
             // Nobody looks after it any more. Only another task depends on the label.
             IssueChange {
                 lost_label,
@@ -233,7 +238,7 @@ impl Round<'_> {
                 (known.new_blockers.clone(), known.lost_blockers.clone())
             };
             let is_same = |current: &Issue| {
-                { task.issue.as_ref() }.is_some_and(|before| has_same_text(before, current))
+                { task.issue.as_ref() }.is_some_and(|before| before.has_text_of(current))
             };
             IssueChange {
                 state: issue.state,
@@ -242,6 +247,7 @@ impl Round<'_> {
                     .map_or(known.has_new_text, |current| !is_same(current)),
                 new_blockers,
                 lost_blockers,
+                needs_agreement: false,
             }
         };
         let is_ours = task.by_label && task.never_ran();
@@ -249,16 +255,14 @@ impl Round<'_> {
             has_new_text: true,
             ..IssueChange::default()
         };
-        if is_ours
-            && change == only_text
-            && is_member(&issue.author_role)
-            && let Some(current) = current
-        {
-            self.store.update_issue(task.id, current)?;
-            return self.store.task(task.id);
-        }
-        if change != known {
-            self.store.record_issue_change(task.id, change.clone())?;
+        if is_ours && change == only_text {
+            if agreement.is_some_and(Agreement::is_enough)
+                && let Some(current) = current
+            {
+                self.store.update_issue(task.id, current)?;
+                return self.store.task(task.id);
+            }
+            change.needs_agreement = true;
         }
         if is_ours && change != IssueChange::default() {
             let number = issue.number;
@@ -270,22 +274,28 @@ impl Round<'_> {
                 KnownIssueState::Open if lost_label => {
                     format!("issue #{number} lost the label {label:?}")
                 }
-                // The text of a member was taken over above.
+                // A text that may reach an agent was taken over above.
                 KnownIssueState::Open => format!(
-                    "the text of issue #{number} changed, and its author is no member of the \
-                     repository any more"
+                    "the text of issue #{number} changed, and nobody has agreed to the new one"
                 ),
             };
-            self.drop_unstarted(task, reason)?;
+            self.drop_unstarted(task, change, reason)?;
+        } else if change != known {
+            self.store.record_issue_change(task.id, change)?;
         }
         self.store.task(task.id)
     }
 
-    /// Drops `task` because of `reason`, unless it is in another state by now, which the next
-    /// round looks at. It has nothing in git yet.
-    fn drop_unstarted(&mut self, task: &Task, reason: String) -> Result<(), Error> {
-        let change = StateChanged::new(task.state, Trigger::Drop, reason)?;
-        let dropped = vec![Event::StateChanged(change)];
+    /// Drops `task` because of `reason`, which tells the `change` of its issue, unless it is in
+    /// another state by now, which the next round looks at. It has nothing in git yet.
+    fn drop_unstarted(
+        &mut self,
+        task: &Task,
+        change: IssueChange,
+        reason: String,
+    ) -> Result<(), Error> {
+        let state = StateChanged::new(task.state, Trigger::Drop, reason)?;
+        let dropped = vec![Event::IssueChanged(change), Event::StateChanged(state)];
         self.store
             .record_if(task.id, dropped, |now| now.state_event == task.state_event)?;
         self.scheduler.0.ended.send_replace(());
@@ -302,6 +312,23 @@ fn other_blockers(task: &Task, issue: &KnownIssue) -> (Vec<IssueRef>, Vec<IssueR
     (new.cloned().collect(), lost.cloned().collect())
 }
 
-fn has_same_text(one: &Issue, other: &Issue) -> bool {
-    (&one.title, &one.body) == (&other.title, &other.body)
+/// Whether an issue whose last task is `last` gets a new one.
+fn wants_task_after(last: Option<&Task>) -> bool {
+    last.is_none_or(|last| last.issue_change.lost_label || last.issue_change.needs_agreement)
+}
+
+/// Says that `issue` has no task until a person agrees to its text.
+fn waits_for_agreement(issue: &KnownIssue, agreement: Agreement) -> LeftOut {
+    let KnownIssue { number, author, .. } = issue;
+    let why = if agreement == Agreement::Outdated {
+        "its text is not the one that you agreed to".to_owned()
+    } else {
+        format!("{author}, who wrote it, is no member of the repository")
+    };
+    LeftOut {
+        number: *number,
+        title: issue.title.clone(),
+        reason: format!("{why}; read it and agree to it with `nook issue agree {number}`"),
+        needs_agreement: true,
+    }
 }

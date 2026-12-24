@@ -2,9 +2,9 @@
                      │
   Projects           │╭─ Try the gates? ───────────────────────────────────────────────────── ✕ ─╮
                      ││ Added shop.                                                              │
-  1 app              ││ Nook can try the setup and the gates now, on the present commit. This    │
-    ?6  ▸4  ·1  ✓2   ││ runs these commands of the project on your computer, in a worktree that  │
-                     ││ is removed afterwards.                                                   │
+  1 app              ││ Nook can try the setup and the gates now, on the present commit, and     │
+    ?6  ▸4  ·1  ✓2   ││ then the teardown if there is one. This runs these commands of the       │
+                     ││ project on your computer, in a worktree that is removed afterwards.      │
  ●2 api              ││                                                                          │
     ?2  ▸1  ✓1       ││ # How nook works on this project. It reads the file from the default     │
                      ││ branch, so commit it.                                                    │

@@ -244,12 +244,13 @@ impl History {
                 self.end_check(number, result);
             }
             Event::ProcessesLeft(left) => {
-                // Only a check has a name of its own.
-                let name = run.running.clone().unwrap_or_else(|| left.step.clone());
+                // Only a check has a name of its own. One that was interrupted is still the
+                // running one when the teardown ends.
+                let check = (run.running.clone()).filter(|_| left.step.starts_with("check-"));
                 self.left_running.push(LeftRunning {
                     step: task_log::step_id(number, &left.step),
                     run: number,
-                    name,
+                    name: check.unwrap_or_else(|| left.step.clone()),
                     processes: left.processes,
                 });
             }

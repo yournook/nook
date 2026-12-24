@@ -385,10 +385,16 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         let rows: Vec<_> = signals
             .iter()
             .flat_map(|signal| {
-                let (detail, moved) = match &signal.subject {
-                    Some(Subject::MovedTests { tests }) => (signal.detail.clone(), &**tests),
-                    Some(subject) => (format!("{subject}: {}", signal.detail), &[][..]),
-                    None => (signal.detail.clone(), &[][..]),
+                let below: Vec<String> = match &signal.subject {
+                    Some(Subject::MovedTests { tests }) => {
+                        tests.iter().map(ToString::to_string).collect()
+                    }
+                    Some(Subject::Refs { refs }) => refs.iter().map(ToString::to_string).collect(),
+                    _ => Vec::new(),
+                };
+                let detail = match &signal.subject {
+                    Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
+                    _ => signal.detail.clone(),
                 };
                 let log = match &signal.subject {
                     Some(Subject::Check { name }) => check_log(details, name),
@@ -397,9 +403,9 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
                 let output =
                     log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
                 let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
-                let below = moved
-                    .iter()
-                    .map(|test| [String::new(), format!("  {}", one_line(&test.to_string()))]);
+                let below = below
+                    .into_iter()
+                    .map(|line| [String::new(), format!("  {}", one_line(&line))]);
                 [row].into_iter().chain(below)
             })
             .collect();

@@ -851,7 +851,10 @@ fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
     let details = fixture.recheck(1);
 
     let commit = fixture.repo.head();
-    let detail = format!("refs/tags/v1 was created at {commit} while the task ran");
+    let detail = format!(
+        "refs/tags/v1 was created at {commit} while the task ran, by the agent, by you, or by \
+         another program: Nook does not know what the agent ran"
+    );
     assert_eq!(details["state"], "needs_review");
     assert_eq!(
         details["signals"],

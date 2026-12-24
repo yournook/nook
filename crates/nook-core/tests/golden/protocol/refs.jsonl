@@ -1,2 +1,2 @@
-{"type":"event","seq":13,"task":7,"recorded_at_ms":1700000000013,"kind":"refs_changed","data":{"changes":[{"name":"refs/heads/main","old":"ba5e","new":null}]}}
+{"type":"event","seq":13,"task":7,"recorded_at_ms":1700000000013,"kind":"refs_changed","data":{"changes":[{"name":"refs/heads/main","old":"ba5e","new":null}],"heard":"no_change"}}
 {"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"refs_read","data":{"as_of":11,"refs":{"refs/heads/main":"ba5e","the default branch":"main"},"settings":{"config core.bare":"sha256:0ff"}}}

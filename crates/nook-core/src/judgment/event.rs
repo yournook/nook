@@ -8,9 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 #[cfg(doc)]
 use crate::config::{OnFail, Protect, RiskLevel, RiskRule};
-use crate::event::Event;
-#[cfg(doc)]
-use crate::event::RefChange;
+use crate::event::{Event, RefChange};
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -69,6 +67,11 @@ pub enum Subject {
         /// What it held after, or `None` if it was deleted.
         new: Option<String>,
     },
+    /// Several branches and tags that changed.
+    Refs {
+        /// Every one, ordered by name. At least two.
+        refs: Vec<RefChange>,
+    },
     /// The note that an agent left.
     Note {
         /// The run of the agent, counted from 1.
@@ -87,6 +90,7 @@ impl fmt::Display for Subject {
             Self::MovedTests { tests } => write!(f, "moved tests ({})", tests.len()),
             Self::Check { name } => write!(f, "check {name:?}"),
             Self::Ref { name, .. } => f.write_str(name),
+            Self::Refs { refs } => write!(f, "changed branches and tags ({})", refs.len()),
             Self::Note { run } => write!(f, "note of run {run}"),
         }
     }
@@ -214,7 +218,7 @@ impl EventStore {
 #[cfg(test)]
 pub(crate) mod samples {
     use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
-    use crate::event::Event;
+    use crate::event::{Event, RefChange};
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
@@ -251,6 +255,15 @@ pub(crate) mod samples {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }),
+            Some(Subject::Refs {
+                refs: [("refs/heads/a", None), ("refs/tags/b", Some("ba5e"))]
+                    .map(|(name, old)| RefChange {
+                        name: name.to_owned(),
+                        old: old.map(str::to_owned),
+                        new: Some("c0ffee".to_owned()),
+                    })
+                    .to_vec(),
+            }),
             Some(Subject::Note { run: 2 }),
         ];
         subjects
@@ -274,7 +287,7 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
+    use super::{MovedTest, Place, RefChange, Signal, SignalKind, SignalsFound, Subject};
     use crate::store::fixture::{Fixture, created};
 
     #[test]
@@ -314,6 +327,13 @@ mod tests {
                     old: Some("ba5e".to_owned()),
                     new: None,
                 })),
+                signal(Some(Subject::Refs {
+                    refs: vec![RefChange {
+                        name: "refs/tags/v1".to_owned(),
+                        old: None,
+                        new: Some("ba5e".to_owned()),
+                    }],
+                })),
                 signal(Some(Subject::Note { run: 2 })),
             ],
         };
@@ -347,6 +367,9 @@ mod tests {
                 signal(serde_json::json!({
                     "type": "ref", "name": "refs/heads/main", "old": "ba5e", "new": null,
                 })),
+                signal(serde_json::json!({ "type": "refs", "refs": [
+                    { "name": "refs/tags/v1", "old": null, "new": "ba5e" },
+                ] })),
                 signal(serde_json::json!({ "type": "note", "run": 2 })),
             ] })
         );

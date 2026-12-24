@@ -174,6 +174,9 @@ signals
                      tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/9/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
+  nothing_changed  about two refs
+                     refs/heads/\u{202e}x was deleted at ba5e
+                     refs/tags/v1 was created at c0ffee
 
 no changed files
 
@@ -199,6 +202,9 @@ signals
                      tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/10/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
+  nothing_changed  about two refs
+                     refs/heads/\u{202e}x was deleted at ba5e
+                     refs/tags/v1 was created at c0ffee
 
 decision
   verdict  approved by the user
@@ -229,6 +235,9 @@ signals
                      tests::adds from src/lib.rs:12 to src/\u{202e}x.rs:7
   nothing_changed  check "fmt": about a check, see /home/dev/.nook/projects/app/logs/11/check-1.{stdout,stderr}
   nothing_changed  refs/heads/\u{202e}x: about a ref
+  nothing_changed  about two refs
+                     refs/heads/\u{202e}x was deleted at ba5e
+                     refs/tags/v1 was created at c0ffee
 
 decision
   verdict  rejected by the user

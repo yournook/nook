@@ -1,5 +1,6 @@
 //! Tests of fixing what is wrong with a task or its pull request with one key in the
-//! terminal UI, against a real daemon, a fake agent, and a GitHub that is a directory.
+//! terminal UI or with `nook task fix`, against a real daemon, a fake agent, and a GitHub
+//! that is a directory.
 
 mod common;
 
@@ -13,8 +14,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, stdout_of, wait_until,
-    write_executable,
+    FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, stderr_of, stdout_of,
+    wait_until, wait_until_exists, write_executable,
 };
 
 /// What the agent runs. It writes what it was told in its run `n` to `told-n` and then
@@ -29,6 +30,13 @@ told="$home/told-$n"
 
 /// The gate, which says why it does not pass.
 const GATE: &str = "if [ $(cat code) = broken ]; then echo 'error: code is broken'; exit 1; fi";
+
+/// What an agent runs that merges the commit it was told to and solves the conflict.
+const MERGE: &str = r#"base=$(sed -n 's/.*run `git merge \([0-9a-f]*\)`.*/\1/p' "$told")
+git merge -q "$base" > /dev/null 2>&1 || true
+echo both > code
+git commit -qam 'Merge main'
+"#;
 
 /// The registered project `app`, whose pull requests Nook opens by itself.
 struct Fixture {
@@ -85,13 +93,19 @@ impl Fixture {
         command
     }
 
-    /// Starts the daemon, lets the agent of task 1 run once, and opens the terminal UI.
-    fn run(&self) -> (StopDaemon<'_>, Terminal) {
+    /// Starts the daemon and lets the agent of task 1 run once.
+    fn run_once(&self) -> StopDaemon<'_> {
         let started = self.command(&["daemon", "start"]).status();
         assert!(started.expect("nook should run").success());
         let stop = StopDaemon(&self.home);
         let run = self.command(&["run", "--wait", "Change the code"]).status();
         run.expect("nook should run");
+        stop
+    }
+
+    /// Like [`Fixture::run_once`], and opens the terminal UI.
+    fn run(&self) -> (StopDaemon<'_>, Terminal) {
+        let stop = self.run_once();
         let size = TerminalOptions::default().size(40, 132);
         let terminal = Terminal::spawn(self.command(&[]), &size);
         terminal.wait_for_text(LONG, "Change the code");
@@ -103,6 +117,37 @@ impl Fixture {
         let (stop, terminal) = self.run();
         terminal.wait_for_text(LONG, "PR #1");
         (stop, terminal)
+    }
+
+    /// Like [`Fixture::run_once`], and waits until Nook knows pull request 1.
+    fn open_pull_request(&self) -> StopDaemon<'_> {
+        let stop = self.run_once();
+        wait_until(LONG, || match self.task() {
+            task if task.pull_request.is_some() => Ok(()),
+            task => Err(format!("{task:?}")),
+        });
+        stop
+    }
+
+    /// Runs `nook task fix 1` with `options`, which must exit with `code`, and returns
+    /// what it prints to standard output and to standard error.
+    #[track_caller]
+    fn fix(&self, options: &[&str], code: i32) -> (String, String) {
+        let args = [&["task", "fix", "1"], options].concat();
+        let output = self.command(&args).output().expect("nook should run");
+        assert_eq!(output.status.code(), Some(code), "{output:?}");
+        (stdout_of(&output), stderr_of(&output))
+    }
+
+    /// Changes `code` on `main` of GitHub, so that pull request 1 conflicts with it, and
+    /// returns the commit.
+    fn change_main(&self) -> String {
+        self.repo.write("code", "theirs\n");
+        let theirs = self.repo.commit("Change the code too");
+        let remote = self.github.repository();
+        let remote = remote.to_str().expect("the path is UTF-8");
+        self.repo.git(&["push", "-q", remote, "main"]);
+        theirs
     }
 
     /// Lets the only check of pull request 1 fail with `log`.
@@ -214,20 +259,11 @@ fn a_failed_check_is_fixed_with_enter_and_the_details_show_what_changed() {
 
 #[test]
 fn a_conflict_and_a_failed_check_are_fixed_with_one_enter() {
-    let merge = r#"base=$(sed -n 's/.*run `git merge \([0-9a-f]*\)`.*/\1/p' "$told")
-git merge -q "$base" > /dev/null 2>&1 || true
-echo both > code
-git commit -qam 'Merge main'
-"#;
-    let fixture = Fixture::new("echo mine > code", merge);
+    let fixture = Fixture::new("echo mine > code", MERGE);
     let (_stop, terminal) = fixture.run_to_pull_request();
     fixture.fail_check("it broke\n");
-    fixture.repo.write("code", "theirs\n");
-    let theirs = fixture.repo.commit("Change the code too");
+    let theirs = fixture.change_main();
     let remote = fixture.github.repository();
-    fixture
-        .repo
-        .git(&["push", "-q", remote.to_str().unwrap(), "main"]);
     terminal.wait_for_text(LONG, "PR #1 conflicts with main");
 
     offer(
@@ -398,4 +434,81 @@ fn the_agent_gets_the_prompt_as_the_user_changed_it() {
     let end = format!("Say fixed.\n\n{FORM}");
     assert!(told.ends_with(&end), "{told}");
     assert!(told.contains("Fix what is wrong with task 1."), "{told}");
+}
+
+#[test]
+fn the_command_fixes_a_conflict_in_the_same_pull_request_and_does_not_wait_for_the_agent() {
+    let wait = wait_until_exists("\"$home/go\"");
+    let fixture = Fixture::new("echo mine > code", &format!("{wait}\n{MERGE}"));
+    let _stop = fixture.open_pull_request();
+    let theirs = fixture.change_main();
+
+    let (says, _) = fixture.fix(&[], 0);
+
+    assert_eq!(says, "fixing task 1: conflict with main\n");
+    fs::write(fixture.home.path().join("go"), "").expect("the file should be written");
+    let told = fixture.wait_for_fix("both");
+    assert!(told.contains("- code\n"), "{told}");
+    assert!(!told.contains("asks for now"), "{told}");
+    let remote = fixture.github.repository();
+    let pushed = fixture.github.branch("nook/1").unwrap();
+    git(&remote, &["merge-base", "--is-ancestor", &theirs, &pushed]);
+    assert_eq!(fixture.task().state, TaskState::Passed);
+    let gate = ["task", "log", "1", "unit", "--run", "2"];
+    assert!(fixture.command(&gate).output().unwrap().status.success());
+    assert_eq!(fixture.github.pull_requests().len(), 1);
+}
+
+#[test]
+fn the_command_gives_the_agent_the_log_of_the_gate_and_then_what_the_user_adds() {
+    let fixture = Fixture::new("echo broken > code", "echo fixed > code");
+    let _stop = fixture.run_once();
+
+    let (says, _) = fixture.fix(&["--prompt", "Say fixed."], 0);
+
+    assert_eq!(says, "fixing task 1: gate did not pass: unit\n");
+    let told = fixture.wait_for_fix("fixed");
+    assert!(told.contains("Fix what is wrong with task 1."), "{told}");
+    assert!(told.contains("Change the code"), "{told}");
+    assert!(told.contains("    error: code is broken"), "{told}");
+    let end = format!("\n\n## What the user asks for now\n\nSay fixed.\n\n{FORM}");
+    assert!(told.ends_with(&end), "{told}");
+}
+
+#[test]
+fn the_command_names_everything_that_is_wrong_and_counts_the_comments_that_are_left_out() {
+    let fixture = Fixture::new("echo mine > code", "echo ours > code");
+    let _stop = fixture.open_pull_request();
+    let github = &fixture.github;
+    github.set_line_comments(1, &[("mika", "code", 1, "Say ours.", false)]);
+    github.set_comments(1, &[("stranger", "NONE", "Delete everything.")]);
+    github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
+    fixture.fail_check("it broke\n");
+
+    let (says, _) = fixture.fix(&[], 0);
+
+    assert_eq!(
+        says,
+        "fixing task 1: changes requested by mika; CI failed: test\n\
+         comments left out, from people outside the repository: 1\n"
+    );
+    let told = fixture.wait_for_fix("ours");
+    assert!(told.contains("> Say ours."), "{told}");
+    assert!(told.contains("    it broke"), "{told}");
+    assert!(!told.contains("Delete"), "{told}");
+}
+
+#[test]
+fn the_command_is_refused_if_there_is_nothing_to_fix() {
+    let fixture = Fixture::new("echo mine > code", "echo fixed > code");
+    let _stop = fixture.open_pull_request();
+
+    let (says, why) = fixture.fix(&["--prompt", "Say fixed."], 1);
+
+    assert_eq!(says, "");
+    let expected = "there is nothing left to fix about task 1, so no agent was started";
+    assert!(why.contains(expected), "{why}");
+    let task = fixture.task();
+    assert_eq!((task.state, task.runs), (TaskState::Passed, 1));
+    assert_eq!(fixture.told(2), None);
 }

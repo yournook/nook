@@ -28,3 +28,17 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 - **Nook asks GitHub again** when you open the dialog and when you press `enter`. If nothing is wrong anymore, or something else is, no agent starts, and the dialog says why. If GitHub does not answer, what it said last counts.
 - **Of a long log,** the agent gets at most the last 16 KiB, and less if there are many logs. The prompt then says that the log was cut and where the file is.
 - **Only comments of people who belong to the repository** are in the prompt: its owner, members of its organization, and collaborators. Anyone can comment in a public repository, and nobody watches the agent while it works. The dialog says how many comments were left out. You can add one with `e`.
+
+## From the command line
+
+`nook task fix <task-id>` does what `t` and then `enter` do: it finds the same faults, gives the agent the same prompt, and is refused for the same reasons. It does not ask. It prints what the agent is to fix, and returns before the agent is done:
+
+```
+$ nook task fix 12
+fixing task 12: conflict with main; CI failed: test
+```
+
+- **`--prompt "..."` adds a text** at the end of the prompt, as you can with `e`. Only this fix gets it. A later retry or fix does not.
+- **If there is nothing to fix,** the command says so, exits with code 1, and starts no agent. For a task that you rejected, that ended in an error, or that was dropped, use `nook task retry`.
+- **If comments were left out,** a second line says how many.
+- **If no slot is free,** the task waits in the queue. Follow it with `nook status <task-id>`.

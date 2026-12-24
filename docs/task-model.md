@@ -35,7 +35,7 @@ The proofs hold only with these details:
 - **A closed dependency can hold a task forever.** Cleaned does not count as Passed, and nothing leaves it. The task that depends on it waits until a person removes the dependency. So the tasks behind a Dropped or Cleaned one, also through others, are shown among those that need a person. They stay Waiting: what they need a person for comes from the other task, and it is over once a Dropped one is retried.
 - **A stop also applies to conversations.** Rule 4 is stronger than rule 5: in a stopped project, a conversation is refused.
 - **A stop applies between the steps of a run.** The agent of a task that is Preparing does not start, and neither does the next gate of a task that is Verifying. A task whose agent ends may still become Verifying, and its gates wait.
-- **A conversation is one until its run ends.** Its gates take no slot either. If they did, they could exceed `max_parallel`, because nobody checks for a free slot when the agent ends. A recheck is no conversation, also if the run before it was one.
+- **A conversation is one until its run ends.** Its gates take no slot either. If they did, they could exceed `max_parallel`, because nobody checks for a free slot when the agent ends. A recheck or an update is no conversation, also if the run before it was one.
 - **A lower `max_parallel` stops nothing.** The tasks that run go on, so for a while there may be more than the new limit allows. No other task starts until there are fewer.
 
 ## Where a task starts

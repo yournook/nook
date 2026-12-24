@@ -21,6 +21,7 @@ use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns};
+use crate::review_view;
 use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -74,10 +75,15 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         schedule_view::draw(app, &mut form, ui, screen)
     } else if form.way == Way::Pick {
         issues_view::draw(app, &mut form, ui, screen)
+    } else if form.way == Way::Review {
+        review_view::draw(app, &mut form, ui, screen);
+        None
     } else {
         draw_form(app, &mut form, ui, screen)
     };
     // Without room for a dialog, nothing was shown, and it has no places.
+    form.review.is_shown =
+        form.way == Way::Review && !form.review.is_reading && ui.hits.len() > places;
     let task = form.task().filter(|_| ui.hits.len() > places);
     form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
     form.merge.is_shown = task.is_some() && form.merge.plan.is_some();
@@ -512,7 +518,7 @@ pub(crate) fn field(
 }
 
 /// The agents to choose from. The marked one is always in view.
-fn agents(
+pub(crate) fn agents(
     app: &App,
     form: &Form,
     canvas: &mut Canvas<'_>,
@@ -660,7 +666,7 @@ fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
             format!("New task for issue #{}", issue.number),
             format!("{FROM_ISSUE}{}. Change the text as you like.", issue.number),
         ),
-        Way::Write | Way::Pick => (
+        Way::Write | Way::Pick | Way::Review => (
             "New task".to_owned(),
             "What should the agent do?".to_owned(),
         ),

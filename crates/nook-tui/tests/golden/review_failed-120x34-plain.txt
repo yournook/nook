@@ -1,0 +1,216 @@
+ nook app  ? help                                                                               1 need you  1/4 running
+                     │
+  Projects           │ Queued 0   Working              1   Needs you                1   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │           ╭─ ⠋ 1 ─────────── 1m ─╮ ┏━ ? 2 ━ issue #49 ━━━ 1m ━┓
+▌   ?1  ▸1           │           │ Task number 1        │ ┃ Task number 2            ┃
+                     │╭─ New tasks ────────────────────────────────────────────────────────── ✕ ─╮
+                     ││  Write it   From a GitHub issue                                   ctrl+t │
+                     ││                                                                          │
+                     ││ GitHub shows no open issue #52 in yournook/app                           │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││ agent    claude   codex   tests                                          │
+                     ││                                                                          │
+                     ││  enter try again   esc cancel                                            │
+                     │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
+                     ││ why                                                                                            │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #49  Task number 2 with a second line                                                    │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:95-95 reversed
+0:96-96 bold | reversed
+0:97-97 reversed
+0:98-101 bold | reversed
+0:102-102 reversed
+0:103-105 bold | reversed
+0:106-106 reversed
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:84-84 bold
+2:88-92 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:33-34 dim
+4:36-36 bold
+4:38-38 dim
+4:40-50 dim
+4:52-53 dim
+4:55-56 dim
+4:58-59 bold
+4:61-61 bold
+4:63-63 dim
+4:65-65 bold
+4:67-71 dim | underlined
+4:73-75 dim | underlined
+4:77-79 bold
+4:81-82 dim
+4:84-85 bold
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:21-21 dim
+5:33-33 dim
+5:56-56 dim
+5:58-58 bold
+5:60-63 bold
+5:65-70 bold
+5:72-72 bold
+5:85-85 bold
+6:21-21 dim
+6:22-23 bold
+6:25-27 bold
+6:29-33 bold
+6:35-92 bold
+6:94-94 bold
+6:96-97 bold
+7:21-21 dim
+7:22-22 bold
+7:35-35 reversed
+7:36-39 bold | reversed
+7:40-40 reversed
+7:41-41 bold | reversed
+7:42-42 reversed
+7:43-48 bold | reversed
+7:49-49 reversed
+7:50-54 bold | reversed
+7:55-55 reversed
+7:90-95 bold
+7:97-97 bold
+8:21-21 dim
+8:22-22 bold
+8:97-97 bold
+9:21-21 dim
+9:22-22 bold
+9:24-29 bold
+9:31-35 bold
+9:37-38 bold
+9:40-43 bold
+9:45-49 bold
+9:51-53 bold
+9:55-56 bold
+9:58-69 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:24-28 bold
+23:32-32 reversed
+23:33-38 bold | reversed
+23:39-39 reversed
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:97-97 bold
+25:21-21 dim
+25:22-22 bold
+25:24-24 reversed
+25:25-29 bold | reversed
+25:30-30 reversed
+25:31-33 bold | reversed
+25:34-34 reversed
+25:35-39 bold | reversed
+25:40-40 reversed
+25:43-45 bold
+25:97-97 bold
+26:21-21 dim
+26:22-97 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-28 underlined
+30:30-32 underlined
+30:35-38 dim
+30:40-45 dim
+30:47-47 dim
+30:49-52 dim
+30:54-54 dim
+30:56-61 dim
+30:63-66 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:40-40 bold
+33:51-51 bold
+33:60-60 bold
+33:72-72 bold
+33:81-81 bold
+33:89-89 bold

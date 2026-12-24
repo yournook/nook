@@ -110,6 +110,7 @@ use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
+use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
@@ -341,6 +342,15 @@ pub enum Request {
     SyncIssues {
         project: ProjectName,
     },
+    /// Asks GitHub for several open issues and for what blocks each of them, so that a person
+    /// can look at them before [`Request::RunAll`] makes a task of each. It answers
+    /// [`Response::IssuesPlanned`], or with which one is not there.
+    PlanIssues {
+        /// The project of the repository.
+        project: ProjectName,
+        /// The numbers of the issues.
+        numbers: Vec<u64>,
+    },
     /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
     /// answers [`Response::AgreementPlan`], or with why there is none.
     PlanAgreement {
@@ -554,6 +564,7 @@ impl Request {
             | Self::PlanFix { .. }
             | Self::FixTask { .. }
             | Self::SyncIssues { .. }
+            | Self::PlanIssues { .. }
             | Self::PlanAgreement { .. }
             | Self::AgreeToIssue { .. }
             | Self::StartConversation { .. }
@@ -677,6 +688,11 @@ pub enum Response {
         issues: IssueSync,
         /// The tasks that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
+    },
+    /// The answer to [`Request::PlanIssues`].
+    IssuesPlanned {
+        /// The issues, in the order in which they were asked for.
+        issues: Vec<PlannedIssue>,
     },
     /// The answer to [`Request::PlanAgreement`].
     AgreementPlan(Box<AgreementPlan>),
@@ -1063,6 +1079,7 @@ mod tests {
             "update_task",
             "merge_pull_request",
             "attach",
+            "plan_issues",
             "plan_agreement",
             "agree_to_issue",
         ] {

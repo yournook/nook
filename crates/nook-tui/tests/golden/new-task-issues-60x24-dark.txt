@@ -5,19 +5,19 @@
   │                                                      │h
   │ find  a word of the title, a label, or a number      │h
   │                                                      │m
-  │ #63   CSV files show broken c… bug                   │h
- W│ #61   Search ignores accents   bug                   │
-  │ #60   Send a receipt after a … feature               │s
-  │ #58   The sidebar jumps when … bug                   │m
-  │ #57   Support login with a pa… feature               │m
-  │ #55   Crash when the config f… bug           task 14 │m
- Q│ #52   Login has no rate limit  security      task 18 │
-  │ #49   Export the customer lis… feature       task 17 │m
- R│ #47   Delete accounts that we… privacy       task 12 │
+  │ [ ] #63   CSV files show brok… bug                   │h
+ W│ [ ] #61   Search ignores acce… bug                   │
+  │ [ ] #60   Send a receipt afte… feature               │s
+  │ [ ] #58   The sidebar jumps w… bug                   │m
+  │ [ ] #57   Support login with … feature               │m
+  │     #55   Crash when the conf… bug           task 14 │m
+ Q│     #52   Login has no rate l… security      task 18 │
+  │     #49   Export the customer… feature       task 17 │m
+ R│     #47   Delete accounts tha… privacy       task 12 │
   │                                                      │h
   │                                                      │d
   │                                                      │
-  │  enter next   esc cancel   ↑ ↓  choose               │
+  │  enter next   ctrl+s mark several   esc cancel   ↑ … │
   ╰──────────────────────────────────────────────────────╯
 
 
@@ -122,17 +122,19 @@
 6:58-58 dim
 7:2-2 blue on panel
 7:3-3 on surface
-7:4-6 yellow on surface bold | underlined
-7:7-9 on surface
-7:10-12 on surface bold
-7:13-13 on surface
-7:14-18 on surface bold
-7:19-19 on surface
-7:20-23 on surface bold
-7:24-24 on surface
-7:25-30 on surface bold
-7:31-31 on surface
-7:32-33 on surface bold
+7:4-4 on surface bold
+7:5-5 on surface
+7:6-6 on surface bold
+7:7-7 on surface
+7:8-10 yellow on surface bold | underlined
+7:11-13 on surface
+7:14-16 on surface bold
+7:17-17 on surface
+7:18-22 on surface bold
+7:23-23 on surface
+7:24-27 on surface bold
+7:28-28 on surface
+7:29-33 on surface bold
 7:34-34 on surface
 7:35-37 cyan on surface
 7:38-56 on surface
@@ -140,49 +142,47 @@
 7:58-58 dim
 8:1-1 blue bold
 8:2-2 blue on panel
-8:3-3 on panel
-8:4-6 yellow on panel underlined
-8:7-34 on panel
+8:3-7 on panel
+8:8-10 yellow on panel underlined
+8:11-34 on panel
 8:35-37 cyan on panel
 8:38-56 on panel
 8:57-57 blue on panel
 9:2-2 blue on panel
-9:3-3 on panel
-9:4-6 yellow on panel underlined
-9:7-34 on panel
+9:3-7 on panel
+9:8-10 yellow on panel underlined
+9:11-34 on panel
 9:35-41 cyan on panel
 9:42-56 on panel
 9:57-57 blue on panel
 9:58-58 dim
 10:2-2 blue on panel
-10:3-3 on panel
-10:4-6 yellow on panel underlined
-10:7-34 on panel
+10:3-7 on panel
+10:8-10 yellow on panel underlined
+10:11-34 on panel
 10:35-37 cyan on panel
 10:38-56 on panel
 10:57-57 blue on panel
 10:58-58 dim
 11:2-2 blue on panel
-11:3-3 on panel
-11:4-6 yellow on panel underlined
-11:7-34 on panel
+11:3-7 on panel
+11:8-10 yellow on panel underlined
+11:11-34 on panel
 11:35-41 cyan on panel
 11:42-56 on panel
 11:57-57 blue on panel
 11:58-58 dim
 12:2-2 blue on panel
-12:3-3 on panel
-12:4-6 yellow on panel underlined
-12:7-9 on panel
-12:10-14 dim on panel
-12:15-15 on panel
-12:16-19 dim on panel
-12:20-20 on panel
-12:21-23 dim on panel
+12:3-7 on panel
+12:8-10 yellow on panel underlined
+12:11-13 on panel
+12:14-18 dim on panel
+12:19-19 on panel
+12:20-23 dim on panel
 12:24-24 on panel
-12:25-30 dim on panel
-12:31-31 on panel
-12:32-33 dim on panel
+12:25-27 dim on panel
+12:28-28 on panel
+12:29-33 dim on panel
 12:34-34 on panel
 12:35-37 cyan on panel
 12:38-48 on panel
@@ -194,19 +194,19 @@
 12:58-58 dim
 13:1-1 dim bold
 13:2-2 blue on panel
-13:3-3 on panel
-13:4-6 yellow on panel underlined
-13:7-9 on panel
-13:10-14 dim on panel
-13:15-15 on panel
-13:16-18 dim on panel
+13:3-7 on panel
+13:8-10 yellow on panel underlined
+13:11-13 on panel
+13:14-18 dim on panel
 13:19-19 on panel
-13:20-21 dim on panel
-13:22-22 on panel
-13:23-26 dim on panel
-13:27-27 on panel
-13:28-32 dim on panel
-13:33-34 on panel
+13:20-22 dim on panel
+13:23-23 on panel
+13:24-25 dim on panel
+13:26-26 on panel
+13:27-30 dim on panel
+13:31-31 on panel
+13:32-33 dim on panel
+13:34-34 on panel
 13:35-42 cyan on panel
 13:43-48 on panel
 13:49-52 dim on panel
@@ -215,16 +215,14 @@
 13:56-56 on panel
 13:57-57 blue on panel
 14:2-2 blue on panel
-14:3-3 on panel
-14:4-6 yellow on panel underlined
-14:7-9 on panel
-14:10-15 dim on panel
-14:16-16 on panel
-14:17-19 dim on panel
+14:3-7 on panel
+14:8-10 yellow on panel underlined
+14:11-13 on panel
+14:14-19 dim on panel
 14:20-20 on panel
-14:21-28 dim on panel
-14:29-29 on panel
-14:30-33 dim on panel
+14:21-23 dim on panel
+14:24-24 on panel
+14:25-33 dim on panel
 14:34-34 on panel
 14:35-41 cyan on panel
 14:42-48 on panel
@@ -236,16 +234,14 @@
 14:58-58 dim
 15:1-1 green bold
 15:2-2 blue on panel
-15:3-3 on panel
-15:4-6 yellow on panel underlined
-15:7-9 on panel
-15:10-15 dim on panel
-15:16-16 on panel
-15:17-24 dim on panel
-15:25-25 on panel
-15:26-29 dim on panel
-15:30-30 on panel
-15:31-33 dim on panel
+15:3-7 on panel
+15:8-10 yellow on panel underlined
+15:11-13 on panel
+15:14-19 dim on panel
+15:20-20 on panel
+15:21-28 dim on panel
+15:29-29 on panel
+15:30-33 dim on panel
 15:34-34 on panel
 15:35-41 cyan on panel
 15:42-48 on panel
@@ -274,15 +270,17 @@
 19:15-15 on blue
 19:16-16 on panel
 19:17-17 on surface
-19:18-20 yellow on surface bold
-19:21-28 on surface
-19:29-30 on panel
-19:31-31 dim on panel
-19:32-32 on panel
-19:33-33 dim on panel
-19:34-35 on panel
-19:36-41 dim on panel
-19:42-56 on panel
+19:18-23 yellow on surface bold
+19:24-37 on surface
+19:38-38 on panel
+19:39-39 on surface
+19:40-42 yellow on surface bold
+19:43-50 on surface
+19:51-52 on panel
+19:53-53 dim on panel
+19:54-54 on panel
+19:55-55 dim on panel
+19:56-56 on panel
 19:57-57 blue on panel
 20:2-57 blue on panel
 23:0-0 on panel

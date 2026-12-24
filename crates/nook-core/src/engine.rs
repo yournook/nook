@@ -193,6 +193,9 @@ impl Engine {
                     tasks: tasks.into_iter().map(TaskReport::from).collect(),
                 }
             }
+            Request::PlanIssues { project, numbers } => Response::IssuesPlanned {
+                issues: s.plan_issues(project, numbers).await?,
+            },
             Request::PlanAgreement { project, number } => {
                 Response::AgreementPlan(Box::new(s.plan_agreement(project, number).await?))
             }

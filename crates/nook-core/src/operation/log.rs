@@ -4,12 +4,14 @@
 //! missing after a crash of the daemon. How it ended comes later, if the agent says so, in
 //! another line with the same `call`. `docs/status-json/agent-runs.md` describes the lines.
 //!
+//! Each operation has its number, so [`count`] reads only the end of the file.
+//!
 //! The file has the limit of a log. Unlike the output of a process, it is written by the
 //! daemon alone, so it never gets larger than that.
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufRead as _, BufReader, Write as _};
+use std::io::{self, BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -24,11 +26,15 @@ use crate::task_log::LIMIT;
 /// What the last line says if operations were left out.
 const CUT: &str = "operations over the limit of 64 MiB were left out";
 
+/// How many bytes of the end [`count`] looks at first. An operation is rarely as long.
+const TAIL: u64 = 64 * 1024;
+
 /// A line of the file.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub(crate) enum Line {
+pub enum Line {
     Operation(LoggedOperation),
+    /// How the operation with this `call` ended.
     Ended {
         run: u32,
         #[serde(rename = "at_ms", with = "unix_millis")]
@@ -36,9 +42,18 @@ pub(crate) enum Line {
         call: String,
         end: OperationEnd,
     },
+    /// There were more operations than fit. Nothing follows.
     Cut {
         message: String,
     },
+}
+
+impl Line {
+    /// Reads a line, or `None` if it is not whole, which a full disk can leave.
+    #[must_use]
+    pub fn read(line: &[u8]) -> Option<Self> {
+        serde_json::from_slice(line).ok()
+    }
 }
 
 /// An operation that the agent asked about, and what became of it.
@@ -46,6 +61,8 @@ pub(crate) enum Line {
 pub struct LoggedOperation {
     /// The run of the task, counted from 1.
     pub run: u32,
+    /// Its place among the operations of the run, counted from 1.
+    pub number: usize,
     /// When the agent asked.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
@@ -80,6 +97,8 @@ pub(crate) struct OperationLog {
     file: File,
     limit: u64,
     is_cut: bool,
+    /// The number of the last operation.
+    last: usize,
 }
 
 impl OperationLog {
@@ -101,7 +120,14 @@ impl OperationLog {
             file,
             limit: LIMIT,
             is_cut: false,
+            last: 0,
         })
+    }
+
+    /// The number for the next operation.
+    pub(crate) fn next_number(&mut self) -> usize {
+        self.last += 1;
+        self.last
     }
 
     /// Adds `line`, or the line that says that something was left out if there is no room for
@@ -125,8 +151,38 @@ fn text(line: &Line) -> io::Result<String> {
     Ok(serde_json::to_string(line)? + "\n")
 }
 
-/// Reads the operations in the file `path`. A line that is not whole is left out, which a full
-/// disk can leave.
+/// How many operations are in the file `path`, and whether there were more than fit. It reads
+/// from the end only as much as it needs, so a long list takes no longer than a short one.
+///
+/// # Errors
+///
+/// Fails if the file cannot be read.
+pub fn count(path: &Path) -> io::Result<(usize, bool)> {
+    let mut file = File::open(path)?;
+    let len = file.metadata()?.len();
+    let mut size = TAIL;
+    loop {
+        let from = len.saturating_sub(size);
+        file.seek(SeekFrom::Start(from))?;
+        let mut tail = Vec::new();
+        file.read_to_end(&mut tail)?;
+        let mut is_cut = false;
+        // The first line can have begun before `from`, and is then no whole one.
+        for line in tail.rsplit(|&byte| byte == b'\n') {
+            match Line::read(line) {
+                Some(Line::Operation(last)) => return Ok((last.number, is_cut)),
+                Some(Line::Cut { .. }) => is_cut = true,
+                Some(Line::Ended { .. }) | None => {}
+            }
+        }
+        if from == 0 {
+            return Ok((0, is_cut));
+        }
+        size *= 8;
+    }
+}
+
+/// Reads the operations in the file `path`. A line that is not whole is left out.
 ///
 /// # Errors
 ///
@@ -135,20 +191,20 @@ pub fn read(path: &Path) -> io::Result<LoggedOperations> {
     let mut logged = LoggedOperations::default();
     let mut calls = HashMap::new();
     for line in BufReader::new(File::open(path)?).split(b'\n') {
-        match serde_json::from_slice(&line?) {
-            Ok(Line::Operation(operation)) => {
+        match Line::read(&line?) {
+            Some(Line::Operation(operation)) => {
                 if let Some(call) = &operation.call {
                     calls.insert(call.clone(), logged.operations.len());
                 }
                 logged.operations.push(operation);
             }
-            Ok(Line::Ended { call, end, .. }) => {
+            Some(Line::Ended { call, end, .. }) => {
                 if let Some(&index) = calls.get(&call) {
                     logged.operations[index].end = Some(end);
                 }
             }
-            Ok(Line::Cut { .. }) => logged.is_cut = true,
-            Err(_) => {}
+            Some(Line::Cut { .. }) => logged.is_cut = true,
+            None => {}
         }
     }
     Ok(logged)
@@ -162,12 +218,13 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{Line, LoggedOperation, OperationLog, path, read};
+    use super::{Line, LoggedOperation, OperationLog, TAIL, count, path, read};
     use crate::operation::{Answer, Operation, OperationEnd};
 
     fn operation(call: &str) -> LoggedOperation {
         LoggedOperation {
             run: 2,
+            number: 1,
             at: UNIX_EPOCH + Duration::from_millis(7),
             call: Some(call.to_owned()),
             operation: Operation::Command {
@@ -185,6 +242,46 @@ mod tests {
             call: call.to_owned(),
             end: OperationEnd::Failed,
         }
+    }
+
+    #[test]
+    fn the_count_is_the_number_of_the_last_operation_wherever_that_is() {
+        let home = TempHome::new();
+        let logs = home.path().join("logs");
+        let counted = || count(&path(&logs)).unwrap();
+        let mut log = OperationLog::create(&logs).unwrap();
+        assert_eq!(counted(), (0, false));
+        log.add(&ended("unknown")).unwrap();
+        assert_eq!(counted(), (0, false));
+
+        for expected in 1..=3 {
+            let numbered = LoggedOperation {
+                number: log.next_number(),
+                ..operation("a")
+            };
+            log.add(&Line::Operation(numbered)).unwrap();
+            assert_eq!(counted(), (expected, false));
+        }
+        // The last operation is far from the end.
+        for _ in 0..TAIL / 32 {
+            log.add(&ended("a")).unwrap();
+        }
+        assert_eq!(counted(), (3, false));
+        log.limit = 0;
+        log.add(&ended("a")).unwrap();
+        assert_eq!(counted(), (3, true));
+
+        // One operation is longer than what is looked at first.
+        let mut log = OperationLog::create(&logs).unwrap();
+        let edit_of_many = LoggedOperation {
+            number: 4,
+            operation: Operation::Edit {
+                paths: vec!["p".repeat(4096); 40],
+            },
+            ..operation("b")
+        };
+        log.add(&Line::Operation(edit_of_many)).unwrap();
+        assert_eq!(counted(), (4, false));
     }
 
     #[test]

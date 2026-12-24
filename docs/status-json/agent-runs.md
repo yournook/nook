@@ -30,7 +30,9 @@ An agent [whose kind asks Nook](../terminal-ui/agents.md#the-kind-of-an-agent) s
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `source` | string | Whether Nook hears of the operations: `hook`, the agent asks Nook before each one. `not_started`, the agent has not started. `no_kind`, it has no `kind`. `no_hook`, agents of its kind cannot tell. `unheard`, its hook did not run. |
 | `refused` | number | How many operations Nook refused. It stays when the logs are deleted. |
+| `last_refused` | array | The last 20 of them at most, in order. Each has the `operation` as below, and `refusal` with `reason` and `instead`, what the agent was told. They stay too. |
 | `log` | object or null | The file with all operations of the run. Null for an agent without such a kind, and after `nook task delete-logs`. |
 
 `log` has the `total` number of operations in the file, `is_cut`, which is true if there were more than fit, and `file`, its path.
@@ -41,7 +43,7 @@ Each line of the file is a JSON object. Its `type` says which other fields it ha
 
 | `type` | Fields |
 | --- | --- |
-| `operation` | The agent was about to do something. `run`, the run of the task. `at_ms`, when it asked, in milliseconds since 1970. `call`, the ID that the agent gave the operation, or null. `operation`, what it was. `answer`, `allow` or `refuse`. If it was refused, `reason` and `instead`, what the agent was told. The line is there before the agent gets the answer. |
+| `operation` | The agent was about to do something. `run`, the run of the task. `number`, its place among the operations of the run, from 1. `at_ms`, when it asked, in milliseconds since 1970. `call`, the ID that the agent gave the operation, or null. `operation`, what it was. `answer`, `allow` or `refuse`. If it was refused, `reason` and `instead`, what the agent was told. The line is there before the agent gets the answer. |
 | `ended` | The agent said how an operation ended. `run` and `at_ms` as above. `call`, that of the operation. `end`, `succeeded` or `failed`. An operation that was refused, or during which the agent was stopped, has no such line. |
 | `cut` | The file was full, at 64 MiB, and later operations were left out. `message` says so. It is the last line. |
 

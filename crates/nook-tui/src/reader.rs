@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, bail};
 use nook_client::{Attempt, attempt};
 use nook_core::commits::{self, TaskCommit};
+use nook_core::operation::log::count;
 use nook_core::paths::NookDir;
 use nook_core::project::{ProjectName, Registry};
 use nook_core::status::{StepLog, TaskDetails};
@@ -21,7 +22,7 @@ use nook_core::task_log::SETTLED;
 
 use crate::Message;
 use crate::daemon::RUNS_OTHER_VERSION;
-use crate::details::is_gate;
+use crate::details::{is_gate, operations};
 use crate::patch;
 
 /// How often a log is looked at while its step runs.
@@ -39,6 +40,8 @@ pub(crate) struct Wanted {
     pub(crate) source: Option<Source>,
     /// Whether `source` is a log that still grows.
     pub(crate) grows: bool,
+    /// The file with the operations of an agent that works, which are to be counted.
+    pub(crate) counts: Option<PathBuf>,
 }
 
 /// Where a text comes from.
@@ -58,6 +61,10 @@ pub(crate) enum Source {
     Log {
         files: [PathBuf; 2],
     },
+    /// The operations of the agent of one run.
+    Operations {
+        file: PathBuf,
+    },
 }
 
 /// What was read.
@@ -75,6 +82,8 @@ pub(crate) enum Read {
         /// The only text, or the standard output and the standard error.
         text: Result<[Piece; 2], String>,
     },
+    /// How many operations are in a file now, and whether there were more.
+    Counted { file: PathBuf, count: (usize, bool) },
 }
 
 /// Everything about the result of a task except for long texts.
@@ -182,8 +191,10 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
     let mut now: Option<Wanted> = None;
     let mut results_of: Option<(ProjectName, TaskId, u64)> = None;
     let mut open = (0, [0; 2]);
+    let mut counted = None;
     loop {
-        let next = if now.as_ref().is_some_and(|now| now.grows) {
+        let follows = |now: &Wanted| now.grows || now.counts.is_some();
+        let next = if now.as_ref().is_some_and(follows) {
             wanted.recv_timeout(FOLLOW_INTERVAL)
         } else {
             wanted.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -211,6 +222,16 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
                 return;
             }
         }
+        // A file that is gone says nothing new.
+        let new_count = { now.counts.as_ref() }
+            .and_then(|file| Some((file.clone(), count(file).ok()?)))
+            .filter(|new| counted.as_ref() != Some(new));
+        if let Some((file, count)) = new_count {
+            counted = Some((file.clone(), count));
+            if !tell(Read::Counted { file, count }) {
+                return;
+            }
+        }
         let Some(source) = &now.source else { continue };
         let is_new = open.0 != now.reading;
         if is_new {
@@ -218,6 +239,7 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
         }
         let text = match source {
             Source::Log { files } => read_log(files, &mut open.1, now.grows),
+            Source::Operations { file } => read_operations(file, &mut open.1[0]),
             Source::File { .. } | Source::Commit { .. } if !is_new => continue,
             Source::File { base, commit, path } => reader.file(&now.project, base, commit, path),
             Source::Commit { base, commit } => reader.commit(&now.project, base, commit),
@@ -345,6 +367,19 @@ fn read_log(
     Ok([read(stdout, 0)?, read(stderr, 1)?])
 }
 
+/// A row for each operation that comes after `offset` in `file`, and moves `offset` there.
+fn read_operations(file: &Path, offset: &mut u64) -> anyhow::Result<[Piece; 2]> {
+    // Only the daemon writes it, and never over what is there.
+    let mut piece = read_after(file, offset, false)
+        .with_context(|| format!("could not read {}", file.display()))?;
+    // The end of the last line may not be written yet.
+    let newline = piece.bytes.iter().rposition(|&byte| byte == b'\n');
+    let end = newline.map_or(0, |at| at + 1);
+    *offset -= (piece.bytes.len() - end) as u64;
+    piece.bytes = operations::rows(&piece.bytes[..end]);
+    Ok([piece, Piece::default()])
+}
+
 fn read_after(path: &Path, offset: &mut u64, grows: bool) -> io::Result<Piece> {
     let mut file = File::open(path)?;
     let restarts = file.metadata()?.len() < *offset;
@@ -365,13 +400,104 @@ fn read_after(path: &Path, offset: &mut u64, grows: bool) -> io::Result<Piece> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::fs::{self, OpenOptions};
+    use std::io::Write as _;
+    use std::sync::mpsc;
+    use std::thread;
 
+    use nook_core::operation::Answer;
+    use nook_core::paths::NookDir;
     use nook_core::status::StepLog;
+    use nook_core::task::TaskId;
     use nook_test_support::TempHome;
 
-    use super::{RunningGate, read_log};
-    use crate::fixtures::log;
+    use super::{Read, RunningGate, Source, Wanted, read_log, read_operations, serve};
+    use crate::Message;
+    use crate::fixtures::{command, log, logged, many_operations};
+
+    #[test]
+    fn operations_are_read_in_pieces_and_a_line_only_once_it_is_whole() {
+        let home = TempHome::new();
+        let file = home.path().join("agent.operations");
+        let line = |number, name| logged(number, command(name), Answer::Allow);
+        let (one, two) = (line(1, "one"), line(2, "two"));
+        let (begin, end) = two.split_at(20);
+        fs::write(&file, format!("{one}{begin}")).unwrap();
+        let mut offset = 0;
+        let mut read = || {
+            let [piece, _] = read_operations(&file, &mut offset).unwrap();
+            assert!(!piece.restarts);
+            String::from_utf8(piece.bytes).unwrap()
+        };
+
+        assert_eq!(read(), "  command   one\n");
+        assert_eq!(read(), "");
+        fs::write(&file, format!("{one}{begin}{end}")).unwrap();
+        assert_eq!(read(), "  command   two\n");
+        assert_eq!(read(), "");
+    }
+
+    #[test]
+    fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let file = home.path().join("agent.operations");
+        fs::write(&file, many_operations(2)).unwrap();
+        let (want, wanted) = mpsc::channel();
+        let (updates, told) = mpsc::channel();
+        let thread = thread::spawn(move || serve(&nook, &wanted, &updates));
+        let next = || match told.recv().unwrap() {
+            Message::Read(read) => read,
+            _ => panic!("the reader only reads"),
+        };
+        let counted = |read| match read {
+            Read::Counted { file, count } => (file, count),
+            other => panic!("it did not count: {other:?}"),
+        };
+        let rows = |read| match read {
+            Read::Text { text, .. } => String::from_utf8(text.unwrap()[0].bytes.clone()).unwrap(),
+            other => panic!("it did not read the list: {other:?}"),
+        };
+        let mut now = Wanted {
+            project: "app".parse().unwrap(),
+            task: TaskId::new(1).unwrap(),
+            revision: 1,
+            reading: 1,
+            source: None,
+            grows: false,
+            counts: Some(file.clone()),
+        };
+
+        // The list is not chosen, but the heading has the number.
+        want.send(Some(now.clone())).unwrap();
+        assert!(matches!(next(), Read::Results { .. }));
+        assert_eq!(counted(next()), (file.clone(), (2, false)));
+        let add = |number| {
+            let mut file = OpenOptions::new().append(true).open(&file).unwrap();
+            let line = logged(number, command("more"), Answer::Allow);
+            file.write_all(line.as_bytes()).unwrap();
+        };
+        add(3);
+        assert_eq!(counted(next()), (file.clone(), (3, false)));
+
+        now.source = Some(Source::Operations { file: file.clone() });
+        (now.reading, now.grows) = (2, true);
+        want.send(Some(now)).unwrap();
+        let shown = rows(next());
+        assert_eq!(shown.lines().count(), 3, "{shown}");
+        add(4);
+        // The file can grow between the two, so the number can come after the row.
+        let (first, second) = (next(), next());
+        let (count, row) = match first {
+            Read::Counted { .. } => (first, second),
+            _ => (second, first),
+        };
+        assert_eq!(counted(count), (file.clone(), (4, false)));
+        assert_eq!(rows(row), "  command   more\n");
+
+        drop(want);
+        thread.join().unwrap();
+    }
 
     #[test]
     fn a_gate_runs_since_its_log_was_created() {

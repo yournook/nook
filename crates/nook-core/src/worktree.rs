@@ -56,6 +56,7 @@ pub(crate) use clean::has_worktree;
 pub use clean::{KeptBecause, Outcome, clean};
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branch_deleted};
+pub(crate) use prepare::place_files;
 pub use prepare::{Preparation, prepare};
 pub use protocol::Ended;
 
@@ -152,6 +153,41 @@ fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<()
         .args(options)
         .args([worktree, start])
         .run()
+}
+
+/// Creates `worktree` for a [trial](crate::trial), with `commit` checked out on no branch, so
+/// that the repository gets none. The [`ProjectLock`] is held as for [`create`].
+///
+/// # Errors
+///
+/// Fails as [`create`] does, except for the base and the branch.
+pub(crate) fn create_detached(
+    lock: &Path,
+    repo: &Path,
+    worktree: &Path,
+    commit: &str,
+) -> Result<(), Error> {
+    let _lock = ProjectLock::acquire(lock)?;
+    add(repo, &["--detach"], worktree, commit)
+}
+
+/// Makes the repository forget the `worktree` that [`create_detached`] made, however far it
+/// got, and deletes it with all that is in it. Does nothing if Git does not know it.
+///
+/// # Errors
+///
+/// Fails if the project lock cannot be taken, if the path is not UTF-8, and if git cannot be
+/// run or fails.
+pub(crate) fn remove_detached(lock: &Path, repo: &Path, worktree: &Path) -> Result<(), Error> {
+    let _lock = ProjectLock::acquire(lock)?;
+    if !clean::is_listed(repo, worktree)? {
+        return Ok(());
+    }
+    let name = worktree
+        .to_str()
+        .ok_or_else(|| Error::non_utf8_path(worktree))?;
+    // Git locks a worktree while it creates it, and only the second `--force` is for that.
+    git(repo, ["worktree", "remove", "--force", "--force", name]).run()
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was

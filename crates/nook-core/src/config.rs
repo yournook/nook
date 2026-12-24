@@ -501,6 +501,28 @@ pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
     Config::merge(home, project.unwrap_or_default()).kind_hints()
 }
 
+/// The configuration that a project gets once the `nook.toml` in `root`, the root of a
+/// working tree, is committed as it is now. Without that file, only `~/.nook/nook.toml`
+/// counts.
+///
+/// # Errors
+///
+/// Fails if a file cannot be read or is not valid.
+pub(crate) fn load_as_written(nook: &NookDir, root: &Path) -> Result<Config, Error> {
+    let path = root.join(CONFIG_FILE);
+    let project = match fs::read(&path) {
+        Ok(bytes) => parse_bytes(ConfigFile::Project, bytes)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
+        Err(source) => {
+            return Err(Error::failed(
+                format!("could not read {}", path.display()),
+                source,
+            ));
+        }
+    };
+    Ok(Config::merge(home_settings(nook)?, project))
+}
+
 /// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
 ///
 /// Returns `false`, and changes nothing, if something of that name exists.
@@ -581,6 +603,7 @@ fn invalid(file: ConfigFile, issues: &[String]) -> Error {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
@@ -2152,6 +2175,25 @@ mod tests {
             found[0].message.contains("write [[gate]]"),
             "{:?}",
             found[0]
+        );
+    }
+
+    #[test]
+    fn only_a_missing_file_counts_as_one_without_settings() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let root = home.path().join("root");
+        fs::create_dir(&root).unwrap();
+        let load = || super::load_as_written(&nook, &root);
+        assert_eq!(load().unwrap().gates, []);
+
+        // It is there, but it cannot be read.
+        let file = root.join("nook.toml");
+        fs::create_dir(&file).unwrap();
+        let error = load().unwrap_err().to_string();
+        assert!(
+            error.starts_with(&format!("could not read {}", file.display())),
+            "{error}"
         );
     }
 }

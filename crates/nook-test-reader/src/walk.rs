@@ -247,6 +247,7 @@ impl Found {
                 should_panic: false,
                 assertions: 0,
                 code,
+                cases: Vec::new(),
             });
         }
         Ok(())

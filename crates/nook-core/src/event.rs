@@ -84,6 +84,7 @@ pub enum Event {
     IssueChanged(IssueChange),
     IssueUpdated(Issue),
     Rescheduled(Rescheduled),
+    BlockersChanged(BlockersChanged),
     OperationRefused(OperationRefused),
     SessionReported(SessionReported),
     AgentUnheard(AgentUnheard),

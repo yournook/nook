@@ -121,10 +121,12 @@ impl Engine {
             Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
+                let stop = s.with_store(&project, EventStore::stop).await?;
                 Response::Tasks {
                     next: s.next_of(&project, &tasks).await?,
                     tasks,
                     issues: s.with_store(&project, EventStore::issue_sync).await?,
+                    stop: stop.map(Box::new),
                 }
             }
             Request::ChangeTask {
@@ -250,6 +252,17 @@ impl Engine {
             Request::RemoveProject { project } => {
                 s.remove_project(project).await?;
                 Response::ProjectRemoved
+            }
+            Request::StopProject {
+                project,
+                reason,
+                now,
+            } => Response::ProjectStop {
+                stop: Some(s.stop_project(project, reason, now).await?),
+            },
+            Request::StartProject { project } => {
+                s.start_project(project).await?;
+                Response::ProjectStop { stop: None }
             }
             Request::HearAgent { secret, message } => {
                 Response::OperationAnswered(s.hear_agent(secret, message).await?)

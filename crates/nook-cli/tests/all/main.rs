@@ -60,6 +60,8 @@ mod notify;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
+#[path = "../project_stop.rs"]
+mod project_stop;
 #[path = "../projects.rs"]
 mod projects;
 #[path = "../protect.rs"]

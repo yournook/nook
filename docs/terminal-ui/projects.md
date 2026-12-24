@@ -2,7 +2,7 @@
 
 The list of projects shows every project that is registered on this computer, in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot or for other tasks (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
 
-The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it.
+The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping).
 
 From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `w` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
 
@@ -17,6 +17,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `esc`, `w`, `h`, `left` | Goes back to the project from before |
 | `n` | Adds a project |
 | `e` | Changes the name of the project on the screen |
+| `s` | [Stops](#stopping) the project on the screen, or starts it again |
 | `D` | Removes the project from Nook |
 | `b` | Hides the list |
 | `u` | Shows [how much of your plan is used](usage.md) |
@@ -38,3 +39,24 @@ Nook reads `nook.toml` only from the default branch and does not commit it, beca
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged or from another program, and never changes or deletes it. The error names the directory of the project in `~/.nook/projects` to move away, after `nook daemon stop`. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches and worktrees stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
 
 A project that you add, rename, or remove on the command line meanwhile is shown the next time that you start `nook`.
+
+## Stopping
+
+In a stopped project, no agent and no gate starts until you start it again. Other projects are not affected, and the stop also holds after a restart of the daemon. The second row of the board and the top of `nook status` say why the project is stopped, and how to start it.
+
+| To | In the list of projects | On the command line |
+|---|---|---|
+| Stop the project | `s`, with a reason if you want | `nook project stop`, with `--reason` if you want |
+| Stop it and interrupt what runs | | `nook project stop --now` |
+| Start it again | `s` | `nook project start` |
+
+- **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. If the daemon stops while it waits, it ends in an Error like every other task that runs. With `--now`, each task that runs ends in an Error at once, as with `nook task stop`.
+- **The queue stays as it is.** A new task, a retry, and a fix are queued. After the start, everything goes on in [the usual order](../task-model.md#which-task-is-next). A recheck, an update, and a conversation never wait in the queue, so they are refused.
+- **You can still decide.** You can read, approve, reject, drop, and change tasks as before.
+- **Only a person can stop or start a project.** Nook refuses both to an agent.
+
+**Nook stops a project by itself in one case.** If [the Git settings, a hook, or the default branch](../security-model.md#what-nook-protects) change while a task runs, the task ends in an Error. Every later task would run with the change, so Nook also stops the project, and the reason names what changed. Look at it, undo it if you did not want it, and start the project. Until then, the reason stays, also if you stop the project yourself. A setting of only the worktree of the task does not stop the project.
+
+If you change such a setting yourself while a task waits before a gate, Nook cannot tell that from a change by the gate before it. The task ends in an Error.
+
+`nook task stop` is for one task, and the next one starts. `nook daemon stop` ends the tasks that run in every project, and the next command that needs the daemon starts it and the queue again.

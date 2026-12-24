@@ -16,6 +16,7 @@
 pub(crate) mod event;
 
 use std::path::Path;
+use std::pin::{Pin, pin};
 use std::{fs, io};
 
 use nook_agent::{Arg, ReachedLimit, Start, StartContext};
@@ -32,12 +33,16 @@ use crate::note;
 use crate::operation::{Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
+use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
+
+/// What an error calls this step.
+pub(crate) const STEP: &str = "the agent";
 
 /// The most bytes of the end of a conversation that an adapter gets. One line of it can have
 /// the whole output of a command.
@@ -125,7 +130,8 @@ pub async fn run(
     cancel: impl Future<Output = ()>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
-    let prompt = begin(store, &run, note::with_form)?;
+    let mut cancel = pin!(cancel);
+    let prompt = begin(supervisor, store, &run, note::with_form, cancel.as_mut()).await?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
     let (ended, unheard, limit) = match command {
@@ -191,7 +197,8 @@ pub(crate) async fn converse(
     untouched: impl Future<Output = Option<Result<StateChanged, Error>>>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
-    let prompt = begin(store, &run, str::to_owned)?;
+    let mut cancel = pin!(cancel);
+    let prompt = begin(supervisor, store, &run, str::to_owned, cancel.as_mut()).await?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(prompt.is_some());
     let command = match run.agent.interactive_args() {
@@ -237,14 +244,17 @@ pub(crate) async fn converse(
 
 /// Moves the task to Running, unless it already is, and returns the whole text for
 /// the agent, which is recorded, if it gets one. `complete` adds what Nook tells the agent
-/// whatever the task is.
-fn begin(
+/// whatever the task is. Waits before that while the project is stopped.
+async fn begin(
+    supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
     complete: impl FnOnce(&str) -> String,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Option<String>, Error> {
     let id = run.task.id;
     let prompt = if run.task.state == TaskState::Running {
+        stop::wait_until_started(supervisor, store, STEP, cancel).await?;
         run.prompt.map(str::to_owned)
     } else {
         let change = StateChanged::new(
@@ -252,7 +262,12 @@ fn begin(
             Trigger::PreparationSucceeded,
             "the worktree is ready".to_owned(),
         )?;
-        store.change_state(id, change)?;
+        while let Err(error) = store.change_state(id, change.clone()) {
+            let Error::ProjectStopped { .. } = error else {
+                return Err(error);
+            };
+            stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
+        }
         run.prompt.map(|prompt| run.agent.prompt_for(prompt))
     };
     let prompt = prompt.as_deref().map(complete);

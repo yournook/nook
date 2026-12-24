@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
+use nook_core::stop::Stop;
 use nook_core::task::{Task, TaskId};
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
@@ -20,6 +21,7 @@ use crate::form_view::centered;
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
+use crate::project_form::stop_sentence;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::text::{fit, width, wrap};
@@ -306,25 +308,46 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
     }
 }
 
-/// What is wrong with the connection, if something is.
+/// Whether the second row says something.
 fn has_notice(app: &App) -> bool {
-    matches!(app.spaces.shown().link, Link::Lost(_) | Link::OtherVersion)
+    let space = app.spaces.shown();
+    matches!(space.link, Link::Lost(_) | Link::OtherVersion) || space.live.stop().is_some()
 }
 
-/// Says in the second `row` that the tasks may be out of date, also behind an open task.
+/// Says in the second `row` that the tasks may be out of date, or else that the project is
+/// stopped, also behind an open task.
 fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
-    let notice = match &app.spaces.shown().link {
-        Link::Connecting | Link::Live => return,
+    let space = app.spaces.shown();
+    let (notice, hue) = match &space.link {
+        Link::Connecting | Link::Live => match space.live.stop() {
+            Some(stop) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
+            None => return,
+        },
         Link::Lost(reason) => {
-            format!("Connection lost: {reason}. Tasks may be out of date.")
+            let lost = format!("Connection lost: {reason}. Tasks may be out of date.");
+            (lost, Hue::Red)
         }
-        Link::OtherVersion => "nook was updated and the daemon runs another version. \
-                               Open nook again. The tasks may be out of date."
-            .to_owned(),
+        Link::OtherVersion => {
+            let other = "nook was updated and the daemon runs another version. \
+                         Open nook again. The tasks may be out of date.";
+            (other.to_owned(), Hue::Red)
+        }
     };
     ui.fill(row, Hue::Ground);
     row.take_left(1);
-    ui.put(row, &notice, ui.theme().bold(Hue::Red));
+    ui.put(row, &notice, ui.theme().bold(hue));
+}
+
+/// That the project is stopped and why, cut so that the keys that start it again are seen in
+/// `room` columns.
+fn stopped(app: &App, stop: &Stop, room: u16) -> String {
+    let keys = if app.list_has_keys() {
+        "s starts it again."
+    } else {
+        "w and then s starts it again."
+    };
+    let room = usize::from(room).saturating_sub(width(keys) + 4);
+    format!("■ {}. {keys}", fit(&stop_sentence(stop), room))
 }
 
 /// One line in the middle of a board without a task.

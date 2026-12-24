@@ -8,6 +8,7 @@
 //! commit that an earlier run verified.
 
 use std::path::PathBuf;
+use std::pin::pin;
 use std::sync::Arc;
 
 use tokio::sync::watch;
@@ -38,6 +39,7 @@ use crate::refs;
 use crate::retry::Found;
 use crate::start::{Start, Starts};
 use crate::status::CheckReport;
+use crate::stop;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::history::History;
@@ -135,6 +137,10 @@ impl TaskRun<'_> {
         if !history.is_ready() {
             self.prepare(store, task, &history).await?;
         }
+        // Before the repository is looked at, because a person may change its settings while the
+        // project is stopped. The agent would be blamed for that.
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, agent::STEP, cancel).await?;
         let before = self.look_before(task).await?;
         let host = host.take_if(|_| history.talks());
         let prepared: Vec<PathBuf> = prepared::paths(&loaded.config.worktree).collect();

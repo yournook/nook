@@ -46,7 +46,8 @@ If the command fails, for example because the task does not exist, it prints not
     }
   ],
   "next": null,
-  "issues": null
+  "issues": null,
+  "stop": null
 }
 ```
 
@@ -69,6 +70,15 @@ If the command fails, for example because the task does not exist, it prints not
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
+| `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
+
+`stop`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `by` | string | `user`, or `nook` if Nook stopped the project by itself. |
+| `reason` | string or null | Why, or null if the user gave no reason. Its wording may change. |
+| `at_ms` | number | When, in milliseconds since 1970 in UTC. |
 
 `activity`, which is about this moment. Nook does not keep it:
 

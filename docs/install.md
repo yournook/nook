@@ -83,3 +83,7 @@ rm ~/.local/bin/nook
 ```
 
 Your tasks and settings stay in `~/.nook`.
+
+## What comes next
+
+[The first task in your own project](first-task.md) goes from here to your first pull request.

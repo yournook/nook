@@ -1,10 +1,10 @@
 # Develop Nook with Nook
 
-This page takes a change to this repository from an issue to a merged pull request. You can do it in [the terminal UI](terminal-ui.md), which `nook` opens in your clone, or with commands, and change between them at any time. The [nook.toml](../nook.toml) has the agent, the gates, and the rules.
+For a project of your own, read [The first task in your own project](first-task.md). This page takes a change to this repository from an issue to a merged pull request. You can do it in [the terminal UI](terminal-ui.md), which `nook` opens in your clone, or with commands, and change between them at any time. The [nook.toml](../nook.toml) has the agent, the gates, and the rules.
 
 ## Before the first task
 
-1. Install Claude Code and log in. Do the same with the [GitHub CLI](https://cli.github.com) (`gh auth login`), which Nook uses to read issues and to open pull requests.
+1. Prepare [what every project needs](first-task.md#what-has-to-be-there). The agent here is Claude Code.
 2. Build `nook` from `main` and install it. Tasks do not replace this copy, because each one builds in its own worktree.
 
    ```sh
@@ -47,22 +47,16 @@ To talk to the agent instead, add `--interactive`.
 
 ## Decide
 
-Read the change, also if the task passed: in [the details of the task](terminal-ui/details.md), which `enter` opens on the board, or with `nook task diff <task-id>`.
+[Read the result](first-task.md#read-the-result) says what the four states mean and what to do in each of them. There is more that you can do:
 
-| State | In the terminal UI | With commands |
-| --- | --- | --- |
-| Passed | Review the pull request that Nook opened. `O` opens it. | Review the pull request that Nook opened. Its address is in `nook status <task-id>`. |
-| Needs review | Read each signal in the details. Then approve with `a`, or reject with `r`. | Read each signal in `nook status <task-id>`. Then run `nook task approve <task-id>`, or `nook task reject <task-id> --reason "..."`. |
-| Failed | Read the output of the gate in the details. Then press `t` to let the agent fix it, or `t` twice to run the task again with a text that you add. | Read the output with `nook task log <task-id> <gate>`. Then run `nook task fix <task-id>` to let the agent fix it, or `nook task retry <task-id> --prompt "..."` to run the task again with a text that you add. The agent also gets the first prompt, so write only what to add. |
-| Error | Read the reason in the details. Repair the cause, and press `t`. For `usage limit`, [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached). | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
-
-[What you can do with a task](terminal-ui/actions.md) lists the keys and the commands that do the same. In the terminal UI, you can also press `i` to [talk with the agent](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) about a task in any of these states.
-
-If a task ran more than once, `nook task log <task-id> <gate>` prints the log of the latest run that has the gate. Add `--run 1` for the log of the first run. It works for `agent` and `setup` too.
+- **Add a text when you run a failed task again,** with `t` twice in the terminal UI, or with `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add.
+- **After the error `usage limit`,** [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached) before you run the task again.
+- **Talk with the agent** about a task in any of these states: press `i` [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped).
+- **Read the log of an earlier run** with `nook task log <task-id> <gate> --run 1`. Without `--run`, it is the log of the latest run that has the gate. It works for `agent` and `setup` too.
 
 ## Follow the pull request
 
-Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui/pull-requests.md) has the details, what this needs, and how to turn it off.
+Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull requests](terminal-ui/pull-requests.md) has the details, and says how to turn it off.
 
 1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
 

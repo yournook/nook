@@ -146,8 +146,17 @@ pub(crate) static RUBY: Preset = Preset {
         },
     ],
     choices: None,
-    review_gate: None,
-    tests: &["**/test/**", "**/spec/**", "**/*_test.rb", "**/*_spec.rb"],
+    review_gate: Some(MUTANTS),
+    // Nook compares the tests themselves, but not the files that they read. The helpers have
+    // no tests and can skip those of others.
+    tests: &[
+        "**/spec_helper.rb",
+        "**/rails_helper.rb",
+        "**/test_helper.rb",
+        "**/__snapshots__/**",
+        "**/cassettes/**",
+        "**/fixtures/**",
+    ],
     // Each of them can turn a gate off, also when a task adds it.
     protect: &[Rule {
         paths: &[
@@ -158,6 +167,9 @@ pub(crate) static RUBY: Preset = Preset {
             "**/.rspec",
             "config/brakeman.ignore",
             "config/brakeman.yml",
+            ".mutant.yml",
+            "mutant.yml",
+            "config/mutant.yml",
         ],
         reason: "Decides how the gates judge a change",
     }],
@@ -189,6 +201,17 @@ pub(crate) static RUBY: Preset = Preset {
         Database::Shared => Parallel::OneAtATime { why: SHARED },
     },
 };
+
+const MUTANTS: &str = r#"# Changes the Ruby code that differs from the branch `main`, and tells whether a test
+# notices. Name the branch that your tasks start from. It needs
+# https://github.com/mbj/mutant and its settings in `.mutant.yml`. mutant is free only for
+# open source projects. Any other project needs a commercial license.
+[[gate]]
+name = "mutants"
+command = 'base=$(git merge-base main HEAD) && bundle exec mutant run --since "$base"'
+timeout = "30m"
+on_fail = "review"
+exclusive = true"#;
 
 /// `config/database.yml` or the `[env]` can have changed since this was written, so it looks at
 /// what Rails would drop. In development, Rails would drop the test database as well.
@@ -795,6 +818,40 @@ mod tests {
         assert_eq!(gates(&without_the_gem), []);
         let with_both = file("ruby", &[gem, specs]);
         assert_eq!(gates(&with_both), [("rspec", "bundle exec rspec")]);
+    }
+
+    /// How the gate for mutants ends, and what it prints, where `git` ends with `found` and
+    /// `bundle` with `killed`.
+    fn run_mutants(found: u8, killed: u8) -> (Option<i32>, String) {
+        let gate: Table = super::MUTANTS.parse().unwrap();
+        let gate = &gate["gate"][0];
+        assert_eq!(gate["on_fail"].as_str(), Some("review"));
+        let programs = format!(
+            "git() {{ echo \"$*\" | tr ' ' '-'; return {found}; }}\n\
+             bundle() {{ echo \"$@\"; return {killed}; }}"
+        );
+        let command = format!("{programs}\n{}", gate["command"].as_str().unwrap());
+        let output = std::process::Command::new("/bin/sh")
+            .args(["-c", &command])
+            .output()
+            .unwrap();
+        let printed = String::from_utf8(output.stdout).unwrap();
+        (output.status.code(), printed)
+    }
+
+    #[test]
+    fn the_gate_for_mutants_starts_where_the_task_did_and_fails_if_one_survives() {
+        let run = "exec mutant run --since merge-base-main-HEAD\n";
+        assert_eq!(run_mutants(0, 0), (Some(0), run.to_owned()));
+        assert_eq!(run_mutants(0, 1), (Some(1), run.to_owned()));
+        assert_eq!(run_mutants(1, 0), (Some(1), String::new()));
+    }
+
+    #[test]
+    fn the_gate_for_mutants_says_that_mutant_needs_a_license() {
+        let comment = super::MUTANTS.replace("\n# ", " ");
+        assert!(comment.contains("free only for open source projects"));
+        assert!(comment.contains("needs a commercial license"));
     }
 
     #[test]

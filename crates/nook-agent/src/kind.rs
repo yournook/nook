@@ -27,7 +27,8 @@ impl Kind {
         Self(adapter)
     }
 
-    fn all() -> impl Iterator<Item = Self> {
+    /// Every kind that the user can name, always in the same order.
+    pub fn all() -> impl Iterator<Item = Self> {
         ADAPTERS.iter().copied().map(Self)
     }
 

@@ -104,8 +104,8 @@ enum Message {
     Terminal(Event),
     /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
-    /// What the daemon knows of the usage of Claude Code, or `None` if it is gone.
-    Usage(Option<Usage>),
+    /// What the daemon knows of the usage of each kind of agent, or `None` if it is gone.
+    Usage(Option<Vec<Usage>>),
     /// Something that the details show was read.
     Read(Read),
     /// What the user asked for was done, or was refused.

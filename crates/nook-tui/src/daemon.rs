@@ -104,7 +104,7 @@ pub(crate) fn follow(
     }
 }
 
-/// Passes on the usage of Claude Code, for as long as the UI is there. Like [`follow`],
+/// Passes on the usage of the agents, for as long as the UI is there. Like [`follow`],
 /// it never starts a daemon, and it ends for good if that is of another version.
 pub(crate) fn watch_usage(nook: &NookDir, other_version: &OtherVersion, updates: &Sender<Message>) {
     loop {
@@ -112,8 +112,8 @@ pub(crate) fn watch_usage(nook: &NookDir, other_version: &OtherVersion, updates:
         match try_the_daemon(nook, other_version) {
             Ok(Tried::Ready(connection)) => {
                 if let Ok(mut messages) = connection.watch_usage() {
-                    while let Ok(Response::Usage(usage)) = messages.next() {
-                        if updates.send(Message::Usage(Some(usage))).is_err() {
+                    while let Ok(Response::Usage { usages }) = messages.next() {
+                        if updates.send(Message::Usage(Some(usages))).is_err() {
                             return;
                         }
                     }

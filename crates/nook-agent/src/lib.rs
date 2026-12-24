@@ -19,7 +19,7 @@ mod sandbox;
 pub mod text;
 mod usage;
 
-pub use adapter::{Adapter, Arg, Start, StartContext, UsageQuery};
+pub use adapter::{Adapter, Arg, Dialog, Start, StartContext, Step, UsageQuery};
 pub use kind::{Kind, UnknownKind};
 pub use operation::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 pub use sandbox::Sandbox;

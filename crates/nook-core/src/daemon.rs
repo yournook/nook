@@ -279,15 +279,17 @@ impl Daemon {
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
-        let meter = Arc::clone(self.engine.meter());
         let asker = Asker {
             nook: self.nook.clone(),
             environment: self.environment.clone(),
         };
-        metering.spawn(async move {
-            let ask = || asker.ask(|| meter.set_asking());
-            meter.run(ask).await;
-        });
+        for kind in self.engine.meter().kinds() {
+            let (meter, asker) = (Arc::clone(self.engine.meter()), asker.clone());
+            metering.spawn(async move {
+                let ask = || asker.ask(kind, || meter.set_asking(kind));
+                meter.run(kind, ask).await;
+            });
+        }
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

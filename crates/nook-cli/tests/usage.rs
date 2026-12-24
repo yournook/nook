@@ -1,5 +1,5 @@
-//! Tests of the usage of Claude Code in the terminal UI, against a real daemon and a
-//! fake `claude`.
+//! Tests of the usage of Claude Code and Codex in the terminal UI, against a real daemon and
+//! a fake `claude` and `codex`.
 
 mod common;
 
@@ -40,6 +40,22 @@ impl Fixture {
         Self { home, repo }
     }
 
+    /// Adds the registered project `web`, whose agent runs `script` as a fake `codex`.
+    fn with_codex(self, script: &str) -> Self {
+        let codex = self.home.path().join("codex");
+        write_executable(&codex, &format!("#!/bin/sh\n{script}\n"));
+        let repo = TestRepo::init(self.home.path().join("web"));
+        repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"main\"\nkind = \"codex\"\ncommand = \"{}\"\n\
+             args = [\"exec\", \"{{prompt}}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+            codex.display()
+        ));
+        repo.commit("initial commit");
+        self.home.register_project("web", repo.path());
+        self
+    }
+
     fn command(&self, args: &[&str]) -> Command {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command
@@ -67,10 +83,74 @@ impl Fixture {
     }
 }
 
+/// A fake `claude` that answers as the real one did, with times that are not over.
+fn answering() -> String {
+    let answer = RECORDED.replace("\"2026-12-", "\"2999-12-");
+    format!("cat <<'END'\n{answer}END")
+}
+
+/// A fake `codex` that answers only what `codex app-server` is asked in the right order. The
+/// 5 hours are used to `percent`, and end on 2100-01-01 at 12:00 UTC.
+fn codex_with(percent: u32) -> String {
+    let answer = format!(
+        r#"{{"id":2,"result":{{"rateLimits":{{"limitId":"codex","primary":{{"usedPercent":{percent},"windowDurationMins":300,"resetsAt":4102488000}},"secondary":{{"usedPercent":12,"windowDurationMins":10080,"resetsAt":4102488000}}}}}}}}"#
+    );
+    format!(
+        r#"[ "$*" = app-server ] || exit 1
+while read -r line; do
+    case "$line" in
+        *'"initialize"'*) echo '{{"id":1,"result":{{}}}}'; is_known=1 ;;
+        *'"account/rateLimits/read"'*) [ "$is_known" ] && echo '{answer}' ;;
+    esac
+done"#
+    )
+}
+
+#[test]
+fn the_board_shows_the_usage_of_codex_beside_that_of_claude_code() {
+    let fixture = Fixture::new(&answering()).with_codex(&codex_with(30));
+    let _stop = fixture.start();
+    let size = TerminalOptions::default().size(30, 160);
+    let terminal = Terminal::spawn(fixture.command(&[]), &size);
+    terminal.wait_for_text(LONG, "claude  35%");
+    terminal.wait_for_text(LONG, "codex  30%");
+    terminal.send(b"u");
+    terminal.wait_for_text(LONG, "week (Fable)");
+    terminal.wait_for_text(LONG, "12%  Jan 1");
+}
+
+#[test]
+fn the_board_says_that_a_limit_of_codex_is_reached_and_when_it_ends() {
+    let fixture = Fixture::new(&answering()).with_codex(&codex_with(100));
+    let _stop = fixture.start();
+    let terminal = fixture.open();
+    terminal.wait_for_text(LONG, "codex  ! limit");
+    terminal.send(b"u");
+    terminal.wait_for_text(LONG, "No agent of Codex can work until Jan 1");
+}
+
+#[test]
+fn a_codex_that_does_not_answer_holds_nothing_up_and_is_not_on_the_board() {
+    let script = format!("echo $$ > \"$0-group\"\n{}", run_until_stopped());
+    let fixture = Fixture::new(&answering()).with_codex(&script);
+    let _stop = fixture.start();
+    let terminal = fixture.open();
+    // Its question is there before the answer of the other, and stays.
+    wait_until(LONG, || {
+        fs::read_to_string(fixture.home.path().join("codex-group"))
+    });
+    let board = terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        text.contains("claude  35%").then_some(text)
+    });
+    assert!(!board.contains("codex"), "{board}");
+    terminal.send(b"u");
+    terminal.wait_for_text(LONG, "Codex is asked. This can take 2 minutes.");
+}
+
 #[test]
 fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
-    let answer = RECORDED.replace("\"2026-12-", "\"2999-12-");
-    let fixture = Fixture::new(&format!("cat <<'END'\n{answer}END"));
+    let fixture = Fixture::new(&answering());
     let _stop = fixture.start();
     let listed = fixture.command(&["status"]).output();
     assert!(listed.expect("nook should run").status.success());
@@ -98,9 +178,9 @@ fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
 
 #[test]
 fn a_later_failure_keeps_the_numbers_and_the_dialog_says_why_it_failed() {
-    let answer = RECORDED.replace("\"2026-12-", "\"2999-12-");
     let fixture = Fixture::new(&format!(
-        "[ -e \"$0-fails\" ] && echo 'Not logged in' >&2 && exit 1\ncat <<'END'\n{answer}END"
+        "[ -e \"$0-fails\" ] && echo 'Not logged in' >&2 && exit 1\n{}",
+        answering()
     ));
     let _stop = fixture.start();
     let terminal = fixture.open();

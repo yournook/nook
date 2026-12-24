@@ -65,8 +65,8 @@
 //! again, and the daemon decides how often it looks at the worktree.
 //!
 //! `watch_usage` takes over the connection as well. The daemon sends a `usage` message
-//! with what it knows, and another one each time that this changes. It finds out the
-//! usage only while a client watches.
+//! with what it knows of each kind of agent, and another one each time that this changes.
+//! It finds out the usage only while a client watches.
 //!
 //! `try_gates` takes over the connection too. The daemon sends a `trial` message for each
 //! thing that happens. The last one is `over`, or an `error` if the trial could not go on,
@@ -689,7 +689,10 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     Slots(Slots),
     Activity(TaskActivity),
-    Usage(Usage),
+    Usage {
+        /// One for each kind of agent that can tell its usage, always in the same order.
+        usages: Vec<Usage>,
+    },
     RefreshRequested,
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),

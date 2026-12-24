@@ -23,7 +23,7 @@ command = "claude"
 | Kind | Agent | What Nook does for it |
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
-| `codex` | Codex of OpenAI | The same, except for the usage, once [you trust the hooks of Nook](#codex). |
+| `codex` | Codex of OpenAI | The same. All but the usage needs that [you trust the hooks of Nook](#codex). |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude` or `codex`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
@@ -61,7 +61,7 @@ What differs from Claude Code:
 - **`hooks` in `-c` of your `args` is an error,** because it would replace the hooks of Nook. Put your own hooks into `config.toml`, where they run next to those of Nook.
 - **A conversation runs with `--no-daemon`.** Nobody knows whether the hooks reach a server of Codex that already runs.
 - **Codex runs hooks through your login shell.** If your profile is slow, every operation is. If Codex waits for more than 10 seconds, it does not carry out the operation.
-- **Nook does not show how much of your plan is used.**
+- **The board says nothing about the usage while Codex reports no numbers.** The dialog says why. [More about it](usage.md#what-is-not-known-about-codex).
 
 What differs in [the sandbox](#the-sandbox):
 
@@ -81,6 +81,7 @@ What differs in [the sandbox](#the-sandbox):
 - Hooks in agents that Codex starts, and for the tools of MCP servers.
 - Patches that change, move, or delete a file. Only one that adds a file was seen.
 - A commit in the worktree of a task, inside of the sandbox.
+- [The usage](usage.md#what-is-not-known-about-codex), and a limit that is reached.
 - Profiles (`-p`), settings in `/etc/codex`, and `writable_roots` together with `sandbox_hosts`. An organization can also turn hooks from the arguments off, and then every task needs a look.
 - Linux.
 

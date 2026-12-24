@@ -7,13 +7,14 @@
 //! The [`Meter`] asks only while a client watches: when the first one comes, once per
 //! [`INTERVAL`], and when a client wants it. After a failure it asks again sooner, see
 //! [`pause_after`]. All clients get the same answers, and nothing is kept once the last
-//! one has left.
+//! one has left. Each kind of agent is asked on its own, so none waits for another.
 
 mod ask;
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use nook_agent::Kind;
 pub use nook_agent::{Limit, LimitKind, ReachedLimit, Report};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
@@ -33,10 +34,12 @@ const FIRST_RETRY: Duration = Duration::from_mins(1);
 /// time, but a few failures in a row do not take the numbers away.
 const TRUE_FOR: Duration = Duration::from_mins(30);
 
-/// What is known of the usage now, for a client that sent
+/// What is known of the usage of one kind of agent now, for a client that sent
 /// [`Request::WatchUsage`](crate::protocol::Request::WatchUsage).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
+    /// The kind of the agent. Every kind has a plan of its own.
+    pub kind: Kind,
     /// Whether an agent is being asked. Before the first answer, this is `true` only once
     /// one that can tell it was found.
     pub asking: bool,
@@ -45,6 +48,25 @@ pub struct Usage {
 }
 
 impl Usage {
+    /// The usage of `kind` before anybody has looked for an agent to ask.
+    #[must_use]
+    pub fn unknown(kind: Kind) -> Self {
+        Self {
+            kind,
+            asking: false,
+            answer: None,
+        }
+    }
+
+    /// Whether a project has an agent that is asked, as far as is known.
+    #[must_use]
+    pub fn is_used(&self) -> bool {
+        match &self.answer {
+            None => self.asking,
+            Some(answer) => answer.finding != Finding::NotUsed,
+        }
+    }
+
     /// The last numbers and when the agent told them, unless they are too old by `now`
     /// to be true.
     #[must_use]
@@ -93,7 +115,7 @@ pub enum Finding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         earlier: Option<Earlier>,
     },
-    /// No agent of any project can tell it, so nothing was asked.
+    /// No project has an agent of this kind that can tell it, so nothing was asked.
     NotUsed,
 }
 
@@ -108,36 +130,60 @@ pub struct Earlier {
 }
 
 /// Finds out the usage while a client watches it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Meter {
-    usage: watch::Sender<Usage>,
+    /// One for each kind of agent, always in the same order.
+    usages: watch::Sender<Vec<Usage>>,
     /// How many clients watch.
     watchers: watch::Sender<usize>,
 }
 
 impl Meter {
+    /// A meter for agents of these `kinds`. Each of them needs its own [`Meter::run`].
+    pub(crate) fn new(kinds: impl IntoIterator<Item = Kind>) -> Self {
+        Self {
+            usages: watch::Sender::new(kinds.into_iter().map(Usage::unknown).collect()),
+            watchers: watch::Sender::default(),
+        }
+    }
+
+    pub(crate) fn kinds(&self) -> Vec<Kind> {
+        let usages = self.usages.borrow();
+        usages.iter().map(|usage| usage.kind).collect()
+    }
+
     /// Watches the usage until the returned value is dropped.
     pub(crate) fn watch(self: &Arc<Self>) -> Watcher {
         self.watchers.send_modify(|count| *count += 1);
-        let mut usage = self.usage.subscribe();
-        usage.mark_changed();
+        let mut usages = self.usages.subscribe();
+        usages.mark_changed();
         Watcher {
-            usage,
+            usages,
             meter: Arc::clone(self),
         }
     }
 
-    /// Asks now, unless that is going on or no client watches.
+    /// Asks every kind now, unless that is going on or no client watches.
     pub(crate) fn refresh(&self) {
         if *self.watchers.borrow() > 0 {
-            self.set_asking();
+            for kind in self.kinds() {
+                self.set_asking(kind);
+            }
         }
     }
 
-    /// Calls `ask` while a client watches, again and again. It calls
+    /// Lets `change` say whether it has changed the usage of `kind`.
+    fn change(&self, kind: Kind, change: impl FnOnce(&mut Usage) -> bool) {
+        self.usages.send_if_modified(|usages| {
+            let mut usages = usages.iter_mut();
+            usages.find(|usage| usage.kind == kind).is_some_and(change)
+        });
+    }
+
+    /// Calls `ask` for the usage of `kind` while a client watches, again and again. It calls
     /// [`Meter::set_asking`] itself once it knows that there is something to ask, and is
     /// dropped when the last client leaves. Never returns.
-    pub(crate) async fn run<A: Future<Output = Finding>>(&self, ask: impl Fn() -> A) {
+    pub(crate) async fn run<A: Future<Output = Finding>>(&self, kind: Kind, ask: impl Fn() -> A) {
         loop {
             self.wait_for_watchers(true).await;
             let asking = async {
@@ -148,10 +194,10 @@ impl Meter {
                         Finding::Unavailable { .. } => failures + 1,
                         Finding::Reported(_) | Finding::NotUsed => 0,
                     };
-                    self.answer(finding);
+                    self.answer(kind, finding);
                     tokio::select! {
                         () = sleep(pause_after(failures)) => {}
-                        () = self.wait_until_asking() => {}
+                        () = self.wait_until_asking(kind) => {}
                     }
                 }
             };
@@ -160,13 +206,16 @@ impl Meter {
                 () = self.wait_for_watchers(false) => {}
             }
             // The next client would take it for what is true then.
-            self.usage.send_replace(Usage::default());
+            self.change(kind, |usage| {
+                *usage = Usage::unknown(kind);
+                true
+            });
         }
     }
 
-    /// Says what came of asking. A failure keeps the numbers from before it.
-    fn answer(&self, mut finding: Finding) {
-        self.usage.send_modify(|usage| {
+    /// Says what came of asking `kind`. A failure keeps the numbers from before it.
+    fn answer(&self, kind: Kind, mut finding: Finding) {
+        self.change(kind, |usage| {
             if let Finding::Unavailable { earlier, .. } = &mut finding {
                 *earlier = usage.last_told().map(|(at, report)| Earlier {
                     at,
@@ -175,22 +224,24 @@ impl Meter {
             }
             let at = SystemTime::now();
             *usage = Usage {
+                kind,
                 asking: false,
                 answer: Some(Answer { at, finding }),
             };
+            true
         });
     }
 
-    /// Says that an agent is being asked, which also wakes the one that asks.
-    pub(crate) fn set_asking(&self) {
-        self.usage
-            .send_if_modified(|usage| !std::mem::replace(&mut usage.asking, true));
+    /// Says that an agent of `kind` is being asked, which also wakes the one that asks.
+    pub(crate) fn set_asking(&self, kind: Kind) {
+        self.change(kind, |usage| !std::mem::replace(&mut usage.asking, true));
     }
 
-    async fn wait_until_asking(&self) {
-        let mut usage = self.usage.subscribe();
+    async fn wait_until_asking(&self, kind: Kind) {
+        let mut usages = self.usages.subscribe();
+        let is_asked = |usage: &Usage| usage.kind == kind && usage.asking;
         // It fails only if the sender is gone, which `self` has.
-        let _ = usage.wait_for(|usage| usage.asking).await;
+        let _ = usages.wait_for(|all| all.iter().any(is_asked)).await;
     }
 
     /// Waits until there are clients that watch, or until there are none.
@@ -213,16 +264,16 @@ fn pause_after(failures: u32) -> Duration {
 /// A client that watches the usage.
 #[derive(Debug)]
 pub struct Watcher {
-    usage: watch::Receiver<Usage>,
+    usages: watch::Receiver<Vec<Usage>>,
     meter: Arc<Meter>,
 }
 
 impl Watcher {
-    /// The usage as it is now, and then each time that it has changed.
-    pub(crate) async fn next(&mut self) -> Usage {
+    /// The usage of every kind as it is now, and then each time that one has changed.
+    pub(crate) async fn next(&mut self) -> Vec<Usage> {
         // It fails only if the sender is gone, which `self` has.
-        let _ = self.usage.changed().await;
-        self.usage.borrow_and_update().clone()
+        let _ = self.usages.changed().await;
+        self.usages.borrow_and_update().clone()
     }
 }
 
@@ -239,10 +290,19 @@ mod tests {
     use std::sync::Arc;
     use std::time::{Duration, UNIX_EPOCH};
 
+    use nook_agent::Kind;
     use serde_json::json;
     use tokio::time::{Instant, advance, sleep};
 
     use super::{Answer, Earlier, Finding, INTERVAL, Meter, Report, Usage, Watcher};
+
+    fn kind() -> Kind {
+        Kind::of_template()
+    }
+
+    fn other_kind() -> Kind {
+        Kind::all().find(|other| *other != kind()).unwrap()
+    }
 
     /// How long the fake answer takes.
     const ANSWER: Duration = Duration::from_secs(5);
@@ -254,26 +314,85 @@ mod tests {
     /// Runs `client` beside a meter whose answers take [`ANSWER`], with the number of
     /// times that it has asked.
     async fn with_meter(client: impl AsyncFnOnce(&Arc<Meter>, &Cell<u32>)) {
-        let meter = Arc::new(Meter::default());
+        let meter = Arc::new(Meter::new([kind()]));
         let asked = Cell::new(0);
         let ask = || async {
             asked.set(asked.get() + 1);
-            meter.set_asking();
+            meter.set_asking(kind());
             sleep(ANSWER).await;
             Finding::NotUsed
         };
         tokio::select! {
-            () = meter.run(ask) => {}
+            () = meter.run(kind(), ask) => {}
             () = client(&meter, &asked) => {}
         }
     }
 
     async fn answered(watcher: &mut Watcher) -> Usage {
         loop {
-            let usage = watcher.next().await;
+            let usage = watcher.next().await.remove(0);
             if usage.answer.is_some() && !usage.asking {
                 return usage;
             }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_kind_that_does_not_answer_holds_no_other_up() {
+        let (slow, quick) = (kind(), other_kind());
+        let meter = Arc::new(Meter::new([slow, quick]));
+        assert_eq!(meter.kinds(), [slow, quick]);
+        let asked = Cell::new(0);
+        let never = || async {
+            meter.set_asking(slow);
+            pending().await
+        };
+        let at_once = || async {
+            asked.set(asked.get() + 1);
+            meter.set_asking(quick);
+            Finding::Reported(report(true))
+        };
+        let client = async {
+            let mut watcher = meter.watch();
+            settle().await;
+            let usages = watcher.next().await;
+            let waits = Usage {
+                asking: true,
+                ..Usage::unknown(slow)
+            };
+            assert_eq!(usages[0], waits);
+            assert_eq!(usages[1].kind, quick);
+            assert!(!usages[1].asking && usages[1].last_told().is_some());
+
+            // The one that is still being asked does not wake the other.
+            sleep(INTERVAL / 2).await;
+            assert_eq!(asked.get(), 1);
+            meter.refresh();
+            settle().await;
+            assert_eq!(asked.get(), 2);
+        };
+        tokio::select! {
+            () = meter.run(slow, never) => {}
+            () = meter.run(quick, at_once) => {}
+            () = client => {}
+        }
+    }
+
+    #[test]
+    fn a_kind_is_used_once_it_is_asked_unless_no_agent_is_of_it() {
+        let usage = |asking, answer: Option<Finding>| Usage {
+            asking,
+            answer: answer.map(|finding| Answer {
+                at: UNIX_EPOCH,
+                finding,
+            }),
+            ..Usage::unknown(kind())
+        };
+        assert!(!usage(false, None).is_used());
+        assert!(usage(true, None).is_used());
+        for asking in [false, true] {
+            assert!(!usage(asking, Some(Finding::NotUsed)).is_used());
+            assert!(usage(asking, Some(failed("busy"))).is_used());
         }
     }
 
@@ -312,7 +431,7 @@ mod tests {
             assert_eq!(asked.get(), 2);
 
             let mut next = meter.watch();
-            assert_eq!(next.next().await.answer, None);
+            assert_eq!(next.next().await, [Usage::unknown(kind())]);
             answered(&mut next).await;
             assert_eq!(asked.get(), 3);
         })
@@ -333,7 +452,7 @@ mod tests {
             meter.refresh();
             meter.refresh();
             settle().await;
-            assert!(client.next().await.asking);
+            assert!(client.next().await[0].asking);
             sleep(ANSWER * 3).await;
             assert_eq!(asked.get(), 2);
         })
@@ -343,7 +462,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn an_answer_that_nobody_waits_for_anymore_is_given_up() {
         let given_up = Cell::new(false);
-        let meter = Arc::new(Meter::default());
+        let meter = Arc::new(Meter::new([kind()]));
         let ask = || async {
             let _guard = OnDrop(&given_up);
             pending::<Finding>().await
@@ -357,7 +476,7 @@ mod tests {
             assert!(given_up.get());
         };
         tokio::select! {
-            () = meter.run(ask) => {}
+            () = meter.run(kind(), ask) => {}
             () = client => {}
         }
     }
@@ -382,12 +501,12 @@ mod tests {
         let count = findings.len();
         let left = RefCell::new(findings.into_iter());
         let (answered_at, pauses) = (Cell::new(None), RefCell::new(Vec::new()));
-        let meter = Arc::new(Meter::default());
+        let meter = Arc::new(Meter::new([kind()]));
         let ask = || async {
             if let Some(before) = answered_at.get() {
                 pauses.borrow_mut().push(Instant::now() - before);
             }
-            meter.set_asking();
+            meter.set_asking(kind());
             sleep(ANSWER).await;
             let next = left.borrow_mut().next();
             let Some(finding) = next else {
@@ -408,7 +527,7 @@ mod tests {
             seen
         };
         let seen = tokio::select! {
-            () = meter.run(ask) => unreachable!(),
+            () = meter.run(kind(), ask) => unreachable!(),
             seen = client => seen,
         };
         (seen, pauses.into_inner())
@@ -470,8 +589,8 @@ mod tests {
         const MINUTE: Duration = Duration::from_mins(1);
         let told = UNIX_EPOCH + Duration::from_hours(500_000);
         let answer = |at, finding| Usage {
-            asking: false,
             answer: Some(Answer { at, finding }),
+            ..Usage::unknown(kind())
         };
         let expected = report(true);
         let failure = Finding::Unavailable {
@@ -495,6 +614,7 @@ mod tests {
     #[test]
     fn a_failure_is_written_as_before_unless_there_are_earlier_numbers() {
         let usage = |earlier| Usage {
+            kind: kind(),
             asking: false,
             answer: Some(Answer {
                 at: UNIX_EPOCH + Duration::from_secs(9),
@@ -505,6 +625,7 @@ mod tests {
             }),
         };
         let without = json!({
+            "kind": kind().name(),
             "asking": false,
             "answer": { "at_ms": 9000, "finding": "unavailable", "reason": "busy" },
         });

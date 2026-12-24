@@ -103,8 +103,8 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
-    /// Makes every later run of a [`Cli::ClaudeCode`] print `said` and exit with code 1 after
-    /// its calls, with `transcript` in the file of its conversation.
+    /// Makes every later run print `said` and exit with code 1 after its calls, with
+    /// `transcript` in the file of its conversation.
     ///
     /// # Panics
     ///

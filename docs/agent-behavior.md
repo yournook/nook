@@ -727,7 +727,8 @@ limit runs out. With `onFailure = "block"`, a timeout blocks.
   answer was not seen. Orca calls it after `account/read`, and skips it when
   `account.type` is `apiKey`
   (Orca `src/main/codex/structured/session-lifecycle/codex-session-account-usage.ts:24-36`).
-  **source**. Whether it costs anything or changes a conversation is **not found**.
+  **source**. The request has no field for a conversation, so it names none that
+  it could change. Whether it costs anything is **not found**.
 - Orca also asks `GET https://chatgpt.com/backend-api/wham/usage` with the token
   from `<CODEX_HOME>/auth.json`
   (Orca `src/main/rate-limits/providers/codex/codex-backend-usage-client.ts:24-43`).
@@ -1322,6 +1323,12 @@ These follow from the results above. They are not decisions of those issues.
 - **#338** (the usage of Codex). `codex exec --json` has no limits. The
   transcript at `transcript_path` has `token_count` with `rate_limits`, and
   `codex app-server` has `account/rateLimits/read` (section 2.7).
+  #338 asks `codex app-server` for the numbers. It sends `initialize`, then
+  `initialized` and the request, closes stdin after the answer, and gives Codex 10
+  seconds to end by itself, because nobody knows what it still writes. It reads the
+  transcript only after a run that failed: the last turn must end with
+  `usage_limit_exceeded`, and the `token_count` before it says which window has 100%.
+  Without a login, only programs that answer as section 2.7 says were asked.
 - **#339** (OpenCode). Decide between 1.19.6 and 2.6.7 first: their plugins do
   not load in each other (section 4.2). In both, a plugin that does not load fails
   open, and a hook that hangs needs Nook's own time limit (sections 3.3 and 4.3).
@@ -1346,7 +1353,8 @@ These follow from the results above. They are not decisions of those issues.
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon.
 - Codex: the interactive program, hooks in subagents and for MCP tools, a real
-  login and real limits, `account/rateLimits/read` with a login, whether hooks
+  login and real limits, `account/rateLimits/read` with a login, what it costs, and
+  which files `codex app-server` leaves behind, whether hooks
   from `-c` reach a shared background server, a commit in a linked worktree in the
   sandbox, and commands on Linux when the sandbox cannot start.
 - OpenCode: real answers of Anthropic and OpenAI at a limit, MCP tools, an answer

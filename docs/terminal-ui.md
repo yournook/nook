@@ -26,7 +26,7 @@
 Each feature has a page of its own:
 
 - [The board](terminal-ui/board.md): the groups, the marks on a card, whose turn it is, the keys, and the messages
-- [The usage of Claude Code](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
+- [The usage of your agents](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
@@ -123,7 +123,7 @@ These were sections of this page. Each name keeps old links working and leads to
 
 #### [Messages]
 
-#### [The usage of Claude Code]
+#### [The usage of your agents]
 
 ### [Projects]
 
@@ -182,7 +182,7 @@ These were sections of this page. Each name keeps old links working and leads to
 [The mark that turns]: terminal-ui/board.md#the-mark-that-turns
 [The keys of the board]: terminal-ui/board.md#the-keys-of-the-board
 [Messages]: terminal-ui/board.md#messages
-[The usage of Claude Code]: terminal-ui/usage.md
+[The usage of your agents]: terminal-ui/usage.md
 [Projects]: terminal-ui/projects.md
 [The details of a task]: terminal-ui/details.md
 [What was asked]: terminal-ui/details.md#what-was-asked

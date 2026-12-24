@@ -188,7 +188,7 @@ fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Durati
     turns.then(|| motion.next_turn())
 }
 
-/// The last row: what can be done now, and at the right the usage of Claude Code, whose
+/// The last row: what can be done now, and at the right the usage of the agents, whose
 /// place does not depend on the buttons.
 fn foot_of(app: &App, board: &Board, ui: &mut Ui<'_>, last: Rect) {
     let all = if app.list_has_keys() {

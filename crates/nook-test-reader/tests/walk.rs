@@ -1,7 +1,7 @@
 //! What holds for the tests of every language. The language here has the grammar of Go, and
 //! groups of tests with names, which Go does not have.
 
-use nook_test_reader::{Language, Place, Role, Scope, Test};
+use nook_test_reader::{Language, Place, Role, Scope, Test, Tests};
 use tree_sitter::Node;
 
 /// The most bytes that the names, the code, and the conditions of a file may take.
@@ -15,8 +15,8 @@ static CALLS: Language = Language {
     condition,
 };
 
-/// `group(NAME, ...)`, `test(NAME, ...)`, both also with `skipped_` or `slow_` before it,
-/// `skip()`, and `check()`.
+/// `group(NAME, ...)`, `test(NAME, ...)`, both also with `focused_`, `skipped_`, or `slow_`
+/// before it, `skip()`, and `check()`.
 fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     let node = place.path[place.path.len() - 1];
     if node.kind() != "call_expression" {
@@ -25,20 +25,20 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     let function = &place.source[node.child(0).expect("a function").byte_range()];
     let arguments = node.child(1).expect("arguments");
     let name = arguments.named_child(0);
+    let mut cursor = arguments.walk();
+    let rest = arguments.named_children(&mut cursor).skip(1);
     let scope = Scope {
         name: name
             .map_or("", |name| &place.source[name.byte_range()])
             .into(),
+        body: rest.collect(),
+        is_focused: function.starts_with("focused_"),
         is_skipped: function.starts_with("skipped_"),
         conditions: Vec::from_iter(function.starts_with("slow_").then(|| "slow".to_owned())),
     };
     match function.rsplit('_').next() {
         Some("group") => Role::Group(scope),
-        Some("test") => {
-            let mut cursor = arguments.walk();
-            let rest = arguments.named_children(&mut cursor).skip(1);
-            Role::Test(scope, rest.collect())
-        }
+        Some("test") => Role::Test(scope),
         Some("skip") => Role::Skip,
         Some("check") => Role::Assertion,
         _ => Role::Other,
@@ -53,7 +53,7 @@ fn condition(outer: Node<'_>, _: Node<'_>, _: &str) -> Option<String> {
 #[track_caller]
 fn found(calls: &str) -> Vec<Test> {
     let source = format!("package a\n\nfunc f() {{\n{calls}\n}}\n");
-    CALLS.tests_in(&source).expect(calls)
+    CALLS.tests_in(&source).expect(calls).all
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn code_that_is_nested_as_deep_as_allowed_is_read() {
         );
         CALLS.tests_in(&source)
     };
-    assert_eq!(nested(1024), Ok(Vec::new()));
+    assert_eq!(nested(1024), Ok(Tests::default()));
     assert_eq!(
         nested(1025),
         Err("its code is nested too deeply".to_owned())
@@ -161,7 +161,7 @@ fn text_of_as_many_bytes_as_allowed_is_read() {
     let too_much = || Err("its tests take too much memory".to_owned());
     let read = |calls: &str| {
         let source = format!("package a\nvar x = {calls}");
-        CALLS.tests_in(&source).map(|tests| tests.len())
+        CALLS.tests_in(&source).map(|tests| tests.all.len())
     };
     // The name `a` and the quotes take three bytes.
     let code = |size: usize| format!("test(a, \"{}\")", "x".repeat(size - 3));
@@ -178,4 +178,6 @@ fn text_of_as_many_bytes_as_allowed_is_read() {
     assert_eq!(read(&group(200)), too_much());
     let nested = "test(a, func() {\n".repeat(200) + &long + &"})\n".repeat(200);
     assert_eq!(read(nested.trim_end()), too_much());
+    let focused = nested.replace("test", "focused_group");
+    assert_eq!(read(focused.trim_end()), too_much());
 }

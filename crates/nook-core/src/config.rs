@@ -1221,7 +1221,8 @@ mod tests {
     /// no comment, with only the lines that set something.
     fn example(first: &str) -> String {
         let presets = [Preset::named("none").unwrap()];
-        let text = nook_presets::draft(Path::new("/none"), &presets, |_| String::new()).text;
+        let none = Path::new("/none");
+        let text = nook_presets::draft(none, &presets, |_| false, |_| String::new()).text;
         let lines = text.lines().skip_while(|line| *line != first);
         let lines = lines.map_while(|line| line.strip_prefix("# "));
         let sets = lines.filter(|line| line.contains(" = ") || line.starts_with('['));
@@ -1240,7 +1241,7 @@ mod tests {
         assert_eq!(config.worktree.setup.as_deref(), Some("npm ci"));
         assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
         assert_eq!(config.worktree.copy, [Path::new(".env")]);
-        assert_eq!(config.worktree.shared, [Path::new("node_modules")]);
+        assert_eq!(config.worktree.shared, [Path::new("data")]);
         assert_eq!(config.env["RUST_BACKTRACE"], "1");
     }
 

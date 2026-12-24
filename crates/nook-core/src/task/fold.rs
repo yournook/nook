@@ -17,23 +17,39 @@ use crate::task::{Task, TaskId, TaskState};
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
 /// creation is not known is left out.
 pub(crate) fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
+    if fold_unarranged(tasks, recorded) {
+        arrange(tasks);
+    }
+}
+
+/// Takes in `recorded` like [`fold`], but returns whether the caller has to [`arrange`] the
+/// tasks instead of doing it. That goes through all of them and depends only on what they
+/// are at the end, so once is enough after many events.
+#[must_use]
+pub(crate) fn fold_unarranged(
+    tasks: &mut BTreeMap<TaskId, Task>,
+    recorded: &RecordedEvent,
+) -> bool {
     let after = Task::after(tasks.remove(&recorded.task), recorded);
     tasks.extend(after.map(|task| (task.id, task)));
+    // Later events use what this finds, so it cannot wait for the last one.
     if matches!(
+        recorded.event,
+        Event::StateChanged(_)
+            | Event::CommitRecorded(_)
+            | Event::DiffSummaryRecorded(_)
+            | Event::PullRequestObserved(_)
+            | Event::ChangesTaken(_)
+    ) {
+        look(tasks);
+    }
+    matches!(
         recorded.event,
         Event::TaskCreated(_)
             | Event::StateChanged(_)
             | Event::Rescheduled(_)
             | Event::StartConflicted(_)
-    ) {
-        arrange(tasks);
-    }
-    if matches!(
-        recorded.event,
-        Event::CommitRecorded(_) | Event::DiffSummaryRecorded(_) | Event::ChangesTaken(_)
-    ) {
-        look(tasks);
-    }
+    )
 }
 
 impl Task {
@@ -62,6 +78,7 @@ impl Task {
             after: created.after,
             held_back_by: Vec::new(),
             earlier: Vec::new(),
+            update_conflict: None,
             priority: created.priority,
             turn: is_pending.then(|| Turn::new(recorded.recorded_at)),
             state_since: recorded.recorded_at,
@@ -108,10 +125,16 @@ impl Task {
                 let passed = result.outcome == CheckOutcome::Passed;
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
             }
-            Event::CommitRecorded(recorded) => self.commit = Some(recorded.commit.clone()),
+            Event::CommitRecorded(recorded) => {
+                self.update_conflict
+                    .take_if(|conflict| conflict.commit != recorded.commit);
+                self.commit = Some(recorded.commit.clone());
+            }
             Event::ChangesTaken(built_on) => {
                 self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
+                self.update_conflict = None;
             }
+            Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.commit = None,
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
             Event::PullRequestRecorded(pull_request) => {
@@ -201,6 +224,7 @@ impl Task {
         if let Some(decision) = &change.decision {
             self.note = None;
             if matches!(decision.verdict, Verdict::Approved { .. }) {
+                self.update_conflict = None;
                 for earlier in &mut self.earlier {
                     earlier.had.clone_from(&earlier.now);
                 }
@@ -223,9 +247,10 @@ mod tests {
     use crate::activity::Activity;
     use crate::check::event::samples::{sample_result, sample_waiting};
     use crate::commit::event::samples::sample_diff;
+    use crate::earlier::event::samples::sample_conflict;
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, Decider, Decision, DiffSummary, Event,
-        RecordedEvent, StateChanged, Verdict,
+        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision, DiffSummary,
+        Event, RecordedEvent, StateChanged, Verdict,
     };
     use crate::pull_request::PullRequestStatus;
     use crate::pull_request::event::samples::{
@@ -396,6 +421,36 @@ mod tests {
             ..before.clone()
         };
         assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
+    }
+
+    #[test]
+    fn a_conflict_with_newer_changes_ends_with_another_commit_or_an_approval() {
+        let conflict = sample_conflict();
+        let found = Event::UpdateConflicted(Box::new(conflict.clone()));
+        let before = after(&task(TaskState::NeedsReview), found);
+        assert_eq!(before.update_conflict, Some(Box::new(conflict.clone())));
+        let is_known = |event| after(&before, event).update_conflict.is_some();
+
+        let recorded = |commit: &str| {
+            Event::CommitRecorded(CommitRecorded {
+                commit: commit.to_owned(),
+                created: true,
+            })
+        };
+        assert!(is_known(recorded(&conflict.commit)));
+        assert!(!is_known(recorded("another")));
+        assert!(!is_known(Event::ChangesTaken(conflict.built_on)));
+        let decided = |verdict| {
+            let decision = Decision {
+                by: Decider::User,
+                commit: "c1".to_owned(),
+                verdict,
+            };
+            Event::StateChanged(StateChanged::decided(TaskState::NeedsReview, decision).unwrap())
+        };
+        assert!(!is_known(decided(Verdict::Approved { reason: None })));
+        let reason = "wrong".to_owned();
+        assert!(is_known(decided(Verdict::Rejected { reason })));
     }
 
     #[test]

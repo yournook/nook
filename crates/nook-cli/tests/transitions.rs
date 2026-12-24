@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 63] = [
+const CAUSED_BY: [Row; 65] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -86,6 +86,8 @@ const CAUSED_BY: [Row; 63] = [
     (Some(Failed), Trigger::Fix, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(Passed), Trigger::FixAtLimit, "the user asked for a fix: the pull request was closed", "tasks_are_fixed_or_wait_for_a_slot"),
     (Some(Failed), Trigger::FixAtLimit, "the user asked for a fix: gate did not pass: test", "tasks_are_fixed_or_wait_for_a_slot"),
+    (Some(NeedsReview), Trigger::Fix, "the user asked for a fix: conflict with the last changes of task 1", "tasks_get_the_new_changes_of_an_earlier_one"),
+    (Some(NeedsReview), Trigger::FixAtLimit, "the user asked for a fix: conflict with the last changes of task 1", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(NeedsReview), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Passed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
     (Some(Failed), Trigger::Update, "the user asked for the new changes", "tasks_get_the_new_changes_of_an_earlier_one"),
@@ -1079,8 +1081,10 @@ fn tasks_that_conflict_keep_another_from_starting() {
 
 #[test]
 fn tasks_get_the_new_changes_of_an_earlier_one() {
-    // Task 3 fails.
+    // Task 3 fails, and 7 keeps the only slot.
     let config = r#"args = ["{prompt}"]
+[worktree]
+setup = 'test $NOOK_TASK_ID != 7 || exec {waiting}'
 [[gate]]
 name = "test"
 command = "test $NOOK_TASK_ID != 3"
@@ -1105,6 +1109,10 @@ command = "test $NOOK_TASK_ID != 3"
     after(&outside, 6);
     let _ = answer("other\n").write_to(fixture.home.path());
     after(&outside, 6);
+    after(&outside, 6);
+    let list = shown(&["status"]);
+    let waits = "every check passed · it waits for the merge of task 1\n";
+    assert!(list.contains(waits), "{list}");
     let commit = |id| {
         fixture
             .repo
@@ -1142,10 +1150,18 @@ command = "test $NOOK_TASK_ID != 3"
     }
     let details = shown(&["status", "2"]);
     assert!(!details.contains("now, and this one"), "{details}");
-    let refused = fixture.nook(&["task", "update", "5"], 1);
-    let why = String::from_utf8(refused.stderr).expect("the output is UTF-8");
-    let conflict = "the last changes of task 1 conflict with those of task 5 in answer";
-    assert!(why.contains(conflict), "{why}");
+    for id in ["5", "6"] {
+        let refused = fixture.nook(&["task", "update", id], 1);
+        let why = String::from_utf8(refused.stderr).expect("the output is UTF-8");
+        let conflict =
+            format!("the last changes of task 1 conflict with those of task {id} in answer");
+        assert!(why.contains(&conflict), "{why}");
+    }
+    assert_eq!(fixture.fix(5), Preparing);
+    fixture.wait_for_state(5, NeedsReview);
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(7);
+    assert_eq!(fixture.fix(6), Queued);
 
     fixture.assert_caused("tasks_get_the_new_changes_of_an_earlier_one");
 }

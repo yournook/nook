@@ -196,6 +196,7 @@ pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
             base: "main".to_owned(),
             commit: "c0de".to_owned(),
             pull_request: open,
+            early: None,
         },
         branch: format!("nook/{id}"),
         commits: 2,

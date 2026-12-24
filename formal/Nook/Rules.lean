@@ -65,7 +65,9 @@ def Event.isVerdict : Event → Bool
   | _ => false
 
 /-- What happens only because a person asked for it. `interrupted` is not in it, because the
-daemon also interrupts tasks when it stops. -/
+daemon also interrupts tasks when it stops. `update` is in it although Nook also updates a task
+before it pushes it, because it does so only with a Passed one. The rules that use this are
+about tasks in Needs review and Dropped. -/
 def Trigger.isByPerson : Trigger → Bool
   | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
   | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update => true

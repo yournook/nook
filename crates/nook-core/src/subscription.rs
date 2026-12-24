@@ -471,6 +471,7 @@ mod tests {
         let failed = PushFailed {
             commit: "c0ffee".to_owned(),
             detail: "no remote".to_owned(),
+            in_update: false,
         };
         store.record_push_failed(id, failed).unwrap();
     }

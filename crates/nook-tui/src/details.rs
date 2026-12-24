@@ -713,15 +713,14 @@ impl Status {
             _ => reason(overview, now),
         };
         // It can have changed after the results were read, and is said here for every state.
-        let more = match overview.about_earlier() {
-            Some(about) if !more.contains(&about) => format!("{more} · {about}"),
-            _ => more,
-        };
+        let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
+        let more = Some(more).filter(|more| !more.is_empty());
+        let said: Vec<String> = more.into_iter().chain(about).collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
             name,
-            more,
+            more: said.join(" · "),
             next,
         }
     }
@@ -767,8 +766,14 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
-    if overview.is_behind() {
+    if overview.update_conflict.is_some() {
+        return "fix lets the agent merge the new changes".to_owned();
+    }
+    if overview.needs_update() {
         return "U brings the new changes in".to_owned();
+    }
+    if overview.about_earlier().is_some() {
+        return "next: a pull request, after the merge".to_owned();
     }
     let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
@@ -1774,6 +1779,27 @@ mod tests {
         press(&mut app, KeyCode::Char('a'));
         let shown = screen(&mut app);
         assert!(shown.contains("test weakened  2 tests moved to"), "{shown}");
+    }
+
+    #[test]
+    fn a_focused_test_is_on_the_card_and_in_the_details() {
+        let (overview, results) = with_a_focused_test();
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app);
+        give_results(&mut app, results.clone());
+        let shown = screen(&mut app);
+        for says in [
+            "every check passed, but only foc…",
+            "● test focused cart/cart_test.go:33",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+
+        open(&mut app, results, &named);
+        let shown = screen(&mut app);
+        for says in ["▸ test focused", "only focused tests run, because \"Cart::"] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
     }
 
     #[test]
@@ -2927,6 +2953,7 @@ mod tests {
                 push_failed: Some(PushFailed {
                     commit: "1a7e".to_owned(),
                     detail: "the remote said no".to_owned(),
+                    in_update: false,
                 }),
                 ..overview
             };

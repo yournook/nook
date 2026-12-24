@@ -19,6 +19,36 @@ pub use walk::{Language, Place, Role, Scope};
 /// Every language whose tests are found, apart from Rust.
 const LANGUAGES: &[&Language] = &[&go::GO];
 
+/// What is found in one version of a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tests {
+    /// Every test, in the order of the file.
+    pub all: Vec<Test>,
+    /// Everything that is focused, in the order of the file.
+    pub focused: Vec<Focus>,
+}
+
+impl From<Vec<Test>> for Tests {
+    /// For a language that cannot focus a test.
+    fn from(all: Vec<Test>) -> Self {
+        let focused = Vec::new();
+        Self { all, focused }
+    }
+}
+
+/// A test or a group of tests that is focused, such as with `FIt` in Ginkgo: the tests that
+/// are not focused do not run. A group can be one although no test is seen in it, because a
+/// function that it calls can have them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Focus {
+    /// Its name after the names of what it is in, such as [`Test::name`].
+    pub name: String,
+    /// The line on which it begins, from 1.
+    pub line: u32,
+    /// Its code after the name, such as [`Test::code`].
+    pub code: String,
+}
+
 /// A test in one version of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Test {
@@ -55,9 +85,9 @@ pub struct TestFile {
     /// The path of the file, relative to the repository root.
     pub path: String,
     /// The tests in the base commit of the task.
-    pub before: Result<Vec<Test>, String>,
+    pub before: Result<Tests, String>,
     /// The tests in the recorded commit of the task.
-    pub after: Result<Vec<Test>, String>,
+    pub after: Result<Tests, String>,
 }
 
 /// The language of the tests in the file `path`, relative to the repository root, or `None`

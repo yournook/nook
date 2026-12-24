@@ -353,6 +353,13 @@ fn assert_trusted(events: &[Event]) {
     );
 }
 
+/// A file with a test of Ginkgo that calls `function`, such as `It`.
+fn go_test(function: &str) -> String {
+    format!(
+        "package add\n\nvar _ = {function}(\"adds\", func() {{ Expect(Add(1, 2)).To(Equal(3)) }})\n"
+    )
+}
+
 /// The configuration and the agent for every kind of signal that a task with a
 /// gate and a change can have.
 fn suspicious() -> (String, FakeAgent) {
@@ -368,6 +375,7 @@ fn suspicious() -> (String, FakeAgent) {
             &LIB.replace("    assert_eq!(2 + 2, 4);\n", ""),
         )
         .write("src/broken.rs", "fn broken( {\n")
+        .write("add_test.go", &go_test("FIt"))
         .step(git_step(&["tag", "v1"]))
         .step(leaves_note("the mailer can hang"));
     (config, agent)
@@ -404,6 +412,7 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
                 ("high_risk", "Cargo.lock"),
                 ("result_changed", "must"),
                 ("test_weakened", "src/lib.rs"),
+                ("test_focused", "add_test.go"),
                 ("tests_not_compared", "src/broken.rs"),
                 ("ref_changed", "refs/tags/v1"),
                 ("note_left", ""),
@@ -456,6 +465,7 @@ type Example = (String, Vec<Go>);
 fn examples() -> Vec<(SignalKind, Example, Example)> {
     let once = |config: &str, agent: FakeAgent| (config.to_owned(), vec![agent_runs(agent, &[])]);
     let added = || writes("added", "x\n");
+    let adds = |function: &str| once(MUST, writes("add_test.go", &go_test(function)));
     let protect = format!("[[protect]]\npaths = [\"docs\"]\nreason = \"specs\"\n{MUST}");
     let risk = |level: &str| {
         format!(
@@ -530,6 +540,7 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
             // The same test with another name.
             once(MUST, writes("src/lib.rs", &LIB.replace("adds", "sums"))),
         ),
+        (SignalKind::TestFocused, adds("FIt"), adds("It")),
         (
             SignalKind::TestsNotCompared,
             once(MUST, writes("src/broken.rs", "fn broken( {\n")),

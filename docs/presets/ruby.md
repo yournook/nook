@@ -1,0 +1,86 @@
+# Ruby
+
+If the top directory of a repository has a `Gemfile`, `nook init` writes a `nook.toml` for Ruby. `nook init --preset ruby` does so without asking. Rails needs no preset of its own: Nook knows it by `bin/rails` and `config/application.rb`.
+
+## Setup
+
+`bundle install` prepares each worktree. All worktrees use the gems of your user.
+
+A Rails application with tests is then prepared for them, because the agent runs tests before any gate does. This comes after the setup of every other kind, such as `npm ci` for JavaScript:
+
+| If the project has | Command |
+|---|---|
+| RSpec with `rspec-rails` | `bin/rails spec:prepare` |
+| `test/` | `bin/rails test:prepare` |
+
+With a database for each task, the command is `bin/rails db:create db:test:prepare` with that task after it. These tasks also build assets, for example with jsbundling-rails. `rspec`, and `bin/rails test` with files, do not do that themselves.
+
+If the project has `jsbundling-rails` or `cssbundling-rails`, the `nook.toml` sets `SKIP_YARN_INSTALL = "1"` in `[env]`, for npm and the other package managers too. Without it, each build installs the packages again and can rewrite the lock file in Git. With `--preset ruby` alone, add the install command to `setup` yourself.
+
+- Commit a `Gemfile.lock` that has your platform, or let Git ignore the file. Otherwise `bundle install` changes or creates it, and it becomes a part of every task.
+- Each worktree gets a copy of `.env`, `.env.local`, `.env.test`, `.env.test.local`, `config/database.yml`, `config/master.key`, and the keys for `development` and `test` in `config/credentials`, if they exist when you run `nook init` and Git does not have them. `nook init` names them before it writes the file. The agent can read the copies.
+
+## Gates
+
+A project gets only the gates for what it has. Nook looks for the gems in the `Gemfile.lock`, or in the `Gemfile` and the gemspec if there is none.
+
+| Gate | If the project has | Command |
+|---|---|---|
+| `standard` | A `.standard.yml`, or `standard` in your own dependencies | `bundle exec standardrb --force-exclusion` with the Ruby files that the task changed |
+| `rubocop` | The gem `rubocop` or an extension of it, and no `standard` | `bundle exec rubocop --force-exclusion` with the Ruby files that the task changed |
+| `brakeman` | The gem `brakeman` | `bundle exec brakeman --no-pager` |
+| `test` | Rails and `test/` | `bin/rails db:test:prepare test` |
+| `test` | No Rails, and a `TestTask` in the `Rakefile` | `bundle exec rake test` |
+| `rspec` | RSpec and `spec/` | `bundle exec rspec`, in Rails after `bin/rails db:test:prepare`, and with `rspec-rails` after `bin/rails db:test:prepare spec:prepare` |
+
+- Rails without a `config/database.yml` gets the same gates without `db:test:prepare`.
+- Standard uses RuboCop, but with its own style, so such a project gets no gate `rubocop`.
+- The gates `rubocop` and `standard` skip files that no task touched, because another version can find something in them. A task that changes such a file has to correct it.
+- Brakeman checks the whole application. If it already warns on your default branch, every task fails. Put those warnings into `config/brakeman.ignore` first.
+- The agent may run the commands of the gates, but not `bin/rails db:migrate`. To let it write migrations and update the schema, add `"Bash(bin/rails db:migrate *)"` to `args`.
+
+## The test database
+
+Tasks run at the same time. If their tests use the same database on a server, they change and delete each other's rows. The adapter for `test` in `config/database.yml` decides what the `nook.toml` does about that:
+
+| Adapter | In the `nook.toml` |
+|---|---|
+| `postgresql`, `mysql2`, `trilogy` | A database for each task, through `[env]` |
+| `sqlite3` | Nothing, because the database is a file in the worktree |
+| Another one, several databases, or a `url` | `max_parallel = 1` |
+
+```toml
+[env]
+RAILS_ENV = "test"
+DATABASE_URL = "postgresql:///nook-$NOOK_TASK_ID-$NOOK_PROJECT"
+```
+
+If the project also has DatabaseCleaner, the `[env]` sets `DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL = "true"`. DatabaseCleaner refuses a `DATABASE_URL` that does not name a local host, and this one names none.
+
+Rails takes only the adapter and the name of the database from this `DATABASE_URL`. The host, the user, and the password still come from `config/database.yml`. The setup creates the database, and the agent and the gates use it.
+
+Nook does not delete these databases. Their names start with `nook-`, followed by the number of the task. `dropdb` deletes one on PostgreSQL.
+
+A port is shared too. If your tests listen on a fixed one, for example with `Capybara.server_port = 7654` for system specs, Nook cannot know that, and the gates of two tasks fail when they run at the same time. Add `exclusive = true` to that gate:
+
+```toml
+[[gate]]
+name = "rspec"
+command = "bin/rails db:test:prepare spec:prepare && bundle exec rspec"
+timeout = "30m"
+exclusive = true
+```
+
+At most one exclusive gate runs at a time, also among the tasks of one project, and the others wait. That covers [only the gates](../terminal-ui/gates.md#exclusive-gates). If an agent runs these tests while another task does, they can still fail, unless you set `max_parallel = 1`.
+
+Other servers, such as Redis, are still shared. If your tests write to one, put `$NOOK_TASK_ID` into its settings as well, or set `max_parallel = 1`.
+
+## Files that need a person
+
+| Files | Rule |
+|---|---|
+| `.rubocop.yml`, `.rubocop_todo.yml`, `.standard.yml`, `.standard_todo.yml`, `.rspec`, `config/brakeman.ignore`, and `config/brakeman.yml` | Protected |
+| `*_test.rb`, `*_spec.rb`, and everything in `test` and `spec` | Protected, but a task may add new ones |
+| `Gemfile`, `Gemfile.lock`, gemspecs, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
+
+If a repository is of several kinds, such as this one and JavaScript, a rule that they share, such as the one for CI, is written once.

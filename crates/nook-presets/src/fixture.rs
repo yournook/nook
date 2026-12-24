@@ -9,12 +9,17 @@ use crate::{Preset, draft};
 pub(crate) fn file(preset: &str, files: &[(&str, &str)]) -> Table {
     let dir = tempfile::tempdir().unwrap();
     for (name, content) in files {
-        std::fs::write(dir.path().join(name), content).unwrap();
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
     }
     let presets = [Preset::named(preset).unwrap()];
-    let draft = draft(dir.path(), &presets, |commands| {
-        format!("[[agent]]\nargs = {commands:?}\n")
-    });
+    let draft = draft(
+        dir.path(),
+        &presets,
+        |_| false,
+        |commands| format!("[[agent]]\nargs = {commands:?}\n"),
+    );
     draft.text.parse().expect(&draft.text)
 }
 

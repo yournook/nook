@@ -299,7 +299,7 @@ impl TaskCreated {
 
     /// This task with `agent` as the name of the agent that runs it.
     #[must_use]
-    pub(crate) fn with_agent(self, agent: String) -> Self {
+    pub fn with_agent(self, agent: String) -> Self {
         Self {
             agent: Some(agent),
             ..self

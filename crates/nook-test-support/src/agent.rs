@@ -55,6 +55,20 @@ pub enum Step {
     Exit(i32),
 }
 
+impl Step {
+    /// A [`Step::Git`].
+    pub fn git(args: &[&str]) -> Self {
+        Self::Git(args.iter().map(|&arg| arg.to_owned()).collect())
+    }
+
+    /// A [`Step::Delete`].
+    pub fn delete(path: &str) -> Self {
+        Self::Delete {
+            path: path.to_owned(),
+        }
+    }
+}
+
 /// Builds a shell script that behaves as its [`Step`]s say, standing in for a
 /// real coding agent.
 ///

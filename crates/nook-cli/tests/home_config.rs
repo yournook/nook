@@ -32,8 +32,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("README", "hi").commit("initial commit");
         home.register_project("app", repo.path());
         Self { home, repo, agent }

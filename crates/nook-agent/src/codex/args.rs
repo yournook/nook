@@ -5,21 +5,16 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use crate::Arg;
-
-/// An option that has a value.
-pub(super) struct WithValue {
-    short: &'static str,
-    long: &'static str,
-}
+use crate::options::{WithValue, take};
 
 /// Overrides a key of the configuration for one run.
-pub(super) const CONFIG: WithValue = WithValue {
-    short: "-c",
+const CONFIG: WithValue = WithValue {
+    short: Some("-c"),
     long: "--config",
 };
 
 pub(super) const SANDBOX: WithValue = WithValue {
-    short: "-s",
+    short: Some("-s"),
     long: "--sandbox",
 };
 
@@ -32,38 +27,7 @@ const NO_DAEMON: &str = "--no-daemon";
 
 /// The arguments for `key=value`, where `value` is TOML.
 pub(super) fn config(key: &str, value: &str) -> [String; 2] {
-    [CONFIG.short.to_owned(), format!("{key}={value}")]
-}
-
-/// Takes `option` out of `args`, and returns its values. What comes after `--` is no option.
-pub(super) fn take(args: &mut Vec<String>, option: &WithValue) -> Result<Vec<String>, String> {
-    let (mut values, mut others) = (Vec::new(), Vec::new());
-    let mut rest = std::mem::take(args).into_iter();
-    while let Some(arg) = rest.next() {
-        if arg == option.short || arg == option.long {
-            let value = rest.next();
-            values.push(value.ok_or_else(|| format!("{arg} in its args has no value"))?);
-        } else if let Some(value) = joined(&arg, option) {
-            values.push(value.to_owned());
-        } else {
-            let is_end = arg == "--";
-            others.push(arg);
-            if is_end {
-                others.extend(rest.by_ref());
-            }
-        }
-    }
-    *args = others;
-    Ok(values)
-}
-
-/// The value in `arg`, if it is `option` with its value in one word.
-fn joined<'a>(arg: &'a str, option: &WithValue) -> Option<&'a str> {
-    let long = arg.strip_prefix(option.long);
-    long.and_then(|rest| rest.strip_prefix('=')).or_else(|| {
-        let rest = arg.strip_prefix(option.short)?;
-        Some(rest.strip_prefix('=').unwrap_or(rest))
-    })
+    ["-c".to_owned(), format!("{key}={value}")]
 }
 
 /// The keys of the configuration that `args` override.
@@ -103,7 +67,7 @@ pub(super) fn home(environment: &BTreeMap<OsString, OsString>) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{CONFIG, SANDBOX, overridden, put_in, take};
+    use super::{overridden, put_in};
     use crate::Arg;
 
     fn owned(args: &[&str]) -> Vec<String> {
@@ -111,35 +75,9 @@ mod tests {
     }
 
     #[test]
-    fn an_option_is_found_in_every_form_but_not_after_the_end_of_the_options() {
-        let all = [
-            "exec",
-            "-c",
-            "a=1",
-            "-cb=2",
-            "-c=c=3",
-            "--config",
-            "d=4",
-            "--config=e=5",
-            "--color",
-            "--",
-            "-c",
-            "f=6",
-        ];
-        let mut args = owned(&all);
-        assert_eq!(
-            take(&mut args, &CONFIG),
-            Ok(owned(&["a=1", "b=2", "c=3", "d=4", "e=5"]))
-        );
-        assert_eq!(args, ["exec", "--color", "--", "-c", "f=6"]);
-        assert_eq!(overridden(&owned(&all)).unwrap(), ["a", "b", "c", "d", "e"]);
-        assert_eq!(overridden(&owned(&["-c", " x.y = 1"])).unwrap(), ["x.y"]);
-
-        let missing = take(&mut owned(&["--sandbox"]), &SANDBOX);
-        assert_eq!(
-            missing,
-            Err("--sandbox in its args has no value".to_owned())
-        );
+    fn an_override_names_its_key_in_every_form() {
+        let args = owned(&["-c", "a=1", "-cb=2", "--config=c", "-c", " x.y = 1"]);
+        assert_eq!(overridden(&args).unwrap(), ["a", "b", "c", "x.y"]);
     }
 
     #[test]

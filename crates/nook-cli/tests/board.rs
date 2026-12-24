@@ -6,7 +6,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, open_gate};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::queue::Priority;
@@ -39,8 +39,7 @@ fn registered_repo(home: &TempHome, dir: &str, project: &str, agent: &Path) -> T
 /// registered ones have, committed.
 fn committed_repo(home: &TempHome, dir: &str, agent: &Path) -> TestRepo {
     let repo = TestRepo::init(home.path().join(dir));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write_nook_toml(&format!(
         "max_parallel = 2\n\
          [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
@@ -398,10 +397,6 @@ fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
     fixture.wait_for_state(1, "passed");
 }
 
-fn open_gate(gate: &Path) {
-    std::fs::write(gate, "").expect("the gate should open");
-}
-
 #[test]
 fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board() {
     let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
@@ -691,8 +686,7 @@ fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write("README.md", "an app\n");
     repo.commit("initial commit");
     (home, repo)

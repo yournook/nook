@@ -62,8 +62,7 @@ impl Fixture {
             "#!/bin/sh\nset -eu\necho x > \"added-${PWD##*/}\"\n",
         );
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let go = wait_until_exists(&format!("\"{}/go\"", home.path().display()));
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\

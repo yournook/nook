@@ -131,8 +131,7 @@ mod tests {
 
     fn repo(home: &TempHome) -> TestRepo {
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo
     }
 

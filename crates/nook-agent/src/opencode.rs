@@ -47,6 +47,10 @@ impl Adapter for OpenCode {
         "opencode"
     }
 
+    fn settings(&self) -> &'static str {
+        ".config/opencode"
+    }
+
     /// Only a file can allow single commands, so the template allows all of them and says so.
     fn template(&self, _: &[&str], _: &Sandbox) -> String {
         TEMPLATE.to_owned()

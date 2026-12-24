@@ -6,7 +6,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, bash};
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, TestRepo, git, stdout_of, wait_until, wait_until_exists,
 };
@@ -76,8 +76,7 @@ impl Fixture {
         let origin = origin.to_str().expect("the path is UTF-8");
         let [repo, colleague] = ["repo", "colleague"].map(|name| {
             let repo = TestRepo::init(home.path().join(name));
-            repo.git(&["config", "user.name", "Dev"]);
-            repo.git(&["config", "user.email", "dev@example.com"]);
+            repo.set_user();
             repo.git(&["remote", "add", "origin", origin]);
             repo
         });
@@ -194,10 +193,6 @@ impl Fixture {
         fs::write(&path, script).expect("the script should be written");
         self.run(&[bash(&format!("sh '{path}'"))], || {})
     }
-}
-
-fn bash(command: &str) -> (&'static str, Value) {
-    ("Bash", json!({ "command": command }))
 }
 
 #[track_caller]

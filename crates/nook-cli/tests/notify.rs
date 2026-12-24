@@ -48,8 +48,7 @@ impl Fixture {
         }
         let [app, other] = ["app", "other"].map(|name| {
             let repo = TestRepo::init(home.path().join(name));
-            repo.git(&["config", "user.name", "Dev"]);
-            repo.git(&["config", "user.email", "dev@example.com"]);
+            repo.set_user();
             repo.write_nook_toml(&config);
             repo.commit("initial commit");
             home.register_project(name, repo.path());

@@ -10,17 +10,16 @@ use std::process::Command;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, project, task_id};
 use nook_client::{Attempt, Connection};
 use nook_core::event::{CheckOutcome, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskDetails;
 use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_test_support::{
     TempHome, TestRepo, git, keep_printing, wait_until, wait_until_exists, write_executable,
@@ -93,8 +92,7 @@ impl Fixture {
         });
         let deaf = deaf.concat();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let agent = agent.display();
         repo.write_nook_toml(&format!(
             "max_parallel = {max_parallel}\n\
@@ -222,14 +220,6 @@ impl Fixture {
         let after = self.store().events(task_id(id)).expect("they are read");
         assert_eq!(after, before);
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
-fn task_id(id: u64) -> TaskId {
-    TaskId::new(id).expect("the ID is valid")
 }
 
 #[track_caller]

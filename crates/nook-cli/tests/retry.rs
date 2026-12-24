@@ -6,11 +6,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_core::event::{Event, TaskCreated};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -52,8 +51,7 @@ impl Fixture {
         );
         write_executable(&home.path().join("agent.sh"), &script);
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("tests/a", "a test\n");
         let fixture = Self {
             home,
@@ -191,10 +189,6 @@ impl Fixture {
     }
 }
 
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
 fn bad() -> FakeAgent {
     FakeAgent::new().write("code", "bad\n")
 }
@@ -275,9 +269,7 @@ fn fact<'a>(text: &'a str, name: &str) -> Option<&'a str> {
 #[test]
 fn a_test_that_the_first_run_deleted_still_needs_review() {
     let protect = "[[protect]]\npaths = [\"tests\"]\nreason = \"people write the tests\"\n";
-    let first = bad().step(Step::Delete {
-        path: "tests/a".to_owned(),
-    });
+    let first = bad().step(Step::delete("tests/a"));
     let fixture = Fixture::new(&[first, good()], &format!("{protect}{GOOD}"));
     let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
@@ -716,10 +708,9 @@ fn the_scope_of_the_task_applies_to_the_changes_of_every_run() {
 
 #[test]
 fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
-    let git = |args: &[&str]| Step::Git(args.iter().map(|&arg| arg.to_owned()).collect());
     let failing = FakeAgent::new()
-        .step(git(&["tag", "v1"]))
-        .step(git(&["config", "core.hooksPath", "/nowhere"]))
+        .step(Step::git(&["tag", "v1"]))
+        .step(Step::git(&["config", "core.hooksPath", "/nowhere"]))
         .exit(7);
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&[failing, good()], gate);
@@ -749,11 +740,7 @@ fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
 fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
     let first = bad().commit("the first run").write("left", "uncommitted\n");
     let second = good()
-        .step(Step::Git(
-            ["log", "--format=%s", "--output=seen"]
-                .map(str::to_owned)
-                .to_vec(),
-        ))
+        .step(Step::git(&["log", "--format=%s", "--output=seen"]))
         .commit("the second run");
     let fixture = Fixture::new(
         &[first.step(Step::Exit(1)), second],

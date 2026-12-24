@@ -91,8 +91,7 @@ impl Fixture {
             &format!("#!/bin/sh\nset -eu\nhome='{dir}'\n{AGENT}"),
         );
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let agent = agent.display();
         repo.write_nook_toml(&format!(
             "max_parallel = 10\n\

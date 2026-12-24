@@ -59,7 +59,7 @@ impl PathPattern {
     /// Whether there can be a file that this pattern and `other` both match. If that is not
     /// sure, such as for `[a-m]` and `[n-z]`, it says yes.
     #[must_use]
-    pub fn may_overlap(&self, other: &Self) -> bool {
+    pub(crate) fn may_overlap(&self, other: &Self) -> bool {
         overlap::may_overlap(&self.globs, &other.globs)
     }
 }

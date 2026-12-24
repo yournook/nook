@@ -480,8 +480,7 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
         .write("new.txt", "text")
         .write_to(machine.home.path());
     let repo = TestRepo::init(machine.path("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write_nook_toml(&format!(
         "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
          [[gate]]\nname = \"test\"\ncommand = \"true\"\n",

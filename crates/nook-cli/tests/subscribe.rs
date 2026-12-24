@@ -1,6 +1,8 @@
 //! Tests of the subscription of a client to the events of a project, through
 //! the daemon binary and its socket.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Write as _};
 use std::io::{self, BufRead, BufReader, Write};
@@ -12,6 +14,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use common::{LONG, error_code, open_gate, task_id};
 use nook_core::event::{CheckStarted, Event, RecordedEvent};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -24,8 +27,6 @@ use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_until_exists};
 use rustix::process::{Pid, Signal, kill_process};
-
-const LONG: Duration = Duration::from_secs(30);
 
 /// A `nook daemon run` process. It is stopped when the guard is dropped, so
 /// that a failing test leaves neither it nor the agents it runs behind.
@@ -381,8 +382,7 @@ impl World {
         std::fs::create_dir_all(&dir).expect("the project directory should be created");
         let script = agent.write_to(&dir);
         let repo = TestRepo::init(dir.join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let project = Project {
             name: name.parse().expect("the name is valid"),
             repo,
@@ -433,21 +433,6 @@ impl World {
 
 fn limit(max_parallel: usize) -> Option<NonZeroUsize> {
     NonZeroUsize::new(max_parallel)
-}
-
-fn open(gate: &Path) {
-    std::fs::write(gate, "").expect("the gate should open");
-}
-
-fn task_id(number: u64) -> TaskId {
-    TaskId::new(number).expect("a task ID is not 0")
-}
-
-fn error_code(response: Response) -> ErrorCode {
-    match response {
-        Response::Error { code, .. } => code,
-        other => panic!("expected an error, got {other:?}"),
-    }
 }
 
 /// Creates `count` tasks that wait for a free slot, each with a prompt of
@@ -569,7 +554,7 @@ fn a_client_that_never_reads_delays_neither_the_tasks_nor_another_client() {
     let first = control.run(&project.name, "first").id;
     queue_and_cancel(&mut control, &project.name, 60);
 
-    open(&gate);
+    open_gate(&gate);
     let ended = control.wait(&project.name, first);
 
     assert_eq!(ended.state, TaskState::NeedsReview, "{ended:?}");
@@ -724,11 +709,11 @@ fn a_client_sees_the_name_and_position_of_the_check_that_runs() {
     assert_eq!(during_first.state, TaskState::Verifying);
     assert_eq!(during_first.running_check, running_check(1, "lint"));
     assert_eq!(during_first.prompt.as_deref(), Some("check it"));
-    open(&first_gate);
+    open_gate(&first_gate);
     received.read_until(&mut subscriber, "the start of check 2", started(2));
     let mut fresh = world.subscriber(&project, None);
     assert_eq!(overview(&mut fresh).running_check, running_check(2, "test"));
-    open(&second_gate);
+    open_gate(&second_gate);
     let ended = control.wait(&project.name, task);
     assert_eq!(ended.state, TaskState::NeedsReview);
 
@@ -807,7 +792,7 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
         "the new limit came with the next event: {since:?}"
     );
 
-    open(&gate);
+    open_gate(&gate);
     received.read_until(
         &mut subscriber,
         "the end of 4 tasks and no used slot",
@@ -877,7 +862,7 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
 
     project.repo.write_nook_toml("this is not = = toml");
     project.repo.commit("break the file");
-    open(&gate);
+    open_gate(&gate);
     control.wait(&project.name, task);
 
     received.read_until(

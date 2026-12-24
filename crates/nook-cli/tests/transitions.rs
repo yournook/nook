@@ -15,11 +15,10 @@ use std::num::NonZeroU16;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_client::Attempt;
 use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::TaskId;
@@ -136,8 +135,7 @@ impl Fixture {
         let agent = agent.write_to(home.path());
         let waiting = waiting().write_to(&home.path().join("waiting"));
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
             agent.path().display(),
@@ -332,10 +330,6 @@ impl Fixture {
             );
         }
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
 }
 
 #[test]
@@ -897,8 +891,8 @@ fn a_file_to_copy_is_missing() {
 
 #[test]
 fn the_agent_changes_a_git_setting() {
-    let set = ["config", "core.hooksPath", "/nowhere"];
-    let agent = FakeAgent::new().step(Step::Git(set.map(str::to_owned).to_vec()));
+    let set = Step::git(&["config", "core.hooksPath", "/nowhere"]);
+    let agent = FakeAgent::new().step(set);
     let fixture = Fixture::new(&agent, PASSING);
     let _stop = StopDaemon(&fixture.home);
 
@@ -916,8 +910,8 @@ fn the_agent_changes_a_git_setting() {
 /// The name shows as `gpj.exe` in a terminal that follows the character.
 #[test]
 fn a_name_that_the_agent_chose_cannot_control_the_terminal() {
-    let branch = vec!["branch".to_owned(), "\u{202e}exe.jpg".to_owned()];
-    let fixture = Fixture::new(&FakeAgent::new().step(Step::Git(branch)), PASSING);
+    let branch = Step::git(&["branch", "\u{202e}exe.jpg"]);
+    let fixture = Fixture::new(&FakeAgent::new().step(branch), PASSING);
     let _stop = StopDaemon(&fixture.home);
 
     let waited = fixture.nook(&["run", "a prompt", "--wait"], 6);
@@ -931,8 +925,8 @@ fn a_name_that_the_agent_chose_cannot_control_the_terminal() {
 
 #[test]
 fn the_agent_leaves_the_task_branch() {
-    let detach = ["checkout", "--quiet", "--detach"];
-    let agent = FakeAgent::new().step(Step::Git(detach.map(str::to_owned).to_vec()));
+    let detach = Step::git(&["checkout", "--quiet", "--detach"]);
+    let agent = FakeAgent::new().step(detach);
     let fixture = Fixture::new(&agent, PASSING);
     let _stop = StopDaemon(&fixture.home);
 

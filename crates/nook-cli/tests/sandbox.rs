@@ -6,7 +6,7 @@ mod common;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, bash, task_id};
 use nook_client::Attempt;
 use nook_core::paths::NookDir;
 use nook_core::protocol::Request;
@@ -40,8 +40,7 @@ impl Fixture {
         }
         let path = std::env::var("PATH").expect("PATH is set");
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let agent = |name: &str, args: &str, sandbox: &str| {
             format!(
                 "[[agent]]\nname = \"{name}\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
@@ -79,7 +78,7 @@ impl Fixture {
     /// Runs a task with `agent`, which writes a file if it starts.
     fn run(&self, agent: &str) {
         for cli in [&self.claude, &self.codex] {
-            cli.will_call(&[write_with("echo done > work")]);
+            cli.will_call(&[bash("echo done > work")]);
         }
         self.nook(&["run", "--wait", "--agent", agent, "do it"]);
     }
@@ -100,18 +99,18 @@ impl Fixture {
 
     /// Talks with the agent of task 1 until it ends.
     fn talk(&self) {
-        self.claude.will_call(&[write_with("echo more > work")]);
+        self.claude.will_call(&[bash("echo more > work")]);
         let nook = NookDir::new(self.home.nook_dir());
         let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
             panic!("the daemon should answer");
         };
         let started = connection.request_task(&Request::StartConversation {
             project: "app".parse().expect("the name is valid"),
-            task: id(1),
+            task: task_id(1),
         });
         started.expect("the conversation should start");
         wait_until(LONG, || {
-            let state = self.task(id(1)).state;
+            let state = self.task(task_id(1)).state;
             state.is_finished().then_some(()).ok_or(state)
         });
     }
@@ -131,14 +130,6 @@ impl Fixture {
         let mut settings: Value = serde_json::from_slice(&text).expect("they are JSON");
         settings["sandbox"].take()
     }
-}
-
-fn id(id: u64) -> TaskId {
-    TaskId::new(id).expect("it is a task ID")
-}
-
-fn write_with(command: &str) -> (&'static str, Value) {
-    ("Bash", json!({ "command": command }))
 }
 
 #[test]
@@ -166,7 +157,7 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     });
 
     fixture.run("claude");
-    assert_eq!(fixture.task(id(1)).state, TaskState::Passed);
+    assert_eq!(fixture.task(task_id(1)).state, TaskState::Passed);
     assert_eq!(fixture.sandbox("1"), on);
     fixture.talk();
     assert_eq!(fixture.sandbox("1/run-2"), on);
@@ -232,7 +223,7 @@ fn an_agent_without_the_setting_has_no_sandbox_and_the_details_say_so() {
 
     fixture.run("open");
 
-    assert_eq!(fixture.task(id(1)).state, TaskState::Passed);
+    assert_eq!(fixture.task(task_id(1)).state, TaskState::Passed);
     assert_eq!(fixture.sandbox("1"), Value::Null);
     let status = fixture.nook(&["status", "1"]);
     let shown = "added by Nook for the agent\n  no sandbox\n";
@@ -246,7 +237,7 @@ fn an_agent_whose_settings_let_commands_out_of_the_sandbox_does_not_start() {
 
     fixture.run("leaky");
 
-    let task = fixture.task(id(1));
+    let task = fixture.task(task_id(1));
     assert_eq!(task.state, TaskState::Error);
     let reason = "the agent cannot start: `sandbox.excludedCommands` in its settings lets \
                   commands run outside of the sandbox";
@@ -261,7 +252,7 @@ fn an_agent_whose_sandbox_would_open_the_data_of_nook_does_not_start() {
 
     fixture.run("home");
 
-    let task = fixture.task(id(1));
+    let task = fixture.task(task_id(1));
     assert_eq!(task.state, TaskState::Error);
     let reason = "the agent cannot start: `sandbox_write` of its [[agent]] has \"~/.nook\", which \
                   would let commands change ";

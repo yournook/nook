@@ -161,7 +161,7 @@ impl Agent {
     /// The whole text for the agent: [`Agent::prompt`] with `task`, which is
     /// what the user wrote, in place of `{task}`.
     #[must_use]
-    pub fn prompt_for(&self, task: &str) -> String {
+    pub(crate) fn prompt_for(&self, task: &str) -> String {
         self.prompt.replace(TASK, task)
     }
 

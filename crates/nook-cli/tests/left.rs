@@ -43,8 +43,7 @@ impl Fixture {
         write_executable(&program, &format!("#!/bin/sh\n{agent}\ntouch added\n"));
 
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
             program.display(),

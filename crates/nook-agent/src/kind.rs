@@ -180,6 +180,10 @@ mod tests {
             "other"
         }
 
+        fn settings(&self) -> &'static str {
+            ".other"
+        }
+
         fn template(&self, _: &[&str], _: &Sandbox) -> String {
             String::new()
         }

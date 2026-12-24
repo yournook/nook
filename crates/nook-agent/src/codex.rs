@@ -26,6 +26,10 @@ impl Adapter for Codex {
         "codex"
     }
 
+    fn settings(&self) -> &'static str {
+        ".codex"
+    }
+
     /// Codex runs every command in its sandbox without asking, so those of the gates need no
     /// argument. Nook cannot open only this machine for it, which the template says.
     fn template(&self, _: &[&str], sandbox: &Sandbox) -> String {

@@ -24,7 +24,7 @@
 
 use tree_sitter::Node;
 
-use crate::walk::{Language, Place, Role, Scope, text};
+use crate::walk::{Language, Place, Role, Scope, code, items, one_line};
 
 pub(crate) static RUBY: Language = Language {
     name: "Ruby",
@@ -101,18 +101,6 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// The nodes in `list` without the comments and the punctuation.
-fn items(list: Node<'_>) -> Vec<Node<'_>> {
-    let mut cursor = list.walk();
-    let items = list.named_children(&mut cursor);
-    items.filter(|item| !item.is_extra()).collect()
-}
-
-/// The code of `node`, as [`text`] gives it.
-fn code(node: Node<'_>, source: &str) -> String {
-    text(node, source).trim_end().to_owned()
-}
-
 /// The text of the field `name` of `node`, or nothing if it has none.
 fn field<'s>(node: Node<'_>, name: &str, source: &'s str) -> &'s str {
     let field = node.child_by_field_name(name);
@@ -138,7 +126,7 @@ fn title(node: Node<'_>, source: &str) -> String {
         }
         _ => code(node, source),
     };
-    title.split_whitespace().collect::<Vec<_>>().join(" ")
+    one_line(&title)
 }
 
 /// What `call` makes by its name alone, and that name without the `f` that focuses it or the

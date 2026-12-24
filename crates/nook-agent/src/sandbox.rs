@@ -6,17 +6,15 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::Kind;
+
 /// What a command could change to get out of the sandbox or to take over a login, below the
 /// home folder: the data of Nook, the settings of the agents with their hooks, the keys of SSH,
 /// and what macOS starts by itself.
-const PROTECTED: [&str; 6] = [
-    ".nook",
-    ".claude",
-    ".codex",
-    ".config/opencode",
-    ".ssh",
-    "Library/LaunchAgents",
-];
+fn protected() -> impl Iterator<Item = &'static str> {
+    let settings = Kind::all().map(|kind| kind.settings());
+    { [".nook"].into_iter().chain(settings) }.chain([".ssh", "Library/LaunchAgents"])
+}
 
 /// A sandbox around the commands of an agent and what they start. The system itself limits
 /// where they can write and which hosts they can reach.
@@ -98,7 +96,7 @@ impl Sandbox {
             "there is no HOME, so nobody can tell which directories `sandbox_write` of its \
              [[agent]] opens",
         )?;
-        let protected = PROTECTED.map(|name| real(&home.join(name)));
+        let protected: Vec<_> = protected().map(|name| real(&home.join(name))).collect();
         let writable = self.write.iter().map(|text| {
             let refused =
                 |why: &str| format!("`sandbox_write` of its [[agent]] has {text:?}, which {why}");

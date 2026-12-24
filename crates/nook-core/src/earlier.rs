@@ -51,13 +51,13 @@ pub struct Earlier {
 impl Earlier {
     /// Whether its pull request was merged.
     #[must_use]
-    pub fn is_merged(&self) -> bool {
+    pub(crate) fn is_merged(&self) -> bool {
         self.closed == Some(TaskState::Merged)
     }
 
     /// Whether it has another commit than the one that is known.
     #[must_use]
-    pub fn has_changed(&self) -> bool {
+    pub(crate) fn has_changed(&self) -> bool {
         self.now != self.had
     }
 
@@ -90,7 +90,7 @@ impl From<Taken> for Earlier {
 
 impl Task {
     /// The earlier tasks that have another commit than the one that this task has.
-    pub fn changed_earlier(&self) -> impl Iterator<Item = &Earlier> {
+    pub(crate) fn changed_earlier(&self) -> impl Iterator<Item = &Earlier> {
         self.earlier.iter().filter(|earlier| earlier.has_changed())
     }
 
@@ -644,8 +644,7 @@ mod tests {
             let home = TempHome::new();
             let repo = TestRepo::init(home.path().join("repo"));
             // An update makes a merge commit, which needs an author, also where Git has none.
-            repo.git(&["config", "user.name", "Dev"]);
-            repo.git(&["config", "user.email", "dev@example.com"]);
+            repo.set_user();
             let base = repo.write("code", "mine\n").commit("base");
             let first = repo.write("first", "1\n").commit("task 1");
             let second = repo.write("code", "better\n").commit("task 1 again");

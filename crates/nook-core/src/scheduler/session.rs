@@ -99,7 +99,7 @@ impl Scheduler {
     /// # Panics
     ///
     /// Panics if an earlier computation panicked.
-    pub async fn changes_so_far(
+    pub(crate) async fn changes_so_far(
         &self,
         project: ProjectName,
         id: TaskId,

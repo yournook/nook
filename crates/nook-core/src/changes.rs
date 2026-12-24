@@ -33,7 +33,7 @@ use crate::protocol::base64_text;
 use crate::task_git::{Differing, TaskGit};
 
 /// The shortest time between two computations.
-pub const INTERVAL: Duration = Duration::from_secs(1);
+const INTERVAL: Duration = Duration::from_secs(1);
 
 /// After a computation, this many times its duration pass before the next one.
 const REST: u32 = 4;
@@ -457,8 +457,7 @@ mod tests {
     fn repo(home: &TempHome) -> TestRepo {
         // Both characters mean something in the variable that names more objects.
         let repo = TestRepo::init(home.path().join("a: \"repo\""));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo
     }
 
@@ -835,8 +834,7 @@ mod tests {
         let repo = repo(&home);
         repo.write("file", "one\n");
         let nested = TestRepo::init(repo.path().join("nested"));
-        nested.git(&["config", "user.name", "Dev"]);
-        nested.git(&["config", "user.email", "dev@example.com"]);
+        nested.set_user();
         nested.write("file", "one\n").commit("nested");
         repo.commit("base");
 

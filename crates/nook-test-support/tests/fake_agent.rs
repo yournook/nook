@@ -114,9 +114,7 @@ fn adds_edits_and_deletes_files() {
     let script = FakeAgent::new()
         .write("new/nested/file.txt", tricky)
         .write("edit.txt", "after\n")
-        .step(Step::Delete {
-            path: "gone.txt".to_owned(),
-        })
+        .step(Step::delete("gone.txt"))
         .write_to(&dir);
 
     let output = run(&script, repo.path(), &[]);
@@ -156,10 +154,7 @@ fn runs_a_git_command() {
     repo.write("README", "hi\n");
     repo.commit("init");
     let script = FakeAgent::new()
-        .step(Step::Git(vec![
-            "branch".to_owned(),
-            "from-agent".to_owned(),
-        ]))
+        .step(Step::git(&["branch", "from-agent"]))
         .write_to(&dir);
 
     let output = run(&script, repo.path(), &[]);
@@ -172,7 +167,7 @@ fn runs_a_git_command() {
 fn a_failing_git_command_fails_the_agent() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new()
-        .step(Step::Git(vec!["no-such-subcommand".to_owned()]))
+        .step(Step::git(&["no-such-subcommand"]))
         .write_to(&dir);
     assert!(!run(&script, repo.path(), &[]).status.success());
 }
@@ -403,7 +398,7 @@ fn waits_for_a_file_before_the_steps_after_it() {
     let script = FakeAgent::new()
         .write("before.txt", "")
         .step(Step::WaitForFile(gate.clone()))
-        .step(Step::Git(vec!["add".to_owned(), "gate".to_owned()]))
+        .step(Step::git(&["add", "gate"]))
         .write_to(&dir);
 
     let (mut child, _group) = spawn(&script, repo.path());

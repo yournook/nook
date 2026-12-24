@@ -1,19 +1,19 @@
 //! Tests of `nook daemon run`: the single-instance lock, shutdown, and the
 //! socket protocol.
 
-use std::fs::{DirBuilder, File, TryLockError};
+mod common;
+
+use std::fs::DirBuilder;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Child;
-use std::time::Duration;
 
+use common::{LONG, assert_lock_is_held, error_code};
 use nook_core::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::{TempHome, wait_until};
 use rustix::process::{Pid, Signal, kill_process};
-
-const LONG: Duration = Duration::from_secs(30);
 
 /// A `nook daemon run` process that is killed when the guard is dropped, so a
 /// failing test leaves no daemon behind.
@@ -134,21 +134,6 @@ impl Client {
             "the handshake should succeed"
         );
     }
-}
-
-fn error_code(response: Response) -> ErrorCode {
-    match response {
-        Response::Error { code, .. } => code,
-        other => panic!("expected an error, got {other:?}"),
-    }
-}
-
-fn assert_lock_is_held(home: &TempHome) {
-    let file = File::open(lock_path(home)).expect("the lock file should exist");
-    assert!(
-        matches!(file.try_lock(), Err(TryLockError::WouldBlock)),
-        "the lock should be held"
-    );
 }
 
 #[test]

@@ -19,8 +19,7 @@ fn run(agent: &FakeAgent, project: &str, home: &str) -> (Value, Value) {
     let dir = TempHome::new();
     let agent = agent.write_to(dir.path());
     let repo = TestRepo::init(dir.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write("docs/spec/a.md", "one\ntwo\nthree\n");
     repo.write("src/a.rs", "");
     repo.write_nook_toml(&format!(
@@ -59,15 +58,9 @@ fn signal(path: &str, reason: &str) -> Value {
     })
 }
 
-fn delete(path: &str) -> Step {
-    Step::Delete {
-        path: path.to_owned(),
-    }
-}
-
 #[test]
 fn a_protected_file_that_is_added_changed_deleted_or_renamed_needs_review() {
-    let rename = ["mv", "docs/spec/a.md", "docs/a.md"].map(str::to_owned);
+    let rename = ["mv", "docs/spec/a.md", "docs/a.md"];
     let cases = [
         (
             FakeAgent::new().write("docs/spec/new/b.md", "x\n"),
@@ -78,13 +71,10 @@ fn a_protected_file_that_is_added_changed_deleted_or_renamed_needs_review() {
             "docs/spec/a.md",
         ),
         (
-            FakeAgent::new().step(delete("docs/spec/a.md")),
+            FakeAgent::new().step(Step::delete("docs/spec/a.md")),
             "docs/spec/a.md",
         ),
-        (
-            FakeAgent::new().step(Step::Git(rename.to_vec())),
-            "docs/spec/a.md",
-        ),
+        (FakeAgent::new().step(Step::git(&rename)), "docs/spec/a.md"),
     ];
     thread::scope(|scope| {
         for (agent, path) in cases {
@@ -100,15 +90,12 @@ fn a_protected_file_that_is_added_changed_deleted_or_renamed_needs_review() {
 #[test]
 fn a_rule_for_files_that_were_there_lets_a_new_one_pass() {
     let changed = "docs/spec/a.md";
-    let rename = ["mv", changed, "docs/spec/z.md"].map(str::to_owned);
+    let rename = ["mv", changed, "docs/spec/z.md"];
     let cases = [
         (FakeAgent::new().write("docs/spec/b.md", "x\n"), None),
         (FakeAgent::new().write(changed, "x\n"), Some(changed)),
-        (FakeAgent::new().step(delete(changed)), Some(changed)),
-        (
-            FakeAgent::new().step(Step::Git(rename.to_vec())),
-            Some(changed),
-        ),
+        (FakeAgent::new().step(Step::delete(changed)), Some(changed)),
+        (FakeAgent::new().step(Step::git(&rename)), Some(changed)),
     ];
     thread::scope(|scope| {
         for (agent, path) in cases {

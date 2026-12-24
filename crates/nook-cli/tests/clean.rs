@@ -5,9 +5,8 @@ mod common;
 use std::path::PathBuf;
 use std::process::Output;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, project};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until};
@@ -23,8 +22,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
@@ -70,10 +68,6 @@ impl Fixture {
         self.repo
             .git(&["branch", "--list", "nook/*", "--format=%(refname:short)"])
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
 }
 
 #[test]

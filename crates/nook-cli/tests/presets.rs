@@ -69,8 +69,7 @@ impl Project {
     fn new(prepare: impl FnOnce(&TempHome, &TestRepo), file: &str, content: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         prepare(&home, &repo);
         let agent = FakeAgent::new()
             .step(says_it_started())

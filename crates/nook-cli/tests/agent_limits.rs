@@ -40,8 +40,7 @@ impl Fixture {
         let github = FakeGitHub::new(home.path());
         fs::create_dir(home.path().join("records")).expect("the directory should be created");
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              interactive_args = [\"{{prompt}}\"]\n{settings}",

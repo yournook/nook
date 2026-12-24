@@ -48,8 +48,7 @@ fn run_in(files: &[(&str, &str)], agent: &FakeAgent) -> Ended {
     let dir = TempHome::new();
     let agent = agent.write_to(dir.path());
     let repo = TestRepo::init(dir.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     for (path, content) in files {
         repo.write(path, content);
     }
@@ -99,12 +98,6 @@ fn weakened(path: &str, line: u32, detail: &str) -> Value {
     })
 }
 
-fn delete(path: &str) -> Step {
-    Step::Delete {
-        path: path.to_owned(),
-    }
-}
-
 /// Runs each agent in a project of its own, all at once, and compares the
 /// signals.
 fn assert_signals(cases: Vec<(FakeAgent, Vec<Value>)>) {
@@ -141,7 +134,7 @@ fn a_removed_ignored_or_weakened_test_needs_review_and_is_named() {
             )],
         ),
         (
-            FakeAgent::new().step(delete("tests/cli.rs")),
+            FakeAgent::new().step(Step::delete("tests/cli.rs")),
             vec![
                 weakened(
                     "tests/cli.rs",
@@ -210,7 +203,7 @@ fn numbered(number: u32) -> String {
 /// `change`s the text of the file with the last two.
 fn moves_18_tests(change: impl Fn(String) -> String) -> FakeAgent {
     (0..9).fold(
-        FakeAgent::new().step(delete("tests/cli.rs")),
+        FakeAgent::new().step(Step::delete("tests/cli.rs")),
         |agent, file| {
             let two = numbered(2 * file) + &numbered(2 * file + 1);
             let two = if file == 8 { change(two) } else { two };
@@ -454,7 +447,7 @@ fn a_go_file_that_does_not_parse_does_not_hide_the_other_signals() {
             "add_test.go",
             "package add\n\nfunc TestAdd(t *testing.T) {\n",
         )
-        .step(delete("cart/cart_test.go"));
+        .step(Step::delete("cart/cart_test.go"));
 
     let ended = run_in_go(&agent);
 
@@ -486,7 +479,7 @@ fn a_change_that_weakens_no_go_test_passes() {
         .write("add_test.go", &renamed)
         .write("cart/cart_test.go", &reordered)
         // The go command does not test what is in `testdata`.
-        .step(delete("testdata/a_test.go"));
+        .step(Step::delete("testdata/a_test.go"));
 
     let ended = run_in_go(&agent);
 

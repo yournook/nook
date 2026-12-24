@@ -44,8 +44,7 @@ impl Fixture {
     fn in_directory(name: &str, settings: &str, checks: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join(name));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let mut config = "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
              args = [\"-ec\", 'eval \"${1%Nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
             .to_owned();

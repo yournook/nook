@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::sandbox;
-use crate::operation::{path_in, tell_by_code};
+use super::{ClaudeCode, sandbox};
+use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
+use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
-use crate::text::shell_word;
 use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
 
 /// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
@@ -19,7 +19,10 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
 };
 
-const SETTINGS: &str = "--settings";
+const SETTINGS: WithValue = WithValue {
+    short: None,
+    long: "--settings",
+};
 
 /// The name of the file with the settings of the run.
 const FILE: &str = "settings.json";
@@ -34,8 +37,9 @@ const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"]
 /// They are in a file, because the arguments are recorded and other users can list them, and
 /// the settings of the user can have secrets in them.
 pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
-    let (own, mut args) = take_settings(context.args)?;
-    let mut settings = match own {
+    let mut user = context.args.to_vec();
+    // Claude Code uses only the last one.
+    let mut settings = match take(&mut user, &SETTINGS)?.pop() {
         Some(own) => read_settings(&own, context.worktree)?,
         None => Map::new(),
     };
@@ -52,34 +56,14 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     let file = file
         .to_str()
         .ok_or("the path of its settings is not UTF-8")?;
-    args.splice(0..0, [SETTINGS, file].map(|arg| Arg::Nook(arg.to_owned())));
+    let added = [SETTINGS.long, file].map(|arg| Arg::Nook(arg.to_owned()));
     Ok(Start {
-        args,
+        args: { added.into_iter() }
+            .chain(user.into_iter().map(Arg::User))
+            .collect(),
         files: vec![(FILE.to_owned(), Value::Object(settings).to_string())],
         ..Start::default()
     })
-}
-
-/// The last `--settings` in `args`, which is the only one that Claude Code uses, and `args`
-/// without any. What comes after `--` is no option.
-fn take_settings(args: &[String]) -> Result<(Option<String>, Vec<Arg>), String> {
-    let mut own = None;
-    let mut others = Vec::new();
-    let mut rest = args.iter();
-    while let Some(arg) = rest.next() {
-        if arg == SETTINGS {
-            let value = rest.next().ok_or("--settings in its args has no value")?;
-            own = Some(value.clone());
-        } else if let Some(value) = arg.strip_prefix("--settings=") {
-            own = Some(value.to_owned());
-        } else {
-            others.push(Arg::User(arg.clone()));
-            if arg == "--" {
-                others.extend(rest.by_ref().cloned().map(Arg::User));
-            }
-        }
-    }
-    Ok((own, others))
 }
 
 /// The settings `own`, which are JSON or the path of a file with it. Claude Code ignores
@@ -100,10 +84,9 @@ fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, Strin
 
 /// Adds the hooks to those that `settings` has already.
 fn add_hooks(settings: &mut Map<String, Value>, nook: &Path) -> Result<(), String> {
-    let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
     let report = json!({
         "type": "command",
-        "command": format!("{} hook claude-code", shell_word(nook)),
+        "command": hook_command(nook, &ClaudeCode)?,
         "timeout": TIMEOUT,
     });
     let mut ask = report.clone();
@@ -175,12 +158,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
 /// The operation that `input` is about, in the common form.
 fn operation(input: Call) -> Result<Operation, String> {
     let tool = input.tool_name;
-    let text = |field: &str| {
-        let value = input.tool_input.get(field).and_then(Value::as_str);
-        value
-            .map(str::to_owned)
-            .ok_or_else(|| format!("Claude Code sent a {tool} without `{field}`"))
-    };
+    let text = |field: &str| text_of(&input.tool_input, field, &ClaudeCode, &tool);
     let edit = |field: &str| {
         let paths = vec![path_in(&input.cwd, &text(field)?)];
         Ok::<_, String>(Operation::Edit { paths })
@@ -213,16 +191,8 @@ fn operation(input: Call) -> Result<Operation, String> {
         "Skill" => Operation::Skill {
             name: text("skill")?,
         },
-        _ => match input.tool_input.get("command") {
-            // Such as `Monitor`. What a tool of an MCP server calls a command can be anything.
-            Some(Value::String(command)) if !tool.starts_with("mcp__") => Operation::Command {
-                command: command.clone(),
-            },
-            _ => Operation::Other {
-                name: tool,
-                input: input.tool_input,
-            },
-        },
+        // Such as `Monitor`, which has a command.
+        _ => unknown(tool, input.tool_input),
     })
 }
 

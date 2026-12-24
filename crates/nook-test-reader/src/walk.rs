@@ -355,6 +355,23 @@ fn line(node: Node<'_>) -> u32 {
     u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
 }
 
+/// The nodes in `list` without the comments and the punctuation.
+pub(crate) fn items(list: Node<'_>) -> Vec<Node<'_>> {
+    let mut cursor = list.walk();
+    let items = list.named_children(&mut cursor);
+    items.filter(|item| !item.is_extra()).collect()
+}
+
+/// `text` on one line, because a person reads it.
+pub(crate) fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The code of `node`, as [`text`] gives it, without a space at the end.
+pub(crate) fn code(node: Node<'_>, source: &str) -> String {
+    text(node, source).trim_end().to_owned()
+}
+
 /// The code of `node` with a space between its tokens and without comments, so that it
 /// does not depend on how it is formatted.
 pub(crate) fn text(node: Node<'_>, source: &str) -> String {

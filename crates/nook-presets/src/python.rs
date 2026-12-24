@@ -179,6 +179,8 @@ pub(crate) static PYTHON: Preset = Preset {
             },
         },
     ],
+    prepare: &[],
+    env: &[],
     gates: gates! {
         Uv: "uv run --locked ", "uv run ", "pytest";
         Poetry: "poetry run ", "poetry run ", "pytest";

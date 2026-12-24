@@ -8,6 +8,8 @@ pub(crate) static RUST: Preset = Preset {
     found_by: &["Cargo.toml"],
     setup: &[],
     // --all and --workspace also cover the other packages if the top directory has one itself.
+    prepare: &[],
+    env: &[],
     gates: &[
         Gate {
             name: "fmt",

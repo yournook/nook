@@ -4,23 +4,47 @@ use std::path::Path;
 
 use crate::changed_files::changed_files;
 use crate::rules::CI;
-use crate::{Gate, Parallel, Preset, Rule, Setup};
+use crate::{Env, Gate, Parallel, Preset, Rule, Setup};
 
 pub(crate) static RUBY: Preset = Preset {
     name: "ruby",
     title: "Ruby",
     found_by: &["Gemfile"],
-    setup: &[
+    setup: &[Setup {
+        command: "bundle install",
+        applies: |dir| dir.join("Gemfile").is_file(),
+    }],
+    // The agent runs tests before any gate does, in a new worktree and with a new database.
+    // `bin/rails test` with files and `rspec` do not prepare anything themselves. The tasks
+    // of Rails build assets, which needs the JavaScript packages.
+    prepare: &[
         Setup {
-            command: "bundle install",
-            applies: |dir| dir.join("Gemfile").is_file(),
+            command: "bin/rails db:create db:test:prepare spec:prepare",
+            applies: |dir| has_own_database(dir) && has_rails_specs(dir),
         },
-        // The agent runs tests before any gate does, and the database of the task is new.
+        Setup {
+            command: "bin/rails db:create db:test:prepare test:prepare",
+            applies: |dir| has_own_database(dir) && !has_rails_specs(dir) && has_rails_tests(dir),
+        },
         Setup {
             command: "bin/rails db:create db:test:prepare",
-            applies: |dir| matches!(database(dir), Database::OfTheTask(_)),
+            applies: |dir| has_own_database(dir) && !has_rails_specs(dir) && !has_rails_tests(dir),
+        },
+        Setup {
+            command: "bin/rails spec:prepare",
+            applies: |dir| !has_own_database(dir) && has_rails_specs(dir),
+        },
+        Setup {
+            command: "bin/rails test:prepare",
+            applies: |dir| !has_own_database(dir) && !has_rails_specs(dir) && has_rails_tests(dir),
         },
     ],
+    // jsbundling-rails reads this name also with npm, and so does cssbundling-rails.
+    env: &[Env {
+        env: &[("SKIP_YARN_INSTALL", "1")],
+        why: INSTALLED,
+        applies: |dir| has_gem(dir, "jsbundling-rails") || has_gem(dir, "cssbundling-rails"),
+    }],
     gates: &[
         // RuboCop skips files that its settings exclude only with --force-exclusion if they are
         // named.
@@ -32,7 +56,18 @@ pub(crate) static RUBY: Preset = Preset {
             ),
             timeout: "10m",
             agent_runs: "bundle exec rubocop",
-            applies: |dir| has_gem(dir, "rubocop"),
+            applies: |dir| has_gem(dir, "rubocop") && !uses_standard(dir),
+        },
+        // It brings RuboCop, whose own style the project does not follow.
+        Gate {
+            name: "standard",
+            command: changed_files!(
+                "*.rb | *.rake | *.ru | *.gemspec | Gemfile | */Gemfile | Rakefile | */Rakefile",
+                "bundle exec standardrb --force-exclusion"
+            ),
+            timeout: "10m",
+            agent_runs: "bundle exec standardrb",
+            applies: uses_standard,
         },
         Gate {
             name: "brakeman",
@@ -63,19 +98,34 @@ pub(crate) static RUBY: Preset = Preset {
             agent_runs: "bundle exec rake test",
             applies: has_rake_tests,
         },
+        // spec:prepare builds what the tests need, such as assets.
+        Gate {
+            name: "rspec",
+            command: "bin/rails db:test:prepare spec:prepare && bundle exec rspec",
+            timeout: "10m",
+            agent_runs: "bundle exec rspec",
+            applies: |dir| has_rails_specs(dir) && has_database(dir),
+        },
+        Gate {
+            name: "rspec",
+            command: "bin/rails spec:prepare && bundle exec rspec",
+            timeout: "10m",
+            agent_runs: "bundle exec rspec",
+            applies: |dir| has_rails_specs(dir) && !has_database(dir),
+        },
         Gate {
             name: "rspec",
             command: "bin/rails db:test:prepare && bundle exec rspec",
             timeout: "10m",
             agent_runs: "bundle exec rspec",
-            applies: |dir| has_rspec(dir) && has_database(dir),
+            applies: |dir| has_rspec(dir) && !has_rails_specs(dir) && has_database(dir),
         },
         Gate {
             name: "rspec",
             command: "bundle exec rspec",
             timeout: "10m",
             agent_runs: "bundle exec rspec",
-            applies: |dir| has_rspec(dir) && !has_database(dir),
+            applies: |dir| has_rspec(dir) && !has_rails_specs(dir) && !has_database(dir),
         },
     ],
     review_gate: None,
@@ -85,6 +135,8 @@ pub(crate) static RUBY: Preset = Preset {
         paths: &[
             "**/.rubocop.yml",
             "**/.rubocop_todo.yml",
+            "**/.standard.yml",
+            "**/.standard_todo.yml",
             "**/.rspec",
             "config/brakeman.ignore",
             "config/brakeman.yml",
@@ -119,6 +171,10 @@ pub(crate) static RUBY: Preset = Preset {
         Database::Shared => Parallel::OneAtATime { why: SHARED },
     },
 };
+
+const INSTALLED: &str = "\
+jsbundling-rails and cssbundling-rails install the packages again before each build, which
+can rewrite the lock file in Git. The setup has installed them already.";
 
 const OWN: &str = "\
 Tasks run at the same time, and their tests would change and delete the same rows. So each
@@ -258,6 +314,40 @@ fn has_rspec(dir: &Path) -> bool {
     has_gem(dir, "rspec") && dir.join("spec").is_dir()
 }
 
+fn has_own_database(dir: &Path) -> bool {
+    matches!(database(dir), Database::OfTheTask(_))
+}
+
+/// Whether rspec-rails runs the specs of a Rails application, so that it knows `spec:prepare`.
+fn has_rails_specs(dir: &Path) -> bool {
+    is_rails(dir) && has_rspec(dir) && has_gem(dir, "rspec-rails")
+}
+
+/// Whether the project follows the style of Standard: it has its settings, or asks for it
+/// itself and not only through another gem.
+fn uses_standard(dir: &Path) -> bool {
+    if dir.join(".standard.yml").is_file() {
+        return true;
+    }
+    let lock = std::fs::read_to_string(dir.join("Gemfile.lock")).unwrap_or_default();
+    let lines = lock.lines().skip_while(|line| *line != "DEPENDENCIES");
+    let mut direct = lines.skip(1).take_while(|line| line.starts_with(' '));
+    // A gem from a path or from Git has a `!` after its name.
+    let is_it = |line: &str| {
+        let name = line.split_whitespace().next();
+        name.is_some_and(|name| name.trim_end_matches('!') == "standard")
+    };
+    let gemfile = std::fs::read_to_string(dir.join("Gemfile")).unwrap_or_default();
+    let mut asked = gemfile.lines().map(str::trim_start);
+    direct.any(is_it)
+        || asked.any(|line| {
+            line.strip_prefix("gem ").is_some_and(|rest| {
+                let rest = rest.trim_start();
+                rest.starts_with("\"standard\"") || rest.starts_with("'standard'")
+            })
+        })
+}
+
 /// Whether Bundler installs the gem `name` or one that extends it, such as `rspec-rails`.
 fn has_gem(dir: &Path, name: &str) -> bool {
     let is_it = |gem: &str| {
@@ -328,7 +418,7 @@ mod tests {
             ("config/master.key", "secret"),
             (".env", ""),
         ]);
-        let prepared = "bundle install && bin/rails db:create db:test:prepare";
+        let prepared = "bundle install && bin/rails db:create db:test:prepare test:prepare";
         assert_eq!(setup(&file), Some(prepared));
         let gates = gates(&file);
         let (rubocop, command) = gates[0];
@@ -365,19 +455,23 @@ mod tests {
             ("config/database.yml", POSTGRESQL),
             ("spec/a_spec.rb", ""),
         ]);
-        let command = "bin/rails db:test:prepare && bundle exec rspec";
+        let command = "bin/rails db:test:prepare spec:prepare && bundle exec rspec";
         assert_eq!(gates(&with_rspec), [("rspec", command)]);
         assert_eq!(allowed(&with_rspec), ["bundle exec rspec"]);
         assert!(database_url(&with_rspec).is_some());
+        let prepared = "bundle install && bin/rails db:create db:test:prepare spec:prepare";
+        assert_eq!(setup(&with_rspec), Some(prepared));
 
         let with_both = rails(&[
             ("Gemfile.lock", WITH_RSPEC),
             ("spec/a_spec.rb", ""),
             ("test/a_test.rb", ""),
         ]);
-        let without_a_database = [("test", "bin/rails test"), ("rspec", "bundle exec rspec")];
+        let rspec = "bin/rails spec:prepare && bundle exec rspec";
+        let without_a_database = [("test", "bin/rails test"), ("rspec", rspec)];
         assert_eq!(gates(&with_both), without_a_database);
-        assert_eq!(setup(&with_both), Some("bundle install"));
+        let prepared = "bundle install && bin/rails spec:prepare";
+        assert_eq!(setup(&with_both), Some(prepared));
         assert!(!runs_alone(&with_both));
     }
 
@@ -424,10 +518,87 @@ mod tests {
     }
 
     #[test]
+    fn rails_with_plain_rspec_has_no_task_of_rspec_rails_to_run() {
+        let lock = ("Gemfile.lock", "GEM\n  specs:\n    rspec-core (3.13.0)\n");
+        let spec = ("spec/a_spec.rb", "");
+        let without = rails(&[lock, spec]);
+        assert_eq!(gates(&without), [("rspec", "bundle exec rspec")]);
+        assert_eq!(setup(&without), Some("bundle install"));
+
+        let with = rails(&[lock, spec, ("config/database.yml", POSTGRESQL)]);
+        let command = "bin/rails db:test:prepare && bundle exec rspec";
+        assert_eq!(gates(&with), [("rspec", command)]);
+        let prepared = "bundle install && bin/rails db:create db:test:prepare";
+        assert_eq!(setup(&with), Some(prepared));
+    }
+
+    #[test]
+    fn a_project_that_uses_standard_itself_is_checked_with_that_and_not_with_rubocop() {
+        let through_another = "GEM\n  specs:\n    rubocop (1.80.0)\n    standard (1.51.0)\n\n\
+                               DEPENDENCIES\n  standard-rails\n";
+        let direct = "GEM\n  specs:\n    rubocop (1.80.0)\n\nDEPENDENCIES\n  standard!\n\n\
+                      BUNDLED WITH\n   2.7.0\n";
+        for (name, content, standard) in [
+            ("Gemfile.lock", direct, true),
+            ("Gemfile.lock", through_another, false),
+            (
+                "Gemfile",
+                "gem \"rubocop\"\n  gem 'standard', require: false\n",
+                true,
+            ),
+            ("Gemfile", "gem \"rubocop\"\n# gem \"standard\"\n", false),
+            (
+                "Gemfile",
+                "gem \"rubocop\"\ngem \"standard-rails\"\n",
+                false,
+            ),
+        ] {
+            let file = file("ruby", &[(name, content), ("Gemfile.lock.md", "")]);
+            let names: Vec<_> = gates(&file).iter().map(|(name, _)| *name).collect();
+            let expected = if standard { "standard" } else { "rubocop" };
+            assert_eq!(names, [expected], "{content}");
+        }
+
+        let settings = [
+            ("Gemfile", "gem 'rubocop'\n"),
+            (".standard.yml", ""),
+            (".rubocop.yml", ""),
+        ];
+        let file = file("ruby", &settings);
+        let (name, command) = gates(&file)[0];
+        assert_eq!((name, gates(&file).len()), ("standard", 1));
+        assert!(command.contains("|| bundle exec standardrb --force-exclusion \"$@\""));
+        assert_eq!(allowed(&file), ["bundle exec standardrb"]);
+        let protected = file["protect"][0]["paths"].as_array().unwrap();
+        for pattern in ["**/.standard.yml", "**/.standard_todo.yml"] {
+            assert!(protected.contains(&Value::from(pattern)), "{pattern}");
+        }
+    }
+
+    #[test]
+    fn a_build_of_assets_does_not_install_the_packages_again() {
+        for (gemfile, skips) in [
+            ("gem 'jsbundling-rails'\n", true),
+            ("gem 'cssbundling-rails'\n", true),
+            ("gem 'propshaft'\n", false),
+        ] {
+            let file = rails(&[("Gemfile", gemfile)]);
+            let skip = file.get("env").and_then(|env| env.get("SKIP_YARN_INSTALL"));
+            assert_eq!(
+                skip.and_then(Value::as_str) == Some("1"),
+                skips,
+                "{gemfile}"
+            );
+        }
+    }
+
+    #[test]
     fn a_project_without_a_linter_has_only_its_tests() {
         let lock = ("Gemfile.lock", "GEM\n  specs:\n    minitest (5.25.0)\n");
         let with_tests = rails(&[lock, ("test/a_test.rb", "")]);
         assert_eq!(gates(&with_tests), [("test", "bin/rails test")]);
+        let prepared = "bundle install && bin/rails test:prepare";
+        assert_eq!(setup(&with_tests), Some(prepared));
 
         let settings = ("config/database.yml", POSTGRESQL);
         let without = rails(&[lock, settings]);

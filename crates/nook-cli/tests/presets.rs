@@ -152,7 +152,7 @@ fn rails(server: &Path) -> String {
 test "$RAILS_ENV" = test || exit 64
 database='{server}'/"${{DATABASE_URL#postgresql:///}}"
 case "$*" in
-    'db:create db:test:prepare') mkdir -p "$database" ;;
+    'db:create db:test:prepare test:prepare') mkdir -p "$database" ;;
     'db:test:prepare test')
         test -d "$database" || exit 65
         mkdir "$database/rows"

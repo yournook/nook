@@ -60,6 +60,8 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     ],
     // The build is the last one, because it can write files that Git does not ignore. Nook
     // starts no gate in a worktree that differs from the commit.
+    prepare: &[],
+    env: &[],
     gates: &[
         gate("typecheck", "npm run typecheck", |dir| {
             runs(dir, Npm, "typecheck")

@@ -83,6 +83,8 @@ pub fn draft(
     let risk = each_once(risk);
 
     let setup = presets.iter().flat_map(|preset| preset.setup);
+    let prepare = presets.iter().flat_map(|preset| preset.prepare);
+    let setup = setup.chain(prepare);
     let setup = setup.filter(|setup| (setup.applies)(dir));
     let setup = distinct(setup.map(|setup| setup.command)).join(" && ");
     let setup = (!setup.is_empty()).then(|| format!("setup = {setup:?}"));
@@ -119,14 +121,15 @@ fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
             Parallel::Safe => {}
             Parallel::With { env: pairs, why } => {
                 env.push(commented(why));
-                env.extend(
-                    pairs
-                        .iter()
-                        .map(|(name, value)| format!("{name} = {value:?}")),
-                );
+                env.extend(assignments(pairs));
             }
             Parallel::OneAtATime { why } => alone.push(commented(why)),
         }
+    }
+    let needed = presets.iter().flat_map(|preset| preset.env);
+    for needed in needed.filter(|needed| (needed.applies)(dir)) {
+        env.push(commented(needed.why));
+        env.extend(assignments(needed.env));
     }
     let max_parallel = if alone.is_empty() {
         MAX_PARALLEL.to_owned()
@@ -139,6 +142,12 @@ fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
         format!("[env]\n{}", env.join("\n"))
     };
     (max_parallel, env)
+}
+
+/// The lines of `[env]` that set `pairs`.
+fn assignments(pairs: &[(&str, &str)]) -> impl Iterator<Item = String> {
+    let pairs = pairs.iter();
+    pairs.map(|(name, value)| format!("{name} = {value:?}"))
 }
 
 /// The gates that apply, each with a name that no other one has.
@@ -220,7 +229,7 @@ mod tests {
     use toml::{Table, Value};
 
     use super::draft;
-    use crate::{Gate, Parallel, Preset, Rule, Setup};
+    use crate::{Env, Gate, Parallel, Preset, Rule, Setup};
 
     static WEB: Preset = Preset {
         name: "web",
@@ -236,6 +245,15 @@ mod tests {
                 applies: |dir| dir.join("build").exists(),
             },
         ],
+        prepare: &[Setup {
+            command: "web prepare",
+            applies: |dir| dir.join("build").exists(),
+        }],
+        env: &[Env {
+            env: &[("SKIP", "1")],
+            why: "The setup\ndid it.",
+            applies: |dir| dir.join("skip").exists(),
+        }],
         gates: &[
             Gate {
                 name: "lint",
@@ -361,7 +379,8 @@ mod tests {
         let (with, _) = file(&["lint", "build", ".env.local"], &[&WEB]);
         assert_eq!(each(&with, "gate", "name"), ["lint", "test"]);
         let setup = &with["worktree"]["setup"];
-        assert_eq!(setup.as_str(), Some("web install --as \"ci\" && web build"));
+        let all = "web install --as \"ci\" && web build && web prepare";
+        assert_eq!(setup.as_str(), Some(all));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
     }
 
@@ -396,6 +415,22 @@ mod tests {
         let one = "\n# The port is\n# always the same.\nmax_parallel = 1\n";
         assert!(alone.contains(one) && alone.contains(env), "{alone}");
         assert!(!alone.contains(max_parallel), "{alone}");
+    }
+
+    #[test]
+    fn a_kind_can_need_variables_and_prepare_after_every_kind_has_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        for file in ["skip", "build", "port", "package.json"] {
+            std::fs::write(dir.path().join(file), "").unwrap();
+        }
+        let kinds = [&WEB, preset("javascript")];
+        let text = draft(dir.path(), &kinds, |_| false, |_| String::new()).text;
+        let after = "HOST = \"here\"\n# The setup\n# did it.\nSKIP = \"1\"\n";
+        assert!(text.contains(after), "{text}");
+        let file: Table = text.parse().unwrap();
+        let setup = file["worktree"]["setup"].as_str().unwrap();
+        let installed = "npm install --no-package-lock && web prepare";
+        assert!(setup.ends_with(installed), "{setup}");
     }
 
     #[test]

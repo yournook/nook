@@ -11,6 +11,8 @@ pub(crate) static GO: Preset = Preset {
         command: "go mod download",
         applies: |_| true,
     }],
+    prepare: &[],
+    env: &[],
     gates: &[
         // Only the files of the task: another version of gofmt than that of the project may
         // list files which no task touched. git reads the names from the diff, and no file

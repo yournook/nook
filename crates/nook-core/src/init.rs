@@ -224,6 +224,8 @@ mod tests {
             command: "other install",
             applies: |_| true,
         }],
+        prepare: &[],
+        env: &[],
         gates: &[nook_presets::Gate {
             name: "test",
             command: "other test",

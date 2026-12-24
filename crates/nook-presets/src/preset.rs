@@ -19,6 +19,8 @@ static NONE: Preset = Preset {
     title: "none that Nook knows",
     found_by: &[],
     setup: &[],
+    prepare: &[],
+    env: &[],
     gates: &[],
     review_gate: None,
     tests: &[],
@@ -39,6 +41,11 @@ pub struct Preset {
     pub found_by: &'static [&'static str],
     /// What prepares a new worktree, in order.
     pub setup: &'static [Setup],
+    /// What prepares a new worktree after the `setup` of every kind, so that it can use what
+    /// those installed.
+    pub prepare: &'static [Setup],
+    /// The variables that the commands need, apart from those of `parallel`.
+    pub env: &'static [Env],
     /// The gates that fail a task, in order.
     pub gates: &'static [Gate],
     /// A `[[gate]]` with `on_fail = "review"` that needs a tool which most people do not have,
@@ -85,6 +92,17 @@ pub struct Setup {
     /// The shell command.
     pub command: &'static str,
     /// Whether the project with this top directory has what the command needs.
+    pub applies: fn(&Path) -> bool,
+}
+
+/// Variables for `[env]`.
+#[derive(Debug)]
+pub struct Env {
+    /// The names and the values.
+    pub env: &'static [(&'static str, &'static str)],
+    /// Why, in one or more lines.
+    pub why: &'static str,
+    /// Whether the project with this top directory needs them.
     pub applies: fn(&Path) -> bool,
 }
 

@@ -29,6 +29,27 @@ pub struct Taken {
     pub commit: Option<String>,
 }
 
+impl BuiltOn {
+    /// Names the tasks, such as `task 1 and task 2`.
+    #[must_use]
+    pub fn tasks(&self) -> String {
+        let tasks = { self.of.iter() }.map(|of| format!("task {}", of.task));
+        tasks.collect::<Vec<_>>().join(" and ")
+    }
+}
+
+/// The data of [`Event::UpdateConflicted`]. Newer changes of the earlier tasks conflict with
+/// those of the task, so the branch did not get them. The agent of the task can solve that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateConflict {
+    /// The commit of the task that conflicts.
+    pub commit: String,
+    /// What the branch is built on once the agent has merged the start of it.
+    pub built_on: BuiltOn,
+    /// The files in conflict.
+    pub files: Vec<String>,
+}
+
 /// The data of [`Event::UpdatePrepared`], recorded when the checks of a task run again with
 /// newer changes of the earlier tasks. Nook merged those with the commit of the task, and the
 /// run moves the branch to the merge.
@@ -59,7 +80,7 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{BuiltOn, Taken, Update};
+    use super::{BuiltOn, Taken, Update, UpdateConflict};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -74,7 +95,16 @@ pub(crate) mod samples {
         vec![
             sample_recorded(35, Event::ChangesTaken(sample_built_on())),
             sample_recorded(36, Event::UpdatePrepared(Box::new(update))),
+            sample_recorded(37, Event::UpdateConflicted(Box::new(sample_conflict()))),
         ]
+    }
+
+    pub(crate) fn sample_conflict() -> UpdateConflict {
+        UpdateConflict {
+            commit: "c0ffee".to_owned(),
+            built_on: sample_built_on(),
+            files: vec!["src/lib.rs".to_owned()],
+        }
     }
 
     fn sample_built_on() -> BuiltOn {

@@ -68,10 +68,12 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Event::AgentUnheard`], 43 added [`Event::StartConflicted`] and
 /// [`WorktreeCreated::contains`](crate::event::WorktreeCreated::contains), 44 added
 /// [`Event::ChangesTaken`], [`Event::UpdatePrepared`], and
-/// [`SignalKind::EarlierTaskChanged`](crate::event::SignalKind::EarlierTaskChanged), and 45
+/// [`SignalKind::EarlierTaskChanged`](crate::event::SignalKind::EarlierTaskChanged), 45
 /// added [`Agent::sandbox`](crate::config::Agent::sandbox) and
-/// [`AgentExtended::sandbox`](crate::event::AgentExtended::sandbox).
-const VERSION: u32 = 45;
+/// [`AgentExtended::sandbox`](crate::event::AgentExtended::sandbox), and 46 added
+/// [`Event::UpdateConflicted`] and
+/// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict).
+const VERSION: u32 = 46;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -628,14 +630,8 @@ impl EventStore {
         limit: NonZeroUsize,
     ) -> Result<Task, Error> {
         self.change_state_within(id, events, |tasks| {
-            if tasks.has_free_slot(limit) {
-                Ok(change)
-            } else {
-                Err(Error::other(format!(
-                    "all {limit} slots of the project are in use, so the task was not rechecked; \
-                     try again when a task has ended"
-                )))
-            }
+            let is_free = tasks.has_free_slot(limit);
+            is_free.then_some(change).ok_or(Error::NoFreeSlot { limit })
         })
     }
 

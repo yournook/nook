@@ -1,6 +1,7 @@
 //! Tasks that started from the changes of an earlier one.
 
 use nook_core::earlier::Earlier;
+use nook_core::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
 use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode};
 
@@ -9,13 +10,15 @@ use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::theme::Scheme;
 
-/// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`.
-fn later(id: u64, now: &str) -> Task {
+/// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`, and
+/// is `closed` if there is a state.
+fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
     Task {
         earlier: vec![Earlier {
             task: TaskId::new(1).unwrap(),
             had: Some("c0de0001".to_owned()),
             now: Some(now.to_owned()),
+            closed,
         }],
         ..task(id, TaskState::Passed, "every gate passed", 60)
     }
@@ -23,7 +26,27 @@ fn later(id: u64, now: &str) -> Task {
 
 /// The task 3, whose earlier task has another commit by now.
 fn behind() -> Task {
-    later(3, "c0de0002")
+    later(3, "c0de0002", None)
+}
+
+/// The task 4, whose earlier task was merged with changes that conflict with its own.
+fn conflicting() -> Task {
+    let built_on = BuiltOn {
+        start: "c0de0003".to_owned(),
+        of: vec![Taken {
+            task: TaskId::new(1).unwrap(),
+            commit: Some("c0de0001".to_owned()),
+        }],
+        from_github: Some("c0de0003".to_owned()),
+    };
+    Task {
+        update_conflict: Some(Box::new(UpdateConflict {
+            commit: "c0de".to_owned(),
+            built_on,
+            files: vec!["src/lib.rs".to_owned()],
+        })),
+        ..later(4, "c0de0001", Some(TaskState::Merged))
+    }
 }
 
 /// The details of `overview` after `key`.
@@ -38,10 +61,15 @@ fn details_after(scheme: Scheme, size: (u16, u16), overview: Task, key: Option<c
     app
 }
 
-/// A task whose earlier task has not changed and one whose earlier task has, and how one
-/// that failed gets the new changes.
+/// A task that waits for the merge of the earlier one, one whose earlier task changed, and
+/// one whose update conflicts, and what can be done with the second.
 pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let board = vec![later(2, "c0de0001"), behind()];
+    let board = vec![later(2, "c0de0001", None), behind(), conflicting()];
+    let mut early = details_after(scheme, size, behind(), Some('p'));
+    let form = early.form.as_ref().expect("a dialog is open").number;
+    let mut too_early = plan(3, None);
+    too_early.target.early = behind().too_early();
+    early.answered(answers::plan(form, Ok(too_early)));
     let failed = Task {
         state: TaskState::Failed,
         reason: "checks failed: \"test\" exited with code 1".to_owned(),
@@ -53,12 +81,58 @@ pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         ("earlier", app(scheme, board)),
         ("earlier_details", details),
         ("earlier_update", update),
+        ("earlier_pull_request", early),
     ]
 }
 
 #[test]
-fn a_task_says_that_an_earlier_one_changed() {
+fn a_task_says_what_it_waits_for_and_that_an_earlier_one_changed() {
     crate::golden::golden_screens(&crate::golden::TWO, earlier_screens);
+}
+
+#[test]
+fn the_details_say_what_comes_next_for_a_later_task() {
+    let failed = Task {
+        push_failed: Some(PushFailed {
+            commit: "c0de".to_owned(),
+            detail: "git merge failed".to_owned(),
+            in_update: true,
+        }),
+        ..later(2, "c0de0001", Some(TaskState::Merged))
+    };
+    for (task, next) in [
+        (
+            later(2, "c0de0001", None),
+            "next: a pull request, after the merge",
+        ),
+        (behind(), "U brings the new changes in"),
+        (failed, "U brings the new changes in"),
+        (conflicting(), "fix lets the agent merge the new changes"),
+    ] {
+        let mut app = details_after(Scheme::Plain, (160, 34), task, None);
+        let screen = text(&render(&mut app, 160, 34));
+        assert!(screen.contains(next), "{next}\n{screen}");
+    }
+}
+
+#[test]
+fn the_details_say_once_where_the_task_stands_and_what_changed() {
+    let change = "task 1 has commit c0de0002 now, and this one has its commit c0de0001";
+    for (state, says) in [
+        // Nothing else is known about why it needs review.
+        (TaskState::NeedsReview, format!("undecided  {change}")),
+        (TaskState::Passed, format!("undecided  {change}")),
+        (
+            TaskState::Failed,
+            format!("failed  every gate passed · {change}"),
+        ),
+    ] {
+        let task = Task { state, ..behind() };
+        let mut app = details_after(Scheme::Plain, (200, 34), task, None);
+        let screen = text(&render(&mut app, 200, 34));
+        assert!(screen.contains(&says), "{state}: {says}\n{screen}");
+        assert_eq!(screen.matches(change).count(), 1, "{state}\n{screen}");
+    }
 }
 
 #[test]
@@ -66,7 +140,8 @@ fn an_update_is_offered_only_if_it_can_bring_something_in() {
     let behind_in = |state| Task { state, ..behind() };
     for (task, is_offered) in [
         (task(2, TaskState::Passed, "every gate passed", 1), false),
-        (later(2, "c0de0001"), false),
+        (later(2, "c0de0001", None), false),
+        (later(2, "c0de0001", Some(TaskState::Merged)), true),
         (behind(), true),
         (behind_in(TaskState::NeedsReview), true),
         (behind_in(TaskState::Failed), true),
@@ -91,7 +166,7 @@ fn an_update_that_is_not_possible_says_why() {
     };
     for (task, why) in [
         (
-            later(2, "c0de0001"),
+            later(2, "c0de0001", None),
             "Task 2 has the last changes of the tasks that it needs.",
         ),
         (running, "Task 3 is running, so it cannot be updated."),

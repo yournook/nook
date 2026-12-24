@@ -11,6 +11,9 @@ pub(crate) fn sample_faults() -> Vec<Fault> {
         Fault::GateNotPassed {
             name: "lint".to_owned(),
         },
+        Fault::EarlierConflict {
+            tasks: "task 5 and task 6".to_owned(),
+        },
         Fault::Conflict {
             base: "main".to_owned(),
         },

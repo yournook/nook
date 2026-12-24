@@ -534,6 +534,7 @@ impl App {
                 }
                 Read::Results { .. } => {}
                 Read::Text { reading, text } => details.take_text(reading, text),
+                Read::Counted { file, count } => details.take_count(&file, count),
             }
         }
         self.offer_more_time();
@@ -548,7 +549,7 @@ impl App {
             let mut wanted = details.wanted(project.clone());
             if self.talk.is_some() {
                 // The text is not shown.
-                (wanted.source, wanted.grows) = (None, false);
+                (wanted.source, wanted.grows, wanted.counts) = (None, false, None);
             }
             return Some(wanted);
         }
@@ -562,6 +563,7 @@ impl App {
                 reading: 0,
                 source: None,
                 grows: false,
+                counts: None,
             })
     }
 

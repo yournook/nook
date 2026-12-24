@@ -27,6 +27,7 @@ use nook_core::pull_request::{
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
+use nook_core::transition::Trigger;
 use nook_test_support::{
     FakeAgent, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
 };
@@ -107,6 +108,7 @@ impl Fixture {
             })
             .expect("the task should be created")
             .id;
+        go_on(&mut store, id, task.state, task.then);
         if let Some((agent, _)) = task.request
             && let Some(whole) = task.agent_prompt
         {
@@ -173,13 +175,7 @@ impl Fixture {
             let change = StateChanged::decided(task.state, decision).expect("a valid decision");
             store.change_state(id, change).expect("recorded");
         }
-        let logs = nook.task_logs(&project(), id);
-        fs::create_dir_all(&logs).expect("the log directory should be created");
-        for step in task.steps {
-            for stream in ["stdout", "stderr"] {
-                fs::write(logs.join(format!("{step}.{stream}")), "").expect("a log is written");
-            }
-        }
+        write_logs(&nook.task_logs(&project(), id), task.steps);
         id
     }
 
@@ -286,6 +282,30 @@ impl Fixture {
     }
 }
 
+/// Moves a task from `state` through each of `changes`.
+fn go_on(
+    store: &mut EventStore,
+    id: TaskId,
+    mut state: TaskState,
+    changes: &[(Trigger, &'static str)],
+) {
+    for &(trigger, reason) in changes {
+        let change = StateChanged::new(state, trigger, reason.to_owned());
+        let change = change.expect("a valid change");
+        state = store.change_state(id, change).expect("recorded").state;
+    }
+}
+
+/// Writes an empty log of each of `steps` into `logs`.
+fn write_logs(logs: &Path, steps: &[&str]) {
+    fs::create_dir_all(logs).expect("the log directory should be created");
+    for step in steps {
+        for stream in ["stdout", "stderr"] {
+            fs::write(logs.join(format!("{step}.{stream}")), "").expect("a log is written");
+        }
+    }
+}
+
 /// Records `checks`, and what they left running by the number of the check.
 fn record_checks(
     store: &mut EventStore,
@@ -320,6 +340,8 @@ struct Recorded {
     issue: Option<Issue>,
     state: TaskState,
     reason: &'static str,
+    /// How it goes on from `state`, before anything else is recorded.
+    then: &'static [(Trigger, &'static str)],
     files: Option<Vec<FileChange>>,
     /// Every check of the run, or none as in a task from before they were recorded.
     planned: &'static [(&'static str, OnFail)],
@@ -352,6 +374,7 @@ impl Recorded {
             issue: None,
             state,
             reason,
+            then: &[],
             files: None,
             planned: &[],
             checks: Vec::new(),
@@ -830,10 +853,15 @@ fn the_documented_json_examples_are_the_real_output() {
         left: vec![(1, vec![left(4242, "java GradleDaemon")])],
         on_github: Some((on_github(PullRequestState::Open), None)),
         steps: &["agent", "check-1", "check-2"],
-        ..Recorded::new(
-            TaskState::Failed,
-            "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
-        )
+        then: &[
+            (Trigger::PreparationSucceeded, "the worktree is ready"),
+            (Trigger::AgentSucceeded, "the agent exited with code 0"),
+            (
+                Trigger::CheckFailed,
+                "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+            ),
+        ],
+        ..Recorded::new(TaskState::Preparing, "a slot was free")
     });
     fixture.record(Recorded {
         branch: Some("feature/login"),

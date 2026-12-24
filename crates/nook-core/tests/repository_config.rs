@@ -3,13 +3,18 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nook_core::config::{Config, ConfigFile, OnFail, Settings};
+use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 4] = [
-    // The gate "mutants" needs an installed cargo-mutants, and CI tests it.
-    "cargo install cargo-mutants --version \"=$CARGO_MUTANTS_VERSION\" --locked",
+const ONLY_IN_CI: [&str; 8] = [
+    // The mutation tests, which are too slow for the machine of a developer.
+    "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
+    "scripts/mutants.sh 'HEAD^1' --list > mutants.txt",
+    "bash scripts/mutants-ci.sh shards mutants.txt >> \"$GITHUB_OUTPUT\"",
+    "scripts/mutants.sh 'HEAD^1' --in-place --shard \"$SHARD\"",
+    "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
+    // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
     "cargo check --workspace --all-targets --locked",
@@ -69,7 +74,7 @@ fn every_clippy_toml_is_protected() {
 }
 
 #[test]
-fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
+fn the_gates_are_the_commands_of_ci() {
     let workflow = fs::read_to_string(root().join(".github/workflows/ci.yml")).expect("CI exists");
     let mut in_ci: Vec<&str> = workflow
         .lines()
@@ -80,11 +85,9 @@ fn the_gates_that_fail_a_task_are_the_commands_of_ci() {
         })
         .collect();
     let config = config();
-    let gates = config
+    let mut expected: Vec<&str> = config
         .gates
         .iter()
-        .filter(|gate| gate.on_fail == OnFail::Fail);
-    let mut expected: Vec<&str> = gates
         .map(|gate| gate.command.as_str())
         .chain(ONLY_IN_CI)
         .collect();

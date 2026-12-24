@@ -890,6 +890,7 @@ dependencies = [
  "nook-test-support",
  "proptest",
  "ratatui",
+ "serde_json",
  "signal-hook",
  "terminal-colorsaurus",
  "unicode-normalization",

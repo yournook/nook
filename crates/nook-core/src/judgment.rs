@@ -193,6 +193,8 @@ mod tests {
         let config = LoadedConfig {
             config: Config {
                 max_parallel: NonZeroUsize::MIN,
+                max_parallel_total: None,
+                max_in_review: None,
                 agents: Vec::new(),
                 gates: Vec::new(),
                 protect: Vec::new(),

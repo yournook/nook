@@ -81,8 +81,8 @@ pub(crate) mod samples {
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
-    pub(crate) fn all() -> Vec<Response> {
-        let refused = OperationRefused {
+    pub(crate) fn sample_refused() -> OperationRefused {
+        OperationRefused {
             operation: Operation::Command {
                 command: "git push".to_owned(),
             },
@@ -90,7 +90,10 @@ pub(crate) mod samples {
                 reason: "It leaves the machine.".to_owned(),
                 instead: "Commit it.".to_owned(),
             },
-        };
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
         let reported = SessionReported {
             session: "caca5620".to_owned(),
         };
@@ -99,7 +102,7 @@ pub(crate) mod samples {
             advice: Some("turn its hooks on".to_owned()),
         };
         vec![
-            sample_recorded(29, Event::OperationRefused(refused)),
+            sample_recorded(29, Event::OperationRefused(sample_refused())),
             sample_recorded(30, Event::SessionReported(reported)),
             sample_recorded(31, Event::AgentUnheard(unheard)),
         ]

@@ -22,7 +22,8 @@ use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    Cli, FakeCli, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists,
+    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
+    wait_until_exists,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
@@ -478,6 +479,26 @@ fn lines_of_first_run(text: &str) -> Vec<Value> {
     lines.collect()
 }
 
+/// The line of an operation that Nook allowed, as [`lines_of_first_run`] gives it. The fake
+/// agent numbers its calls, and so does Nook.
+fn asked(call: &str, operation: &Value) -> Value {
+    let number = call.strip_prefix("call-").and_then(|it| it.parse().ok());
+    let number: usize = number.expect("the calls are numbered");
+    json!({
+        "type": "operation", "run": null, "number": number, "at_ms": null, "call": call,
+        "operation": operation, "answer": "allow",
+    })
+}
+
+/// The line of an operation that Nook refused with `refusal`.
+fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
+    let mut line = asked(call, operation);
+    line["answer"] = "refuse".into();
+    line["reason"] = refusal["reason"].clone();
+    line["instead"] = refusal["instead"].clone();
+    line
+}
+
 /// How `nook task log --operations` shows an operation with this end, which only Claude Code
 /// tells.
 fn shown_end(cli: Cli, end: &'static str) -> &'static str {
@@ -515,9 +536,21 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     assert_eq!(run["session"], "fake");
     let log = &run["operations"]["log"];
     let file = log["file"].as_str().expect("the file is a path");
+    let refusal = json!({
+        "reason": "Nothing of this ran, because the rule \"mkdir *\" of Nook forbids \
+                   `mkdir forbidden`. The test forbids it.",
+        "instead": "Go on without it, and tell the user what is to be done.",
+    });
+    let command = |command: &str| json!({ "kind": "command", "command": command });
+    let forbidden = json!({ "operation": command("mkdir forbidden"), "refusal": refusal });
     assert_eq!(
         run["operations"],
-        json!({ "refused": 1, "log": { "total": 6, "is_cut": false, "file": file } })
+        json!({
+            "source": "hook",
+            "refused": 1,
+            "last_refused": [forbidden],
+            "log": { "total": 6, "is_cut": false, "file": file },
+        })
     );
     let text = fs::read_to_string(file).expect("the file should be read");
     // Neither the content of a file nor the output of a tool.
@@ -525,34 +558,22 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
         !text.contains("new text") && !text.contains("printed"),
         "{text}"
     );
-    let asked = |call: &str, operation: Value| {
-        json!({
-            "type": "operation", "run": null, "at_ms": null, "call": call,
-            "operation": operation, "answer": "allow",
-        })
-    };
-    let command = |command: &str| json!({ "kind": "command", "command": command });
     let ended = |call: &str, end: &str| json!({ "type": "ended", "run": null, "at_ms": null, "call": call, "end": end });
-    let refusal = json!({
-        "reason": "Nothing of this ran, because the rule \"mkdir *\" of Nook forbids \
-                   `mkdir forbidden`. The test forbids it.",
-        "instead": "Go on without it, and tell the user what is to be done.",
-    });
-    let mut refused = asked("call-3", command("mkdir forbidden"));
-    refused["answer"] = "refuse".into();
-    refused["reason"] = refusal["reason"].clone();
-    refused["instead"] = refusal["instead"].clone();
+    let refused = asked_and_refused("call-3", &command("mkdir forbidden"), &refusal);
     let mut expected = vec![
-        asked("call-1", command("true")),
+        asked("call-1", &command("true")),
         ended("call-1", "succeeded"),
-        asked("call-2", json!({ "kind": "edit", "paths": ["/w/a"] })),
+        asked("call-2", &json!({ "kind": "edit", "paths": ["/w/a"] })),
         ended("call-2", "succeeded"),
         refused,
-        asked("call-4", command("exit 3")),
+        asked("call-4", &command("exit 3")),
         ended("call-4", "failed"),
-        asked("call-5", json!({ "kind": "other", "name": "mcp__db__add" })),
+        asked(
+            "call-5",
+            &json!({ "kind": "other", "name": "mcp__db__add" }),
+        ),
         ended("call-5", "succeeded"),
-        asked("call-6", command(&last)),
+        asked("call-6", &command(&last)),
     ];
     if cli == Cli::Codex {
         expected.retain(|line| line["type"] != "ended");
@@ -582,7 +603,9 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     fixture.nook(&["task", "delete-logs", "1"], 0);
 
     assert!(!Path::new(file).exists());
-    let kept = json!({ "refused": 1, "log": null });
+    let kept = json!({
+        "source": "hook", "refused": 1, "last_refused": [forbidden], "log": null,
+    });
     assert_eq!(fixture.last_run()["operations"], kept);
     let error = fixture.nook(&["task", "log", "1", "--operations"], 1);
     assert!(error.contains("or its logs were deleted"), "{error}");
@@ -976,6 +999,136 @@ fn time_of_a_hook() {
             at(100)
         );
     }
+}
+
+#[test]
+fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
+    let fixture = Fixture::new(Cli::ClaudeCode);
+    let _stop = StopDaemon(&fixture.home);
+    let path = |name: &str| fixture.home.path().join(name);
+    let wait = |name: &str| wait_until_exists(&format!("'{}'", path(name).display()));
+    fixture.agent.will_call(&[
+        bash("true"),
+        bash("mkdir forbidden"),
+        bash(&wait("one")),
+        bash("echo the next one"),
+        bash(&wait("two")),
+    ]);
+    fixture.nook(&["run", "do it"], 0);
+    let options = TerminalOptions::default().size(40, 132);
+    let terminal = Terminal::spawn(fixture.command(Path::new(NOOK)), &options);
+    terminal.wait_for_text(LONG, "the agent works");
+
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "what the agent did  1 refused, 2 others");
+    // Below what was asked, the whole text for the agent, and the one that was refused.
+    terminal.send(b"gjj");
+    terminal.wait_for_text(LONG, "The agent was told: Go on without it");
+    terminal.send(b"j");
+    terminal.wait_for_text(LONG, "─ every operation ─");
+    terminal.wait_for_text(LONG, "✗ command   mkdir forbidden");
+    fs::write(path("one"), "").expect("the agent should go on");
+    terminal.wait_for_text(LONG, "command   echo the next one");
+    terminal.wait_for_text(LONG, "what the agent did  1 refused, 4 others");
+    fs::write(path("two"), "").expect("the agent should go on");
+}
+
+/// Prints how long the details of a task take to open whose agent did nothing, of another
+/// one like it, and of one with 10,000 operations: until the daemon has answered, and until
+/// the screen shows them. Then how long that list takes once it is chosen. Run it with
+/// nothing else running:
+/// `cargo test --release -p nook-cli --test all time_of_the_details -- --ignored --nocapture`
+#[test]
+#[ignore = "it measures and checks no time"]
+fn time_of_the_details() {
+    const ROUNDS: usize = 300;
+    const MANY: usize = 10_000;
+    let fixtures = [0, 0, MANY].map(|count| {
+        let fixture = Fixture::new(Cli::ClaudeCode);
+        fixture.run(&[]);
+        let run = fixture.last_run();
+        let file = run["operations"]["log"]["file"].as_str();
+        let lines = (1..=count).map(|number| {
+            let line = json!({
+                "type": "operation", "run": 1, "number": number, "at_ms": 7, "call": null,
+                "operation": { "kind": "command", "command": format!("cargo test part_{number}") },
+                "answer": "allow",
+            });
+            format!("{line}\n")
+        });
+        let lines: String = lines.collect();
+        fs::write(file.expect("there is a file"), lines).expect("it is written");
+        fixture
+    });
+    let _stops = fixtures.each_ref().map(|it| StopDaemon(&it.home));
+    let terminals = fixtures.each_ref().map(|fixture| {
+        let options = TerminalOptions::default().size(40, 132);
+        let terminal = Terminal::spawn(fixture.command(Path::new(NOOK)), &options);
+        terminal.wait_for_text(LONG, "do it");
+        terminal
+    });
+    // The time from a key until the screen shows `text`, or does not. It asks all the time,
+    // because the pauses of `wait_for` are longer than what is measured.
+    let until = |terminal: &Terminal, key: &[u8], text: &str, shows: bool| {
+        let start = Instant::now();
+        terminal.send(key);
+        while terminal.screen_text().contains(text) != shows {
+            assert!(start.elapsed() < LONG, "{}", terminal.screen_text());
+            thread::yield_now();
+        }
+        start.elapsed()
+    };
+    let mut answered = [const { Vec::new() }; 3];
+    let mut opened = [const { Vec::new() }; 3];
+    for round in 0..ROUNDS {
+        for at in 0..fixtures.len() {
+            // Each is the first one as often as the others.
+            let at = (at + round) % fixtures.len();
+            let nook = NookDir::new(fixtures[at].home.nook_dir());
+            let start = Instant::now();
+            let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
+                panic!("the daemon should answer");
+            };
+            let details = connection.task_details(project(), task_id());
+            answered[at].push(start.elapsed());
+            details.expect("the daemon knows the task");
+
+            opened[at].push(until(&terminals[at], b"\r", "what the agent did", true));
+            until(&terminals[at], b"q", "what the agent did", false);
+        }
+    }
+    let terminal = &terminals[2];
+    until(terminal, b"\r", "what the agent did", true);
+    let list = format!("of {MANY}");
+    terminal.send(b"g");
+    while !terminal.screen_text().contains("─ every operation ─") {
+        terminal.send(b"j");
+        thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let mut chosen = Vec::new();
+    for _ in 0..ROUNDS {
+        until(terminal, b"k", &list, false);
+        chosen.push(until(terminal, b"j", &list, true));
+    }
+
+    let names = ["none", "none again", "10,000"];
+    let report = |what: &str, times: &mut Vec<std::time::Duration>| {
+        times.sort_unstable();
+        let at = |percent| times[(ROUNDS - 1) * percent / 100];
+        println!(
+            "{what}: median {:?}, 5 % {:?}, 95 % {:?}",
+            at(50),
+            at(5),
+            at(95)
+        );
+    };
+    for (name, times) in names.iter().zip(&mut answered) {
+        report(&format!("the daemon answers, {name}"), times);
+    }
+    for (name, times) in names.iter().zip(&mut opened) {
+        report(&format!("the details are shown, {name}"), times);
+    }
+    report("the list of 10,000 is shown", &mut chosen);
 }
 
 #[test]

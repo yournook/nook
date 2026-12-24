@@ -87,6 +87,7 @@ What differs in [the sandbox](#the-sandbox):
 
 An agent with a kind tells Nook when it starts, and before and after each operation: a command, a change of a file, a read, a request to the web, a skill, or the start of another agent. [Codex tells less](#codex).
 
+- **The details of a task [show them](details.md#what-the-agent-did),** those that Nook refused first.
 - **`nook task log <id> --operations` prints them** in order, one on each line, with how each one ended. It takes the last run of the agent, and `--run 1` the first one. `nook status <id>` says how many there were and how many Nook refused, and names the conversation.
 - **It is what the agent says.** Nook decides nothing from it.
 - **An agent that never says that it has started needs a look.** Its hook did not run, for example because of `--safe-mode` or `disableAllHooks` of Claude Code, because [Codex does not trust it](#codex), or because a new version ignores it. The task is Needs review, and the signal stays until you approve or reject the task. If nothing happened in a conversation, the task goes back to what it was.

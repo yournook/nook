@@ -16,7 +16,8 @@ use crate::config::OnFail;
 use crate::dependency::Holder;
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, NoteIssue, PullRequest, PushFailed, Risk, Signal, UpdateConflict,
+    IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, Risk, Signal,
+    UpdateConflict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -54,7 +55,7 @@ pub struct TaskReport {
     pub priority: Priority,
     /// Where a Waiting or Queued task is among those that start, and since when it waits.
     /// `None` for any other task.
-    pub turn: Option<Turn>,
+    pub turn: Option<Box<Turn>>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
 }
@@ -292,11 +293,47 @@ pub struct AgentReport {
 /// so nothing about the task is decided from them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Operations {
+    /// Whether Nook hears of them, and if not, why.
+    pub source: OperationsSource,
     /// How many Nook refused. It stays when the logs are deleted.
     pub refused: u32,
+    /// The last ones that Nook refused, at most [`LAST_REFUSED`], in order. They stay too.
+    pub last_refused: Vec<OperationRefused>,
     /// All of them, or `None` for an agent whose kind tells Nook nothing and if the file is
     /// gone.
     pub log: Option<OperationsLog>,
+}
+
+impl Operations {
+    /// Notes one more that Nook refused.
+    pub(crate) fn add_refused(&mut self, refused: OperationRefused) {
+        self.refused += 1;
+        self.last_refused.push(refused);
+        if self.last_refused.len() > LAST_REFUSED {
+            self.last_refused.remove(0);
+        }
+    }
+}
+
+/// How many refused operations of a run [`Operations::last_refused`] has at most, so that an
+/// agent that tries the same again and again does not make the details long.
+pub const LAST_REFUSED: usize = 20;
+
+/// Whether Nook hears of the operations of an agent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OperationsSource {
+    /// The agent has not started.
+    #[default]
+    NotStarted,
+    /// The agent has no `kind`, so Nook does not know how to ask it.
+    NoKind,
+    /// Agents of its kind have no hook that could tell.
+    NoHook,
+    /// The hook of the agent did not run: it ended and had said nothing.
+    Unheard,
+    /// The agent asks Nook before each operation.
+    Hook,
 }
 
 /// The file with the operations of one run.
@@ -493,10 +530,10 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
 /// The operations in `logs`, the directory of one run, if the file with them is there.
 fn operations(logs: &Path) -> Option<OperationsLog> {
     let file = operation::log::path(logs);
-    match operation::log::read(&file) {
-        Ok(logged) => Some(OperationsLog {
-            total: logged.operations.len(),
-            is_cut: logged.is_cut,
+    match operation::log::count(&file) {
+        Ok((total, is_cut)) => Some(OperationsLog {
+            total,
+            is_cut,
             file,
         }),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -888,7 +925,7 @@ mod tests {
         assert_eq!(operations(), (None, String::new()));
 
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        let line = r#"{"type":"operation","run":1,"at_ms":7,"call":null,"operation":{"kind":"command","command":"ls"},"answer":"allow"}"#;
+        let line = r#"{"type":"operation","run":1,"number":2,"at_ms":7,"call":null,"operation":{"kind":"command","command":"ls"},"answer":"allow"}"#;
         let cut = r#"{"type":"cut","message":"more was left out"}"#;
         fs::write(&file, format!("{line}\n{line}\n{cut}\n")).unwrap();
         let log = OperationsLog {

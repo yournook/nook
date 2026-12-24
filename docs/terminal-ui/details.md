@@ -33,6 +33,16 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
 
+## What the agent did
+
+The heading says how many operations Nook refused and how many others there were, in all runs together, such as `what the agent did  2 refused, 148 others`. With `148+ others` there were more than the lists have, and with `? others` Nook does not know how many. If the agent ran more than once, each line says to which run it belongs.
+
+- **What Nook refused comes first,** with `✗`, and with the rule and the reason below it. Choose one to read what the agent was told. Of each run, the last 20 are there. They stay when the logs are deleted.
+- **`every operation` has the list of a run,** one line for each: `✗` if Nook refused it, its kind, and what it was about. Give it the keys with `l` to scroll, and find something in it with `/`. A line that is too long is cut off. `nook task log <id> --operations` prints the whole one, and how each operation ended.
+- **It grows while the agent works,** and so does the number in the heading. The end is followed as that of a log.
+- **It is what the agent says.** Nook cannot see what a script does that the agent started.
+- **If there is no list, the line says why:** the agent has no [kind](agents.md#the-kind-of-an-agent), agents of its kind cannot tell what they do, its hooks did not run, or the logs were deleted. None of these means that the agent did nothing.
+
 ## What was asked
 
 `o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.

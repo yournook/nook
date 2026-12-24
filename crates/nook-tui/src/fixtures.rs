@@ -45,6 +45,7 @@ mod gate;
 mod issue;
 mod left;
 mod note;
+mod operations;
 mod project;
 mod pull_request;
 mod queue;
@@ -102,6 +103,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         prompt: Some(format!("Task number {id}\nwith a second line")),
         interactive: false,
         talks: false,
+        scope: Vec::new(),
         after: Vec::new(),
         held_back_by: Vec::new(),
         earlier: Vec::new(),
@@ -485,6 +487,10 @@ pub(crate) fn named(source: &Source) -> [String; 2] {
         Source::Log { files } => files
             .each_ref()
             .map(|path| format!("the output in {}\n", path.display())),
+        Source::Operations { file } => [
+            format!("  command   operations in {}\n", file.display()),
+            String::new(),
+        ],
     }
 }
 

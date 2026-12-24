@@ -23,13 +23,14 @@ pub(crate) fn stuck(id: u64, on: (u64, TaskState)) -> Task {
     );
     Task {
         held_back_by: vec![holder(on)],
-        turn: Some(Turn {
+        turn: Some(Box::new(Turn {
             since: waiting.state_since,
             place: None,
             taken_over: None,
             stuck_behind: vec![holder((1, TaskState::Dropped))],
             conflict: None,
-        }),
+            same_files: Vec::new(),
+        })),
         ..waiting
     }
 }
@@ -47,19 +48,36 @@ pub(crate) fn conflicted(id: u64) -> Task {
     };
     let waiting = task(id, TaskState::Waiting, &conflict.to_string(), 40);
     Task {
-        turn: Some(Turn {
+        turn: Some(Box::new(Turn {
             since: waiting.state_since,
             place: None,
             taken_over: None,
             stuck_behind: Vec::new(),
             conflict: Some(Box::new(conflict)),
-        }),
+            same_files: Vec::new(),
+        })),
         ..waiting
     }
 }
 
+/// The task `id`, which may change the same files as the task `other`, which runs.
+pub(crate) fn same_files(id: u64, other: u64) -> Task {
+    let queued = task(id, TaskState::Queued, "waiting for one of 3 slots", 40);
+    Task {
+        turn: Some(Box::new(Turn {
+            since: queued.state_since,
+            place: Some(1),
+            taken_over: None,
+            stuck_behind: Vec::new(),
+            conflict: None,
+            same_files: vec![TaskId::new(other).unwrap()],
+        })),
+        ..queued
+    }
+}
+
 /// Two tasks behind a dropped one, above a task that ended with an error. After that, a task
-/// that needs two whose changes conflict.
+/// that needs two whose changes conflict, and one that may change the files of another.
 pub(crate) fn queue_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     let tasks = vec![
         task(1, TaskState::Dropped, "dropped by the user", 60),
@@ -72,9 +90,15 @@ pub(crate) fn queue_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str,
         task(3, TaskState::Passed, "every gate passed", 50),
         conflicted(4),
     ];
+    let same_files = vec![
+        task(1, TaskState::Running, "ready", 60),
+        same_files(2, 1),
+        task(3, TaskState::Running, "ready", 30),
+    ];
     vec![
         ("stuck", app(scheme, tasks)),
         ("start_conflict", app(scheme, conflict)),
+        ("same_files", app(scheme, same_files)),
     ]
 }
 

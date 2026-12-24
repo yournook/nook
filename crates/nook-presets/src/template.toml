@@ -8,6 +8,11 @@
 # How many tasks of this project run at the same time. The others wait.
 {max_parallel}
 
+# With this many tasks of this project in Needs review, no other one starts until you
+# decide about one. Of this file and ~/.nook/nook.toml, the lower number counts. Only
+# the other file can have max_parallel_total, for the tasks of all projects together.
+# max_in_review = 5
+
 # The first agent here is the default. `nook run --agent <name>` chooses another one.
 {agent}
 # A task passes only if the command of every gate exits with code 0. A gate that does

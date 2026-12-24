@@ -114,7 +114,7 @@ This prevents mistakes. It is not a boundary for security. Every agent is refuse
 
 - **The rules are those from the start.** Nook reads them, and the aliases of Git, before the agent starts. A later change of a `nook.toml` does not reach an agent that runs.
 - **A conversation has the same rules.** Nook also refuses what you ask the agent for, and the agent is told which action of Nook does it, if there is one.
-- **A refusal does not change the verdict,** because the operation did not happen. The gates decide as always. `nook status <task-id>` says how many operations were refused before they ran.
+- **A refusal does not change the verdict,** because the operation did not happen. The gates decide as always. `nook status <task-id>` says how many operations were refused before they ran, and [the details](terminal-ui/details.md#what-the-agent-did) show them with the reason.
 - **What is not clear is mostly allowed,** as [described for the rules](terminal-ui/agents.md#forbidden-commands). Reading a file is never refused.
 - **Rules for branches on GitHub add to this.** They apply to every push and merge, however the agent started it. Protect the default branch, and require an approval from an account that the agent cannot use.
 

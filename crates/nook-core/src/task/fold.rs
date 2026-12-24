@@ -75,12 +75,13 @@ impl Task {
             prompt: created.prompt,
             interactive: created.interactive,
             talks: created.interactive,
+            scope: created.scope,
             after: created.after,
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
             priority: created.priority,
-            turn: is_pending.then(|| Turn::new(recorded.recorded_at)),
+            turn: is_pending.then(|| Box::new(Turn::new(recorded.recorded_at))),
             state_since: recorded.recorded_at,
             state_event: recorded.seq,
             run_event: recorded.seq,
@@ -209,7 +210,7 @@ impl Task {
         if !change.to.is_pending() {
             self.turn = None;
         } else if change.starts_run() || change.from == TaskState::Preparing {
-            self.turn = Some(Turn::new(at));
+            self.turn = Some(Box::new(Turn::new(at)));
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
         }

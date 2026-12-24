@@ -6,6 +6,9 @@ use Cwd qw(getcwd);
 use JSON::PP;
 
 my ($dir, @args) = @ARGV;
+# The board asks it for the usage while it also runs for a task. It knows none, and must not
+# make the calls of the task a second time.
+exit 1 if grep { $_ eq '/usage' } @args;
 my $json = JSON::PP->new->utf8->canonical;
 
 sub slurp {

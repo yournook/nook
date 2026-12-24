@@ -25,6 +25,7 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::activity::Watch;
 use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
@@ -73,6 +74,8 @@ pub struct AgentRun<'a> {
     pub hooks: &'a Hooks,
     /// Gets what the agent says there about operations that can change branches.
     pub refs: &'a RefWatch,
+    /// Gets when the agent tells there of an operation.
+    pub watch: &'a Watch,
 }
 
 impl<'a> AgentRun<'a> {
@@ -391,8 +394,8 @@ async fn command<'h, 'a>(
     let mut asking = if asks {
         let rules = store.history(run.task.id)?.forbidden();
         let guard = guard(rules, run, host.is_some()).await?;
-        let refs = run.refs.clone();
-        let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs)?;
+        let (refs, watch) = (run.refs.clone(), run.watch.clone());
+        let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs, watch)?;
         Some(asking)
     } else {
         None
@@ -530,6 +533,7 @@ mod tests {
                 timeout: Duration::from_secs(60),
                 file: ConfigFile::Project,
             };
+            let (host, _terminal) = channel();
             let run = AgentRun {
                 task: &task,
                 project: &fixture.project,
@@ -539,8 +543,8 @@ mod tests {
                 logs: &fixture.nook.task_logs(&fixture.project, task.id),
                 hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
                 refs: &RefWatch::default(),
+                watch: &host.watch.clone(),
             };
-            let (host, _terminal) = channel();
             let unchanged = ready(Some(Trigger::NothingChanged));
 
             let supervisor = Supervisor::new();

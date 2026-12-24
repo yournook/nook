@@ -4,8 +4,9 @@
 //! updated or deleted from; triggers reject both. What the tasks are now comes out when the
 //! events are taken in one after the other, which [`crate::task::fold`] does. The stores
 //! that are opened from the same [`Stores`] keep the result together, so that each event is
-//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub, and
-//! whether the project is [stopped](stop).
+//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub,
+//! whether the project is [stopped](stop), and [the refs](refs_read) that each run that is still
+//! on read before it.
 //!
 //! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
 //! store refuses a database with another one.
@@ -18,6 +19,7 @@ mod create_all;
 pub(crate) mod fixture;
 mod issues;
 mod readable;
+mod refs_read;
 mod stop;
 
 use std::collections::{BTreeMap, HashMap};
@@ -64,9 +66,12 @@ const SCHEMA: &str = include_str!("store/schema.sql");
 /// from before 58 may lack `agreed_issues`.
 const ISSUES: &str = include_str!("store/issues.sql");
 
-/// The table of the stop. A database of [`VERSION`] can lack it, because that was not raised for
-/// it.
-const STOP: &str = include_str!("store/stop.sql");
+/// The tables of the stop and of the refs that runs read. A database of [`VERSION`] can lack
+/// them, because that was not raised for them.
+const LATER: &str = concat!(
+    include_str!("store/stop.sql"),
+    include_str!("store/refs_read.sql")
+);
 
 /// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
 /// [`Event::RefsRead`], 34 added [`ISSUES`], 35
@@ -527,7 +532,7 @@ impl EventStore {
         // Looks first, so that a database that has it is opened without waiting for the
         // write lock.
         if version_of(&self.conn, path)? == Some(VERSION) {
-            return self.conn.execute_batch(STOP).in_db(path);
+            return self.conn.execute_batch(LATER).in_db(path);
         }
         let tx = begin(&mut self.conn).in_db(path)?;
         // Another connection may have created it meanwhile.
@@ -537,7 +542,7 @@ impl EventStore {
             None => tx.execute_batch(SCHEMA).in_db(path)?,
         }
         tx.execute_batch(ISSUES).in_db(path)?;
-        tx.execute_batch(STOP).in_db(path)?;
+        tx.execute_batch(LATER).in_db(path)?;
         tx.pragma_update(None, "user_version", VERSION)
             .in_db(path)?;
         tx.commit().in_db(path)
@@ -557,7 +562,8 @@ impl EventStore {
     /// given and them. So of two requests that need the same state only one gets it.
     ///
     /// What they mean for the tasks that need this one is committed with them. So no caller
-    /// can forget it, and a daemon that starts has nothing to make up for.
+    /// can forget it, and a daemon that starts has nothing to make up for. If they end a run,
+    /// the [refs](refs_read) that it read are removed with them.
     ///
     /// Whatever starts an agent or a gate records it here first, so this is where a stopped
     /// project refuses it.
@@ -594,6 +600,9 @@ impl EventStore {
                 fold(&mut tasks, event);
             }
             task = tasks.remove(&id);
+        }
+        if task.as_ref().is_some_and(|task| !task.state.is_active()) {
+            refs_read::forget(&tx, path, id)?;
         }
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());

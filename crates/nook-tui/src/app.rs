@@ -1022,6 +1022,7 @@ mod tests {
                 task: id(1),
                 activity: Activity {
                     last_output: Some(UNIX_EPOCH),
+                    last_operation: None,
                     waits_for_user,
                 },
             });
@@ -1381,6 +1382,7 @@ mod pull_request_tests {
                 task: TaskId::new(1).unwrap(),
                 activity: Activity {
                     last_output: Some(app.clock),
+                    last_operation: None,
                     waits_for_user: false,
                 },
             });

@@ -32,6 +32,8 @@ mod details;
 mod drop;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
+#[path = "../first_task.rs"]
+mod first_task;
 #[path = "../fix.rs"]
 mod fix;
 #[path = "../follow.rs"]
@@ -52,6 +54,8 @@ mod judgment;
 mod left;
 #[path = "../licenses.rs"]
 mod licenses;
+#[path = "../measure_script.rs"]
+mod measure_script;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
 #[path = "../note.rs"]

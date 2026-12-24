@@ -89,16 +89,17 @@ The priority of a task and how many wait for it are at the end of the same line.
 
 ## Quiet, or waiting for you
 
-A card in Working says how long the agent or the gate has printed nothing, once that is a minute. The details and `nook status` say it too:
+A card in Working says how long the agent or the gate has given no sign, once that is a minute. The details and `nook status` say it too:
 
 ```
 │ the agent works               │
-│ the agent works · quiet 4m    │   no output for a while
+│ the agent works · quiet 4m    │   no sign for a while
 │ waits for you                 │   a conversation where it is your turn, with ? as its mark
 ```
 
-- **Quiet is not stuck.** A long build prints nothing either. When something is printed again, the words go away.
-- **An agent that has printed nothing yet** is not called quiet. `claude --print` prints only at its end, so its silence says nothing, and the card says `the agent works` all the time. The same goes for a gate without any output, and nothing is said about the setup.
+- **What counts as a sign.** Everything that the agent or the gate prints, and each operation that the agent tells Nook about, when it starts and when it has ended. An operation that Nook refuses counts too. Only an agent with a kind [tells Nook about its operations](agents.md#what-an-agent-did). In a conversation, only what the agent draws on its screen counts.
+- **Quiet is not stuck.** A long build gives no sign either, also if it is an operation that Nook knows to be running. With the next sign, the words go away.
+- **An agent that has given no sign yet** is not called quiet. `claude --print` prints only at its end, so without an operation its silence says nothing, and the card says `the agent works`. The same goes for a gate without any output, and nothing is said about the setup.
 - **Nothing of this is recorded.** The daemon knows it only while the step runs.
 
 ### Whose turn it is

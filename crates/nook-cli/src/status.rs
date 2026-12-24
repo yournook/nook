@@ -834,6 +834,7 @@ mod tests {
             turn: None,
             activity: Some(Activity {
                 last_output: Some(last_output),
+                last_operation: None,
                 waits_for_user,
             }),
         };

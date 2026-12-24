@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use nook_core::Error;
 use nook_core::branch::{BranchName, default_branch};
@@ -91,6 +92,34 @@ impl Fixture {
             self.repo.git(&["worktree", "list", "--porcelain"]),
         )
     }
+}
+
+/// Set in the environment of the child of the test below.
+const CHILD: &str = "NOOK_USER_OPTIONS_CHILD";
+
+/// Only the unit tests of `nook-core` leave these options out.
+#[test]
+fn options_that_the_user_gives_to_git_in_variables_count() {
+    if std::env::var_os(CHILD).is_some() {
+        let fixture = Fixture::new("");
+        fixture.repo.git(&["branch", "develop"]);
+        assert_eq!(default_branch(fixture.repo.path()).unwrap(), "develop");
+        return;
+    }
+    let name = "worktree::options_that_the_user_gives_to_git_in_variables_count";
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env(CHILD, "1")
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "init.defaultBranch")
+        .env("GIT_CONFIG_VALUE_0", "develop")
+        .output()
+        .unwrap();
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(stdout.contains("1 passed"), "{stdout}\n{stderr}");
 }
 
 #[test]

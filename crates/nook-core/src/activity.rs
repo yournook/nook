@@ -1,5 +1,5 @@
-//! What the agent or the gate of a task that runs is doing now, as far as its output
-//! tells.
+//! What the agent or the gate of a task that runs is doing now, as far as its output and
+//! the operations of the agent tell.
 //!
 //! These are facts of the running daemon. They change all the time, so they are no
 //! events, and nothing of them is written to the event store. A client gets them with
@@ -7,7 +7,9 @@
 //!
 //! The output of an interactive agent goes through the daemon, see
 //! [`crate::terminal`]. Everything else writes to its log files on its own, and the
-//! time of the last change of a file is when it last printed something.
+//! time of the last change of a file is when it last printed something. Some agents print
+//! only at their end, so the time of the last operation that Nook heard of is kept too, see
+//! [`crate::operation`].
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -22,8 +24,8 @@ use crate::turn::Waiting;
 /// How often a subscription looks for what is new.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(1);
 
-/// How long nothing is printed before a task says so. A build or an answer often takes
-/// some seconds without a line.
+/// How long there is no sign before a task says so. A build or an answer often takes some
+/// seconds without a line.
 const QUIET_AFTER: Duration = Duration::from_mins(1);
 
 /// What a user types to leave an agent, which is no message to it.
@@ -39,24 +41,30 @@ pub struct Activity {
     /// has printed nothing yet.
     #[serde(rename = "last_output_ms", with = "unix_millis::optional")]
     pub last_output: Option<SystemTime>,
+    /// When Nook last heard that an operation of the agent starts or has ended, in
+    /// milliseconds since the epoch. It is `None` for an agent that has told of none, for a
+    /// gate, and in a conversation, where the screen tells what the agent does.
+    #[serde(rename = "last_operation_ms", with = "unix_millis::optional")]
+    pub last_operation: Option<SystemTime>,
     /// Whether it is an agent that waits for the user: for the next message, an answer,
     /// or a permission. It is false if that cannot be known.
     pub waits_for_user: bool,
 }
 
 impl Activity {
-    /// How long nothing was printed, once that is long enough to say so. An agent that
-    /// has printed nothing at all may print only at its end, as some do, so its
-    /// silence says nothing.
+    /// How long ago the last sign was, which is output or an operation, once that is long
+    /// enough to say so. An agent that has given no sign at all may print only at its end,
+    /// as some do, so its silence says nothing.
     #[must_use]
     pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
-        let quiet = now.duration_since(self.last_output?).ok()?;
+        let last_sign = self.last_output.max(self.last_operation)?;
+        let quiet = now.duration_since(last_sign).ok()?;
         (quiet >= QUIET_AFTER).then_some(quiet)
     }
 
     /// That of the step that writes to the last log in `logs`, the directory of one run,
-    /// if that is the agent or a gate.
-    pub(crate) fn of_logs(logs: &Path) -> Option<Self> {
+    /// if that is the agent or a gate. `last_operation` is that of the agent.
+    fn of_logs(logs: &Path, last_operation: Option<SystemTime>) -> Option<Self> {
         let LogFiles {
             step,
             stdout,
@@ -68,6 +76,7 @@ impl Activity {
         };
         (!matches!(step, Step::Setup | Step::Teardown)).then(|| Self {
             last_output: printed(&stdout).max(printed(&stderr)),
+            last_operation: last_operation.filter(|_| step == Step::Agent),
             waits_for_user: false,
         })
     }
@@ -76,7 +85,7 @@ impl Activity {
 /// Where to look for what a task that is running does. Clones share it, so the run says
 /// what there is to look at, and the scheduler looks.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Watch(Arc<Mutex<Watched>>);
+pub struct Watch(Arc<Mutex<Watched>>);
 
 #[derive(Debug, Default)]
 struct Watched {
@@ -84,6 +93,8 @@ struct Watched {
     logs: Option<PathBuf>,
     /// The session of the interactive agent, while it runs.
     session: Option<Session>,
+    /// When the agent last told of an operation.
+    last_operation: Option<SystemTime>,
 }
 
 impl Watch {
@@ -111,16 +122,21 @@ impl Watch {
         }
     }
 
+    /// Keeps that the agent told of the start or the end of an operation `at` this time.
+    pub(crate) fn heard_operation(&self, at: SystemTime) {
+        self.watched().last_operation = Some(at);
+    }
+
     /// What the agent or the gate does now, or `None` if none has started. Reads the logs.
     pub(crate) fn activity(&self) -> Option<Activity> {
-        let logs = {
+        let (logs, last_operation) = {
             let watched = self.watched();
             if let Some(session) = &watched.session {
                 return Some(session.activity(SystemTime::now()));
             }
-            watched.logs.clone()
+            (watched.logs.clone(), watched.last_operation)
         };
-        Activity::of_logs(&logs?)
+        Activity::of_logs(&logs?, last_operation)
     }
 
     fn watched(&self) -> MutexGuard<'_, Watched> {
@@ -149,6 +165,7 @@ impl Session {
     pub(crate) fn activity(&self, now: SystemTime) -> Activity {
         Activity {
             last_output: self.last_output,
+            last_operation: None,
             waits_for_user: self.waiting.waits(now),
         }
     }
@@ -252,24 +269,32 @@ mod tests {
     }
 
     #[test]
-    fn it_is_quiet_after_one_minute_and_never_if_it_has_printed_nothing() {
-        let activity = |last_output| Activity {
+    fn it_is_quiet_one_minute_after_its_last_sign_and_never_if_it_has_given_none() {
+        let activity = |last_output, last_operation| Activity {
             last_output,
+            last_operation,
             waits_for_user: false,
         };
-        let printed = activity(Some(at(0)));
-        assert_eq!(printed.quiet_for(at(59_999)), None);
-        let quiet = Some(Duration::from_secs(60));
-        assert_eq!(printed.quiet_for(at(60_000)), quiet);
-        assert_eq!(activity(Some(at(1))).quiet_for(at(0)), None);
-        assert_eq!(activity(None).quiet_for(at(600_000)), None);
+        let (long_ago, last) = (Some(at(0)), Some(at(60_000)));
+        for activity in [
+            activity(last, None),
+            activity(None, last),
+            activity(long_ago, last),
+            activity(last, long_ago),
+        ] {
+            assert_eq!(activity.quiet_for(at(59_999)), None);
+            assert_eq!(activity.quiet_for(at(119_999)), None);
+            let quiet = Some(Duration::from_secs(60));
+            assert_eq!(activity.quiet_for(at(120_000)), quiet);
+        }
+        assert_eq!(activity(None, None).quiet_for(at(600_000)), None);
     }
 
     #[test]
     fn a_step_last_printed_when_one_of_its_logs_changed() {
         let home = TempHome::new();
         let logs = run_dir(home.path(), 2);
-        assert_eq!(Activity::of_logs(&logs), None);
+        assert_eq!(Activity::of_logs(&logs, None), None);
         fs::create_dir(&logs).unwrap();
         let write = |name: &str, text: &str, time: u64| {
             let path = logs.join(name);
@@ -277,7 +302,7 @@ mod tests {
             let file = File::options().append(true).open(path).unwrap();
             file.set_modified(at(time)).unwrap();
         };
-        let printed = || Activity::of_logs(&logs).map(|activity| activity.last_output);
+        let printed = || Activity::of_logs(&logs, None).map(|activity| activity.last_output);
 
         write("setup.stdout", "installs", 1);
         write("setup.stderr", "", 1);
@@ -304,12 +329,14 @@ mod tests {
         let mut session = Session::new(at(0), false);
         let nothing = Activity {
             last_output: None,
+            last_operation: None,
             waits_for_user: false,
         };
         assert_eq!(session.activity(at(0)), nothing);
         session.printed(at(100));
         let drawn = |waits_for_user| Activity {
             last_output: Some(at(100)),
+            last_operation: None,
             waits_for_user,
         };
         assert_eq!(session.activity(at(9_999)), drawn(false));
@@ -393,6 +420,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_watch_tells_of_the_last_operation_only_while_an_agent_works_on_its_own() {
+        let home = TempHome::new();
+        let logs = run_dir(home.path(), 1);
+        fs::create_dir_all(&logs).unwrap();
+        let watch = Watch::default();
+        watch.follow(logs.clone());
+        fs::write(logs.join("agent.stdout"), "").unwrap();
+        fs::write(logs.join("agent.stderr"), "").unwrap();
+        let last_operation = || watch.activity().unwrap().last_operation;
+        assert_eq!(last_operation(), None);
+        for time in [1, 2] {
+            watch.clone().heard_operation(at(time));
+            assert_eq!(last_operation(), Some(at(time)));
+        }
+
+        watch.begin_session(true);
+        watch.heard_operation(at(3));
+        assert_eq!(last_operation(), None, "the screen tells in a conversation");
+        watch.end_session();
+        assert_eq!(last_operation(), Some(at(3)));
+        fs::write(logs.join("check-1.stdout"), "").unwrap();
+        assert_eq!(last_operation(), None, "a gate has no operations");
+    }
+
     /// Whether what a client sent, in these parts, has a message in it.
     fn has_message(parts: &[&str]) -> bool {
         let mut session = Session::new(at(0), false);
@@ -461,15 +513,21 @@ mod tests {
 
     #[test]
     fn it_is_the_same_after_it_was_sent() {
-        for (last_output, text) in [
+        for (last_output, last_operation, text) in [
             (
                 Some(at(5)),
-                r#"{"last_output_ms":3600005,"waits_for_user":true}"#,
+                Some(at(6)),
+                r#"{"last_output_ms":3600005,"last_operation_ms":3600006,"waits_for_user":true}"#,
             ),
-            (None, r#"{"last_output_ms":null,"waits_for_user":true}"#),
+            (
+                None,
+                None,
+                r#"{"last_output_ms":null,"last_operation_ms":null,"waits_for_user":true}"#,
+            ),
         ] {
             let activity = Activity {
                 last_output,
+                last_operation,
                 waits_for_user: true,
             };
             assert_eq!(serde_json::to_string(&activity).unwrap(), text);

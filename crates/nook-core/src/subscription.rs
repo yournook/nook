@@ -937,6 +937,7 @@ mod tests {
                 task: id,
                 activity: Activity {
                     last_output: None,
+                    last_operation: None,
                     waits_for_user: true,
                 },
             }));

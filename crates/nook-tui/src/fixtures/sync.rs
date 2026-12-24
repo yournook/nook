@@ -7,6 +7,7 @@ use nook_core::issue::agreement::{Agreement, AgreementPlan};
 use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
 use nook_core::protocol::Request;
 use nook_core::subscription::LiveTasks;
+use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::*;
@@ -569,6 +570,41 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     assert!(is_open, "the answer is about another dialog");
 }
 
+/// The cell where `words` begin on the screen of 80 columns.
+fn cell_of(app: &mut App, words: &str) -> Cell {
+    let drawn = render(app, NARROW.0, NARROW.1);
+    let rows = text(&drawn);
+    let mut rows = (0..).zip(rows.lines());
+    let (row, line) = rows.find(|(_, line)| line.contains(words)).unwrap();
+    let (before, _) = line.split_once(words).unwrap();
+    let column = u16::try_from(before.chars().count()).unwrap();
+    drawn[(column, row)].clone()
+}
+
+#[test]
+fn the_button_to_agree_stands_out_only_while_it_does_something() {
+    let mut app = sync_text(Scheme::Dark, NARROW);
+    let button = |app: &mut App| cell_of(app, "a agree").bg;
+    let stands_out = button(&mut app);
+    type_keys(&mut app, "a");
+    let (_, then) = asked(&mut app);
+    assert_ne!(button(&mut app), stands_out);
+    respond(&mut app, then, Err("no daemon"));
+    assert_eq!(button(&mut app), stands_out);
+}
+
+#[test]
+fn the_dialog_has_another_color_if_there_is_nothing_to_agree_to() {
+    let title = |agreement| {
+        let mut app = with_plan(Scheme::Dark, NARROW, plan_of(TEXT, agreement));
+        cell_of(&mut app, "issue #53").fg
+    };
+    let waits = title(Agreement::Missing);
+    assert_eq!(title(Agreement::Outdated), waits);
+    assert_ne!(title(Agreement::NotNeeded), waits);
+    assert_eq!(title(Agreement::Given), title(Agreement::NotNeeded));
+}
+
 #[test]
 fn a_text_that_could_not_be_read_says_why_and_enter_tries_again() {
     let mut app = synced(Scheme::Plain, NARROW);
@@ -745,6 +781,16 @@ fn every_way_out_goes_back_one_step_and_other_keys_do_nothing() {
     assert!(app.agree.is_none());
 }
 
+#[test]
+fn esc_takes_back_the_question_whether_to_leave_and_closes_the_list_of_keys() {
+    let mut app = synced(Scheme::Plain, NARROW);
+    type_keys(&mut app, " ");
+    app.event(Event::Key(control('c')));
+    assert!(app.menu.is_some() && matches!(app.bottom, Bottom::Leave(_)));
+    type_keys(&mut app, "\u{1b}");
+    assert!(app.menu.is_none() && !matches!(app.bottom, Bottom::Leave(_)));
+}
+
 /// The first row of the text in the dialog.
 fn first_row(app: &mut App) -> String {
     let screen = screen(app, NARROW);
@@ -794,6 +840,17 @@ fn a_long_text_scrolls_with_the_keys_and_the_wheel() {
         app.event(Event::Key(control(key)));
         assert_eq!(first_row(&mut app), says, "ctrl+{key}");
     }
+    // Without `ctrl`, they do nothing.
+    type_keys(&mut app, "d");
+    assert_eq!(first_row(&mut app), author);
+    type_keys(&mut app, "ju");
+    assert_ne!(first_row(&mut app), author);
+    type_keys(&mut app, "g");
+    // Any other key than `esc` takes back the question whether to leave, and still works.
+    app.event(Event::Key(control('c')));
+    type_keys(&mut app, "G");
+    assert_eq!(first_row(&mut app), "line 37.");
+    type_keys(&mut app, "g");
     wheel(&mut app, MouseEventKind::ScrollDown);
     let title = "Let me log in with my phone number";
     assert_eq!(first_row(&mut app), title);

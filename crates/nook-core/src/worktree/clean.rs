@@ -298,9 +298,11 @@ fn canonical(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{branch_commit, delete_branch};
+    use super::{branch_commit, delete_branch, is_listed};
 
     #[test]
     fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {
@@ -334,5 +336,23 @@ mod tests {
 
         let branches = repo.git(&["for-each-ref", "--format=%(refname)"]);
         assert_eq!(branches, "refs/heads/main");
+    }
+
+    #[test]
+    fn a_worktree_is_listed_until_git_forgets_it_also_without_its_directory() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "one").commit("one");
+        let worktree = home.path().join("trial");
+        assert!(!is_listed(repo.path(), &worktree).unwrap());
+
+        repo.git(&["worktree", "add", "--detach", worktree.to_str().unwrap()]);
+        assert!(is_listed(repo.path(), &worktree).unwrap());
+
+        fs::remove_dir_all(&worktree).unwrap();
+        assert!(is_listed(repo.path(), &worktree).unwrap());
+
+        repo.git(&["worktree", "prune"]);
+        assert!(!is_listed(repo.path(), &worktree).unwrap());
     }
 }

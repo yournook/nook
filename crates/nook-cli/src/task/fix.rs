@@ -67,7 +67,7 @@ pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     })?;
     match task.state {
         TaskState::Waiting => {
-            let waits = dependency::describe(&task.held_back_by);
+            let waits = dependency::describe(&task.held_back_by, &task.blocked_by);
             println!("task {id} {waits}, and then its agent fixes: {wrong}");
         }
         TaskState::Queued => println!("queued a fix of task {id}: {wrong}"),

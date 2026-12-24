@@ -20,5 +20,5 @@ mod ruby;
 mod rules;
 mod rust;
 
-pub use file::{Draft, draft};
-pub use preset::{Env, Gate, Parallel, Preset, Rule, Setup, UnknownPreset};
+pub use file::{Draft, Needs, draft};
+pub use preset::{Env, Gate, Parallel, Preset, Rule, Setup, UnknownPreset, Write};

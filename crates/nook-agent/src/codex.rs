@@ -5,7 +5,7 @@ mod args;
 mod hook;
 mod sandbox;
 
-use crate::{Adapter, Hook, Start, StartContext};
+use crate::{Adapter, Hook, Sandbox, Start, StartContext};
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
 
@@ -26,9 +26,11 @@ impl Adapter for Codex {
     }
 
     /// Codex runs every command in its sandbox without asking, so those of the gates need no
-    /// argument.
-    fn template(&self, _: &[&str]) -> String {
-        TEMPLATE.to_owned()
+    /// argument. Nook cannot open only this machine for it, which the template says.
+    fn template(&self, _: &[&str], sandbox: &Sandbox) -> String {
+        TEMPLATE
+            .replace("{hosts}", &format!("{:?}", sandbox.hosts))
+            .replace("{write}", &format!("{:?}", sandbox.write))
     }
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
@@ -59,11 +61,12 @@ impl Adapter for Codex {
 #[cfg(test)]
 mod tests {
     use super::Codex;
-    use crate::Adapter as _;
+    use crate::{Adapter as _, Sandbox};
 
     #[test]
     fn the_template_names_the_permissions_that_the_sandbox_needs() {
-        let root: toml::Table = Codex.template(&["cargo test"]).parse().unwrap();
+        let template = Codex.template(&["cargo test"], &Sandbox::default());
+        let root: toml::Table = template.parse().unwrap();
         let agent = &root["agent"][0];
         assert_eq!(agent["kind"].as_str(), Some(Codex.name()));
         assert_eq!(agent["command"].as_str(), Some(Codex.program()));
@@ -74,5 +77,19 @@ mod tests {
             let rest = ["--sandbox", "workspace-write", "--", "{prompt}"];
             assert_eq!(args, [first, &rest].concat(), "{key}");
         }
+    }
+
+    #[test]
+    fn the_template_opens_what_it_is_given_except_this_machine() {
+        let sandbox = Sandbox {
+            hosts: vec!["a.io".to_owned()],
+            write: vec!["~/a".to_owned()],
+            localhost: true,
+        };
+        let root: toml::Table = Codex.template(&[], &sandbox).parse().unwrap();
+        let agent = &root["agent"][0];
+        assert_eq!(agent["sandbox_hosts"], vec!["a.io"].into());
+        assert_eq!(agent["sandbox_write"], vec!["~/a"].into());
+        assert!(agent.get("sandbox_localhost").is_none());
     }
 }

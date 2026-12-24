@@ -12,7 +12,14 @@ command = "claude"
 # outside of the sandbox. The gates run outside of it too, with whatever code the
 # agent wrote.
 sandbox = true
-sandbox_hosts = []
+sandbox_hosts = {hosts}
+# Directories outside of the worktree that the commands may write to as well, such as
+# the cache of a build tool. Your own builds and the gates use what a command leaves
+# there, so name only what the tools need. Your home folder and ~/.nook are refused.
+sandbox_write = {write}
+# With true, the commands reach the servers on this machine, such as a database, and
+# tests can start a server.
+sandbox_localhost = {localhost}
 # The agent may edit files in its worktree and run the commands of the gates
 # below. Claude Code refuses anything else that needs permission, and ignores
 # your own settings files.

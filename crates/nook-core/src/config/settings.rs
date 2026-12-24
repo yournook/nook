@@ -11,8 +11,7 @@ use toml::Table;
 use super::reader::Reader;
 use super::{
     Agent, Clipboard, Config, ConfigFile, Gate, IssueLabels, Notify, Protect, RiskRule, Screen,
-    Teardown,
-    Worktree, file_issue, invalid,
+    Teardown, Worktree, file_issue, invalid,
 };
 use crate::Error;
 

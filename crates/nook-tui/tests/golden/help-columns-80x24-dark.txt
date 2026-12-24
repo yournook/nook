@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │ closed      Merged, cleaned, or dropped.        │m
   │ Talking to the agent   │ 4/4 running Slots in use, of all slots.         │h
  W│ GitHub                 │ before      The chosen task needs this one.     │
-  │ Agents                 │ after       This one needs the chosen task.     │s
-  │ Keys                   │                                                 │m
-  │                        │ tab         The next task that needs you.       │m
+  │ Issues                 │ after       This one needs the chosen task.     │s
+  │ Agents                 │                                                 │m
+  │ Keys                   │ tab         The next task that needs you.       │m
   │                        │ shift+tab   The one before.                     │m
  Q│                        │ v           Lists the closed tasks.             │
   │                        │ n           Starts a new task.                  │m

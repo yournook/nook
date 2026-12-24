@@ -7,9 +7,9 @@
   │ Approve, reject, drop  │ r reject    Says what is wrong. The task stays. │m
   │ Talking to the agent   │ t fix       The agent fixes it, or runs again.  │h
  W│ GitHub                 │ c recheck   Only the gates run again.           │
-  │ Agents                 │ C change    Its priority and earlier tasks.     │s
-  │ Keys                   │ s stop      Stops the agent or the gates.       │m
-  │                        │ D drop      Ends it. Keeps its branch and logs. │m
+  │ Issues                 │ C change    Its priority and earlier tasks.     │s
+  │ Agents                 │ s stop      Stops the agent or the gates.       │m
+  │ Keys                   │ D drop      Ends it. Keeps its branch and logs. │m
   │                        │                                                 │m
  Q│                        │ o           Shows what was asked in every run,  │
   │                        │             and what nook added.                │m

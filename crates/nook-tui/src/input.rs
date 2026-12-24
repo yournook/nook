@@ -34,6 +34,8 @@ pub(crate) enum Top {
     Help(Topic),
     Usage,
     Number,
+    /// The issues that wait for a person.
+    Agree,
     Form,
     ProjectForm,
     NewProject,
@@ -84,6 +86,7 @@ impl App {
         match self.bottom {
             _ if self.shows_usage => Top::Usage,
             _ if self.number.is_some() => Top::Number,
+            _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
             _ if self.project_form.is_some() => Top::ProjectForm,
             _ if self.new_project.is_some() => Top::NewProject,
@@ -119,8 +122,8 @@ impl App {
                 return;
             }
             self.bottom = Bottom::Keys;
-            let is_over = self.help.is_some() || self.shows_usage || self.number.is_some();
-            if key.code == KeyCode::Esc && (self.has_dialog() || is_over) {
+            let keeps_what_is_open = self.is_covered() && self.menu.is_none();
+            if key.code == KeyCode::Esc && keeps_what_is_open {
                 // It only takes the question back, and keeps what was written.
                 return;
             }
@@ -145,6 +148,7 @@ impl App {
             Top::Help(topic) => self.help_key(topic, key),
             Top::Usage => self.usage_key(key),
             Top::Number => self.number_key(key),
+            Top::Agree => self.agree_key(key),
             Top::Form => self.form_key(key),
             Top::ProjectForm => self.project_form_key(key),
             Top::NewProject => self.new_project_key(key),
@@ -187,6 +191,8 @@ impl App {
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('v') => self.open_closed(),
             KeyCode::Char('u') => self.shows_usage = true,
+            KeyCode::Char('A') => self.open_waiting_issues(),
+            KeyCode::Char('S') => self.read_issues_now(),
             KeyCode::Char('w') => self.give_the_list_the_keys(),
             KeyCode::Char('b') => self.switch_the_list(),
             KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
@@ -473,6 +479,7 @@ impl App {
             Does::Leave => self.leave_dialog(),
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
+            Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),
             does @ (Does::Row(_)
             | Does::Agent(_)
             | Does::Method(_)
@@ -496,6 +503,7 @@ impl App {
             Top::Help(_) => self.help = None,
             Top::Usage => self.shows_usage = false,
             Top::Number => self.number = None,
+            Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
             Top::Form => self.form = None,
             Top::ProjectForm => self.project_form = None,
@@ -511,6 +519,7 @@ impl App {
         match self.top() {
             Top::Help(topic) => self.read_more(topic),
             Top::Number => self.open_page_of_number(),
+            Top::Agree => self.open_page_of_agreement(),
             _ => {}
         }
     }
@@ -527,6 +536,7 @@ impl App {
         match self.top() {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
             Top::Number => return self.scroll_number(rows),
+            Top::Agree => return self.scroll_agreement(steps),
             Top::Form => return self.scroll_form(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),

@@ -324,6 +324,10 @@ impl App {
         all.push(explains());
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
+            if self.spaces.shown().live.issues().is_some() {
+                all.push(does("A", KeyCode::Char('A'), "issues waiting for you"));
+                all.push(does("S", KeyCode::Char('S'), "read the issues now"));
+            }
             all.push(does("w", KeyCode::Char('w'), "projects"));
             if self.layout == Layout::List || self.chosen().is_none() {
                 all.push(does("h", KeyCode::Char('h'), "projects too"));
@@ -578,6 +582,13 @@ pub(crate) mod tests {
             app
         };
         all.push(("no task".to_owned(), Box::new(no_task)));
+        let synced = move || {
+            let mut app = board(TaskState::Failed, size);
+            tell_sync(&mut app, Some(sync_of_three()));
+            render(&mut app, size.0, size.1);
+            app
+        };
+        all.push(("the issues are read".to_owned(), Box::new(synced)));
         let searched = move || {
             let mut app = board(TaskState::Failed, size);
             type_keys(&mut app, "/why");

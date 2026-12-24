@@ -127,7 +127,7 @@ pub(crate) fn link(
     let Some(at) = text.find(&number) else {
         return;
     };
-    let words = ["PR ", "issue ", "Issue ", "pull request "];
+    let words = ["PR ", "issue ", "Issue ", "sync ", "pull request "];
     let mut before = words.iter().filter_map(|it| text[..at].strip_suffix(it));
     let start = before.next().map_or(at, str::len);
     let area = Rect {

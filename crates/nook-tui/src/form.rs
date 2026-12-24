@@ -1163,6 +1163,7 @@ impl App {
                 self.changes_answered(talk, Ok((computation, changes)));
             }
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
+            (Then::Sync(about), got) => self.sync_answered(about, got),
             (Then::Tried, Ok(Got::Nothing | Got::Response(Response::RefreshRequested))) => {}
             (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
             // An answer of another kind than was asked for is said as an error.

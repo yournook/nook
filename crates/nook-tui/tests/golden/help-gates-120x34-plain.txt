@@ -13,9 +13,9 @@
           │ Approve, reject, drop  │ "review"    You judge the result. It runs after the other gates passed. │·PR ────╯
           │ Talking to the agent   │ exclusive   With true, it waits while another such gate runs, in any    │
           │ GitHub                 │             project.                                                    │
-          │ Agents                 │ no gate     Nothing was checked: you decide.                            │
-          │ Keys                   │                                                                         │
-          │                        │ settings    ~/.nook/nook.toml is for every project. A project with      │
+          │ Issues                 │ no gate     Nothing was checked: you decide.                            │
+          │ Agents                 │                                                                         │
+          │ Keys                   │ settings    ~/.nook/nook.toml is for every project. A project with      │
           │                        │             gates of its own uses only those.                           │
           │                        │                                                                         │
           │                        │                                                                         │

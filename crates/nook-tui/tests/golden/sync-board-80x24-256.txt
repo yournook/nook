@@ -1,0 +1,261 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ? 3 issues wait for you · all read 40s ago                A look   S read now
+ Needs you 6
+ ▌? 18 ─ sync #52 Add rate limiting to t… every check pass… · issue: closed 12m
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ sync #47 Delete accounts never … every check passed, but high ris…  2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ Working 4
+  ⠋ 22  Show unread messages in the side… setup                              0s
+  ⠋ 21  Rework the settings page          the agent works                   21m
+  ⠋ 20  Sort the search results by newes… the agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+ Queued 1
+  · 23  Update the changelog for 0.4.0    waits for a slot                   1m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  every check passed                 5h
+  ✓ 10  Remove the unused feature flags   every check passed                 1d
+
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:0-0 on 234
+0:1-4 183 on 234 bold
+0:5-5 on 234
+0:6-8 on 234 bold
+0:9-9 on 234
+0:10-10 on 237
+0:11-11 223 on 237 bold
+0:12-17 on 237
+0:18-34 on 234
+0:35-35 on 223
+0:36-36 233 on 223 bold
+0:37-37 on 223
+0:38-41 233 on 223 bold
+0:42-42 on 223
+0:43-45 233 on 223 bold
+0:46-46 on 223
+0:47-47 on 234
+0:48-50 103 on 234
+0:51-51 on 234
+0:52-58 103 on 234
+0:59-60 on 234
+0:61-61 103 on 234
+0:62-62 on 234
+0:63-68 103 on 234
+0:69-70 on 234
+0:71-71 103 on 234
+0:72-72 on 234
+0:73-78 103 on 234
+0:79-79 on 234
+1:1-1 223 bold
+1:3-3 223 bold
+1:5-10 223 bold
+1:12-15 223 bold
+1:17-19 223 bold
+1:21-23 223 bold
+1:25-25 103
+1:27-29 103
+1:31-34 103
+1:36-38 103
+1:40-42 103
+1:58-58 on 237
+1:59-59 223 on 237 bold
+1:60-65 on 237
+1:67-67 on 237
+1:68-68 223 on 237 bold
+1:69-78 on 237
+2:1-5 223 bold
+2:7-9 223 bold
+2:11-11 103
+3:0-0 on 237
+3:1-1 223 on 237
+3:2-2 223 on 237 bold
+3:3-3 on 237
+3:4-5 103 on 237
+3:6-6 on 237
+3:7-7 241 on 237
+3:8-8 on 237
+3:9-12 103 on 237 underlined
+3:13-13 on 237
+3:14-16 103 on 237 underlined
+3:17-17 on 237
+3:18-20 on 237 bold
+3:21-21 on 237
+3:22-25 on 237 bold
+3:26-26 on 237
+3:27-34 on 237 bold
+3:35-35 on 237
+3:36-37 on 237 bold
+3:38-38 on 237
+3:39-40 on 237 bold
+3:41-41 on 237
+3:42-46 223 on 237
+3:47-47 on 237
+3:48-52 223 on 237
+3:53-53 on 237
+3:54-58 223 on 237
+3:59-59 on 237
+3:60-60 223 on 237
+3:61-61 on 237
+3:62-67 223 on 237
+3:68-68 on 237
+3:69-74 223 on 237
+3:75-75 on 237
+3:76-78 103 on 237
+3:79-79 on 237
+4:2-2 223 bold
+4:4-5 103
+4:8-17 bold
+4:19-21 bold
+4:23-25 bold
+4:27-32 bold
+4:34-37 bold
+4:39-40 bold
+4:42-46 223
+4:48-52 223
+4:54-60 223
+4:62-64 223
+4:66-70 223
+4:72-74 223
+4:76-78 103
+5:2-2 223 bold
+5:4-5 103
+5:7-7 241
+5:9-11 103 underlined
+5:13-15 bold
+5:17-19 bold
+5:21-25 bold
+5:27-30 bold
+5:32-34 bold
+5:36-40 bold
+5:42-44 223
+5:46-49 223
+5:51-57 223
+5:59-65 223
+5:77-78 103
+6:2-2 223 bold
+6:4-5 103
+6:7-7 241
+6:9-12 103 underlined
+6:14-16 103 underlined
+6:18-23 bold
+6:25-32 bold
+6:34-38 bold
+6:40-40 bold
+6:42-46 223
+6:48-52 223
+6:54-60 223
+6:62-64 223
+6:66-69 223
+6:71-74 223
+6:77-78 103
+7:2-2 211 bold
+7:4-5 103
+7:7-7 241
+7:9-11 103 underlined
+7:13-18 bold
+7:20-22 bold
+7:24-31 bold
+7:33-36 bold
+7:38-40 bold
+7:42-46 211
+7:48-51 211
+7:53-56 211
+7:58-60 211
+7:76-78 103
+8:2-2 211 bold
+8:4-5 103
+8:8-11 bold
+8:13-17 bold
+8:19-25 bold
+8:27-28 bold
+8:30-30 bold
+8:32-40 bold
+8:42-47 211
+8:49-52 211
+8:54-57 211
+8:59-59 211
+8:77-78 103
+9:1-7 111 bold
+9:9-9 103
+10:2-2 111 bold
+10:4-5 103
+10:42-46 103
+10:77-78 103
+11:2-2 111 bold
+11:4-5 103
+11:42-44 103
+11:46-50 103
+11:52-56 103
+11:76-78 103
+12:2-2 111 bold
+12:4-5 103
+12:42-44 103
+12:46-50 103
+12:52-56 103
+12:77-78 103
+13:2-2 116 bold
+13:4-5 103
+13:42-45 103
+13:47-47 103
+13:49-50 103
+13:52-53 103
+13:55-58 103
+13:77-78 103
+14:1-6 103 bold
+14:8-8 103
+15:2-2 103 bold
+15:4-5 103
+15:42-46 103
+15:48-50 103
+15:52-52 103
+15:54-57 103
+15:77-78 103
+16:1-5 151 bold
+16:7-7 103
+17:2-2 151 bold
+17:4-5 103
+17:42-46 103
+17:48-52 103
+17:54-59 103
+17:77-78 103
+18:2-2 151 bold
+18:4-5 103
+18:42-46 103
+18:48-52 103
+18:54-59 103
+18:77-78 103
+23:0-0 on 234
+23:1-1 on 237
+23:2-6 223 on 237 bold
+23:7-12 on 237
+23:13-13 on 234
+23:14-14 on 237
+23:15-19 223 on 237 bold
+23:20-25 on 237
+23:26-26 on 234
+23:27-27 on 237
+23:28-28 223 on 237 bold
+23:29-37 on 237
+23:38-38 on 234
+23:39-39 on 237
+23:40-40 223 on 237 bold
+23:41-48 on 237
+23:49-49 on 234
+23:50-50 on 237
+23:51-51 223 on 237 bold
+23:52-57 on 237
+23:58-58 on 234
+23:59-59 on 237
+23:60-60 223 on 237 bold
+23:61-69 on 237
+23:70-70 on 234
+23:71-71 on 237
+23:72-72 223 on 237 bold
+23:73-78 on 237
+23:79-79 on 234

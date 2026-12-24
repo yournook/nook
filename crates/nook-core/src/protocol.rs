@@ -694,6 +694,11 @@ pub enum Response {
         /// The tasks that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
     },
+    /// How far the issues are read. A message of a subscription.
+    IssueSync {
+        /// `None` if Nook does not read them.
+        issues: Option<IssueSync>,
+    },
     /// The answer to [`Request::PlanIssues`].
     IssuesPlanned {
         /// The issues, in the order in which they were asked for.

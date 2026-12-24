@@ -5,15 +5,15 @@
   │ The line on a card     │ p           Does so by hand, once you confirm.  │h
   │ Gates                  │ O           Opens the PR or issue on GitHub.    │h
   │ Approve, reject, drop  │ P           Shows it here. Or click its #40.    │m
-  │ Talking to the agent   │ issue       n, ctrl+t lists the open issues.    │h
- W│ GitHub                 │ I           Opens an issue from a note.         │
-  │ Agents                 │ review      If it asks for changes, or a check  │s
-  │ Keys                   │             fails, the task needs you. t lets   │m
-  │                        │             the agent fix it, i talks to it.    │m
-  │                        │ m           Merges it, once you confirm.        │m
- Q│                        │ X           Only closes it. The task stays.     │
+  │ Talking to the agent   │ review      If it asks for changes, or a check  │h
+ W│ GitHub                 │             fails, the task needs you. t lets   │
+  │ Issues                 │             the agent fix it, i talks to it.    │s
+  │ Agents                 │ m           Merges it, once you confirm.        │m
+  │ Keys                   │ X           Only closes it. The task stays.     │m
   │                        │ #40         A number of GitHub. Task 18 is one  │m
- R│                        │             of nook.                            │
+ Q│                        │             of nook.                            │
+  │                        │                                                 │m
+ R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/pull-requests.md                   │
@@ -70,40 +70,38 @@
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
-7:29-33 bold
+7:29-34 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:4-9 bold
 8:27-27 dim
-8:29-29 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
-9:29-34 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
+10:29-29 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
 11:27-27 dim
+11:29-29 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
-12:29-29 bold
+12:29-31 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
-13:29-29 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
-14:29-31 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold

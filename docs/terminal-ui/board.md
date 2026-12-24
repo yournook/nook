@@ -11,7 +11,7 @@ The tasks are in four groups.
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
 
-If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again.
+If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
 
 ### A task that waits for others
 
@@ -39,6 +39,8 @@ A card says `urgent` or `low` if [the priority](../task-model.md#which-task-is-n
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
 
 For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
+
+If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too, and so does the box below the board, also if the card has no room for it. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
 
 If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
@@ -146,6 +148,8 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |
+| `A` | Lists [the issues that wait for you](issues.md#the-issues-that-wait-for-you), if Nook reads the issues |
+| `S` | Reads the issues now, as `nook issue sync` does |
 | `u` | Shows [how much of your plan is used](usage.md) |
 | `v` | Lists [the closed tasks](closed-tasks.md), as a click on their number in the first row does |
 | `space` | Lists what you can do here, with the keys |

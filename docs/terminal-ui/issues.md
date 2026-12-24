@@ -64,7 +64,9 @@ What happens on GitHub decides about the task:
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 | A [label for the priority](#labels-for-the-priority) is added or removed | gets the new priority | keeps its priority |
 
-`nook status <task-id>` shows the change as `issue now`, and the details have it under `the issue changed`.
+`nook status <task-id>` shows the change as `issue now`, the details have it under `the issue changed`, and [the card](board.md#the-marks-on-a-card) says it in a few words, such as `issue: closed`.
+
+While `sync` is on, the second row of the board says when the issues were read last, or why not. `S` reads them now.
 
 - Without `label`, it is `nook`. Where both files have a key, the one of the repository counts.
 - **Only the issues of an owner, a member, or a collaborator of the repository get a task on their own.** Anyone can write an issue in a public repository, and the agent does what it says. Any other waits until you [agree to its text](#an-issue-of-somebody-else), also with the label.
@@ -115,13 +117,13 @@ An issue is blocked by what GitHub lists under "Blocked by", and by the issues i
 
 - The box below the board, the details, and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
 - What comes from GitHub ends only there. `nook task change --not-after` refuses to remove it.
-- If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` names the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
+- If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` and [the list of `A`](#the-issues-that-wait-for-you) name the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
 - If you drop the task of a blocker that is still open, the tasks behind it need you, as with [any other task](board.md#a-task-that-waits-for-others).
 - Only a task that the label made follows the blockers. One that you started from an issue does not.
 
 ### An issue of somebody else
 
-If the author of an issue is no owner, member, or collaborator of the repository, the label makes no task until you have read the text and agreed to it. `nook status` lists the issue and names the command:
+If the author of an issue is no owner, member, or collaborator of the repository, the label makes no task until you have read the text and agreed to it. You can do so [on the board](#the-issues-that-wait-for-you), or with a command that `nook status` names beside the issue:
 
 ```sh
 nook issue agree 53
@@ -135,3 +137,19 @@ It prints the title and the text that the agent would get, and asks. Only `y` or
 - With `sync = true`, the task is made right after you agreed. Otherwise, `nook issue sync` makes it.
 - Nook remembers one text for each issue, also after you turned `sync` off. To take an agreement back, remove the label or close the issue.
 - An agent cannot agree to an issue. The daemon refuses it.
+
+### The issues that wait for you
+
+`? 3 issues wait for you` in the second row of the board counts the issues of others that need your agreement, and the circles. `A` lists them. `enter` on an issue reads it on GitHub and shows who wrote it and its whole text.
+
+| Key | What it does |
+| --- | --- |
+| `a` | Agrees to the text |
+| `esc` | Leaves the issue out, and goes back to the list |
+| `O` | Opens its page on GitHub |
+| `enter` | Tries again, if the text could not be read |
+
+- **You agree to the text on the screen, and to no other.** `a` works only once the end of the text was on the screen. If the text changes on GitHub after that, no task is made, and the issue waits again.
+- **If the text changed since you agreed to it,** the lines that are gone and the new ones come first, after `-` and `+`. The whole text follows.
+- **Nook does not record that you left an issue out.** It stays in the list. Remove its label on GitHub to be rid of it.
+- A circle has no text to agree to. Remove one of its blockers on GitHub.

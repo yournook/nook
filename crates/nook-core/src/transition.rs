@@ -115,8 +115,9 @@ pub enum Trigger {
     /// The agent that was to fix a Failed task ended well and changed nothing. The caller
     /// knows where it was started; the table does not.
     NothingFixed,
-    /// The user asked that the branch of a task that has ended gets newer changes of the tasks
-    /// that it needs. Its checks run again, with a free slot.
+    /// The branch of a task that has ended gets newer changes of the tasks that it needs, and
+    /// its checks run again, with a free slot. The user asked for it, or the pull request of a
+    /// Passed task would show changes that were merged already.
     Update,
 }
 
@@ -181,7 +182,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(NeedsReview) => matches!(
             trigger,
-            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Update
+            Approve | Reject | Clean | Drop | Merge | Recheck | Talk | Fix | FixAtLimit | Update
         ),
         Some(Passed) => matches!(
             trigger,
@@ -440,9 +441,10 @@ mod tests {
     /// rows of issue #12, the changed settings of issue #34, and the interruption of
     /// every active state of issue #24, Needs review of issue #69, the recheck of
     /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
-    /// issue #108, the merge of issue #111, the fix of issue #145, and the waiting for
-    /// other tasks of issue #320, and the update of issue #332.
-    const TABLE: [(Option<TaskState>, Trigger, TaskState); 63] = [
+    /// issue #108, the merge of issue #111, the fix of issue #145, the waiting for other
+    /// tasks of issue #320, the update of issue #332, and the fix of its conflicts of issue
+    /// #427.
+    const TABLE: [(Option<TaskState>, Trigger, TaskState); 65] = [
         (None, Trigger::Run, Preparing),
         (None, Trigger::RunAtLimit, Queued),
         (None, Trigger::RunWaiting, Waiting),
@@ -498,6 +500,8 @@ mod tests {
         (Some(NeedsReview), Trigger::Merge, Merged),
         (Some(Passed), Trigger::Merge, Merged),
         (Some(Failed), Trigger::Merge, Merged),
+        (Some(NeedsReview), Trigger::Fix, Preparing),
+        (Some(NeedsReview), Trigger::FixAtLimit, Queued),
         (Some(Passed), Trigger::Fix, Preparing),
         (Some(Passed), Trigger::FixAtLimit, Queued),
         (Some(Failed), Trigger::Fix, Preparing),

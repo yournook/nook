@@ -12,7 +12,7 @@ use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal,
-    StateChanged, Update, WorktreePrepared,
+    StateChanged, Update, UpdateConflict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -66,6 +66,9 @@ pub(crate) struct History {
     /// The update with newer changes of earlier tasks that the run brings in, until the branch
     /// has it or the run has ended.
     pub(crate) update: Option<Update>,
+    /// The last update that conflicted, until the branch has newer changes. The agent of any
+    /// later run can solve it.
+    pub(crate) update_conflict: Option<UpdateConflict>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// What nook put in the worktree.
@@ -182,8 +185,10 @@ impl History {
                 self.base_commit = Some(built_on.start);
                 self.bases.add(built_on.from_github);
                 self.update = None;
+                self.update_conflict = None;
             }
             Event::UpdatePrepared(update) => self.update = Some(*update),
+            Event::UpdateConflicted(conflict) => self.update_conflict = Some(*conflict),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.process_group = Some(started),
             Event::AgentPrompted(prompted) => {

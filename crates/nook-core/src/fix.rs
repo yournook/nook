@@ -1,7 +1,8 @@
 //! Fixing what is wrong with a task after one confirmation of the user.
 //!
 //! [`faults`] is the only place that decides what can be fixed: the gates that a Failed
-//! task did not pass, and the problems of the pull request of a Passed or Failed one. The
+//! task did not pass, the problems of the pull request of a Passed or Failed one, and a
+//! conflict with newer changes of the earlier tasks, also if the task needs review. The
 //! user sees them with the [`FixPlan`] and confirms them, and the fix starts only if they
 //! are still the same.
 //!
@@ -59,6 +60,11 @@ pub enum Fault {
         /// The name of the gate.
         name: String,
     },
+    /// Newer changes of the tasks that this one needs conflict with its own.
+    EarlierConflict {
+        /// The earlier tasks, such as `task 1 and task 2`.
+        tasks: String,
+    },
     /// The pull request conflicts with its base branch.
     Conflict {
         /// The base branch.
@@ -82,6 +88,9 @@ impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::GateNotPassed { name } => write!(f, "gate did not pass: {name}"),
+            Self::EarlierConflict { tasks } => {
+                write!(f, "conflict with the last changes of {tasks}")
+            }
             Self::Conflict { base } => write!(f, "conflict with {base}"),
             Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
             Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
@@ -131,7 +140,11 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     let decision = details.decision.as_ref();
     let was_rejected =
         decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
-    if !matches!(details.task.state, TaskState::Failed | TaskState::Passed) || was_rejected {
+    let has_faults = matches!(
+        details.task.state,
+        TaskState::NeedsReview | TaskState::Failed | TaskState::Passed
+    );
+    if !has_faults || was_rejected {
         return Vec::new();
     }
     let mut found: Vec<Fault> = failed_gates(details)
@@ -139,6 +152,14 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
             name: gate.result.name.clone(),
         })
         .collect();
+    let conflict = details.update_conflict.as_ref();
+    found.extend(conflict.map(|conflict| Fault::EarlierConflict {
+        tasks: conflict.built_on.tasks(),
+    }));
+    if details.task.state == TaskState::NeedsReview {
+        // A person decides about the task before anything else is done about it.
+        return found;
+    }
     for problem in details.pull_request_problems() {
         match problem {
             // There is nothing left to push to, and the user decides about the rest.
@@ -223,7 +244,12 @@ pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let uses_comments = found
         .iter()
         .any(|fault| matches!(fault, Fault::ChangesRequested { .. } | Fault::Closed));
-    let is_on_github = |fault: &Fault| !matches!(fault, Fault::GateNotPassed { .. });
+    let is_on_github = |fault: &Fault| {
+        !matches!(
+            fault,
+            Fault::GateNotPassed { .. } | Fault::EarlierConflict { .. }
+        )
+    };
     let pull_request = details.pull_request.as_ref().map(|open| open.number);
     let pull_request = pull_request.filter(|_| found.iter().any(is_on_github));
     let mut faults = Vec::new();
@@ -272,7 +298,10 @@ impl<'a> Evidence<'a> {
             // Standard output and standard error.
             Fault::GateNotPassed { .. } => 2,
             Fault::CheckFailed { .. } => 1,
-            Fault::Conflict { .. } | Fault::ChangesRequested { .. } | Fault::Closed => 0,
+            Fault::EarlierConflict { .. }
+            | Fault::Conflict { .. }
+            | Fault::ChangesRequested { .. }
+            | Fault::Closed => 0,
         });
         let status = details.pull_request_status.as_ref();
         Self {
@@ -300,6 +329,22 @@ impl<'a> Evidence<'a> {
                     .map_or_default(|check| check_log(check, self.limit));
                 let heading = format!("Fix the check that failed on GitHub: {name}");
                 (heading, body, lines)
+            }
+            Fault::EarlierConflict { tasks } => {
+                let conflict = self.details.update_conflict.as_ref();
+                let (start, files) = conflict.map_or_default(|conflict| {
+                    (conflict.built_on.start.clone(), conflict.files.clone())
+                });
+                let body = format!(
+                    "This task was made on top of the changes of {tasks}, which are others by \
+                     now. The last ones conflict with this branch in these files:\n\n- {}\n\nTo \
+                     solve it, run `git merge {start}`, which has the last changes of {tasks}. \
+                     The repository has it already, so fetch nothing. Do not rebase: Nook never \
+                     forces a push.",
+                    files.join("\n- ")
+                );
+                let heading = format!("Solve the conflict with the last changes of {tasks}");
+                (heading, body, files)
             }
             Fault::Conflict { base } => {
                 let mergeability = self.status.map(|status| &status.mergeability);

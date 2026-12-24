@@ -43,3 +43,4 @@ The pull request can be merged now if it is open, has `commit` of the task, has 
 | --- | --- | --- |
 | `commit` | string | The commit of the task that its pull request lacks. |
 | `detail` | string | The reason. It says so if the push is done and only the pull request is missing. |
+| `in_update` | boolean | Whether it was the [update after the merge of an earlier task](../task-model.md#the-pull-request-of-a-later-task) that failed, before anything was pushed. |

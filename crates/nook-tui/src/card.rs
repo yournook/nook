@@ -88,7 +88,7 @@ impl Standing {
             }
             TaskState::Error => (Some(NeedsYou), "!", Red, ["!", "·", "?"]),
             TaskState::Passed
-                if overview.pull_request_problems().is_empty() && !overview.is_behind() =>
+                if overview.pull_request_problems().is_empty() && !overview.needs_update() =>
             {
                 (Some(Ready), "✓", Green, ["✓", gates, approved])
             }
@@ -683,6 +683,7 @@ mod tests {
         let failed = PushFailed {
             commit: "1a7e".to_owned(),
             detail: "no remote".to_owned(),
+            in_update: false,
         };
         for (open, says) in [
             (None, "no PR: no remote"),
@@ -700,6 +701,20 @@ mod tests {
             assert_eq!(reason(&overview, now()), says);
             assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
         }
+    }
+
+    #[test]
+    fn a_task_that_could_not_be_updated_after_a_merge_needs_the_user() {
+        let overview = Task {
+            push_failed: Some(PushFailed {
+                commit: "c0de".to_owned(),
+                detail: "git merge failed".to_owned(),
+                in_update: true,
+            }),
+            ..task(1, TaskState::Passed, "recorded", 1)
+        };
+        assert_eq!(reason(&overview, now()), "no PR: git merge failed");
+        assert_eq!(Standing::of(&overview).group, Some(Group::NeedsYou));
     }
 
     #[test]

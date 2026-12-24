@@ -6,9 +6,13 @@
 //!
 //! An [`Update`] moves the branch to the newer changes, as if it had started from them. The
 //! new start is found as for a task that starts now, see [`crate::start`]. If it was not made
-//! on top of the old one, Nook makes a commit with the files of the new start and both as its
-//! parents. So git takes the old start as what a merge of it and the branch have in common,
-//! and what was only in the old start goes away.
+//! on top of the old one, for example after a squash, Nook makes a commit with the files of
+//! the new start and both as its parents. So git takes the old start as what a merge of it
+//! and the branch have in common, and what was only in the old start goes away. The same
+//! commit is what an agent merges if there is a conflict.
+//!
+//! The pull request of the later task waits for the merge of the earlier ones, because until
+//! then it would show their changes too, see [`Task::too_early`].
 
 pub(crate) mod event;
 
@@ -20,11 +24,14 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::bases::{Bases, heads, is_ancestor};
 use crate::git::git;
+use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
+use crate::recheck;
 use crate::start::{commit_tree, merge};
+use crate::store::EventStore;
 use crate::task::history::History;
-use crate::task::{Task, TaskId};
+use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
-use event::{BuiltOn, Taken, Update};
+use event::{BuiltOn, Taken, Update, UpdateConflict};
 
 /// An earlier task whose changes the branch of a task has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,9 +42,19 @@ pub struct Earlier {
     pub had: Option<String>,
     /// Its commit now, or `None` if it has changed nothing.
     pub now: Option<String>,
+    /// The state that it was closed in, if it was. It is Merged only once GitHub has named the
+    /// commit of the base branch that has the changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<TaskState>,
 }
 
 impl Earlier {
+    /// Whether its pull request was merged.
+    #[must_use]
+    pub fn is_merged(&self) -> bool {
+        self.closed == Some(TaskState::Merged)
+    }
+
     /// Whether it has another commit than the one that is known.
     #[must_use]
     pub fn has_changed(&self) -> bool {
@@ -66,6 +83,7 @@ impl From<Taken> for Earlier {
             task: taken.task,
             now: taken.commit.clone(),
             had: taken.commit,
+            closed: None,
         }
     }
 }
@@ -79,30 +97,103 @@ impl Task {
     /// Whether an earlier task has changed since, so that a person has to look at the task.
     #[must_use]
     pub fn is_behind(&self) -> bool {
-        self.changed_earlier().next().is_some()
+        self.changed_earlier().next().is_some() || self.update_conflict.is_some()
     }
 
-    /// How an earlier task changed, if one did, and the task has ended but is not closed.
-    /// `None` if the reason of the state says it already, because the last run found it.
+    /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
+    /// Nook could not update the task after the merge and does not try that again.
+    #[must_use]
+    pub fn needs_update(&self) -> bool {
+        self.is_behind() || { self.push_failed.as_ref() }.is_some_and(|failed| failed.in_update)
+    }
+
+    /// Whether an update can bring something in. After a squash only git can tell, so the
+    /// merge of an earlier task is enough as long as there is no pull request.
+    #[must_use]
+    pub fn may_need_update(&self) -> bool {
+        let is_merged = self.earlier.iter().any(Earlier::is_merged);
+        self.is_behind() || is_merged && self.pull_request.is_none()
+    }
+
+    /// Why it is too early for a pull request of the task, if it is. One that is open
+    /// already does not wait for a merge.
+    #[must_use]
+    pub fn too_early(&self) -> Option<String> {
+        if let Some(changed) = self.changed_earlier().next() {
+            return Some(changed.change());
+        }
+        if let Some(conflict) = &self.update_conflict {
+            return Some(format!(
+                "the last changes of {} conflict in {}",
+                conflict.built_on.tasks(),
+                conflict.files.join(", ")
+            ));
+        }
+        let status = self.pull_request_status.as_ref();
+        let is_open = status.map_or(self.pull_request.is_some(), |status| {
+            status.state == PullRequestState::Open
+        });
+        if is_open {
+            return None;
+        }
+        // One without a commit has nothing that could be merged.
+        let waits_for: Vec<_> = { self.earlier.iter() }
+            .filter(|earlier| !earlier.is_merged() && earlier.now.is_some())
+            .map(|earlier| match earlier.closed {
+                Some(state) => format!("task {} ({state})", earlier.task),
+                None => format!("task {}", earlier.task),
+            })
+            .collect();
+        (!waits_for.is_empty())
+            .then(|| format!("it waits for the merge of {}", waits_for.join(" and ")))
+    }
+
+    /// What the user has to know about the earlier tasks, if the task has ended but is not
+    /// closed: that one has changed since, or that the pull request waits for them. `None` if
+    /// the reason of the state says it already, because the last run found it.
     #[must_use]
     pub fn about_earlier(&self) -> Option<String> {
         let is_open = self.state.is_finished() && !self.state.is_closed();
-        { self.changed_earlier().next() }
-            .map(Earlier::change)
-            .filter(|about| is_open && !self.reason.contains(about))
+        { self.too_early() }
+            .filter(|_| is_open && (self.is_behind() || lacks_commit(self)))
+            .filter(|about| !self.reason.contains(about))
+    }
+
+    /// Forgets a conflict with another commit of an earlier task than it has now.
+    fn leave_old_conflict(&mut self) {
+        let earlier = &self.earlier;
+        let is_now =
+            |of: &Taken| { earlier.iter() }.any(|it| (it.task, &it.now) == (of.task, &of.commit));
+        self.update_conflict
+            .take_if(|conflict| !conflict.built_on.of.iter().all(is_now));
     }
 }
 
 /// Finds out for each of `tasks` what the earlier ones that it has the changes of are now.
 pub(crate) fn look(tasks: &mut BTreeMap<TaskId, Task>) {
     let now: BTreeMap<_, _> = { tasks.values() }
-        .map(|task| (task.id, task.commit.clone()))
+        .map(|task| (task.id, (task.commit.clone(), closed(task))))
         .collect();
-    for earlier in tasks.values_mut().flat_map(|task| &mut task.earlier) {
-        if let Some(commit) = now.get(&earlier.task) {
-            earlier.now.clone_from(commit);
+    for task in tasks.values_mut() {
+        for earlier in &mut task.earlier {
+            if let Some((commit, closed)) = now.get(&earlier.task) {
+                earlier.now.clone_from(commit);
+                earlier.closed = *closed;
+            }
         }
+        task.leave_old_conflict();
     }
+}
+
+/// The state that `task` was closed in, see [`Earlier::closed`]. It becomes Merged a moment
+/// before the commit that GitHub named is recorded.
+fn closed(task: &Task) -> Option<TaskState> {
+    let status = task.pull_request_status.as_ref();
+    let is_known = status.is_some_and(|status| status.state == PullRequestState::Merged);
+    Some(task.state).filter(|state| match state {
+        TaskState::Merged => is_known,
+        state => state.is_closed(),
+    })
 }
 
 /// What the branch of `task` is built on by now, if it has got newer changes of the earlier
@@ -124,10 +215,12 @@ pub(crate) fn taken_since(
         }
         Ok(false)
     };
-    if let Some(update) = &history.update
-        && has(&update.built_on.start)?
-    {
-        return Ok(Some(update.built_on.clone()));
+    let update = history.update.as_ref().map(|update| &update.built_on);
+    let conflict = { history.update_conflict.as_ref() }.map(|conflict| &conflict.built_on);
+    for built_on in update.into_iter().chain(conflict) {
+        if has(&built_on.start)? {
+            return Ok(Some(built_on.clone()));
+        }
     }
     let mut starts = Bases::default();
     let mut of = Vec::new();
@@ -152,20 +245,28 @@ pub(crate) fn taken_since(
     }))
 }
 
+/// What a merge of newer changes into the commit of a task gives.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Merged {
+    /// The commit has all of them.
+    Nothing,
+    To(Update),
+    Conflict(UpdateConflict),
+}
+
 /// Merges the changes in `built_on`, where the task `id` would start now, into its `commit`,
-/// whose changes are compared with `old`. No branch moves. Returns `None` if the commit has
-/// them all.
+/// whose changes are compared with `old`. No branch moves.
 ///
 /// # Errors
 ///
-/// Fails if they conflict with those of the task, and if git fails.
+/// Fails if git fails.
 pub(crate) fn update(
     repo: &Path,
     id: TaskId,
     mut built_on: BuiltOn,
     commit: &str,
     old: &str,
-) -> Result<Option<Update>, Error> {
+) -> Result<Merged, Error> {
     let tree = |commit: &str| {
         let tree = format!("{commit}^{{tree}}");
         let tree = git(repo, ["rev-parse", "--verify", &tree]).text()?;
@@ -175,27 +276,50 @@ pub(crate) fn update(
     let is_on_top = is_ancestor(repo, old, &new)?;
     let new_tree = tree(&new)?;
     if is_ancestor(repo, &new, commit)? && (is_on_top || new_tree == tree(old)?) {
-        return Ok(None);
+        return Ok(Merged::Nothing);
     }
     if !is_on_top {
         built_on.start = commit_tree(repo, id, &new_tree, [&new, old])?;
     }
     let merged = merge(repo, commit, &built_on.start)?;
     if !merged.files.is_empty() {
-        let tasks = { built_on.of.iter() }.map(|of| format!("task {}", of.task));
-        return Err(Error::other(format!(
-            "the last changes of {} conflict with those of task {id} in {}, so it was not \
-             updated",
-            tasks.collect::<Vec<_>>().join(" and "),
-            merged.files.join(", ")
-        )));
+        return Ok(Merged::Conflict(UpdateConflict {
+            commit: commit.to_owned(),
+            built_on,
+            files: merged.files,
+        }));
     }
     let parents = [commit, built_on.start.as_str()];
-    Ok(Some(Update {
+    Ok(Merged::To(Update {
         commit: commit.to_owned(),
         merged: commit_tree(repo, id, &merged.tree, parents)?,
         built_on,
     }))
+}
+
+impl Push<'_> {
+    /// Whether the pull request would show changes of an earlier task that was merged as its
+    /// own: the base branch on GitHub has them, but not the commit on which the branch is
+    /// built. That is so after a squash and a rebase.
+    pub(crate) fn shows_others(&self, store: &EventStore) -> Result<bool, Error> {
+        let task = store.task(self.id)?;
+        for earlier in task.earlier.iter().filter(|earlier| earlier.is_merged()) {
+            let status = store.task(earlier.task)?.pull_request_status;
+            let status = status.filter(|status| status.base == self.base);
+            let Some(named) = status.and_then(|status| status.base_commit) else {
+                continue;
+            };
+            fetch(self.repo, self.environment, &named)?;
+            let history = store.history(self.id)?;
+            let (commit, changes) = recheck::verified(self.id, &history)?;
+            let has_only_its_own = is_ancestor(self.repo, &named, commit)?
+                || is_ancestor(self.repo, &changes.base_commit, &named)?;
+            if !has_only_its_own {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 #[cfg(test)]
@@ -204,8 +328,12 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::event::{BuiltOn, Taken, Update};
-    use super::{Earlier, look, taken_since, update};
+    use super::event::samples::sample_conflict;
+    use super::event::{BuiltOn, Taken, Update, UpdateConflict};
+    use super::{Earlier, Merged, look, taken_since, update};
+    use crate::event::PushFailed;
+    use crate::pull_request::event::samples::{sample_pull_request, sample_status};
+    use crate::pull_request::{PullRequestState, PullRequestStatus};
     use crate::task::history::History;
     use crate::task::samples::task;
     use crate::task::{Task, TaskId, TaskState};
@@ -220,6 +348,22 @@ mod tests {
             task: id(number),
             had: had.map(str::to_owned),
             now: now.map(str::to_owned),
+            closed: None,
+        }
+    }
+
+    /// The task `number`, which has not changed and was closed in this state, if it was.
+    fn closed(number: u64, closed: Option<TaskState>) -> Earlier {
+        Earlier {
+            closed,
+            ..earlier(number, Some("c1"), Some("c1"))
+        }
+    }
+
+    fn status(state: PullRequestState) -> PullRequestStatus {
+        PullRequestStatus {
+            state,
+            ..sample_status()
         }
     }
 
@@ -259,6 +403,119 @@ mod tests {
         assert!(task.is_behind());
         let found: Vec<_> = task.changed_earlier().map(|it| it.task).collect();
         assert_eq!(found, [id(4)]);
+        let conflicts = Task {
+            update_conflict: Some(Box::new(sample_conflict())),
+            ..later(TaskState::Passed, vec![earlier(1, Some("c1"), Some("c1"))])
+        };
+        assert!(conflicts.is_behind());
+    }
+
+    #[test]
+    fn a_task_needs_an_update_after_a_change_and_if_nook_could_not_make_one() {
+        let failed = |in_update| Task {
+            push_failed: Some(PushFailed {
+                commit: "c1".to_owned(),
+                detail: "git merge failed".to_owned(),
+                in_update,
+            }),
+            ..later(TaskState::Passed, vec![closed(1, None)])
+        };
+        let changed = later(TaskState::Passed, vec![earlier(1, Some("c1"), Some("c2"))]);
+        assert!(changed.needs_update());
+        assert!(failed(true).needs_update());
+        assert!(!failed(false).needs_update());
+        assert!(!later(TaskState::Passed, vec![closed(1, None)]).needs_update());
+    }
+
+    #[test]
+    fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
+        let task = |earlier| later(TaskState::Passed, vec![earlier]);
+        let pushed = |earlier| Task {
+            pull_request: Some(sample_pull_request()),
+            ..task(earlier)
+        };
+        let merged = || closed(1, Some(TaskState::Merged));
+        let changed = || earlier(1, Some("c1"), Some("c2"));
+
+        assert!(!task(closed(1, None)).may_need_update());
+        assert!(!task(closed(1, Some(TaskState::Dropped))).may_need_update());
+        assert!(task(merged()).may_need_update());
+        assert!(!pushed(merged()).may_need_update());
+        assert!(task(changed()).may_need_update());
+        assert!(pushed(changed()).may_need_update());
+    }
+
+    #[test]
+    fn a_pull_request_waits_for_every_earlier_task_that_is_not_merged() {
+        let too_early = |earlier| later(TaskState::Passed, earlier).too_early();
+        let merged = || closed(1, Some(TaskState::Merged));
+
+        assert_eq!(too_early(Vec::new()), None);
+        assert_eq!(too_early(vec![merged()]), None);
+        // Nothing of it is ever merged.
+        assert_eq!(too_early(vec![merged(), earlier(3, None, None)]), None);
+        for (earlier, says) in [
+            (
+                vec![merged(), closed(3, None)],
+                "it waits for the merge of task 3",
+            ),
+            (
+                vec![closed(1, None), closed(3, Some(TaskState::Dropped))],
+                "it waits for the merge of task 1 and task 3 (dropped)",
+            ),
+        ] {
+            assert_eq!(too_early(earlier).as_deref(), Some(says));
+        }
+    }
+
+    #[test]
+    fn an_open_pull_request_waits_for_a_change_but_not_for_a_merge() {
+        let task = |earlier, status| Task {
+            pull_request: Some(sample_pull_request()),
+            pull_request_status: status,
+            ..later(TaskState::Passed, vec![earlier])
+        };
+        let waits = Some("it waits for the merge of task 1".to_owned());
+        for (status, expected) in [
+            (None, None),
+            (Some(status(PullRequestState::Open)), None),
+            (Some(status(PullRequestState::Closed)), waits),
+        ] {
+            assert_eq!(task(closed(1, None), status).too_early(), expected);
+        }
+        let changed = task(
+            earlier(1, Some("c1"), Some("c2")),
+            Some(status(PullRequestState::Open)),
+        );
+        let says = "task 1 has commit c2 now, and this one has its commit c1";
+        assert_eq!(changed.too_early().as_deref(), Some(says));
+        let conflicts = Task {
+            update_conflict: Some(Box::new(sample_conflict())),
+            ..task(closed(1, None), Some(status(PullRequestState::Open)))
+        };
+        let says = "the last changes of task 1 conflict in src/lib.rs";
+        assert_eq!(conflicts.too_early().as_deref(), Some(says));
+    }
+
+    #[test]
+    fn a_task_says_that_its_pull_request_waits_only_if_one_would_open() {
+        let task = |state| Task {
+            commit: Some("c2".to_owned()),
+            ..later(state, vec![closed(1, None)])
+        };
+        let waits = Some("it waits for the merge of task 1".to_owned());
+        assert_eq!(task(TaskState::Passed).about_earlier(), waits);
+        assert_eq!(task(TaskState::NeedsReview).about_earlier(), None);
+        let failed = PushFailed {
+            commit: "c2".to_owned(),
+            detail: "no remote".to_owned(),
+            in_update: false,
+        };
+        let failed = Task {
+            push_failed: Some(failed),
+            ..task(TaskState::Passed)
+        };
+        assert_eq!(failed.about_earlier(), None);
     }
 
     #[test]
@@ -318,6 +575,57 @@ mod tests {
         assert_eq!(Earlier::from(taken), earlier(1, Some("c1"), Some("c1")));
     }
 
+    #[test]
+    fn an_earlier_task_is_merged_once_github_named_the_commit_that_has_its_changes() {
+        use PullRequestState::{Merged, Open};
+        for (state, on_github, expected) in [
+            (TaskState::Passed, None, None),
+            (TaskState::Passed, Some(Merged), None),
+            (TaskState::Merged, Some(Open), None),
+            (TaskState::Merged, Some(Merged), Some(TaskState::Merged)),
+            (TaskState::Dropped, None, Some(TaskState::Dropped)),
+            (TaskState::Cleaned, Some(Open), Some(TaskState::Cleaned)),
+        ] {
+            let first = Task {
+                commit: Some("c1".to_owned()),
+                pull_request_status: on_github.map(status),
+                ..task(state)
+            };
+            let second = later(TaskState::Passed, vec![closed(1, None)]);
+            let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
+
+            look(&mut tasks);
+
+            assert_eq!(tasks[&id(2)].earlier[0].closed, expected, "{state}");
+        }
+    }
+
+    #[test]
+    fn a_conflict_is_known_as_long_as_every_earlier_task_has_the_commit_that_it_is_with() {
+        let mut conflict = sample_conflict();
+        conflict.built_on.of.push(Taken {
+            task: id(3),
+            commit: None,
+        });
+        for (commit, is_known) in [("c2", true), ("c3", false)] {
+            let first = Task {
+                commit: Some(commit.to_owned()),
+                ..task(TaskState::Passed)
+            };
+            let both = vec![earlier(1, Some("c1"), Some("c2")), earlier(3, None, None)];
+            let second = Task {
+                update_conflict: Some(Box::new(conflict.clone())),
+                ..later(TaskState::Passed, both)
+            };
+            let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
+
+            look(&mut tasks);
+
+            let found = tasks[&id(2)].update_conflict.is_some();
+            assert_eq!(found, is_known, "{commit}");
+        }
+    }
+
     /// A repository with the commit `base` on `main`, `first` of task 1 on top of it, and
     /// `second`, which task 1 has now, on top of that. HEAD is at `first`.
     struct Fixture {
@@ -374,8 +682,14 @@ mod tests {
             }
         }
 
+        /// What was made, or `None` if there is nothing to bring in.
         fn update(&self, start: &str, commit: &str, old: &str) -> Option<Update> {
-            update(self.repo.path(), id(2), self.built_on(start), commit, old).unwrap()
+            let built_on = self.built_on(start);
+            match update(self.repo.path(), id(2), built_on, commit, old).unwrap() {
+                Merged::To(update) => Some(update),
+                Merged::Nothing => None,
+                Merged::Conflict(conflict) => panic!("{conflict:?}"),
+            }
         }
 
         fn show(&self, commit: &str, args: &[&str]) -> String {
@@ -492,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn an_update_that_conflicts_is_refused() {
+    fn a_branch_has_the_changes_of_an_update_that_conflicted_once_an_agent_merged_it() {
         let repo = Fixture::new();
         let mine = repo.task("code", "ours\n");
         let mut built_on = repo.built_on(&repo.second);
@@ -500,11 +814,28 @@ mod tests {
             task: id(3),
             commit: None,
         });
+        assert_eq!(built_on.tasks(), "task 1 and task 3");
 
-        let refused = update(repo.repo.path(), id(2), built_on, &mine, &repo.first);
+        let found = update(
+            repo.repo.path(),
+            id(2),
+            built_on.clone(),
+            &mine,
+            &repo.first,
+        );
 
-        let says = "the last changes of task 1 and task 3 conflict with those of task 2 in code, \
-                    so it was not updated";
-        assert_eq!(refused.unwrap_err().to_string(), says);
+        let conflict = UpdateConflict {
+            commit: mine,
+            built_on: built_on.clone(),
+            files: vec!["code".to_owned()],
+        };
+        assert_eq!(found.unwrap(), Merged::Conflict(conflict.clone()));
+        let mut history = History::default();
+        history.update_conflict = Some(conflict);
+        let task = later(TaskState::Running, vec![]);
+        assert_eq!(repo.taken(&task, &history), None);
+        repo.repo
+            .git(&["merge", "-q", "-s", "ours", "-m", "solved", &repo.second]);
+        assert_eq!(repo.taken(&task, &history), Some(built_on));
     }
 }

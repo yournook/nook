@@ -167,7 +167,9 @@ async fn without_the_limit_every_project_fills_its_own_slots() {
     let fixture = Fixture::new("");
     for project in ["a", "b", "c"] {
         for state in [Preparing, Preparing, Queued] {
-            assert_eq!(fixture.request(project).await.state, state, "{project}");
+            let task = fixture.request(project).await;
+            let tasks = fixture.scheduler.tasks(&project_of(project)).await;
+            assert_eq!(task.state, state, "{tasks:#?}");
         }
         assert_eq!(fixture.why(project).await, "all 2 slots are in use");
     }

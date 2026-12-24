@@ -119,7 +119,7 @@ impl<'de> Deserialize<'de> for Kind {
 #[cfg(test)]
 mod tests {
     use super::Kind;
-    use crate::Adapter;
+    use crate::{Adapter, Sandbox};
 
     #[test]
     fn a_kind_is_its_name_and_an_unknown_one_lists_those_that_there_are() {
@@ -177,7 +177,7 @@ mod tests {
             "other"
         }
 
-        fn template(&self, _: &[&str]) -> String {
+        fn template(&self, _: &[&str], _: &Sandbox) -> String {
             String::new()
         }
     }

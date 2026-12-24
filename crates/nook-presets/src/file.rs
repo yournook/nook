@@ -45,21 +45,38 @@ pub struct Draft {
     pub copied: Vec<&'static str>,
 }
 
+/// What an agent needs so that it can run the gates of a project itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Needs {
+    /// How the commands start, which can have any further arguments.
+    pub commands: Vec<&'static str>,
+    /// The directories outside of the worktree that they write to.
+    pub write: Vec<&'static str>,
+    /// Whether they need a server on this machine.
+    pub localhost: bool,
+}
+
 /// The `nook.toml` for the project with the top directory `dir`, which is of all the kinds
 /// `presets`. It has only what applies to that project.
 ///
-/// `is_tracked` tells whether Git has a file. `agent` gives the text of an `[[agent]]` that may
-/// run the commands it gets, with any further arguments.
+/// `is_tracked` tells whether Git has a file. `agent` gives the text of an `[[agent]]` that has
+/// what it needs.
 #[must_use]
 pub fn draft(
     dir: &Path,
     presets: &[&'static Preset],
     is_tracked: impl Fn(&str) -> bool,
-    agent: impl FnOnce(&[&str]) -> String,
+    agent: impl FnOnce(&Needs) -> String,
 ) -> Draft {
     let gates = gates(dir, presets);
     let has_gate = !gates.is_empty();
-    let commands = distinct(gates.iter().map(|(_, gate)| gate.agent_runs));
+    let write = presets.iter().flat_map(|preset| preset.write);
+    let write = write.filter(|write| (write.applies)(dir));
+    let needs = Needs {
+        commands: distinct(gates.iter().map(|(_, gate)| gate.agent_runs)),
+        write: distinct(write.flat_map(|write| write.dirs).copied()),
+        localhost: presets.iter().any(|preset| (preset.localhost)(dir)),
+    };
 
     let review_gates = distinct(presets.iter().filter_map(|preset| preset.review_gate));
     let review_gates = or_example(review_gates, REVIEW_GATE);
@@ -98,7 +115,7 @@ pub fn draft(
     let text = TEMPLATE
         .replace("{max_parallel}", &max_parallel)
         .replace("{env}", &env)
-        .replace("{agent}", &agent(&commands))
+        .replace("{agent}", &agent(&needs))
         .replace("{gates}", &or_example(gates.iter().map(gate), NO_GATE))
         .replace("{review_gate}", &commented(&review_gates))
         .replace("{protect}", &or_example(protect, PROTECT))
@@ -229,7 +246,7 @@ mod tests {
     use toml::{Table, Value};
 
     use super::draft;
-    use crate::{Env, Gate, Parallel, Preset, Rule, Setup};
+    use crate::{Env, Gate, Needs, Parallel, Preset, Rule, Setup, Write};
 
     static WEB: Preset = Preset {
         name: "web",
@@ -254,6 +271,17 @@ mod tests {
             why: "The setup\ndid it.",
             applies: |dir| dir.join("skip").exists(),
         }],
+        write: &[
+            Write {
+                dirs: &["~/.web", "~/.cache"],
+                applies: |_| true,
+            },
+            Write {
+                dirs: &["~/.lint", "~/.cache"],
+                applies: |dir| dir.join("lint").exists(),
+            },
+        ],
+        localhost: |dir| dir.join("port").exists(),
         gates: &[
             Gate {
                 name: "lint",
@@ -301,8 +329,8 @@ mod tests {
             std::fs::write(dir.path().join(file), "").unwrap();
         }
         let is_tracked = |file: &str| file == ".env.shared";
-        let draft = draft(dir.path(), presets, is_tracked, |commands| {
-            format!("[[agent]]\nargs = {commands:?}\n")
+        let draft = draft(dir.path(), presets, is_tracked, |needs| {
+            format!("[[agent]]\nargs = {:?}\n", needs.commands)
         });
         assert!(!draft.text.contains("}\n"), "{}", draft.text);
         (draft.text.parse().expect(&draft.text), draft.has_gate)
@@ -382,6 +410,38 @@ mod tests {
         let all = "web install --as \"ci\" && web build && web prepare";
         assert_eq!(setup.as_str(), Some(all));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn the_agent_gets_what_the_programs_of_every_kind_need_and_each_only_once() {
+        let needs = |files: &[&str]| {
+            let dir = tempfile::tempdir().unwrap();
+            for file in files {
+                std::fs::write(dir.path().join(file), "").unwrap();
+            }
+            let mut found = None;
+            let presets = [&WEB, preset("none")];
+            let _ = draft(
+                dir.path(),
+                &presets,
+                |_| false,
+                |needs| {
+                    found = Some(needs.clone());
+                    String::new()
+                },
+            );
+            found.unwrap()
+        };
+        let expected = |write: &[&'static str], localhost| Needs {
+            commands: vec!["web run"],
+            write: write.to_vec(),
+            localhost,
+        };
+        assert_eq!(needs(&[]), expected(&["~/.web", "~/.cache"], false));
+        assert_eq!(
+            needs(&["lint", "port"]),
+            expected(&["~/.web", "~/.cache", "~/.lint"], true)
+        );
     }
 
     #[test]

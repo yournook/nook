@@ -36,7 +36,7 @@ pub struct AgentExtended {
     /// The names of the variables, in order. Their values are left out, because they can
     /// have settings of the user in them.
     pub variables: Vec<String>,
-    /// The sandbox that Nook turned on, with the hosts that it reaches. Events older than
+    /// The sandbox that Nook turned on, with what it opens. Events older than
     /// this field have none, because there was none.
     #[serde(default)]
     pub sandbox: Option<Sandbox>,
@@ -118,8 +118,19 @@ pub(crate) mod samples {
             variables: vec!["AGENT_CONFIG".to_owned()],
             sandbox: Some(Sandbox {
                 hosts: vec!["crates.io".to_owned()],
+                write: vec!["~/.cache/tool".to_owned()],
+                localhost: true,
             }),
         }
+    }
+
+    #[test]
+    fn a_sandbox_from_before_it_could_open_more_reached_only_its_hosts() {
+        let mut recorded = serde_json::to_value(sample_extended()).unwrap();
+        recorded["sandbox"] = serde_json::json!({ "hosts": ["crates.io"] });
+        let old: AgentExtended = serde_json::from_value(recorded).unwrap();
+        let expected = "a sandbox for its commands, which reach only crates.io";
+        assert_eq!(old.describe()[0], expected);
     }
 
     #[test]

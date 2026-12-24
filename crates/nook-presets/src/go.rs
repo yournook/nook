@@ -1,7 +1,7 @@
 //! Go projects, which are a module.
 
 use crate::rules::{CI, MIGRATIONS};
-use crate::{Gate, Parallel, Preset, Rule, Setup};
+use crate::{Gate, Parallel, Preset, Rule, Setup, Write};
 
 pub(crate) static GO: Preset = Preset {
     name: "go",
@@ -13,6 +13,12 @@ pub(crate) static GO: Preset = Preset {
     }],
     prepare: &[],
     env: &[],
+    // Without its build cache, Go builds nothing. The setup has filled the module cache.
+    write: &[Write {
+        dirs: &["~/Library/Caches/go-build", "~/.cache/go-build"],
+        applies: |_| true,
+    }],
+    localhost: |_| false,
     gates: &[
         // Only the files of the task: another version of gofmt than that of the project may
         // list files which no task touched. git reads the names from the diff, and no file
@@ -84,7 +90,7 @@ exclusive = true"#,
 mod tests {
     use std::process::Command;
 
-    use crate::fixture::{allowed, file, gates, setup};
+    use crate::fixture::{allowed, file, gates, needs_localhost, setup, writes};
 
     #[test]
     fn a_module_is_downloaded_formatted_vetted_and_tested() {
@@ -96,6 +102,9 @@ mod tests {
         let others = [("vet", "go vet ./..."), ("test", "go test ./...")];
         assert_eq!(gates[1..], others);
         assert_eq!(allowed(&file), ["gofmt", "go vet", "go test"]);
+        let caches = ["~/Library/Caches/go-build", "~/.cache/go-build"];
+        assert_eq!(writes(&file), caches);
+        assert!(!needs_localhost(&file));
     }
 
     #[test]

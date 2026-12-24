@@ -3,6 +3,9 @@
 //!
 //! Hooks run outside of it, so `nook hook` reaches the daemon without an opening.
 
+use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
+
 use serde_json::{Map, Value, json};
 
 use crate::Sandbox;
@@ -11,8 +14,18 @@ use crate::Sandbox;
 /// would not start either, but does not say what to install.
 pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat", "socat")];
 
-/// Turns the sandbox on in `settings`, which can have settings of the user for it.
-pub(super) fn turn_on(settings: &mut Map<String, Value>, sandbox: &Sandbox) -> Result<(), String> {
+/// Where PostgreSQL and MySQL listen on macOS unless they are told otherwise. Many programs
+/// connect there and not to a port. `/tmp` is a link to `/private/tmp` there, and one of the two
+/// paths opens a socket for both.
+const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
+
+/// Turns the sandbox on in `settings`, which can have settings of the user for it. The agent has
+/// the variables `environment`.
+pub(super) fn turn_on(
+    settings: &mut Map<String, Value>,
+    sandbox: &Sandbox,
+    environment: &BTreeMap<OsString, OsString>,
+) -> Result<(), String> {
     let own = object_in(settings, "sandbox", "sandbox")?;
     if own.contains_key("excludedCommands") {
         return Err(
@@ -32,16 +45,60 @@ pub(super) fn turn_on(settings: &mut Map<String, Value>, sandbox: &Sandbox) -> R
     // Otherwise commands in the sandbox may run although the user did not allow them.
     own.entry("autoAllowBashIfSandboxed")
         .or_insert_with(|| false.into());
+    let writable = sandbox.writable(environment)?;
+    let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
+    set(
+        filesystem,
+        "allowWrite",
+        json!(writable),
+        "`sandbox.filesystem.allowWrite` is in its settings: name these directories in \
+         `sandbox_write` of its [[agent]] instead",
+    )?;
     let network = object_in(own, "network", "sandbox.network")?;
-    if network.contains_key("allowedDomains") {
-        return Err(
-            "`sandbox.network.allowedDomains` is in its settings: name these hosts in \
-             `sandbox_hosts` of its [[agent]] instead"
-                .to_owned(),
-        );
+    set(
+        network,
+        "allowedDomains",
+        json!(sandbox.hosts),
+        "`sandbox.network.allowedDomains` is in its settings: name these hosts in \
+         `sandbox_hosts` of its [[agent]] instead",
+    )?;
+    set(
+        network,
+        "allowLocalBinding",
+        json!(sandbox.localhost),
+        "`sandbox.network.allowLocalBinding` is in its settings: set `sandbox_localhost` of its \
+         [[agent]] instead",
+    )?;
+    if sandbox.localhost {
+        let sockets = { network.entry("allowUnixSockets") }.or_insert_with(|| json!([]));
+        let sockets = sockets
+            .as_array_mut()
+            .ok_or("`sandbox.network.allowUnixSockets` in its settings is not a list")?;
+        sockets.extend(DATABASES.map(Value::from));
+        // Tests talk over sockets of their own there, such as the parallel ones of Rails. A
+        // directory opens all sockets below it.
+        sockets.push(temporary(environment).into());
     }
-    network.insert("allowedDomains".to_owned(), json!(sandbox.hosts));
     Ok(())
+}
+
+/// The directory for temporary files that Claude Code gives to commands in the sandbox, for an
+/// agent with the variables `environment`. All agents of the user share it.
+fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {
+    let parent = environment.get(OsStr::new("CLAUDE_CODE_TMPDIR"));
+    let parent = parent.and_then(|dir| dir.to_str());
+    let parent = parent.filter(|dir| !dir.is_empty()).unwrap_or("/tmp");
+    let user = rustix::process::getuid().as_raw();
+    format!("{}/claude-{user}", parent.trim_end_matches('/'))
+}
+
+/// Adds `key` to `table`. Fails with `taken` if the user has it there, because the `[[agent]]`
+/// has a key for it, which Nook checks and shows.
+fn set(table: &mut Map<String, Value>, key: &str, value: Value, taken: &str) -> Result<(), String> {
+    match table.insert(key.to_owned(), value) {
+        None => Ok(()),
+        Some(_) => Err(taken.to_owned()),
+    }
 }
 
 /// The object `key` in `parent`, which is created if it is missing. `path` is its name for the
@@ -60,17 +117,33 @@ fn object_in<'a>(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
+    use std::collections::BTreeMap;
+
+    use serde_json::{Map, Value, json};
 
     use super::turn_on;
     use crate::Sandbox;
 
-    /// The settings `own` with a sandbox that reaches `hosts`.
-    fn turned_on(own: &Value, hosts: &[&str]) -> Result<Value, String> {
+    /// The settings `own` with `sandbox`, for an agent whose home does not exist.
+    fn turned_on(own: &Value, sandbox: &Sandbox) -> Result<Value, String> {
         let mut settings = own.as_object().unwrap().clone();
-        let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
-        turn_on(&mut settings, &Sandbox { hosts })?;
+        let environment = BTreeMap::from([("HOME".into(), "/no-home/me".into())]);
+        turn_on(&mut settings, sandbox, &environment)?;
         Ok(Value::Object(settings))
+    }
+
+    fn reaching(hosts: &[&str]) -> Sandbox {
+        Sandbox {
+            hosts: hosts.iter().map(|&host| host.to_owned()).collect(),
+            ..Sandbox::default()
+        }
+    }
+
+    fn with_localhost() -> Sandbox {
+        Sandbox {
+            localhost: true,
+            ..Sandbox::default()
+        }
     }
 
     #[test]
@@ -81,9 +154,63 @@ mod tests {
                 "failIfUnavailable": true,
                 "allowUnsandboxedCommands": false,
                 "autoAllowBashIfSandboxed": false,
-                "network": { "allowedDomains": hosts },
+                "filesystem": { "allowWrite": [] },
+                "network": { "allowedDomains": hosts, "allowLocalBinding": false },
             } });
-            assert_eq!(turned_on(&json!({}), hosts), Ok(expected));
+            assert_eq!(turned_on(&json!({}), &reaching(hosts)), Ok(expected));
+        }
+    }
+
+    #[test]
+    fn the_directories_of_the_agent_are_open_and_one_that_undoes_the_sandbox_is_an_error() {
+        let writing = |write: &[&str]| Sandbox {
+            write: write.iter().map(|&dir| dir.to_owned()).collect(),
+            ..Sandbox::default()
+        };
+        let settings = turned_on(&json!({}), &writing(&["~/.cache/uv", "/no-cache"]));
+        assert_eq!(
+            settings.unwrap()["sandbox"]["filesystem"],
+            json!({ "allowWrite": ["/no-home/me/.cache/uv", "/no-cache"] })
+        );
+        let error = turned_on(&json!({}), &writing(&["/no-home/me"])).unwrap_err();
+        assert!(error.contains("get around the sandbox"), "{error}");
+    }
+
+    #[test]
+    fn this_machine_is_open_with_its_databases_and_the_sockets_of_the_user() {
+        let temporary = format!("/tmp/claude-{}", rustix::process::getuid().as_raw());
+        let opened = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock", &temporary];
+        let own = json!({ "sandbox": { "network": { "allowUnixSockets": ["/run/a.sock"] } } });
+        for (own, sockets) in [
+            (json!({}), opened.to_vec()),
+            (own, [&["/run/a.sock"][..], &opened].concat()),
+        ] {
+            let settings = turned_on(&own, &with_localhost()).unwrap();
+            assert_eq!(
+                settings["sandbox"]["network"],
+                json!({
+                    "allowedDomains": [],
+                    "allowLocalBinding": true,
+                    "allowUnixSockets": sockets,
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn the_sockets_of_tests_are_open_where_claude_code_is_told_to_keep_temporary_files() {
+        let user = rustix::process::getuid().as_raw();
+        for (dir, parent) in [
+            ("/scratch", "/scratch"),
+            ("/scratch/", "/scratch"),
+            ("", "/tmp"),
+        ] {
+            let mut settings = Map::new();
+            let environment = BTreeMap::from([("CLAUDE_CODE_TMPDIR".into(), dir.into())]);
+            turn_on(&mut settings, &with_localhost(), &environment).unwrap();
+            let sockets = &settings["sandbox"]["network"]["allowUnixSockets"];
+            let last = sockets.as_array().unwrap().last().unwrap();
+            assert_eq!(last, &format!("{parent}/claude-{user}"), "{dir:?}");
         }
     }
 
@@ -94,18 +221,22 @@ mod tests {
             "failIfUnavailable": false,
             "allowUnsandboxedCommands": true,
             "autoAllowBashIfSandboxed": true,
-            "filesystem": { "allowWrite": ["~/.npm"] },
-            "network": { "allowLocalBinding": true },
+            "filesystem": { "denyRead": ["~/.aws"] },
+            "network": { "allowUnixSockets": ["/run/a.sock"] },
         } });
         let expected = json!({ "model": "haiku", "sandbox": {
             "enabled": true,
             "failIfUnavailable": true,
             "allowUnsandboxedCommands": false,
             "autoAllowBashIfSandboxed": true,
-            "filesystem": { "allowWrite": ["~/.npm"] },
-            "network": { "allowLocalBinding": true, "allowedDomains": ["crates.io"] },
+            "filesystem": { "denyRead": ["~/.aws"], "allowWrite": [] },
+            "network": {
+                "allowUnixSockets": ["/run/a.sock"],
+                "allowedDomains": ["crates.io"],
+                "allowLocalBinding": false,
+            },
         } });
-        assert_eq!(turned_on(&own, &["crates.io"]), Ok(expected));
+        assert_eq!(turned_on(&own, &reaching(&["crates.io"])), Ok(expected));
     }
 
     #[test]
@@ -113,8 +244,16 @@ mod tests {
         for (own, reason) in [
             (json!(true), "`sandbox` in its settings is not an object"),
             (
+                json!({ "filesystem": [] }),
+                "`sandbox.filesystem` in its settings is not an object",
+            ),
+            (
                 json!({ "network": [] }),
                 "`sandbox.network` in its settings is not an object",
+            ),
+            (
+                json!({ "network": { "allowUnixSockets": true } }),
+                "`sandbox.network.allowUnixSockets` in its settings is not a list",
             ),
             (
                 json!({ "excludedCommands": ["docker"] }),
@@ -122,12 +261,22 @@ mod tests {
                  sandbox: take it out, or set sandbox = false in its [[agent]]",
             ),
             (
+                json!({ "filesystem": { "allowWrite": ["~/.npm"] } }),
+                "`sandbox.filesystem.allowWrite` is in its settings: name these directories in \
+                 `sandbox_write` of its [[agent]] instead",
+            ),
+            (
                 json!({ "network": { "allowedDomains": ["github.com"] } }),
                 "`sandbox.network.allowedDomains` is in its settings: name these hosts in \
                  `sandbox_hosts` of its [[agent]] instead",
             ),
+            (
+                json!({ "network": { "allowLocalBinding": true } }),
+                "`sandbox.network.allowLocalBinding` is in its settings: set `sandbox_localhost` \
+                 of its [[agent]] instead",
+            ),
         ] {
-            let error = turned_on(&json!({ "sandbox": own }), &[]);
+            let error = turned_on(&json!({ "sandbox": own }), &with_localhost());
             assert_eq!(error, Err(reason.to_owned()));
         }
     }

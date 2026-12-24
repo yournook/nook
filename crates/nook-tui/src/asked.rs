@@ -425,7 +425,7 @@ mod tests {
         };
         assert_eq!(shown(&details(vec![run.clone()])), expected("no sandbox"));
 
-        run.added.sandbox = Some(Sandbox { hosts: Vec::new() });
+        run.added.sandbox = Some(Sandbox::default());
         let reaches_nothing = "a sandbox for its commands, which reach no host";
         assert_eq!(
             shown(&details(vec![run.clone()])),
@@ -433,8 +433,13 @@ mod tests {
         );
 
         let hosts = ["crates.io", "*.example.com"].map(str::to_owned).to_vec();
-        run.added.sandbox = Some(Sandbox { hosts });
-        let reaches = "a sandbox for its commands, which reach only crates.io, *.example.com";
+        run.added.sandbox = Some(Sandbox {
+            hosts,
+            write: vec!["~/.cache/uv".to_owned()],
+            localhost: true,
+        });
+        let reaches = "a sandbox for its commands, which reach only crates.io, *.example.com, \
+                       localhost and can also write in ~/.cache/uv";
         assert_eq!(shown(&details(vec![run])), expected(reaches));
     }
 

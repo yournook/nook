@@ -10,9 +10,16 @@ command = "codex"
 # reach only the hosts named here, such as "crates.io". A host is open for everything:
 # with "github.com", a script can push. So install dependencies with `setup` below,
 # which runs before the agent and outside of the sandbox. The gates run outside of it
-# too, with whatever code the agent wrote.
+# too, with whatever code the agent wrote. For Codex, Nook cannot open the servers on
+# this machine. A test that needs a database or starts a server fails when the agent
+# runs it, and still works as a gate.
 sandbox = true
-sandbox_hosts = []
+sandbox_hosts = {hosts}
+# Directories outside of the worktree that the commands may write to as well, such as
+# the cache of a build tool. Your own builds and the gates use what a command leaves
+# there, so name only what the tools need. Your home folder and ~/.nook are refused.
+# Codex cannot have both hosts and directories.
+sandbox_write = {write}
 # "workspace-write" lets the agent edit files in its worktree and run commands in the
 # sandbox, such as those of the gates below. Without it, Codex can only read.
 args = ["exec", "--sandbox", "workspace-write", "--", "{prompt}"]

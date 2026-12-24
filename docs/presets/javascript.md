@@ -24,6 +24,10 @@ Each of the scripts `typecheck`, `lint`, `test`, and `build` in the `package.jso
 
 If your `tsconfig.json` has only `references`, `tsc --noEmit` checks no file. Add a script `typecheck` that runs `tsc --build`, and use it in the gate.
 
+### In the sandbox of the agent
+
+The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need), and the `nook.toml` opens nothing more in it. The caches of the package managers are needed only for installing, which the setup does outside of it. If your tests start a server or need a database, set `sandbox_localhost = true`.
+
 ### Tests that watch the files
 
 A gate has to end. The gate `test` sets `CI=true`, which makes programs such as Vitest and the one of Create React App run once.

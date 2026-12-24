@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::SystemTime;
 
-use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, one_line, quiet};
+use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::NoteIssue;
 use nook_core::event::{
-    AgentNote, CheckOutcome, DiffSummary, PullRequest, RefChange, Risk, Signal, Subject, Verdict,
+    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
+    Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
@@ -92,6 +93,8 @@ enum ItemId {
     Left(String),
     /// A branch that only moved forward to what the remote has.
     Pulled(RefChange),
+    /// What the setup made and Git does not ignore.
+    Made,
     /// The note of a run that is no signal, or not anymore.
     Note(u32),
     /// The last message of the agent of a run.
@@ -900,6 +903,7 @@ fn sections(results: &Results) -> Vec<Section> {
     let last = details.checked_run();
     all.extend(gates(results, last));
     all.extend(beside_the_task(details));
+    all.extend(made_by_setup(&details.made_by_setup));
     all.extend(decision(details));
     all.extend(operations::operations(details));
     let messages = last_messages(details);
@@ -1604,6 +1608,28 @@ fn pulled(change: &RefChange) -> Item {
             Show::Text(format!("{moved}\n\n{why}\n")),
         )
     }
+}
+
+/// What the setup made and Git does not ignore, if there is something.
+fn made_by_setup(made: &[MadeEntry]) -> Option<Section> {
+    if made.is_empty() {
+        return None;
+    }
+    let lines = made.iter().map(|made| {
+        let ignore = one_line(&made.ignore);
+        format!("{ignore}\n  {}\n", made_rule(made))
+    });
+    let lines: String = lines.collect();
+    let item = Item {
+        right: made.len().to_string(),
+        title: "what the setup made and Git does not ignore".to_owned(),
+        ..Item::new(
+            ItemId::Made,
+            "left out of the change".to_owned(),
+            Show::Text(format!("{lines}\n{MADE_ADVICE}\n")),
+        )
+    };
+    Some(section("made by the setup", Tone::Busy, vec![item]))
 }
 
 /// The item of a step that has only a log.

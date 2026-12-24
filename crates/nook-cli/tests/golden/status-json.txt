@@ -420,6 +420,7 @@ $ nook status 1 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": []
   }
 }
@@ -494,6 +495,7 @@ $ nook status 2 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "setup",
@@ -577,6 +579,7 @@ $ nook status 3 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "setup",
@@ -701,6 +704,7 @@ $ nook status 4 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -823,6 +827,7 @@ $ nook status 5 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -986,6 +991,7 @@ $ nook status 6 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "setup",
@@ -1109,6 +1115,7 @@ $ nook status 7 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "setup",
@@ -1211,6 +1218,7 @@ $ nook status 8 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -1393,6 +1401,7 @@ $ nook status 9 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -1588,6 +1597,7 @@ $ nook status 10 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -1783,6 +1793,7 @@ $ nook status 11 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -1929,6 +1940,7 @@ $ nook status 12 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -2089,6 +2101,7 @@ $ nook status 13 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -2256,6 +2269,7 @@ $ nook status 14 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": []
   }
 }
@@ -2403,6 +2417,7 @@ $ nook status 15 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": []
   }
 }
@@ -2531,6 +2546,7 @@ $ nook status 16 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -2676,6 +2692,7 @@ $ nook status 17 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -2826,6 +2843,7 @@ $ nook status 18 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -2992,6 +3010,7 @@ $ nook status 19 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -3165,6 +3184,7 @@ $ nook status 20 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -3340,6 +3360,7 @@ $ nook status 21 --json
       }
     ],
     "pulled": [],
+    "made_by_setup": [],
     "logs": [
       {
         "step": "agent",
@@ -3460,6 +3481,7 @@ $ nook status 22 --json
     "push_failed": null,
     "left_running": [],
     "pulled": [],
+    "made_by_setup": [],
     "logs": []
   }
 }

@@ -71,8 +71,10 @@ pub(crate) struct History {
     pub(crate) update_conflict: Option<UpdateConflict>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
-    /// What nook put in the worktree.
+    /// What nook and the setup put in the worktree.
     pub(crate) placed: Option<WorktreePrepared>,
+    /// Whether an agent has started in the worktree, so that its work can be there.
+    pub(crate) has_run_here: bool,
     /// The process group that was started last.
     pub(crate) process_group: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
@@ -296,6 +298,7 @@ impl History {
             self.limits.retain(|earlier| earlier.name != limit.name);
             self.limits.push(limit.clone());
         }
+        self.has_run_here |= change.to == TaskState::Running;
         if change.from == TaskState::Preparing {
             self.readiness = match self.readiness {
                 _ if change.to == TaskState::Running => Readiness::Ready,
@@ -305,6 +308,7 @@ impl History {
         }
         if change.to == TaskState::Dropped {
             self.placed = None;
+            self.has_run_here = false;
             self.readiness = if self.base_commit.is_some() {
                 Readiness::Removed
             } else {
@@ -734,7 +738,7 @@ mod tests {
         };
         let mut events = vec![Event::WorktreePrepared(WorktreePrepared {
             copied: vec![copied],
-            shared: Vec::new(),
+            ..WorktreePrepared::default()
         })];
         assert!(history(events.clone()).placed.is_some());
         events.push(Event::StateChanged(changed(
@@ -742,5 +746,23 @@ mod tests {
             Trigger::Drop,
         )));
         assert!(history(events).placed.is_none());
+    }
+
+    #[test]
+    fn the_work_of_an_agent_can_be_in_a_worktree_until_that_is_removed() {
+        let mut events = Vec::new();
+        for (from, trigger, has_run) in [
+            (TaskState::Preparing, Trigger::PreparationFailed, false),
+            (TaskState::Preparing, Trigger::PreparationSucceeded, true),
+            (TaskState::Running, Trigger::AgentFailed, true),
+            // Another preparation, which was cut short.
+            (TaskState::Preparing, Trigger::PreparationFailed, true),
+            (TaskState::Preparing, Trigger::PreparationSucceeded, true),
+            (TaskState::Error, Trigger::Drop, false),
+        ] {
+            events.push(Event::StateChanged(changed(from, trigger)));
+            let history = history(events.clone());
+            assert_eq!(history.has_run_here, has_run, "{from} {trigger}");
+        }
     }
 }

@@ -44,6 +44,7 @@ mod fix;
 mod gate;
 mod issue;
 mod left;
+mod made;
 mod new_project;
 mod note;
 mod operations;
@@ -373,6 +374,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         update_conflict: overview.update_conflict.clone(),
         left_running: Vec::new(),
         pulled: Vec::new(),
+        made_by_setup: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {

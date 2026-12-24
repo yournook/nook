@@ -9,8 +9,8 @@ use anyhow::Context;
 use clap::Args;
 use nook_core::config::{OnFail, load_project};
 use nook_core::event::{
-    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, PullRequest, Risk,
-    Subject, Verdict,
+    CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
+    Risk, Subject, Verdict,
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
@@ -28,7 +28,7 @@ use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client as client;
-use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, age, one_line, quiet};
+use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
 
 use crate::{Here, terminal};
 
@@ -383,6 +383,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         update_conflict: _,
         left_running,
         pulled,
+        made_by_setup,
         logs,
     } = details;
     let facts = facts(details, now);
@@ -394,6 +395,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
         text += &section("still ran after its step had ended", &rows);
     }
+    text += &made_section(made_by_setup);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
@@ -543,6 +545,18 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
 /// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
+}
+
+/// What the setup made and Git does not ignore, or nothing if there is none.
+fn made_section(made_by_setup: &[MadeEntry]) -> String {
+    if made_by_setup.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = { made_by_setup.iter() }
+        .map(|made| [one_line(&made.ignore), made_rule(made).to_owned()])
+        .collect();
+    let title = "made by the setup and left out of the change";
+    section(title, &rows) + &format!("  {MADE_ADVICE}\n")
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it

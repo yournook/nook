@@ -368,8 +368,13 @@ fn a_task_whose_setup_failed_runs_to_its_end_once_setup_is_fixed() {
     assert_eq!(details["state"], "passed", "{details:#}");
     assert_eq!(details["diff"]["base_commit"], base);
     // Neither the copies nor the link are committed, also not the copy that
-    // `nook.toml` no longer names.
-    assert_eq!(changed(&details), ["code", "half", "setup"]);
+    // `nook.toml` no longer names, and neither is what one of the setups made.
+    assert_eq!(changed(&details), ["code"]);
+    let made = json!([
+        {"ignore": "/half", "as_a_whole": false},
+        {"ignore": "/setup", "as_a_whole": false},
+    ]);
+    assert_eq!(details["made_by_setup"], made);
     let env = fs::read_to_string(fixture.worktree(1).join(".env")).expect("the copy is there");
     assert_eq!(env, "NEW=1\n");
 

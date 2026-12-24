@@ -1,5 +1,6 @@
 //! Ending a task: removing its worktree, and its branch if that is merged.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::os::unix::ffi::OsStrExt;
@@ -12,10 +13,10 @@ use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
-use crate::event::{Event, StateChanged, WorktreePrepared};
+use crate::event::{StateChanged, WorktreePrepared};
 use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared;
+use crate::prepared::{self, made::is_below};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -78,9 +79,9 @@ impl fmt::Display for Outcome {
 /// that has both the task's branch and the task's stored path; the name of the
 /// directory is never used. A worktree with uncommitted changes, untracked
 /// files included, is not removed. The untracked copies and links that
-/// [`prepare`](super::prepare()) recorded are no such change while they are as recorded, and they
-/// are removed with the worktree; a link is removed itself, never the directory
-/// it points to. A copy that was edited since is a change. The branch is
+/// [`prepare`](super::prepare()) recorded, and what it recorded of the setup, are no such
+/// change while they are as recorded, and they are removed with the worktree; a link is
+/// removed itself, never the directory it points to. A copy that was edited since is a change. The branch is
 /// deleted only by its exact name and only if it still points to the commit
 /// that was checked as merged; otherwise it is kept, and so is a branch whose
 /// worktree was not found, because it may not be the task's own. Nothing is
@@ -124,7 +125,7 @@ pub fn clean(
         // A decision or another clean may have changed the task while this
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
-        let prepared = last_prepared(store, id)?;
+        let prepared = store.history(id)?.placed;
         remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?
     };
     let reason = with_details(outcome.to_string(), teardown_failure.clone());
@@ -181,7 +182,7 @@ fn remove_worktree_and_branch(
     let untracked_prepared = if task.worktree.exists() {
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
-        check_no_changes(&task.worktree, |path| unchanged.contains(path))?
+        check_no_changes(&task.worktree, &unchanged)?
     } else {
         Vec::new()
     };
@@ -225,17 +226,17 @@ pub(super) fn remove_worktree(
     })
 }
 
-/// Fails if `worktree` has uncommitted changes other than untracked paths that nook put
-/// there, which `is_ours` tells, and returns those paths.
+/// Fails if `worktree` has uncommitted changes other than untracked files at or below
+/// `prepared`, the paths of what nook and the setup put there, and returns those files.
 pub(super) fn check_no_changes(
     worktree: &Path,
-    is_ours: impl Fn(&Path) -> bool,
+    prepared: &HashSet<PathBuf>,
 ) -> Result<Vec<PathBuf>, Error> {
     let mut ours = Vec::new();
     let mut changes = Vec::new();
     for entry in git(worktree, STATUS).entries()? {
         match untracked_path(&entry) {
-            Some(path) if is_ours(path) => ours.push(path.to_path_buf()),
+            Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }
@@ -247,18 +248,6 @@ pub(super) fn check_no_changes(
         worktree.display(),
         listed(&changes)
     )))
-}
-
-/// The last record of what [`prepare`](super::prepare()) put in the worktree of the task.
-fn last_prepared(store: &EventStore, id: TaskId) -> Result<Option<WorktreePrepared>, Error> {
-    let events = store.events(id)?;
-    Ok(events
-        .into_iter()
-        .rev()
-        .find_map(|recorded| match recorded.event {
-            Event::WorktreePrepared(prepared) => Some(prepared),
-            _ => None,
-        }))
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.

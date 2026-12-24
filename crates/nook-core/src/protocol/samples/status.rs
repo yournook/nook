@@ -17,6 +17,7 @@ use crate::note::LastMessage;
 use crate::note::event::samples::sample_note;
 use crate::note_issue::event::samples::sample_issue_opened;
 use crate::operation::event::samples::sample_refused;
+use crate::prepared::event::samples::sample_entries;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
@@ -141,6 +142,7 @@ fn sample_details() -> TaskDetails {
             old: Some("ba5e".to_owned()),
             new: Some("c0ffee".to_owned()),
         }],
+        made_by_setup: sample_entries(),
         logs: vec![
             StepLog {
                 step: "check-1".to_owned(),

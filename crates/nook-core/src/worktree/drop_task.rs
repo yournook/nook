@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::clean::{branch_commit, delete_branch, has_worktree, with_details, worktrees_on};
+use super::clean::{
+    branch_commit, check_no_changes, delete_branch, has_worktree, with_details, worktrees_on,
+};
 use super::protocol::Ended;
 use super::teardown::{Teardown, tear_down};
 use crate::Error;
@@ -15,7 +17,7 @@ use crate::config::LoadedConfig;
 use crate::event::{PullRequest, StateChanged, WorktreeCreated};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared;
+use crate::prepared::{self, made::LeftOut};
 use crate::retry::Found;
 use crate::store::EventStore;
 use crate::task::history::{History, Readiness};
@@ -270,11 +272,14 @@ fn close_worktree(
     };
     let git = TaskGit::open(&task.worktree, place.index.clone())?;
     let settings = history.settings(place.loaded).config.worktree;
-    let prepared: Vec<PathBuf> = prepared::paths(&settings).collect();
-    let unchanged = untouched_copies(&git, task, history, &prepared)?;
+    let left_out = LeftOut::new(&settings, history.placed.as_ref());
+    let copies = untouched_copies(&git, task, history, left_out.placed())?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, &merged, &prepared)?;
-    let teardown_failure = tear_down(store, place.repo, task, &unchanged, teardown)?;
+    let recorded = commit(&git, task, &merged, &left_out)?;
+    let mut not_committed = left_out.made_in(&task.worktree);
+    not_committed.extend(copies);
+    let untracked = check_no_changes(&task.worktree, &not_committed)?;
+    let teardown_failure = tear_down(store, place.repo, task, &untracked, teardown)?;
     if history.base_commit.is_none() {
         // A task from before this was recorded. A later run needs it.
         let created = WorktreeCreated {

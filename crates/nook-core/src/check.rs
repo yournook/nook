@@ -58,12 +58,12 @@ use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
 use crate::event::{
     CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
-    PlannedCheck, RefsChanged, StateChanged,
+    PlannedCheck, RefsChanged, StateChanged, WorktreePrepared,
 };
 use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EndedCheck, Facts};
 use crate::limit;
-use crate::prepared;
+use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
 use crate::status::CheckReport;
@@ -88,6 +88,8 @@ pub struct CheckRun<'a> {
     /// `worktree` is the one that the worktree was prepared with, which a
     /// recheck takes from the events and not from the files.
     pub config: &'a LoadedConfig,
+    /// What was recorded when the worktree was prepared.
+    pub prepared: Option<&'a WorktreePrepared>,
     /// The commit to verify, which the worktree has checked out.
     pub commit: &'a str,
     /// Git in the worktree, opened before the agent started, or for a recheck
@@ -390,10 +392,10 @@ async fn run_one(
         };
         let (git, settings) = (run.git.clone(), run.settings.clone());
         let commit = run.commit.to_owned();
-        let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
+        let left_out = LeftOut::new(&run.config.config.worktree, run.prepared);
         let compare = move || {
             settings.ensure_unchanged(&git)?;
-            git.ensure_matches(&commit, &prepared)
+            git.ensure_matches(&commit, &left_out)
         };
         spawn_blocking(compare)
             .await

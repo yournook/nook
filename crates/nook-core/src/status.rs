@@ -16,8 +16,8 @@ use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, RefChange,
-    Risk, Signal, UpdateConflict,
+    IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
+    RefChange, Risk, Signal, UpdateConflict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -163,6 +163,8 @@ pub struct TaskDetails {
     /// The branches that only moved forward to what the remote has while a run lasted, from
     /// the first run on. They are no signal.
     pub pulled: Vec<RefChange>,
+    /// What the setup made and Git does not ignore, which is left out of the commit.
+    pub made_by_setup: Vec<MadeEntry>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -523,6 +525,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         diff: found.diff,
         left_running: history.left_running,
         pulled,
+        made_by_setup: { history.placed.and_then(|placed| placed.made) }
+            .map_or_default(|made| made.entries),
         logs,
     }
 }

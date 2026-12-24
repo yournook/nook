@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::SystemTime;
 
+use nook_agent::ReachedLimit;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
@@ -243,6 +244,17 @@ impl From<TaskTitle> for String {
     }
 }
 
+/// An agent that stopped at a limit of its plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitStop {
+    /// The limit.
+    #[serde(flatten)]
+    pub limit: ReachedLimit,
+    /// When the agent stopped. What it told about its usage before that is old.
+    #[serde(rename = "at_ms", with = "unix_millis")]
+    pub at: SystemTime,
+}
+
 /// A task as it is now, which [`fold`] derives from its events.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
@@ -342,6 +354,10 @@ pub struct Task {
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
+    /// The limit of the plan at which its agent stopped, until an agent of the task ends in
+    /// another way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_at_limit: Option<LimitStop>,
     /// What the agent or the check that runs is doing, or `None` if none runs. No event says
     /// it: only the daemon that runs it knows.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -522,6 +538,7 @@ pub(crate) mod samples {
             issue_change: IssueChange::default(),
             given_title: None,
             note: None,
+            stopped_at_limit: None,
             activity: None,
         }
     }

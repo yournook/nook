@@ -1,7 +1,7 @@
 //! How Claude Code asks Nook before each operation, and how it says that it has started and
 //! how an operation ended, see sections 1.1 to 1.4 of `docs/agent-behavior.md`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -130,6 +130,7 @@ fn add_hooks(settings: &mut Map<String, Value>, nook: &Path) -> Result<(), Strin
 #[derive(Debug, Deserialize)]
 struct Input {
     session_id: Option<String>,
+    transcript_path: Option<PathBuf>,
     #[serde(flatten)]
     event: HookEvent,
 }
@@ -166,6 +167,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     };
     Ok(Message {
         session: input.session_id,
+        transcript: input.transcript_path,
         said,
     })
 }
@@ -378,14 +380,19 @@ mod tests {
             ("PostToolUseFailure", ended(OperationEnd::Failed)),
         ] {
             let input = json!({
-                "session_id": "s", "cwd": "/w", "hook_event_name": event, "tool_name": "Read",
+                "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
+                "hook_event_name": event, "tool_name": "Read",
                 "tool_input": { "file_path": "/w/a" }, "tool_use_id": "t1",
                 "tool_response": "the content",
             });
-            let session = Some("s".to_owned());
+            let message = Message {
+                session: Some("s".to_owned()),
+                transcript: Some("/t/s.jsonl".into()),
+                said,
+            };
             assert_eq!(
                 (HOOK.read)(input.to_string().as_bytes()),
-                Ok(Message { session, said }),
+                Ok(message),
                 "{event}"
             );
         }

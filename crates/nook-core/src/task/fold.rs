@@ -12,7 +12,7 @@ use crate::event::{
     CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
 };
 use crate::queue::{Turn, arrange};
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
 /// creation is not known is left out.
@@ -102,6 +102,7 @@ impl Task {
             issue_change: IssueChange::default(),
             given_title: created.title,
             note: None,
+            stopped_at_limit: None,
             activity: None,
         }
     }
@@ -222,6 +223,10 @@ impl Task {
         self.state_since = at;
         self.previous_state = Some(change.previous_state());
         self.push_failed = None;
+        // Only the end of an agent says something about the limit, unless nothing happened.
+        if change.from == TaskState::Running && change.back_from.is_none() {
+            self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop { limit, at });
+        }
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
         }
@@ -260,8 +265,9 @@ mod tests {
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
+    use crate::task::event::samples::sample_limit;
     use crate::task::samples::task;
-    use crate::task::{Task, TaskState};
+    use crate::task::{LimitStop, Task, TaskState};
     use crate::transition::Trigger;
 
     /// A task in `state` of which everything is known that an event can take away.
@@ -363,6 +369,43 @@ mod tests {
                 ..expected
             }
         );
+    }
+
+    #[test]
+    fn a_limit_is_known_until_an_agent_of_the_task_ends_in_another_way() {
+        let change = |from, trigger| StateChanged::new(from, trigger, "why".to_owned()).unwrap();
+        let limit = Some(sample_limit());
+        let stop = change(TaskState::Running, Trigger::AgentFailed).with_usage_limit(limit);
+        let stopped = after(&task(TaskState::Running), Event::StateChanged(stop.clone()));
+        let known = Some(LimitStop {
+            limit: sample_limit(),
+            at: UNIX_EPOCH + Duration::from_secs(9),
+        });
+        assert_eq!(stopped.stopped_at_limit, known);
+
+        // The other changes come later, and must not make the stop look newer.
+        let earlier = Some(LimitStop {
+            limit: sample_limit(),
+            at: UNIX_EPOCH,
+        });
+        let left = |change: StateChanged| {
+            let before = Task {
+                stopped_at_limit: earlier,
+                ..task(change.from)
+            };
+            after(&before, Event::StateChanged(change)).stopped_at_limit
+        };
+        for (from, trigger) in [
+            (TaskState::Error, Trigger::Retry),
+            (TaskState::Error, Trigger::Drop),
+            (TaskState::Preparing, Trigger::PreparationSucceeded),
+        ] {
+            assert_eq!(left(change(from, trigger)), earlier, "{trigger}");
+        }
+        assert_eq!(left(StateChanged::back_to(stop)), earlier);
+        for trigger in [Trigger::AgentSucceeded, Trigger::AgentFailed] {
+            assert_eq!(left(change(TaskState::Running, trigger)), None, "{trigger}");
+        }
     }
 
     #[test]

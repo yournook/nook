@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use nook_agent::ReachedLimit;
 use serde::{Deserialize, Serialize};
 
 use crate::dependency::Blocker;
@@ -95,6 +96,10 @@ pub struct StateChanged {
     /// this field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub more_time: Vec<GateLimit>,
+    /// The limit of the plan at which the agent stopped, if that is why the state changed.
+    /// `None` in events older than this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage_limit: Option<ReachedLimit>,
 }
 
 impl StateChanged {
@@ -147,7 +152,9 @@ impl StateChanged {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use nook_agent::{LimitKind, ReachedLimit};
 
     use super::{StateChanged, TaskCreated};
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
@@ -160,8 +167,29 @@ pub(crate) mod samples {
     use crate::queue::Priority;
     use crate::task::{TaskId, TaskState};
 
+    pub(crate) fn sample_limit() -> ReachedLimit {
+        ReachedLimit {
+            kind: LimitKind::FiveHours,
+            ends_at: UNIX_EPOCH + Duration::from_millis(1_700_010_000_123),
+        }
+    }
+
     pub(crate) fn all() -> Vec<Response> {
         vec![
+            sample_recorded(
+                30,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Running,
+                    to: TaskState::Error,
+                    reason: "usage limit".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                    usage_limit: Some(sample_limit()),
+                }),
+            ),
             sample_recorded(
                 1,
                 Event::TaskCreated(TaskCreated {
@@ -192,6 +220,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -208,6 +237,7 @@ pub(crate) mod samples {
                         name: "mutants".to_owned(),
                         timeout: Duration::from_mins(90),
                     }],
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -227,6 +257,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -245,6 +276,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -263,6 +295,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -276,6 +309,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -289,6 +323,7 @@ pub(crate) mod samples {
                     interrupted: true,
                     back_from: None,
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
             sample_recorded(
@@ -302,6 +337,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     back_from: Some(TaskState::Verifying),
                     more_time: Vec::new(),
+                    usage_limit: None,
                 }),
             ),
         ]
@@ -330,6 +366,7 @@ mod tests {
             interrupted: false,
             back_from: None,
             more_time: Vec::new(),
+            usage_limit: None,
         }
     }
 

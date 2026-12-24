@@ -70,6 +70,7 @@ impl Adapter for OtherAgent {
                 let call = None;
                 Ok(Message {
                     session: None,
+                    transcript: None,
                     said: Said::Asks { call, operation },
                 })
             },
@@ -120,6 +121,7 @@ mod tests {
         let command = "ls".to_owned();
         let asks = Message {
             session: None,
+            transcript: None,
             said: Said::Asks {
                 call: None,
                 operation: Operation::Command { command },

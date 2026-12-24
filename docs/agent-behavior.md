@@ -1330,6 +1330,8 @@ These follow from the results above. They are not decisions of those issues.
   kill stops everything (section 4.5). Set `OPENCODE_DISABLE_FREE_MODELS=1` so that
   a missing provider does not fall back to a hosted model (section 4.1). There is
   no sandbox.
+  #339 supports 2.6.7 and not 1.19.6. It was built on section 4, and read nothing
+  of a later version.
 - **#300** (usage limits of Claude Code). With the text output of the template,
   the output has only the text. The transcript has the limit in a form for
   programs with every output format (section 1.7), and every hook gets its path as

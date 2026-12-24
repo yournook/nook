@@ -10,7 +10,7 @@ use nook_core::event::{
 };
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
-use nook_core::queue::Priority;
+use nook_core::queue::{Priority, PrioritySource};
 use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -111,6 +111,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         earlier: Vec::new(),
         update_conflict: None,
         priority: Priority::Normal,
+        priority_from: PrioritySource::Person,
         turn: None,
         state_since: now() - Duration::from_secs(seconds),
         state_event: 1,

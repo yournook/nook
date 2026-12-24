@@ -7,6 +7,7 @@ use super::known::{IssueRef, KnownIssueState};
 use crate::Error;
 use crate::dependency::Blocker;
 use crate::event::Event;
+use crate::queue::Priority;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 
@@ -36,6 +37,14 @@ pub struct IssueChange {
 pub struct BlockersChanged {
     /// The issues, see [`Task::blocked_by`].
     pub blocked_by: Vec<Blocker>,
+}
+
+/// The data of [`Event::PriorityChanged`]. The labels of the issue of a task that has not
+/// started give the task another priority than before.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PriorityChanged {
+    /// The priority from then on, see [`Task::priority`].
+    pub priority: Priority,
 }
 
 impl IssueChange {
@@ -82,17 +91,29 @@ impl EventStore {
     pub(crate) fn update_issue(&mut self, id: TaskId, issue: Issue) -> Result<(), Error> {
         self.record_if(id, vec![Event::IssueUpdated(issue)], Task::never_ran)
     }
+
+    /// Gives a task the `priority` that the labels of its issue mean, unless the task has
+    /// started or a person has set its priority meanwhile.
+    pub(crate) fn record_label_priority(
+        &mut self,
+        id: TaskId,
+        priority: Priority,
+    ) -> Result<(), Error> {
+        let changed = Event::PriorityChanged(PriorityChanged { priority });
+        self.record_if(id, vec![changed], Task::follows_priority)
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{BlockersChanged, IssueChange};
+    use super::{BlockersChanged, IssueChange, PriorityChanged};
     use crate::dependency::{Blocker, BlockerStatus};
     use crate::event::Event;
     use crate::issue::known::{IssueRef, KnownIssueState};
     use crate::protocol::Response;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
+    use crate::queue::Priority;
     use crate::task::TaskId;
 
     fn issue(repository: Option<&str>, number: u64) -> IssueRef {
@@ -137,6 +158,12 @@ pub(crate) mod samples {
                 40,
                 Event::BlockersChanged(BlockersChanged {
                     blocked_by: sample_blockers(),
+                }),
+            ),
+            sample_recorded(
+                41,
+                Event::PriorityChanged(PriorityChanged {
+                    priority: Priority::Low,
                 }),
             ),
         ]

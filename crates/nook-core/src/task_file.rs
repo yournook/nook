@@ -277,6 +277,7 @@ mod tests {
             name: Some("api".to_owned()),
             prompt: Some("            Use the table\n            ".to_owned()),
             issue: Some(1061),
+            read: None,
             after: vec![
                 Needed::Name("table".to_owned()),
                 Needed::Task(TaskId::new(5).unwrap()),

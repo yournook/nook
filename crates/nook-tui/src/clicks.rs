@@ -396,6 +396,14 @@ fn a_click_in_the_dialog_about_a_new_project_is_for_the_kind_or_the_button_that_
 }
 
 #[test]
+fn a_click_before_several_tasks_are_created_is_for_the_task_or_the_link_that_is_drawn_there() {
+    map_of("review", &[(60, 24)], state_with_dialog, |size| {
+        let mut screens = review_screens(Scheme::Plain, size).into_iter();
+        screens.find(|(name, _)| *name == "review").unwrap().1
+    });
+}
+
+#[test]
 fn a_click_in_a_dialog_is_for_the_row_the_choice_or_the_link_that_is_drawn_there() {
     // The others have nothing else that can be clicked.
     let have_places = [

@@ -17,6 +17,15 @@ use crate::text::fold;
 /// From left to right in their row.
 pub(crate) const PRIORITIES: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Urgent];
 
+/// The priority after `priority`, or the one before it. After the last one comes the first.
+pub(crate) fn turned(priority: Priority, forward: bool) -> Priority {
+    match (priority, forward) {
+        (Priority::Low, true) | (Priority::Urgent, false) => Priority::Normal,
+        (Priority::Normal, true) | (Priority::Low, false) => Priority::Urgent,
+        (Priority::Urgent, true) | (Priority::Normal, false) => Priority::Low,
+    }
+}
+
 /// What a dialog says about when its task starts.
 #[derive(Debug, Default)]
 pub(crate) struct Schedule {
@@ -65,13 +74,8 @@ impl Schedule {
         (change != Reschedule::default()).then_some(change)
     }
 
-    /// Goes to the next priority. After the last one comes the first.
     pub(crate) fn turn(&mut self, forward: bool) {
-        self.priority = match (self.priority, forward) {
-            (Priority::Low, true) | (Priority::Urgent, false) => Priority::Normal,
-            (Priority::Normal, true) | (Priority::Low, false) => Priority::Urgent,
-            (Priority::Urgent, true) | (Priority::Normal, false) => Priority::Low,
-        };
+        self.priority = turned(self.priority, forward);
     }
 
     pub(crate) fn open_list(&mut self) {

@@ -20,6 +20,7 @@ pub(crate) mod answer;
 mod depends_on;
 pub(crate) mod event;
 pub mod known;
+pub mod plan;
 
 use std::collections::HashSet;
 use std::path::Path;

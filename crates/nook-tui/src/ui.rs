@@ -71,6 +71,10 @@ pub(crate) enum Does {
     Priority(Priority),
     /// Chooses whether the task of a dialog waits for this one.
     After(TaskId),
+    /// Marks the issue with this number for a task of its own, or takes the mark away.
+    Mark(u64),
+    /// Chooses the issue with this number among those that get a task.
+    Planned(u64),
     /// Shows the tab of a new task with the issues, or the other one.
     Tab(bool),
     /// Chooses the item at this place in the list of a dialog, and goes on with it.

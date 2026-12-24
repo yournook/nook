@@ -1,6 +1,9 @@
 //! The examples of the messages of `issue`.
 
+use crate::dependency::{Blocker, BlockerStatus};
 use crate::issue::agreement::{Agreement, AgreementPlan};
+use crate::issue::known::IssueRef;
+use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues, event};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::{sample_sync, sample_task};
@@ -25,6 +28,21 @@ fn sample_open_issues() -> OpenIssues {
     }
 }
 
+fn sample_plan() -> PlannedIssue {
+    PlannedIssue {
+        issue: sample_issue(),
+        author: "mika".to_owned(),
+        is_by_member: true,
+        blocked_by: vec![Blocker {
+            issue: IssueRef {
+                repository: Some("yournook/site".to_owned()),
+                number: 7,
+            },
+            status: BlockerStatus::Open,
+        }],
+    }
+}
+
 pub(crate) fn all() -> Samples {
     let mut responses = vec![
         Response::OpenIssues(sample_open_issues()),
@@ -35,6 +53,9 @@ pub(crate) fn all() -> Samples {
         Response::IssuesSynced {
             issues: sample_sync(),
             tasks: vec![sample_task()],
+        },
+        Response::IssuesPlanned {
+            issues: vec![sample_plan()],
         },
     ];
     let agreements = [
@@ -63,6 +84,10 @@ pub(crate) fn all() -> Samples {
             },
             Request::SyncIssues {
                 project: "app".parse().unwrap(),
+            },
+            Request::PlanIssues {
+                project: "app".parse().unwrap(),
+                numbers: vec![52, 5],
             },
             Request::PlanAgreement {
                 project: "app".parse().unwrap(),

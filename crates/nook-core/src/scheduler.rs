@@ -42,6 +42,7 @@ mod follow;
 mod interrupt;
 mod issue;
 mod note_issue;
+mod plan_issues;
 mod project;
 mod pull_request;
 mod push;

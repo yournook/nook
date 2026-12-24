@@ -28,6 +28,7 @@ use std::time::{Duration, SystemTime};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+pub(super) use self::blockers::{ask_for, was_given_up};
 use self::issues::Reading;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;

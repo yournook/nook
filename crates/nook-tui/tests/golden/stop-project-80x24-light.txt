@@ -1,0 +1,275 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
+                     │ API client from t… every check passed, but lint: pa… 50m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+                     │e customer list as… test: exit code 101               25m
+ ●2 api              │oads to a backgrou… agent: exit code 1                 1h
+  ╭─ Stop app ─────────────────────────────────────────────────────────── ✕ ─╮
+  │ No agent and no gate starts in it until you start it again. A step that  │s
+  │ runs goes on to its end, and the queue stays as it is.                   │m
+  │                                                                          │m
+  │ why      you can leave this empty                                        │m
+  │                                                                          │
+  │  enter stop   esc cancel                                                 │m
+  ╰──────────────────────────────────────────────────────────────────────────╯
+                     │gger in the mailer  every check passed                 5h
+                     │sed feature flags   every check passed                 1d
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:0-20 on panel
+1:21-21 yellow on panel bold
+2:0-1 on panel
+2:2-9 mauve on panel bold
+2:10-20 on panel
+2:21-21 yellow on panel bold
+2:22-29 #9698a7 bold
+2:31-32 #9698a7 bold
+2:34-36 #9698a7 bold
+2:38-40 #9698a7 bold
+2:42-46 #bfa67b
+2:48-52 #bfa67b
+2:54-60 #bfa67b
+2:62-64 #bfa67b
+2:66-70 #bfa67b
+2:72-74 #bfa67b
+2:76-78 #aeb0bd
+3:0-20 on panel
+3:21-21 yellow on panel bold
+3:23-25 #9698a7 bold
+3:27-32 #9698a7 bold
+3:34-37 #9698a7 bold
+3:39-40 #9698a7 bold
+3:42-46 #bfa67b
+3:48-52 #bfa67b
+3:54-60 #bfa67b
+3:62-64 #bfa67b
+3:66-70 #bfa67b
+3:72-74 #bfa67b
+3:76-78 #aeb0bd
+4:0-0 yellow on surface bold
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-21 yellow on panel bold
+4:22-25 #9698a7 bold
+4:27-30 #9698a7 bold
+4:32-34 #9698a7 bold
+4:36-40 #9698a7 bold
+4:42-44 #bfa67b
+4:46-49 #bfa67b
+4:51-57 #bfa67b
+4:59-65 #bfa67b
+4:77-78 #aeb0bd
+5:0-0 yellow on surface bold
+5:1-2 on surface
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:7-7 on surface
+5:8-9 blue on surface
+5:10-11 on surface
+5:12-13 dim on surface
+5:14-15 on surface
+5:16-17 green on surface
+5:18-20 on surface
+5:21-21 yellow on panel bold
+5:22-27 #9698a7 bold
+5:29-33 #9698a7 bold
+5:35-40 #9698a7 bold
+5:42-46 #bfa67b
+5:48-52 #bfa67b
+5:54-60 #bfa67b
+5:62-64 #bfa67b
+5:66-69 #bfa67b
+5:71-74 #bfa67b
+5:77-78 #aeb0bd
+6:0-20 on panel
+6:21-21 yellow on panel bold
+6:22-22 #9698a7 bold
+6:24-31 #9698a7 bold
+6:33-36 #9698a7 bold
+6:38-40 #9698a7 bold
+6:42-46 #d97f95
+6:48-51 #d97f95
+6:53-56 #d97f95
+6:58-60 #d97f95
+6:76-78 #aeb0bd
+7:0-0 on panel
+7:1-1 yellow on panel bold
+7:2-2 dim on panel
+7:3-20 on panel
+7:21-21 yellow on panel bold
+7:22-25 #9698a7 bold
+7:27-28 #9698a7 bold
+7:30-30 #9698a7 bold
+7:32-40 #9698a7 bold
+7:42-47 #d97f95
+7:49-52 #d97f95
+7:54-57 #d97f95
+7:59-59 #d97f95
+7:77-78 #aeb0bd
+8:0-1 on panel
+8:2-3 yellow on panel
+8:4-4 on panel
+8:5-8 yellow on panel bold
+8:9-9 on panel
+8:10-12 yellow on panel bold
+8:13-13 on panel
+8:14-72 yellow on panel
+8:73-73 on surface
+8:74-74 on surface bold
+8:75-75 on surface
+8:76-77 yellow on panel
+9:0-1 on panel
+9:2-2 yellow on panel
+9:3-76 on panel
+9:77-77 yellow on panel
+9:78-78 #aeb0bd
+10:0-1 on panel
+10:2-2 yellow on panel
+10:3-76 on panel
+10:77-77 yellow on panel
+10:78-78 #aeb0bd
+11:0-1 on panel
+11:2-2 yellow on panel
+11:3-76 on panel
+11:77-77 yellow on panel
+11:78-78 #aeb0bd
+12:0-1 on panel
+12:2-2 yellow on panel
+12:3-11 on panel
+12:12-12 on surface
+12:13-15 dim on surface
+12:16-16 on surface
+12:17-19 dim on surface
+12:20-20 on surface
+12:21-25 dim on surface
+12:26-26 on surface
+12:27-30 dim on surface
+12:31-31 on surface
+12:32-36 dim on surface
+12:37-75 on surface
+12:76-76 on panel
+12:77-77 yellow on panel
+12:78-78 #aeb0bd
+13:0-1 on panel
+13:2-2 yellow on panel
+13:3-76 on panel
+13:77-77 yellow on panel
+14:0-1 on panel
+14:2-2 yellow on panel
+14:3-3 on panel
+14:4-4 on yellow
+14:5-9 ink on yellow bold
+14:10-10 on yellow
+14:11-14 ink on yellow bold
+14:15-15 on yellow
+14:16-16 on panel
+14:17-17 on surface
+14:18-20 yellow on surface bold
+14:21-28 on surface
+14:29-76 on panel
+14:77-77 yellow on panel
+14:78-78 #aeb0bd
+15:0-1 on panel
+15:2-77 yellow on panel
+16:0-20 on panel
+16:21-21 yellow on panel bold
+16:22-25 #9698a7
+16:27-28 #9698a7
+16:30-32 #9698a7
+16:34-39 #9698a7
+16:42-46 #aeb0bd
+16:48-52 #aeb0bd
+16:54-59 #aeb0bd
+16:77-78 #aeb0bd
+17:0-20 on panel
+17:21-21 yellow on panel bold
+17:22-24 #9698a7
+17:26-32 #9698a7
+17:34-38 #9698a7
+17:42-46 #aeb0bd
+17:48-52 #aeb0bd
+17:54-59 #aeb0bd
+17:77-78 #aeb0bd
+18:0-20 on panel
+18:21-21 yellow on panel bold
+19:0-20 on panel
+19:21-21 yellow on panel bold
+20:0-20 on panel
+20:21-21 yellow on panel bold
+21:0-20 on panel
+21:21-21 yellow on panel bold
+22:0-1 on panel
+22:2-2 dim on panel
+22:3-3 on panel
+22:4-6 dim on panel
+22:7-7 on panel
+22:8-8 dim on panel
+22:9-9 on panel
+22:10-16 dim on panel
+22:17-20 on panel
+22:21-21 yellow on panel bold
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-23 on surface
+23:24-24 on panel
+23:25-25 on surface
+23:26-26 yellow on surface bold
+23:27-31 on surface
+23:32-32 on panel
+23:33-33 on surface
+23:34-34 yellow on surface bold
+23:35-40 on surface
+23:41-41 on panel
+23:42-42 on surface
+23:43-43 yellow on surface bold
+23:44-49 on surface
+23:50-50 on panel
+23:51-51 on surface
+23:52-52 yellow on surface bold
+23:53-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

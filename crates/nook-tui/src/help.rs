@@ -84,10 +84,11 @@ const PROJECTS: Page = Page {
     address: "terminal-ui/projects.md",
     groups: &[
         &[
-            says("? ▸ · ✓", "Tasks that need you, work, wait, or are ready."),
-            says("●", "A task began to need you since you last looked."),
+            says("? ▸ · ✓", "Need you, at work, waiting, ready."),
+            says("●", "Needs you, and you have not looked."),
             says("+2", "Tasks that need you elsewhere."),
             colored("!", "No connection. The numbers are old.", Hue::Red),
+            colored("■", "Stopped. Nothing starts in it.", Hue::Yellow),
         ],
         &[
             says("w", "Goes to the list, or back."),
@@ -95,6 +96,7 @@ const PROJECTS: Page = Page {
             says("b", "Hides the list, or shows it."),
             says("n +", "In the list: adds a repository."),
             says("e", "In the list: changes the name."),
+            says("s", "In the list: stops or starts it."),
             says("D", "In the list: removes the project. Nothing is deleted."),
         ],
     ],

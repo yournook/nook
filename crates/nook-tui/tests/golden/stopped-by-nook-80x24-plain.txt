@@ -1,0 +1,94 @@
+ nook api  ? help                         2 need you  +6 elsewhere  1/4 running
+ ■ Nook stopped the project: while task 3 ran, …. w and then s starts it again.
+ Needs you 2
+ ▌? 1   Task number 1                     the task changed nothing          10m
+  ✗ 2   Task number 2                     test: exit code 101                5m
+ Working 1
+  ⠋ 3   Task number 3                     the agent works                   20s
+ Ready 1
+  ✓ 4   Task number 4                     all checks passed                  1h
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:41-41 reversed
+0:42-42 bold | reversed
+0:43-43 reversed
+0:44-47 bold | reversed
+0:48-48 reversed
+0:49-51 bold | reversed
+0:52-52 reversed
+0:54-55 bold
+0:57-65 bold
+0:68-70 dim
+0:72-78 dim
+1:1-1 bold
+1:3-6 bold
+1:8-14 bold
+1:16-18 bold
+1:20-27 bold
+1:29-33 bold
+1:35-38 bold
+1:40-40 bold
+1:42-45 bold
+1:47-48 bold
+1:50-50 bold
+1:52-54 bold
+1:56-59 bold
+1:61-61 bold
+1:63-68 bold
+1:70-71 bold
+1:73-78 bold
+2:1-5 bold
+2:7-9 bold
+2:11-11 dim
+3:2-2 bold
+3:4-4 dim
+3:8-11 bold
+3:13-18 bold
+3:20-20 bold
+3:76-78 dim
+4:2-2 bold
+4:4-4 dim
+4:8-11 bold
+4:13-18 bold
+4:20-20 bold
+4:77-78 dim
+5:1-7 bold
+5:9-9 dim
+6:2-2 bold
+6:4-4 dim
+6:42-44 dim
+6:46-50 dim
+6:52-56 dim
+6:76-78 dim
+7:1-5 bold
+7:7-7 dim
+8:2-2 bold
+8:4-4 dim
+8:42-44 dim
+8:46-51 dim
+8:53-58 dim
+8:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:60-60 bold
+23:72-72 bold

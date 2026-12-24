@@ -257,6 +257,11 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
         ("add-project-no-list", without(projects, "n")),
         ("rename-project", after(projects, &["e"])),
         ("remove-project", after(projects, &["D"])),
+        ("stop-project", after(projects, &["s"])),
+        (
+            "stop-project-reason",
+            after(projects, &["sThe disk is full"]),
+        ),
     ]
 }
 
@@ -284,6 +289,7 @@ pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
         "add-project",
         "add-project-path",
         "remove-project",
+        "stop-project-reason",
     ];
     let mut all = dialogs();
     all.retain(|(name, _)| sends.contains(name));

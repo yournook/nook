@@ -30,6 +30,9 @@ pub enum Error {
     /// The checks of a task that has ended were to run again.
     #[error("{hold}, so the task was not rechecked; try again when that has changed")]
     HeldBack { hold: crate::hold::Hold },
+    /// An agent or a gate was to start in a stopped project.
+    #[error("{stop}; {}", crate::stop::HOW_TO_START)]
+    ProjectStopped { stop: crate::stop::Stop },
     #[error(
         "the local branch {branch:?} does not exist in this repository; if it is the \
          worktree.base of nook.toml or ~/.nook/nook.toml, change it there"

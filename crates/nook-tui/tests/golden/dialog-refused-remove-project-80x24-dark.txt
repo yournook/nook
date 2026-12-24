@@ -21,7 +21,7 @@
                      │
                      │
   + add a project    │
-  enter go to the board   n add   e edit   D remove   esc back
+  enter go to the board   n add   e edit   s stop   D remove   esc back
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -327,9 +327,13 @@
 23:41-41 on panel
 23:42-42 on surface
 23:43-43 yellow on surface bold
-23:44-51 on surface
-23:52-52 on panel
-23:53-53 on surface
-23:54-56 yellow on surface bold
-23:57-62 on surface
-23:63-79 on panel
+23:44-49 on surface
+23:50-50 on panel
+23:51-51 on surface
+23:52-52 yellow on surface bold
+23:53-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

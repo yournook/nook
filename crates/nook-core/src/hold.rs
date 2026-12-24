@@ -3,7 +3,8 @@
 //! A free slot is not always a good reason to start the next task. It also waits while as
 //! many tasks run over all projects as the user allows, while too many wait for a person in
 //! Needs review, and while a task runs that may change the same files. A conversation waits
-//! for none of this, because the user is there.
+//! for none of this, because the user is there. In a [stopped](crate::stop) project, nothing
+//! starts at all.
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
 //! at the moment, so it is never out of date.
@@ -42,6 +43,8 @@ impl Limits {
 /// Why a task does not start, as text for people.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hold {
+    /// The project is stopped.
+    Stopped,
     /// As many tasks as `max_in_review` allows need review.
     Review {
         limit: NonZeroUsize,
@@ -72,6 +75,7 @@ impl Hold {
 impl fmt::Display for Hold {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Stopped => f.write_str("the project is stopped"),
             Self::Review { limit, tasks } => {
                 let verb = if tasks.len() == 1 { "needs" } else { "need" };
                 let tasks = names(tasks);
@@ -143,8 +147,9 @@ mod tests {
     use super::{Hold, Limits};
     use crate::event::TaskCreated;
     use crate::queue::{Priority, Reschedule};
+    use crate::stop::StoppedBy;
     use crate::store::EventStore;
-    use crate::store::fixture::{Fixture, change};
+    use crate::store::fixture::{Fixture, change, created};
     use crate::task::TaskState::{self, Failed, NeedsReview, Passed, Preparing, Queued, Waiting};
     use crate::task::{Task, TaskId};
 
@@ -325,6 +330,42 @@ mod tests {
     }
 
     #[test]
+    fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order() {
+        let mut project = Project::new();
+        project.limits.max_in_review = NonZeroUsize::new(1);
+        project.add(false, &[]);
+        project.move_to(1, NeedsReview);
+        project.store.stop_project(StoppedBy::User, None).unwrap();
+        // It is said first, also if there is another reason.
+        assert_eq!(project.add(false, &[]).1, Some(Hold::Stopped));
+        project.move_to(1, Passed);
+        project.add(false, &[]);
+        let urgent = Reschedule {
+            priority: Some(Priority::Urgent),
+            ..Reschedule::default()
+        };
+        project.store.reschedule(id_of(3), &urgent).unwrap();
+        // A conversation that waited for another task is queued like every other one.
+        let talks = TaskCreated {
+            state: Queued,
+            interactive: true,
+            ..created("talks")
+        };
+        project.store.create_task(|_| talks).unwrap();
+        assert_eq!(project.start(), None);
+        for id in [2, 3, 4] {
+            let hold = project.store.hold(&project.limits, id_of(id)).unwrap();
+            assert_eq!(hold, Some(Hold::Stopped), "task {id}");
+        }
+
+        project.store.start_project().unwrap();
+        let hold = project.store.hold(&project.limits, id_of(4)).unwrap();
+        assert_eq!(hold, None);
+        let started: Vec<_> = std::iter::from_fn(|| project.start()).collect();
+        assert_eq!(started, [3, 2, 4]);
+    }
+
+    #[test]
     fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
         let limit = |limit| NonZeroUsize::new(limit).unwrap();
         let ids = |ids: &[u64]| ids.iter().map(|&id| TaskId::new(id).unwrap()).collect();
@@ -333,6 +374,7 @@ mod tests {
             tasks: ids(tasks),
         };
         let rows = [
+            (Hold::Stopped, "the project is stopped"),
             (review(&[4]), "task 4 needs review, and max_in_review is 1"),
             (
                 review(&[4, 7]),

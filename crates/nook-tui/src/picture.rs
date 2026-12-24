@@ -455,6 +455,7 @@ fn write_pictures() {
                 operations_screens(scheme, size),
                 queue_screens(scheme, size),
                 earlier_screens(scheme, size),
+                stop_screens(scheme, size),
                 schedule_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {

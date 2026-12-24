@@ -1375,6 +1375,9 @@ fn assert_ends_once_the_store_works(state: TaskState) {
     let (ended, reason) = fixture.status(1);
     assert_eq!(ended, Error.as_str());
     assert!(reason.contains("refused by the test"), "{reason}");
+    let is_by_user =
+        |event: &Event| matches!(event, Event::StateChanged(change) if change.interrupted);
+    assert!(!fixture.events().iter().any(is_by_user));
     fixture.wait_for_state(2, NeedsReview);
     fixture.assert_no_process_left();
     assert_eq!(pid_in_lock(&fixture.home), daemon);

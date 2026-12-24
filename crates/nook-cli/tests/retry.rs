@@ -720,6 +720,8 @@ fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
     let fixture = Fixture::new(&[failing, good()], gate);
     let _stop = StopDaemon(&fixture.home);
     fixture.run(5);
+    // The changed setting stopped the project.
+    fixture.nook(&["project", "start"], 0);
 
     let details = fixture.retry(&[]);
 

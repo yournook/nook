@@ -31,10 +31,15 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
     if app.spaces.is_empty() {
         return vec![add, Button::new(KeyCode::Char(' '), "space", "keys")];
     }
+    let stops = match app.spaces.shown().live.stop() {
+        Some(_) => "start",
+        None => "stop",
+    };
     let mut all = vec![
         Button::new(KeyCode::Enter, "enter", "go to the board"),
         add,
         Button::new(KeyCode::Char('e'), "e", "edit"),
+        Button::new(KeyCode::Char('s'), "s", stops),
         Button::new(KeyCode::Char('D'), "D", "remove"),
         Button::new(KeyCode::Esc, "esc", "back"),
     ];
@@ -148,20 +153,25 @@ fn project(
         canvas.put(x + NUMBER_AT, y, &number.to_string(), theme.fg(Hue::Dim));
     }
     // A project that lost its connection keeps its last counts, and says so with
-    // a mark after its name.
+    // a mark after its name. A stopped one has a mark there too.
     let is_stale =
         matches!(space.link, Link::Lost(_) | Link::OtherVersion) && !space.counts().is_zero();
+    let marks = [
+        (is_stale, "!", Hue::Red),
+        (space.live.stop().is_some(), "■", Hue::Yellow),
+    ];
+    let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
     let room = usize::from(row.width).saturating_sub(usize::from(NAME_AT));
-    let room = room.saturating_sub(if is_stale { 2 } else { 0 });
+    let room = room.saturating_sub(2 * marks.clone().count());
     let style = if is_shown {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let used = canvas.put(x + NAME_AT, y, &fit(&space.label, room), style);
-    if is_stale {
-        let at = x + NAME_AT + used + 1;
-        canvas.put(at, y, "!", theme.bold(Hue::Red));
+    let mut at = x + NAME_AT;
+    at += canvas.put(at, y, &fit(&space.label, room), style);
+    for (_, mark, hue) in marks {
+        at += 1 + canvas.put(at + 1, y, mark, theme.bold(hue));
     }
     let counts = Rect {
         x: x + NAME_AT,

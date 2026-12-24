@@ -7,9 +7,10 @@ use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner};
 
 use super::{Action, Fact, Subject, actions, keeps_the_rules};
-use crate::event::{Event, Retry, StateChanged, TaskCreated};
+use crate::event::{CheckStarted, Event, Retry, StateChanged, TaskCreated};
 use crate::hold::{Hold, Limits};
 use crate::queue::Reschedule;
+use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::store::fixture::Fixture;
 use crate::task::TaskState::{
@@ -307,7 +308,7 @@ impl Subject for Model {
 }
 
 /// What starts and what waits as the event store decides it for the scheduler, with the agents
-/// and the gates played by the test. It refuses what the store has no request for yet.
+/// and the gates played by the test.
 struct Queue {
     store: EventStore,
     limits: Limits,
@@ -340,9 +341,34 @@ impl Queue {
         let made = store.request_task(&self.limits, conversation, &after, &[], created);
         // It cannot need itself or a task that does not exist yet.
         let is_possible = after.iter().all(|&on| on < id_of(self.talks.len()));
-        assert_eq!(made.is_ok(), is_possible, "{made:?}");
-        if is_possible {
+        // A conversation waits for nothing but the tasks that it needs, so it would start.
+        let is_met = |&on: &TaskId| self.store.task(on).is_ok_and(|task| task.state.is_done());
+        let is_refused = conversation && self.is_stopped() && after.iter().all(is_met);
+        assert_eq!(made.is_ok(), is_possible && !is_refused, "{made:?}");
+        if made.is_ok() {
             self.talks.push((conversation, conversation));
+        }
+    }
+
+    fn is_stopped(&self) -> bool {
+        self.store.stop().unwrap().is_some()
+    }
+
+    /// Starts the gates of the tasks that are Verifying, as the runs of them try to. One run
+    /// has one gate.
+    fn start_gates(&mut self) {
+        for task in 0..self.talks.len() {
+            let id = id_of(task);
+            let current = self.store.task(id).unwrap();
+            if current.state == Verifying && current.running_check.is_none() {
+                let gate = CheckStarted {
+                    name: "test".to_owned(),
+                    number: 1,
+                    total: 1,
+                };
+                let started = self.store.record_check_started(id, gate);
+                assert_eq!(started.is_ok(), !self.is_stopped(), "{started:?}");
+            }
         }
     }
 
@@ -373,7 +399,9 @@ impl Queue {
             Ok(change.with_retry(again(talks)))
         };
         let asked = { &mut self.store }.request_retry(id_of(task), &self.limits, talks, change);
-        let can_retry = matches!(state, Failed | Error | Dropped);
+        // Another task is queued in a stopped project, unless it waits for others.
+        let is_refused = asked.is_err() && talks && self.is_stopped();
+        let can_retry = matches!(state, Failed | Error | Dropped) && !is_refused;
         assert_eq!(asked.is_ok(), can_retry, "{asked:?}");
         if can_retry {
             self.talks[task].1 = talks;
@@ -386,8 +414,9 @@ impl Queue {
         };
         if let Ok(change) = StateChanged::new(state, Trigger::Talk, "a question".to_owned()) {
             let change = change.with_retry(again(true));
-            self.store.change_state(id_of(task), change).unwrap();
-            self.talks[task].1 = true;
+            let asked = self.store.change_state(id_of(task), change);
+            assert_eq!(asked.is_ok(), !self.is_stopped(), "{asked:?}");
+            self.talks[task].1 |= asked.is_ok();
         }
     }
 
@@ -436,6 +465,7 @@ impl Queue {
                     to: change.to,
                     conversation: self.talks[index_of(recorded.task)].1,
                 }),
+                Event::CheckStarted(_) => Some(Fact::GateStarted(index_of(recorded.task))),
                 _ => None,
             }
         });
@@ -519,8 +549,16 @@ impl Subject for Queue {
                 };
                 changed = self.reschedule(task, &change, Fact::DependencyRemoved { task, on });
             }
-            Action::Stop | Action::Resume => {}
+            Action::Stop => {
+                self.store.stop_project(StoppedBy::User, None).unwrap();
+                changed = Some(Fact::Stopped);
+            }
+            Action::Resume => {
+                self.store.start_project().unwrap();
+                changed = Some(Fact::Resumed);
+            }
         }
+        self.start_gates();
         while self.store.start_next(&self.limits).unwrap().is_some() {}
         changed.into_iter().chain(self.facts()).collect()
     }

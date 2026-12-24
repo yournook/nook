@@ -506,10 +506,10 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            // The welcome, the snapshot, and the slots. Then the subscription
-            // waits for an event that never comes.
+            // The welcome, the snapshot, the slots, and that the project is not stopped.
+            // Then the subscription waits for an event that never comes.
             let mut responses = Vec::new();
-            for _ in 0..3 {
+            for _ in 0..4 {
                 let line = lines.next_line().await.unwrap().unwrap();
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
@@ -519,6 +519,7 @@ mod tests {
                 Response::Snapshot(Snapshot { seq: 0, .. })
             ));
             assert!(matches!(responses[2], Response::Slots(_)));
+            assert_eq!(responses[3], Response::ProjectStop { stop: None });
             write.shutdown().await.unwrap();
         };
 

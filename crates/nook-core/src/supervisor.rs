@@ -19,7 +19,7 @@ use pty_process::Pts;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
 use tokio::process::Command;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
@@ -395,6 +395,8 @@ pub struct Supervisor {
     state: Mutex<State>,
     /// The process groups of the agents that run, also while they are being stopped.
     agents: Mutex<Vec<u32>>,
+    /// Holds `true` once the shutdown has begun.
+    stopping: watch::Sender<bool>,
 }
 
 impl Default for Supervisor {
@@ -411,6 +413,7 @@ impl Supervisor {
         Self {
             state: Mutex::new(State::Accepting(Vec::new())),
             agents: Mutex::default(),
+            stopping: watch::Sender::new(false),
         }
     }
 
@@ -495,6 +498,13 @@ impl Supervisor {
         matches!(*self.lock(), State::Stopping)
     }
 
+    /// Completes when [`Supervisor::shutdown`] begins, also if it already has.
+    pub(crate) async fn stopping(&self) {
+        let mut stopping = self.stopping.subscribe();
+        let begun = stopping.wait_for(|&yes| yes).await;
+        begun.expect("the supervisor keeps the sender");
+    }
+
     /// Stops accepting new processes, then terminates every process group
     /// started so far. A second call finds nothing left to stop.
     ///
@@ -506,6 +516,7 @@ impl Supervisor {
             State::Accepting(groups) => groups,
             State::Stopping => Vec::new(),
         };
+        self.stopping.send_replace(true);
         tracing::info!(groups = groups.len(), "shutting down");
         terminate(groups, GRACE).await?;
         tracing::info!("shutdown complete");

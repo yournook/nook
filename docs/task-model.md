@@ -18,7 +18,7 @@ The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for
 
 ## The rules of the tasks of a project
 
-`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. Nook has no stopped projects yet, so rule 4 was proved first, and the code can follow it.
+`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. `nook project stop` [stops a project](terminal-ui/projects.md#stopping).
 
 1. A task does not start before every task that it depends on is Passed or Merged. This applies to its first run, and to every retry and fix.
 2. A task that fails, or ends with an error, changes nothing for a task that does not depend on it, directly or through others. The other task keeps its state, and it can start if it could before. It may start sooner, because a slot becomes free.
@@ -114,7 +114,7 @@ A free slot is not always a good reason to start the next task. Three more limit
 | Tasks of the project in Needs review | `max_in_review` in either `nook.toml`. The lower one counts. | No limit |
 | Two tasks that may change the same files | `nook run --scope` for both | A task without a scope is not held back, and holds nobody back |
 
-`nook status` and the card of the task say which limit it is, and which tasks are in the way.
+`nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are.
 
 - **A conversation starts at any time,** because you are there. An urgent task does not.
 - **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while others with parts of it follow each other.
@@ -132,14 +132,14 @@ A free slot is not always a good reason to start the next task. Three more limit
 | Project, 1: dependencies | Yes | Yes |
 | Project, 2: failures | Yes | Yes |
 | Project, 3: no circle | Yes | Yes |
-| Project, 4: stop | Yes | No, the scheduler has no stop yet |
+| Project, 4: stop | Yes | Yes |
 | Project, 5: slots | Yes | Yes |
 | Order: exactly one task is next, by priority and then by age | Yes | Yes, against the rules written a second time |
 | Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
 
-The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The change that adds stops to the scheduler adds those actions for the event store too, and updates this table. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
+The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
 
 ## What this does not say
 
@@ -150,7 +150,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
 - **The limits over all projects and of tasks in Needs review.** The model has one project and only `max_parallel`. Tests check [the other two](#what-else-holds-a-task-back).
 - **That a task gets its turn.** The rules of a project hold for every order, because the model of a project lets any queued task that may start be the next one. [The order](#which-task-is-next) says which one it is. Neither says that a task starts at some point: a low one may never start as long as others come before it.
-- **What stops a project.** The model lets a stop happen at any time, for any reason. If a failure stopped the project, the other tasks could not start anymore, which rule 2 does not allow.
+- **What stops a project.** The model lets a stop happen at any time, for any reason, as an event of its own. Nook [does it by itself](terminal-ui/projects.md#stopping) in one case, and this is the only way in which a task that ends in an Error keeps others from starting. A stop changes the state of no task.
 
 ## Change the table
 

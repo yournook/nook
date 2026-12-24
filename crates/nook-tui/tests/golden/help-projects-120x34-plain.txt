@@ -6,19 +6,19 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ ? ▸ · ✓     Tasks that need you, work, wait, or are ready.              │
-          │ The projects           │ ●           A task began to need you since you last looked.             │─── 1d ─╮
+          │ The columns            │ ? ▸ · ✓     Need you, at work, waiting, ready.                          │
+          │ The projects           │ ●           Needs you, and you have not looked.                         │─── 1d ─╮
           │ The line on a card     │ +2          Tasks that need you elsewhere.                              │eature… │
           │ Gates                  │ !           No connection. The numbers are old.                         │        │
-          │ Approve, reject, drop  │                                                                         │·PR ────╯
-          │ Talking to the agent   │ w           Goes to the list, or back.                                  │
-          │ GitHub                 │ 1-9         Goes to the project of that number.                         │
-          │ Agents                 │ b           Hides the list, or shows it.                                │
-          │ Keys                   │ n +         In the list: adds a repository.                             │
+          │ Approve, reject, drop  │ ■           Stopped. Nothing starts in it.                              │·PR ────╯
+          │ Talking to the agent   │                                                                         │
+          │ GitHub                 │ w           Goes to the list, or back.                                  │
+          │ Agents                 │ 1-9         Goes to the project of that number.                         │
+          │ Keys                   │ b           Hides the list, or shows it.                                │
+          │                        │ n +         In the list: adds a repository.                             │
           │                        │ e           In the list: changes the name.                              │
+          │                        │ s           In the list: stops or starts it.                            │
           │                        │ D           In the list: removes the project. Nothing is deleted.       │
-          │                        │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -149,29 +149,29 @@
 11:118-118 dim
 12:10-10 bold
 12:35-35 dim
+12:37-37 bold
 12:109-109 bold
 12:110-112 dim
 12:114-118 dim
 13:10-10 bold
 13:35-35 dim
-13:37-37 bold
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
-14:37-39 bold
+14:37-37 bold
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim
-15:37-37 bold
+15:37-39 bold
 15:109-109 bold
 16:10-10 bold
 16:35-35 dim
 16:37-37 bold
-16:39-39 bold
 16:109-109 bold
 17:10-10 bold
 17:35-35 dim
 17:37-37 bold
+17:39-39 bold
 17:109-109 bold
 18:10-10 bold
 18:35-35 dim
@@ -179,9 +179,11 @@
 18:109-109 bold
 19:10-10 bold
 19:35-35 dim
+19:37-37 bold
 19:109-109 bold
 20:10-10 bold
 20:35-35 dim
+20:37-37 bold
 20:109-109 bold
 21:10-10 bold
 21:35-35 dim

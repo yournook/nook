@@ -433,6 +433,36 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
 }
 
 #[tokio::test]
+async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    let scheduler = fixture.scheduler.clone();
+    let stopped = scheduler.stop_project(project(), Some("a test".to_owned()), false);
+    stopped.await.unwrap();
+    fixture.merge_and_ask(1, Merge::Squash).await;
+
+    // Nook has tried it once this returns.
+    let (pushing, name) = (scheduler.clone(), project());
+    let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
+    pushed.await.unwrap();
+
+    let task = fixture.second();
+    assert_eq!((task.push_failed, task.runs), (None, 1));
+    // The loop has nothing to do until the start wakes it.
+    let woken = async || {
+        let woken = scheduler.0.to_push.notified();
+        timeout(Duration::ZERO, woken).await.is_ok()
+    };
+    woken().await;
+    assert!(!woken().await);
+    scheduler.start_project(project()).await.unwrap();
+    assert!(woken().await);
+    let _pushes = fixture.push_unasked();
+    fixture.until(|task| task.pull_request.is_some()).await;
+    assert_eq!(fixture.shown_on_github(), "added");
+}
+
+#[tokio::test]
 async fn an_update_is_refused_if_there_is_nothing_to_bring_in_or_the_user_rejected_it() {
     let fixture = Fixture::new();
     fixture.pass_after(&[], "echo mine > code").await;

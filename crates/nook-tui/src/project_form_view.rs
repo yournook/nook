@@ -38,7 +38,9 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let mut form = app.project_form.take()?;
     let cursor = match form.change {
         Change::Add => draw_add(app, &mut form, ui, screen),
-        Change::Rename(_) | Change::Remove(_) => draw_about(app, &mut form, ui, screen),
+        Change::Rename(_) | Change::Remove(_) | Change::Stop(_) | Change::Start(_) => {
+            draw_about(app, &mut form, ui, screen)
+        }
     };
     app.project_form = Some(form);
     cursor
@@ -198,11 +200,39 @@ struct About {
     lines: Vec<(Line, Style)>,
 }
 
-/// What the dialog that renames or removes the project says.
+/// What the dialog about one project says.
 fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
-    if matches!(form.change, Change::Remove(_)) {
+    let wrapped = |said: &str, style: Style| {
+        let rows = wrap_words(said, room, 3).into_iter();
+        rows.map(move |row| (Line::Text(row), style))
+    };
+    if matches!(form.change, Change::Stop(_)) {
+        let stays = "No agent and no gate starts in it until you start it again. A step \
+                     that runs goes on to its end, and the queue stays as it is.";
+        let mut lines: Vec<_> = wrapped(stays, text).collect();
+        lines.extend([
+            (Line::Text(String::new()), text),
+            (Line::Field("why", "you can leave this empty"), text),
+        ]);
+        About {
+            title: format!("Stop {name}"),
+            hue: Hue::Yellow,
+            verb: "stop",
+            lines,
+        }
+    } else if matches!(form.change, Change::Start(_)) {
+        let mut lines: Vec<_> = wrapped(&form.stop, theme.bold(Hue::Text)).collect();
+        lines.push((Line::Text(String::new()), text));
+        lines.extend(wrapped("Its tasks go on in the order of the queue.", text));
+        About {
+            title: format!("Start {name}"),
+            hue: Hue::Green,
+            verb: "start",
+            lines,
+        }
+    } else if matches!(form.change, Change::Remove(_)) {
         let path = fit_end(&form.folder, room);
         let mut lines = vec![
             (Line::Text(path), theme.bold(Hue::Text)),
@@ -214,8 +244,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
         ];
         let kept = "Nothing is deleted: the repository, its branches, its worktrees, \
                     nook.toml, and the tasks stay as they are.";
-        let kept = wrap_words(kept, room, 3).into_iter();
-        lines.extend(kept.map(|row| (Line::Text(row), text)));
+        lines.extend(wrapped(kept, text));
         let again = "Add it again with n, and its tasks are back.";
         lines.push((Line::Text(again.to_owned()), dim));
         About {
@@ -230,7 +259,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
             hue: Hue::Blue,
             verb: "save",
             lines: vec![
-                (Line::Name, text),
+                (Line::Field("name", ""), text),
                 (Line::Text(String::new()), text),
                 (Line::Folder, dim),
             ],
@@ -238,7 +267,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
     }
 }
 
-/// The dialogs that change or remove the project that is shown.
+/// The dialogs about the project that is shown.
 fn draw_about(
     app: &mut App,
     form: &mut ProjectForm,
@@ -290,15 +319,15 @@ fn draw_about(
                 Line::Text(row) => {
                     canvas.put(frame.x + 2, y, &fit(row, room), *style);
                 }
-                Line::Name => {
-                    canvas.put(frame.x + 2, y, "name", *style);
+                Line::Field(name, hint) => {
+                    canvas.put(frame.x + 2, y, name, *style);
                     let area = Rect {
                         x: frame.x + 2 + VALUE_AT,
                         y,
                         width: width.saturating_sub(4 + VALUE_AT),
                         height: 1,
                     };
-                    cursor = field(&mut canvas, theme, area, &mut form.field, "");
+                    cursor = field(&mut canvas, theme, area, &mut form.field, hint);
                 }
                 Line::Folder => {
                     canvas.put(frame.x + 2, y, "folder", *style);
@@ -329,8 +358,8 @@ fn draw_about(
 /// One row of what a dialog says, in the style that goes with it.
 enum Line {
     Text(String),
-    /// The field for the name of the project.
-    Name,
+    /// The field, with its name and what is in it while it is empty.
+    Field(&'static str, &'static str),
     /// Where the repository is.
     Folder,
 }
@@ -347,7 +376,7 @@ fn last_row(
         let waits = match form.change {
             Change::Add => "Adding the project…",
             Change::Rename(_) => "Saving the name…",
-            Change::Remove(_) => "Asking the daemon…",
+            Change::Remove(_) | Change::Stop(_) | Change::Start(_) => "Asking the daemon…",
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
         return;

@@ -2,11 +2,13 @@
 
 use anyhow::Context;
 use clap::Subcommand;
+use clap::builder::NonEmptyStringValueParser;
 use nook_client as client;
 use nook_client::text::{lines, one_line};
 use nook_core::paths::NookDir;
-use nook_core::project::{self, DisplayName, Registry};
+use nook_core::project::{self, DisplayName, Project, Registry};
 use nook_core::protocol::{Request, Response};
+use nook_core::stop::{HOW_TO_START, StoppedBy};
 
 use crate::current_project;
 
@@ -43,10 +45,50 @@ pub enum ProjectCommand {
         /// several have the same.
         project: String,
     },
+    /// Stop a project, so that no agent and no gate starts in it.
+    ///
+    /// A task that runs goes on until its next agent or gate would start, and waits
+    /// there. Waiting and queued tasks keep their places. You can read, approve, reject,
+    /// and add tasks as before. Other projects are not affected. The stop holds until
+    /// `nook project start`, also with the next daemon.
+    ///
+    /// `nook task stop` is for one task: it ends, and the next one starts. `nook daemon
+    /// stop` ends the active tasks of every project, and the next command that needs the
+    /// daemon starts it again, and the queued tasks with it.
+    ///
+    /// Nook stops a project by itself if its Git settings, its hooks, or its default
+    /// branch changed while a task ran, because every later task would run with them.
+    Stop {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+        /// Why you stop it, for `nook status` and the board.
+        #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
+        reason: Option<String>,
+        /// Interrupt the tasks that run, as `nook task stop` does, and wait until
+        /// they have ended.
+        #[arg(long)]
+        now: bool,
+    },
+    /// Start a stopped project again. Its tasks go on in the order of the queue.
+    ///
+    /// Only a person can do this, no agent. `nook daemon start` is for the process of
+    /// Nook itself, and a stopped project stays stopped with it.
+    Start {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+    },
 }
 
 pub fn run(command: ProjectCommand) -> anyhow::Result<()> {
     match command {
+        ProjectCommand::Stop {
+            project,
+            reason,
+            now,
+        } => stop(project, reason, now),
+        ProjectCommand::Start { project } => start(project),
         ProjectCommand::Rename { name } => rename(name),
         ProjectCommand::Remove { project } => remove(project),
         ProjectCommand::Relocate { project } => relocate(&project),
@@ -70,15 +112,61 @@ fn rename(name: DisplayName) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The project called `name`, or the one of the current directory.
+fn named_or_current(nook: &NookDir, name: Option<String>) -> anyhow::Result<Project> {
+    let registry = Registry::load(nook)?;
+    match name {
+        Some(name) => Ok(registry.find(&name)?),
+        None => current_project(&registry),
+    }
+}
+
+/// Stops the project called `name`, or the one of the current directory.
+fn stop(name: Option<String>, reason: Option<String>, now: bool) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = named_or_current(&nook, name)?;
+    let request = Request::StopProject {
+        project: project.name,
+        reason,
+        now,
+    };
+    let stop = match client::connect(&nook)?.request(&request)? {
+        Response::ProjectStop { stop: Some(stop) } => stop,
+        other => return Err(client::unexpected(other)),
+    };
+    println!(
+        "stopped the project \"{}\", {HOW_TO_START}",
+        one_line(project.display_name.as_str())
+    );
+    if stop.by == StoppedBy::Nook {
+        println!("it was stopped already: {}", one_line(&stop.to_string()));
+    }
+    Ok(())
+}
+
+/// Starts the project called `name`, or the one of the current directory.
+fn start(name: Option<String>) -> anyhow::Result<()> {
+    let nook = NookDir::from_home()?;
+    let project = named_or_current(&nook, name)?;
+    let request = Request::StartProject {
+        project: project.name,
+    };
+    match client::connect(&nook)?.request(&request)? {
+        Response::ProjectStop { stop: None } => {}
+        other => return Err(client::unexpected(other)),
+    }
+    println!(
+        "started the project \"{}\"",
+        one_line(project.display_name.as_str())
+    );
+    Ok(())
+}
+
 /// Removes the project called `name`, or the one of the current directory, and
 /// says how to get it back.
 fn remove(name: Option<String>) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
-    let registry = Registry::load(&nook)?;
-    let project = match name {
-        Some(name) => registry.find(&name)?,
-        None => current_project(&registry)?,
-    };
+    let project = named_or_current(&nook, name)?;
     let request = Request::RemoveProject {
         project: project.name,
     };

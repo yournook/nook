@@ -1,0 +1,22 @@
+# The settings of cargo-about, with which scripts/licenses.py collects the licenses of the
+# libraries for a release.
+
+# The licenses that somebody has agreed to. A library under any other one stops the
+# release, see "When a new license appears" in docs/releases.md. If a library lets us
+# choose, the first of these is taken.
+accepted = ["Apache-2.0", "MIT", "Unicode-3.0", "Zlib"]
+
+# The targets of .github/workflows/release.yml. A test compares them.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-musl",
+]
+
+# Neither is in the program.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# The texts come from the crates that Cargo.lock names, not from a service.
+no-clearly-defined = true

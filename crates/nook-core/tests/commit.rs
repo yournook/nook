@@ -13,7 +13,7 @@ use nook_core::commit;
 use nook_core::config;
 use nook_core::environment::Environment;
 use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, TaskCreated};
-use nook_core::operation::Hooks;
+use nook_core::operation::{Hooks, RefWatch};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::{EventStore, Stores};
@@ -140,6 +140,7 @@ impl Fixture {
             environment: &environment,
             logs: &logs,
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
+            refs: &RefWatch::default(),
         };
         let task = agent::run(
             &supervisor,

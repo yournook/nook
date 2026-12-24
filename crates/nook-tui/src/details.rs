@@ -166,7 +166,7 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
-        Subject::MovedTests { .. } => signal.detail.clone(),
+        Subject::MovedTests { .. } | Subject::Refs { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
             line.unwrap_or(&signal.detail).to_owned()
@@ -179,7 +179,9 @@ pub(crate) fn about_of(signal: &Signal) -> Option<String> {
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match signal.subject {
-        Some(Subject::Note { .. } | Subject::MovedTests { .. }) => fit(&about, room),
+        Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. }) => {
+            fit(&about, room)
+        }
         _ => fit_end(&about, room),
     })
 }
@@ -1421,6 +1423,11 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
             (name.clone(), Show::Text(text))
         }
+        Some(Subject::Refs { refs }) => {
+            let lines: Vec<_> = refs.iter().map(ToString::to_string).collect();
+            let title = "changed branches and tags".to_owned();
+            (title, Show::Text(lines.join("\n\n")))
+        }
         Some(Subject::MovedTests { tests }) => {
             let why = "Nook cannot tell whether the files that they are in now are compiled.";
             let tests = tests.iter().map(ToString::to_string);
@@ -1783,6 +1790,32 @@ mod tests {
         press(&mut app, KeyCode::Char('a'));
         let shown = screen(&mut app);
         assert!(shown.contains("test weakened  2 tests moved to"), "{shown}");
+    }
+
+    #[test]
+    fn branches_that_changed_are_one_reason_that_shows_each_of_them() {
+        let (overview, mut results) = several_signals();
+        results.details.signals = vec![changed_refs()];
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+        for says in [
+            "▸ ref changed",
+            "╭─ changed branches and tags ─",
+            "refs/heads/a was created at c0ffee",
+            "refs/heads/b was deleted at ba5e",
+        ] {
+            assert!(shown.contains(says), "no {says:?} on:\n{shown}");
+        }
+        // The row of the kind does not repeat the line below it.
+        let row = shown.lines().find(|line| line.contains("▸ ref changed"));
+        assert!(!row.unwrap().contains("2 branches"), "{shown}");
+        let below = { shown.lines() }.any(|line| line.contains("   2 branches or tags"));
+        assert!(below, "{shown}");
+
+        press(&mut app, KeyCode::Char('a'));
+        let shown = screen(&mut app);
+        assert!(shown.contains("ref changed  2 branches or tags"), "{shown}");
     }
 
     #[test]

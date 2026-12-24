@@ -1134,8 +1134,8 @@ mod tests {
     use crate::dependency::Holder;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
-        WorktreePrepared,
+        DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink,
+        TaskCreated, WorktreePrepared,
     };
     use crate::hold::Limits;
     use crate::issue::event::samples::sample_blockers;
@@ -1522,6 +1522,7 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }],
+            heard: HeardOfRefs::NoChange,
         };
         store.record_refs_changed(id, changed).unwrap();
         let prompted = AgentPrompted {
@@ -1579,6 +1580,7 @@ mod tests {
             data(3),
             serde_json::json!({
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
+                "heard": "no_change",
             })
         );
         assert_eq!(rows[4].0, "agent_prompted");

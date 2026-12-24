@@ -11,7 +11,11 @@
 //!
 //! A branch that only moved by commands in another worktree is left out, see
 //! [`elsewhere`]. The default branch is not, because later tasks take their
-//! settings from it.
+//! settings from it, unless it only got what its remote has and the agent told
+//! Nook of nothing that could have done it, see [`Snapshot::without_pulled`].
+//! That is so if somebody ran `git pull`. Nothing shows where a branch was created
+//! or deleted, so that always counts, and what the agent told says who
+//! probably did it.
 //!
 //! The settings are compared in the same way, because a worktree shares them
 //! too: the configuration, the hooks, the files in `info`, and which branch is
@@ -34,6 +38,7 @@
 
 mod elsewhere;
 pub(crate) mod event;
+mod pulled;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -46,6 +51,8 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::branch::default_branch;
+use crate::environment::Environment;
+use crate::error::describe;
 use crate::event::{RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
@@ -201,6 +208,48 @@ impl Snapshot {
         moved
     }
 
+    /// `changes` without the default branch if somebody only pulled it: commands in another
+    /// worktree moved it forward to what the remote of `repo` has. The remote is asked with
+    /// `environment`, so this blocks, and the lock must not be held. If it does not answer,
+    /// the change stays.
+    ///
+    /// An agent can pull too, so this is only for a run in which none told of it.
+    pub(crate) fn without_pulled(
+        &self,
+        mut changes: Vec<RefChange>,
+        repo: &Path,
+        environment: &Environment,
+    ) -> Vec<RefChange> {
+        // With another setting, the remote can be another repository.
+        if changes
+            .iter()
+            .any(|change| !change.name.starts_with("refs/"))
+        {
+            return changes;
+        }
+        let Some(others) = &self.others else {
+            return changes;
+        };
+        changes.retain(|change| {
+            if !others.moved(change) {
+                return true;
+            }
+            match pulled::is_on_remote(repo, environment, change) {
+                Ok(true) => {
+                    tracing::info!(%change, "a branch was pulled in another worktree");
+                    false
+                }
+                Ok(false) => true,
+                Err(error) => {
+                    let error = describe(&error);
+                    tracing::warn!(%change, error, "could not ask the remote about a branch");
+                    true
+                }
+            }
+        });
+        changes
+    }
+
     /// Whether `change` is to the branch of one of `tasks` that is active, or that ran
     /// or was closed since this snapshot. After a merge, the branch has to be gone if
     /// Nook deleted it, and to be there if not.
@@ -231,23 +280,23 @@ impl Snapshot {
     }
 }
 
-/// Records `changes`, as [`note`] does. Moves `task` to Error if it is Verifying and one
-/// of them [`stops`] it. A task whose agent failed keeps that reason. Returns the task.
+/// Records what `changed`, as [`note`] does. Moves `task` to Error if it is Verifying and one
+/// change [`stops`] it. A task whose agent failed keeps that reason. Returns the task.
 pub(crate) fn record(
     store: &mut EventStore,
     task: Task,
-    changes: Vec<RefChange>,
+    changed: RefsChanged,
 ) -> Result<Task, Error> {
-    if changes.is_empty() {
+    if changed.changes.is_empty() {
         return Ok(task);
     }
-    let listed: Vec<String> = changes.iter().map(ToString::to_string).collect();
+    let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
     let reason = format!(
         "refs or Git settings outside the task branch changed while the task ran: {}",
         listed.join(", ")
     );
-    let stopped = changes.iter().any(|change| stops(change, &task));
-    note(store, task.id, changes)?;
+    let stopped = { changed.changes.iter() }.any(|change| stops(change, &task));
+    note(store, task.id, changed)?;
     if task.state != TaskState::Verifying || !stopped {
         return Ok(task);
     }
@@ -255,22 +304,20 @@ pub(crate) fn record(
     store.change_state(task.id, change)
 }
 
-/// Records `changes` for the last run of the task `id`, if there are any and the run has
-/// not recorded them yet.
-pub(crate) fn note(
-    store: &mut EventStore,
-    id: TaskId,
-    changes: Vec<RefChange>,
-) -> Result<(), Error> {
-    if changes.is_empty() {
+/// Records what `changed` for the last run of the task `id`, if there is anything and the run
+/// has not recorded it yet.
+pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
+    if changed.changes.is_empty() {
         return Ok(());
     }
     let history = store.history(id)?;
     let run = history.runs.last().expect("there is a run");
-    if run.ref_changes.last() != Some(&changes) {
-        let listed: Vec<String> = changes.iter().map(ToString::to_string).collect();
+    // After a crash of the daemon, it is not known anymore what the agent said.
+    let last = run.ref_changes.last();
+    if last.is_none_or(|last| last.changes != changed.changes) {
+        let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
         tracing::warn!(task = %id, changes = listed.join(", "), "refs changed");
-        store.record_refs_changed(id, RefsChanged { changes })?;
+        store.record_refs_changed(id, changed)?;
     }
     Ok(())
 }

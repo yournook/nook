@@ -10,6 +10,9 @@ pub(crate) static RUST: Preset = Preset {
     // --all and --workspace also cover the other packages if the top directory has one itself.
     prepare: &[],
     env: &[],
+    // Cargo writes to its home only what it downloads, which the sandbox does not let it do.
+    write: &[],
+    localhost: |_| false,
     gates: &[
         Gate {
             name: "fmt",

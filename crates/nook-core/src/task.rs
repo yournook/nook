@@ -24,7 +24,7 @@ use crate::event::{
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
-use crate::queue::{Priority, Turn};
+use crate::queue::{Priority, PrioritySource, Turn};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -299,8 +299,11 @@ pub struct Task {
     /// found one and it is not solved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_conflict: Option<Box<UpdateConflict>>,
-    /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
+    /// The priority that the user or the labels of its issue gave it.
+    /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
+    /// Who decides that priority.
+    pub priority_from: PrioritySource,
     /// Where it is among the tasks that wait to start, if it is one of them.
     pub turn: Option<Box<Turn>>,
     /// When the task entered its current state, in milliseconds since the epoch.
@@ -383,6 +386,12 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
+    }
+
+    /// Whether the labels of its issue on GitHub still change its priority. That is so until
+    /// its first run, unless a person sets the priority before.
+    pub(crate) fn follows_priority(&self) -> bool {
+        self.priority_from == PrioritySource::Labels && self.never_ran()
     }
 
     /// The priority that decides when the task starts: its own, or the one that it
@@ -499,7 +508,7 @@ pub(crate) mod samples {
 
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
-    use crate::queue::Priority;
+    use crate::queue::{Priority, PrioritySource};
 
     /// A task in `state` of which nothing else is known.
     pub(crate) fn task(state: TaskState) -> Task {
@@ -532,6 +541,7 @@ pub(crate) mod samples {
             earlier: Vec::new(),
             update_conflict: None,
             priority: Priority::Normal,
+            priority_from: PrioritySource::Person,
             turn: None,
             issue: None,
             by_label: false,

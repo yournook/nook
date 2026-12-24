@@ -16,7 +16,7 @@ use crate::queue::Reschedule;
 const HOLD: &str = r#". "$home/hold""#;
 
 /// Its agent says which text it got, once it may go on.
-const OLD: LabeledIssue = LabeledIssue {
+pub(super) const OLD: LabeledIssue = LabeledIssue {
     title: "true Fix it",
     body: r#". "$home/hold"
 echo old | tee "$home/said" > code"#,
@@ -45,7 +45,7 @@ const fn of_a_stranger(issue: LabeledIssue) -> LabeledIssue {
 }
 
 /// `issue` as a person sees it.
-fn read(issue: &LabeledIssue) -> Issue {
+pub(super) fn read(issue: &LabeledIssue) -> Issue {
     Issue {
         number: issue.number,
         url: format!("https://github.com/yournook/app/issues/{}", issue.number),
@@ -56,21 +56,27 @@ fn read(issue: &LabeledIssue) -> Issue {
 
 impl Fixture {
     /// With `settings` for every project, and the script that [`HOLD`] runs.
-    fn holding(settings: &str) -> Self {
+    pub(super) fn holding(settings: &str) -> Self {
         let fixture = Self::with_settings(settings);
         let waits = wait_until_exists("\"$home/go\"");
         fs::write(fixture.home.path().join("hold"), waits).unwrap();
         fixture
     }
 
-    /// With one slot, which task 1 has until [`Fixture::free`], so that no other task
-    /// starts.
-    async fn with_a_full_queue(settings: &str) -> Self {
+    /// Like [`Fixture::holding`], with one slot.
+    pub(super) fn with_one_slot(settings: &str) -> Self {
         let fixture = Self::holding(settings);
         let config = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
         let config = config.replace("max_parallel = 10", "max_parallel = 1");
         fixture.repo.write("nook.toml", &config);
         fixture.repo.commit("one slot");
+        fixture
+    }
+
+    /// With one slot, which task 1 has until [`Fixture::free`], so that no other task
+    /// starts.
+    pub(super) async fn with_a_full_queue(settings: &str) -> Self {
+        let fixture = Self::with_one_slot(settings);
         let holds = NewTask::new(project(), Work::Prompt(HOLD.to_owned()));
         fixture.scheduler.request(holds).await.unwrap();
         fixture
@@ -82,7 +88,7 @@ impl Fixture {
 
     /// Reads `issues` until nothing about them is new. An issue needs one round for the
     /// list, and one for its text or for what became of it.
-    async fn follow(&mut self, issues: &[LabeledIssue]) {
+    pub(super) async fn follow(&mut self, issues: &[LabeledIssue]) {
         self.github.set_labeled_issues(issues);
         self.round().await;
         self.round().await;
@@ -90,7 +96,7 @@ impl Fixture {
 
     /// The tasks from issues that wait or were dropped, such as `2 queued` or `2 dropped:`
     /// and the reason.
-    fn tasks(&self) -> Vec<String> {
+    pub(super) fn tasks(&self) -> Vec<String> {
         let tasks = self.store().tasks().unwrap().into_iter();
         { tasks.filter(|task| task.issue.is_some()) }
             .map(|task| match task.state {
@@ -114,7 +120,7 @@ impl Fixture {
     }
 
     /// Lets the agents go on, and waits until task `number` has passed.
-    async fn finish(&self, number: u64) -> Task {
+    pub(super) async fn finish(&self, number: u64) -> Task {
         self.free();
         let task = self.scheduler.wait(&project(), id(number)).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);

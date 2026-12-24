@@ -60,7 +60,8 @@ pub struct TaskCreated {
     /// field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Blocker>,
-    /// The priority that the user gave the task. `normal` in events older than this field.
+    /// The priority that the user gave the task, or that the labels of its issue did if
+    /// `by_label`. `normal` in events older than this field.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }

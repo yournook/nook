@@ -11,7 +11,7 @@ use crate::earlier::{Earlier, look};
 use crate::event::{
     CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
 };
-use crate::queue::{Turn, arrange};
+use crate::queue::{PrioritySource, Turn, arrange};
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -49,6 +49,7 @@ pub(crate) fn fold_unarranged(
             | Event::StateChanged(_)
             | Event::Rescheduled(_)
             | Event::BlockersChanged(_)
+            | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
     )
 }
@@ -83,6 +84,11 @@ impl Task {
             earlier: Vec::new(),
             update_conflict: None,
             priority: created.priority,
+            priority_from: if created.by_label {
+                PrioritySource::Labels
+            } else {
+                PrioritySource::Person
+            },
             turn: is_pending.then(|| Box::new(Turn::new(recorded.recorded_at))),
             state_since: recorded.recorded_at,
             state_event: recorded.seq,
@@ -157,6 +163,9 @@ impl Task {
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::Rescheduled(rescheduled) => {
                 self.priority = rescheduled.priority;
+                if rescheduled.sets_priority {
+                    self.priority_from = PrioritySource::Person;
+                }
                 self.after.clone_from(&rescheduled.after);
             }
             Event::StartConflicted(conflict) => {
@@ -165,6 +174,7 @@ impl Task {
                 }
             }
             Event::BlockersChanged(changed) => self.blocked_by.clone_from(&changed.blocked_by),
+            Event::PriorityChanged(changed) => self.priority = changed.priority,
             Event::IssueChanged(change) => self.issue_change = change.clone(),
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());

@@ -53,7 +53,7 @@ Read the change, also if the task passed: in [the details of the task](terminal-
 | --- | --- | --- |
 | Passed | Review the pull request that Nook opened. `O` opens it. | Review the pull request that Nook opened. Its address is in `nook status <task-id>`. |
 | Needs review | Read each signal in the details. Then approve with `a`, or reject with `r`. | Read each signal in `nook status <task-id>`. Then run `nook task approve <task-id>`, or `nook task reject <task-id> --reason "..."`. |
-| Failed | Read the output of the gate in the details. Then press `t` to let the agent fix it, or `t` twice to run the task again with a text that you add. | Read the output with `nook task log <task-id> <gate>`. Then run `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add. |
+| Failed | Read the output of the gate in the details. Then press `t` to let the agent fix it, or `t` twice to run the task again with a text that you add. | Read the output with `nook task log <task-id> <gate>`. Then run `nook task fix <task-id>` to let the agent fix it, or `nook task retry <task-id> --prompt "..."` to run the task again with a text that you add. The agent also gets the first prompt, so write only what to add. |
 | Error | Read the reason in the details. Repair the cause, and press `t`. For `usage limit`, [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached). | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
 [What you can do with a task](terminal-ui/actions.md) lists the keys and the commands that do the same. In the terminal UI, you can also press `i` to [talk with the agent](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) about a task in any of these states.
@@ -75,7 +75,13 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
 2. Complete its description on GitHub. The text begins with `Closes #123.` if you started the task from the issue, in the terminal UI or with `nook run --issue`. Otherwise, add that yourself. Say what changed and why.
 3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
    - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
-   - With commands, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.
+   - With a command, let the agent [fix what is wrong](terminal-ui/fix.md#from-the-command-line). Nook gives it the logs of the failed checks, the commit to merge if there is a conflict, and the comments of a review that requests changes. `--prompt "..."` adds a text.
+
+     ```sh
+     nook task fix <task-id>
+     ```
+
+   - If the command says that there is nothing to fix, for example because a review only comments, drop the task and retry it, because a task that passed cannot be retried directly. Its branch stays, and the agent goes on from there. Put what is wrong into the prompt.
 
      ```sh
      nook task drop <task-id>

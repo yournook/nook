@@ -161,6 +161,8 @@ impl Reader {
             "interactive_args",
             "sandbox",
             "sandbox_hosts",
+            "sandbox_write",
+            "sandbox_localhost",
             "prompt",
             "timeout",
         ];
@@ -233,11 +235,30 @@ impl Reader {
                 );
             }
         }
-        if agent.contains_key("sandbox_hosts") && !agent.contains_key("sandbox") {
-            self.issue(
-                join(path, "sandbox_hosts"),
-                "has no effect without sandbox = true",
-            );
+        let mut write = Vec::new();
+        let texts = self.strings(table, path, "sandbox_write");
+        for (item_path, text) in texts.into_iter().flatten() {
+            if Sandbox::is_directory(&text) {
+                write.push(text);
+            } else {
+                self.issue(
+                    item_path,
+                    "must be the path of a directory below / or ~/, such as \"~/.cache/uv\", \
+                     without \"..\", \"*\", \"?\", \"[\", or \"]\"",
+                );
+            }
+        }
+        let localhost = self.get(
+            table,
+            path,
+            "sandbox_localhost",
+            "a boolean",
+            Value::as_bool,
+        );
+        for key in ["sandbox_hosts", "sandbox_write", "sandbox_localhost"] {
+            if agent.contains_key(key) && !agent.contains_key("sandbox") {
+                self.issue(join(path, key), "has no effect without sandbox = true");
+            }
         }
         if is_on != Some(true) {
             return None;
@@ -248,7 +269,11 @@ impl Reader {
         {
             self.issue(join(path, "sandbox"), message);
         }
-        Some(Sandbox { hosts })
+        Some(Sandbox {
+            hosts,
+            write,
+            localhost: localhost.unwrap_or(false),
+        })
     }
 
     fn gates(&mut self, root: &Table) -> Vec<Gate> {
@@ -411,10 +436,13 @@ impl Reader {
         self.unknown_keys(github, "github", &["issues"]);
         let path = "github.issues";
         let table = self.table(github, "github", "issues");
-        self.unknown_keys(table, path, &["sync", "label"]);
+        let known = ["sync", "label", "urgent_label", "low_label"];
+        self.unknown_keys(table, path, &known);
         IssueSettings {
             sync: self.get(table, path, "sync", "a boolean", Value::as_bool),
             label: self.text(table, path, "label"),
+            urgent_label: self.text(table, path, "urgent_label"),
+            low_label: self.text(table, path, "low_label"),
         }
     }
 

@@ -408,6 +408,11 @@ More findings. **tried**:
 - Hooks run outside the sandbox. A `PreToolUse` hook connected to a Unix socket
   that the sandbox did not allow, and `SANDBOX_RUNTIME` was not set in it. So
   `nook hook` reaches the socket of the daemon without any setting.
+- A directory in `allowUnixSockets` opens all sockets below it. A socket in `/tmp`
+  needs only one path, with or without `/private` in front, for both ways to connect.
+  `$TMPDIR` is not open for sockets by itself: `DRb.start_service('drbunix:')` of
+  Ruby failed there until `/tmp/claude-<uid>` was in the list. With Claude Code
+  2.1.356 on macOS.
 - A violation is added to the output of the command:
   `<sandbox_violations> deny network-outbound github.com:443 (user denied) </sandbox_violations>`.
 - `"sandbox.enabled"` does not let a command run that `--allowedTools` does not

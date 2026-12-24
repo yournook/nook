@@ -32,8 +32,8 @@ pub trait Adapter: Debug + Sync {
 
     /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets
     /// the agent edit files and run `commands`, those of the gates, with any further
-    /// arguments.
-    fn template(&self, commands: &[&str]) -> String;
+    /// arguments. Its sandbox opens what `sandbox` says, as far as the agent can do that.
+    fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String;
 
     /// How the agent is started. By default, it is as the user wrote it.
     ///

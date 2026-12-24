@@ -89,14 +89,36 @@ pub struct Config {
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes a task that passed and opens its pull request on its own.
     pub auto_pull_request: bool,
-    /// The label of the open issues on GitHub that become tasks.
-    pub issue_label: String,
-    /// Whether Nook keeps reading them on its own.
+    /// The labels of the issues on GitHub that Nook follows.
+    pub issue_labels: IssueLabels,
+    /// Whether Nook keeps reading the issues on its own.
     pub reads_issues: bool,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// Environment variables added to, or overriding, the inherited ones.
     pub env: BTreeMap<String, String>,
+}
+
+/// What the labels of an issue on GitHub mean. GitHub does not tell labels apart by their
+/// case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IssueLabels {
+    /// An open issue with it becomes a task.
+    pub task: String,
+    /// The task of an issue with it is urgent, also if the issue has `low` too.
+    pub urgent: String,
+    /// The task of an issue with it has a low priority.
+    pub low: String,
+}
+
+impl Default for IssueLabels {
+    fn default() -> Self {
+        Self {
+            task: "nook".to_owned(),
+            urgent: "priority: high".to_owned(),
+            low: "priority: low".to_owned(),
+        }
+    }
 }
 
 /// One `[[agent]]` entry.
@@ -612,7 +634,8 @@ mod tests {
     use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
     use super::{
-        Config, ConfigFile, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Sandbox, Settings,
+        Config, ConfigFile, IssueLabels, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Sandbox,
+        Settings,
     };
     use crate::Error;
     use crate::paths::NookDir;
@@ -1042,9 +1065,14 @@ mod tests {
     #[test]
     fn issues_are_read_only_if_a_file_turns_it_on_and_the_project_has_the_last_word() {
         let print = |config: &Config| {
-            let label = config.reads_issues.then_some(&config.issue_label);
+            let label = config.reads_issues.then_some(&config.issue_labels.task);
             format!("{label:?}")
         };
+        let priorities = |config: &Config| {
+            let IssueLabels { urgent, low, .. } = &config.issue_labels;
+            format!("{urgent}, {low}")
+        };
+        let default = "priority: high, priority: low";
         assert_merged(&[
             (
                 "[github.issues]\nsync = true",
@@ -1064,15 +1092,30 @@ mod tests {
                 print,
                 ["None", r#"Some("h")"#, "None", r#"Some("p")"#],
             ),
+            (
+                "[github.issues]\nurgent_label = \"now\"\nlow_label = \"later\"",
+                "[github.issues]\nurgent_label = \"P0\"",
+                priorities,
+                [default, "now, later", "P0, priority: low", "P0, later"],
+            ),
+            (
+                "[github.issues]\nurgent_label = \"now\"\nlow_label = \"later\"",
+                "[github.issues]\nlow_label = \"P3\"",
+                priorities,
+                [default, "now, later", "priority: high, P3", "now, P3"],
+            ),
         ]);
-        let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []";
+        let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []\n\
+                    urgent_label = \"\"\nlow_label = \"\"";
         assert_eq!(
             issue_paths(text),
             [
                 "github.sync",
                 "github.issues.labels",
                 "github.issues.sync",
-                "github.issues.label"
+                "github.issues.label",
+                "github.issues.urgent_label",
+                "github.issues.low_label"
             ]
         );
     }
@@ -1179,7 +1222,10 @@ mod tests {
         };
         let reaches = |hosts: &[&str]| {
             let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
-            Some(Sandbox { hosts })
+            Some(Sandbox {
+                hosts,
+                ..Sandbox::default()
+            })
         };
         let hosts = "sandbox_hosts = [\"crates.io\", \"*.example.com\"]";
 
@@ -1189,6 +1235,17 @@ mod tests {
         assert_eq!(
             sandbox(&format!("sandbox = true\n{hosts}")),
             reaches(&["crates.io", "*.example.com"])
+        );
+        let opens = "sandbox_write = [\"~/.cache/uv\", \"/cache\"]\nsandbox_localhost = true";
+        let opened = Sandbox {
+            write: vec!["~/.cache/uv".to_owned(), "/cache".to_owned()],
+            localhost: true,
+            ..Sandbox::default()
+        };
+        assert_eq!(sandbox(&format!("sandbox = true\n{opens}")), Some(opened));
+        assert_eq!(
+            sandbox("sandbox = true\nsandbox_localhost = false"),
+            reaches(&[])
         );
         assert_eq!(parse(MINIMAL).unwrap().agents[0].sandbox, None);
     }
@@ -1214,6 +1271,27 @@ mod tests {
         assert_eq!(
             found(&format!("{kind}\nsandbox_hosts = [\"crates.io\"]")),
             ["agent[0].sandbox_hosts: has no effect without sandbox = true"]
+        );
+        assert_eq!(
+            found(&format!(
+                "{kind}\nsandbox_write = [\"/cache\"]\nsandbox_localhost = false"
+            )),
+            [
+                "agent[0].sandbox_write: has no effect without sandbox = true",
+                "agent[0].sandbox_localhost: has no effect without sandbox = true"
+            ]
+        );
+        let directory = "must be the path of a directory below / or ~/, such as \"~/.cache/uv\", \
+                         without \"..\", \"*\", \"?\", \"[\", or \"]\"";
+        assert_eq!(
+            found(&format!(
+                "{kind}\nsandbox = true\nsandbox_write = [\"/cache\", \"~\"]"
+            )),
+            [format!("agent[0].sandbox_write[1]: {directory}")]
+        );
+        assert_eq!(
+            found(&format!("{kind}\nsandbox = true\nsandbox_localhost = 1")),
+            ["agent[0].sandbox_localhost: expected a boolean, found integer"]
         );
         let host = "must be the name of a host, such as \"crates.io\" or \"*.example.com\", \
                     without a scheme, a port, or a path";

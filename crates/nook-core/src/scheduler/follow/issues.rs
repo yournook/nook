@@ -9,6 +9,7 @@ use std::time::SystemTime;
 
 use super::{Round, detail_of};
 use crate::Error;
+use crate::config::IssueLabels;
 use crate::environment::Environment;
 use crate::github::{Answers, GitHub, Part, repository_of};
 use crate::issue::answer::{Page, list, named, read_list, read_named};
@@ -25,6 +26,8 @@ pub(super) struct Reading {
     listed: HashSet<u64>,
     next: Next,
     pub(super) sync: IssueSync,
+    /// The setting of the project.
+    pub(super) labels: IssueLabels,
 }
 
 /// What of the list is asked for next.
@@ -35,15 +38,15 @@ enum Next {
 }
 
 impl Round<'_> {
-    /// Begins to read the issues with `label`, the setting of the project. Returns `None` if
-    /// there is nothing to ask GitHub for.
+    /// Begins to read the issues with the `labels`, the setting of the project. Returns `None`
+    /// if there is nothing to ask GitHub for.
     pub(super) fn start_reading(
         &mut self,
-        label: Result<Option<String>, Error>,
+        labels: Result<Option<IssueLabels>, Error>,
     ) -> Result<Option<Reading>, Error> {
         let before = self.store.issue_sync()?;
-        let label = match label {
-            Ok(Some(label)) => label,
+        let labels = match labels {
+            Ok(Some(labels)) => labels,
             Ok(None) => {
                 if before.is_some() {
                     self.store.forget_issues()?;
@@ -63,7 +66,7 @@ impl Round<'_> {
         let is_other = |before: &IssueSync| {
             let known = before.repository.as_ref();
             let moved = |now: &String| known.is_some_and(|known| !known.eq_ignore_ascii_case(now));
-            before.label != label || repository.as_ref().is_ok_and(moved)
+            before.label != labels.task || repository.as_ref().is_ok_and(moved)
         };
         let mut sync = match before {
             Some(before) if !is_other(&before) => before,
@@ -71,7 +74,7 @@ impl Round<'_> {
                 if other.is_some() {
                     self.store.forget_issues()?;
                 }
-                IssueSync::new(label)
+                IssueSync::new(labels.task.clone())
             }
         };
         let repository = match repository {
@@ -101,6 +104,7 @@ impl Round<'_> {
             listed: HashSet::new(),
             next: Next::First,
             sync,
+            labels,
         }))
     }
 }

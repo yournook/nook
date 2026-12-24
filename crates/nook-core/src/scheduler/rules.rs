@@ -37,7 +37,10 @@ pub(super) enum Action {
     /// What runs in the task fails.
     Fail(usize),
     Retry(usize),
+    Fix(usize),
     Recheck(usize),
+    /// Brings the new changes of the tasks that it needs into the task, and runs its gates.
+    Update(usize),
     /// Starts a conversation about a task that has ended.
     Talk(usize),
     Drop(usize),
@@ -100,7 +103,9 @@ pub(super) fn actions() -> impl Strategy<Value = Vec<Action>> {
         12 => task().prop_map(Action::GoOn),
         3 => task().prop_map(Action::Fail),
         2 => task().prop_map(Action::Retry),
+        1 => task().prop_map(Action::Fix),
         2 => task().prop_map(Action::Recheck),
+        1 => task().prop_map(Action::Update),
         2 => task().prop_map(Action::Talk),
         1 => task().prop_map(Action::Drop),
         1 => task().prop_map(Action::Clean),

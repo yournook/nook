@@ -13,7 +13,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md): goes on with the conversation, or starts one about a task that has stopped |
-| `a`, `r`, `s`, `t`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
+| `a`, `r`, `s`, `C`, `t`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `P` | Shows [the pull request or the issue](pull-requests.md#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |

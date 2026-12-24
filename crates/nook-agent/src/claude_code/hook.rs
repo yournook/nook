@@ -191,9 +191,15 @@ fn operation(input: Call) -> Result<Operation, String> {
         "Skill" => Operation::Skill {
             name: text("skill")?,
         },
-        _ => Operation::Other {
-            name: tool,
-            input: input.tool_input,
+        _ => match input.tool_input.get("command") {
+            // Such as `Monitor`. What a tool of an MCP server calls a command can be anything.
+            Some(Value::String(command)) if !tool.starts_with("mcp__") => Operation::Command {
+                command: command.clone(),
+            },
+            _ => Operation::Other {
+                name: tool,
+                input: input.tool_input,
+            },
         },
     })
 }
@@ -464,6 +470,31 @@ mod tests {
                 "Skill",
                 json!({ "skill": "hello" }),
                 json!({ "kind": "skill", "name": "hello" }),
+            ),
+            (
+                "Monitor",
+                json!({ "description": "Wait", "timeout_ms": 1000, "command": "git push" }),
+                json!({ "kind": "command", "command": "git push" }),
+            ),
+            (
+                "NewShell",
+                json!({ "command": "echo hi" }),
+                json!({ "kind": "command", "command": "echo hi" }),
+            ),
+            (
+                "NewShell",
+                json!({ "command": ["ls"] }),
+                json!({ "kind": "other", "name": "NewShell", "input": { "command": ["ls"] } }),
+            ),
+            (
+                "TodoWrite",
+                json!({ "todos": [] }),
+                json!({ "kind": "other", "name": "TodoWrite", "input": { "todos": [] } }),
+            ),
+            (
+                "mcp__box__run",
+                json!({ "command": "ls" }),
+                json!({ "kind": "other", "name": "mcp__box__run", "input": { "command": "ls" } }),
             ),
             (
                 "mcp__db__drop",

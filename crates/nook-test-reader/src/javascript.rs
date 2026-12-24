@@ -98,7 +98,12 @@ fn is_test_file(path: &str, extensions: &[&str]) -> bool {
     let is_left_out = |part: &str| matches!(part, "fixtures" | "__fixtures__" | "node_modules");
     extensions.contains(&extension)
         && !directories.clone().any(is_left_out)
-        && (stem == "test"
+        && (matches!(stem, "test" | "spec")
+            // The runner of Node, Jasmine, and Bun find files with these names by themselves.
+            || stem.starts_with("test-")
+            || ["-test", "_test", "-spec", "_spec", "Spec"]
+                .iter()
+                .any(|end| stem.ends_with(end))
             || stem
                 .split('.')
                 .skip(1)

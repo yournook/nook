@@ -313,8 +313,8 @@ mod tests {
         let both = read(&draft(&proposal, &[rust, &OTHER]));
         assert_eq!(both.worktree.setup.as_deref(), Some("other install"));
         let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
-        assert_eq!(added, [true, false]);
-        assert_eq!(both.risk.len(), 1);
+        assert_eq!(added, [true, false, false]);
+        assert_eq!(both.risk.len(), 2);
     }
 
     #[test]
@@ -361,9 +361,15 @@ mod tests {
         }
     }
 
+    fn assert_said(cases: &[(&str, &str, &str)]) {
+        for (name, path, expected) in cases {
+            assert_eq!(said_about(name, path), *expected, "{name}: {path}");
+        }
+    }
+
     #[test]
-    fn the_rules_of_each_kind_are_about_these_files() {
-        for (name, path, expected) in [
+    fn the_rules_of_javascript_and_go_are_about_these_files() {
+        assert_said(&[
             ("javascript", "tsconfig.json", "protected"),
             ("javascript", "packages/a/tsconfig.build.json", "protected"),
             ("javascript", "eslint.config.mjs", "protected"),
@@ -399,6 +405,12 @@ mod tests {
             ("go", "db/migrations/1.sql", "high risk"),
             ("go", ".github/workflows/ci.yml", "high risk"),
             ("go", "internal/a.go", "free"),
+        ]);
+    }
+
+    #[test]
+    fn the_rules_of_ruby_python_and_rust_are_about_these_files() {
+        assert_said(&[
             ("ruby", ".rubocop.yml", "protected"),
             ("ruby", "engines/a/.rubocop_todo.yml", "protected"),
             ("ruby", ".rspec", "protected"),
@@ -419,6 +431,9 @@ mod tests {
             ("ruby", "Gemfile", "high risk"),
             ("ruby", "Gemfile.lock", "high risk"),
             ("ruby", "small.gemspec", "high risk"),
+            ("ruby", "Rakefile", "high risk"),
+            ("ruby", "lib/tasks/test.rake", "high risk"),
+            ("ruby", "bin/rails", "high risk"),
             ("ruby", "db/migrate/1_a.rb", "high risk"),
             ("ruby", "db/cache_migrate/1_a.rb", "high risk"),
             ("ruby", ".github/workflows/ci.yml", "high risk"),
@@ -437,6 +452,7 @@ mod tests {
             ("python", "tests/fixtures/a.json", "test"),
             ("python", "small/testdata/a.json", "test"),
             ("python", "pyproject.toml", "high risk"),
+            ("python", "backend/manage.py", "high risk"),
             ("python", "setup.cfg", "high risk"),
             ("python", "uv.lock", "high risk"),
             ("python", "poetry.lock", "high risk"),
@@ -448,9 +464,17 @@ mod tests {
             ("python", "app/alembic/versions/1_a.py", "high risk"),
             ("python", ".github/workflows/ci.yml", "high risk"),
             ("python", "small/latest.py", "free"),
-        ] {
-            assert_eq!(said_about(name, path), expected, "{name}: {path}");
-        }
+            ("rust", ".cargo/config.toml", "protected"),
+            ("rust", "crates/a/clippy.toml", "protected"),
+            ("rust", "rustfmt.toml", "protected"),
+            ("rust", "rust-toolchain.toml", "protected"),
+            ("rust", "tests/a.rs", "free"),
+            ("rust", "src/snapshots/a.snap", "test"),
+            ("rust", "crates/a/Cargo.toml", "high risk"),
+            ("rust", "Cargo.lock", "high risk"),
+            ("rust", ".github/workflows/ci.yml", "high risk"),
+            ("rust", "src/lib.rs", "free"),
+        ]);
     }
 
     #[test]

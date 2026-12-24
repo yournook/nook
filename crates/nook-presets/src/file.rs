@@ -562,7 +562,7 @@ mod tests {
         let allowed = ["cargo fmt", "cargo clippy", "cargo test", "web run"].map(Value::from);
         assert_eq!(file["agent"][0]["args"], Value::from(allowed.to_vec()));
         assert_eq!(file["worktree"]["copy"], Value::from(vec![".env"]));
-        assert_eq!(file["protect"].as_array().unwrap().len(), 3);
+        assert_eq!(file["protect"].as_array().unwrap().len(), 4);
     }
 
     #[test]

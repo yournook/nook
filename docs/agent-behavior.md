@@ -126,6 +126,7 @@ absolute.
 | Operation | `tool_name` | `tool_input` |
 | --- | --- | --- |
 | Command | `Bash` | `{"command": "echo hi", "description": "Print hi"}`. The docs add `timeout` and `run_in_background`. A command that the agent wants to run outside the sandbox has `"dangerouslyDisableSandbox": true`. |
+| Command that is watched | `Monitor` | `{"description": "...", "timeout_ms": ..., "command": "..."}`. Tried with 2.1.356, see below. |
 | File edit | `Edit` | `{"file_path": "/abs/README.md", "old_string": "hello lab", "new_string": "hi lab", "replace_all": false}` |
 | New file | `Write` | `{"file_path": "/abs/new.txt", "content": "new"}` |
 | File read | `Read` | `{"file_path": "/abs/README.md"}` |
@@ -141,6 +142,12 @@ It used the subagent `web-fetch` for it, and the `WebFetch` call came from insid
 that subagent, with its `agent_id`. The tool list in the `system/init` event of
 the stream was `["Task","Bash","Edit","Glob","Grep","Read","WebSearch","Write"]`.
 **tried**. The tool for subagents is `Task` in that list and `Agent` in hooks.
+
+`Bash` is not the only tool that runs a command line of the shell. The `command`
+of `Monitor` runs like one of `Bash`, inside the sandbox if there is one.
+**tried**, with 2.1.356. So Nook takes the call of a tool that it does not know for
+a command if its input has a text `command`, unless the tool is one of an MCP
+server.
 
 A skill typed as a prompt, such as `/hello`, does not pass through `PreToolUse`.
 It comes as `UserPromptExpansion`. **tried**:
@@ -408,6 +415,9 @@ More findings. **tried**:
 - Hooks run outside the sandbox. A `PreToolUse` hook connected to a Unix socket
   that the sandbox did not allow, and `SANDBOX_RUNTIME` was not set in it. So
   `nook hook` reaches the socket of the daemon without any setting.
+- Hooks in the settings of the repository, `.claude/settings.json`, run outside the
+  sandbox too. Commands in the sandbox cannot write these files. With Claude Code
+  2.1.356 on macOS.
 - A directory in `allowUnixSockets` opens all sockets below it. A socket in `/tmp`
   needs only one path, with or without `/private` in front, for both ways to connect.
   `$TMPDIR` is not open for sockets by itself: `DRb.start_service('drbunix:')` of
@@ -601,6 +611,8 @@ A command. **tried**:
   with the whole command, then as `apply_patch` with `parent_tool_use_id` set to
   the call of the shell, plus `workspace_cwd` and `tool_target_is_remote`.
   **tried**.
+- No tool but `Bash` is known to report a command line of the shell. Nook takes a
+  new one for a command in the same way as for Claude Code (section 1.2).
 - Not reported to `PreToolUse`: `write_stdin`, which sends input to a command
   that is running, the `wait` of code mode, and `web_search`. **source**
   (`core/src/tools/handlers/unified_exec/write_stdin.rs:150-165`,
@@ -1089,6 +1101,9 @@ export default {
 
 **tried**, source (`core/src/tool/plugin/*.ts`).
 
+- No tool but `shell` is known to run a command line of the shell. Nook does not
+  take the `command` of an unknown tool for one, because it cannot tell the tools
+  of MCP servers from others and could refuse something harmless.
 - The field is `path`, not `filePath`, and a relative path stays relative.
   **tried**.
 - A subagent runs in the background. `subagent` returns at once with
@@ -1353,7 +1368,7 @@ These follow from the results above. They are not decisions of those issues.
   source.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
-  a round trip to the daemon.
+  a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Codex: the interactive program, hooks in subagents and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and
   which files `codex app-server` leaves behind, whether hooks

@@ -198,9 +198,15 @@ fn operation(call: Call) -> Result<Operation, String> {
         }
         // What Codex says about it is not known, so this names only the tool.
         "spawn_agent" => Operation::Subagent { description: tool },
-        _ => Operation::Other {
-            name: tool,
-            input: call.tool_input,
+        _ => match call.tool_input.get("command") {
+            // No such tool is known, but a new one must not be missed.
+            Some(Value::String(command)) if !tool.starts_with("mcp__") => Operation::Command {
+                command: command.clone(),
+            },
+            _ => Operation::Other {
+                name: tool,
+                input: call.tool_input,
+            },
         },
     })
 }
@@ -395,6 +401,21 @@ mod tests {
                 "spawn_agent",
                 json!({ "any": "thing" }),
                 json!({ "kind": "subagent", "description": "spawn_agent" }),
+            ),
+            (
+                "new_shell",
+                json!({ "command": "cat a" }),
+                json!({ "kind": "command", "command": "cat a" }),
+            ),
+            (
+                "new_tool",
+                json!({ "id": 7 }),
+                json!({ "kind": "other", "name": "new_tool", "input": { "id": 7 } }),
+            ),
+            (
+                "mcp__box__run",
+                json!({ "command": "ls" }),
+                json!({ "kind": "other", "name": "mcp__box__run", "input": { "command": "ls" } }),
             ),
             (
                 "mcp__db__drop",

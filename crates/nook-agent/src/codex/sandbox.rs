@@ -26,6 +26,9 @@ const PROXY: &str = "network_proxy";
 /// The key with the directories that commands may write to, only for [`WRITES`].
 const ROOTS: &str = "sandbox_workspace_write.writable_roots";
 
+/// The option that opens one more such directory.
+const ADD_DIR: &str = "--add-dir";
+
 /// The keys that decide about the sandbox, each with everything below it.
 const DECIDING: [&str; 6] = [
     "approval_policy",
@@ -126,9 +129,12 @@ fn check_args(user: &[String]) -> Result<(), String> {
         is_bypass || arg.contains(PROXY)
     };
     let keys = overridden(user)?;
-    if keys.iter().any(|key| key == ROOTS) {
+    let is_add_dir = |arg: &String| arg.split('=').next() == Some(ADD_DIR);
+    let adds_dir = options.clone().any(is_add_dir).then_some(ADD_DIR);
+    let names_roots = keys.iter().any(|key| key == ROOTS).then_some(ROOTS);
+    if let Some(found) = adds_dir.or(names_roots) {
         return Err(format!(
-            "`{ROOTS}` is in its args: name these directories in `sandbox_write` of its [[agent]] \
+            "`{found}` is in its args: name these directories in `sandbox_write` of its [[agent]] \
              instead"
         ));
     }
@@ -407,8 +413,17 @@ mod tests {
             "`sandbox_workspace_write.writable_roots` is in its args: name these directories in \
              `sandbox_write` of its [[agent]] instead"
         );
+        for args in [&["--add-dir", "/cache"][..], &["--add-dir=/cache"]] {
+            assert_eq!(
+                start(args).unwrap_err(),
+                "`--add-dir` is in its args: name these directories in `sandbox_write` of its \
+                 [[agent]] instead"
+            );
+        }
         let other = "sandbox_workspace_write.exclude_slash_tmp=true";
-        assert!(start(&["-c", other, "--", "--yolo"]).is_ok());
+        for prompt in ["--yolo", "--add-dir"] {
+            assert!(start(&["-c", other, "--", prompt]).is_ok(), "{prompt}");
+        }
     }
 
     #[test]

@@ -95,6 +95,13 @@ impl Word {
     }
 }
 
+/// The name of a program without the directory that it is in. It is in lower case, because the
+/// file system of a Mac does not tell `GH` from `gh`.
+fn name_of(program: &str) -> String {
+    let name = program.rsplit('/').next().unwrap_or(program);
+    name.to_ascii_lowercase()
+}
+
 /// Whether the word, as it is written, sets a variable, as in `a=1`, `a+=1`, and `a[0]=1`.
 fn is_assignment(written: &str) -> bool {
     written.split_once('=').is_some_and(|(name, _)| {

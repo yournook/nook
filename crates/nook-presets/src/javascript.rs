@@ -69,7 +69,8 @@ name = "mutants"
 command = '''
 changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
 files=$(printf '%s\n' "$changes" | cut -f3- | grep -E '\.[cm]?[jt]sx?$' |
-  grep -Ev '(^|/)(__tests__|tests?|fixtures)/|(^|/)test\.|\.(test|spec|cy|config|d)\.' |
+  grep -Ev '(^|/)(__tests__|tests?|fixtures)/|(^|/)(test|spec)\.|\.(test|spec|cy|config|d)\.' |
+  grep -Ev '(^|/)test-[^/]*$|([-_](test|spec)|Spec)\.[^./]*$' |
   while IFS= read -r file; do if test -f "$file"; then printf '%s,' "$file"; fi; done)
 test -z "$files" || npx --no-install stryker run --mutate "${files%,}"'''
 timeout = "30m"
@@ -511,14 +512,21 @@ mod tests {
                 "src/a.ts,lib/b c.jsx,d.mjs",
             ),
             (
-                &["src/testing.js", "src/latest/a.cts"],
-                "src/testing.js,src/latest/a.cts",
+                &["src/testing.js", "src/latest/a.cts", "test-kit/inspec.js"],
+                "src/testing.js,src/latest/a.cts,test-kit/inspec.js",
             ),
             (
                 &[
                     "a.test.ts",
                     "b.spec.js",
                     "test.js",
+                    "src/spec.js",
+                    "src/test-a.js",
+                    "a-test.js",
+                    "a_test.js",
+                    "a-spec.js",
+                    "a_spec.js",
+                    "aSpec.js",
                     "test/c.js",
                     "src/__tests__/d.ts",
                     "e.ts",

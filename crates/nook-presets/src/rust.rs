@@ -1,5 +1,6 @@
 //! Rust projects, which Cargo builds.
 
+use crate::rules::CI;
 use crate::{Gate, Parallel, Preset, Rule};
 
 pub(crate) static RUST: Preset = Preset {
@@ -48,7 +49,8 @@ timeout = "30m"
 on_fail = "review"
 exclusive = true"#,
     ),
-    tests: &[],
+    // Nook compares the tests themselves, but not the snapshots of insta that they read.
+    tests: &["**/*.snap"],
     // Each of them can turn a gate off, also when a task adds it. The configuration of Cargo
     // can name another program that runs the tests, for example.
     protect: &[Rule {
@@ -63,10 +65,13 @@ exclusive = true"#,
         ],
         reason: "Decides how the gates judge a change",
     }],
-    risk: &[Rule {
-        paths: &["Cargo.lock", "**/Cargo.toml"],
-        reason: "Dependency or lint change",
-    }],
+    risk: &[
+        Rule {
+            paths: &["Cargo.lock", "**/Cargo.toml"],
+            reason: "Dependency or lint change",
+        },
+        CI,
+    ],
     copy: &[".env"],
     parallel: |_| Parallel::Safe,
 };

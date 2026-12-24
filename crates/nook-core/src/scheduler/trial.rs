@@ -48,11 +48,17 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if `dir` is in no registered repository, if a
-    /// `nook.toml` is not valid, if there is nothing to run or no commit, and while another
-    /// trial of the project runs.
+    /// `nook.toml` is not valid, if there is nothing to run or no commit, if the project is
+    /// stopped, and while another trial of the project runs.
     pub async fn try_gates(&self, dir: PathBuf) -> Result<Watched, Error> {
         let plan = self
-            .blocking(move |this| Plan::read(&this.0.nook, &dir))
+            .blocking(move |this| {
+                let plan = Plan::read(&this.0.nook, &dir)?;
+                match this.open_store(&plan.project.name)?.stop()? {
+                    Some(stop) => Err(Error::ProjectStopped { stop }),
+                    None => Ok(plan),
+                }
+            })
             .await?;
         let trying = Trying::new(self, &plan.project.name)?;
         let (teller, watched) = trial::channel();

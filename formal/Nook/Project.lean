@@ -94,12 +94,12 @@ def Project.mayEnter (project : Project) (dependencies : List Nat) (talks : Bool
   ∧ (after.active = true → before.any State.active = false →
     talks = true ∨ project.slotsTaken < project.limit)
 
-/-- Whether the run that the task is in after the event is a conversation. A recheck has no
-agent, so it is none, also after a conversation. -/
+/-- Whether the run that the task is in after the event is a conversation. A recheck and an
+update have no agent, so they are none, also after a conversation. -/
 def Entry.talksAfter (entry : Entry) : Event → Bool
   | .trigger .talk => true
   | .trigger .retry | .trigger .retryAtLimit => entry.createdToTalk
-  | .trigger .fix | .trigger .fixAtLimit | .trigger .recheck => false
+  | .trigger .fix | .trigger .fixAtLimit | .trigger .recheck | .trigger .update => false
   | _ => entry.talks
 
 /-- The entry after `event` made `after` of its task. -/

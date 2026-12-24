@@ -443,6 +443,7 @@ mod tests {
         with_meter(async |meter, asked| {
             meter.refresh();
             let mut client = meter.watch();
+            assert_eq!(client.next().await, [Usage::unknown(kind())]);
             settle().await;
             meter.refresh();
             answered(&mut client).await;

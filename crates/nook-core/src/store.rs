@@ -40,7 +40,7 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::queue::{self, Reschedule};
+use crate::queue::{self, PrioritySource, Reschedule};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -82,7 +82,9 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
 /// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), 53 added
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
-/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), and 56 added
+/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
+/// [`Event::PriorityChanged`] and
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 56 added
 /// [`RefsChanged::heard`](crate::event::RefsChanged::heard) and
 /// [`Subject::Refs`](crate::event::Subject::Refs).
 const VERSION: u32 = 56;
@@ -632,7 +634,8 @@ impl EventStore {
 
     /// Changes the priority of a task that waits to start, or what it waits for. It is
     /// queued in the same transaction if all that it still needs is done, and waits again if
-    /// something is not. Nothing is recorded if that is how the task already is.
+    /// something is not. Nothing is recorded if that is how the task already is, unless
+    /// `change` names the priority that the task has from a label, which then stays.
     ///
     /// # Errors
     ///
@@ -645,7 +648,8 @@ impl EventStore {
             let task = tasks.task(id)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
-            let is_changed = (task.priority, &task.after) != (new.priority, &new.after);
+            let is_changed = (task.priority, &task.after) != (new.priority, &new.after)
+                || (new.sets_priority && task.priority_from == PrioritySource::Labels);
             Ok(is_changed.then(|| (id, vec![Event::Rescheduled(new)])))
         })?;
         changed.map_or_else(|| self.task(id), Ok)

@@ -15,6 +15,10 @@ pub struct Rescheduled {
     pub priority: Priority,
     /// The tasks that the user wants done before it starts.
     pub after: Vec<TaskId>,
+    /// Whether the user named the priority, also if it stayed the same. The labels of the
+    /// issue do not change it from then on. `false` in events older than this field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sets_priority: bool,
 }
 
 #[cfg(test)]
@@ -30,6 +34,7 @@ pub(crate) mod samples {
         let rescheduled = Rescheduled {
             priority: Priority::Urgent,
             after: vec![TaskId::new(5).unwrap()],
+            sets_priority: true,
         };
         vec![sample_recorded(33, Event::Rescheduled(rescheduled))]
     }

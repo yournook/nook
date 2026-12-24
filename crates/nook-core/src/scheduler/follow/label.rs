@@ -9,11 +9,13 @@
 //! only the issue of a member of the repository gets a task here. Any other is left out, and
 //! a person can read it and start it.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 
 use super::Round;
 use super::blockers::{Blockers, circles, followed};
 use super::issues::Reading;
+use super::priority::priority_of;
 use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
@@ -22,6 +24,7 @@ use crate::github::{GitHub, is_member};
 use crate::issue::Issue;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED};
 use crate::project::ProjectName;
+use crate::queue::Priority;
 use crate::scheduler::request::{ByLabel, last_task_of};
 use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::task::{Task, TaskId};
@@ -39,7 +42,7 @@ impl Scheduler {
     pub async fn sync_issues(&self, project: ProjectName) -> Result<(IssueSync, Vec<Task>), Error> {
         self.blocking(move |this| {
             let (registered, loaded) = load_project(&this.0.nook, &project)?;
-            let label = loaded.config.issue_label;
+            let labels = loaded.config.issue_labels;
             let _alone = this.follow_issues_alone();
             let mut round = Round {
                 scheduler: this,
@@ -52,7 +55,7 @@ impl Scheduler {
             // The texts of new issues come one round later, some at a time. The limit is for
             // issues that change all the time.
             for number in 1.. {
-                let Some(mut reading) = round.start_reading(Ok(Some(label.clone())))? else {
+                let Some(mut reading) = round.start_reading(Ok(Some(labels.clone())))? else {
                     break;
                 };
                 reading.read_all(&this.0.environment);
@@ -64,22 +67,24 @@ impl Scheduler {
             let sync = round.store.issue_sync()?;
             let tasks = touched.into_iter().map(|id| round.store.task(id));
             let tasks = tasks.collect::<Result<_, _>>()?;
-            Ok((sync.unwrap_or_else(|| IssueSync::new(label)), tasks))
+            Ok((sync.unwrap_or_else(|| IssueSync::new(labels.task)), tasks))
         })
         .await
     }
 
     /// Makes the task that `nook run --issue` makes of `issue`, but it waits for what blocks
-    /// the issue.
+    /// the issue, and has the `priority` that the labels of the issue mean.
     fn request_from(
         &self,
         project: &ProjectName,
         issue: Issue,
+        priority: Priority,
         by_label: &ByLabel,
     ) -> Result<Task, Error> {
         let work = Work::Prompt(issue.text());
         let new = NewTask {
             issue: Some(issue),
+            priority,
             ..NewTask::new(project.clone(), work)
         };
         self.request_now(new, Some(by_label))
@@ -104,6 +109,7 @@ impl Round<'_> {
             repository,
             known,
             sync,
+            labels,
             ..
         } = reading;
         let label = &sync.label;
@@ -121,7 +127,10 @@ impl Round<'_> {
         for issue in known.settled() {
             let before = last_task_of(&tasks, issue.number);
             let last = match before {
-                Some(task) => Some(self.follow_issue(task, issue, label)?),
+                Some(task) => {
+                    let task = self.follow_issue(task, issue, label)?;
+                    Some(self.follow_priority(task, issue, labels)?)
+                }
                 None => None,
             };
             touched.extend(
@@ -152,6 +161,8 @@ impl Round<'_> {
             }
             circle.is_none()
         });
+        // Each one takes a free slot as soon as it is made.
+        ready.sort_by_key(|issue| Reverse(priority_of(issue, labels)));
         let tasks = self.store.tasks()?;
         let github = GitHub {
             environment: &self.scheduler.0.environment,
@@ -174,7 +185,9 @@ impl Round<'_> {
                 last_task: last_task_of(&tasks, issue.number).map(|task| task.id),
                 blocked_by,
             };
-            match { self.scheduler }.request_from(self.project, current, &by_label) {
+            let priority = priority_of(issue, labels);
+            let made = { self.scheduler }.request_from(self.project, current, priority, &by_label);
+            match made {
                 Ok(task) => touched.push(task.id),
                 Err(error) => {
                     let reason = format!("its task could not be created: {}", describe(&error));

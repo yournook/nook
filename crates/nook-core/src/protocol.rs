@@ -116,7 +116,7 @@ use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
-use crate::scheduler::NewTask;
+use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
 pub use crate::subscription::protocol::*;
 use crate::subscription::{Slots, Subscription};
@@ -153,6 +153,16 @@ pub enum Request {
     Ping,
     /// Creates a task. It answers [`Response::Task`] without waiting for it.
     Run(NewTask),
+    /// Creates several tasks that can need each other, all of them or none, and none starts
+    /// before all are there. It answers [`Response::TasksRequested`] without waiting for them,
+    /// or [`Response::TasksRefused`] with every mistake in them.
+    RunAll {
+        project: ProjectName,
+        tasks: Vec<PlannedTask>,
+        /// Creates nothing, and answers what it would do.
+        #[serde(default)]
+        only_check: bool,
+    },
     /// Shows the terminal of an interactive agent and takes over the connection.
     /// It answers with the messages described in the documentation of
     /// [`crate::protocol`], or with an error if it is refused.
@@ -509,6 +519,7 @@ impl Request {
             // A client that is attached can type.
             Self::Attach { .. }
             | Self::Run(_)
+            | Self::RunAll { .. }
             | Self::FinishSession { .. }
             | Self::Interrupt { .. }
             | Self::StopTask { .. }
@@ -603,6 +614,15 @@ pub enum Response {
     /// The task that a request created, waited for, or changed, as it is then. Several
     /// features answer with it.
     Task(TaskReport),
+    /// The answer to [`Request::RunAll`].
+    TasksRequested {
+        /// One for each task of the request, in its order.
+        tasks: Vec<RequestedTask>,
+    },
+    /// The answer to [`Request::RunAll`] if something is wrong. No task was created.
+    TasksRefused {
+        mistakes: Vec<Mistake>,
+    },
     InterruptRequested,
     FinishRequested,
     /// The answer to [`Request::ShowChanges`].

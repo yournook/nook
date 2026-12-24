@@ -219,14 +219,8 @@ impl Scheduler {
             blocked_by,
             &scope,
             |id, trigger, hold| {
-                let branch = branch.unwrap_or_else(|| {
-                    let name = { issue.as_ref() }
-                        .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
-                    name.first_free(&used, |name| {
-                        let worktree = self.0.nook.task_worktree(project, name);
-                        worktree.symlink_metadata().is_ok()
-                    })
-                });
+                let branch =
+                    branch.unwrap_or_else(|| self.free_branch(project, id, issue.as_ref(), &used));
                 let reason = match trigger {
                     Trigger::RunWaiting if !blocked_by.is_empty() => {
                         "its issue is blocked".to_owned()
@@ -253,6 +247,23 @@ impl Scheduler {
         )?;
         Ok(self.start_requested(running, &mut store, project, &read, task))
     }
+
+    /// The name for the branch of the new task `id` if the user gave none: after its `issue`,
+    /// or else after the ID, with a number after it if one in `used` or a directory is in the
+    /// way.
+    pub(super) fn free_branch(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        issue: Option<&Issue>,
+        used: &[String],
+    ) -> BranchName {
+        let name = issue.map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
+        name.first_free(used, |name| {
+            let worktree = self.0.nook.task_worktree(project, name);
+            worktree.symlink_metadata().is_ok()
+        })
+    }
 }
 
 /// The names that the tasks of a project have taken: their branches and the directories of
@@ -260,7 +271,7 @@ impl Scheduler {
 ///
 /// Those of closed tasks are not used again, because their branches may still be on GitHub,
 /// where a new one could not be pushed.
-fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
+pub(super) fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
     let mut names = Vec::new();
     for task in store.tasks()? {
         let directory = task.worktree.file_name();

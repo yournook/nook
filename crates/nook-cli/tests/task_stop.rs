@@ -5,12 +5,11 @@ mod common;
 use std::path::PathBuf;
 use std::process::Output;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, project, task_id};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskState};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, stderr_of, stdout_of, wait_until,
 };
@@ -41,8 +40,7 @@ impl Fixture {
         let agent = agent.write_to(home.path());
         let waiting = waiting().write_to(&home.path().join("waiting"));
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
             agent.path().display(),
@@ -117,14 +115,6 @@ impl Fixture {
             assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
         }
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
-fn task_id(id: u64) -> TaskId {
-    TaskId::new(id).expect("the ID is valid")
 }
 
 /// Stops a task while a [`waiting`] script runs in `state`.

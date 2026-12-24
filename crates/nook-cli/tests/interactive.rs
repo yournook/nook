@@ -11,12 +11,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_client::{Attempt, Connection, Subscription};
 use nook_core::changes::ChangesSoFar;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response, SessionOutput};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::store::EventStore;
@@ -76,8 +75,7 @@ impl Fixture {
             ),
         );
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{config}",
             agent.display()
@@ -187,10 +185,6 @@ impl Fixture {
             })
             .to_vec()
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
 }
 
 fn id() -> TaskId {

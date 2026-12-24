@@ -27,6 +27,10 @@ impl Adapter for OtherAgent {
         "other"
     }
 
+    fn settings(&self) -> &'static str {
+        ".other-agent"
+    }
+
     fn template(&self, commands: &[&str], _: &Sandbox) -> String {
         format!(
             "[[agent]]\nname = \"other\"\nkind = \"other-agent\"\ncommand = \"other\"\n\

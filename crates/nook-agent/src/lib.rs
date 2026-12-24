@@ -16,12 +16,13 @@ mod codex;
 mod kind;
 mod opencode;
 mod operation;
+mod options;
 mod sandbox;
 pub mod text;
 mod usage;
 
 pub use adapter::{Adapter, Arg, Dialog, Start, StartContext, Step, UsageQuery};
 pub use kind::{Kind, UnknownKind};
-pub use operation::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
+pub use operation::{Answer, Hook, MCP, Message, Operation, OperationEnd, Refusal, Said, Told};
 pub use sandbox::Sandbox;
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

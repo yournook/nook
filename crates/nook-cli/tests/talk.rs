@@ -39,8 +39,7 @@ impl Fixture {
         let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
         write_executable(&agent, &script);
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\n\

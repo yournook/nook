@@ -17,7 +17,7 @@
 
 use tree_sitter::Node;
 
-use crate::walk::{Language, Place, Role, Scope, text};
+use crate::walk::{Language, Place, Role, Scope, items, one_line, text};
 
 pub(crate) static GO: Language = Language {
     name: "Go",
@@ -192,13 +192,8 @@ fn ginkgo<'t>(call: Node<'t>, name: &str, source: &str) -> Option<Role<'t>> {
         "Describe" | "Context" | "When" | "DescribeTableSubtree" => Role::Group,
         _ => return None,
     };
-    let arguments = call.child_by_field_name("arguments")?;
-    let mut cursor = arguments.walk();
-    let arguments = arguments.named_children(&mut cursor);
-    let mut arguments = arguments.filter(|argument| !argument.is_extra());
-    // On one line, because a person reads it.
-    let words = source[arguments.next()?.byte_range()].split_whitespace();
-    let text = words.collect::<Vec<_>>().join(" ");
+    let mut arguments = items(call.child_by_field_name("arguments")?).into_iter();
+    let text = one_line(&source[arguments.next()?.byte_range()]);
     let mut scope = Scope {
         name: text.trim_matches(['"', '`']).to_owned(),
         is_focused: name.starts_with('F'),

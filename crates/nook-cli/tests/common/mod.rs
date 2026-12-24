@@ -1,12 +1,85 @@
-//! Helpers for tests of commands that start a daemon in the background.
+//! Helpers that several tests of the commands and of the daemon share.
 
+#![allow(
+    dead_code,
+    reason = "each file of tests has this module for itself, and none uses all of it"
+)]
+
+use std::fs::{File, TryLockError};
+use std::path::Path;
+use std::process::Output;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use nook_test_support::TempHome;
+use nook_core::project::ProjectName;
+use nook_core::protocol::{ErrorCode, Response};
+use nook_core::task::TaskId;
+use nook_test_support::{TempHome, TestRepo};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+use serde_json::{Value, json};
 
 pub const LONG: Duration = Duration::from_secs(30);
+
+/// The project that most tests register.
+pub fn project() -> ProjectName {
+    "app".parse().expect("the name is valid")
+}
+
+#[track_caller]
+pub fn task_id(id: u64) -> TaskId {
+    TaskId::new(id).expect("a task ID is not 0")
+}
+
+/// A repository with one commit in the directory `name` of `home`.
+pub fn repo(home: &TempHome, name: &str) -> TestRepo {
+    let repo = TestRepo::init(home.path().join(name));
+    repo.write("README", "hi").commit("init");
+    repo
+}
+
+/// The standard output of a nook that succeeded.
+#[track_caller]
+pub fn succeed(output: &Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// The standard error of a nook that failed.
+#[track_caller]
+pub fn fail(output: &Output) -> String {
+    assert!(!output.status.success(), "nook should fail");
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The call of the tool with which an agent runs `command`.
+pub fn bash(command: &str) -> (&'static str, Value) {
+    ("Bash", json!({ "command": command }))
+}
+
+/// Lets a script go on that waits until there is a file `gate`.
+#[track_caller]
+pub fn open_gate(gate: &Path) {
+    std::fs::write(gate, "").expect("the gate should open");
+}
+
+#[track_caller]
+pub fn error_code(response: Response) -> ErrorCode {
+    match response {
+        Response::Error { code, .. } => code,
+        other => panic!("expected an error, got {other:?}"),
+    }
+}
+
+#[track_caller]
+pub fn assert_lock_is_held(home: &TempHome) {
+    let path = home.nook_dir().join("daemon.lock");
+    let file = File::open(path).expect("the lock file should exist");
+    assert!(
+        matches!(file.try_lock(), Err(TryLockError::WouldBlock)),
+        "the lock should be held"
+    );
+}
 
 /// The pid that the lock file holds, if it holds one.
 pub fn pid_in_lock(home: &TempHome) -> Option<Pid> {

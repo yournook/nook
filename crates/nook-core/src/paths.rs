@@ -119,7 +119,7 @@ impl NookDir {
 
     /// The settings for every project, which the user writes.
     #[must_use]
-    pub fn config_file(&self) -> PathBuf {
+    pub(crate) fn config_file(&self) -> PathBuf {
         self.root.join("nook.toml")
     }
 
@@ -182,13 +182,13 @@ impl NookDir {
     /// The git index with which nook finds what the agent of task `id` has changed in
     /// a conversation so far.
     #[must_use]
-    pub fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+    pub(crate) fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join(format!("changes-{id}"))
     }
 
     /// The git objects with the files of task `id` from the start of a conversation.
     #[must_use]
-    pub fn changes_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+    pub(crate) fn changes_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project)
             .join(format!("changes-{id}.objects"))
     }

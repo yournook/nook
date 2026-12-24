@@ -658,6 +658,10 @@ mod tests {
             "mute"
         }
 
+        fn settings(&self) -> &'static str {
+            ".mute"
+        }
+
         fn template(&self, _: &[&str], _: &Sandbox) -> String {
             String::new()
         }

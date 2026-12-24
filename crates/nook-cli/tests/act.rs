@@ -39,8 +39,7 @@ impl Fixture {
         let waits = script("waits", &FakeAgent::new().step(Step::WaitForFile(never)));
         let fake = script("fake", &FakeAgent::new().step(Step::RecordArgs));
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"waits\"\ncommand = \"{}\"\n\
              [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\

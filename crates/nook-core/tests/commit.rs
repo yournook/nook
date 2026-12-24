@@ -43,8 +43,7 @@ impl Fixture {
     fn new(files: &[(&str, &[u8])]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("README", "readme\n");
         for (path, contents) in files {
             repo.write(path, contents);
@@ -215,23 +214,13 @@ impl Fixture {
     }
 }
 
-fn delete(path: &str) -> Step {
-    Step::Delete {
-        path: path.to_owned(),
-    }
-}
-
-fn run_git(args: &[&str]) -> Step {
-    Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
-}
-
 #[tokio::test]
 async fn an_added_an_edited_and_a_deleted_file_go_into_one_commit() {
     let mut fixture = Fixture::new(&[("edited", b"old\n"), ("deleted", b"gone\n")]);
     let agent = FakeAgent::new()
         .write("dir/added", "new\n")
         .write("edited", "new\n")
-        .step(delete("deleted"));
+        .step(Step::delete("deleted"));
 
     let recorded = fixture.run(agent).await.unwrap();
 
@@ -346,8 +335,8 @@ async fn the_diff_summary_counts_the_lines_of_every_file_against_the_base() {
         .write("edited", "1\ntwo\n3\n4\n")
         .write("with space \u{e9}", "1\n")
         .write(":new", "1\n")
-        .step(delete("deleted"))
-        .step(delete("image"));
+        .step(Step::delete("deleted"))
+        .step(Step::delete("image"));
 
     fixture.run(agent).await.unwrap();
 
@@ -383,7 +372,7 @@ async fn copied_files_and_shared_links_are_left_out_even_if_the_agent_staged_the
     fixture.config.shared = vec!["target".into()];
     let agent = FakeAgent::new()
         .write("added", "x\n")
-        .step(run_git(&["add", "--all"]));
+        .step(Step::git(&["add", "--all"]));
 
     fixture.run(agent).await.unwrap();
 
@@ -463,7 +452,9 @@ async fn an_agent_that_leaves_the_task_branch_moves_the_task_to_error() {
         (["switch", "--detach", "HEAD"], "a detached HEAD"),
     ] {
         let mut fixture = Fixture::new(&[]);
-        let agent = FakeAgent::new().step(run_git(&switch)).write("added", "x");
+        let agent = FakeAgent::new()
+            .step(Step::git(&switch))
+            .write("added", "x");
 
         let error = fixture.run(agent).await.unwrap_err();
 
@@ -486,7 +477,7 @@ async fn the_diff_file_holds_an_added_a_changed_and_a_deleted_file() {
         .write("added", "new\n")
         .commit("by the agent")
         .write("changed", "1\ntwo\n")
-        .step(delete("deleted"));
+        .step(Step::delete("deleted"));
 
     fixture.run(agent).await.unwrap();
 
@@ -547,7 +538,7 @@ async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
     let mut fixture = Fixture::new(&files);
     let agent = FakeAgent::new()
         .write("image", "new contents")
-        .step(run_git(&["mv", "latin-1", "with space \u{e9}"]));
+        .step(Step::git(&["mv", "latin-1", "with space \u{e9}"]));
 
     fixture.run(agent).await.unwrap();
 

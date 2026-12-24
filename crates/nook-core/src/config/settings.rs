@@ -95,7 +95,7 @@ impl Settings {
 
     /// Whether a task can run and be checked with these settings alone.
     #[must_use]
-    pub fn has_agent_and_gate(&self) -> bool {
+    pub(crate) fn has_agent_and_gate(&self) -> bool {
         !self.agents.is_empty() && !self.gates.is_empty()
     }
 }

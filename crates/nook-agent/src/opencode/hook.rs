@@ -6,16 +6,14 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::operation::{path_in, tell_by_code};
-use crate::{Hook, Message, Operation, Said};
+use super::OpenCode;
+use crate::operation::{path_in, tell_by_code, text_of};
+use crate::{Hook, MCP, Message, Operation, Said};
 
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
 };
-
-/// How the names of the tools of MCP servers start in the common form.
-const MCP: &str = "mcp__";
 
 #[derive(Debug, Deserialize)]
 struct Input {
@@ -61,12 +59,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
 /// The operation that `call` is about, in the common form.
 fn operation(call: Call) -> Result<Operation, String> {
     let tool = call.tool;
-    let field = |name: &str| {
-        let value = call.input.get(name).and_then(Value::as_str);
-        value
-            .map(str::to_owned)
-            .ok_or_else(|| format!("OpenCode sent a {tool} without `{name}`"))
-    };
+    let field = |name: &str| text_of(&call.input, name, &OpenCode, &tool);
     let path = || field("path").map(|path| path_in(&call.cwd, &path));
     Ok(match tool.as_str() {
         "shell" => Operation::Command {

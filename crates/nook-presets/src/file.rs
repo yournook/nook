@@ -112,13 +112,13 @@ pub fn draft(
         let rules = rules.map(|Rule { paths, reason }| rule("protect", paths, reason));
         rules.chain(tests)
     });
-    let protect = each_once(protect);
+    let protect = distinct(protect);
 
     let risk = presets.iter().flat_map(|preset| preset.risk);
     let risk = risk.map(|Rule { paths, reason }| {
         format!("{}\nlevel = \"high\"", rule("risk.rule", paths, reason))
     });
-    let risk = each_once(risk);
+    let risk = distinct(risk);
 
     let setup = presets.iter().flat_map(|preset| preset.setup);
     let prepare = presets.iter().flat_map(|preset| preset.prepare);
@@ -250,19 +250,8 @@ fn commented(text: &str) -> String {
     lines.join("\n")
 }
 
-/// `parts` in their order, each only once.
-fn each_once(parts: impl Iterator<Item = String>) -> Vec<String> {
-    let mut once = Vec::new();
-    for part in parts {
-        if !once.contains(&part) {
-            once.push(part);
-        }
-    }
-    once
-}
-
 /// `items` in their order, each only once.
-fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+fn distinct<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
     let mut distinct = Vec::new();
     for item in items {
         if !distinct.contains(&item) {

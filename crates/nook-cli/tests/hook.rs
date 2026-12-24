@@ -12,12 +12,11 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
 use nook_client::Attempt;
 use nook_client::text::one_line;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
@@ -95,8 +94,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = FakeCli::write_to(&home.path().join("agent"), cli);
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let fixture = Self { home, repo, agent };
         let options = fixture.configure(Path::new(NOOK), runs_hooks);
         let options: Vec<_> = options.iter().map(|arg| format!("'{arg}', ")).collect();
@@ -246,16 +244,8 @@ impl Fixture {
     }
 }
 
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
 fn task_id() -> TaskId {
     TaskId::new(1).expect("1 is a task ID")
-}
-
-fn bash(command: &str) -> (&'static str, Value) {
-    ("Bash", json!({ "command": command }))
 }
 
 /// What `nook hook` gets from `cli` before a command.

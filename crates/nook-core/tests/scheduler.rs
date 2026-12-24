@@ -90,8 +90,7 @@ impl Fixture {
 
     /// Makes the agent write the file `added` and succeed, and lets Git commit it.
     fn let_agent_succeed(&self) {
-        self.repo.git(&["config", "user.name", "Dev"]);
-        self.repo.git(&["config", "user.email", "dev@example.com"]);
+        self.repo.set_user();
         let _ = FakeAgent::new()
             .write("added", "x\n")
             .write_to(self.home.path());
@@ -334,10 +333,7 @@ async fn a_queued_task_takes_a_free_slot_before_a_recheck() {
 #[tokio::test]
 async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() {
     let fixture = Fixture::new(1);
-    fixture.repo.git(&["config", "user.name", "Dev"]);
-    fixture
-        .repo
-        .git(&["config", "user.email", "dev@example.com"]);
+    fixture.repo.set_user();
     let _ = FakeAgent::new()
         .write("added", "x\n")
         .write_to(fixture.home.path());
@@ -953,10 +949,7 @@ async fn a_client_that_attaches_to_a_waiting_task_waits_for_its_session() {
     let fixture = Fixture::new(1);
     fixture.let_user_talk();
     // A change of the configuration of Git during the run would need a person.
-    fixture.repo.git(&["config", "user.name", "Dev"]);
-    fixture
-        .repo
-        .git(&["config", "user.email", "dev@example.com"]);
+    fixture.repo.set_user();
     let first = fixture.request().await.id;
     let project = &fixture.project;
     let task = fixture.scheduler.request(NewTask {

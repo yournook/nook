@@ -61,6 +61,15 @@ impl TestRepo {
         }
     }
 
+    /// Gives the repository a name and an email address of its own, as a user would, so that
+    /// Nook can commit in it too.
+    #[track_caller]
+    pub fn set_user(&self) -> &Self {
+        self.git(&["config", "user.name", "Dev"]);
+        self.git(&["config", "user.email", "dev@example.com"]);
+        self
+    }
+
     /// Writes `contents` to `rel_path`, creating parent directories.
     ///
     /// # Panics

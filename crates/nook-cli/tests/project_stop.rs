@@ -68,8 +68,7 @@ impl Fixture {
         );
         let repos = ["app", "other"].map(|name| {
             let repo = TestRepo::init(home.path().join(name));
-            repo.git(&["config", "user.name", "Dev"]);
-            repo.git(&["config", "user.email", "dev@example.com"]);
+            repo.set_user();
             repo.git(&["config", "extensions.worktreeConfig", "true"]);
             repo.write_nook_toml(&config);
             repo.commit("initial commit");

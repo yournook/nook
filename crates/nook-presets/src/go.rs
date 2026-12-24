@@ -91,7 +91,7 @@ exclusive = true"#,
 mod tests {
     use std::process::Command;
 
-    use crate::fixture::{allowed, file, gates, needs_localhost, setup, writes};
+    use crate::fixture::{allowed, file, gates, needs_localhost, run_gate, setup, writes};
 
     #[test]
     fn a_module_is_downloaded_formatted_vetted_and_tested() {
@@ -130,40 +130,7 @@ mod tests {
             (&[("new.go", Some("not Go\n"))], false, ""),
         ] {
             // `old.go` is not formatted before the task, so writing `bad` changes nothing.
-            let dir = tempfile::tempdir().unwrap();
-            let git = |args: &[&str]| {
-                let mut git = Command::new("git");
-                git.arg("-C").arg(dir.path()).args([
-                    "-c",
-                    "user.name=Dev",
-                    "-c",
-                    "user.email=d@example.com",
-                ]);
-                let output = git.args(args).output().unwrap();
-                assert!(output.status.success(), "{args:?}: {output:?}");
-                output.stdout
-            };
-            std::fs::write(dir.path().join("old.go"), bad).unwrap();
-            git(&["init", "--quiet"]);
-            git(&["add", "."]);
-            git(&["commit", "--quiet", "--message=start"]);
-            for (name, content) in changes {
-                let path = dir.path().join(name);
-                if let Some(content) = content {
-                    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                    std::fs::write(path, content).unwrap();
-                } else {
-                    std::fs::remove_file(path).unwrap();
-                }
-            }
-            git(&["add", "--all"]);
-            let diff = dir.path().join(".git/task.diff");
-            std::fs::write(&diff, git(&["diff", "--cached", "--no-renames"])).unwrap();
-
-            let mut shell = Command::new("/bin/sh");
-            shell.args(["-c", gate]).env("NOOK_DIFF", &diff);
-            let output = shell.current_dir(dir.path()).output().unwrap();
-
+            let output = run_gate(gate, &[("old.go", bad)], changes);
             assert_eq!(output.status.success(), passes, "{changes:?}: {output:?}");
             assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), listed);
         }

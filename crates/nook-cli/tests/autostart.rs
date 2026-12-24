@@ -3,7 +3,7 @@
 
 mod common;
 
-use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
+use std::fs::{DirBuilder, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, assert_lock_is_held, is_alive, pid_in_lock};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::{TempHome, stderr_of, wait_until, write_executable};
 use rustix::process::{Pid, Signal, getsid, kill_process};
@@ -88,14 +88,6 @@ fn assert_handshake_welcomes(home: &TempHome) {
     assert!(
         matches!(&response, Response::Welcome { protocol, .. } if *protocol == PROTOCOL_VERSION),
         "{response:?}"
-    );
-}
-
-fn assert_lock_is_held(home: &TempHome) {
-    let file = File::open(lock_of(home)).expect("the lock file should exist");
-    assert!(
-        matches!(file.try_lock(), Err(TryLockError::WouldBlock)),
-        "the lock should be held"
     );
 }
 

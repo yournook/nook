@@ -22,7 +22,7 @@
 use tree_sitter::Node;
 use tree_sitter_language::LanguageFn;
 
-use crate::walk::{Language, Place, Role, Scope, text};
+use crate::walk::{Language, Place, Role, Scope, code, items, one_line};
 
 // The grammar for TSX also reads JavaScript with and without JSX. In TypeScript without JSX,
 // `<T>a` is a cast, which that grammar takes for an element.
@@ -214,22 +214,10 @@ fn is_text(node: Node<'_>) -> bool {
     matches!(node.kind(), "string" | "template_string")
 }
 
-/// The code of `node`, as [`text`] gives it.
-fn code(node: Node<'_>, source: &str) -> String {
-    text(node, source).trim_end().to_owned()
-}
-
 /// What `call` gets.
 fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let arguments = call.child_by_field_name("arguments");
     arguments.map_or_else(Vec::new, items)
-}
-
-/// The nodes in `list` without the comments and the punctuation.
-fn items(list: Node<'_>) -> Vec<Node<'_>> {
-    let mut cursor = list.walk();
-    let items = list.named_children(&mut cursor);
-    items.filter(|item| !item.is_extra()).collect()
 }
 
 /// What the call `node`, the last one of `place`, is for the tests.
@@ -296,8 +284,7 @@ fn declared<'t>(call: Node<'t>, chain: &Chain<'t, '_>, source: &str) -> Option<(
     } else {
         text
     };
-    // On one line, because a person reads it.
-    scope.name = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    scope.name = one_line(text);
     scope.is_skipped |= is_test && body.is_empty();
     for options in body.iter().filter(|node| node.kind() == "object") {
         for option in items(*options) {

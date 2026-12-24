@@ -37,8 +37,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let mut config = format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n",
             agent.path().display()
@@ -398,9 +397,7 @@ fn the_diff_shows_what_the_agent_changed() {
     let agent = FakeAgent::new()
         .write("added", "new\n")
         .write("changed", "one\n2\n")
-        .step(Step::Delete {
-            path: "deleted".to_owned(),
-        });
+        .step(Step::delete("deleted"));
     let fixture = Fixture::new(&agent, &[("test", "true")]);
     let _stop = StopDaemon(&fixture.home);
     fixture.bytes(&["run", "a prompt", "--wait"]);

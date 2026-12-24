@@ -33,8 +33,7 @@ impl Fixture {
         let home = TempHome::new();
         write_agent(&home, "");
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let at = home.path().display();
         let wait = wait_until_exists(&format!("\"{at}/go-$NOOK_TASK_ID\""));
         repo.write_nook_toml(&format!(

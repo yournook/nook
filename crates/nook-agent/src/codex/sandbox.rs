@@ -7,9 +7,10 @@
 
 use std::path::Path;
 
-use super::args::{self, SANDBOX, config, overridden, take};
+use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
 use crate::StartContext;
+use crate::options::take;
 use crate::sandbox::{Sandbox, check_programs};
 
 /// The program that the sandbox needs on Linux, and its package. Without it, Codex uses one of

@@ -102,8 +102,7 @@ impl Project {
         fs::write(profile, text).expect("the profile should be written");
 
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("package.json", r#"{"scripts": {"test": "vitest"}}"#)
             .write("package-lock.json", "{}")
             .write(".gitignore", "node_modules\n")

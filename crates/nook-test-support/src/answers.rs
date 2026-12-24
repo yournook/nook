@@ -80,21 +80,20 @@ impl Allow {
 
 /// One changed copy of a valid answer.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Variation {
+struct Variation {
     /// The path of the value, as in [`Allow::path`].
-    pub path: String,
+    path: String,
     /// What was done to it.
-    pub change: Change,
+    change: Change,
     /// The whole answer after the change.
-    pub answer: Value,
+    answer: Value,
 }
 
 /// Every change of every value of `valid`: to `null`, to a value of each other JSON type,
 /// and, for the value of an object, away. An item of an array is changed but not removed,
 /// because a shorter list is still a list. The answer as a whole is changed too, at the
 /// path `""`.
-#[must_use]
-pub fn variations(valid: &Value) -> Vec<Variation> {
+fn variations(valid: &Value) -> Vec<Variation> {
     let mut all = Vec::new();
     let mut at = Vec::new();
     walk(valid, &mut at, valid, &mut all);

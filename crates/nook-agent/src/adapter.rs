@@ -30,6 +30,10 @@ pub trait Adapter: Debug + Sync {
     /// without a `kind` gets a hint, see [`Kind::suggested`](crate::Kind::suggested).
     fn program(&self) -> &'static str;
 
+    /// The directory below the home folder with the user's settings of the agent. No sandbox
+    /// opens it, because a command could change the hooks there and get out.
+    fn settings(&self) -> &'static str;
+
     /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets
     /// the agent edit files and run `commands`, those of the gates, with any further
     /// arguments. Its sandbox opens what `sandbox` says, as far as the agent can do that.

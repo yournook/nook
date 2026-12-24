@@ -10,7 +10,7 @@ use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Component, Path, PathBuf};
 
-use nook_agent::{Answer, Operation, Refusal};
+use nook_agent::{Answer, MCP, Operation, Refusal};
 use nook_shell::{Decision, Rules};
 
 use crate::Error;
@@ -98,7 +98,7 @@ impl Guard {
     pub(crate) fn may_change_refs(&self, operation: &Operation) -> bool {
         match operation {
             Operation::Command { command } => nook_shell::may_change_refs(command, &self.aliases),
-            Operation::Other { name, .. } => name.starts_with("mcp__"),
+            Operation::Other { name, .. } => name.starts_with(MCP),
             _ => false,
         }
     }

@@ -27,9 +27,7 @@ mod terminal;
 mod wait;
 
 pub use agent::{AgentScript, FakeAgent, Step, write_executable};
-pub use answers::{
-    Allow, Change, FixedGh, Variation, assert_malformed_answers_refused, variations,
-};
+pub use answers::{Allow, Change, FixedGh, assert_malformed_answers_refused};
 pub use cli::{Cli, FakeCli};
 pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};

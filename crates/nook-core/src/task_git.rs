@@ -113,7 +113,12 @@ impl TaskGit {
     ///
     /// Fails if the worktree is not one of the repository in this sense, if git cannot be
     /// run, and if a file of the Git directory cannot be read.
-    pub fn reopen(id: TaskId, repo: &Path, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
+    pub(crate) fn reopen(
+        id: TaskId,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
         let gone = || worktree_gone(id, worktree);
         if !worktree.is_dir() {
             return Err(gone());

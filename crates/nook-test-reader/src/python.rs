@@ -22,7 +22,7 @@
 
 use tree_sitter::Node;
 
-use crate::walk::{Language, Place, Role, Scope, text};
+use crate::walk::{Language, Place, Role, Scope, code, items};
 
 pub(crate) static PYTHON: Language = Language {
     name: "Python",
@@ -121,18 +121,6 @@ fn declaration<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t
             }
         }
     }
-}
-
-/// The nodes in `list` without the comments and the punctuation.
-fn items(list: Node<'_>) -> Vec<Node<'_>> {
-    let mut cursor = list.walk();
-    let items = list.named_children(&mut cursor);
-    items.filter(|item| !item.is_extra()).collect()
-}
-
-/// The code of `node`, as [`text`] gives it.
-fn code(node: Node<'_>, source: &str) -> String {
-    text(node, source).trim_end().to_owned()
 }
 
 /// The name of a function or a class.

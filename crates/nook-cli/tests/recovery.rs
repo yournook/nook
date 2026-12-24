@@ -7,17 +7,18 @@
 //! `crashing_daemon_fixture` test below starts a daemon, moves a task to
 //! Running, starts a fake agent for it, and runs until it is killed.
 
+mod common;
+
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
 
+use common::{LONG, project};
 use nook_core::daemon::Daemon;
 use nook_core::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::PROTOCOL_VERSION;
 use nook_core::recovery::{REASON, boot_id};
 use nook_core::store::EventStore;
@@ -32,11 +33,6 @@ use rustix::process::{Pid, Signal, kill_process};
 const HOME_VAR: &str = "NOOK_RECOVERY_FIXTURE_HOME";
 const AGENT_VAR: &str = "NOOK_RECOVERY_FIXTURE_AGENT";
 const FIXTURE: &str = "recovery::crashing_daemon_fixture";
-const LONG: Duration = Duration::from_secs(30);
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
 
 /// Registers a repository under `home` as the project `app`.
 fn register_project(home: &TempHome) -> NookDir {
@@ -307,8 +303,7 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
     let nook = register_project(home);
     let script = agent.write_to(home.path());
     let repo = TestRepo::init(home.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write_nook_toml(&format!(
         "max_parallel = 1\n\
          [[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\

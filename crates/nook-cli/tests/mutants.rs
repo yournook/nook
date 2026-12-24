@@ -35,8 +35,7 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
     ] {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         write_small_crate(&repo);
         let agent = FakeAgent::new()
             .write("src/lib.rs", &added)

@@ -11,9 +11,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-use super::args;
-use crate::operation::{path_in, tell_by_code};
-use crate::text::shell_word;
+use super::{Codex, args};
+use crate::operation::{hook_command, path_in, tell_by_code, text_of};
 use crate::{Hook, Message, Operation, Said, StartContext};
 
 pub(super) const HOOK: Hook = Hook {
@@ -55,12 +54,6 @@ const EVENTS: [Event; 2] = [
     },
 ];
 
-/// The command of every hook.
-fn command(nook: &Path) -> Result<String, String> {
-    let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
-    Ok(format!("{} hook codex", shell_word(nook)))
-}
-
 /// `text` as a string in TOML, which reads every escape sequence that JSON has.
 pub(super) fn quoted(text: &str) -> String {
     Value::from(text).to_string()
@@ -82,7 +75,7 @@ pub(super) fn args(context: &StartContext<'_>) -> Result<Vec<String>, String> {
                 .display()
         ));
     }
-    let command = quoted(&command(context.nook)?);
+    let command = quoted(&hook_command(context.nook, &Codex)?);
     let hooks = EVENTS.iter().flat_map(|event| {
         let on_failure = if event.blocks {
             r#",onFailure="block""#
@@ -104,7 +97,7 @@ pub(super) fn trust(
     context: &StartContext<'_>,
     home: &Path,
 ) -> Result<((String, String), String), String> {
-    let command = command(context.nook)?;
+    let command = hook_command(context.nook, &Codex)?;
     let config = home.join("config.toml");
     let config = config.display();
     let mut lines = format!(
@@ -191,19 +184,16 @@ fn read(input: &[u8]) -> Result<Message, String> {
 /// commands.
 fn operation(call: Call) -> Result<Operation, String> {
     let tool = call.tool_name;
-    let command = || {
-        let command = call.tool_input.get("command").and_then(Value::as_str);
-        command.ok_or_else(|| format!("Codex sent a {tool} without `command`"))
-    };
+    let command = || text_of(&call.tool_input, "command", &Codex, &tool);
     Ok(match tool.as_str() {
         "Bash" => Operation::Command {
-            command: command()?.to_owned(),
+            command: command()?,
         },
         "apply_patch" => {
             // It is not known which of the two a path in the patch starts from.
             let dirs = [Some(&call.cwd), call.workspace_cwd.as_ref()];
             Operation::Edit {
-                paths: paths_in(command()?, &dirs.into_iter().flatten().collect::<Vec<_>>())?,
+                paths: paths_in(&command()?, &dirs.into_iter().flatten().collect::<Vec<_>>())?,
             }
         }
         // What Codex says about it is not known, so this names only the tool.

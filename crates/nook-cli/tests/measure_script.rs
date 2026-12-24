@@ -37,8 +37,7 @@ fn phase3_measures_the_hook_the_daemon_and_the_proofs_and_leaves_nothing() {
     let tools = TempHome::new();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let repo = TestRepo::init(tools.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     for file in ["scripts/measure.py", "formal/check.sh", "formal/table.txt"] {
         repo.write(file, fs::read(root.join(file)).expect("the file exists"));
     }

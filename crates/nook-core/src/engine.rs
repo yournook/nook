@@ -157,6 +157,7 @@ impl Engine {
                     tasks,
                     issues: s.with_store(&project, EventStore::issue_sync).await?,
                     stop: stop.map(Box::new),
+                    hints: s.kind_hints(&project).await,
                 }
             }
             Request::ChangeTask {

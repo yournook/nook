@@ -29,6 +29,7 @@ fn files_named_like_tests_and_files_in_directories_for_tests_are_read() {
         ("src/shop/test_cart.py", true),
         ("src/cart_test.py", true),
         ("shop/tests.py", true),
+        ("shop/tests_cart.py", true),
         ("tests/cart.py", true),
         ("shop/tests/unit/cart.py", true),
         ("test/cart.py", true),

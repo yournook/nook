@@ -242,6 +242,10 @@ pub(crate) static PYTHON: Preset = Preset {
         MIGRATIONS,
         // Those of Alembic, which most FastAPI projects with a database use.
         Rule {
+            paths: &["**/manage.py"],
+            reason: "Can change what the gates run",
+        },
+        Rule {
             paths: &["**/alembic/versions/**"],
             reason: "Changes a database",
         },
@@ -278,7 +282,7 @@ name = "mutants"
 command = '''
 changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
 names=$(printf '%s\n' "$changes" | cut -f3- | grep '\.py$' |
-  grep -Ev '(^|/)(tests?|fixtures|migrations)/|(^|/)(test_[^/]*|tests|conftest|setup)\.py$|_test\.py$' |
+  grep -Ev '(^|/)(tests?|fixtures|migrations)/|(^|/)(tests?_[^/]*|tests|conftest|setup)\.py$|_test\.py$' |
   while IFS= read -r file; do if test -f "$file"; then printf '%s\n' "$file"; fi; done |
   sed -E 's|^src/||; s|(/__init__)?\.py$|.x*|; s|/|.|g')
 test -n "$names" || exit 0
@@ -1070,6 +1074,7 @@ mod tests {
                     "shop/test_a.py",
                     "a_test.py",
                     "shop/tests.py",
+                    "shop/tests_a.py",
                     "conftest.py",
                     "setup.py",
                     "shop/migrations/0001_a.py",

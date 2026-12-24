@@ -95,7 +95,8 @@ fn operation(call: Call) -> Result<Operation, String> {
             input: call.input,
         },
         // OpenCode does not mark the tools of MCP servers, so any other tool can be one. With
-        // that name, Nook does not take a change of a branch for one that the user made.
+        // that name, Nook does not take a change of a branch for one that the user made. So a
+        // `command` in its input need not be one of the shell either.
         _ => Operation::Other {
             name: if tool.starts_with(MCP) {
                 tool
@@ -199,11 +200,12 @@ mod tests {
             ("github_push_files", "mcp__github_push_files"),
             ("mcp__db__drop", "mcp__db__drop"),
         ] {
+            let input = json!({ "id": 7, "command": "gh" });
             let expected = Operation::Other {
                 name: name.to_owned(),
-                input: json!({ "id": 7 }),
+                input: input.clone(),
             };
-            assert_eq!(operation(tool, &json!({ "id": 7 })), Ok(expected));
+            assert_eq!(operation(tool, &input), Ok(expected));
         }
     }
 

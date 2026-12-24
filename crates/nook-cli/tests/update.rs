@@ -6,7 +6,7 @@ mod common;
 
 use std::env::consts::ARCH;
 use std::fs::{self, Permissions};
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -77,9 +77,23 @@ impl Machine {
             fs::create_dir_all(machine.path(name)).expect("the directory should be created");
         }
         for place in [machine.installed(), machine.path("real")] {
-            machine.place(Path::new(env!("CARGO_BIN_EXE_nook")), &place);
+            machine.place_nook(&place);
         }
         machine
+    }
+
+    /// Puts the nook of this build at `place`, as a hard link. macOS checks each new file when
+    /// it first runs, and copies wait for each other there: under load, one took over 10
+    /// seconds. An update replaces files and writes into none, so the build stays as it is.
+    fn place_nook(&self, place: &Path) {
+        let nook = Path::new(env!("CARGO_BIN_EXE_nook"));
+        if place.exists() {
+            fs::remove_file(place).expect("the program before should be removed");
+        }
+        match fs::hard_link(nook, place) {
+            Err(error) if error.kind() == ErrorKind::CrossesDevices => self.place(nook, place),
+            linked => linked.expect("nook should be linked"),
+        }
     }
 
     /// Copies `program` to `place`. Another process writes the file, because Linux runs none
@@ -523,7 +537,7 @@ fn going_back_works_once() {
     let kept = machine.command(machine.kept()).arg("--version").output();
     let kept = succeeded(&kept.expect("nook should run"));
     assert_eq!(kept, format!("nook {VERSION}\n"));
-    machine.place(&machine.path("real"), &machine.installed());
+    machine.place_nook(&machine.installed());
     machine.assert_refused("rollback", "there is no earlier version");
 }
 
@@ -600,7 +614,7 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
     let said = succeeded(&machine.nook(&["self", "rollback"]));
     assert!(said.contains("2 task(s) are active."), "{said}");
 
-    machine.place(&machine.path("real"), &machine.installed());
+    machine.place_nook(&machine.installed());
     other_daemon(&machine.home, 0);
     let said = succeeded(&machine.nook(&["self", "update"]));
     assert!(said.contains("The daemon starts again"), "{said}");
@@ -647,7 +661,7 @@ fn the_agent_of_an_older_daemon_asks_through_the_program_that_was_replaced() {
 
     // The replaced one does not ask itself without an end.
     fs::remove_file(machine.kept()).expect("the link should be removed");
-    machine.place(&machine.path("real"), &machine.kept());
+    machine.place_nook(&machine.kept());
     is_refused(&ask(machine.kept()));
     is_refused(&ask(machine.installed()));
 }
@@ -706,8 +720,10 @@ impl Person {
     /// What a command prints on a terminal until it ends.
     fn types(command: Command) -> String {
         let mut terminal = Terminal::spawn(command, &TerminalOptions::default().size(24, 200));
-        terminal.wait_for_exit(LONG);
-        String::from_utf8(terminal.output()).expect("the output is UTF-8")
+        let status = terminal.wait_for_exit(LONG);
+        let said = String::from_utf8(terminal.output()).expect("the output is UTF-8");
+        assert!(status.code().is_some(), "{status}: {said}");
+        said
     }
 
     fn requests(&self) -> Vec<String> {
@@ -734,6 +750,7 @@ const LINE: &str = "nook 99.0.0 is available, and this is ";
 fn a_newer_version_is_asked_for_once_a_day_and_told_in_one_line() {
     let person = Person::new("");
     let first = Person::types(person.status());
+    assert!(first.contains("Error: "), "{first}");
     assert!(!first.contains("available"), "{first}");
     person.wait_for_answer();
 

@@ -16,7 +16,7 @@ This page goes from an installed `nook` to the first pull request. If you do not
    nook init
    ```
 
-   Nook recognizes the kind of project from the files in the top directory. It shows the `nook.toml` that fits, and asks whether to create it. The pages for [Go](presets/go.md), [JavaScript and TypeScript](presets/javascript.md), [Python](presets/python.md), and [Ruby](presets/ruby.md) say what is in it. For a language that Nook does not know, the file has only examples of gates, and you write your own.
+   Nook recognizes the kind of project from the files in the top directory. It shows the `nook.toml` that fits, and asks whether to create it. The pages for [Go](presets/go.md), [JavaScript and TypeScript](presets/javascript.md), [Python](presets/python.md), [Ruby](presets/ruby.md), and [Rust](presets/rust.md) say what is in it. For a language that Nook does not know, the file has only examples of gates, and you write your own.
 
 2. If the file has a gate, Nook then asks whether to try it. A [gate](terminal-ui/gates.md) is a command that judges each change, such as your tests. Answer `y`. A gate that does not pass now would fail every task. If one does not pass, correct the `nook.toml`, or correct the code and commit that. Then try again:
 

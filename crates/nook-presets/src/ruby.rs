@@ -178,6 +178,10 @@ pub(crate) static RUBY: Preset = Preset {
             paths: &["**/Gemfile", "**/Gemfile.lock", "**/*.gemspec"],
             reason: "Dependency change",
         },
+        Rule {
+            paths: &["**/Rakefile", "**/*.rake", "**/bin/rails", "**/bin/rake"],
+            reason: "Can change what the gates run",
+        },
         // Rails keeps those of a further database in a directory such as db/cache_migrate.
         Rule {
             paths: &["**/db/migrate/**", "**/db/*_migrate/**"],

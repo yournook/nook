@@ -740,12 +740,11 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
             ("stuck", "drop it, or unblock its issue on GitHub")
         }
         TaskState::Waiting if !overview.stuck_behind().is_empty() => {
-            ("stuck", "drop it, or free it with `nook task change`")
+            ("stuck", "C frees it, D gives it up too")
         }
-        TaskState::Waiting if overview.open_conflict().is_some() => (
-            "stuck",
-            "correct one of them, or free it with `nook task change`",
-        ),
+        TaskState::Waiting if overview.open_conflict().is_some() => {
+            ("stuck", "correct one of them, or free it with C")
+        }
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
@@ -3307,9 +3306,9 @@ mod tests {
             turn: None,
             ..stuck(2, (1, TaskState::Running))
         };
-        let free = "drop it, or free it with `nook task change`";
+        let free = "C frees it, D gives it up too";
         let next = "next: the agent, once they are done";
-        let correct = "correct one of them, or free it with `nook task change`";
+        let correct = "correct one of them, or free it with C";
         let issue = IssueRef {
             repository: None,
             number: 4,

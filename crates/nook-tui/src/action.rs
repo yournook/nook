@@ -2,8 +2,8 @@
 //!
 //! Which action a state allows is not decided here. Each action names its rows of
 //! the transition table, and the table says in which states they are. Opening a pull
-//! request, merging it, and closing it are not in the table, so `nook-core` is asked whether
-//! there is something to push, to merge, or to close.
+//! request, merging it, closing it, and changing when a task starts are not in the table, so
+//! `nook-core` is asked whether there is something to push, to merge, to close, or to change.
 
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::{Trigger, transitions};
@@ -18,6 +18,8 @@ pub(crate) enum Action {
     Approve,
     Reject,
     Stop,
+    /// Change the priority of a task that has not started, and what it waits for.
+    Change,
     /// Let the agent fix what is wrong with the task or its pull request.
     Fix,
     /// Run the agent again with the prompt of the task.
@@ -36,10 +38,11 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
+        Self::Change,
         Self::Fix,
         Self::Retry,
         Self::Update,
@@ -60,7 +63,7 @@ impl Action {
             Self::Retry => &[Trigger::Retry],
             Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
-            Self::PullRequest | Self::Merge | Self::Close => &[],
+            Self::Change | Self::PullRequest | Self::Merge | Self::Close => &[],
             Self::Drop => &[Trigger::Drop],
         }
     }
@@ -74,6 +77,7 @@ impl Action {
     /// because the gates do not judge what the user decided.
     pub(crate) fn is_possible(self, overview: &Task) -> bool {
         match self {
+            Self::Change => overview.state.is_pending(),
             Self::PullRequest => overview.commit_to_push().is_ok(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
@@ -111,6 +115,7 @@ impl Action {
             Self::Approve => "a",
             Self::Reject => "r",
             Self::Stop => "s",
+            Self::Change => "C",
             Self::Fix | Self::Retry => "t",
             Self::Update => "U",
             Self::Recheck => "c",
@@ -131,6 +136,7 @@ impl Action {
             Self::Approve => "approve",
             Self::Reject => "reject",
             Self::Stop => "stop",
+            Self::Change => "change",
             Self::Fix => "fix",
             Self::Retry => "retry",
             Self::Update => "update",
@@ -175,6 +181,7 @@ impl Action {
             Self::Approve => "approved",
             Self::Reject => "rejected",
             Self::Stop => "stopped",
+            Self::Change => "changed",
             Self::Fix => "fixed",
             Self::Retry => "run again",
             Self::Update => "updated",
@@ -191,7 +198,7 @@ impl Action {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
             Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
-            Self::Fix | Self::Retry | Self::Update | Self::Recheck => Hue::Blue,
+            Self::Change | Self::Fix | Self::Retry | Self::Update | Self::Recheck => Hue::Blue,
         }
     }
 }
@@ -232,8 +239,9 @@ mod tests {
     ];
 
     /// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
-    /// something to push, and the others where one is open.
-    const KEYS: [char; 9] = ['a', 'r', 's', 't', 'c', 'p', 'm', 'X', 'D'];
+    /// something to push, and the others where one is open. `C` is for a task that has not
+    /// started.
+    const KEYS: [char; 10] = ['a', 'r', 's', 'C', 't', 'c', 'p', 'm', 'X', 'D'];
 
     /// The details of a task in `state`, also of one that is not on the board.
     fn details_in(state: TaskState) -> App {
@@ -259,6 +267,7 @@ mod tests {
             let mut allowed = KEYS.to_vec();
             allowed.retain(|&key| match key {
                 'p' => state == TaskState::Passed,
+                'C' => matches!(state, TaskState::Waiting | TaskState::Queued),
                 _ => in_the_table(key),
             });
             let mut by_key = Vec::new();

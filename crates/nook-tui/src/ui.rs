@@ -3,6 +3,7 @@
 
 use nook_core::project::ProjectName;
 use nook_core::pull_request::MergeMethod;
+use nook_core::queue::Priority;
 use nook_core::task::TaskId;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Margin, Position, Rect};
@@ -66,6 +67,10 @@ pub(crate) enum Does {
     Agent(String),
     /// Chooses how a pull request is merged.
     Method(MergeMethod),
+    /// Chooses the priority of a task in a dialog.
+    Priority(Priority),
+    /// Chooses whether the task of a dialog waits for this one.
+    After(TaskId),
     /// Shows the tab of a new task with the issues, or the other one.
     Tab(bool),
     /// Chooses the item at this place in the list of a dialog, and goes on with it.

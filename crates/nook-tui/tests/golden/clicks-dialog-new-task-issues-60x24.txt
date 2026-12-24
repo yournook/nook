@@ -27,25 +27,25 @@ a click: form None
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 b click: 
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-c click: cursor (5, 6); row 3 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]; row 5 ▌│ What should the agent do?                            │h [││]
+c click: cursor (5, 5); row 1 N╭─ New task ─────────────────────────────────────── ✕ ─╮ [N╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-d click: cursor (52, 10); row 2 ╭─ New task for issue #63 ───────────────────────── ✕ ─╮m [╭─ New task for issue #63 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #63. Change the text as you like.         │h [││]
+d click: cursor (52, 9); row 1 N╭─ New task for issue #63 ───────────────────────── ✕ ─╮ [N╭─ New task for issue #63 ───────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 e click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [│#63│]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-f click: cursor (43, 8); row 2 ╭─ New task for issue #61 ───────────────────────── ✕ ─╮m [╭─ New task for issue #61 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #61. Change the text as you like.         │h [││]
+f click: cursor (43, 7); row 1 N╭─ New task for issue #61 ───────────────────────── ✕ ─╮ [N╭─ New task for issue #61 ───────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 g click: number Some(Listed(Issue { number: 61, url: "https://github.com/yournook/app/issues/61", title: "Search ignores accents", body: "Both spellings should find both names." }))
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-h click: cursor (42, 8); row 2 ╭─ New task for issue #60 ───────────────────────── ✕ ─╮m [╭─ New task for issue #60 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #60. Change the text as you like.         │h [││]
+h click: cursor (42, 7); row 1 N╭─ New task for issue #60 ───────────────────────── ✕ ─╮ [N╭─ New task for issue #60 ───────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 i click: number Some(Listed(Issue { number: 60, url: "https://github.com/yournook/app/issues/60", title: "Send a receipt after a payment", body: "Customers ask for a receipt by email." }))
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-j click: cursor (33, 8); row 2 ╭─ New task for issue #58 ───────────────────────── ✕ ─╮m [╭─ New task for issue #58 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #58. Change the text as you like.         │h [││]
+j click: cursor (33, 7); row 1 N╭─ New task for issue #58 ───────────────────────── ✕ ─╮ [N╭─ New task for issue #58 ───────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 k click: number Some(Listed(Issue { number: 58, url: "https://github.com/yournook/app/issues/58", title: "The sidebar jumps when a message arrives", body: "The list scrolls to the top." }))
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
-l click: cursor (35, 8); row 2 ╭─ New task for issue #57 ───────────────────────── ✕ ─╮m [╭─ New task for issue #57 ───────────────────────── ✕ ─╮]; row 5 ▌│ From issue #57. Change the text as you like.         │h [││]
+l click: cursor (35, 7); row 1 N╭─ New task for issue #57 ───────────────────────── ✕ ─╮ [N╭─ New task for issue #57 ───────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]
 m click: number Some(Listed(Issue { number: 57, url: "https://github.com/yournook/app/issues/57", title: "Support login with a passkey", body: "Offer it next to the password." }))
   wheel: row 7 │ #63   CSV files show broken c… bug                   │h [││]; row 8 W│ #61   Search ignores accents   bug                   │ [W│#61Search ignores accents│]

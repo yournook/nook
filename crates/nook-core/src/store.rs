@@ -335,9 +335,7 @@ impl Folded {
     /// The circle that there would be if the task `id` needed the tasks in `after`.
     fn circle(&self, id: TaskId, after: &[TaskId]) -> Option<String> {
         let needs_of = |id| self.tasks.get(&id).map_or_default(Task::needs);
-        let circle = dependency::circle(id, after, needs_of)?;
-        let name = |id| format!("task {id}");
-        Some(dependency::describe_circle(&circle, name))
+        dependency::circle_of_tasks(id, after, needs_of)
     }
 
     /// Fails unless the task `id` can need the tasks in `after`.

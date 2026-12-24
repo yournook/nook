@@ -153,6 +153,7 @@ impl App {
                         Some(count) if count > 1 => format!("approve all {count} reasons"),
                         _ => "approve".to_owned(),
                     },
+                    Action::Change => "priority, earlier tasks".to_owned(),
                     Action::Fix => "let the agent fix it".to_owned(),
                     Action::Retry => "run again".to_owned(),
                     Action::Update => "bring in the new changes".to_owned(),

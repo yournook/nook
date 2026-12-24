@@ -473,6 +473,8 @@ impl App {
             does @ (Does::Row(_)
             | Does::Agent(_)
             | Does::Method(_)
+            | Does::Priority(_)
+            | Does::After(_)
             | Does::Tab(_)
             | Does::Pick(_)) => self.click_in_form(does),
             Does::Nothing

@@ -1,14 +1,18 @@
 //! The gate for mutation testing that `nook init` writes as a comment for a Rust
-//! project, with the real `cargo mutants`.
+//! project, and the scripts with which CI tests this repository, with the real
+//! `cargo mutants`.
 //!
-//! The test is ignored unless it is asked for, because it needs
-//! `cargo-mutants`. CI installs a pinned version of it.
+//! The tests are ignored unless they are asked for, because they need `cargo-mutants`,
+//! and the scripts also `cargo-nextest`. CI installs a pinned version of both.
 
 #[path = "common/cargo.rs"]
 mod cargo;
 mod common;
 
+use std::env;
 use std::fs;
+use std::path::Path;
+use std::process::Output;
 
 use cargo::{tools, write_small_crate};
 use common::StopDaemon;
@@ -85,4 +89,213 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
         assert!(deleted.status.success(), "{}", stderr_of(&deleted));
         assert!(!fs::exists(&files).expect("the path should be checked"));
     }
+}
+
+/// The packages whose tests `scripts/mutants.sh` runs.
+const PACKAGES: [&str; 9] = [
+    "nook-agent",
+    "nook-cli",
+    "nook-client",
+    "nook-core",
+    "nook-presets",
+    "nook-shell",
+    "nook-test-reader",
+    "nook-test-support",
+    "nook-tui",
+];
+
+/// What a change adds to nook-core. Only a test in nook-cli notices a wrong `triple`, and
+/// none a wrong `forgotten`.
+const CORE: &str = "\
+pub fn double(x: i32) -> i32 {
+    x * 2
+}
+
+pub fn triple(x: i32) -> i32 {
+    x * 3
+}
+
+pub fn forgotten(x: i32) -> bool {
+    x > 7
+}
+
+#[test]
+fn doubles() {
+    assert_eq!(double(3), 6);
+}
+";
+const CLI: &str = "\
+#[test]
+fn triples() {
+    assert_eq!(nook_core::triple(2), 6);
+}
+";
+
+/// The lists of cargo-mutants that each shard uploads.
+const LISTS: [&str; 4] = ["caught.txt", "missed.txt", "timeout.txt", "unviable.txt"];
+
+/// A workspace with small packages that have the names of those in this repository. The
+/// branch `change` is checked out and adds [`CORE`] and [`CLI`] to `main`.
+fn small_workspace(home: &TempHome) -> TestRepo {
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n",
+    );
+    repo.write(".gitignore", "target\nmutants.out*\nCargo.lock\n");
+    for package in PACKAGES {
+        let mut manifest =
+            format!("[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n");
+        if package == "nook-cli" {
+            manifest.push_str("[dependencies]\nnook-core = { path = \"../nook-core\" }\n");
+        }
+        repo.write(format!("crates/{package}/Cargo.toml"), manifest);
+        repo.write(format!("crates/{package}/src/lib.rs"), "");
+    }
+    repo.commit("initial commit");
+    repo.git(&["checkout", "-q", "-b", "change"]);
+    repo.write("crates/nook-core/src/lib.rs", CORE);
+    repo.write("crates/nook-cli/src/lib.rs", CLI);
+    repo.commit("a change");
+    repo
+}
+
+/// Runs a script of this repository in `repo`, with the Cargo of this machine.
+fn run_script(home: &TempHome, repo: &TestRepo, name: &str, arguments: &[&str]) -> Output {
+    let real_home = env::home_dir().expect("there is a home directory");
+    let directory = |name: &str, default: &str| {
+        env::var_os(name).map_or_else(|| real_home.join(default), Into::into)
+    };
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
+    home.command("bash")
+        .arg(scripts.join(name))
+        .args(arguments)
+        .env("CARGO_HOME", directory("CARGO_HOME", ".cargo"))
+        .env("RUSTUP_HOME", directory("RUSTUP_HOME", ".rustup"))
+        .env("CARGO_TERM_COLOR", "never")
+        .env("NOOK_TEST_TMP", home.path())
+        .current_dir(repo.path())
+        .output()
+        .expect("the script should run")
+}
+
+/// What the jobs of CI did for a change.
+struct Ci {
+    /// The mutants that the first job listed.
+    listed: Vec<String>,
+    /// The mutants that each shard tried.
+    tried: Vec<Vec<String>>,
+    /// The job "Mutants".
+    report: Output,
+}
+
+/// Does what the jobs of CI do for the change since `base`.
+fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
+    let results = home.path().join("results");
+    let list = results.join("mutants-list/mutants.txt");
+    let listed = run_script(home, repo, "mutants.sh", &[base, "--list"]);
+    assert!(listed.status.success(), "{}", stderr_of(&listed));
+    fs::create_dir_all(results.join("mutants-list")).expect("the directory should be created");
+    fs::write(&list, &listed.stdout).expect("the list should be written");
+
+    let list = list.to_str().expect("the path is UTF-8");
+    let output = stdout_of(&run_script(home, repo, "mutants-ci.sh", &["shards", list]));
+    let shards = output.strip_prefix("shards=").expect("it is the output");
+    let shards: Vec<usize> = serde_json::from_str(shards).expect("the shards are JSON");
+    let mut result = if shards.is_empty() {
+        "skipped"
+    } else {
+        "success"
+    };
+    let mut tried = Vec::new();
+    for shard in &shards {
+        let number = format!("{shard}/{}", shards.len());
+        let arguments = [base, "--in-place", "--shard", &number];
+        let run = run_script(home, repo, "mutants.sh", &arguments);
+        if !run.status.success() {
+            // Any other code than that of a missed mutant is a fault of the script.
+            let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
+            assert_eq!(run.status.code(), Some(2), "{shown}");
+            result = "failure";
+        }
+        let artifact = results.join(format!("mutants-shard-{shard}"));
+        fs::create_dir(&artifact).expect("the directory should be created");
+        let mut mutants = Vec::new();
+        for name in LISTS {
+            let text = fs::read_to_string(repo.path().join("mutants.out").join(name))
+                .expect("cargo-mutants wrote the list");
+            mutants.extend(text.lines().map(str::to_owned));
+            fs::write(artifact.join(name), text).expect("the list should be written");
+        }
+        tried.push(mutants);
+    }
+    let results = results.to_str().expect("the path is UTF-8");
+    Ci {
+        listed: stdout_of(&listed).lines().map(str::to_owned).collect(),
+        tried,
+        report: run_script(
+            home,
+            repo,
+            "mutants-ci.sh",
+            &["report", results, "success", result],
+        ),
+    }
+}
+
+#[test]
+#[ignore = "needs cargo-mutants and cargo-nextest"]
+fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices() {
+    let home = TempHome::new();
+    let repo = small_workspace(&home);
+
+    let ci = run_ci(&home, &repo, "main");
+
+    let report = stdout_of(&ci.report);
+    assert!(ci.tried.len() > 1, "{:#?}", ci.listed);
+    for mutants in &ci.tried {
+        assert_ne!(mutants.len(), 0, "{:#?}", ci.tried);
+    }
+    let mut listed = ci.listed;
+    let mut tried = ci.tried.concat();
+    listed.sort();
+    tried.sort();
+    assert_eq!(tried, listed);
+
+    assert_eq!(ci.report.status.code(), Some(1), "{report}");
+    let named: Vec<&str> = report
+        .lines()
+        .filter_map(|line| line.strip_prefix("- `")?.strip_suffix('`'))
+        .collect();
+    let forgotten: Vec<&str> = listed
+        .iter()
+        .map(String::as_str)
+        .filter(|mutant| mutant.contains("forgotten"))
+        .collect();
+    assert_ne!(forgotten.len(), 0, "{listed:#?}");
+    assert_eq!(named, forgotten, "{report}");
+    for mutant in named {
+        assert!(
+            mutant.starts_with("crates/nook-core/src/lib.rs:10:")
+                || mutant.starts_with("crates/nook-core/src/lib.rs:9:"),
+            "{mutant}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs cargo-mutants and cargo-nextest"]
+fn a_change_of_documentation_passes_without_a_shard() {
+    let home = TempHome::new();
+    let repo = small_workspace(&home);
+    let base = repo.head();
+    repo.write("README.md", "# Documentation\n");
+    repo.commit("a change of documentation");
+
+    let ci = run_ci(&home, &repo, &base);
+
+    assert_eq!(ci.listed, [""; 0]);
+    assert_eq!(ci.tried.len(), 0);
+    let report = stdout_of(&ci.report);
+    assert!(ci.report.status.success(), "{report}");
+    assert!(report.contains("The change has no mutants."), "{report}");
 }

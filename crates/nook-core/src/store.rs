@@ -40,7 +40,7 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::queue::{self, Reschedule};
+use crate::queue::{self, PrioritySource, Reschedule};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -78,10 +78,12 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
 /// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
 /// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
-/// [`OtherTask::task`](crate::event::OtherTask::task) optional, and 51 added
+/// [`OtherTask::task`](crate::event::OtherTask::task) optional, 51 added
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
-/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned).
-const VERSION: u32 = 51;
+/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), and 54
+/// added [`Event::PriorityChanged`] and
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority).
+const VERSION: u32 = 54;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -628,7 +630,8 @@ impl EventStore {
 
     /// Changes the priority of a task that waits to start, or what it waits for. It is
     /// queued in the same transaction if all that it still needs is done, and waits again if
-    /// something is not. Nothing is recorded if that is how the task already is.
+    /// something is not. Nothing is recorded if that is how the task already is, unless
+    /// `change` names the priority that the task has from a label, which then stays.
     ///
     /// # Errors
     ///
@@ -641,7 +644,8 @@ impl EventStore {
             let task = tasks.task(id)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
-            let is_changed = (task.priority, &task.after) != (new.priority, &new.after);
+            let is_changed = (task.priority, &task.after) != (new.priority, &new.after)
+                || (new.sets_priority && task.priority_from == PrioritySource::Labels);
             Ok(is_changed.then(|| (id, vec![Event::Rescheduled(new)])))
         })?;
         changed.map_or_else(|| self.task(id), Ok)

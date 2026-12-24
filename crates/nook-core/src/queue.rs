@@ -6,10 +6,10 @@
 //! task does not wait behind a low one. A task that may change the same files as one that runs
 //! waits for more than a slot, see [`crate::hold`], so the next one that can start goes first.
 //!
-//! Only the priority that the user gave is recorded. The rest is in [`Turn`] and comes from
-//! the other tasks, like [what holds a task back](crate::dependency), so the event store, the
-//! daemon, and a client that follows a project all say the same. `formal/Nook/Order.lean`
-//! has the same rule.
+//! Only the priority that the user or the labels of its issue gave a task is recorded. The
+//! rest is in [`Turn`] and comes from the other tasks, like
+//! [what holds a task back](crate::dependency), so the event store, the daemon, and a client
+//! that follows a project all say the same. `formal/Nook/Order.lean` has the same rule.
 
 pub(crate) mod event;
 
@@ -58,6 +58,17 @@ impl Priority {
     pub(crate) fn is_normal(&self) -> bool {
         *self == Self::Normal
     }
+}
+
+/// Who decides the priority of a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrioritySource {
+    /// A person, also if they left it at the default.
+    Person,
+    /// The labels of its issue on GitHub. A label made the task, and no person has set its
+    /// priority since.
+    Labels,
 }
 
 /// The priority that a task took over, which is higher than its own.
@@ -167,6 +178,7 @@ impl Reschedule {
         Ok(Rescheduled {
             priority: self.priority.unwrap_or(task.priority),
             after: after.into_iter().collect(),
+            sets_priority: self.priority.is_some(),
         })
     }
 }

@@ -1353,7 +1353,7 @@ These follow from the results above. They are not decisions of those issues.
   source.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
-  a round trip to the daemon.
+  a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Codex: the interactive program, hooks in subagents and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and
   which files `codex app-server` leaves behind, whether hooks

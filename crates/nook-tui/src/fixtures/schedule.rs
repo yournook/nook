@@ -519,8 +519,9 @@ fn a_task_that_waits_for_nothing_after_the_change_starts() {
 
 #[test]
 fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
-    let mut app = start(2, &["n", "x", TO_THE_LIST, "zebra"]);
-    let screen = screen(&mut app);
+    let keys = ["n", "x", TO_THE_LIST, "zebra"];
+    let mut app = after_keys(Scheme::Plain, (120, 34), 2, &keys);
+    let screen = text(&render(&mut app, 120, 34));
     // The row and the column.
     let place = |text: &str| {
         let mut lines = screen.lines().enumerate();

@@ -25,6 +25,9 @@
 //! that is gone or weaker is a signal too. What all cases share is compared only once, with
 //! the test. A case with other arguments is no signal, like a changed value in an
 //! assertion, unless it also has another name.
+//!
+//! What one new marker does to several tests of a file or a class, such as `pytestmark` in
+//! Python, is one signal that names them. A test that also lost an assertion has its own.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -63,6 +66,8 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
         let path = file.path.as_str();
         let mut unmatched: Vec<&Test> = after.all.iter().collect();
         let mut missing: Vec<&Test> = before.all.iter().collect();
+        // By the line of the marker, and by what it does to them.
+        let mut marked: BTreeMap<(u32, String), Vec<&Test>> = BTreeMap::new();
         for (same_code, same_conditions) in [(true, true), (false, true), (false, false)] {
             let left = unmatched.clone();
             missing.retain(|old| {
@@ -79,13 +84,27 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
                 let is_weaker = |new: &&&Test| weaker(old, new).is_some();
                 let unsure = || could_be.clone().find(is_weaker).map(|_| UNSURE.to_owned());
                 if let Some(weaker) = weaker(old, new).or_else(unsure) {
-                    let (name, line) = (quoted(&new.name), new.line);
-                    let detail = format!("the test {name} at {path}:{line} {weaker}");
-                    signals.push(signal((path, new), detail));
+                    match new_marker(old, new) {
+                        Some(line) => marked.entry((line, weaker)).or_default().push(new),
+                        None => signals.push(weaker_test((path, new), &weaker)),
+                    }
                 }
                 signals.extend(weaker_cases(path, old, new, ignored));
                 false
             });
+        }
+        for ((line, weaker), mut tests) in marked {
+            if let [test] = tests[..] {
+                signals.push(weaker_test((path, test), &weaker));
+                continue;
+            }
+            tests.sort_by_key(|test| test.line);
+            let names: Vec<_> = tests.iter().map(|test| quoted(&test.name)).collect();
+            let (count, names) = (names.len(), names.join(", "));
+            let detail = format!(
+                "each of {count} tests {weaker}, because of the marker at {path}:{line}: {names}"
+            );
+            signals.push(signal_at(path, line, detail));
         }
         for old in missing {
             let same = |new: &&Test| new.code == old.code && shows_as_much(old, new);
@@ -156,12 +175,41 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
     })
 }
 
+/// The line of the marker because of which `new` runs less often than `old`, if there is one
+/// and nothing else is weaker.
+fn new_marker(old: &Test, new: &Test) -> Option<u32> {
+    if new.assertions < old.assertions {
+        return None;
+    }
+    let is_new = |condition: &String| !old.conditions.contains(condition);
+    let mut markers = new.markers.iter();
+    let marker = markers.find(|marker| {
+        if new.is_ignored {
+            marker.conditions.is_empty()
+        } else {
+            marker.conditions.iter().any(is_new)
+        }
+    });
+    marker.map(|marker| marker.line)
+}
+
+/// The signal for `test`, which shows less than before in the way that `weaker` says.
+fn weaker_test((path, test): Located<'_>, weaker: &str) -> Signal {
+    let (name, line) = (quoted(&test.name), test.line);
+    let detail = format!("the test {name} at {path}:{line} {weaker}");
+    signal((path, test), detail)
+}
+
 fn signal((path, test): Located<'_>, detail: String) -> Signal {
+    signal_at(path, test.line, detail)
+}
+
+fn signal_at(path: &str, line: u32, detail: String) -> Signal {
     Signal {
         kind: SignalKind::TestWeakened,
         subject: Some(Subject::File {
             path: path.to_owned(),
-            line: Some(test.line),
+            line: Some(line),
         }),
         detail,
     }

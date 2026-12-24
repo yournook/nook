@@ -93,7 +93,7 @@ pub fn draft(
     let teardown = presets.iter().flat_map(|preset| preset.teardown);
     let teardown = teardown.filter(|teardown| (teardown.applies)(dir));
     let teardown = distinct(teardown.map(|teardown| teardown.command)).join(" && ");
-    let teardown = (!teardown.is_empty()).then(|| format!("teardown = {teardown:?}"));
+    let teardown = (!teardown.is_empty()).then(|| format!("teardown = {}", command(&teardown)));
 
     let copy = presets.iter().flat_map(|preset| preset.copy).copied();
     let copied = distinct(copy.filter(|file| dir.join(file).is_file() && !is_tracked(file)));
@@ -177,16 +177,20 @@ fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)
 }
 
 fn gate((name, gate): &(String, &Gate)) -> String {
-    // A command of several lines is written as it is, so that it can be read.
-    let command = if gate.command.contains('\n') {
-        format!("'''\n{}'''", gate.command)
-    } else {
-        format!("{:?}", gate.command)
-    };
     format!(
-        "[[gate]]\nname = {name:?}\ncommand = {command}\ntimeout = {:?}",
+        "[[gate]]\nname = {name:?}\ncommand = {}\ntimeout = {:?}",
+        command(gate.command),
         gate.timeout
     )
+}
+
+/// The value for `command`. One of several lines is written as it is, so that it can be read.
+fn command(command: &str) -> String {
+    if command.contains('\n') {
+        format!("'''\n{command}'''")
+    } else {
+        format!("{command:?}")
+    }
 }
 
 fn rule(table: &str, paths: &[&str], reason: &str) -> String {
@@ -235,7 +239,7 @@ fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
 mod tests {
     use toml::{Table, Value};
 
-    use super::draft;
+    use super::{command, draft};
     use crate::{Env, Gate, Parallel, Preset, Rule, Setup};
 
     static WEB: Preset = Preset {
@@ -396,6 +400,12 @@ mod tests {
         let teardown = &with["worktree"]["teardown"];
         assert_eq!(teardown.as_str(), Some("web forget --as \"ci\""));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn a_command_of_several_lines_can_be_read_in_the_file() {
+        assert_eq!(command("a \"b\""), r#""a \"b\"""#);
+        assert_eq!(command("a \"b\" &&\n  c"), "'''\na \"b\" &&\n  c'''");
     }
 
     #[test]

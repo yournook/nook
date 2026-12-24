@@ -62,8 +62,8 @@ Rails takes only the adapter and the name of the database from this `DATABASE_UR
 When the task is dropped, merged, or cleaned, the `teardown` in the `nook.toml` runs `bin/rails db:drop`, and then Nook removes the worktree. The command first asks Rails which databases it would drop. If one of them is not `nook-`, the number of the task, `-`, and the name of the project, or if Rails does not run in `test`, it drops none and fails.
 
 - **If the teardown fails or takes longer than `teardown_timeout`,** which is 2 minutes unless you set it, the worktree is removed all the same. The reason of the task says so, and so does the answer to a drop or a clean. `nook task log <task-id> teardown` prints why. Then delete the database yourself, for example with `dropdb` on PostgreSQL.
-- **Tests that run in parallel can leave more.** Rails gives each process of `parallelize` a database of its own, whose name has a number at the end. `db:drop` does not know these, so they stay.
-- **A `nook.toml` from before has no `teardown`.** Copy the line from a new one, which `nook init` writes in a clone without a `nook.toml`.
+- **Tests that run in parallel have more databases.** Rails gives each process of `parallelize` its own, such as `nook-5-shop_0`, or `nook-5-shop-0` in older versions. `db:drop` does not know these, so the `teardown` asks the server for them and drops them first, however many there are. For the project `shop`, task 5 also drops `nook-5-shop_3`, even if that belongs to task 5 of a project called `shop_3`.
+- **A `nook.toml` from before has no `teardown`, or one that leaves the databases of parallel tests.** Copy the `teardown` from a new one, which `nook init` writes in a clone without a `nook.toml`.
 
 A port is shared too. If your tests listen on a fixed one, for example with `Capybara.server_port = 7654` for system specs, Nook cannot know that, and the gates of two tasks fail when they run at the same time. Add `exclusive = true` to that gate:
 

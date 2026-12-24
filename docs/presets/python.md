@@ -15,7 +15,7 @@ The lock file decides what prepares each worktree and runs the programs. If ther
 | None of them | `python3 -m venv .venv`, then pip | `.venv/bin/` |
 
 - If an extra has a program of the gates, uv, Poetry, and PDM install all extras. If a dependency group other than `dev` has one, uv installs all groups.
-- pip installs `requirements.txt`, and `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt` if they exist. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
+- pip installs the first of these files that exists: `requirements/local.txt`, `requirements/dev.txt`, `requirements/test.txt`, `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt`. It installs `requirements.txt` too, unless that file includes another one with `-r`. Without any of them, it installs `requirements.txt`. Nook also reads the files that these include. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
 - Git must ignore `.venv` and `__pycache__`. Otherwise they become a part of the change, or stop the gates that run after them.
 - Each worktree gets a copy of `.env` if it exists when you run `nook init` and Git does not have it. `nook init` says so before it writes the file. The agent can read the copy.
 
@@ -29,8 +29,10 @@ A project gets only the gates for the programs that the setup installs. A progra
 | `fmt` | Ruff and not Black | `ruff format --check --force-exclude` with the Python files that the task changed |
 | `mypy` | mypy | `mypy`, or `mypy .` if its settings name no files |
 | `pyright` | Pyright | `pyright` |
-| `test` | pytest, or an extension of it | `pytest` |
+| `test` | pytest, an extension of it, or settings for it | `pytest`, with pip `python -m pytest` |
 | `test` | A `manage.py` and no pytest | `python manage.py test --noinput` |
+
+Settings for pytest are a `pytest.ini` or `pytest.toml`, also with a dot in front, `[tool.pytest]` in the `pyproject.toml`, `[pytest]` in the `tox.ini`, and `[tool:pytest]` in the `setup.cfg`. With them, the setup has to install pytest.
 
 The gate `fmt` skips files that no task touched, because another version of Ruff can format them differently. A task that changes such a file has to format it. If your project uses Ruff only as a linter, delete the gate.
 
@@ -42,17 +44,27 @@ Tasks run at the same time. If their tests use the same database on a server, th
 |---|---|
 | No driver for a server | Nothing. SQLite is in memory or in the worktree. |
 | `pytest-postgresql` or `testcontainers` | Nothing, because the tests start a server of their own |
-| Django with `pytest-django` | A test database for each task, through `[env]` |
+| Django with `pytest-django` and a driver for PostgreSQL, which reads `DATABASE_URL` | `DATABASE_URL` in `[env]` |
+| Any other Django with `pytest-django` | `TOX_PARALLEL_ENV` in `[env]` |
 | Any other with tests, such as FastAPI, or Django with `manage.py test` | `max_parallel = 1` |
 
-`pytest-django` adds the value of `TOX_PARALLEL_ENV` to the name of the test database, and deletes the database after the tests. It is meant for tox, and does the same here:
+Django reads `DATABASE_URL` if the project has `django-environ` or `dj-database-url`, or if `DATABASE_URL` is in its settings: `settings.py`, `settings/`, or `config/`, at the top or, for the first two, one directory below. `pytest-django` puts `test_` in front of the name in the URL:
+
+```toml
+[env]
+DATABASE_URL = "postgres:///nook-$NOOK_TASK_ID-$NOOK_PROJECT"
+```
+
+This URL replaces the whole database setting, so the tests use your local server and your user. If they need another host or a password, add it to the URL.
+
+Without that, `pytest-django` adds the value of `TOX_PARALLEL_ENV` to the name of the test database, and deletes the database after the tests. It is meant for tox, and does the same here:
 
 ```toml
 [env]
 TOX_PARALLEL_ENV = "nook-$NOOK_TASK_ID-$NOOK_PROJECT"
 ```
 
-In other projects, only your own code knows the name of the database. With `max_parallel = 1`, one task runs at a time. To run several, read the name from a variable in your settings or in `conftest.py`, set that variable in `[env]` to a value with `$NOOK_TASK_ID`, and delete `max_parallel`.
+In projects that get `max_parallel = 1`, only your own code knows the name of the database, so one task runs at a time. To run several, read the name from a variable in your settings or in `conftest.py`, set that variable in `[env]` to a value with `$NOOK_TASK_ID`, and delete `max_parallel`.
 
 ## Files that need a person
 
@@ -63,3 +75,5 @@ In other projects, only your own code knows the name of the database. With `max_
 | `pyproject.toml`, `setup.cfg`, `setup.py`, the lock files, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
 
 The `pyproject.toml` is a high risk because it has the dependencies and often the settings of the gates. If your Alembic migrations are in another directory, add it to the rules.
+
+If a repository is of several kinds, such as this one and JavaScript, a rule that they share, such as the one for CI, is written once.

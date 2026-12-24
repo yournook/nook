@@ -55,3 +55,5 @@ Other servers, such as Redis, are still shared. If your tests write to one, put 
 | `.rubocop.yml`, `.rubocop_todo.yml`, `.rspec`, `config/brakeman.ignore`, and `config/brakeman.yml` | Protected |
 | `*_test.rb`, `*_spec.rb`, and everything in `test` and `spec` | Protected, but a task may add new ones |
 | `Gemfile`, `Gemfile.lock`, gemspecs, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
+
+If a repository is of several kinds, such as this one and JavaScript, a rule that they share, such as the one for CI, is written once.

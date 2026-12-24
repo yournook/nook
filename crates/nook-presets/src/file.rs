@@ -64,6 +64,7 @@ pub fn draft(
     let review_gates = distinct(presets.iter().filter_map(|preset| preset.review_gate));
     let review_gates = or_example(review_gates, REVIEW_GATE);
 
+    // Several kinds can have the same rule, such as the one for CI. The file has it once.
     let protect = presets.iter().flat_map(|preset| {
         let tests = (!preset.tests.is_empty()).then(|| {
             let reason = "A changed test can hide a mistake";
@@ -73,11 +74,13 @@ pub fn draft(
         let rules = rules.map(|Rule { paths, reason }| rule("protect", paths, reason));
         rules.chain(tests)
     });
+    let protect = each_once(protect);
 
     let risk = presets.iter().flat_map(|preset| preset.risk);
     let risk = risk.map(|Rule { paths, reason }| {
         format!("{}\nlevel = \"high\"", rule("risk.rule", paths, reason))
     });
+    let risk = each_once(risk);
 
     let setup = presets.iter().flat_map(|preset| preset.setup);
     let setup = setup.filter(|setup| (setup.applies)(dir));
@@ -188,6 +191,17 @@ fn commented(text: &str) -> String {
     let lines = text.lines().map(|line| format!("# {line}"));
     let lines: Vec<_> = lines.collect();
     lines.join("\n")
+}
+
+/// `parts` in their order, each only once.
+fn each_once(parts: impl Iterator<Item = String>) -> Vec<String> {
+    let mut once = Vec::new();
+    for part in parts {
+        if !once.contains(&part) {
+            once.push(part);
+        }
+    }
+    once
 }
 
 /// `items` in their order, each only once.
@@ -407,5 +421,20 @@ mod tests {
         assert_eq!(file["agent"][0]["args"], Value::from(allowed.to_vec()));
         assert_eq!(file["worktree"]["copy"], Value::from(vec![".env"]));
         assert_eq!(file["protect"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_rule_that_two_kinds_have_is_written_once() {
+        let kinds = [preset("ruby"), preset("javascript"), preset("python")];
+        let (file, _) = file(&[], &kinds);
+        for list in [&file["protect"], &file["risk"]["rule"]] {
+            let rules = list.as_array().unwrap();
+            for (index, rule) in rules.iter().enumerate() {
+                assert!(!rules[..index].contains(rule), "{rule}");
+            }
+        }
+        let risks = file["risk"]["rule"].as_array().unwrap().iter();
+        let of_ci = risks.filter(|rule| rule["reason"].as_str() == Some("CI change"));
+        assert_eq!(of_ci.count(), 1);
     }
 }

@@ -181,6 +181,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     };
     Ok(Message {
         session: input.session_id,
+        transcript: None,
         said,
     })
 }
@@ -381,11 +382,12 @@ mod tests {
             },
         };
         for (event, said) in [("PreToolUse", asks), ("SessionStart", Said::Started)] {
-            let session = Some("s".to_owned());
-            assert_eq!(
-                read_with(&json!({ "hook_event_name": event })),
-                Ok(Message { session, said })
-            );
+            let message = Message {
+                session: Some("s".to_owned()),
+                transcript: None,
+                said,
+            };
+            assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));
         }
     }
 

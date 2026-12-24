@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use nook_core::usage::{Answer as UsageAnswer, Earlier, Finding, Limit, LimitKind, Report, Usage};
+use nook_core::task::LimitStop;
+use nook_core::usage::{
+    Answer as UsageAnswer, Earlier, Finding, Limit, LimitKind, ReachedLimit, Report, Usage,
+};
 
 use super::*;
 
@@ -49,6 +52,22 @@ pub(crate) fn failed_after(age: Duration, shares: [u32; 2]) -> Usage {
             report,
         }),
     })
+}
+
+/// The task `id`, whose agent stopped a minute ago at a limit of this `kind` that ends
+/// `after` this long.
+pub(crate) fn at_limit(id: u64, kind: LimitKind, after: Duration) -> Task {
+    let task = task(id, TaskState::Error, "usage limit", 60);
+    Task {
+        stopped_at_limit: Some(LimitStop {
+            limit: ReachedLimit {
+                kind,
+                ends_at: now() + after,
+            },
+            at: task.state_since,
+        }),
+        ..task
+    }
 }
 
 /// The usage with these shares of the 5 hours and of the week, which is the active one.

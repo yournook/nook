@@ -5,7 +5,7 @@ use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
 use nook_core::pull_request::{MergeMethod, reviews_said};
 use nook_core::status::TaskDetails;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{LimitStop, Task, TaskId, TaskState};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -24,6 +24,7 @@ use crate::parts::{Button, Look, buttons, columns};
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
+use crate::usage::{clock, still_holds};
 
 /// How wide a dialog is at most.
 pub(crate) const WIDTH: u16 = 76;
@@ -675,10 +676,9 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Retry => {
             says.title = format!("Run task {task} again");
-            let [from, gets, without] = retry(overview);
-            line(&from, text);
-            line(&gets, text);
-            line(&without, dim);
+            for (said, style) in retry(app, overview, theme) {
+                line(&said, style);
+            }
         }
         Action::Update => {
             says.title = format!("Bring the new changes into task {task}?");
@@ -736,9 +736,28 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     says
 }
 
-/// Where the agent of another run goes on, what it gets, and what it gets if the field is
-/// empty.
-fn retry(overview: Option<&Task>) -> [String; 3] {
+/// Whether the agent of another run can work, after the last one stopped at a usage limit.
+fn after_limit(app: &App, stop: &LimitStop, theme: Theme) -> (String, Style) {
+    let until = clock(stop.limit.ends_at, app.clock, &app.zone);
+    match until.filter(|_| still_holds(app, stop)) {
+        Some(until) => (
+            format!("The usage limit ends {until}. A run before that stops again."),
+            theme.bold(Hue::Yellow),
+        ),
+        None => (
+            "The usage limit is not reached anymore, so the agent can go on.".to_owned(),
+            theme.fg(Hue::Text),
+        ),
+    }
+}
+
+/// Whether the agent of another run can work if the last one stopped at a limit, where it goes
+/// on, what it gets, and what it gets if the field is empty.
+fn retry(app: &App, overview: Option<&Task>, theme: Theme) -> Vec<(String, Style)> {
+    let stop = overview.and_then(|overview| overview.stopped_at_limit);
+    let mut lines: Vec<_> = { stop.iter() }
+        .map(|stop| after_limit(app, stop, theme))
+        .collect();
     let is_dropped = overview.is_some_and(|overview| overview.state == TaskState::Dropped);
     let from = if is_dropped {
         format!("The agent goes on from the branch {}.", branch(overview))
@@ -751,11 +770,14 @@ fn retry(overview: Option<&Task>) -> [String; 3] {
     } else {
         "An empty field gives it no prompt."
     };
-    [
-        from,
-        "It gets what you asked for before, and then what you write here.".to_owned(),
-        without.to_owned(),
-    ]
+    let gets = "It gets what you asked for before, and then what you write here.";
+    let text = theme.fg(Hue::Text);
+    lines.extend([
+        (from, text),
+        (gets.to_owned(), text),
+        (without.to_owned(), theme.fg(Hue::Dim)),
+    ]);
+    lines
 }
 
 /// The name of the branch, or nothing if the task is not known.

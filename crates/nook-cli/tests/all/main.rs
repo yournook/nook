@@ -98,5 +98,7 @@ mod transitions;
 mod trial;
 #[path = "../usage.rs"]
 mod usage;
+#[path = "../usage_limit.rs"]
+mod usage_limit;
 #[path = "../weakened_tests.rs"]
 mod weakened_tests;

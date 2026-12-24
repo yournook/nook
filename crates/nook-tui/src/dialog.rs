@@ -210,10 +210,12 @@ fn keys_of(
     others_wait: bool,
     has_page: bool,
 ) -> (Vec<Button>, &'static str) {
-    let (close, moves) = match details.pane {
-        Pane::List => ("close", "j k move  ctrl+d ctrl+u scroll  / find"),
-        Pane::Text => ("back", "j k scroll  g G first, last  / find"),
+    let moves = match details.pane {
+        Pane::List => "j k move  ctrl+d ctrl+u scroll  / find",
+        Pane::Text => "j k scroll  g G first, last  / find",
     };
+    let is_last = details.pane == Pane::List && details.came_from().is_none();
+    let close = if is_last { "close" } else { "back" };
     let mut all = vec![
         Button::new(KeyCode::Char(' '), "space", "keys"),
         Button::new(KeyCode::Char('q'), "q", close),

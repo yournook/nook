@@ -1,6 +1,6 @@
  nook app  ? help                   2 need you  1/4 running  3 queued  1 closed
  Needs you 2
- ▌? 6   Use the new parser                waits for task 1 (dropped)        40s
+ ▌? 6   Use the new parser                task 1 was dropped                40s
   ? 3   Log requests to a file            why                                1m
  Working 1
   ╭─ Change when task 6 starts ────────────────────────────────────────── ✕ ─╮m

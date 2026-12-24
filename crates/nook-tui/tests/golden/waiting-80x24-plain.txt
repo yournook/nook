@@ -1,8 +1,8 @@
  nook app  ? help                             1 need you  0/4 running  1 queued
  Needs you 1
- ▌✗ 6   Task number 6                     test: exit code 101               25m
+ ▌✗ 6   Task number 6                     test: exit code 101 · 1 waits     25m
  Queued 1
-  · 7   Task number 7                     waits for task 6 (failed)         40s
+  · 7   Task number 7                     task 6 failed                   after
 
 
 
@@ -50,12 +50,10 @@
 3:8-8 dim
 4:2-2 bold | dim
 4:4-4 dim
-4:42-46 dim
-4:48-50 dim
-4:52-55 dim
-4:57-57 dim
-4:59-66 dim
-4:76-78 dim
+4:42-45 dim
+4:47-47 dim
+4:49-54 dim
+4:74-78 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

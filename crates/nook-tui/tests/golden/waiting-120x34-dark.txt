@@ -2,10 +2,10 @@
                      │
   Projects           │ Queued         1   Working         0   Needs you               1   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │╭─ · 7 ──── 40s ─╮                     ┏━ ✗ 6 ━━━━━━━━━━━━━ 25m ━┓
+▌ 1 app              │╭─ · 7 ── after ─╮                     ┏━ ✗ 6 ━━━━━━━━━━━━━ 25m ━┓
 ▌   ?1  ·1           ││ Task number 7  │                     ┃ Task number 6           ┃
-                     ││ task 6 (faile… │                     ┃ test: exit code 101     ┃
-                     │╰────────────────╯                     ┗ ✓agent ✗gates ?you ·PR ━┛
+                     ││ task 6 failed  │                     ┃ test: exit code 101     ┃
+                     │╰────────────────╯                     ┗ 1 waits for this ━━━━━━━┛
                      │
                      │
                      │
@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 6 Task number 6 ──────────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 6  Task number 6 ────────────────────────────────────────────────────────────────────────╮
                      ││ test: exit code 101                                                                            │
                      ││                                                                                                │
                      ││                                                                                                │
@@ -84,8 +84,8 @@
 4:21-23 line
 4:25-25 dim bold
 4:27-27 dim
-4:29-32 line
-4:34-36 dim
+4:29-30 line
+4:32-36 blue bold
 4:38-39 line
 4:61-62 red on surface
 4:63-63 on surface
@@ -120,7 +120,7 @@
 6:21-22 line
 6:24-27 dim
 6:29-29 dim
-6:31-37 dim
+6:31-36 dim
 6:39-39 line
 6:61-61 red on surface
 6:62-62 on surface
@@ -136,15 +136,15 @@
 7:21-39 line
 7:61-61 red on surface
 7:62-62 on surface
-7:63-68 green on surface
-7:69-69 on surface
-7:70-75 red on surface bold
-7:76-76 on surface
-7:77-80 yellow on surface bold
-7:81-81 on surface
-7:82-84 dim on surface
-7:85-85 on surface
-7:86-87 red on surface
+7:63-63 dim on surface
+7:64-64 on surface
+7:65-69 dim on surface
+7:70-70 on surface
+7:71-73 dim on surface
+7:74-74 on surface
+7:75-78 dim on surface
+7:79-79 on surface
+7:80-87 red on surface
 8:21-21 line
 9:21-21 line
 10:21-21 line
@@ -166,15 +166,17 @@
 26:21-21 line
 26:22-23 red on panel
 26:24-24 on panel
-26:25-25 red on panel bold
-26:26-26 on panel
-26:27-30 red on panel bold
-26:31-31 on panel
-26:32-37 red on panel bold
-26:38-38 on panel
-26:39-39 red on panel bold
-26:40-40 on panel
-26:41-119 red on panel
+26:25-28 red on panel bold
+26:29-29 on panel
+26:30-30 red on panel bold
+26:31-32 on panel
+26:33-36 red on panel bold
+26:37-37 on panel
+26:38-43 red on panel bold
+26:44-44 on panel
+26:45-45 red on panel bold
+26:46-46 on panel
+26:47-119 red on panel
 27:21-21 line
 27:22-22 red on panel
 27:23-23 on panel

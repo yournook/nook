@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 11 Use the new logger in the mailer ──────────────────────────────────────────────────────────╮
+                     │╭─ task 11  Use the new logger in the mailer ────────────────────────────────────────────────────╮
                      ││ ● note left A retry can hang in the mailer                                                     │
                      ││                                                                                                │
                      ││ gates  ✓ test                                                                1 commit, 1 file  │
@@ -339,23 +339,25 @@
 26:21-21 line
 26:22-23 yellow on panel
 26:24-24 on panel
-26:25-26 yellow on panel bold
-26:27-27 on panel
-26:28-30 yellow on panel bold
-26:31-31 on panel
-26:32-34 yellow on panel bold
-26:35-35 on panel
-26:36-38 yellow on panel bold
-26:39-39 on panel
-26:40-45 yellow on panel bold
-26:46-46 on panel
-26:47-48 yellow on panel bold
-26:49-49 on panel
-26:50-52 yellow on panel bold
-26:53-53 on panel
-26:54-59 yellow on panel bold
-26:60-60 on panel
-26:61-119 yellow on panel
+26:25-28 yellow on panel bold
+26:29-29 on panel
+26:30-31 yellow on panel bold
+26:32-33 on panel
+26:34-36 yellow on panel bold
+26:37-37 on panel
+26:38-40 yellow on panel bold
+26:41-41 on panel
+26:42-44 yellow on panel bold
+26:45-45 on panel
+26:46-51 yellow on panel bold
+26:52-52 on panel
+26:53-54 yellow on panel bold
+26:55-55 on panel
+26:56-58 yellow on panel bold
+26:59-59 on panel
+26:60-65 yellow on panel bold
+26:66-66 on panel
+26:67-119 yellow on panel
 27:21-21 line
 27:22-22 yellow on panel
 27:23-23 on panel

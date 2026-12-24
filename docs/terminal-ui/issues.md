@@ -89,7 +89,7 @@ An issue is blocked by what GitHub lists under "Blocked by", and by the issues i
 | Has no task and was closed as not planned, or as a duplicate | Needs you. Remove the blocker on GitHub, reopen it, or drop the task |
 | Cannot be read, such as a pull request or an issue in a repository that your login cannot see | Waits, and says why |
 
-- The card and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
+- The box below the board, the details, and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
 - What comes from GitHub ends only there. `nook task change --not-after` refuses to remove it.
 - If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` names the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
 - If you drop the task of a blocker that is still open, the tasks behind it need you, as with [any other task](board.md#a-task-that-waits-for-others).

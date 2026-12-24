@@ -18,6 +18,7 @@ use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::parts::{Look, columns};
+use crate::relations::{Relations, why_it_waits};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
@@ -184,22 +185,14 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         TaskState::Failed | TaskState::Error if overview.note.is_some() => {
             format!("note · {}", overview.reason)
         }
-        // The column of the tasks that wait is narrow, so the tasks come before the words,
-        // and the ones that the user gave up before all others.
-        TaskState::Waiting => {
-            if let Some(conflict) = overview.open_conflict() {
-                return (conflict.to_string(), String::new());
-            }
-            let stuck_behind = overview.stuck_behind();
-            let whole = dependency::describe_stuck(
+        TaskState::Waiting => match overview.open_conflict() {
+            Some(conflict) => conflict.to_string(),
+            None => dependency::describe_stuck(
                 &overview.held_back_by,
                 &overview.blocked_by,
-                stuck_behind,
-            );
-            let end = { whole.find(" stuck behind") }.unwrap_or("waits for".len());
-            let (words, tasks) = whole.split_at(end);
-            return (words.to_owned(), tasks.to_owned());
-        }
+                overview.stuck_behind(),
+            ),
+        },
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => { overview.turn.as_deref() }
             .and_then(Turn::same_files_hold)
@@ -219,14 +212,20 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
 const SHORTEST_BEFORE_QUIET: usize = 12;
 
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate is cut first, and what is at the end last.
+/// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
+/// a task waits for is said in fewer words.
 pub(crate) fn fit_reason(
     overview: &Task,
     now: SystemTime,
     room: usize,
     names_pull_request: bool,
 ) -> String {
-    let (text, end) = reason_and_end(overview, now, names_pull_request);
+    let (text, end) = match overview.state {
+        TaskState::Waiting if overview.open_conflict().is_none() => {
+            (why_it_waits(overview), String::new())
+        }
+        _ => reason_and_end(overview, now, names_pull_request),
+    };
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
@@ -357,7 +356,14 @@ fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<St
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
 /// and as tall as [`CARD_HEIGHT`].
-pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, now: SystemTime) {
+pub(crate) fn draw(
+    ui: &mut Ui<'_>,
+    area: Rect,
+    overview: &Task,
+    chosen: bool,
+    relations: Relations,
+    now: SystemTime,
+) {
     if area.width < 6 {
         return;
     }
@@ -373,17 +379,24 @@ pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, n
     ui.canvas.frame(area, border, line);
     let inside = area.inset().inset();
 
-    // The top: the mark, the number, the issue, the run, and the age on the right.
+    // The top: the mark, the number, the issue, the run, and the age on the right. A task
+    // before or after the selected one says that there, and the labels make room for it.
     let number = overview.id.to_string();
     let number = fit(&number, usize::from(inside.width).saturating_sub(4));
-    let age = format!(" {} ", age(overview.state_since, now));
+    let side = relations.side;
+    let (age, age_style) = match side {
+        Some(side) => (format!(" {} ", side.word()), theme.bold(Hue::Blue)),
+        None => (format!(" {} ", age(overview.state_since, now)), dim),
+    };
     // There is a line between any two of them.
     let has_room = |labels: &[String], with_age: bool| {
         let labels: u16 = labels.iter().map(|label| 3 + columns(label)).sum();
         let age = if with_age { 1 + columns(&age) } else { 0 };
         4 + columns(&number) + labels + age < inside.width
     };
-    let labels = labels(overview, has_room);
+    let labels = labels(overview, |labels, with_age| {
+        has_room(labels, with_age || side.is_some())
+    });
     let mut top = inside.row(0);
     // The line of the border stays where nothing is put.
     let mark = format!(" {} ", ui.look.motion.symbol(mark));
@@ -402,22 +415,30 @@ pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, n
     }
     if has_room(&labels, true) {
         let x = area.right() - 2 - columns(&age);
-        ui.canvas.put(x, top.y, &age, dim);
+        ui.canvas.put(x, top.y, &age, age_style);
     }
 
-    let has_steps = area.width >= WIDTH_FOR_STEPS;
+    let is_wide = area.width >= WIDTH_FOR_STEPS;
     // The number of the pull request is in the steps if they have room for it, and then
     // only there.
     let number = overview.pull_request.as_ref();
     let number = number.map(|open| format!(" #{}", open.number));
     let room = area.width.saturating_sub(WIDTH_FOR_STEPS);
-    let number = number.filter(|number| has_steps && columns(number) <= room);
+    let number = number.filter(|number| is_wide && columns(number) <= room);
+    // The notes are beside the steps if both have room, or else in their place: the reason
+    // says too how far the task is.
+    let notes = relations.notes(overview);
+    let beside = number.as_deref().map_or(0, columns);
+    let has_both = |[full, _]: &[String; 2]| beside + columns(full) + 2 <= room;
+    let has_steps = is_wide && notes.as_ref().is_none_or(has_both);
+    let number = number.filter(|_| has_steps);
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
     ui.put(inside.row(1), title(overview), title_style);
     let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
     let to = Numbered::in_reason(overview).filter(|_| number.is_none());
     ui.put_linked(&mut inside.row(2), &reason, reason_style, to.as_ref());
 
+    let mut row = area.inset().row(3);
     if has_steps {
         let mut steps = steps(overview, ui.look, "");
         if let Some(number) = &number {
@@ -425,12 +446,23 @@ pub(crate) fn draw(ui: &mut Ui<'_>, area: Rect, overview: &Task, chosen: bool, n
         }
         // Only the last step can have a number.
         let to = Numbered::pull_request_of(overview);
-        let mut row = area.inset().row(3);
         for (step, style) in steps {
             ui.canvas.put(row.x, row.y, " ", style);
             row.take_left(1);
             ui.put_linked(&mut row, &step, style, to.as_ref());
         }
+        ui.canvas.put(row.x, row.y, " ", dim);
+        row.take_left(2);
+    }
+    if let Some([full, short]) = notes {
+        let room = usize::from(row.width.saturating_sub(2));
+        // The narrowest column has room for `urgent 2 wait`.
+        let tight = short.replace(" · ", " ");
+        let mut ways = [&full, &short].into_iter();
+        let said = ways.find(|way| width(way) <= room).unwrap_or(&tight);
+        ui.canvas.put(row.x, row.y, " ", dim);
+        row.take_left(1);
+        ui.put_next(&mut row, &fit(said, room), dim);
         ui.canvas.put(row.x, row.y, " ", dim);
     }
 }
@@ -455,6 +487,7 @@ mod tests {
     use crate::fixtures::*;
     use crate::motion::{Mark, Motion};
     use crate::parts::Look;
+    use crate::relations::Relations;
     use crate::text::width;
     use crate::theme::{Depth, Hue, Scheme, Theme};
 
@@ -614,9 +647,11 @@ mod tests {
         assert_eq!(Standing::of(&waiting).mark, Mark::Still("·"));
         assert_eq!(steps(&waiting), "·agent ·gates ·you ·PR");
         let fitted = |room| fit_reason(&waiting, now(), room, true);
-        assert_eq!(fitted(49), said);
-        assert_eq!(fitted(45), "wait… task 12 (needs review), task 3 (failed)");
-        assert_eq!(fitted(14), "task 12 (need…");
+        assert_eq!(fitted(49), "task 12 needs review · task 3 failed");
+        assert_eq!(fitted(14), "task 12 needs…");
+        // The user has to act on those, not on this one.
+        assert_eq!(Standing::of(&waiting).group, Some(Group::Queued));
+        assert_eq!(Standing::of(&waiting).hue, Hue::Dim);
     }
 
     #[test]
@@ -627,9 +662,10 @@ mod tests {
         assert_eq!(reason(&first, now()), "waits for task 1 (dropped)");
         let said = "waits for task 2 (waiting), stuck behind task 1 (dropped)";
         assert_eq!(reason(&second, now()), said);
-        // Without room for all of it, the task that was dropped is what counts.
-        let fitted = fit_reason(&second, now(), 36, true);
-        assert_eq!(fitted, "waits… stuck behind task 1 (dropped)");
+        // A card has little room, so the task that was dropped comes first there.
+        let fitted = |stuck, room| fit_reason(stuck, now(), room, true);
+        assert_eq!(fitted(&first, 36), "task 1 was dropped");
+        assert_eq!(fitted(&second, 36), "task 1 was dropped · after task 2");
         for stuck in [first, second] {
             assert_eq!(Standing::of(&stuck).group, Some(Group::NeedsYou));
             assert_eq!(Standing::of(&stuck).mark, Mark::Still("?"));
@@ -862,7 +898,7 @@ mod tests {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-            draw(ui, area, overview, chosen, now());
+            draw(ui, area, overview, chosen, Relations::default(), now());
         });
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
     }
@@ -1264,14 +1300,79 @@ mod tests {
 
     /// Every row of a card that is `w` cells wide.
     fn card(overview: &Task, w: u16) -> Vec<String> {
+        card_with(overview, Relations::default(), w)
+    }
+
+    fn card_with(overview: &Task, relations: Relations, w: u16) -> Vec<String> {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-            draw(ui, area, overview, false, now());
+            draw(ui, area, overview, false, relations, now());
         });
         (0..CARD_HEIGHT)
             .map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())
             .collect()
+    }
+
+    #[test]
+    fn the_notes_of_a_card_are_beside_its_steps_or_in_their_place() {
+        let app = app(Scheme::Plain, related_tasks());
+        let live = &app.spaces.shown().live;
+        let of = |id: u64| live.task(TaskId::new(id).unwrap()).unwrap();
+        let bottom = |overview: &Task, w| {
+            let relations = Relations::of(overview, None, live);
+            card_with(overview, relations, w).remove(3)
+        };
+
+        let runs = of(2);
+        assert_eq!(
+            bottom(runs, 44),
+            "╰ ▸agent ·gates ·you ·PR ─ 2 wait for this ╯"
+        );
+        assert_eq!(
+            bottom(runs, 43),
+            "╰ 2 wait for this ────────────────────────╯"
+        );
+        let with_number = Task {
+            pull_request: Some(pull_request(40)),
+            ..runs.clone()
+        };
+        assert_eq!(
+            bottom(&with_number, 48),
+            "╰ ▸agent ·gates ·you ·PR #40 ─ 2 wait for this ╯"
+        );
+        assert_eq!(
+            bottom(&with_number, 47),
+            "╰ 2 wait for this ────────────────────────────╯"
+        );
+
+        let waits = of(3);
+        assert_eq!(bottom(waits, 29), "╰ urgent · 1 waits for this ╯");
+        assert_eq!(bottom(waits, 28), "╰ urgent · 1 waits ────────╯");
+        assert_eq!(bottom(waits, 20), "╰ urgent · 1 waits ╯");
+        assert_eq!(bottom(waits, 19), "╰ urgent 1 waits ─╯");
+        assert_eq!(bottom(waits, 17), "╰ urgent 1 wai… ╯");
+    }
+
+    #[test]
+    fn the_word_of_a_task_beside_the_selected_one_goes_before_its_issue_and_its_run() {
+        let selected = task(1, TaskState::Running, "ready", 60);
+        let overview = Task {
+            issue: Some(crate::fixtures::issue(52)),
+            runs: 3,
+            ..waits_for(2, &[(1, TaskState::Running)], None)
+        };
+        let app = app(Scheme::Plain, vec![selected.clone(), overview.clone()]);
+        let relations = Relations::of(&overview, Some(&selected), &app.spaces.shown().live);
+        let top = |w| card_with(&overview, relations, w).remove(0);
+
+        assert_eq!(top(38), "╭─ · 2 ─ issue #52 ─ run 3 ── after ─╮");
+        assert_eq!(top(37), "╭─ · 2 ─ #52 ─ run 3 ─────── after ─╮");
+        assert_eq!(top(31), "╭─ · 2 ─ issue #52 ─── after ─╮");
+        assert_eq!(top(24), "╭─ · 2 ─ #52 ── after ─╮");
+        assert_eq!(top(23), "╭─ · 2 ─────── after ─╮");
+        assert_eq!(top(18), "╭─ · 2 ── after ─╮");
+        assert_eq!(top(17), "╭─ · 2 ─────────╮");
     }
 
     #[test]

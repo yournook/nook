@@ -5,7 +5,7 @@ The details open over the board. The list has everything there is to look at, an
 | Key | What it does |
 |---|---|
 | `j`, `k`, `down`, `up` | Moves in the list, or scrolls the text if it has the keys |
-| `l`, `right`, `enter` | Gives the keys to the text |
+| `l`, `right`, `enter` | Gives the keys to the text. On [another task or an issue](#what-a-task-depends-on), `enter` opens that |
 | `h`, `left` | Gives the keys back to the list |
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
@@ -20,9 +20,9 @@ The details open over the board. The list has everything there is to look at, an
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `?`, `:` | As on the board |
-| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the board, or to the closed tasks if you came from there |
+| `q`, `esc` | Goes one step back: from the text to the list, and from the list to the task that you came from, or else to the board or the closed tasks |
 
-A click on an item chooses it, a click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
+A click on an item chooses it, and also opens it if it is another task or an issue. A click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
 A drag over the text or over the reason above it [copies it](copying.md).
 
@@ -32,6 +32,14 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
+
+## What a task depends on
+
+`Depends on` lists the tasks that have to be done before this one, and `Needed by` those that need this one, each with its number, its title, and its state. They are right after what was asked until the task starts, and at the end of the list afterwards, where `G` finds them.
+
+- **Go to another task** with `enter` or a click. This also works for a task that is closed. `esc` goes back to the task before, with the same item chosen, through as many tasks as you opened. `✕` closes all of them, and `tab` goes to a task that needs you without a way back.
+- **An issue that blocks the one of the task** and has no task is in `Depends on` as `issue #9`. `enter` shows [what Nook knows about it](pull-requests.md#look-at-a-pull-request-or-an-issue), and `O` opens its page there.
+- **`where it started`** names the commit that the branch of the task started at and [the tasks whose changes that has](../task-model.md#where-a-task-starts). It is missing until the task has started.
 
 ## What the agent did
 
@@ -67,5 +75,4 @@ The heading says how many operations Nook refused and how many others there were
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.
 - **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
-- **Where it started.** For a task that needs others, the last line names the commit that its branch started at and [the tasks whose changes that has](../task-model.md#where-a-task-starts).
 - **A task from before Nook recorded the prompts** says `No prompt was recorded`. So does a conversation that you started without one.

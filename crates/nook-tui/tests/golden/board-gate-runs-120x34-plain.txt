@@ -24,7 +24,7 @@
                      │
                      │
                      │
-                     │╭─ 19 Replace the hand-written date parser ──────────────────────────────────────────────────────╮
+                     │╭─ task 19  Replace the hand-written date parser ────────────────────────────────────────────────╮
                      ││ gate 3 of 4: test                                                                              │
                      ││                                                                                                │
                      ││ gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants                            1 commit, 1 file  │
@@ -101,12 +101,13 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-34 bold
-26:36-38 bold
-26:40-51 bold
-26:53-56 bold
-26:58-63 bold
+26:25-28 bold
+26:30-31 bold
+26:34-40 bold
+26:42-44 bold
+26:46-57 bold
+26:59-62 bold
+26:64-69 bold
 27:21-21 dim
 27:24-27 dim
 27:29-29 dim

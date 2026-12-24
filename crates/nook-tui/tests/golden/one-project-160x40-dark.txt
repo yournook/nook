@@ -30,7 +30,7 @@
                      │
                      │
                      │
-                     │╭─ 9 Task number 9 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                     │╭─ task 9  Task number 9 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
                      ││ the task changed nothing                                                                                                               │
                      ││                                                                                                                                        │
                      ││                                                                                                                                        │
@@ -309,15 +309,17 @@
 32:21-21 line
 32:22-23 yellow on panel
 32:24-24 on panel
-32:25-25 yellow on panel bold
-32:26-26 on panel
-32:27-30 yellow on panel bold
-32:31-31 on panel
-32:32-37 yellow on panel bold
-32:38-38 on panel
-32:39-39 yellow on panel bold
-32:40-40 on panel
-32:41-159 yellow on panel
+32:25-28 yellow on panel bold
+32:29-29 on panel
+32:30-30 yellow on panel bold
+32:31-32 on panel
+32:33-36 yellow on panel bold
+32:37-37 on panel
+32:38-43 yellow on panel bold
+32:44-44 on panel
+32:45-45 yellow on panel bold
+32:46-46 on panel
+32:47-159 yellow on panel
 33:21-21 line
 33:22-22 yellow on panel
 33:23-23 on panel

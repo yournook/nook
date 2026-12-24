@@ -5,7 +5,7 @@
  W│                                                                          │
  ▌│ [x]    7 Translate the docs                                 waiting      │m
  Q│ [ ]    6 Use the new parser                                 waiting      │
-  │ [ ]    5 Describe the login                                 queued       │m
+  │ [ ]    5 Describe the login                                 queued       │r
   │ [x]    4 Test the login page                                waiting      │m
   │ [ ]    3 Log requests to a file                             needs review │m
   │ [ ]    2 Add a login page                                   running      │
@@ -78,8 +78,7 @@
 6:77-77 bold
 7:2-2 bold
 7:64-69 dim
-7:77-77 bold
-7:78-78 dim
+7:77-78 bold
 8:2-2 bold
 8:4-6 bold
 8:11-11 bold

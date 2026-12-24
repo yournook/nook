@@ -24,7 +24,7 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ 18 Add rate limiting to the login endpoint ─────────────────────────────────────────────────╮
+                     │╭─ task 18  Add rate limiting to the login endpoint ───────────────────────────────────────────╮
                      ││ every check passed, but Specs are approved by humans                                         │
                      ││                                                                                              │
                      ││                                                                                              │
@@ -290,14 +290,15 @@
 24:21-21 dim
 25:21-21 dim
 26:21-21 dim
-26:25-26 bold
-26:28-30 bold
-26:32-35 bold
-26:37-44 bold
-26:46-47 bold
-26:49-51 bold
-26:53-57 bold
-26:59-66 bold
+26:25-28 bold
+26:30-31 bold
+26:34-36 bold
+26:38-41 bold
+26:43-50 bold
+26:52-53 bold
+26:55-57 bold
+26:59-63 bold
+26:65-72 bold
 27:21-21 dim
 28:21-21 dim
 29:21-21 dim

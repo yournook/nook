@@ -328,6 +328,7 @@ fn a_click_beside_the_list_of_projects_gives_the_board_the_keys() {
 fn a_click_in_the_details_is_for_the_part_that_is_drawn_there() {
     map("details", details);
     map("details-text", after(details, "lG"));
+    map("details-relations", |_| related_details(Scheme::Plain, 3));
 }
 
 #[test]

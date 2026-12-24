@@ -1,7 +1,7 @@
  nook app  ? help                             3 need you  0/4 running  1 closed
  Needs you 3
- ▌? 3   Task number 3                     wa… stuck behind task 1 (dropped) 40s
-  ? 2   Task number 2                     waits for task 1 (dropped)        40s
+ ▌? 3   Task number 3                     task 1 was dropped · after task 2 40s
+  ? 2   Task number 2                     task 1 was dropped · 1 waits      40s
   ! 4   Task number 4                     setup exited with code 1          25m
 
 

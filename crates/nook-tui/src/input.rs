@@ -245,6 +245,9 @@ impl App {
     }
 
     fn details_key(&mut self, key: KeyEvent) {
+        if key.code == KeyCode::Enter && self.follow_item() {
+            return;
+        }
         let Some(details) = &mut self.details else {
             return;
         };
@@ -254,7 +257,7 @@ impl App {
                 if details.pane == Pane::Text {
                     details.pane = Pane::List;
                 } else {
-                    self.details = None;
+                    self.leave_details();
                 }
             }
             KeyCode::Char('j') | KeyCode::Down => details.move_by(1),
@@ -283,22 +286,21 @@ impl App {
 
     /// Opens the details of the next task that needs the user.
     fn next_details(&mut self, forward: bool) {
-        if !self
-            .spaces
-            .shown()
-            .board()
-            .column(Group::NeedsYou)
-            .is_empty()
-        {
+        let board = self.spaces.shown().board();
+        let has_some = !board.column(Group::NeedsYou).is_empty();
+        if has_some {
             // The next one is on the board, not among the closed ones.
             self.closed = None;
-        }
-        // From the task on the screen, also if it is not on the board anymore.
-        if let Some(details) = &self.details {
-            self.spaces.shown_mut().select(details.task);
+            // From the task on the screen, also if it is not on the board anymore.
+            if let Some(details) = &self.details {
+                self.spaces.shown_mut().select(details.task);
+            }
         }
         self.next_that_needs_you(forward);
-        self.open_details();
+        // Without one, the open details stay: they can be of another task than the selected.
+        if has_some || self.details.is_none() {
+            self.open_details();
+        }
     }
 
     pub(crate) fn find_again(&mut self, forward: bool) {
@@ -460,6 +462,7 @@ impl App {
                     details.pane = Pane::List;
                     details.choose(at);
                 }
+                self.follow_item();
             }
             Does::Pane(pane) => self.choose_pane(pane),
             Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),

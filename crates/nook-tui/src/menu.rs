@@ -279,10 +279,13 @@ impl App {
             return all;
         }
         let searched = if let Some(details) = &self.details {
-            let back = match details.pane {
-                Pane::List if self.closed.is_some() => "back to the closed tasks",
-                Pane::List => "back to the board",
-                Pane::Text => "back to the list",
+            let back = match (details.pane, details.came_from()) {
+                (Pane::Text, _) => "back to the list".to_owned(),
+                (Pane::List, Some(task)) => format!("back to task {task}"),
+                (Pane::List, None) if self.closed.is_some() => {
+                    "back to the closed tasks".to_owned()
+                }
+                (Pane::List, None) => "back to the board".to_owned(),
             };
             all.push(does("q", KeyCode::Char('q'), back));
             details.search.is_some()

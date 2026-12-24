@@ -5,7 +5,7 @@
  W│                                                                          │
  ▌│ [ ]    5 Describe the login                                 queued       │m
  Q│ [ ]    4 Test the login page                                waiting      │
-  │ [ ]    2 Add a login page                                   running      │m
+  │ [ ]    2 Add a login page                                   running      │r
   │                                                                          │m
   │                                                                          │m
   │                                                                          │
@@ -122,7 +122,7 @@
 7:64-70 103 on 234
 7:71-76 on 234
 7:77-77 111 on 234
-7:78-78 103
+7:78-78 111 bold
 8:2-2 111 on 234
 8:3-76 on 234
 8:77-77 111 on 234

@@ -1,0 +1,246 @@
+ nook app  ? help                   1 need you  1/4 running  5 queued  1 closed
+ ┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 2 · 4m ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ⠋ working  the agent works                                  tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   setup                                                                  │┃
+ ┃│   agent                                                                  │┃
+ ┃│ Depends on                                                               │┃
+ ┃│   ✓ task 1  Read the old config                                   merged │┃
+ ┃│ Needed by                                                                │┃
+ ┃│   · task 3  Move the settings                                    waiting │┃
+ ┃│ ▸ · task 4  Write the manual                                     waiting │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↑ 5 more ─╯┃
+ ┃╭─ task 4 ─────────────────────────────────────────────────────────────────╮┃
+ ┃│ Write the manual                                                         │┃
+ ┃│                                                                          │┃
+ ┃│ waiting: waits for task 2 (running)                                      │┃
+ ┃│                                                                          │┃
+ ┃│ enter opens task 4.                                                      │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-34 on #1c1c2b
+0:35-35 on #6b635b
+0:36-36 #191927 on #6b635b bold
+0:37-37 on #6b635b
+0:38-41 #191927 on #6b635b bold
+0:42-42 on #6b635b
+0:43-45 #191927 on #6b635b bold
+0:46-46 on #6b635b
+0:47-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 blue
+1:4-4 blue bold
+1:7-11 blue bold
+1:13-15 blue bold
+1:17-19 blue bold
+1:21-26 blue bold
+1:28-55 blue
+1:57-60 dim
+1:62-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 blue
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
+1:73-73 blue
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 blue
+2:1-1 blue
+2:3-3 blue bold
+2:5-9 blue bold
+2:11-11 line
+2:13-13 dim
+2:15-19 dim
+2:21-21 line
+2:23-23 dim
+2:25-27 dim
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:62-66 dim
+2:68-70 dim
+2:72-76 dim
+2:78-78 blue
+3:1-1 blue
+3:2-2 on panel
+3:3-3 blue on panel bold
+3:4-4 on panel
+3:5-11 blue on panel bold
+3:12-61 on panel
+3:62-62 on surface
+3:63-65 yellow on surface bold
+3:66-76 on surface
+3:77-77 on panel
+3:78-78 blue
+4:0-0 on #252536
+4:1-3 blue
+4:5-8 blue bold
+4:10-78 blue
+4:79-79 on #252536
+5:1-2 blue
+5:77-78 blue
+6:1-2 blue
+6:77-78 blue
+7:1-2 blue
+7:4-10 blue bold
+7:12-13 blue bold
+7:77-78 blue
+8:1-2 blue
+8:6-6 green bold
+8:70-75 dim
+8:77-78 blue
+9:1-2 blue
+9:4-9 blue bold
+9:11-12 blue bold
+9:77-78 blue
+10:1-2 blue
+10:6-6 dim bold
+10:69-75 dim
+10:77-78 blue
+11:1-2 blue
+11:3-3 on surface
+11:4-4 blue on surface
+11:5-5 on surface
+11:6-6 dim on surface bold
+11:7-7 on surface
+11:8-11 on surface bold
+11:12-12 on surface
+11:13-13 on surface bold
+11:14-15 on surface
+11:16-20 on surface bold
+11:21-21 on surface
+11:22-24 on surface bold
+11:25-25 on surface
+11:26-31 on surface bold
+11:32-68 on surface
+11:69-75 dim on surface
+11:76-76 on surface
+11:77-78 blue
+12:1-65 blue
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 blue
+13:1-1 blue
+13:2-3 line
+13:5-8 blue bold
+13:10-10 blue bold
+13:12-77 line
+13:78-78 blue
+14:1-1 blue
+14:2-2 line
+14:77-77 line
+14:78-78 blue
+15:1-1 blue
+15:2-2 line
+15:77-77 line
+15:78-78 blue
+16:1-1 blue
+16:2-2 line
+16:77-77 line
+16:78-78 blue
+17:1-1 blue
+17:2-2 line
+17:77-77 line
+17:78-78 blue
+18:1-1 blue
+18:2-2 line
+18:77-77 line
+18:78-78 blue
+19:1-1 blue
+19:2-77 line
+19:78-78 blue
+20:1-1 blue
+20:78-78 blue
+21:1-1 blue
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-33 on surface
+21:34-34 on panel
+21:35-35 on surface
+21:36-38 yellow on surface bold
+21:39-44 on surface
+21:45-46 on panel
+21:47-47 dim on panel
+21:48-48 on panel
+21:49-49 dim on panel
+21:50-50 on panel
+21:51-54 dim on panel
+21:55-56 on panel
+21:57-62 dim on panel
+21:63-63 on panel
+21:64-69 dim on panel
+21:70-70 on panel
+21:71-76 dim on panel
+21:77-77 on panel
+21:78-78 blue
+22:1-78 blue
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-35 on #1c1c2b
+23:36-36 on #252536
+23:37-37 #6b635b on #252536 bold
+23:38-38 on #252536
+23:39-41 #5b5e73 on #252536
+23:42-42 on #252536
+23:43-43 on #1c1c2b
+23:44-44 on #252536
+23:45-45 #6b635b on #252536 bold
+23:46-46 on #252536
+23:47-50 #5b5e73 on #252536
+23:51-51 on #252536
+23:52-79 on #1c1c2b

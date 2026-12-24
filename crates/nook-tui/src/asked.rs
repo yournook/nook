@@ -6,7 +6,7 @@
 use nook_client::text::one_line;
 use nook_core::issue::Issue;
 use nook_core::note::FORM;
-use nook_core::status::{AgentReport, StartedAt, TaskDetails};
+use nook_core::status::{AgentReport, TaskDetails};
 
 use crate::doc::LineKind;
 use crate::text::{fit, width};
@@ -168,8 +168,7 @@ fn top_row(runs: &[AgentReport], has_issue: bool) -> Option<String> {
     }
 }
 
-/// The issue that the task is from, what every run was asked, the last one first, and the
-/// tasks whose changes it started with.
+/// The issue that the task is from, and what every run was asked, the last one first.
 pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
     let runs = &details.agent_runs;
     let issue = details.issue.as_ref();
@@ -211,9 +210,6 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
         lines.extend(prompt_lines(run, &runs[at + 1..], issue));
         lines.extend(added.below());
         lines.extend(start_lines(run));
-    }
-    if let Some(start) = details.start.as_ref().and_then(StartedAt::describe) {
-        lines.extend([blank(), quiet(format!("Its branch started at {start}."))]);
     }
     lines
 }
@@ -260,8 +256,8 @@ mod tests {
     use nook_core::event::AgentExtended;
     use nook_core::issue::Issue;
     use nook_core::note::FORM;
-    use nook_core::status::{AgentReport, StartedAt, TaskDetails};
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::status::{AgentReport, TaskDetails};
+    use nook_core::task::TaskState;
     use ratatui::crossterm::event::{Event, KeyCode};
 
     use super::{Added, lines, name, whole};
@@ -334,24 +330,6 @@ mod tests {
 
         assert_eq!(shown(&details), ["Fix a", "", "and b"]);
         assert_eq!(whole(&details), None);
-    }
-
-    #[test]
-    fn the_last_line_says_whose_changes_the_task_started_with() {
-        let mut details = details(vec![agent_run(1, "claude", "Fix a", "Fix a")]);
-        let mut shown_with = |contains: &[u64]| {
-            details.start = Some(StartedAt {
-                commit: "1f3c5a7d9b".to_owned(),
-                contains: { contains.iter() }
-                    .map(|&id| TaskId::new(id).unwrap())
-                    .collect(),
-            });
-            shown(&details)
-        };
-
-        assert_eq!(shown_with(&[]), ["Fix a"]);
-        let line = "Its branch started at 1f3c5a7 with the changes of task 1, task 2.";
-        assert_eq!(shown_with(&[1, 2]), ["Fix a", "", line]);
     }
 
     #[test]

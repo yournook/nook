@@ -55,19 +55,13 @@ const COLUMNS: Page = Page {
     groups: &[
         &[
             colored("Queued", "Waits for a slot or other tasks.", Hue::Dim),
-            colored(
-                "Working",
-                "An agent or a gate runs. \"quiet 4m\" is how long it printed nothing.",
-                Hue::Blue,
-            ),
+            colored("Working", "It runs. \"quiet 4m\": no output.", Hue::Blue),
             says("Needs you", "Waits for you to decide or answer."),
-            colored(
-                "Ready",
-                "It passed. What is left is its pull request.",
-                Hue::Green,
-            ),
+            colored("Ready", "Passed. Its pull request is left.", Hue::Green),
             colored("closed", "Merged, cleaned, or dropped.", Hue::Dim),
             colored("4/4 running", "Slots in use, of all slots.", Hue::Dim),
+            colored("before", "The chosen task needs this one.", Hue::Blue),
+            colored("after", "This one needs the chosen task.", Hue::Blue),
         ],
         &[
             says("tab", "The next task that needs you."),

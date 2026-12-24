@@ -4,7 +4,7 @@ The tasks are in four groups.
 
 | Group | Its tasks | Order |
 |---|---|---|
-| Queued | Wait for a free slot (`max_parallel`) or [another limit](../task-model.md#what-else-holds-a-task-back), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
+| Queued | Wait for a free slot (`max_parallel`) or [another limit](../task-model.md#what-else-holds-a-task-back), or [for other tasks](#a-task-that-waits-for-others) | [The one that starts next first](#the-order-in-which-tasks-start) |
 | Working | The setup, the agent, or the gates run | The newest first |
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, or behind some that conflict](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
@@ -15,14 +15,24 @@ If the project is [stopped](projects.md#stopping), the second row says so after 
 
 ### A task that waits for others
 
-A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
+A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
+
+Its card says what it waits for, such as `after task 12`. If that does not go on by itself, the card says so first: `task 12 failed · after task 13`. `task 12` is always a task of Nook, and `#12` an issue or a pull request. The box below the board and the details say the same with the state of each task, such as `waits for task 12 (failed), task 13 (running)`.
+
+The card of a task that holds others back says how many: `2 wait for this`. In the list, that is `2 wait` after the reason. It counts only the tasks that wait for it directly.
+
+If you choose a task, the tasks directly before and after it say `before` or `after` in place of their age. The chosen task needs the one `before` it, and the one `after` it needs the chosen task. [The details](details.md#what-a-task-depends-on) list them, and lead from one to the next.
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
 - **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. [`C`](actions.md#when-a-task-starts) takes the dependency away or drops the task too, and so do `nook task change 14 --not-after 12` and `nook task drop 14`. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
 - **If the changes of the other tasks conflict,** this one cannot start, because [it starts with their changes](../task-model.md#where-a-task-starts). It moves to Needs you, and its card names the tasks and the files. Correct one of the tasks, for example in [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped). This one starts by itself if that solved it.
 
-The column shows the lowest number first, which is not the order in which the tasks start. `nook status` shows that order, with [the priority](../task-model.md#which-task-is-next) of each task and why the next one does not start yet.
+### The order in which tasks start
+
+The tasks in Queued are in the order in which they will start, if each one passes. Those of which nobody knows when they start come last, such as one behind a task that failed.
+
+A card says `urgent` or `low` if [the priority](../task-model.md#which-task-is-next) of its task is not the usual one. `urgent for task 5` means that the task has it only because task 5 waits for it. `nook status` shows the same order, and why the next task does not start yet.
 
 ## The marks on a card
 
@@ -65,6 +75,15 @@ A card that is wide enough has the number of the pull request in the step, such 
 ```
 
 A narrower card has `✓PR`, and its reason begins with the number: `PR #213 ✓ ready to merge`.
+
+The priority of a task and how many wait for it are at the end of the same line. If there is no room for both, they are there in place of the steps:
+
+```
+╭─ · 3 ─────────────────── 40s ─╮
+│ Move the settings             │
+│ after task 2                  │
+╰ urgent · 1 waits for this ────╯
+```
 
 ## Quiet, or waiting for you
 

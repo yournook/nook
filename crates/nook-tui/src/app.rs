@@ -14,7 +14,7 @@ use nook_core::usage::Usage;
 use ratatui::layout::Position;
 
 use crate::asker::Ask;
-use crate::card::{Standing, reason, waits_on_pull_request};
+use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::{Closed, closed_tasks};
 use crate::details::Details;
@@ -137,8 +137,14 @@ impl Board {
                 board.running += 1;
             }
         }
-        // The tasks come by ascending ID. The ones that have not started do so
-        // in that order, and every other group shows the newest first.
+        // The tasks come by ascending ID. Those that have not started are in the order in
+        // which they will, and the ones of which nobody knows that are last.
+        board.columns[Group::Queued.column()].sort_by_key(|&id| {
+            let turn = live.task(id).and_then(|overview| overview.turn.as_ref());
+            let place = turn.and_then(|turn| turn.place);
+            (place.is_none(), place)
+        });
+        // Every other group shows the newest first.
         for group in [Group::Working, Group::Ready] {
             board.columns[group.column()].reverse();
         }
@@ -628,6 +634,7 @@ impl App {
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
+            details.relate(&self.spaces.shown().live, self.clock);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }
@@ -658,7 +665,7 @@ impl App {
             }
         }
         self.keep_a_closed_selection();
-        self.look_at_selected();
+        self.settle_details();
     }
 
     /// Shows the board of `project`. What is open over the board that was shown is
@@ -807,11 +814,13 @@ pub(crate) fn waits_for_you(task: TaskId) -> String {
     format!("The agent of task {task} waits for you. i opens the conversation.")
 }
 
-/// Whether the number, the prompt, the reason (as it is shown, and as it was
-/// recorded), or the branch of the task has `needle`, which is folded, in it.
+/// Whether the number, the prompt, the reason (as it is shown on the card and below the
+/// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
+/// in it.
 fn contains(overview: &Task, needle: &str, now: SystemTime) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
+        || has(&fit_reason(overview, now, usize::MAX, true))
         || has(&reason(overview, now))
         || has(&overview.reason)
         || has(&overview.branch)

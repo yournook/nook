@@ -47,6 +47,7 @@ mod project_form_view;
 mod projects;
 mod projects_view;
 mod reader;
+mod relations;
 mod said;
 mod schedule;
 mod schedule_view;

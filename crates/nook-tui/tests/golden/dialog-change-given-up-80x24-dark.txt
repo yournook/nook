@@ -1,6 +1,6 @@
  nook app  ? help                   2 need you  1/4 running  3 queued  1 closed
  Needs you 2
- ▌? 6   Use the new parser                waits for task 1 (dropped)        40s
+ ▌? 6   Use the new parser                task 1 was dropped                40s
   ? 3   Log requests to a file            why                                1m
  Working 1
   ╭─ Change when task 6 starts ────────────────────────────────────────── ✕ ─╮m
@@ -69,16 +69,14 @@
 2:19-19 on surface
 2:20-25 on surface bold
 2:26-41 on surface
-2:42-46 yellow on surface
-2:47-47 on surface
-2:48-50 yellow on surface
-2:51-51 on surface
-2:52-55 yellow on surface
-2:56-56 on surface
-2:57-57 yellow on surface
-2:58-58 on surface
-2:59-67 yellow on surface
-2:68-75 on surface
+2:42-45 yellow on surface
+2:46-46 on surface
+2:47-47 yellow on surface
+2:48-48 on surface
+2:49-51 yellow on surface
+2:52-52 on surface
+2:53-59 yellow on surface
+2:60-75 on surface
 2:76-78 dim on surface
 2:79-79 on surface
 3:2-2 yellow bold

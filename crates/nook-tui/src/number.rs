@@ -5,8 +5,10 @@
 //! person wrote can be about anything.
 
 use nook_client::text::one_line;
+use nook_core::dependency::BlockerStatus;
 use nook_core::event::NoteIssue;
 use nook_core::issue::Issue;
+use nook_core::issue::known::IssueRef;
 use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
@@ -45,6 +47,8 @@ pub(crate) enum Numbered {
     Asked(TaskId, u64),
     /// The issue that was opened from a note of a task.
     FromNote(TaskId, NoteIssue),
+    /// An issue without a task that blocks the issue of a task.
+    Blocker(TaskId, IssueRef),
     /// An open issue to start a task from, as GitHub has just given it.
     Listed(Issue),
 }
@@ -86,6 +90,7 @@ impl Numbered {
         match self {
             Self::PullRequest(_, number) | Self::Asked(_, number) => *number,
             Self::FromNote(_, issue) => issue.number,
+            Self::Blocker(_, issue) => issue.number,
             Self::Listed(issue) => issue.number,
         }
     }
@@ -182,6 +187,18 @@ fn issue_lines(issue: &Issue, note: Option<&str>) -> Vec<(LineKind, String)> {
     lines
 }
 
+/// The page of `issue`, which blocks that of `overview`. One that does not name its
+/// repository is in that of the issue of the task. Empty if that is not known.
+fn page_of(issue: &IssueRef, overview: &Task) -> String {
+    let number = issue.number;
+    if let Some(repository) = &issue.repository {
+        return format!("{GITHUB}{repository}/issues/{number}");
+    }
+    let own = overview.issue.as_ref();
+    let list = own.and_then(|own| own.url.rsplit_once('/'));
+    list.map_or_else(String::new, |(list, _)| format!("{list}/{number}"))
+}
+
 fn doc_of(lines: &[(LineKind, String)]) -> Doc {
     let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
     Doc::styled(lines).broken(Breaks::BetweenWords)
@@ -233,6 +250,24 @@ impl App {
                 About {
                     lines: vec![(LineKind::Plain, said.to_owned()), quiet(known)],
                     url: issue.url.clone(),
+                }
+            }
+            Numbered::Blocker(id, issue) => {
+                let overview = task(*id)?;
+                let mut blockers = overview.blocked_by.iter();
+                let blocker = blockers.find(|blocker| blocker.issue == *issue)?;
+                if matches!(blocker.status, BlockerStatus::Task { .. }) {
+                    return None;
+                }
+                let why = format!("It blocks the issue of task {id}, and no task is from it.");
+                let known = "Nook knows no more than its number, its state, and its page.";
+                About {
+                    lines: vec![
+                        (LineKind::Plain, one_line(&blocker.to_string())),
+                        (LineKind::Plain, why),
+                        quiet(known),
+                    ],
+                    url: page_of(issue, overview),
                 }
             }
             Numbered::Listed(issue) => About {
@@ -389,6 +424,7 @@ fn draw_dialog(
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;
+    use nook_core::dependency::Blocker;
     use nook_core::event::PullRequest;
     use nook_core::protocol::Response;
     use nook_core::pull_request::PullRequestCheckOutcome;
@@ -403,6 +439,7 @@ mod tests {
     use crate::card;
     use crate::fixtures::*;
     use crate::parts::{self, control};
+    use crate::relations::Relations;
     use crate::session::What;
     use crate::text::width;
     use crate::theme::{Depth, Scheme, Theme};
@@ -638,6 +675,79 @@ mod tests {
     }
 
     #[test]
+    fn an_issue_without_a_task_that_blocks_another_opens_from_the_details() {
+        let number = Numbered::Blocker(id(8), blocker(9, BlockerStatus::Open).issue);
+        let says = [
+            "─ issue #9 ─",
+            "#9 (open)",
+            "It blocks the issue of task 8, and no task is from it.",
+        ];
+        for size in [WIDE, NARROW] {
+            let mut app = related_details(Scheme::Dark, 8);
+            press_keys(&mut app, "j");
+            each_place_opens(&mut app, size, &number, &says);
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(app.number.as_ref().unwrap().about, number);
+            press(&mut app, KeyCode::Char('O'));
+            let page = issue(52).url.replace("/52", "/9");
+            assert_eq!(opened(&mut app), [page]);
+
+            // Once it has a task, that is what the task depends on.
+            let mut later = app.spaces.shown().live.task(id(8)).unwrap().clone();
+            later.blocked_by = vec![blocker(9, BlockerStatus::Task { task: id(6) })];
+            put(&mut app, later);
+            assert!(app.number.is_none());
+            press_keys(&mut app, "j\n");
+            assert_eq!(app.details.as_ref().unwrap().task, id(6));
+        }
+    }
+
+    #[test]
+    fn the_details_tell_what_became_of_an_issue_without_a_task() {
+        let why = "no answer".to_owned();
+        let elsewhere = Blocker {
+            issue: IssueRef {
+                repository: Some("acme/api".to_owned()),
+                number: 5,
+            },
+            status: BlockerStatus::Open,
+        };
+        let overview = Task {
+            blocked_by: vec![
+                elsewhere,
+                blocker(6, BlockerStatus::Completed { base_commit: None }),
+                blocker(7, BlockerStatus::NotPlanned),
+                blocker(8, BlockerStatus::Unreadable { why }),
+            ],
+            ..waits_for(1, &[], None)
+        };
+        let shown = results(&overview);
+        let mut app = board_of(overview, WIDE);
+        open(&mut app, shown, &named);
+        let shown = screen(&mut app, WIDE);
+        for says in [
+            "· issue acme/api#5                  open │",
+            "✓ issue #6                        closed │",
+            "- issue #7                   not planned │",
+            "! issue #8                     not known │",
+        ] {
+            assert!(shown.contains(says), "{says}\n{shown}");
+        }
+
+        // One of another repository has its page there. That of the others is not known.
+        for (keys, page) in [
+            ("jj", None),
+            ("k", Some("https://github.com/acme/api/issues/5")),
+        ] {
+            press_keys(&mut app, keys);
+            press_keys(&mut app, "\n");
+            press(&mut app, KeyCode::Char('O'));
+            assert_eq!(opened(&mut app).first().map(String::as_str), page);
+            press(&mut app, KeyCode::Esc);
+        }
+    }
+
+    #[test]
     fn a_card_has_the_pull_request_once_in_its_steps_or_else_in_its_reason() {
         let overview = with_status(1, github(), 60);
         let app = app(Scheme::Dark, vec![]);
@@ -645,7 +755,7 @@ mod tests {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
             let hits = draw_in(&mut buffer, app.look(), |ui| {
-                card::draw(ui, area, &overview, false, now());
+                card::draw(ui, area, &overview, false, Relations::default(), now());
             });
             assert_eq!(hits.len(), 1, "{}", text(&buffer));
             assert_eq!(hits[0].0.y, row, "{columns}");
@@ -1200,7 +1310,7 @@ mod tests {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
             let hits = draw_in(&mut buffer, app.look(), |ui| {
-                card::draw(ui, area, &overview, false, now());
+                card::draw(ui, area, &overview, false, Relations::default(), now());
             });
             assert!(text(&buffer).contains("run 52"), "{}", text(&buffer));
             assert_eq!(hits.len(), 1);

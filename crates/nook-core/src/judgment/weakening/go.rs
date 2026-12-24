@@ -67,7 +67,7 @@ pub(super) fn nothing(_: &[&str]) -> String {
 }
 
 /// A kind of signal and what its detail has in it.
-type Says = (SignalKind, &'static str);
+pub(super) type Says = (SignalKind, &'static str);
 
 pub(super) const REMOVED: Says = (SignalKind::TestWeakened, "was removed");
 pub(super) const SKIPPED: Says = (SignalKind::TestWeakened, "is now skipped");

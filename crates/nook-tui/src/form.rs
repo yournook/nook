@@ -1832,6 +1832,17 @@ mod tests {
     }
 
     #[test]
+    fn the_text_for_a_fix_cannot_be_changed_before_it_is_known() {
+        let (mut app, _) = fixing(failed_and_in_conflict());
+        type_keys(&mut app, "e");
+        assert!(!app.form.as_ref().unwrap().fix.edits);
+
+        give_fix_plan(&mut app, Err("no answer"));
+        type_keys(&mut app, "e");
+        assert!(!app.form.as_ref().unwrap().fix.edits);
+    }
+
+    #[test]
     fn enter_alone_accepts_a_fix_once_the_user_saw_what_is_wrong() {
         let (mut app, plan) = fixing(failed_and_in_conflict());
         assert!(screen(&mut app, (120, 34)).contains("Looking at what is wrong…"));

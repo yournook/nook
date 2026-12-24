@@ -832,6 +832,25 @@ mod tests {
     }
 
     #[test]
+    fn a_list_that_got_shorter_has_its_last_issue_chosen() {
+        let mut app = picking(Ok(issues()));
+        for _ in 0..issues().issues.len() {
+            press(&mut app, KeyCode::Down);
+        }
+        let shorter = OpenIssues {
+            issues: issues().issues.into_iter().take(2).collect(),
+            ..issues()
+        };
+        let form = app.form.as_mut().unwrap();
+        assert!(form.picker.at > 2, "{}", form.picker.at);
+        form.picker.take(Ok(shorter));
+
+        screen(&mut app);
+
+        assert_eq!(app.form.as_ref().unwrap().picker.at, 1);
+    }
+
+    #[test]
     fn a_list_that_is_all_in_view_has_nothing_in_its_edge() {
         let few = OpenIssues {
             has_more: true,

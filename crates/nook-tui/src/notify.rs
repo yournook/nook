@@ -217,6 +217,7 @@ mod tests {
             task: TaskId::new(1).unwrap(),
             activity: Activity {
                 last_output: Some(now()),
+                last_operation: None,
                 waits_for_user,
             },
         });

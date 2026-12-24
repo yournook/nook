@@ -46,7 +46,8 @@ pub(crate) mod samples {
     };
     use crate::queue::{Priority, PrioritySource};
     use crate::subscription::Slots;
-    use crate::task::{Task, TaskId, TaskState};
+    use crate::task::event::samples::sample_limit;
+    use crate::task::{LimitStop, Task, TaskId, TaskState};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -100,6 +101,10 @@ pub(crate) mod samples {
             issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
             note: Some("the docs".to_owned()),
+            stopped_at_limit: Some(LimitStop {
+                limit: sample_limit(),
+                at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+            }),
             activity: None,
         }
     }

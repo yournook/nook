@@ -195,6 +195,7 @@ pub(crate) static PYTHON: Preset = Preset {
         // As a module, the top directory is on the path of imports, as with manage.py.
         Pip: ".venv/bin/", ".venv/bin/", "python -m pytest";
     },
+    choices: None,
     review_gate: None,
     tests: &[
         "**/test_*.py",

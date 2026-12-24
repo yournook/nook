@@ -1,7 +1,7 @@
 //! What an agent says about its operations, in one form for all agents, and what Nook says to
 //! it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,6 +16,9 @@ const MOST_KEPT: usize = 4096;
 pub struct Message {
     /// The ID that the agent gives its conversation, if it says one.
     pub session: Option<String>,
+    /// The file in which the agent keeps that conversation, if its adapter can read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcript: Option<PathBuf>,
     #[serde(flatten)]
     pub said: Said,
 }

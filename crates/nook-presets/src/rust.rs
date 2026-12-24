@@ -36,6 +36,7 @@ pub(crate) static RUST: Preset = Preset {
             applies: |_| true,
         },
     ],
+    choices: None,
     review_gate: Some(
         r#"# Changes the code that the task added, and tells whether a test notices. It needs
 # https://mutants.rs.

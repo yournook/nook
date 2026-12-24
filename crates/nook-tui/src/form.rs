@@ -529,6 +529,11 @@ impl Form {
     }
 }
 
+/// What the dialog proposes for an agent that goes on after a usage limit. Without it, the
+/// agent gets only the first prompt, as if nothing had happened.
+const AFTER_LIMIT: &str = "The last run stopped at a usage limit. What it changed is still in \
+                           the worktree. Look at that first, and go on from there.";
+
 /// What is known about the results of a task.
 pub(crate) enum Known<'a> {
     Reading,
@@ -579,6 +584,9 @@ impl App {
         let first = match &overview.prompt {
             Some(_) if action == Action::Retry && was_rejected(overview) => {
                 format!("The last attempt was rejected: {}", overview.reason)
+            }
+            Some(_) if action == Action::Retry && overview.stopped_at_limit.is_some() => {
+                AFTER_LIMIT.to_owned()
             }
             _ => String::new(),
         };
@@ -1647,6 +1655,8 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use crate::asker::{Got, Then};
     use crate::ui::Does;
     use nook_core::event::Verdict;
@@ -1659,6 +1669,7 @@ mod tests {
     use nook_core::scheduler::{NewTask, Work};
     use nook_core::status::TaskReport;
     use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::usage::LimitKind;
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
         MouseEventKind,
@@ -4075,6 +4086,46 @@ mod tests {
                 assert_eq!(prompt.as_deref(), Some(added));
             }
             other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_retry_after_a_usage_limit_says_when_it_ends_and_that_the_changes_are_there() {
+        let hours = Duration::from_hours;
+        let warning = "The usage limit ends 11:00. A run before that stops again.";
+        let over = "The usage limit is not reached anymore, so the agent can go on.";
+        for (after, says, not) in [(hours(2), warning, over), (hours(3), over, warning)] {
+            let stopped = at_limit(1, LimitKind::FiveHours, hours(3));
+            let mut app = app(Scheme::Plain, vec![stopped]);
+            render(&mut app, 80, 24);
+            type_keys(&mut app, "t");
+            let terminal = render_at(&mut app, now() + after, (80, 24));
+            let shown = text(terminal.backend().buffer());
+            assert!(shown.contains(says) && !shown.contains(not), "{shown}");
+
+            press(&mut app, KeyCode::Enter);
+            match only_request(&mut app).2 {
+                Request::RetryTask { prompt, .. } => {
+                    assert_eq!(prompt.as_deref(), Some(super::AFTER_LIMIT));
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_retry_after_a_usage_limit_says_something_about_it() {
+        let failed = task(1, TaskState::Error, "the agent exited with code 1", 1);
+        let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
+        for (overview, key) in [(failed, "t"), (stopped, "D")] {
+            let mut app = app(Scheme::Plain, vec![overview]);
+            render(&mut app, 120, 34);
+            type_keys(&mut app, key);
+            let form = app.form.take().unwrap();
+            assert_eq!(form.first, "");
+            app.form = Some(form);
+            let shown = screen(&mut app, (120, 34));
+            assert!(!shown.contains("The usage limit"), "{shown}");
         }
     }
 

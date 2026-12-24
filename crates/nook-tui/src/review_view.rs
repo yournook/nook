@@ -59,9 +59,7 @@ pub(crate) fn draw(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) {
     let mut agent = area.take_bottom(1);
     let label = agent.take_left(VALUE_AT);
     ui.put(label, "agent", ui.theme().bold(Hue::Yellow));
-    if agent.height > 0 {
-        agents(app, form, &mut ui.canvas, look, agent, ui.hits);
-    }
+    agents(app, form, &mut ui.canvas, look, agent, ui.hits);
     tabs(&mut ui.canvas, look, area.take_top(1), true, ui.hits);
     area.take_top(1);
     if let Some(failure) = &form.review.failure {

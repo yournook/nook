@@ -358,6 +358,13 @@ fn an_issue_that_has_a_task_cannot_be_marked_and_the_list_says_why() {
     press_keys(&mut app, "\u{15}\u{13}");
     assert_hides(&mut app, "has task 2 already");
     assert_shows(&mut app, "1 marked");
+
+    // With a mark, `enter` is about the marked ones, whichever is chosen.
+    press_keys(&mut app, "\u{15}#49");
+    assert_shows(&mut app, "enter next");
+    let mut app = marked(&[]);
+    press_keys(&mut app, "#49");
+    assert_shows(&mut app, "enter open its task");
 }
 
 #[test]
@@ -648,5 +655,12 @@ fn a_screen_with_too_little_room_has_no_dialog_and_creates_nothing() {
         render(&mut app, size.0, size.1);
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.asks.len(), usize::from(has_room), "{size:?}");
+    }
+
+    // The agents are not drawn over what is above or below them.
+    let mut app = reviewing(&[47]);
+    for (height, has_row) in [(4, false), (6, true)] {
+        let screen = text(&render(&mut app, 80, height));
+        assert_eq!(screen.contains(" codex "), has_row, "{screen}");
     }
 }

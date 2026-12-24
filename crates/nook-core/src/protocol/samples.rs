@@ -14,6 +14,7 @@ mod pull_request;
 pub(crate) mod queue;
 mod recheck;
 mod retry;
+mod run_all;
 pub(crate) mod status;
 mod task;
 mod task_log;
@@ -74,6 +75,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("refs", Samples::of_events(crate::refs::event::samples::all())),
         ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
+        ("run_all", run_all::all()),
         ("shared", shared()),
         ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),
@@ -81,6 +83,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("task", task::all()),
         ("task_log", task_log::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
+        ("trial", crate::trial::protocol::samples::all()),
         ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),
     ]

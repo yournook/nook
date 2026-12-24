@@ -11,7 +11,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
-use crate::form::{Form, Purpose, sentence};
+use crate::form::{Form, Purpose};
 use crate::text::fold;
 
 /// From left to right in their row.
@@ -186,9 +186,11 @@ impl App {
     fn circle(&self, form: &Form) -> Option<String> {
         let live = &self.spaces.shown().live;
         let after: Vec<TaskId> = form.schedule.after.iter().copied().collect();
-        let after_of = |id| live.task(id).map_or(&[][..], |task| &task.after);
-        let circle = dependency::describe_circle(form.task()?, &after, after_of)?;
-        Some(sentence(&format!("{circle}.")))
+        let needs_of = |id| live.task(id).map_or_default(Task::needs);
+        let circle = dependency::circle_of_tasks(form.task()?, &after, needs_of)?;
+        Some(format!(
+            "The tasks would wait for each other in a circle: {circle}."
+        ))
     }
 
     /// Those of the chosen tasks that were dropped or cleaned, in the dialog that changes a

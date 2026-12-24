@@ -50,6 +50,7 @@ fn shown(issue: &KnownIssue) -> String {
     let state = match issue.state {
         KnownIssueState::Open => "open",
         KnownIssueState::Closed => "closed",
+        KnownIssueState::NotPlanned => "not planned",
         KnownIssueState::Gone => "gone",
     };
     let mut shown = vec![format!("#{} {state} {}", issue.number, issue.title)];

@@ -12,7 +12,7 @@ use std::thread;
 use anyhow::bail;
 use nook_client::{Attempt, attempt, unexpected};
 use nook_core::Error;
-use nook_core::config::load_project;
+use nook_core::config::{Kind, load_project};
 use nook_core::init::{self, Initialized};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
@@ -248,7 +248,10 @@ fn add(nook: &NookDir, folder: &Path) -> Result<Added, String> {
         registration,
         nook_toml,
         kind_hints,
-    } = init::init(nook, folder, None, |it| Ok(Some(it.draft(&it.found)))).map_err(said)?;
+    } = init::init(nook, folder, None, |it| {
+        Ok(Some(it.draft(&it.found, Kind::of_template())))
+    })
+    .map_err(said)?;
     let (project, how) = match registration {
         Registration::Added(project) => (project, How::New),
         Registration::Restored(project) => (project, How::Again),

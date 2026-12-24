@@ -42,14 +42,15 @@ impl Proposal {
         self.root.join(config::CONFIG_FILE)
     }
 
-    /// The file if the project is of all the kinds `presets`.
+    /// The file if the project is of all the kinds `presets` and has an agent of the kind
+    /// `agent`.
     #[must_use]
-    pub fn draft(&self, presets: &[&'static Preset]) -> Draft {
+    pub fn draft(&self, presets: &[&'static Preset], agent: Kind) -> Draft {
         nook_presets::draft(
             &self.root,
             presets,
             |file| self.is_tracked(file),
-            |commands| Kind::of_template().template(commands),
+            |commands| agent.template(commands),
         )
     }
 
@@ -158,7 +159,12 @@ mod tests {
 
     /// Takes what was found, without asking.
     fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Initialized, Error> {
-        super::init(nook, dir, name, |it| Ok(Some(it.draft(&it.found))))
+        super::init(nook, dir, name, |it| Ok(Some(draft(it, &it.found))))
+    }
+
+    /// The file with the agent that it has unless the user chooses another one.
+    fn draft(proposal: &Proposal, presets: &[&'static Preset]) -> Draft {
+        proposal.draft(presets, Kind::of_template())
     }
 
     /// The configuration of a project whose `nook.toml` is `draft`.
@@ -250,7 +256,7 @@ mod tests {
             found: Vec::new(),
         };
         let gates_of = |presets: &[&'static Preset]| {
-            let config = read(&proposal.draft(presets));
+            let config = read(&draft(&proposal, presets));
             assert_eq!(config.agents.len(), 1);
             let agent = &config.agents[0];
             assert_eq!(agent.kind, Some(Kind::of_template()));
@@ -268,7 +274,7 @@ mod tests {
         assert!(gates_of(&[rust]).eq(["fmt", "clippy", "test"]));
         assert!(gates_of(&[rust, &OTHER]).eq(["fmt", "clippy", "rust-test", "other-test"]));
 
-        let both = read(&proposal.draft(&[rust, &OTHER]));
+        let both = read(&draft(&proposal, &[rust, &OTHER]));
         assert_eq!(both.worktree.setup.as_deref(), Some("other install"));
         let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
         assert_eq!(added, [true, false]);
@@ -283,7 +289,7 @@ mod tests {
             root: temp.path().to_owned(),
             found: Vec::new(),
         };
-        let config = read(&proposal.draft(&[Preset::named(name).unwrap()]));
+        let config = read(&draft(&proposal, &[Preset::named(name).unwrap()]));
         let matches = |paths: &[PathPattern]| paths.iter().any(|pattern| pattern.matches(path));
         let mut protect = config.protect.iter().filter(|rule| matches(&rule.paths));
         let is_risk = config.risk.iter().any(|rule| matches(&rule.paths));
@@ -378,7 +384,7 @@ mod tests {
             found: Vec::new(),
         };
 
-        let draft = proposal.draft(&[Preset::named("ruby").unwrap()]);
+        let draft = draft(&proposal, &[Preset::named("ruby").unwrap()]);
 
         assert_eq!(draft.copied, ["config/master.key"]);
         assert_eq!(read(&draft).worktree.copy, [Path::new("config/master.key")]);

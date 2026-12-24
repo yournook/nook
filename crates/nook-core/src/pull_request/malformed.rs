@@ -303,8 +303,8 @@ fn labeled_issue() -> Value {
     let blocker = json!({ "number": 4, "repository": { "nameWithOwner": "yournook/app" } });
     json!({
         "number": 8, "url": "https://github.com/yournook/app/issues/8", "title": "Fix it",
-        "state": "OPEN", "authorAssociation": "MEMBER", "updatedAt": "2026-01-01T00:00:00Z",
-        "author": { "login": "mika" }, "repository": { "nameWithOwner": "yournook/app" },
+        "state": "CLOSED", "stateReason": "COMPLETED", "authorAssociation": "MEMBER",
+        "updatedAt": "2026-01-01T00:00:00Z", "author": { "login": "mika" }, "repository": { "nameWithOwner": "yournook/app" },
         "labels": whole(json!({ "name": "nook" })), "blockedBy": whole(blocker),
     })
 }
@@ -319,6 +319,10 @@ fn the_labeled_issues_are_refused_if_the_list_cannot_be_read() {
         Allow::null(
             "data.issues.issues.nodes[].author",
             "the account was deleted",
+        ),
+        Allow::null(
+            "data.issues.issues.nodes[].stateReason",
+            "`stateReason` is null for an open issue and for one that was closed long ago",
         ),
     ];
     let info = json!({ "hasNextPage": false, "endCursor": "c1" });
@@ -372,6 +376,10 @@ fn a_labeled_issue_is_refused_if_it_cannot_be_read() {
             "`issue` is null if the repository does not have it any more",
         ),
         Allow::null("data.named.i8.author", "the account was deleted"),
+        Allow::null(
+            "data.named.i8.stateReason",
+            "`stateReason` is null for an open issue and for one that was closed long ago",
+        ),
     ];
     let mut issue = labeled_issue();
     issue["body"] = json!("Now.");
@@ -380,6 +388,19 @@ fn a_labeled_issue_is_refused_if_it_cannot_be_read() {
     check_github(&valid, ALLOWED, |github| {
         let mut answers = github.ask(&[answer::named(&[8])])?;
         answer::read_named(&mut answers, github.repository, &[8]).map(drop)
+    });
+}
+
+#[test]
+fn the_commit_of_a_branch_is_refused_if_it_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[Allow::null(
+        "data.head.ref",
+        "`ref` is null if there is no such branch",
+    )];
+    let valid = json!({ "data": { "head": { "ref": { "target": { "oid": "c0ffee" } } } } });
+    check_github(&valid, ALLOWED, |github| {
+        let mut answers = github.ask(&[answer::head("main")])?;
+        answer::read_head(&mut answers, github.repository).map(drop)
     });
 }
 

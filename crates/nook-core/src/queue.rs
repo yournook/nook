@@ -3,7 +3,8 @@
 //! Of the tasks that wait for nothing but a slot, it is the one with the highest priority,
 //! and of these the one whose run was asked for first. A task takes over the highest
 //! priority among those that wait for it, directly or through others, so that an urgent
-//! task does not wait behind a low one.
+//! task does not wait behind a low one. A task that may change the same files as one that runs
+//! waits for more than a slot, see [`crate::hold`], so the next one that can start goes first.
 //!
 //! Only the priority that the user gave is recorded. The rest is in [`Turn`] and comes from
 //! the other tasks, like [what holds a task back](crate::dependency), so the event store, the
@@ -19,8 +20,9 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::dependency::{self, Holder};
+use crate::dependency::{self, Holder, issue_of};
 use crate::event::{Rescheduled, StartConflict, unix_millis};
+use crate::hold::{self, Hold};
 use crate::task::{Task, TaskId, TaskState};
 
 /// How much the user wants a task to start before others, from the lowest to the highest.
@@ -74,9 +76,10 @@ pub struct Turn {
     #[serde(rename = "since_ms", with = "unix_millis")]
     pub since: SystemTime,
     /// Its place in the order in which the tasks start, from 1, if every task passes before
-    /// the next one starts. `None` if it waits for a task that has ended and is not done,
-    /// directly or through others, or until a `conflict` is solved, because nobody knows
-    /// when that changes.
+    /// the next one starts. So `same_files` does not change it. `None` if it waits for a task
+    /// that has ended and is not done, directly or through others, for an issue without a
+    /// task, or until a `conflict` is
+    /// solved, because nobody knows when that changes.
     pub place: Option<u32>,
     /// The priority that counts instead of its own, if a task that waits for it has a
     /// higher one.
@@ -87,6 +90,10 @@ pub struct Turn {
     /// Why it waits although every task that it needs is done: their changes conflict. It
     /// starts by itself once a person has solved that.
     pub conflict: Option<Box<StartConflict>>,
+    /// The tasks that run and may change the same files, by what the user named as their
+    /// scopes. A queued task does not start before they have ended, and those behind it that
+    /// can start go first. A task in Waiting has none, and neither has a conversation.
+    pub same_files: Vec<TaskId>,
 }
 
 impl Turn {
@@ -97,7 +104,15 @@ impl Turn {
             taken_over: None,
             stuck_behind: Vec::new(),
             conflict: None,
+            same_files: Vec::new(),
         }
+    }
+
+    /// Why the task does not start although it may be its turn, if tasks run that may change
+    /// the same files.
+    #[must_use]
+    pub fn same_files_hold(&self) -> Option<Hold> {
+        (!self.same_files.is_empty()).then(|| Hold::SameFiles(self.same_files.clone()))
     }
 
     /// The conflict that a person has to solve now, for a task that `held_back_by` holds
@@ -137,11 +152,15 @@ impl Reschedule {
                 task.state.as_str().replace('_', " ")
             )));
         }
-        if let Some(on) = { self.not_after.iter() }.find(|on| !task.after.contains(on)) {
-            return Err(Error::other(format!(
-                "task {} does not wait for task {on}",
-                task.id
-            )));
+        if let Some(&on) = { self.not_after.iter() }.find(|on| !task.after.contains(on)) {
+            let id = task.id;
+            return Err(Error::other(match issue_of(on, &task.blocked_by) {
+                Some(issue) => format!(
+                    "task {id} waits for task {on} because {issue} blocks its issue; remove that \
+                     on GitHub"
+                ),
+                None => format!("task {id} does not wait for task {on}"),
+            }));
         }
         let kept = { task.after.iter() }.filter(|on| !self.not_after.contains(on));
         let after: BTreeSet<_> = kept.chain(&self.after).copied().collect();
@@ -152,7 +171,8 @@ impl Reschedule {
     }
 }
 
-/// The task that starts next, and why it has not started yet.
+/// The task that starts next, and why it has not started yet: the first one that no task with
+/// the same files holds back, or the first of all if they all are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Next {
     pub task: TaskId,
@@ -174,15 +194,20 @@ pub(crate) fn arrange(tasks: &mut BTreeMap<TaskId, Task>) {
         .filter(|task| task.state == TaskState::Waiting)
         .map(|task| (task.id, stuck_behind(tasks, task)))
         .collect();
+    let mut same_files: BTreeMap<_, _> = { tasks.values() }
+        .filter(|task| task.state == TaskState::Queued && !task.talks)
+        .map(|task| (task.id, hold::same_files(tasks, &task.scope)))
+        .collect();
     for task in tasks.values_mut() {
         if task.state == TaskState::Waiting {
             let state_of = |id| states.get(&id).copied();
-            task.held_back_by = dependency::holders(&task.after, state_of).collect();
+            task.held_back_by = dependency::holders(&task.needs(), state_of).collect();
         }
         if let Some(turn) = &mut task.turn {
             turn.place = None;
             turn.taken_over = taken_over.get(&task.id).copied();
             turn.stuck_behind = stuck.remove(&task.id).unwrap_or_default();
+            turn.same_files = same_files.remove(&task.id).unwrap_or_default();
         }
     }
     for (place, id) in (1..).zip(order(tasks)) {
@@ -202,7 +227,7 @@ fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
     for from in waiting {
         let mut next = vec![from];
         while let Some(task) = next.pop() {
-            for on in task.after.iter().filter_map(|on| tasks.get(on)) {
+            for on in task.needs().iter().filter_map(|on| tasks.get(on)) {
                 if !seen.insert(on.id) {
                     continue;
                 }
@@ -221,7 +246,7 @@ fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
 fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
     let (mut seen, mut next) = (BTreeMap::new(), vec![task]);
     while let Some(task) = next.pop() {
-        for on in task.after.iter().filter_map(|on| tasks.get(on)) {
+        for on in task.needs().iter().filter_map(|on| tasks.get(on)) {
             let is_new = seen.insert(on.id, on.state).is_none();
             if is_new && on.state == TaskState::Waiting {
                 next.push(on);
@@ -236,8 +261,9 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
 
 /// The tasks that start by themselves, in that order, see [`Turn::place`].
 fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
-    let pending =
-        { tasks.values() }.filter(|task| task.state.is_pending() && task.conflict().is_none());
+    let pending = { tasks.values() }.filter(|task| {
+        task.state.is_pending() && task.conflict().is_none() && !task.waits_for_issue()
+    });
     let mut open: Vec<_> = pending.collect();
     open.sort_by_key(|task| rank(task));
     let (mut order, mut before) = (Vec::new(), BTreeSet::new());
@@ -248,7 +274,7 @@ fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
         };
         let next = open
             .iter()
-            .position(|task| task.after.iter().all(passes_before));
+            .position(|task| task.needs().iter().all(passes_before));
         let Some(next) = next else {
             return order;
         };

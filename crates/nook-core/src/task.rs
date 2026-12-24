@@ -14,13 +14,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::activity::Activity;
-use crate::dependency::Holder;
+use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict,
     UpdateConflict, unix_millis,
 };
 use crate::issue::Issue;
+use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
 
@@ -263,10 +264,18 @@ pub struct Task {
     /// Whether the last run is a conversation, also while its gates run. It takes no slot
     /// then.
     pub talks: bool,
-    /// The tasks that have to be done before this one starts.
+    /// The files that the user expects the task to change. Empty if they named none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scope: Vec<PathPattern>,
+    /// The tasks that the user wants done before this one starts. It also needs those of
+    /// `blocked_by`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// Those of them that are not done, with their states as they are now, if the task is
+    /// The issues that block that of the task on GitHub, or that did when it started. Only a
+    /// task that a label made has some.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<Blocker>,
+    /// The tasks that it needs and that are not done, with their states as they are now, if the task is
     /// Waiting. No event says it: it comes from the other tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back_by: Vec<Holder>,
@@ -281,7 +290,7 @@ pub struct Task {
     /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
     /// Where it is among the tasks that wait to start, if it is one of them.
-    pub turn: Option<Turn>,
+    pub turn: Option<Box<Turn>>,
     /// When the task entered its current state, in milliseconds since the epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
@@ -354,13 +363,7 @@ impl Task {
     }
 
     /// Whether the task waits for its first run, so that it has nothing in git and nobody
-    /// has seen its prompt.
-    pub(crate) fn has_never_started(&self) -> bool {
-        self.state == TaskState::Queued && self.runs == 1
-    }
-
-    /// Whether the task waits for its first run, so that it has no worktree yet. One that
-    /// waits to run again has one.
+    /// has seen its prompt. One that waits to run again has a worktree.
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
@@ -379,6 +382,12 @@ impl Task {
     #[must_use]
     pub fn stuck_behind(&self) -> &[Holder] {
         self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
+    }
+
+    /// The tasks that run and keep it in the queue, because they may change the same files.
+    #[must_use]
+    pub fn same_files(&self) -> &[TaskId] {
+        self.turn.as_ref().map_or(&[], |turn| &turn.same_files)
     }
 
     /// The conflict between the changes that it needs, if one was found and is not solved.
@@ -500,7 +509,9 @@ pub(crate) mod samples {
             push_failed: None,
             interactive: false,
             talks: false,
+            scope: Vec::new(),
             after: Vec::new(),
+            blocked_by: Vec::new(),
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,

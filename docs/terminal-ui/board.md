@@ -4,7 +4,7 @@ The tasks are in four groups.
 
 | Group | Its tasks | Order |
 |---|---|---|
-| Queued | Wait for a free slot (`max_parallel`), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
+| Queued | Wait for a free slot (`max_parallel`) or [another limit](../task-model.md#what-else-holds-a-task-back), or [for other tasks](#a-task-that-waits-for-others) | The lowest number first |
 | Working | The setup, the agent, or the gates run | The newest first |
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed, or Error, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, or behind some that conflict](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
@@ -13,7 +13,7 @@ From 100 columns on, the groups are columns. From 118 columns on, the list of pr
 
 ### A task that waits for others
 
-A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks.
+A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.

@@ -13,7 +13,7 @@ use crate::task::TaskId;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rescheduled {
     pub priority: Priority,
-    /// The tasks that have to be done before it starts.
+    /// The tasks that the user wants done before it starts.
     pub after: Vec<TaskId>,
 }
 

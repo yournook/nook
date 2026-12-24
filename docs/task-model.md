@@ -18,7 +18,7 @@ The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for
 
 ## The rules of the tasks of a project
 
-`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. Nook has no stopped projects yet, so rule 4 was proved first, and the code can follow it.
+`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. Nook has no stopped projects yet, so rule 4 was proved first, and the code can follow it.
 
 1. A task does not start before every task that it depends on is Passed or Merged. This applies to its first run, and to every retry and fix.
 2. A task that fails, or ends with an error, changes nothing for a task that does not depend on it, directly or through others. The other task keeps its state, and it can start if it could before. It may start sooner, because a slot becomes free.
@@ -50,6 +50,7 @@ A task that needs no other one starts at the default branch here. One that needs
 | Several, and at least one is not merged | At a commit in which Nook merges them, in the order of their numbers |
 
 - **No branch of yours moves.** If the commit from GitHub is not here, Nook fetches that one commit, without a branch. A merge makes only Git objects. If it fails, no branch and no directory is left, and `git gc` removes the objects later.
+- **An issue that was closed without a task counts as merged.** A task [whose issue it blocked](terminal-ui/issues.md#issues-that-block-each-other) starts at least at the commit that the default branch had on GitHub when Nook saw that the issue was closed.
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
@@ -96,12 +97,31 @@ Each time that a slot is free, Nook starts:
 
 `nook run --priority` sets the priority, and the default is `normal`. A task takes over the highest priority among the tasks that wait for it, directly or through others, so an urgent task does not wait behind a low one. `nook status` shows the order, and both priorities.
 
-- **An urgent task stops nothing.** It starts when a slot is free.
+- **An urgent task stops nothing.** It starts when a slot is free and nothing else [holds it back](#what-else-holds-a-task-back).
 - **A low task can wait for a long time.** Nook shows for how long, and does not raise its priority.
 - **`nook task change` changes a Waiting or Queued task:** its priority, and what it waits for. It keeps its age. If nothing holds it back anymore, it is Queued in the same transaction, and starts if there is a slot.
 - **Only the priority that the user gave is recorded.** What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
 
 The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).
+
+### What else holds a task back
+
+A free slot is not always a good reason to start the next task. Three more limits can hold it back:
+
+| Limit | Set with | Without the setting |
+| --- | --- | --- |
+| Tasks that run at the same time over all projects | `max_parallel_total` in `~/.nook/nook.toml` | No limit |
+| Tasks of the project in Needs review | `max_in_review` in either `nook.toml`. The lower one counts. | No limit |
+| Two tasks that may change the same files | `nook run --scope` for both | A task without a scope is not held back, and holds nobody back |
+
+`nook status` and the card of the task say which limit it is, and which tasks are in the way.
+
+- **A conversation starts at any time,** because you are there. An urgent task does not.
+- **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while others with parts of it follow each other.
+- **Only a task that runs holds back others with the same files.** One in Needs review does not, so the two can still conflict when they are merged. `nook run --after` waits until the other one is done. A conversation with a scope holds others back too.
+- **Two patterns count as the same files if any path could match both,** also if no such file exists. `src/**` and `**/*.rs` do. So do `src/**/*.ts` and `src/**/*.css`, because a pattern also covers a directory with that name. Name directories, such as `src/api/**`, to let two tasks run side by side.
+- **The projects take turns.** At `max_parallel_total`, the free slot goes to the project whose last start is the longest ago. Conversations do not count.
+- **A recheck and an update are refused** while a limit holds the task back, instead of waiting. The task itself does not count as one in Needs review. An update that Nook makes on its own before a push is tried again later.
 
 ## What is proved and what is tested
 
@@ -115,6 +135,7 @@ The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The co
 | Project, 4: stop | Yes | No, the scheduler has no stop yet |
 | Project, 5: slots | Yes | Yes |
 | Order: exactly one task is next, by priority and then by age | Yes | Yes, against the rules written a second time |
+| Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
 
@@ -127,6 +148,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
+- **The limits over all projects and of tasks in Needs review.** The model has one project and only `max_parallel`. Tests check [the other two](#what-else-holds-a-task-back).
 - **That a task gets its turn.** The rules of a project hold for every order, because the model of a project lets any queued task that may start be the next one. [The order](#which-task-is-next) says which one it is. Neither says that a task starts at some point: a low one may never start as long as others come before it.
 - **What stops a project.** The model lets a stop happen at any time, for any reason. If a failure stopped the project, the other tasks could not start anymore, which rule 2 does not allow.
 

@@ -1,6 +1,6 @@
 # JSON output of `nook status` and `nook task pr`
 
-`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook run --file <path> --json` prints [the tasks that it created](task-files.md#json). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
 
 ## Version
 
@@ -25,6 +25,7 @@ If the command fails, for example because the task does not exist, it prints not
       "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
       "waiting_check": null,
       "held_back_by": [],
+      "blocked_by": [],
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
@@ -37,6 +38,7 @@ If the command fails, for example because the task does not exist, it prints not
       "reason": "the worktree is ready",
       "waiting_check": null,
       "held_back_by": [],
+      "blocked_by": [],
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
@@ -60,6 +62,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
+| [`blocked_by`](status-json/issues.md#what-blocks-an-issue) | array | The issues that block the issue of a task [from a label](terminal-ui/issues.md#tasks-from-a-label), as they were when it started, or as they are now if it has not. A task in `held_back_by` that is not in here is one that a person named. |
 | `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
 | `priority` | string | The priority that the user gave the task: `urgent`, `normal`, or `low`. |
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
@@ -80,7 +83,7 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `name` | string | The name of the gate. |
 | `number`, `total` | number | Which check of the task it is, from 1, and how many the task has. |
-| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
+| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID, and is missing if `nook init` is trying the gates of a project. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
 
 ## One task
 
@@ -96,6 +99,7 @@ If the command fails, for example because the task does not exist, it prints not
     "reason": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
     "waiting_check": null,
     "held_back_by": [],
+    "blocked_by": [],
     "about_earlier": null,
     "priority": "normal",
     "turn": null,
@@ -306,7 +310,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `about_earlier`, `priority`, `turn`, and `activity` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, and `activity` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -367,9 +371,11 @@ If the command fails, for example because the task does not exist, it prints not
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `state` | string | `open`, `closed`, or `gone` if it was deleted or moved to another repository. |
+| `state` | string | `open`, `closed`, `not_planned` if it was closed as not planned or as a duplicate, or `gone` if it was deleted or moved to another repository. |
 | `lost_label` | boolean | Whether it has lost the label since. It stays true if the issue gets the label again. |
 | `has_new_text` | boolean | Whether its title or its text is another one than in `issue`. |
+| `new_blockers` | array | The issues that block it only since the task started, each with its `number` and its `repository`. The task does not wait for them. Missing if there are none. |
+| `lost_blockers` | array | The same for the issues in `blocked_by` that do not block it any more. |
 
 Each item of `logs`:
 
@@ -395,6 +401,7 @@ Each item of `logs`:
     "reason": "every check passed",
     "waiting_check": null,
     "held_back_by": [],
+    "blocked_by": [],
     "about_earlier": null,
     "priority": "normal",
     "turn": null,

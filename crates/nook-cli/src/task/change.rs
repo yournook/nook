@@ -60,7 +60,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
         },
     })?;
     let now = match task.state {
-        TaskState::Waiting => dependency::describe(&task.held_back_by),
+        TaskState::Waiting => dependency::describe(&task.held_back_by, &task.blocked_by),
         TaskState::Queued => "is queued".to_owned(),
         _ => "started".to_owned(),
     };

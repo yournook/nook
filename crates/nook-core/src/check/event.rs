@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::config::OnFail;
 use crate::event::{Event, millis};
+use crate::exclusive::Holder;
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -116,13 +117,28 @@ pub struct CheckWaiting {
 pub struct OtherTask {
     /// Its project, or `None` if it is the one of the task that waits.
     pub project: Option<ProjectName>,
-    /// Its ID, which only its project knows.
-    pub task: TaskId,
+    /// Its ID, which only its project knows. `None` if it is no task but a
+    /// [trial](crate::trial) of the gates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<TaskId>,
+}
+
+impl OtherTask {
+    /// `holder` as a task or a trial of `project` sees it.
+    pub(crate) fn seen_from(project: &ProjectName, (of, task): &Holder) -> Self {
+        Self {
+            project: (of != project).then(|| of.clone()),
+            task: *task,
+        }
+    }
 }
 
 impl fmt::Display for OtherTask {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "task {}", self.task)?;
+        match self.task {
+            Some(task) => write!(f, "task {task}")?,
+            None => f.write_str("the trial of the gates")?,
+        }
         match &self.project {
             Some(project) => write!(f, " of {project}"),
             None => Ok(()),
@@ -211,7 +227,7 @@ pub(crate) mod samples {
             total: 3,
             waits_for: OtherTask {
                 project: project.map(|name| name.parse().unwrap()),
-                task: TaskId::new(19).unwrap(),
+                task: TaskId::new(19),
             },
         }
     }
@@ -259,6 +275,16 @@ pub(crate) mod samples {
             sample_recorded(6, Event::CheckWaiting(sample_waiting(None))),
             sample_recorded(7, Event::CheckWaiting(sample_waiting(Some("web")))),
             sample_recorded(8, Event::CheckResult(sample_result())),
+            sample_recorded(
+                9,
+                Event::CheckWaiting(CheckWaiting {
+                    waits_for: OtherTask {
+                        project: None,
+                        task: None,
+                    },
+                    ..sample_waiting(None)
+                }),
+            ),
         ]
     }
 }

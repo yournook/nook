@@ -41,8 +41,10 @@ pub enum KnownIssueState {
     /// It is open.
     #[default]
     Open,
-    /// It is closed.
+    /// It is closed, and what it asks for is done.
     Closed,
+    /// It is closed as not planned or as a duplicate, so nobody did what it asks for.
+    NotPlanned,
     /// GitHub does not have it any more under this number: it was deleted or moved.
     Gone,
 }
@@ -162,6 +164,10 @@ pub struct IssueSync {
     /// The issues that would have a task if nothing kept them from it.
     #[serde(default)]
     pub left_out: Vec<LeftOut>,
+    /// The circles in which issues or tasks would wait for each other, such as `#1 needs #2
+    /// needs #1`. What their tasks wait for stays as it was.
+    #[serde(default)]
+    pub circles: Vec<String>,
 }
 
 impl IssueSync {
@@ -172,6 +178,7 @@ impl IssueSync {
             last_read: None,
             problem: None,
             left_out: Vec::new(),
+            circles: Vec::new(),
         }
     }
 }

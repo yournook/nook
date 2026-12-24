@@ -84,11 +84,20 @@ impl Engine {
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
             Request::WatchUsage => return Ok(Reply::Usage(self.meter.watch())),
+            Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
             Request::RefreshUsage => {
                 self.meter.refresh();
                 Response::RefreshRequested
             }
             Request::Run(new) => s.request(new).await?.into(),
+            Request::RunAll {
+                project,
+                tasks,
+                only_check,
+            } => match s.request_all(project, tasks, only_check).await? {
+                Ok(tasks) => Response::TasksRequested { tasks },
+                Err(mistakes) => Response::TasksRefused { mistakes },
+            },
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested

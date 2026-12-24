@@ -23,17 +23,16 @@ pub(super) struct Again {
     pub(super) runs: Runs,
 }
 
-/// What runs again, and what happens if every slot is in use.
+/// What runs again, and what happens if something [holds the task back](crate::hold).
 pub(super) enum Runs {
     /// The agent, in the worktree of the task. It starts with the first trigger, and
-    /// waits in Queued with the second if every slot is in use, and from there in Waiting
+    /// waits in Queued with the second if it is held back, and from there in Waiting
     /// if a task that it needs is not done.
     Agent(Retry, (Trigger, Trigger)),
-    /// The agent of a conversation, which starts also if every slot is in use, because
-    /// the user is waiting.
+    /// The agent of a conversation, which nothing holds back, because the user is waiting.
     Conversation(Retry),
     /// The checks, on the commit that was checked, with these limits of the gates that
-    /// did not finish. Refused if every slot is in use, because what was verified could
+    /// did not finish. Refused if it is held back, because what was verified could
     /// change while the task waited.
     Checks(Vec<GateLimit>),
     /// The checks, on the commit that this makes of the one that was checked. Refused like a
@@ -52,7 +51,6 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
-        let limit = loaded.config.max_parallel;
         let mut store = self.open_store(project)?;
         // The lock is held to the end. It is taken before `running`, and never the
         // other way round.
@@ -94,14 +92,14 @@ impl Scheduler {
         let task = match runs {
             Runs::Agent(retry, (starts, waits)) => {
                 let talks = retry.interactive.unwrap_or(task.interactive);
-                store.request_retry(id, limit, talks, |may_start| {
-                    let change = if may_start {
-                        change(starts, reason)
-                    } else {
-                        change(
-                            waits,
-                            format!("{reason}, which waits for one of {limit} slots"),
-                        )
+                let limits = running.limits(&loaded.config);
+                store.request_retry(id, &limits, talks, |hold| {
+                    let change = match hold {
+                        None => change(starts, reason),
+                        Some(hold) => {
+                            let why = hold.why(&limits);
+                            change(waits, format!("{reason}, which waits {why}"))
+                        }
                     };
                     Ok(change?.with_retry(retry))
                 })?
@@ -113,12 +111,14 @@ impl Scheduler {
                 // Queued tasks have waited longer, so they take free slots first.
                 self.fill(running, &mut store, project, &read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
-                store.change_state_in_slot(id, Vec::new(), change, limit)?
+                let limits = running.limits(&loaded.config);
+                store.change_state_in_slot(id, Vec::new(), change, &limits)?
             }
             Runs::Update(update) => {
                 self.fill(running, &mut store, project, &read)?;
                 let update = vec![Event::UpdatePrepared(Box::new(update))];
-                store.change_state_in_slot(id, update, change(Trigger::Update, reason)?, limit)?
+                let limits = running.limits(&loaded.config);
+                store.change_state_in_slot(id, update, change(Trigger::Update, reason)?, &limits)?
             }
         };
         Ok(self.start_requested(running, &mut store, project, &read, task))

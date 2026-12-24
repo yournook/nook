@@ -16,7 +16,6 @@ use crate::Error;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
-use crate::pattern::PathPattern;
 use crate::queue::Priority;
 use crate::task::{TaskState, TaskTitle};
 
@@ -291,6 +290,7 @@ impl TaskCreated {
             title: None,
             by_label: false,
             after: Vec::new(),
+            blocked_by: Vec::new(),
             priority: Priority::Normal,
         })
     }
@@ -323,12 +323,6 @@ impl TaskCreated {
     #[must_use]
     pub fn with_title(self, title: Option<TaskTitle>) -> Self {
         Self { title, ..self }
-    }
-
-    /// This task with `scope` as the files that the user expects it to change.
-    #[must_use]
-    pub fn with_scope(self, scope: Vec<PathPattern>) -> Self {
-        Self { scope, ..self }
     }
 
     /// This task with an agent that the user talks to on a terminal.

@@ -36,7 +36,7 @@ pub(crate) mod samples {
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
-    use crate::issue::event::samples::sample_change;
+    use crate::issue::event::samples::{sample_blockers, sample_change};
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
@@ -67,7 +67,9 @@ pub(crate) mod samples {
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             talks: true,
+            scope: vec!["src/**".parse().unwrap()],
             after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
+            blocked_by: sample_blockers(),
             held_back_by: vec![Holder {
                 task: TaskId::new(5).unwrap(),
                 state: TaskState::NeedsReview,
@@ -80,7 +82,7 @@ pub(crate) mod samples {
             }],
             update_conflict: Some(Box::new(sample_conflict())),
             priority: Priority::Low,
-            turn: Some(sample_turn()),
+            turn: Some(Box::new(sample_turn())),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),

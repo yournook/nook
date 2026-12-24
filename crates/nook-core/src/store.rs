@@ -12,6 +12,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
@@ -19,7 +20,6 @@ mod issues;
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
-use std::num::NonZeroUsize;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -31,10 +31,14 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::dependency::{self, Holder};
+use crate::dependency::{self, Blocker};
 use crate::error::describe;
-use crate::event::{Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis};
+use crate::event::{
+    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
+};
+use crate::hold::{self, Hold, Limits};
 use crate::paths::NookDir;
+use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::queue::{self, Reschedule};
@@ -72,9 +76,13 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// added [`Agent::sandbox`](crate::config::Agent::sandbox) and
 /// [`AgentExtended::sandbox`](crate::event::AgentExtended::sandbox), 46 added
 /// [`Event::UpdateConflicted`] and
-/// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), and 47 added
-/// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused).
-const VERSION: u32 = 47;
+/// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
+/// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
+/// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
+/// [`OtherTask::task`](crate::event::OtherTask::task) optional, and 51 added
+/// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
+/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned).
+const VERSION: u32 = 51;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -182,7 +190,7 @@ pub struct EventStore {
 }
 
 /// The tasks of a project as of the last event that was read.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Folded {
     /// The sequence number of that event, and when it was recorded. A database that took
     /// the place of this one does not have both.
@@ -266,21 +274,35 @@ impl Folded {
         self.tasks.get(&id).ok_or(Error::TaskNotFound { id })
     }
 
-    /// How many slots are in use. There can be more than the limit after it was lowered.
-    fn used_slots(&self) -> usize {
-        self.tasks.values().filter(|task| task.takes_slot()).count()
+    /// What keeps a task with this `scope` from starting now, besides the tasks that it needs
+    /// and those that wait. `id` is the task, if it is there already.
+    fn hold(&self, limits: &Limits, id: Option<TaskId>, scope: &[PathPattern]) -> Option<Hold> {
+        hold::by_limits(limits, &self.tasks, id).or_else(|| {
+            let same_files = hold::same_files(&self.tasks, scope);
+            (!same_files.is_empty()).then_some(Hold::SameFiles(same_files))
+        })
     }
 
-    fn has_free_slot(&self, limit: NonZeroUsize) -> bool {
-        self.used_slots() < limit.get()
-    }
-
-    /// Whether a task that is requested now and needs the tasks in `after` may start. A
-    /// conversation needs no slot. For another task one has to be free, and no such task
-    /// may have waited longer.
-    fn may_start(&self, limit: NonZeroUsize, talks: bool, after: &[TaskId]) -> bool {
-        self.is_met(after)
-            && (talks || (self.has_free_slot(limit) && self.queued().all(|task| task.talks)))
+    /// What keeps a task that is requested now and [needs](Self::is_met) these from starting.
+    /// A conversation waits only for those. Another task also waits if one that is no
+    /// conversation has waited longer.
+    fn hold_of_request(
+        &self,
+        limits: &Limits,
+        id: Option<TaskId>,
+        talks: bool,
+        after: &[TaskId],
+        blocked_by: &[Blocker],
+        scope: &[PathPattern],
+    ) -> Option<Hold> {
+        if !self.is_met(after, blocked_by) {
+            return Some(Hold::Others);
+        }
+        if talks {
+            return None;
+        }
+        let comes_first = || self.queued().any(|task| !task.talks);
+        { self.hold(limits, id, scope) }.or_else(|| comes_first().then_some(Hold::Others))
     }
 
     fn queued(&self) -> impl Iterator<Item = &Task> {
@@ -289,27 +311,34 @@ impl Folded {
     }
 
     /// The [first](queue::rank) of the queued tasks that may start.
-    fn next_to_start(&self, limit: NonZeroUsize) -> Option<&Task> {
-        let is_free = self.has_free_slot(limit);
+    fn next_to_start(&self, limits: &Limits) -> Option<&Task> {
+        let is_free = hold::by_limits(limits, &self.tasks, None).is_none();
         self.queued()
-            .filter(|task| (is_free || task.talks) && self.is_met(&task.after))
+            .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
+            .filter(|task| self.is_met(&task.after, &task.blocked_by))
             .min_by_key(|task| queue::rank(task))
     }
 
-    /// Those of the tasks in `after` that are not done.
-    fn holders(&self, after: &[TaskId]) -> impl Iterator<Item = Holder> {
-        dependency::holders(after, |id| self.tasks.get(&id).map(|task| task.state))
+    /// Whether nothing holds back a task for which the user named the tasks in `after`, and
+    /// whose issue `blocked_by` blocks.
+    fn is_met(&self, after: &[TaskId], blocked_by: &[Blocker]) -> bool {
+        is_met(after, blocked_by, |id| {
+            self.tasks.get(&id).map(|task| task.state)
+        })
     }
 
-    fn is_met(&self, after: &[TaskId]) -> bool {
-        self.holders(after).next().is_none()
+    /// The circle that there would be if the task `id` needed the tasks in `after`.
+    fn circle(&self, id: TaskId, after: &[TaskId]) -> Option<String> {
+        let needs_of = |id| self.tasks.get(&id).map_or_default(Task::needs);
+        dependency::circle_of_tasks(id, after, needs_of)
     }
 
     /// Fails unless the task `id` can need the tasks in `after`.
     fn ensure_can_need(&self, id: TaskId, after: &[TaskId]) -> Result<(), Error> {
-        let after_of = |id| self.tasks.get(&id).map_or(&[][..], |task| &task.after);
-        if let Some(circle) = dependency::describe_circle(id, after, after_of) {
-            return Err(Error::other(circle));
+        if let Some(circle) = self.circle(id, after) {
+            return Err(Error::other(format!(
+                "the tasks would wait for each other in a circle: {circle}"
+            )));
         }
         after.iter().try_for_each(|&id| self.task(id).map(|_| ()))
     }
@@ -318,16 +347,18 @@ impl Folded {
     /// waits is queued once all that it needs is done and does not conflict, and one that is
     /// queued waits again if a part of that is not done anymore.
     fn settle(&self, id: TaskId, events: &[Event]) -> Result<Vec<(TaskId, Event)>, Error> {
-        let (mut new_state, mut new_after, mut new_conflict) = (None, None, None);
+        let (mut new_state, mut new_conflict) = (None, None);
+        let (mut new_after, mut new_blockers) = (None, None);
         for event in events {
             match event {
                 Event::StateChanged(change) => new_state = Some(change.to),
                 Event::Rescheduled(rescheduled) => new_after = Some(&rescheduled.after),
+                Event::BlockersChanged(changed) => new_blockers = Some(&changed.blocked_by),
                 Event::StartConflicted(conflict) => new_conflict = Some(conflict),
                 _ => {}
             }
         }
-        if new_state.is_none() && new_after.is_none() {
+        if new_state.is_none() && new_after.is_none() && new_blockers.is_none() {
             return Ok(Vec::new());
         }
         let state_of = |other: TaskId| {
@@ -342,9 +373,11 @@ impl Folded {
         for task in self.tasks.values() {
             let state = state_of(task.id).unwrap_or(task.state);
             let after = { new_after.filter(|_| task.id == id) }.unwrap_or(&task.after);
-            let is_met = dependency::holders(after, state_of).next().is_none();
+            let blocked_by = { new_blockers.filter(|_| task.id == id) }.unwrap_or(&task.blocked_by);
+            let is_met = is_met(after, blocked_by, state_of);
             let conflict = { new_conflict.filter(|_| task.id == id) }.or_else(|| task.conflict());
-            let is_solved = conflict.is_none_or(|conflict| !conflict.holds(after, now));
+            let is_solved = conflict
+                .is_none_or(|conflict| !conflict.holds(&dependency::needs(after, blocked_by), now));
             let (trigger, reason) = match state {
                 TaskState::Waiting if is_met && is_solved => {
                     (Trigger::DependenciesMet, "every task that it needs is done")
@@ -358,6 +391,21 @@ impl Folded {
             settled.push((task.id, Event::StateChanged(change)));
         }
         Ok(settled)
+    }
+
+    /// The ID that the next new task gets.
+    fn next_id(&self) -> TaskId {
+        let id = self.last_task.map_or(1, |last| last.get() + 1);
+        TaskId::new(id).expect("it is not 0")
+    }
+
+    /// Fails if the path of the worktree is not UTF-8, and if a task that has not been closed
+    /// uses the branch or the worktree.
+    fn ensure_can_create(&self, created: &TaskCreated) -> Result<(), Error> {
+        if created.worktree.to_str().is_none() {
+            return Err(Error::non_utf8_path(&created.worktree));
+        }
+        self.ensure_not_in_use(&created.branch, &created.worktree)
     }
 
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
@@ -377,6 +425,17 @@ impl Folded {
             task.id
         )))
     }
+}
+
+/// Whether nothing holds back a task for which the user named the tasks in `after`, and whose
+/// issue `blocked_by` blocks, if `state_of` gives the states of the others.
+fn is_met(
+    after: &[TaskId],
+    blocked_by: &[Blocker],
+    state_of: impl Fn(TaskId) -> Option<TaskState>,
+) -> bool {
+    let needs = dependency::needs(after, blocked_by);
+    dependency::holders(&needs, state_of).next().is_none() && !blocked_by.iter().any(Blocker::holds)
 }
 
 impl EventStore {
@@ -510,12 +569,12 @@ impl EventStore {
         self.create(|_, id| Ok(init(id)))
     }
 
-    /// Creates a task that needs the tasks in `after` like [`EventStore::create_task`], and
-    /// decides in the same transaction whether it may start. `init` is also given
-    /// [`Trigger::RunWaiting`] if one of those tasks is not done. It is given
-    /// [`Trigger::Run`] if the task `talks`, or if fewer than `limit` slots are in use and
-    /// no task waits for one, and [`Trigger::RunAtLimit`] otherwise, so a new task never
-    /// overtakes a queued one.
+    /// Creates a task that needs the tasks in `after` and is expected to change the files in
+    /// `scope`, like [`EventStore::create_task`], and decides in the same transaction whether
+    /// it may start. `init` is also given [`Trigger::RunWaiting`] if one of those tasks is not
+    /// done. It is given [`Trigger::Run`] if the task `talks`, or if nothing holds it back
+    /// and no task is queued, and otherwise [`Trigger::RunAtLimit`] with what holds it back,
+    /// so a new task never overtakes a queued one.
     ///
     /// # Errors
     ///
@@ -524,16 +583,32 @@ impl EventStore {
     /// exist, and if tasks would need each other.
     pub fn request_task(
         &mut self,
-        limit: NonZeroUsize,
+        limits: &Limits,
         talks: bool,
         after: &[TaskId],
-        init: impl FnOnce(TaskId, Trigger) -> Result<TaskCreated, Error>,
+        scope: &[PathPattern],
+        init: impl FnOnce(TaskId, Trigger, Option<Hold>) -> Result<TaskCreated, Error>,
+    ) -> Result<Task, Error> {
+        self.request_blocked_task(limits, talks, after, &[], scope, init)
+    }
+
+    /// Creates a task like [`EventStore::request_task`] whose issue `blocked_by` blocks. It
+    /// waits for them too.
+    pub(crate) fn request_blocked_task(
+        &mut self,
+        limits: &Limits,
+        talks: bool,
+        after: &[TaskId],
+        blocked_by: &[Blocker],
+        scope: &[PathPattern],
+        init: impl FnOnce(TaskId, Trigger, Option<Hold>) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         self.create(|tasks, id| {
             tasks.ensure_can_need(id, after)?;
-            let trigger = if !tasks.is_met(after) {
+            let hold = tasks.hold_of_request(limits, None, talks, after, blocked_by, scope);
+            let trigger = if !tasks.is_met(after, blocked_by) {
                 Trigger::RunWaiting
-            } else if tasks.may_start(limit, talks, after) {
+            } else if hold.is_none() {
                 Trigger::Run
             } else {
                 Trigger::RunAtLimit
@@ -541,7 +616,9 @@ impl EventStore {
             Ok(TaskCreated {
                 interactive: talks,
                 after: after.to_vec(),
-                ..init(id, trigger)?
+                blocked_by: blocked_by.to_vec(),
+                scope: scope.to_vec(),
+                ..init(id, trigger, hold)?
             })
         })
     }
@@ -551,13 +628,9 @@ impl EventStore {
         init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
-            let id = tasks.last_task.map_or(1, |last| last.get() + 1);
-            let id = TaskId::new(id).expect("it is not 0");
+            let id = tasks.next_id();
             let created = init(tasks, id)?;
-            if created.worktree.to_str().is_none() {
-                return Err(Error::non_utf8_path(&created.worktree));
-            }
-            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
+            tasks.ensure_can_create(&created)?;
             Ok(Some((id, vec![Event::TaskCreated(created)])))
         })?;
         Ok(task.expect("the task was created"))
@@ -584,20 +657,42 @@ impl EventStore {
         changed.map_or_else(|| self.task(id), Ok)
     }
 
+    /// Records which issues block that of the task `id`, if the task still
+    /// [follows](Task::follows_blockers) them. It starts to wait or stops as in
+    /// [`EventStore::reschedule`]. If tasks would need each other then, nothing is recorded,
+    /// and the circle is returned.
+    pub(crate) fn record_blockers(
+        &mut self,
+        id: TaskId,
+        blocked_by: Vec<Blocker>,
+    ) -> Result<Option<String>, Error> {
+        let mut circle = None;
+        self.append(|tasks| {
+            if !tasks.task(id)?.follows_blockers() {
+                return Ok(None);
+            }
+            circle = tasks.circle(id, &dependency::needs(&[], &blocked_by));
+            let changed = Event::BlockersChanged(BlockersChanged { blocked_by });
+            Ok(circle.is_none().then(|| (id, vec![changed])))
+        })?;
+        Ok(circle)
+    }
+
     /// Moves the queued task that is [first](queue::rank) to Preparing and returns
-    /// it, or returns `None` if none may start. While `limit` slots are in use, only a
-    /// conversation may, and no task may while one that it needs is not done.
+    /// it, or returns `None` if none may start. While one of the `limits` is reached, only a
+    /// conversation may, and so it is for a task that may change the same files as one that
+    /// runs. No task may while one that it needs is not done.
     ///
     /// All of it is decided in the transaction that changes the state, so callers
-    /// on other connections cannot exceed the limit together, and a task that
+    /// on other connections cannot exceed the limits of the project together, and a task that
     /// is cancelled meanwhile is not started.
     ///
     /// # Errors
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
-    pub fn start_next(&mut self, limit: NonZeroUsize) -> Result<Option<Task>, Error> {
+    pub fn start_next(&mut self, limits: &Limits) -> Result<Option<Task>, Error> {
         self.append(|tasks| {
-            let next = tasks.next_to_start(limit);
+            let next = tasks.next_to_start(limits);
             let start = |task: &Task| {
                 let reason = if task.talks {
                     "a conversation needs no slot"
@@ -628,29 +723,30 @@ impl EventStore {
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
-    /// transaction that fewer than `limit` slots are in use before it moves. The `events`
-    /// come before the change.
+    /// transaction that nothing holds it back before it moves. The `events` come before the
+    /// change.
     ///
     /// # Errors
     ///
-    /// Fails if `limit` slots are in use, and as [`EventStore::change_state`] does.
+    /// Returns [`Error::HeldBack`] if one of the `limits` is reached or a task runs that may
+    /// change the same files, and fails as [`EventStore::change_state`] does.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
         events: Vec<Event>,
         change: StateChanged,
-        limit: NonZeroUsize,
+        limits: &Limits,
     ) -> Result<Task, Error> {
         self.change_state_within(id, events, |tasks| {
-            let is_free = tasks.has_free_slot(limit);
-            is_free.then_some(change).ok_or(Error::NoFreeSlot { limit })
+            let hold = tasks.hold(limits, Some(id), &tasks.task(id)?.scope);
+            hold.map_or(Ok(change), |hold| Err(Error::HeldBack { hold }))
         })
     }
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides
     /// in the same transaction whether it may start, as
     /// [`EventStore::request_task`] does. `talks` is whether the new run is a
-    /// conversation, and `init` is given whether it may start.
+    /// conversation, and `init` is given what keeps it from starting, if anything does.
     ///
     /// # Errors
     ///
@@ -659,13 +755,18 @@ impl EventStore {
     pub fn request_retry(
         &mut self,
         id: TaskId,
-        limit: NonZeroUsize,
+        limits: &Limits,
         talks: bool,
-        init: impl FnOnce(bool) -> Result<StateChanged, Error>,
+        init: impl FnOnce(Option<Hold>) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
         self.change_state_within(id, Vec::new(), |tasks| {
-            let after = &tasks.task(id)?.after;
-            init(tasks.may_start(limit, talks, after))
+            let Task {
+                after,
+                blocked_by,
+                scope,
+                ..
+            } = tasks.task(id)?;
+            init(tasks.hold_of_request(limits, Some(id), talks, after, blocked_by, scope))
         })
     }
 
@@ -801,7 +902,21 @@ impl EventStore {
     ///
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn used_slots(&self) -> Result<u32, Error> {
-        Ok(u32::try_from(self.folded()?.used_slots()).unwrap_or(u32::MAX))
+        let used = hold::used_slots(&self.folded()?.tasks);
+        Ok(u32::try_from(used).unwrap_or(u32::MAX))
+    }
+
+    /// What keeps the queued task `id` from starting besides the tasks that it needs, if
+    /// anything does.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::TaskNotFound`] if there is no such task and
+    /// [`Error::EventStore`] if SQLite fails.
+    pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
+        let folded = self.folded()?;
+        let task = folded.task(id)?;
+        Ok({ folded.hold(limits, Some(id), &task.scope) }.filter(|_| !task.talks))
     }
 }
 
@@ -1015,8 +1130,12 @@ mod tests {
         DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
         WorktreePrepared,
     };
+    use crate::hold::Limits;
+    use crate::issue::event::samples::sample_blockers;
     use crate::queue::{Priority, Reschedule};
     use crate::task::{TaskId, TaskState};
+
+    const ONE_SLOT: &Limits = &Limits::new(NonZeroUsize::MIN);
 
     fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
         CheckResult {
@@ -1542,17 +1661,40 @@ mod tests {
     }
 
     #[test]
+    fn a_task_whose_issue_is_blocked_waits_from_the_start_and_knows_why() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let blocked_by = sample_blockers();
+        let made = store.request_blocked_task(
+            ONE_SLOT,
+            false,
+            &[],
+            &blocked_by[1..],
+            &[],
+            |id, trigger, _| {
+                let worktree = PathBuf::from(format!("/w/{id}"));
+                TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
+            },
+        );
+        let made = made.unwrap();
+        assert_eq!(
+            (made.state, &made.blocked_by[..]),
+            (TaskState::Waiting, &blocked_by[1..])
+        );
+    }
+
+    #[test]
     fn what_holds_tasks_back_is_the_same_for_a_store_that_reads_every_event_again() {
         use TaskState::{Dropped, Error, Preparing};
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let first = store.create_task(|_| created("nook/1")).unwrap().id;
-        let new = |id: TaskId, trigger| {
+        let new = |id: TaskId, trigger, _| {
             let worktree = PathBuf::from(format!("/w/{id}"));
             TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
         };
         let mut request = |after: &[TaskId]| {
-            let task = store.request_task(NonZeroUsize::MIN, false, after, new);
+            let task = store.request_task(ONE_SLOT, false, after, &[], new);
             task.unwrap().id
         };
         let waits = request(&[first]);
@@ -1712,7 +1854,7 @@ mod tests {
             )
             .unwrap_err();
         assert!(!signalled(&mut recorded), "a refused change");
-        assert_eq!(store.start_next(std::num::NonZeroUsize::MIN).unwrap(), None);
+        assert_eq!(store.start_next(ONE_SLOT).unwrap(), None);
         assert!(!signalled(&mut recorded), "no task to start");
     }
 
@@ -1802,11 +1944,11 @@ mod tests {
         assert_eq!(store.issue_sync().unwrap(), None);
 
         // A new task can need one that is from before tasks waited for others.
-        let new = |id: TaskId, trigger| {
+        let new = |id: TaskId, trigger, _| {
             let worktree = PathBuf::from(format!("/w/{id}"));
             TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
         };
-        let waits = store.request_task(NonZeroUsize::MIN, false, &[id], new);
+        let waits = store.request_task(ONE_SLOT, false, &[id], &[], new);
         let waits = waits.unwrap();
         assert_eq!(waits.state, TaskState::Waiting);
         let held = Holder {
@@ -1817,7 +1959,7 @@ mod tests {
         assert_eq!(store.task(waits.id).unwrap(), waits);
         let passes = change(old.state, TaskState::Passed, "it passed");
         store.change_state(id, passes).unwrap();
-        let next = store.start_next(NonZeroUsize::MIN).unwrap();
+        let next = store.start_next(ONE_SLOT).unwrap();
         assert_eq!(next.map(|task| task.id), Some(waits.id));
         let version: u32 = store
             .conn
@@ -1836,11 +1978,11 @@ mod tests {
         store.change_state(first, passes).unwrap();
         // It has the only slot.
         store.create_task(|_| created("nook/2")).unwrap();
-        let new = |id: TaskId, trigger| {
+        let new = |id: TaskId, trigger, _| {
             let worktree = PathBuf::from(format!("/w/{id}"));
             TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
         };
-        let task = store.request_task(NonZeroUsize::MIN, false, &[first], new);
+        let task = store.request_task(ONE_SLOT, false, &[first], &[], new);
         let task = task.unwrap();
         assert_eq!(task.state, Queued);
 

@@ -3,16 +3,13 @@
 //!
 //! Hooks run outside of it, so `nook hook` reaches the daemon without an opening.
 
-use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
-
 use serde_json::{Map, Value, json};
 
 use crate::Sandbox;
 
-/// The programs that the sandbox needs on Linux, and the package of each one, which has the
-/// same name on the distributions that [`check_programs`] names.
-const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat", "socat")];
+/// The programs that the sandbox needs on Linux, each with its package. Without one, Claude Code
+/// would not start either, but does not say what to install.
+pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat", "socat")];
 
 /// Turns the sandbox on in `settings`, which can have settings of the user for it.
 pub(super) fn turn_on(settings: &mut Map<String, Value>, sandbox: &Sandbox) -> Result<(), String> {
@@ -61,42 +58,11 @@ fn object_in<'a>(
         .ok_or_else(|| format!("`{path}` in its settings is not an object"))
 }
 
-/// Fails if a program that the sandbox needs on the system `os` is not in the `PATH` of
-/// `environment`. Claude Code would not start either, but does not say what to install.
-pub(super) fn check_programs(
-    os: &str,
-    environment: &BTreeMap<OsString, OsString>,
-) -> Result<(), String> {
-    if os != "linux" {
-        return Ok(());
-    }
-    let path = environment.get(OsStr::new("PATH"));
-    let dirs: Vec<_> = path.into_iter().flat_map(std::env::split_paths).collect();
-    let missing: Vec<_> = PROGRAMS
-        .into_iter()
-        .filter(|(program, _)| !dirs.iter().any(|dir| dir.join(program).is_file()))
-        .map(|(_, package)| package)
-        .collect();
-    if missing.is_empty() {
-        return Ok(());
-    }
-    let packages = missing.join(" ");
-    Err(format!(
-        "its sandbox needs packages that are missing: {}. Run `sudo apt-get install {packages}` \
-         on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, or set \
-         sandbox = false in its [[agent]]",
-        missing.join(", ")
-    ))
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::fs;
-
     use serde_json::{Value, json};
 
-    use super::{check_programs, turn_on};
+    use super::turn_on;
     use crate::Sandbox;
 
     /// The settings `own` with a sandbox that reaches `hosts`.
@@ -164,37 +130,5 @@ mod tests {
             let error = turned_on(&json!({ "sandbox": own }), &[]);
             assert_eq!(error, Err(reason.to_owned()));
         }
-    }
-
-    #[test]
-    fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
-        let root = std::env::temp_dir().join(format!("nook-programs-{}", std::process::id()));
-        let (bwrap, socat) = (root.join("a"), root.join("b"));
-        for (dir, program) in [(&bwrap, "bwrap"), (&socat, "socat")] {
-            fs::create_dir_all(dir).unwrap();
-            fs::write(dir.join(program), "").unwrap();
-        }
-        // A directory of that name is no program.
-        fs::create_dir_all(bwrap.join("socat")).unwrap();
-        let check = |os, dirs: &[&std::path::PathBuf]| {
-            let path = std::env::join_paths(dirs).unwrap();
-            check_programs(os, &BTreeMap::from([("PATH".into(), path)]))
-        };
-        let error = |named: &str, packages: &str| {
-            Err(format!(
-                "its sandbox needs packages that are missing: {named}. Run `sudo apt-get install \
-                 {packages}` on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, \
-                 or set sandbox = false in its [[agent]]"
-            ))
-        };
-        let both = error("bubblewrap, socat", "bubblewrap socat");
-
-        assert_eq!(check("linux", &[&bwrap, &socat]), Ok(()));
-        assert_eq!(check("linux", &[&bwrap]), error("socat", "socat"));
-        assert_eq!(check("linux", &[&socat]), error("bubblewrap", "bubblewrap"));
-        assert_eq!(check("linux", &[&root]), both);
-        assert_eq!(check_programs("linux", &BTreeMap::new()), both);
-        assert_eq!(check("macos", &[&root]), Ok(()));
-        fs::remove_dir_all(&root).unwrap();
     }
 }

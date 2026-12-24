@@ -76,6 +76,8 @@ mod retry;
 mod risk;
 #[path = "../run.rs"]
 mod run;
+#[path = "../run_file.rs"]
+mod run_file;
 #[path = "../sandbox.rs"]
 mod sandbox;
 #[path = "../scope.rs"]
@@ -92,6 +94,8 @@ mod talk;
 mod task_stop;
 #[path = "../transitions.rs"]
 mod transitions;
+#[path = "../trial.rs"]
+mod trial;
 #[path = "../usage.rs"]
 mod usage;
 #[path = "../weakened_tests.rs"]

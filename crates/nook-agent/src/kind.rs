@@ -9,9 +9,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::Adapter;
 use crate::claude_code::ClaudeCode;
+use crate::codex::Codex;
 
-/// Every kind that the user can name. The first is the one that `nook init` writes.
-const ADAPTERS: &[&dyn Adapter] = &[&ClaudeCode];
+/// Every kind that the user can name. The first is the one that `nook init` writes unless the
+/// user chooses another one.
+const ADAPTERS: &[&dyn Adapter] = &[&ClaudeCode, &Codex];
 
 /// The kind of an agent, which is its [`Adapter`]. In files and messages it is the name of
 /// that.
@@ -29,7 +31,7 @@ impl Kind {
         ADAPTERS.iter().copied().map(Self)
     }
 
-    /// The kind of the agent that `nook init` writes.
+    /// The kind of the agent that `nook init` writes unless the user chooses another one.
     #[must_use]
     pub fn of_template() -> Self {
         Self(ADAPTERS[0])
@@ -128,8 +130,8 @@ mod tests {
         assert_eq!(format!("{kind:?}"), "Kind(\"claude-code\")");
         for name in ["claude", "Claude-Code", ""] {
             let expected = format!(
-                "unknown kind {name:?}, expected one of: \"claude-code\"; an agent of any other \
-                 kind has no `kind`"
+                "unknown kind {name:?}, expected one of: \"claude-code\", \"codex\"; an agent of \
+                 any other kind has no `kind`"
             );
             assert_eq!(name.parse::<Kind>().unwrap_err().to_string(), expected);
             let error = serde_json::from_value::<Kind>(name.into()).unwrap_err();
@@ -139,12 +141,16 @@ mod tests {
 
     #[test]
     fn only_the_installed_program_suggests_a_kind() {
-        for command in ["claude", "/opt/bin/claude"] {
+        for (command, name) in [
+            ("claude", "claude-code"),
+            ("/opt/bin/claude", "claude-code"),
+            ("codex", "codex"),
+        ] {
             let kind = Kind::suggested(command).map(|kind| kind.name());
-            assert_eq!(kind, Some("claude-code"), "{command}");
+            assert_eq!(kind, Some(name), "{command}");
         }
         for command in [
-            "codex",
+            "other",
             "bin/claude",
             "./claude",
             "/opt/claude/run",

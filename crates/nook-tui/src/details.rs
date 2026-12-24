@@ -734,6 +734,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting if overview.waits_for_not_planned() => {
+            ("stuck", "drop it, or unblock its issue on GitHub")
+        }
         TaskState::Waiting if !overview.stuck_behind().is_empty() => {
             ("stuck", "C frees it, D gives it up too")
         }
@@ -1612,10 +1615,12 @@ mod tests {
     use std::time::Duration;
 
     use nook_core::config::OnFail;
+    use nook_core::dependency::{Blocker, BlockerStatus};
     use nook_core::event::{
         AgentNote, Decider, Decision, IssueChange, PushFailed, SignalKind, Subject, Verdict,
     };
     use nook_core::issue::Issue;
+    use nook_core::issue::known::IssueRef;
     use nook_core::limit::GateLimit;
     use nook_core::note::{LastMessage, NOTE_LEFT};
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
@@ -3255,8 +3260,19 @@ mod tests {
         let free = "C frees it, D gives it up too";
         let next = "next: the agent, once they are done";
         let correct = "correct one of them, or free it with C";
+        let issue = IssueRef {
+            repository: None,
+            number: 4,
+        };
+        let status = BlockerStatus::NotPlanned;
+        let not_planned = Task {
+            blocked_by: vec![Blocker { issue, status }],
+            ..waits.clone()
+        };
+        let unblock = "drop it, or unblock its issue on GitHub";
         for (overview, says, not) in [
             (behind, free, next),
+            (not_planned, unblock, next),
             (conflicted(4), correct, next),
             (waits, next, free),
         ] {

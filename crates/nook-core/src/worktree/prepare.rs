@@ -124,7 +124,8 @@ async fn run_steps(
     Ok(())
 }
 
-fn place_files(
+/// Copies and links into `worktree` what `config` says, except for the copies in `kept`.
+pub(crate) fn place_files(
     repo: &Path,
     worktree: &Path,
     config: &config::Worktree,
@@ -213,6 +214,7 @@ async fn run_setup(
         environment: preparation.environment,
         logs: preparation.logs,
         check: None,
+        is_trial: false,
     };
     let command = surroundings.apply(command, "setup", None)?;
     let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;

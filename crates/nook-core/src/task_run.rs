@@ -303,7 +303,7 @@ impl TaskRun<'_> {
                         Start::At(built_on) => {
                             worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
                             created.base_commit.clone_from(&built_on.start);
-                            created.contains.clone_from(&task.after);
+                            created.contains = task.needs();
                             created.from_github.clone_from(&built_on.from_github);
                             taken = Some(built_on).filter(|it| !it.of.is_empty());
                         }

@@ -11,12 +11,14 @@
 mod ginkgo;
 mod go;
 mod javascript;
+mod rust;
 
-use nook_test_reader::{TestFile, language_of};
+use nook_test_reader::{TestFile, Tests, language_of};
 
 use super::tests::facts;
 use super::{Facts, signals};
 use crate::event::{DiffSummary, Signal, SignalKind};
+use crate::rust_tests;
 
 /// The test files of a project, and what is changed in them.
 struct Project {
@@ -44,24 +46,31 @@ struct Weakening {
     change: Change,
 }
 
+fn tests_in(path: &str, content: &str) -> Result<Tests, String> {
+    if rust_tests::is_rust(path) {
+        return rust_tests::tests_in(content).map(Tests::from);
+    }
+    let language = language_of(path).expect("the language is known");
+    language.tests_in(content)
+}
+
 /// The signals for files given as path, content before, and content after.
 fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
-    let read = |&(path, before, after): &(&str, &str, &str)| {
-        let language = language_of(path).expect("the language is known");
-        TestFile {
-            path: path.to_owned(),
-            before: language.tests_in(before),
-            after: language.tests_in(after),
-        }
+    let read = |&(path, before, after): &(&str, &str, &str)| TestFile {
+        path: path.to_owned(),
+        before: tests_in(path, before),
+        after: tests_in(path, after),
     };
-    let files: Vec<TestFile> = files.iter().map(read).collect();
+    let (rust, other): (Vec<TestFile>, Vec<TestFile>) =
+        { files.iter().map(read) }.partition(|file| rust_tests::is_rust(&file.path));
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
     };
     let found = facts(&changes, |facts| {
         signals(&Facts {
-            other_files: &files,
+            rust_files: &rust,
+            other_files: &other,
             ..*facts
         })
     });
@@ -109,10 +118,7 @@ fn check(project: &Project) {
         assert_ne!(places, 0, "places to: {what}");
     }
     for &(path, content) in project.files {
-        let count = { language_of(path).unwrap().tests_in(content) }
-            .unwrap()
-            .all
-            .len();
+        let count = tests_in(path, content).unwrap().all.len();
         let removed = found(&[(path, content, "")]);
         assert_eq!(removed.len(), count, "{removed:?}");
         assert!(removed.iter().all(|s| s.detail.contains("was removed")));

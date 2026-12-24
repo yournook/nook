@@ -145,7 +145,7 @@ fn find(message: &str) -> Option<AgentNote> {
 
 /// At least the last `limit` bytes of the file at `path` as clean text, and whether the
 /// file has more before them.
-fn end_of(path: &Path, limit: usize) -> io::Result<(String, bool)> {
+pub(crate) fn end_of(path: &Path, limit: usize) -> io::Result<(String, bool)> {
     let mut file = File::open(path)?;
     let limit = u64::try_from(limit).unwrap_or(u64::MAX);
     let start = file.metadata()?.len().saturating_sub(limit);

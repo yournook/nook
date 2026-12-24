@@ -15,6 +15,7 @@
 //! Nothing here is remembered over a restart but what is in the event store, and every
 //! step can be done again.
 
+mod blockers;
 mod issues;
 mod label;
 

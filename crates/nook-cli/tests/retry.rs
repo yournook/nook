@@ -556,6 +556,7 @@ fn a_task_in_any_other_state_is_refused() {
                 title: None,
                 by_label: false,
                 after: Vec::new(),
+                blocked_by: Vec::new(),
                 priority: Priority::Normal,
                 scope: Vec::new(),
             }

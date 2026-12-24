@@ -56,7 +56,7 @@ impl Scheduler {
         };
         let task = next.id;
         let reason = if next.state == TaskState::Waiting {
-            dependency::describe(&next.held_back_by)
+            dependency::describe(&next.held_back_by, &next.blocked_by)
         } else {
             self.why_queued(project, task).await?
         };

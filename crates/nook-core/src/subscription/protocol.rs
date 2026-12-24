@@ -36,7 +36,7 @@ pub(crate) mod samples {
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
-    use crate::issue::event::samples::sample_change;
+    use crate::issue::event::samples::{sample_blockers, sample_change};
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
@@ -69,6 +69,7 @@ pub(crate) mod samples {
             talks: true,
             scope: vec!["src/**".parse().unwrap()],
             after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
+            blocked_by: sample_blockers(),
             held_back_by: vec![Holder {
                 task: TaskId::new(5).unwrap(),
                 state: TaskState::NeedsReview,

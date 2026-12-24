@@ -12,11 +12,13 @@ use crate::event::{CheckOutcome, Event};
 use crate::exclusive::Place;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::protocol::{Response, TrialProgress};
 use crate::scheduler::{NewTask, Work};
 use crate::status::{self, UnfinishedState};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::trial::Watched;
 
 /// A task, as its project and its ID.
 type Key = (&'static str, u64);
@@ -29,6 +31,10 @@ type Key = (&'static str, u64);
 /// anything else. The shell itself creates `runs` (no child process that a signal could
 /// end halfway) and writes its own PID into it, and the trap removes `runs` only if that
 /// PID is in it.
+///
+/// SIGTERM can also come after the shell has forked and before the child has become another
+/// program. The child then loses it and goes on, and the shell waits for it until both get
+/// SIGKILL. So a `runs` whose owner is gone does not count.
 struct Fixture {
     home: TempHome,
     nook: NookDir,
@@ -51,7 +57,11 @@ impl Fixture {
                  trap 'exit 1' TERM\n\
                  trap 'read owner 2>/dev/null < \"$runs\" && [ \"$owner\" = $$ ] && rm \"$runs\"' EXIT\n\
                  set -C\n\
-                 {{ echo $$ > \"$runs\"; }} 2>/dev/null || exit 9\n\
+                 {{ echo $$ > \"$runs\"; }} 2>/dev/null || {{\n\
+                 read owner 2>/dev/null < \"$runs\" || exit 9\n\
+                 kill -0 \"$owner\" 2>/dev/null && exit 9\n\
+                 echo $$ >| \"$runs\"\n\
+                 }}\n\
                  code='{dir}'/$NOOK_PROJECT-$NOOK_TASK_ID\n\
                  {waits}\n\
                  exit \"$(cat \"$code\")\"\n"
@@ -83,7 +93,7 @@ impl Fixture {
     /// Takes a place in the line, as a check of the task `key` does.
     fn join(&self, (project, id): Key) -> Place {
         let line = &self.scheduler.0.line;
-        line.join((project.parse().unwrap(), TaskId::new(id).unwrap()))
+        line.join((project.parse().unwrap(), TaskId::new(id)))
     }
 
     /// Starts the next task of the project of `key`, which gets the ID of `key`.
@@ -271,6 +281,86 @@ async fn the_next_exclusive_check_runs_after_one_that_could_not_start() {
     fs::write(fixture.task(FIRST).worktree.join("new"), "").unwrap();
     drop(place);
     the_next_one_runs(&fixture, "heavy waits for task 9", TaskState::Error).await;
+}
+
+/// The messages of `trial` until `last` is told, or until its end.
+async fn told(trial: &mut Watched, last: &str) -> Vec<String> {
+    let mut told = Vec::new();
+    let reached = async {
+        while told.last().is_none_or(|is| is != last) {
+            let Some(message) = trial.next().await else {
+                break;
+            };
+            told.push(match message {
+                Response::Trial(TrialProgress::Waiting { step, waits_for }) => {
+                    format!("{step} waits for {waits_for}")
+                }
+                Response::Trial(TrialProgress::Started { step }) => format!("{step} starts"),
+                Response::Trial(TrialProgress::Ended(ended)) => match ended.failure {
+                    None => format!("{} passed", ended.step),
+                    Some(failure) => format!("{} did not: {}", ended.step, failure.reason),
+                },
+                Response::Trial(TrialProgress::Over { is_stopped, .. }) => {
+                    format!("over, stopped: {is_stopped}")
+                }
+                other => panic!("{other:?}"),
+            });
+        }
+    };
+    let in_time = timeout(Duration::from_secs(60), reached).await.is_ok();
+    assert!(in_time, "not {last:?}: {told:?}");
+    told
+}
+
+/// What every trial here tells before `heavy`.
+const QUICK_TRIED: [&str; 2] = ["the gate \"quick\" starts", "the gate \"quick\" passed"];
+const HEAVY_STARTS: &str = "the gate \"heavy\" starts";
+
+#[tokio::test]
+async fn a_trial_of_the_gates_and_a_task_wait_for_each_other() {
+    let fixture = Fixture::new("60s");
+    let app = fixture.home.path().join("app");
+    let task = ("web", 1);
+    let mut trial = fixture.scheduler.try_gates(app.clone()).await.unwrap();
+    assert_eq!(
+        told(&mut trial, HEAVY_STARTS).await,
+        [&QUICK_TRIED[..], &[HEAVY_STARTS]].concat()
+    );
+    fixture.start(task).await;
+    fixture
+        .until(task, "heavy waits for the trial of the gates of app")
+        .await;
+
+    // Meanwhile, the project gets no second trial and is not removed.
+    let error = fixture.scheduler.try_gates(app.clone()).await.unwrap_err();
+    assert!(error.to_string().contains("being tried already"), "{error}");
+    let (project, _) = named(("app", 1));
+    let error = fixture.scheduler.remove_project(project.clone()).await;
+    let error = error.unwrap_err().to_string();
+    assert!(error.contains("gates are being tried"), "{error}");
+
+    fixture.release(("app", 0), 0);
+    let end = "over, stopped: false";
+    assert_eq!(
+        told(&mut trial, end).await,
+        ["the gate \"heavy\" passed", end]
+    );
+    fixture.until(task, "heavy starts").await;
+
+    // A client that heard the end can start another one, and stop it while it waits.
+    let mut trial = fixture.scheduler.try_gates(app).await.unwrap();
+    let waits = "the gate \"heavy\" waits for task 1 of web";
+    assert_eq!(
+        told(&mut trial, waits).await,
+        [&QUICK_TRIED[..], &[waits]].concat()
+    );
+    trial.stop();
+    assert_eq!(told(&mut trial, "").await, ["over, stopped: true"]);
+
+    fixture.release(task, 0);
+    assert_eq!(fixture.end(task).await, TaskState::NeedsReview);
+    assert!(!fixture.nook.trial(&project).root().exists());
+    fixture.scheduler.remove_project(project).await.unwrap();
 }
 
 #[tokio::test]

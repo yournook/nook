@@ -310,6 +310,82 @@ fn a_rust_file_that_does_not_parse_needs_review() {
     assert_signals(vec![(agent, vec![signal])]);
 }
 
+const FRAMEWORKS: &str = "\
+#[rstest]
+#[case(1)]
+#[case::two(2)]
+fn is_small(#[case] number: u8) {
+    assert!(number < 3);
+}
+
+#[test_case(1 => 2; \"one\")]
+#[test_case(2 => 4; \"two\")]
+fn doubles(number: u8) -> u8 { 2 * number }
+
+#[quickcheck]
+fn is_itself(number: u8) -> bool {
+    assert!(number >= 0);
+    number == number
+}
+
+quickcheck! {
+    fn adds_nothing(number: u8) -> bool { number + 0 == number }
+}
+";
+
+#[test]
+fn a_weaker_test_of_rstest_test_case_or_quickcheck_needs_review_and_is_named() {
+    let changed = FRAMEWORKS
+        .replace("#[case(1)]\n", "")
+        .replace("1 => 2", "1 => ignore 2")
+        .replace("    assert!(number >= 0);\n", "")
+        .replace("quickcheck! {", "unused! {");
+
+    let agent = FakeAgent::new().write("tests/more.rs", &changed);
+    let ended = run_in(&[("tests/more.rs", FRAMEWORKS)], &agent);
+
+    let path = "tests/more.rs";
+    assert_eq!(ended.state, "needs_review");
+    let expected = json!([
+        weakened(
+            path,
+            2,
+            "a case of the test is_small was removed from tests/more.rs:2"
+        ),
+        weakened(
+            path,
+            7,
+            "the case one of the test doubles at tests/more.rs:7 is now ignored"
+        ),
+        weakened(
+            path,
+            12,
+            "the test is_itself at tests/more.rs:12 has 1 assertion instead of 2"
+        ),
+        weakened(
+            path,
+            19,
+            "the test adds_nothing was removed from tests/more.rs:19"
+        ),
+    ]);
+    assert_eq!(ended.signals, expected);
+}
+
+#[test]
+fn a_change_that_weakens_no_test_of_these_frameworks_passes() {
+    let (first, rest) = FRAMEWORKS.split_once("\n\n").expect("several tests");
+    let changed = format!("{rest}\n{first}\n")
+        .replace("doubles", "is_twice")
+        .replace("adds_nothing", "stays")
+        .replace("#[case(1)]", "#[case(0)]\n#[case(1)]");
+
+    let agent = FakeAgent::new().write("tests/more.rs", &changed);
+    let ended = run_in(&[("tests/more.rs", FRAMEWORKS)], &agent);
+
+    assert_eq!(ended.signals, json!([]));
+    assert_eq!(ended.state, "passed");
+}
+
 const GO: &str = "\
 package add
 

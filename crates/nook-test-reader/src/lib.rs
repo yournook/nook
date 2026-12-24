@@ -74,6 +74,10 @@ pub struct Test {
     pub assertions: usize,
     /// Its code after the name, without comments and line breaks.
     pub code: String,
+    /// The cases that each run as a test of their own, such as those of `#[case]` in Rust, in
+    /// the order of the file. The name of a case can be empty, and its code is what the test
+    /// gets. What holds for all of them is only in the test itself.
+    pub cases: Vec<Test>,
 }
 
 impl Test {

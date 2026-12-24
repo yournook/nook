@@ -8,6 +8,7 @@
 //! stops the group first, then records the refs that changed since the run read them, as
 //! that daemon would have (see [`refs`](crate::refs)), and marks the task Error. Queued
 //! tasks are left as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
+//! A [trial](crate::trial) of an earlier daemon is stopped and removed.
 
 pub(crate) mod event;
 
@@ -15,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::error::describe;
 use crate::event::{ProcessGroupStarted, StateChanged};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
@@ -25,6 +27,7 @@ use crate::task::Task;
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::transition::Trigger;
+use crate::trial;
 
 /// The reason recorded for a task that recovery marks Error.
 pub const REASON: &str = "daemon stopped unexpectedly";
@@ -85,7 +88,22 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
         .ok();
     let mut orphans = Vec::new();
     let mut groups = Vec::new();
+    let mut trials = Vec::new();
     for project in Registry::load(nook)?.projects() {
+        let trial = nook.trial(&project.name);
+        if trial.database(&project.name).exists() {
+            match find_orphans(&trial, &project, boot.as_deref()) {
+                Ok((_, pgids)) => {
+                    groups.extend(pgids.into_iter().filter_map(ProcessGroup::orphan));
+                }
+                Err(error) => tracing::error!(
+                    project = project.name.as_str(),
+                    %error,
+                    "could not find the processes of a trial"
+                ),
+            }
+        }
+        trials.push(project.clone());
         if !nook.database(&project.name).exists() {
             continue;
         }
@@ -109,6 +127,15 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
     }
     if let Err(error) = terminate(groups, GRACE).await {
         tracing::error!(%error, "could not stop the process groups of an earlier daemon");
+    }
+    for project in trials {
+        if let Err(error) = trial::discard(nook, &project) {
+            tracing::error!(
+                project = project.name.as_str(),
+                error = describe(&error),
+                "could not remove the trial of an earlier daemon"
+            );
+        }
     }
     for Orphans {
         project,

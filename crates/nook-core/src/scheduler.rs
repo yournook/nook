@@ -53,6 +53,7 @@ mod share;
 mod status;
 mod subscription;
 mod task_log;
+mod trial;
 mod update;
 
 use std::collections::{HashMap, HashSet};
@@ -129,6 +130,8 @@ struct Running {
     /// The tasks that are being pushed, so that no two requests open a pull request
     /// for the same one.
     pushing: HashSet<(ProjectName, TaskId)>,
+    /// The projects whose gates are being tried.
+    trying: HashSet<ProjectName>,
     /// The projects that have started a task in a slot, the last one at the end.
     turns: Vec<ProjectName>,
 }
@@ -555,7 +558,7 @@ impl Scheduler {
         }
     }
 
-    /// The number of tasks that are running, over all projects.
+    /// The number of tasks and trials that are running, over all projects.
     pub(crate) fn active_tasks(&self) -> u32 {
         self.running().as_mut().map_or(0, |running| {
             while running.tasks.try_join_next().is_some() {}

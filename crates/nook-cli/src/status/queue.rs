@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::time::SystemTime;
 
 use nook_client::text::{age, one_line};
-use nook_core::dependency::{self, Holder};
+use nook_core::dependency::{self, Blocker, Holder};
 use nook_core::event::StartConflict;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
@@ -58,14 +58,18 @@ pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
     if let Some(conflict) = open_conflict(task) {
         return Some(format!("{conflict} · needs you"));
     }
+    if task.state != TaskState::Waiting {
+        return None;
+    }
     let stuck_behind = stuck_behind(task);
-    let needs_you = if stuck_behind.is_empty() {
+    let is_not_planned = task.blocked_by.iter().any(Blocker::is_not_planned);
+    let needs_you = if stuck_behind.is_empty() && !is_not_planned {
         ""
     } else {
         " · needs you"
     };
-    (!task.held_back_by.is_empty())
-        .then(|| dependency::describe_stuck(&task.held_back_by, stuck_behind) + needs_you)
+    let waits = dependency::describe_stuck(&task.held_back_by, &task.blocked_by, stuck_behind);
+    Some(waits + needs_you)
 }
 
 fn stuck_behind(task: &TaskReport) -> &[Holder] {
@@ -97,29 +101,45 @@ pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Optio
     ]
 }
 
-/// What the user can do about a task that waits for one that was dropped or cleaned, or for
-/// changes that conflict.
+/// What the user can do about a task that waits for one that was dropped or cleaned, for an
+/// issue that is not planned, or for changes that conflict.
 fn ways_out(task: &TaskReport) -> Option<String> {
     let id = task.id;
     if let Some(conflict) = open_conflict(task) {
         return Some(conflict.ways_out(id));
     }
     let stuck_behind = stuck_behind(task);
-    if stuck_behind.is_empty() {
-        return None;
-    }
     let given_up: Vec<TaskId> = { stuck_behind.iter() }
         .filter(|holder| task.held_back_by.contains(holder))
         .map(|holder| holder.task)
         .collect();
-    let free = if given_up.is_empty() {
+    let mut free = Vec::new();
+    if given_up.is_empty() && !stuck_behind.is_empty() {
         let between = { task.held_back_by.iter() }.filter(|it| it.state == TaskState::Waiting);
         let between: Vec<_> = between.map(|it| format!("task {}", it.task)).collect();
-        format!("free {}", between.join(" and "))
-    } else {
-        let options = given_up.iter().map(|on| format!(" --not-after {on}"));
-        format!("run `nook task change {id}{}`", options.collect::<String>())
-    };
+        free.push(format!("free {}", between.join(" and ")));
+    }
+    // Only GitHub ends what comes from there.
+    let issue_of = |&on: &TaskId| dependency::issue_of(on, &task.blocked_by);
+    let options: Vec<String> = { given_up.iter() }
+        .filter(|on| issue_of(on).is_none())
+        .map(|on| format!(" --not-after {on}"))
+        .collect();
+    if !options.is_empty() {
+        let options = options.concat();
+        free.push(format!("run `nook task change {id}{options}`"));
+    }
+    let not_planned = { task.blocked_by.iter() }
+        .filter(|blocker| task.state == TaskState::Waiting && blocker.is_not_planned());
+    let on_github: Vec<_> = { given_up.iter().filter_map(issue_of) }
+        .chain(not_planned.map(|blocker| &blocker.issue))
+        .map(|issue| format!("remove {issue} from what blocks the issue on GitHub"))
+        .collect();
+    free.extend(on_github);
+    if free.is_empty() {
+        return None;
+    }
+    let free = free.join(" and ");
     Some(format!("{free}, or give it up with `nook task drop {id}`"))
 }
 
@@ -127,12 +147,14 @@ fn ways_out(task: &TaskReport) -> Option<String> {
 mod tests {
     use std::time::UNIX_EPOCH;
 
+    use nook_core::dependency::{Blocker, BlockerStatus, Holder};
+    use nook_core::issue::known::IssueRef;
     use nook_core::queue::Priority::{self, Low, Normal, Urgent};
     use nook_core::queue::{TakenOver, Turn};
     use nook_core::status::TaskReport;
     use nook_core::task::{TaskId, TaskState};
 
-    use super::facts;
+    use super::{facts, waits_for_tasks, ways_out};
 
     #[test]
     fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
@@ -145,6 +167,7 @@ mod tests {
                 reason: "waiting for one of 1 slots".to_owned(),
                 waiting_check: None,
                 held_back_by: Vec::new(),
+                blocked_by: Vec::new(),
                 about_earlier: None,
                 priority,
                 turn: Some(Box::new(Turn {
@@ -168,5 +191,73 @@ mod tests {
         assert_eq!(said(Low, None).as_deref(), Some("low"));
         let taken_over = said(Normal, Some(Urgent));
         assert_eq!(taken_over.as_deref(), Some("normal, urgent for task 5"));
+    }
+
+    #[test]
+    fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
+        let id = |id| TaskId::new(id).expect("the ID is valid");
+        let dropped = |task| Holder {
+            task: id(task),
+            state: TaskState::Dropped,
+        };
+        let blocker = |number, status| Blocker {
+            issue: IssueRef {
+                repository: None,
+                number,
+            },
+            status,
+        };
+        let waiting = |on: &[u64], blocked_by| TaskReport {
+            id: id(9),
+            branch: "nook/9".to_owned(),
+            state: TaskState::Waiting,
+            reason: "its issue is blocked".to_owned(),
+            waiting_check: None,
+            held_back_by: on.iter().copied().map(dropped).collect(),
+            blocked_by,
+            about_earlier: None,
+            priority: Normal,
+            turn: Some(Box::new(Turn {
+                since: UNIX_EPOCH,
+                place: None,
+                taken_over: None,
+                stuck_behind: on.iter().copied().map(dropped).collect(),
+                conflict: None,
+                same_files: Vec::new(),
+            })),
+            activity: None,
+        };
+        let task = waiting(
+            &[1, 2],
+            vec![
+                blocker(4, BlockerStatus::Task { task: id(2) }),
+                blocker(5, BlockerStatus::NotPlanned),
+                blocker(6, BlockerStatus::Open),
+            ],
+        );
+        assert_eq!(
+            waits_for_tasks(&task).as_deref(),
+            Some(
+                "waits for task 1 (dropped), task 2 (dropped, #4 on GitHub), \
+                 #5 (closed as not planned), #6 (open) · needs you"
+            )
+        );
+        assert_eq!(
+            ways_out(&task).as_deref(),
+            Some(
+                "run `nook task change 9 --not-after 1` and \
+                 remove #4 from what blocks the issue on GitHub and \
+                 remove #5 from what blocks the issue on GitHub, \
+                 or give it up with `nook task drop 9`"
+            )
+        );
+
+        // Somebody will close it.
+        let task = waiting(&[], vec![blocker(6, BlockerStatus::Open)]);
+        assert_eq!(
+            waits_for_tasks(&task).as_deref(),
+            Some("waits for #6 (open)")
+        );
+        assert_eq!(ways_out(&task), None);
     }
 }

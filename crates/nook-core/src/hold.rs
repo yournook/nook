@@ -145,7 +145,7 @@ mod tests {
     use crate::queue::{Priority, Reschedule};
     use crate::store::EventStore;
     use crate::store::fixture::{Fixture, change};
-    use crate::task::TaskState::{self, Failed, NeedsReview, Passed, Preparing, Queued};
+    use crate::task::TaskState::{self, Failed, NeedsReview, Passed, Preparing, Queued, Waiting};
     use crate::task::{Task, TaskId};
 
     /// A project with ten slots, whose tasks are only recorded.
@@ -238,6 +238,20 @@ mod tests {
         project.move_to(1, Queued);
         assert_eq!(project.same_files(1), [id_of(2)]);
         assert_eq!(project.start(), None);
+    }
+
+    #[test]
+    fn a_task_that_waits_for_another_one_does_not_name_those_with_its_files() {
+        let mut project = Project::new();
+        project.add(false, &["src/**"]);
+        project.add(false, &["src/**"]);
+        assert_eq!(project.same_files(2), [id_of(1)]);
+        let after = Reschedule {
+            after: [id_of(1)].into(),
+            ..Reschedule::default()
+        };
+        project.store.reschedule(id_of(2), &after).unwrap();
+        assert_eq!((project.state(2), project.same_files(2)), (Waiting, vec![]));
     }
 
     #[test]

@@ -205,3 +205,25 @@ async fn a_conversation_about_the_task_in_review_lets_the_next_one_start() {
     let next = store.task(TaskId::new(2).unwrap()).unwrap();
     assert_ne!(next.state, Queued, "{next:?}");
 }
+
+#[tokio::test]
+async fn the_next_task_is_the_first_one_that_does_not_wait_for_files() {
+    let fixture = Fixture::new("");
+    let scoped = |scope: &'static str| async {
+        let new = NewTask {
+            scope: vec![scope.parse().unwrap()],
+            ..NewTask::new(project_of("a"), Work::Prompt("a1".to_owned()))
+        };
+        fixture.scheduler.request(new).await.unwrap().state
+    };
+    assert_eq!(scoped("src/**").await, Preparing);
+    assert_eq!(scoped("src/**").await, Queued);
+    assert_eq!(scoped("docs/**").await, Preparing);
+    assert_eq!(scoped("web/**").await, Queued);
+    let project = project_of("a");
+    let tasks = fixture.scheduler.tasks(&project).await.unwrap();
+    let next = fixture.scheduler.next_of(&project, &tasks).await.unwrap();
+    let next = next.expect("a task waits");
+    assert_eq!(next.task, TaskId::new(4).unwrap());
+    assert_eq!(next.reason, "all 2 slots are in use");
+}

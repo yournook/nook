@@ -2,6 +2,7 @@
 
 [[agent]]
 name = "claude"
+kind = "claude-code"
 command = "claude"
 # Like the template of `nook init`, with the commands of the gates below. This is
 # not a sandbox: the tests run whatever code the agent writes.

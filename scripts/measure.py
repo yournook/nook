@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures the size and the speed of Nook, so that two commits can be compared.
 
-    scripts/measure.py [--runs N] [--nook FILE] [--diff FILE] [--json FILE] [GROUP ...]
+    scripts/measure.py [--runs N] [--nook FILE] [--base COMMIT] [--json FILE] [GROUP ...]
 
 It measures the commit that is checked out, not uncommitted changes, and prints the
 median and the range of the runs. Without a GROUP it runs all but `mutants` and `ci`:
@@ -15,7 +15,7 @@ median and the range of the runs. Without a GROUP it runs all but `mutants` and 
     tasks     From `nook run` to the agent, to the verdict, and to the pull request
     memory    The daemon and the terminal UI: idle, with 50 tasks, while 3 agents write a
               lot of output, and after 300 tasks
-    mutants   scripts/mutants.sh on the diff in --diff, which has to end at this commit
+    mutants   scripts/mutants.sh on what changed since --base, on this machine alone
     ci        The last runs of CI for pull requests, from GitHub
 
 Needs Python 3.9, git, and cargo. `mutants` needs what scripts/mutants.sh needs, and `ci`
@@ -293,21 +293,17 @@ def parallel(options):
 
 
 def mutants(options):
-    if not options.diff:
-        sys.exit("mutants needs --diff")
+    if not options.base:
+        sys.exit("mutants needs --base")
+    # The copy does not have the branches of this repository.
+    base = output_of(["git", "merge-base", options.base, "HEAD"], REPO)
     copy = copy_of_head(options.tmp / "mutants")
-    runs, tried = [], []
-    for number in range(options.runs):
-        directory = options.tmp / f"mutants-{number}"
-        directory.mkdir()
-        env = {**build_env(copy), "NOOK_DIFF": str(options.diff.resolve()), "NOOK_CHECK_DIR": str(directory)}
-        # It ends with 1 to 3 if it missed a mutant.
-        runs.append(timed(["scripts/mutants.sh"], copy, env, ok=(0, 1, 2, 3)))
-        logs = [(directory / f"{name}-pass.log").read_text() for name in ("first", "second")]
-        found = [re.search(r"Found (\d+) mutants? to test", log) for log in logs]
-        tried.append(max(int(match[1]) if match else 0 for match in found))
-    report("mutants gate: mutants", tried, "mutants")
-    report_timed("mutants gate", runs)
+    env = build_env(copy)
+    listed = output_of(["scripts/mutants.sh", base, "--list"], copy, env)
+    report("mutation tests: mutants", [len(listed.splitlines())], "mutants")
+    # It ends with 2 if it missed a mutant, and with 3 if one timed out.
+    command = ["scripts/mutants.sh", base, "--jobs", "2"]
+    report_timed("mutation tests", [timed(command, copy, env, ok=(0, 2, 3)) for _ in range(options.runs)])
 
 
 def ci(options):
@@ -633,7 +629,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("groups", nargs="*", metavar="GROUP", help=", ".join(GROUPS))
     parser.add_argument("--runs", type=int, default=5, help="how often each thing is measured [default: 5]")
-    parser.add_argument("--diff", type=Path, help="the diff for `mutants`")
+    parser.add_argument("--base", help="the branch or commit that `mutants` compares this commit with")
     parser.add_argument("--nook", type=Path, help="a release build of this commit, instead of building one")
     parser.add_argument("--json", type=Path, help="also write every number to this file")
     options = parser.parse_args()

@@ -733,10 +733,11 @@ fn a_recheck_is_refused_while_every_slot_is_taken_and_goes_on_once_one_is_free()
         (state == TaskState::Running).then_some(()).ok_or(state)
     });
 
-    let message = fixture.assert_refused(1, "all 1 slots of the project are in use");
+    let message =
+        fixture.assert_refused(1, "the only slot is in use, so the task was not rechecked");
 
     assert!(
-        message.contains("try again when a task has ended"),
+        message.contains("try again when that has changed"),
         "{message}"
     );
     assert_eq!(fixture.task(2).state, TaskState::Running);

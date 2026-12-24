@@ -48,7 +48,7 @@ Heavy gates that run at the same time slow each other down until they run out of
 ```toml
 [[gate]]
 name = "mutants"
-command = "scripts/mutants.sh"
+command = 'cargo mutants --in-diff "$NOOK_DIFF" --output "$NOOK_CHECK_DIR"'
 timeout = "45m"
 on_fail = "review"
 exclusive = true

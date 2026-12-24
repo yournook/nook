@@ -23,6 +23,7 @@ pub mod exclusive;
 pub mod fix;
 mod git;
 mod github;
+pub mod hold;
 pub mod init;
 pub mod issue;
 pub mod judgment;

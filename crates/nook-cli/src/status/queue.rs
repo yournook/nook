@@ -14,15 +14,18 @@ use nook_core::task::{TaskId, TaskState};
 use super::section;
 
 /// The tasks in the order in which they start, each with its priority and how long it has
-/// waited, and why the first one has not started yet. It is empty if none is to start.
+/// waited, and why the next one has not started yet. So does each one that a task with the same
+/// files holds back. It is empty if none is to start.
 pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) -> String {
     let mut rows: Vec<_> = { tasks.iter() }
         .filter_map(|task| {
             let turn = task.turn.as_ref()?;
             let place = turn.place?;
             let mut waited = format!("waited {}", age(turn.since, now));
-            if let Some(next) = next.filter(|next| next.task == task.id) {
-                let _ = write!(waited, " · {}", one_line(&next.reason));
+            let next = next.filter(|next| next.task == task.id);
+            let why = next.map(|next| one_line(&next.reason));
+            if let Some(why) = why.or_else(|| Some(turn.same_files_hold()?.to_string())) {
+                let _ = write!(waited, " · {why}");
             }
             Some((place, [format!("task {}", task.id), priority(task), waited]))
         })
@@ -83,7 +86,9 @@ pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Optio
             || "no place in the order yet".to_owned(),
             |place| format!("number {place} to start"),
         );
-        format!("{place}, waited {}", age(turn.since, now))
+        let hold = turn.same_files_hold();
+        let hold = hold.map_or_else(String::new, |hold| format!(", {hold}"));
+        format!("{place}, waited {}{hold}", age(turn.since, now))
     });
     [
         ("priority", has_priority.then(|| priority(task))),
@@ -142,7 +147,7 @@ mod tests {
                 held_back_by: Vec::new(),
                 about_earlier: None,
                 priority,
-                turn: Some(Turn {
+                turn: Some(Box::new(Turn {
                     since: UNIX_EPOCH,
                     place: Some(1),
                     taken_over: taken_over.map(|priority| TakenOver {
@@ -151,7 +156,8 @@ mod tests {
                     }),
                     stuck_behind: Vec::new(),
                     conflict: None,
-                }),
+                    same_files: Vec::new(),
+                })),
                 activity: None,
             };
             let [(name, said), ..] = facts(&task, UNIX_EPOCH);

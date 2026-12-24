@@ -12,13 +12,14 @@ use super::Priority::{self, Low, Normal, Urgent};
 use super::{Reschedule, TakenOver};
 use crate::Error;
 use crate::event::TaskCreated;
+use crate::hold::{Hold, Limits};
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, change};
 use crate::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting};
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
-const ONE: NonZeroUsize = NonZeroUsize::MIN;
+const ONE: &Limits = &Limits::new(NonZeroUsize::MIN);
 
 /// A project with one slot, in which task 1 runs.
 struct Project {
@@ -42,7 +43,7 @@ impl Project {
     }
 
     fn add(&mut self, priority: Priority, after: &[u64]) {
-        let created = |id: TaskId, trigger: Trigger| {
+        let created = |id: TaskId, trigger: Trigger, _: Option<Hold>| {
             let (branch, worktree) = (format!("nook/{id}"), format!("/w/{id}").into());
             let created = TaskCreated::new(trigger, branch, worktree, "test".to_owned())?;
             Ok(TaskCreated {
@@ -50,7 +51,7 @@ impl Project {
                 ..created
             })
         };
-        let added = self.store.request_task(ONE, false, &ids(after), created);
+        let added = { &mut self.store }.request_task(ONE, false, &ids(after), &[], created);
         let added = added.unwrap();
         assert_eq!(self.task(added.id.get()), added);
     }

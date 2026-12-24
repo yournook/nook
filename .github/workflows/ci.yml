@@ -20,6 +20,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_MUTANTS_VERSION: 27.1.0
+  CARGO_NEXTEST_VERSION: 0.9.154
 
 jobs:
   linux:
@@ -32,8 +33,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          # The cache also holds the installed cargo-mutants.
-          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
+          # The cache also holds the installed tools.
+          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -41,9 +42,9 @@ jobs:
       # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
-      - name: Install cargo-mutants
-        run: cargo install cargo-mutants --version "=$CARGO_MUTANTS_VERSION" --locked
-      - name: Test the gate with the real cargo-mutants
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   # GitHub runs few macOS jobs of an account at the same time. So a pull request takes
@@ -61,16 +62,114 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          key: cargo-mutants-${{ env.CARGO_MUTANTS_VERSION }}
+          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
       # Also lints the code that is compiled only for macOS.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
-      - name: Install cargo-mutants
-        run: cargo install cargo-mutants --version "=$CARGO_MUTANTS_VERSION" --locked
-      - name: Test the gate with the real cargo-mutants
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
+
+  # The mutation tests of a pull request. One job lists the mutants in the lines that it
+  # changes, up to ten jobs share them, and the job "Mutants" judges the result. All of
+  # them run the code of the pull request, so they get no secrets.
+  list-mutants:
+    name: List mutants
+    # Also after a push to main, to keep the installed tools in the cache of main. A pull
+    # request can use that cache, but not the one of another pull request.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The base branch is the first parent of the merge that GitHub makes of a pull
+          # request.
+          fetch-depth: 2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: List the mutants
+        env:
+          # The colors would be in the file.
+          CARGO_TERM_COLOR: never
+        run: scripts/mutants.sh 'HEAD^1' --list > mutants.txt
+      - name: Choose the number of shards
+        id: shards
+        run: bash scripts/mutants-ci.sh shards mutants.txt >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mutants-list
+          path: mutants.txt
+
+  try-mutants:
+    name: Try mutants (${{ matrix.shard }})
+    needs: list-mutants
+    if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      # The summary names the missed mutants of all shards.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.list-mutants.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: false
+      # The job before this one left them in the cache.
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Try the mutants
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: scripts/mutants.sh 'HEAD^1' --in-place --shard "$SHARD"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: mutants-shard-${{ matrix.shard }}
+          path: mutants.out/*.txt
+
+  # Branch protection can require this job by its name. It has to run whatever happened
+  # to the others, because a required job that is skipped counts as passed.
+  mutants:
+    name: Mutants
+    needs: [list-mutants, try-mutants]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # This action puts each artifact into a directory with its name, but not if it
+      # downloads only one. So the list, which is alone if there are no mutants, has a step
+      # of its own, and the step for the shards always gets the list too.
+      - uses: actions/download-artifact@v7
+        if: needs.list-mutants.result == 'success'
+        with:
+          name: mutants-list
+          path: results/mutants-list
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mutants-*
+          path: results
+      - name: Judge the result
+        # Named, so that GitHub sets `pipefail` and `tee` does not hide a failure.
+        shell: bash
+        env:
+          LISTED: ${{ needs.list-mutants.result }}
+          TRIED: ${{ needs.try-mutants.result }}
+        run: bash scripts/mutants-ci.sh report results "$LISTED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
 
   msrv:
     name: MSRV

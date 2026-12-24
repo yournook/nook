@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 use clap::Args;
 use nook_client::text::one_line;
+use nook_core::config::Kind;
 use nook_core::init::{self, Draft, Initialized, NookToml, Preset, Proposal};
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Registration};
@@ -45,6 +46,12 @@ pub struct InitArgs {
     #[arg(long = "preset", value_name = "NAME", value_parser = Preset::named)]
     presets: Vec<&'static Preset>,
 
+    /// The kind of the agent in the nook.toml, such as `codex` [default: claude-code].
+    ///
+    /// An unknown name lists those that there are.
+    #[arg(long, value_name = "KIND")]
+    agent: Option<Kind>,
+
     /// Run the setup and the gates once now, without asking.
     ///
     /// This runs commands of the project on your computer: those of the nook.toml
@@ -68,8 +75,10 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
     let InitArgs {
         name,
         presets,
+        agent,
         try_gates,
     } = args;
+    let agent = agent.unwrap_or_else(Kind::of_template);
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let nook = NookDir::from_home()?;
     let mut about_the_file = String::new();
@@ -81,14 +90,14 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
     } = init::init(&nook, &dir, name, |proposal| {
         let draft = if !presets.is_empty() {
             about_the_file = kinds(&presets);
-            Some(without_asking(proposal, &presets))
+            Some(without_asking(proposal, &presets, agent))
         } else if io::stdin().is_terminal() && io::stdout().is_terminal() {
-            let draft = ask(proposal)?;
+            let draft = ask(proposal, agent)?;
             may_ask = draft.as_ref().is_some_and(|draft| draft.has_gate);
             draft
         } else {
             about_the_file = format!("{}{ONLY_THE_TOP}\n", kinds(&proposal.found));
-            Some(without_asking(proposal, &proposal.found))
+            Some(without_asking(proposal, &proposal.found, agent))
         };
         if draft.as_ref().is_some_and(|draft| !draft.has_gate) {
             about_the_file += "It has no gate, so a person has to look at every task until you \
@@ -184,9 +193,10 @@ fn copies(draft: &Draft) -> String {
     )
 }
 
-/// The file for the kinds `presets`. Says which files it has copied before it is written.
-fn without_asking(proposal: &Proposal, presets: &[&'static Preset]) -> Draft {
-    let draft = proposal.draft(presets);
+/// The file for the kinds `presets` with an `agent`. Says which files it has copied before it is
+/// written.
+fn without_asking(proposal: &Proposal, presets: &[&'static Preset], agent: Kind) -> Draft {
+    let draft = proposal.draft(presets, agent);
     print!("{}", copies(&draft));
     draft
 }
@@ -200,11 +210,11 @@ enum Answer {
 }
 
 /// Shows the file, and lets the user take it, take none, or look at that for other kinds.
-fn ask(proposal: &Proposal) -> io::Result<Option<Draft>> {
+fn ask(proposal: &Proposal, agent: Kind) -> io::Result<Option<Draft>> {
     let path = one_line(&proposal.path().to_string_lossy());
     let mut presets = proposal.found.clone();
     loop {
-        let draft = proposal.draft(&presets);
+        let draft = proposal.draft(&presets, agent);
         println!(
             "{}\n{}{}{ONLY_THE_TOP}",
             draft.text,

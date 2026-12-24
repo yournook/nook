@@ -2,6 +2,7 @@
 //! what is chosen in it, and the text of that.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::SystemTime;
 
 use nook_client::text::{NOT_FOUND, WAITS_FOR_YOU, one_line, quiet};
@@ -35,6 +36,8 @@ use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
+
+pub(crate) mod operations;
 
 /// What a thing means, which decides its color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +90,12 @@ enum ItemId {
     Note(u32),
     /// The last message of the agent of a run.
     Message(u32),
+    /// An operation that Nook refused in a run, by its place among them.
+    Refused(u32, usize),
+    /// That Nook refused more in a run than are items.
+    RefusedEarlier(u32),
+    /// Every operation of the agent of a run.
+    Operations(u32),
 }
 
 /// What is shown of a chosen item.
@@ -225,6 +234,16 @@ impl Item {
         matches!(self.id, ItemId::File(_))
     }
 
+    /// Whether it shows the operations of an agent.
+    pub(crate) fn has_operations(&self) -> bool {
+        matches!(self.show, Show::Read(Source::Operations { .. }))
+    }
+
+    /// Whether it is an operation that Nook refused, and is about the reason.
+    pub(crate) fn is_refused(&self) -> bool {
+        matches!(self.id, ItemId::Refused(..))
+    }
+
     pub(crate) fn grows(&self) -> bool {
         self.grows
     }
@@ -328,6 +347,16 @@ impl Details {
             reading: self.text.as_ref().map_or(0, |text| text.id),
             grows: source.is_some() && self.current().is_some_and(Item::grows),
             source,
+            counts: { self.reading.results.as_ref() }
+                .and_then(|results| operations::growing(&results.details)),
+        }
+    }
+
+    /// Takes in how many operations are in `file` now, and whether there were more.
+    pub(crate) fn take_count(&mut self, file: &Path, count: (usize, bool)) {
+        if let Some(results) = &mut self.reading.results {
+            operations::count(&mut results.details, file, count);
+            self.sections = sections(results);
         }
     }
 
@@ -340,6 +369,7 @@ impl Details {
 
     pub(crate) fn take_text(&mut self, reading: u64, pieces: Result<[Piece; 2], String>) {
         let about = self.current().and_then(Item::line);
+        let grows = self.current().is_some_and(Item::grows);
         let Some(text) = self.text.as_mut().filter(|text| text.id == reading) else {
             return;
         };
@@ -350,9 +380,12 @@ impl Details {
                 return;
             }
         };
-        let is_log = matches!(text.show, Show::Read(Source::Log { .. }));
-        let kind = if is_log { Kind::Log } else { Kind::Patch };
-        let empty = || Pager::new(Doc::new(kind), is_log);
+        let (kind, breaks, at_the_end) = match text.show {
+            Show::Read(Source::Log { .. }) => (Kind::Log, Breaks::Anywhere, true),
+            Show::Read(Source::Operations { .. }) => (Kind::Operations, Breaks::Never, grows),
+            _ => (Kind::Patch, Breaks::Anywhere, false),
+        };
+        let empty = || Pager::new(Doc::new(kind).broken(breaks), at_the_end);
         if !matches!(text.state, TextState::Ready(_)) {
             text.state = TextState::Ready(Box::new([empty(), empty()]));
         }
@@ -460,6 +493,8 @@ impl Details {
             | (TaskState::Failed, ItemId::Decision)
             | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
+            // What the agent prints says more than what it did.
+            (_, ItemId::Operations(_)) => false,
             (
                 TaskState::Waiting
                 | TaskState::Queued
@@ -850,6 +885,7 @@ fn sections(results: &Results) -> Vec<Section> {
         all.push(section("still ran afterwards", Tone::Busy, left.collect()));
     }
     all.extend(decision(details));
+    all.extend(operations::operations(details));
     let messages = last_messages(details);
     if !messages.is_empty() {
         all.push(section("what the agent said", Tone::Busy, messages));
@@ -2596,6 +2632,38 @@ mod tests {
             let screen = text(&render(&mut app, width, height));
             assert!(screen.contains("xxx… │"), "{screen}");
         }
+    }
+
+    #[test]
+    fn a_long_reason_of_a_decision_shows_its_end_in_the_list() {
+        let overview = task(1, TaskState::Failed, "rejected by you", 60);
+        let mut results = results(&overview);
+        results.details.decision = Some(Decision {
+            by: Decider::User,
+            commit: "c0de".to_owned(),
+            verdict: Verdict::Rejected {
+                reason: format!("{}the end of the reason", "a word ".repeat(40)),
+            },
+        });
+        let mut app = opened(overview, results, &named);
+        for (width, height) in [(120, 34), (80, 24)] {
+            let screen = text(&render(&mut app, width, height));
+            assert!(screen.contains("the end of the reason │"), "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_file_whose_patch_is_empty_says_that_git_shows_no_difference() {
+        let overview = task(1, TaskState::Passed, "all checks passed", 60);
+        let results = changed(results(&overview), &[], &[("a.rs", Some((0, 0)))]);
+        let mut app = opened(overview, results, &named);
+        let at = place(&screen(&mut app), "a.rs");
+        click(&mut app, at);
+        answer(&mut app, &|_| [String::new(), String::new()]);
+
+        let shown = screen(&mut app);
+
+        assert!(shown.contains("Git shows no difference."), "{shown}");
     }
 
     #[test]

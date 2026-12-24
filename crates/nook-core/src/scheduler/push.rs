@@ -118,7 +118,7 @@ impl Scheduler {
         let pushed = match self.try_push_unasked(project, id) {
             Ok(Push::Over) => Ok(()),
             Ok(Push::NeedsUpdate { commit }) => {
-                // Without a free slot, the end of the run in one of them comes back here.
+                // If it is held back, the end of a run or a decision comes back here.
                 pushing.looks_again = false;
                 drop(pushing);
                 self.update_unasked(project, id, commit)
@@ -171,7 +171,7 @@ impl Scheduler {
         commit: String,
     ) -> Result<(), Error> {
         match self.bring_up_to_date(project, id, AFTER_MERGE) {
-            Ok(_) | Err(Error::NoFreeSlot { .. }) => Ok(()),
+            Ok(_) | Err(Error::HeldBack { .. }) => Ok(()),
             Err(error) => self.leave_to_user(project, id, commit, &error, true),
         }
     }

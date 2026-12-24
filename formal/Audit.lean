@@ -22,7 +22,8 @@ def rules : List Name :=
     `Nook.nothing_starts_while_stopped,
     `Nook.at_most_limit_active, `Nook.conversation_needs_no_slot,
     `Nook.new_conversation_needs_no_slot,
-    `Nook.next_waits_for_nothing, `Nook.next_is_highest_then_oldest, `Nook.exactly_one_is_next,
+    `Nook.next_waits_for_nothing, `Nook.next_shares_no_files,
+    `Nook.next_is_highest_then_oldest, `Nook.exactly_one_is_next,
     `Nook.effective_exists, `Nook.effective_unique, `Nook.taken_over_through_two,
     `Nook.nothing_lower_goes_first, `Nook.urgent_stops_nothing]
 

@@ -449,6 +449,7 @@ fn write_pictures() {
                 asked_screens(scheme, size),
                 left_screens(scheme, size),
                 note_screens(scheme, size),
+                operations_screens(scheme, size),
                 queue_screens(scheme, size),
                 earlier_screens(scheme, size),
             ];

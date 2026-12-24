@@ -1,5 +1,5 @@
-//! The sandbox of an agent (#321), with a fake Claude Code that a daemon started. What the
-//! sandbox does is for the real one to show.
+//! The sandbox of an agent (#321), with a fake one that a daemon started. What the sandbox does
+//! is for the real one to show.
 
 mod common;
 
@@ -12,22 +12,25 @@ use nook_core::protocol::Request;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeClaude, TempHome, TestRepo, stderr_of, stdout_of, wait_until, write_executable,
+    Cli, FakeCli, TempHome, TestRepo, stderr_of, stdout_of, wait_until, write_executable,
 };
 use serde_json::{Value, json};
 
 /// The registered project `app`. Its agent `claude` has a sandbox, `open` has none, and the
-/// settings of `leaky` let commands out of it. All are the same fake Claude Code.
+/// settings of `leaky` let commands out of it. All are the same fake Claude Code. `codex` is a
+/// fake Codex with a sandbox that reaches no host.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
-    claude: FakeClaude,
+    claude: FakeCli,
+    codex: FakeCli,
 }
 
 impl Fixture {
     fn new() -> Self {
         let home = TempHome::new();
-        let claude = FakeClaude::write_to(&home.path().join("claude"));
+        let claude = FakeCli::write_to(&home.path().join("claude"), Cli::ClaudeCode);
+        let codex = FakeCli::write_to(&home.path().join("codex"), Cli::Codex);
         let bin = home.path().join("bin");
         fs::create_dir(&bin).expect("the directory should be created");
         for program in ["bwrap", "socat"] {
@@ -49,17 +52,27 @@ impl Fixture {
         let leaks = r#"'--settings', '{"sandbox":{"excludedCommands":["docker"]}}', "#;
         let agents = agent("claude", "", on) + &agent("open", "", "") + &agent("leaky", leaks, on);
         repo.write_nook_toml(&format!(
-            "{agents}[[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\nPATH = '{}:{path}'\n",
+            "{agents}[[agent]]\nname = \"codex\"\nkind = \"codex\"\ncommand = \"{}\"\n\
+             args = ['exec', '--sandbox', 'workspace-write', '--', '{{prompt}}']\nsandbox = true\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\nPATH = '{}:{path}'\n",
+            codex.path().display(),
             bin.display()
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
-        Self { home, repo, claude }
+        Self {
+            home,
+            repo,
+            claude,
+            codex,
+        }
     }
 
     /// Runs a task with `agent`, which writes a file if it starts.
     fn run(&self, agent: &str) {
-        self.claude.will_call(&[write_with("echo done > work")]);
+        for cli in [&self.claude, &self.codex] {
+            cli.will_call(&[write_with("echo done > work")]);
+        }
         self.nook(&["run", "--wait", "--agent", agent, "do it"]);
     }
 
@@ -146,6 +159,34 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         json["task"]["agent_runs"][0]["added"]["sandbox"],
         json!({ "hosts": ["crates.io", "*.example.com"] })
     );
+}
+
+/// Codex gets its sandbox in arguments, which the details list.
+#[test]
+fn codex_gets_its_sandbox_in_the_arguments_and_the_details_show_it() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.run("codex");
+
+    let results = fixture.codex.results().expect("the agent ran");
+    assert_eq!(results.len(), 1);
+    let status = fixture.nook(&["status", "1"]);
+    let shown = "a sandbox for its commands, which reach no host";
+    assert!(status.contains(shown), "{status}");
+    let json: Value =
+        serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).expect("it is JSON");
+    let added = json["task"]["agent_runs"][0]["added"]["args"].to_string();
+    let sandbox = json!([
+        "--sandbox",
+        "workspace-write",
+        "-c",
+        "sandbox_workspace_write.network_access=false",
+        "-c",
+        "approval_policy=\"never\"",
+    ]);
+    let sandbox = sandbox.to_string();
+    assert!(added.contains(sandbox.trim_matches(['[', ']'])), "{added}");
 }
 
 #[test]

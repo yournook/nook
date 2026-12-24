@@ -19,8 +19,8 @@ args = [
 interactive_args = ["--", "{prompt}"]
 timeout = "1h"
 
-# The gates that fail a task are the commands of .github/workflows/ci.yml. A test
-# compares them.
+# The gates are commands of .github/workflows/ci.yml, and a test compares them. The
+# mutation tests run only there, because they are too slow for the machine of a developer.
 [[gate]]
 name = "fmt"
 command = "cargo fmt --all --check"
@@ -35,15 +35,6 @@ timeout = "10m"
 name = "test"
 command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
 timeout = "30m"
-
-# The script says what it runs and why. The timeout is twice the time that a
-# change with 135 mutants took.
-[[gate]]
-name = "mutants"
-command = "scripts/mutants.sh"
-timeout = "45m"
-on_fail = "review"
-exclusive = true
 
 [[protect]]
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]

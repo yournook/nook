@@ -303,6 +303,33 @@ fn an_unknown_preset_lists_the_known_ones_and_registers_nothing() {
     assert!(!repo.path().join("nook.toml").exists());
 }
 
+#[test]
+fn the_agent_that_is_given_is_the_one_in_the_file() {
+    let home = TempHome::new();
+    for (args, kind) in [
+        (&[][..], "claude-code"),
+        (&["--agent", "codex"], "codex"),
+        (&["--agent", "codex", "--preset", "rust"], "codex"),
+    ] {
+        let repo = repo(&home, &format!("{kind}-{}", args.len()));
+        succeed(&init(&home, repo.path(), args));
+        repo.commit("add nook.toml");
+        let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
+            .expect("the file should be valid")
+            .config;
+        let kinds: Vec<_> = { config.agents.iter() }
+            .map(|agent| agent.kind.map(|kind| kind.name()))
+            .collect();
+        assert_eq!(kinds, [Some(kind)], "{args:?}");
+    }
+
+    let other = repo(&home, "other");
+    let stderr = fail(&init(&home, other.path(), &["--agent", "gemini"]));
+    let expected = "unknown kind \"gemini\", expected one of: \"claude-code\", \"codex\"";
+    assert!(stderr.contains(expected), "{stderr}");
+    assert!(!other.path().join("nook.toml").exists());
+}
+
 /// `nook init` in `dir` on a terminal that is large enough for the whole file.
 fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));

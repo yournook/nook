@@ -1,0 +1,175 @@
+//! Scripts that run hooks as the agents do that Nook supervises.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use nook_agent::{Kind, StartContext};
+use serde_json::{Value, json};
+
+use crate::agent::{quote, write_executable};
+
+/// An agent that runs hooks. A test that gets one says what holds for all of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cli {
+    /// It runs the hooks of its last `--settings`, unless `disableAllHooks` is in there:
+    /// `SessionStart`, and for each of its calls `PreToolUse` and, if that blocked nothing,
+    /// `PostToolUse` or `PostToolUseFailure`.
+    ClaudeCode,
+    /// It runs the hooks of its `-c` and of `config.toml` that the user trusts, and skips the
+    /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
+    /// that blocked nothing, `PostToolUse`.
+    Codex,
+}
+
+impl Cli {
+    /// What Nook knows about it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if Nook does not know it.
+    #[must_use]
+    pub fn kind(self) -> Kind {
+        let name = match self {
+            Self::ClaudeCode => "claude-code",
+            Self::Codex => "codex",
+        };
+        name.parse().expect("Nook knows the kind")
+    }
+
+    /// The call that writes the file `path`.
+    #[must_use]
+    pub fn write(self, path: &str) -> (&'static str, Value) {
+        match self {
+            Self::ClaudeCode => ("Write", json!({ "file_path": path, "content": "new text" })),
+            Self::Codex => {
+                let adds =
+                    format!("*** Begin Patch\n*** Add File: {path}\n+new text\n*** End Patch");
+                ("apply_patch", json!({ "command": adds }))
+            }
+        }
+    }
+}
+
+/// A fake [`Cli`]. Its calls are `call-1`, `call-2`, and so on. It runs the command of a `Bash`
+/// that no hook blocks, and nothing else.
+#[derive(Debug)]
+pub struct FakeCli {
+    cli: Cli,
+    dir: PathBuf,
+}
+
+impl FakeCli {
+    /// Writes the script into `dir`, which is created.
+    ///
+    /// # Panics
+    ///
+    /// Panics if that fails.
+    #[must_use]
+    pub fn write_to(dir: &Path, cli: Cli) -> Self {
+        fs::create_dir_all(dir).expect("the directory should be created");
+        let script = match cli {
+            Cli::ClaudeCode => concat!(env!("CARGO_MANIFEST_DIR"), "/claude.pl"),
+            Cli::Codex => concat!(env!("CARGO_MANIFEST_DIR"), "/codex.pl"),
+        };
+        let fake = Self {
+            cli,
+            dir: dir.to_owned(),
+        };
+        let text = format!(
+            "#!/bin/sh\nexec perl {} {} \"$@\"\n",
+            quote(script),
+            quote(&dir.to_string_lossy())
+        );
+        write_executable(&fake.path(), &text);
+        fake
+    }
+
+    /// The executable.
+    #[must_use]
+    pub fn path(&self) -> PathBuf {
+        self.dir.join("agent.sh")
+    }
+
+    /// Makes the next run call these tools with these inputs, and forgets the last one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_call(&self, calls: &[(&str, Value)]) {
+        let _ = fs::remove_file(self.dir.join("results.json"));
+        let calls = serde_json::to_string(calls).expect("the calls are JSON");
+        fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
+    }
+
+    /// Each call of the last run, with what the agent was told if a hook blocked it. An error
+    /// if no run has got to its end since [`FakeCli::will_call`].
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be read.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file is not what the script writes.
+    pub fn results(&self) -> std::io::Result<Vec<(String, Option<String>)>> {
+        let results = fs::read(self.dir.join("results.json"))?;
+        Ok(serde_json::from_slice(&results).expect("the results are JSON"))
+    }
+
+    /// Gives the user, whose home directory is `home`, a hook of their own that runs `command`
+    /// before each command of the agent, and returns the options that the agent needs for it.
+    /// If `runs_hooks` is false, the agent runs no hook at all, neither this one nor another.
+    ///
+    /// The hooks of `nook` run only if the user trusts them, where the agent asks for that.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a file cannot be written.
+    pub fn configure(
+        &self,
+        home: &Path,
+        command: &str,
+        nook: &Path,
+        runs_hooks: bool,
+    ) -> Vec<String> {
+        if self.cli == Cli::ClaudeCode {
+            let own = json!({ "disableAllHooks": !runs_hooks, "hooks": { "PreToolUse": [{
+                "matcher": "Bash",
+                "hooks": [{ "type": "command", "command": command }],
+            }] } });
+            return vec!["--settings".to_owned(), own.to_string()];
+        }
+        let dir = home.join(".codex");
+        fs::create_dir_all(&dir).expect("the directory should be created");
+        let config = dir.join("config.toml");
+        let own = format!(
+            "hooks.PreToolUse = [{{matcher = \"^Bash$\", hooks = [{{type = \"command\", command = \
+             {}}}]}}]\n",
+            json!(command)
+        );
+        fs::write(&config, own).expect("the configuration should be written");
+        if runs_hooks {
+            let mut trust = Command::new(self.path());
+            trust.env("HOME", home).env_remove("CODEX_HOME");
+            let trusted = trust.arg("trust").status();
+            assert!(trusted.expect("the script should run").success());
+            // As the user does, who adds the lines that Nook names.
+            let start = self.cli.kind().start(&StartContext {
+                args: &[],
+                sandbox: None,
+                environment: &BTreeMap::new(),
+                worktree: home,
+                files: home,
+                nook,
+            });
+            let [(_, lines)] = &start.expect("the agent can start").files[..] else {
+                panic!("not one file");
+            };
+            let own = fs::read_to_string(&config).expect("the configuration should be read");
+            fs::write(&config, own + lines).expect("the configuration should be written");
+        }
+        ["--sandbox", "workspace-write"].map(str::to_owned).to_vec()
+    }
+}

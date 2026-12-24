@@ -1,0 +1,229 @@
+//! Three projects with one scheduler. Their agents write their prompt into the file `order` when
+//! they start and end once there is a file `go`.
+
+use std::fs;
+use std::sync::Arc;
+use std::time::Duration;
+
+use nook_test_support::{TempHome, TestRepo, wait_until_exists};
+use tokio::time::timeout;
+
+use crate::event::Verdict;
+use crate::hold::Hold;
+use crate::paths::NookDir;
+use crate::project::ProjectName;
+use crate::scheduler::{NewTask, Scheduler, Work};
+use crate::supervisor::Supervisor;
+use crate::task::TaskState::{NeedsReview, Preparing, Queued};
+use crate::task::{Task, TaskId};
+
+struct Fixture {
+    repos: Vec<TestRepo>,
+    scheduler: Scheduler,
+    home: TempHome,
+}
+
+impl Fixture {
+    /// The projects `a`, `b`, and `c`, with two slots each, and `settings` for all of them.
+    fn new(settings: &str) -> Self {
+        let home = TempHome::new();
+        let dir = home.path().display();
+        let wait = wait_until_exists(&format!("\"{dir}/go\""));
+        let script = format!("echo \"$0\" >> \"{dir}/order\"\n{wait}");
+        let mut repos = Vec::new();
+        for name in ["a", "b", "c"] {
+            let repo = TestRepo::init(home.path().join(name));
+            repo.write_nook_toml(&format!(
+                "max_parallel = 2\n[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+                 args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n\
+                 interactive_args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n\
+                 [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
+            ));
+            repo.commit("initial commit");
+            home.register_project(name, repo.path());
+            repos.push(repo);
+        }
+        let nook = NookDir::new(home.nook_dir());
+        fs::write(nook.config_file(), settings).unwrap();
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        Self {
+            repos,
+            scheduler: Scheduler::new(nook, Arc::new(Supervisor::new()), environment),
+            home,
+        }
+    }
+
+    /// Asks for a task whose prompt is `name`, in the project with its first letter.
+    async fn request(&self, name: &str) -> Task {
+        let work = Work::Prompt(name.to_owned());
+        let new = NewTask::new(project_of(name), work);
+        self.scheduler.request(new).await.unwrap()
+    }
+
+    async fn talk(&self, name: &str) -> Task {
+        let work = Work::Conversation(Some(name.to_owned()));
+        let new = NewTask::new(project_of(name), work);
+        self.scheduler.request(new).await.unwrap()
+    }
+
+    /// Lets every agent end.
+    fn go(&self) {
+        fs::write(self.home.path().join("go"), "").unwrap();
+    }
+
+    /// Waits for the end of the task `id` of the project of `name`.
+    async fn end_of(&self, name: &str, id: u64) -> Task {
+        let project = project_of(name);
+        let ended = self.scheduler.wait(&project, TaskId::new(id).unwrap());
+        let ended = timeout(Duration::from_secs(60), ended).await;
+        ended.expect("the task should end").unwrap()
+    }
+
+    /// The prompts of the agents in the order in which they started.
+    fn order(&self) -> Vec<String> {
+        let order = fs::read_to_string(self.home.path().join("order")).unwrap();
+        // Nook adds longer lines to each prompt.
+        let names = order.lines().filter(|line| line.len() == 2);
+        names.map(str::to_owned).collect()
+    }
+
+    /// Why the next task of the project of `name` does not start.
+    async fn why(&self, name: &str) -> String {
+        let project = project_of(name);
+        let tasks = self.scheduler.tasks(&project).await.unwrap();
+        let next = self.scheduler.next_of(&project, &tasks).await.unwrap();
+        next.expect("a task waits").reason
+    }
+}
+
+impl Drop for Fixture {
+    /// Lets agents that still wait exit, even when the test panics.
+    fn drop(&mut self) {
+        let _ = fs::write(self.home.path().join("go"), "");
+    }
+}
+
+fn project_of(name: &str) -> ProjectName {
+    name[..1].parse().unwrap()
+}
+
+fn at_the_total(limit: usize) -> String {
+    let limit = limit.try_into().unwrap();
+    Hold::Total { limit }.to_string()
+}
+
+#[tokio::test]
+async fn the_limit_over_all_projects_holds_and_each_project_gets_its_turn() {
+    let fixture = Fixture::new("max_parallel_total = 1\n");
+    assert_eq!(fixture.request("a1").await.state, Preparing);
+    for name in ["a2", "a3", "a4", "b1", "b2", "c1"] {
+        let task = fixture.request(name).await;
+        assert_eq!(task.state, Queued, "{name}");
+        assert_eq!(task.reason, format!("waiting because {}", at_the_total(1)));
+    }
+    assert_eq!(fixture.why("b").await, at_the_total(1));
+
+    fixture.go();
+    for (project, last) in [("a", 4), ("b", 2), ("c", 1)] {
+        for id in 1..=last {
+            fixture.end_of(project, id).await;
+        }
+    }
+
+    // One at a time, so the order in the file is that of the starts.
+    let order = ["a1", "b1", "c1", "a2", "b2", "a3", "a4"];
+    assert_eq!(fixture.order(), order);
+}
+
+#[tokio::test]
+async fn the_tasks_of_all_projects_count_but_no_conversation_does() {
+    let fixture = Fixture::new("max_parallel_total = 2\n");
+    assert_eq!(fixture.talk("c1").await.state, Preparing);
+    assert_eq!(fixture.request("a1").await.state, Preparing);
+    assert_eq!(fixture.request("b1").await.state, Preparing);
+    assert_eq!(fixture.request("c2").await.state, Queued);
+    assert_eq!(fixture.talk("c3").await.state, Preparing);
+    fixture.go();
+    assert_eq!(fixture.end_of("c", 2).await.state, NeedsReview);
+}
+
+#[tokio::test]
+async fn without_the_limit_every_project_fills_its_own_slots() {
+    let fixture = Fixture::new("");
+    for project in ["a", "b", "c"] {
+        for state in [Preparing, Preparing, Queued] {
+            assert_eq!(fixture.request(project).await.state, state, "{project}");
+        }
+        assert_eq!(fixture.why(project).await, "all 2 slots are in use");
+    }
+}
+
+#[tokio::test]
+async fn a_project_that_cannot_be_read_does_not_keep_the_others_from_starting() {
+    let fixture = Fixture::new("max_parallel_total = 1\n");
+    for name in ["a1", "b1", "c1"] {
+        fixture.request(name).await;
+    }
+    let broken = &fixture.repos[1];
+    broken.write_nook_toml("max_parallel = 0\n");
+    broken.commit("break the settings");
+    fixture.go();
+    assert_eq!(fixture.end_of("c", 1).await.state, NeedsReview);
+    assert_eq!(fixture.order(), ["a1", "c1"]);
+}
+
+#[tokio::test]
+async fn at_the_limit_of_tasks_in_review_the_next_one_starts_after_a_decision() {
+    let fixture = Fixture::new("max_in_review = 1\n");
+    fixture.go();
+    fixture.request("a1").await;
+    fixture.end_of("a", 1).await;
+    let next = fixture.request("a2").await;
+    assert_eq!(next.state, Queued);
+    let why = "task 1 needs review, and max_in_review is 1";
+    assert_eq!(next.reason, format!("waiting because {why}"));
+    assert_eq!(fixture.why("a").await, why);
+    // It counts for each project.
+    assert_eq!(fixture.request("b1").await.state, Preparing);
+
+    let (first, approved) = (TaskId::new(1).unwrap(), Verdict::Approved { reason: None });
+    let decided = { &fixture.scheduler }.decide(project_of("a"), first, None, approved);
+    decided.await.unwrap();
+    assert_eq!(fixture.end_of("a", 2).await.state, NeedsReview);
+}
+
+#[tokio::test]
+async fn a_conversation_about_the_task_in_review_lets_the_next_one_start() {
+    let fixture = Fixture::new("max_in_review = 1\n");
+    fixture.go();
+    fixture.request("a1").await;
+    fixture.end_of("a", 1).await;
+    assert_eq!(fixture.request("a2").await.state, Queued);
+    let talk = { &fixture.scheduler }.start_conversation(project_of("a"), TaskId::new(1).unwrap());
+    talk.await.unwrap();
+    let store = fixture.scheduler.open_store(&project_of("a")).unwrap();
+    let next = store.task(TaskId::new(2).unwrap()).unwrap();
+    assert_ne!(next.state, Queued, "{next:?}");
+}
+
+#[tokio::test]
+async fn the_next_task_is_the_first_one_that_does_not_wait_for_files() {
+    let fixture = Fixture::new("");
+    let scoped = |scope: &'static str| async {
+        let new = NewTask {
+            scope: vec![scope.parse().unwrap()],
+            ..NewTask::new(project_of("a"), Work::Prompt("a1".to_owned()))
+        };
+        fixture.scheduler.request(new).await.unwrap().state
+    };
+    assert_eq!(scoped("src/**").await, Preparing);
+    assert_eq!(scoped("src/**").await, Queued);
+    assert_eq!(scoped("docs/**").await, Preparing);
+    assert_eq!(scoped("web/**").await, Queued);
+    let project = project_of("a");
+    let tasks = fixture.scheduler.tasks(&project).await.unwrap();
+    let next = fixture.scheduler.next_of(&project, &tasks).await.unwrap();
+    let next = next.expect("a task waits");
+    assert_eq!(next.task, TaskId::new(4).unwrap());
+    assert_eq!(next.reason, "all 2 slots are in use");
+}

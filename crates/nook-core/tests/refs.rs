@@ -147,9 +147,10 @@ impl Fixture {
             })
             .flatten()
             .filter(|signal| signal.kind == SignalKind::RefChanged)
-            .map(|signal| match signal.subject {
-                Some(Subject::Ref { name, old, new }) => RefChange { name, old, new },
-                subject => panic!("expected a ref: {subject:?}"),
+            .flat_map(|signal| match signal.subject {
+                Some(Subject::Ref { name, old, new }) => vec![RefChange { name, old, new }],
+                Some(Subject::Refs { refs }) => refs,
+                subject => panic!("expected refs: {subject:?}"),
             })
             .collect()
     }

@@ -23,4 +23,4 @@ pub use adapter::{Adapter, Arg, Start, StartContext, UsageQuery};
 pub use kind::{Kind, UnknownKind};
 pub use operation::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 pub use sandbox::Sandbox;
-pub use usage::{Limit, LimitKind, Report};
+pub use usage::{Limit, LimitKind, ReachedLimit, Report};

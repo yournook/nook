@@ -68,6 +68,8 @@ mod pull_request;
 mod recheck;
 #[path = "../recovery.rs"]
 mod recovery;
+#[path = "../refs.rs"]
+mod refs;
 #[path = "../rename.rs"]
 mod rename;
 #[path = "../retry.rs"]
@@ -76,6 +78,8 @@ mod retry;
 mod risk;
 #[path = "../run.rs"]
 mod run;
+#[path = "../run_file.rs"]
+mod run_file;
 #[path = "../sandbox.rs"]
 mod sandbox;
 #[path = "../scope.rs"]
@@ -96,5 +100,7 @@ mod transitions;
 mod trial;
 #[path = "../usage.rs"]
 mod usage;
+#[path = "../usage_limit.rs"]
+mod usage_limit;
 #[path = "../weakened_tests.rs"]
 mod weakened_tests;

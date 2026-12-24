@@ -146,17 +146,22 @@ fn find(message: &str) -> Option<AgentNote> {
 /// At least the last `limit` bytes of the file at `path` as clean text, and whether the
 /// file has more before them.
 pub(crate) fn end_of(path: &Path, limit: usize) -> io::Result<(String, bool)> {
+    let (bytes, is_cut) = read_end(path, limit)?;
+    // The rest of a character whose beginning was cut off.
+    let rest = bytes.iter().take(3).take_while(|byte| *byte & 0xc0 == 0x80);
+    let from = if is_cut { rest.count() } else { 0 };
+    Ok((clean(&String::from_utf8_lossy(&bytes[from..])), is_cut))
+}
+
+/// The last `limit` bytes of the file at `path`, and whether it has more before them.
+pub(crate) fn read_end(path: &Path, limit: usize) -> io::Result<(Vec<u8>, bool)> {
     let mut file = File::open(path)?;
     let limit = u64::try_from(limit).unwrap_or(u64::MAX);
     let start = file.metadata()?.len().saturating_sub(limit);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.take(limit).read_to_end(&mut bytes)?;
-    let is_cut = start > 0;
-    // The rest of a character whose beginning was cut off.
-    let rest = bytes.iter().take(3).take_while(|byte| *byte & 0xc0 == 0x80);
-    let from = if is_cut { rest.count() } else { 0 };
-    Ok((clean(&String::from_utf8_lossy(&bytes[from..])), is_cut))
+    Ok((bytes, start > 0))
 }
 
 /// The end of `text` of at most `limit` bytes, and whether it has more before that.
@@ -406,6 +411,7 @@ mod tests {
                 interrupted: false,
                 back_from: None,
                 more_time: Vec::new(),
+                usage_limit: None,
             })
         };
         let left = |text: &str| Event::NoteLeft(note(text));

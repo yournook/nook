@@ -14,7 +14,7 @@ mod ask;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-pub use nook_agent::{Limit, LimitKind, Report};
+pub use nook_agent::{Limit, LimitKind, ReachedLimit, Report};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::sleep;

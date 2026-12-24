@@ -58,6 +58,7 @@ sub run_hooks {
         session_id => 'fake',
         hook_event_name => $event,
         cwd => getcwd(),
+        transcript_path => "$dir/transcript.jsonl",
         %input,
     });
     my $tool = $input{tool_name} // '';
@@ -88,3 +89,7 @@ for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     }
 }
 spew("$dir/results.json", \@results);
+if (-e "$dir/failure") {
+    print slurp("$dir/failure");
+    exit 1;
+}

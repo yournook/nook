@@ -12,6 +12,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
@@ -82,10 +83,11 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
 /// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), 53 added
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
-/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), and 54 added
+/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
 /// [`Event::PriorityChanged`] and
-/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority).
-const VERSION: u32 = 54;
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 57 added
+/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit).
+const VERSION: u32 = 57;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -193,7 +195,7 @@ pub struct EventStore {
 }
 
 /// The tasks of a project as of the last event that was read.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Folded {
     /// The sequence number of that event, and when it was recorded. A database that took
     /// the place of this one does not have both.
@@ -396,6 +398,21 @@ impl Folded {
             settled.push((task.id, Event::StateChanged(change)));
         }
         Ok(settled)
+    }
+
+    /// The ID that the next new task gets.
+    fn next_id(&self) -> TaskId {
+        let id = self.last_task.map_or(1, |last| last.get() + 1);
+        TaskId::new(id).expect("it is not 0")
+    }
+
+    /// Fails if the path of the worktree is not UTF-8, and if a task that has not been closed
+    /// uses the branch or the worktree.
+    fn ensure_can_create(&self, created: &TaskCreated) -> Result<(), Error> {
+        if created.worktree.to_str().is_none() {
+            return Err(Error::non_utf8_path(&created.worktree));
+        }
+        self.ensure_not_in_use(&created.branch, &created.worktree)
     }
 
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
@@ -618,13 +635,9 @@ impl EventStore {
         init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
-            let id = tasks.last_task.map_or(1, |last| last.get() + 1);
-            let id = TaskId::new(id).expect("it is not 0");
+            let id = tasks.next_id();
             let created = init(tasks, id)?;
-            if created.worktree.to_str().is_none() {
-                return Err(Error::non_utf8_path(&created.worktree));
-            }
-            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
+            tasks.ensure_can_create(&created)?;
             Ok(Some((id, vec![Event::TaskCreated(created)])))
         })?;
         Ok(task.expect("the task was created"))
@@ -1123,8 +1136,8 @@ mod tests {
     use crate::dependency::Holder;
     use crate::event::{
         AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-        DiffSummary, Event, FileChange, RefChange, RefsChanged, SharedLink, TaskCreated,
-        WorktreePrepared,
+        DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink,
+        TaskCreated, WorktreePrepared,
     };
     use crate::hold::Limits;
     use crate::issue::event::samples::sample_blockers;
@@ -1511,6 +1524,7 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }],
+            heard: HeardOfRefs::NoChange,
         };
         store.record_refs_changed(id, changed).unwrap();
         let prompted = AgentPrompted {
@@ -1568,6 +1582,7 @@ mod tests {
             data(3),
             serde_json::json!({
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
+                "heard": "no_change",
             })
         );
         assert_eq!(rows[4].0, "agent_prompted");

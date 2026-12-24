@@ -1,7 +1,9 @@
 //! What asks for a decision of the user.
 
 use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{MatchedRiskRule, MovedTest, Place, Risk, Signal, SignalKind, Subject};
+use nook_core::event::{
+    MatchedRiskRule, MovedTest, Place, RefChange, Risk, Signal, SignalKind, Subject,
+};
 use nook_core::task::{Task, TaskState};
 
 use super::*;
@@ -41,6 +43,24 @@ pub(crate) fn moved_tests() -> Signal {
         SignalKind::TestWeakened,
         Some(Subject::MovedTests { tests }),
         "2 tests moved to 2 other files with the same code",
+    )
+}
+
+/// The signal for two branches that changed while the task ran.
+pub(crate) fn changed_refs() -> Signal {
+    let change = |name: &str, old: Option<&str>, new: Option<&str>| RefChange {
+        name: name.to_owned(),
+        old: old.map(str::to_owned),
+        new: new.map(str::to_owned),
+    };
+    let refs = vec![
+        change("refs/heads/a", None, Some("c0ffee")),
+        change("refs/heads/b", Some("ba5e"), None),
+    ];
+    signal(
+        SignalKind::RefChanged,
+        Some(Subject::Refs { refs }),
+        "2 branches or tags changed while the task ran, probably by the agent",
     )
 }
 

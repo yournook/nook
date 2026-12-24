@@ -386,7 +386,7 @@ mod tests {
         let status = ["status", "--porcelain"];
         let mut status = git_with_remote(Hooks::Off, &environment, repo.path(), status);
 
-        let status = status.output().unwrap();
+        let status = crate::spawn::output(&mut status).unwrap();
 
         assert_eq!(String::from_utf8_lossy(&status.stderr), "");
         assert!(status.status.success());

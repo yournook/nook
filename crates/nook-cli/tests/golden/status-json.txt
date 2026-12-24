@@ -1352,6 +1352,25 @@ $ nook status 9 --json
           "new": null
         },
         "detail": "about a ref"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "refs",
+          "refs": [
+            {
+              "name": "refs/heads/‮x",
+              "old": "ba5e",
+              "new": null
+            },
+            {
+              "name": "refs/tags/v1",
+              "old": null,
+              "new": "c0ffee"
+            }
+          ]
+        },
+        "detail": "about two refs"
       }
     ],
     "decision": null,
@@ -1522,6 +1541,25 @@ $ nook status 10 --json
           "new": null
         },
         "detail": "about a ref"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "refs",
+          "refs": [
+            {
+              "name": "refs/heads/‮x",
+              "old": "ba5e",
+              "new": null
+            },
+            {
+              "name": "refs/tags/v1",
+              "old": null,
+              "new": "c0ffee"
+            }
+          ]
+        },
+        "detail": "about two refs"
       }
     ],
     "decision": {
@@ -1697,6 +1735,25 @@ $ nook status 11 --json
           "new": null
         },
         "detail": "about a ref"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "refs",
+          "refs": [
+            {
+              "name": "refs/heads/‮x",
+              "old": "ba5e",
+              "new": null
+            },
+            {
+              "name": "refs/tags/v1",
+              "old": null,
+              "new": "c0ffee"
+            }
+          ]
+        },
+        "detail": "about two refs"
       }
     ],
     "decision": {

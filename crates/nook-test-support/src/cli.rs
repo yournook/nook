@@ -103,6 +103,19 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
+    /// Makes every later run of a [`Cli::ClaudeCode`] print `said` and exit with code 1 after
+    /// its calls, with `transcript` in the file of its conversation.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a file cannot be written.
+    pub fn will_fail(&self, said: &str, transcript: &str) {
+        let files = [("transcript.jsonl", transcript), ("failure", said)];
+        for (name, text) in files {
+            fs::write(self.dir.join(name), text).expect("the file should be written");
+        }
+    }
+
     /// Each call of the last run, with what the agent was told if a hook blocked it. An error
     /// if no run has got to its end since [`FakeCli::will_call`].
     ///

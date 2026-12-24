@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use nook_core::protocol::Request;
+use nook_core::task::LimitStop;
 use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
@@ -30,6 +31,10 @@ const NO_NUMBER: &str = "-";
 /// The columns of the last row that the usage leaves free at least: an empty one, the
 /// button `space keys`, which lists all others, and three empty ones around the usage.
 const FREE_COLUMNS: u16 = 16;
+
+/// The columns that the words for a reached limit leave free, if shorter ones are left: the
+/// buttons up to those that approve and reject a task, the name, and the empty ones around.
+const DECISION_COLUMNS: u16 = 60;
 
 /// How wide the dialog is at most.
 const WIDTH: u16 = 56;
@@ -82,7 +87,7 @@ fn left(at: SystemTime, now: SystemTime) -> String {
 
 /// When `at` is, for a person in `zone`: the time, and before it the day unless that is
 /// today.
-fn clock(at: SystemTime, now: SystemTime, zone: &TimeZone) -> Option<String> {
+pub(crate) fn clock(at: SystemTime, now: SystemTime, zone: &TimeZone) -> Option<String> {
     let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(zone.clone()));
     let (there, here) = (zoned(at)?, zoned(now)?);
     let format = if there.date() == here.date() {
@@ -127,25 +132,76 @@ fn parts(report: &Report, now: SystemTime, only_one: bool) -> Vec<(String, bool)
     shown.into_iter().map(|it| in_short(it, now)).collect()
 }
 
-/// Says the usage at the right end of `row`, and takes its place away from the row. Says
-/// nothing if no agent runs Claude Code as far as is known, or if the row is too narrow.
+/// Whether the limit at which an agent stopped still holds. It does not after its end, and if
+/// Claude Code said later that the limit is not even near, or that credits pay now. A share
+/// that is only a little too low can be from right before the limit.
+pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
+    let numbers = app.usage.as_ref().and_then(|it| it.numbers(app.clock));
+    let is_taken_back = numbers.is_some_and(|(at, report)| {
+        let mut limits = report.limits.iter();
+        let is_free = limits.any(|limit| limit.kind == stop.limit.kind && !limit.is_near);
+        at > stop.at && (is_free || report.credits == Some(true))
+    });
+    stop.limit.ends_at > app.clock && !is_taken_back
+}
+
+/// When an agent can work again, also for a person, if a limit is reached that stops every
+/// agent of the account. A limit of only one model does not. The task that stopped says it
+/// before Claude Code is asked again, whichever project it is of.
+fn reached_until(app: &App) -> Option<(SystemTime, String)> {
+    let stops_all = |kind| kind != LimitKind::Other;
+    let tasks = app.spaces.iter().flat_map(|space| space.live.tasks());
+    let stopped = tasks
+        .filter_map(|task| task.stopped_at_limit)
+        .filter(|stop| stops_all(stop.limit.kind) && still_holds(app, stop))
+        .map(|stop| stop.limit.ends_at);
+    let numbers = app.usage.as_ref().and_then(|it| it.numbers(app.clock));
+    let report = numbers.map(|(_, report)| report);
+    let told = report
+        .filter(|report| report.credits != Some(true))
+        .into_iter()
+        .flat_map(|report| &report.limits)
+        .filter(|limit| stops_all(limit.kind) && limit.percent >= 100 && !limit.is_over(app.clock))
+        .filter_map(|limit| limit.resets_at);
+    let at = stopped.chain(told).max()?;
+    Some((at, clock(at, app.clock, &app.zone)?))
+}
+
+/// Says the usage at the right end of `row`, and takes its place away from the row. At a
+/// limit it says until when no agent can work, in place of the numbers. Says nothing if no
+/// agent runs Claude Code as far as is known, or if the row is too narrow.
 pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
-    let Some(usage) = &app.usage else { return };
-    let is_used = match &usage.answer {
-        None => usage.asking,
-        Some(answer) => answer.finding != Finding::NotUsed,
-    };
     // Below the width of the columns, the buttons need the room.
     let only_one = app.layout == Layout::List;
-    let numbers = usage.numbers(app.clock);
-    let mut parts = numbers.map_or_else(Vec::new, |(_, it)| parts(it, app.clock, only_one));
-    if parts.is_empty() {
-        parts.push((NO_NUMBER.to_owned(), false));
-    }
+    let parts = if let Some((at, until)) = reached_until(app) {
+        let words = [
+            format!("! limit reached, no agent can work until {until}"),
+            format!("! limit until {until}"),
+        ];
+        let mut words = words.into_iter();
+        let fitting = words.find(|text| columns(text) + DECISION_COLUMNS <= row.width);
+        let text = fitting.unwrap_or_else(|| format!("! limit {}", left(at, app.clock)));
+        vec![(text, true)]
+    } else {
+        let Some(usage) = &app.usage else { return };
+        let is_used = match &usage.answer {
+            None => usage.asking,
+            Some(answer) => answer.finding != Finding::NotUsed,
+        };
+        if !is_used {
+            return;
+        }
+        let numbers = usage.numbers(app.clock);
+        let mut parts = numbers.map_or_else(Vec::new, |(_, it)| parts(it, app.clock, only_one));
+        if parts.is_empty() {
+            parts.push((NO_NUMBER.to_owned(), false));
+        }
+        parts
+    };
     // Two empty cells are after the name, and three between the parts.
     let widths = parts.iter().map(|(text, _)| 3 + columns(text));
     let width = columns(TOOL) + widths.sum::<u16>() - 1;
-    if !is_used || row.width < width + FREE_COLUMNS {
+    if row.width < width + FREE_COLUMNS {
         return;
     }
     row.take_right(1);
@@ -241,7 +297,12 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let dim = theme.fg(Hue::Dim);
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
-    let lines = lines(app.usage.as_ref(), app.clock, ui.look, room);
+    let mut lines = lines(app.usage.as_ref(), app.clock, ui.look, room);
+    // The numbers can be from before the limit.
+    if let Some((_, until)) = reached_until(app) {
+        let text = format!("No agent can work until {until}.");
+        lines.push(Line::Text(text, theme.bold(Hue::Yellow)));
+    }
     // The borders, an empty row, and the buttons.
     let wanted = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = wanted
@@ -315,12 +376,12 @@ fn draw_limit(ui: &mut Ui<'_>, mut row: Rect, limit: &Limit, app: &App) {
 #[cfg(test)]
 mod tests {
     use crate::asker::Want;
-    use nook_core::protocol::Request;
+    use nook_core::protocol::{Request, Response, Snapshot};
     use std::time::Duration;
 
     use jiff::tz::{TimeZone, offset};
     use nook_core::task::{TaskId, TaskState};
-    use nook_core::usage::{Finding, Limit, LimitKind, Usage};
+    use nook_core::usage::{Finding, Limit, LimitKind, Report, Usage};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     };
@@ -328,7 +389,7 @@ mod tests {
     use ratatui::style::Modifier;
 
     use super::{clock, left};
-    use crate::app::{App, Bottom};
+    use crate::app::{App, Bottom, Update};
     use crate::asker::Ask;
     use crate::fixtures::*;
     use crate::theme::Scheme;
@@ -480,16 +541,32 @@ mod tests {
         let many = results.details.task.id;
         let few = TaskId::new(20).unwrap();
         let usages = [
-            (first_try(), "claude  -", "claude  -"),
+            (first_try(), ["claude  -"; 3]),
+            (
+                usage([85, 99]),
+                [
+                    "claude  ! 99% 1d8h",
+                    "claude  ! 85% 3h41m   ! 99% 1d8h",
+                    "claude  ! 85% 3h41m   ! 99% 1d8h",
+                ],
+            ),
             (
                 usage([85, 100]),
-                "claude  ! 100% 1d8h",
-                "claude  ! 85% 3h41m   ! 100% 1d8h",
+                [
+                    "claude  ! limit 1d8h",
+                    "claude  ! limit until Sat 16:00",
+                    "claude  ! limit reached, no agent can work until Sat 16:00",
+                ],
             ),
         ];
-        for (usage, narrow, wide) in usages {
-            for size in [(80, 24), (100, 30), (120, 34), (160, 40)] {
-                let expected = if size.0 < 100 { narrow } else { wide };
+        for (usage, [narrow, middle, wide]) in usages {
+            for (size, expected) in [
+                ((80, 24), narrow),
+                ((100, 30), middle),
+                ((110, 34), wide),
+                ((120, 34), wide),
+                ((160, 40), wide),
+            ] {
                 let mut app = app(Scheme::Dark, tasks.clone());
                 app.usage = Some(usage.clone());
                 let mut counts = Vec::new();
@@ -522,7 +599,8 @@ mod tests {
                     }
                     counts.push(texts.len());
                 }
-                assert!(counts[0] >= counts[1], "{size:?}: {counts:?}");
+                // In a narrower row, more of the short names can fit.
+                assert!(size.0 < 160 || counts[0] >= counts[1], "{counts:?}");
             }
         }
     }
@@ -570,6 +648,117 @@ mod tests {
             assert!(screen.contains("─ Usage ─"), "{screen}");
             assert!(!screen.contains('%'), "{screen}");
         }
+    }
+
+    /// What the wide board says until `time`.
+    fn reached(time: &str) -> String {
+        format!("claude  ! limit reached, no agent can work until {time}")
+    }
+
+    /// Changes what Claude Code has just told.
+    fn change_report(app: &mut App, change: impl FnOnce(&mut Report)) {
+        let answer = app.usage.as_mut().unwrap().answer.as_mut().unwrap();
+        let Finding::Reported(report) = &mut answer.finding else {
+            unreachable!()
+        };
+        change(report);
+    }
+
+    #[test]
+    fn a_task_that_stopped_at_a_limit_says_it_without_any_answer_until_it_ends() {
+        for usage in [
+            None,
+            Some(first_try()),
+            Some(unavailable()),
+            Some(found(Finding::NotUsed)),
+        ] {
+            let mut app = board([5, 49]);
+            app.usage = usage;
+            put(&mut app, at_limit(1, LimitKind::FiveHours, HOUR * 3));
+            assert_eq!(said(&mut app, SIZE), reached("11:00"));
+            assert_eq!(said(&mut app, (80, 24)), "claude  ! limit until 11:00");
+            press_keys(&mut app, "u");
+            let shown = screen(&mut app, SIZE);
+            assert!(shown.contains(" No agent can work until 11:00."), "{shown}");
+        }
+
+        let mut app = board([5, 49]);
+        app.usage = None;
+        put(&mut app, at_limit(1, LimitKind::FiveHours, HOUR * 3));
+        let mut at = |after| text(render_at(&mut app, now() + after, SIZE).backend().buffer());
+        let shown = at(MINUTE * 179);
+        assert!(shown.ends_with(&reached("11:00")), "{shown}");
+        let shown = at(HOUR * 3);
+        assert!(!shown.contains("limit reached"), "{shown}");
+    }
+
+    #[test]
+    fn the_limit_that_ends_last_counts_and_that_of_one_model_does_not() {
+        let mut app = board([5, 49]);
+        app.usage = None;
+        put(&mut app, at_limit(1, LimitKind::Other, DAY * 3));
+        assert_eq!(said(&mut app, SIZE), "");
+        put(&mut app, at_limit(2, LimitKind::Week, DAY));
+        put(&mut app, at_limit(3, LimitKind::FiveHours, HOUR));
+        assert_eq!(said(&mut app, SIZE), reached("Sat 08:00"));
+    }
+
+    #[test]
+    fn a_task_of_another_project_says_it_too() {
+        let mut app = managing(Scheme::Dark);
+        app.usage = None;
+        let shown = app.spaces.shown().number;
+        let other = app.spaces.iter().map(|space| space.number);
+        let other = other.into_iter().find(|number| *number != shown).unwrap();
+        let tasks = vec![at_limit(1, LimitKind::FiveHours, HOUR * 3)];
+        let snapshot = Response::Snapshot(Snapshot { seq: 9, tasks });
+        app.daemon(other, Update::Message(snapshot));
+        assert_eq!(said(&mut app, SIZE), reached("11:00"));
+    }
+
+    #[test]
+    fn only_a_later_answer_that_is_clear_takes_a_limit_back() {
+        let numbers = "claude  79% 3h41m   49% 1d8h";
+        let stopped = |share, answered_before: bool| {
+            let mut app = board([share, 49]);
+            let mut task = at_limit(1, LimitKind::FiveHours, HOUR * 3);
+            if answered_before {
+                task.stopped_at_limit.as_mut().unwrap().at = now();
+            }
+            put(&mut app, task);
+            app
+        };
+        assert_eq!(said(&mut stopped(79, false), SIZE), numbers);
+        assert_eq!(said(&mut stopped(79, true), SIZE), reached("11:00"));
+        // The numbers can lag behind.
+        assert_eq!(said(&mut stopped(80, false), SIZE), reached("11:00"));
+
+        let mut paid = stopped(80, false);
+        change_report(&mut paid, |report| report.credits = Some(true));
+        assert!(said(&mut paid, SIZE).starts_with("claude  ! 80%"));
+    }
+
+    #[test]
+    fn a_report_says_a_limit_only_at_100_percent_if_no_credits_pay_and_it_has_an_end() {
+        let numbers = "claude  ! 100% 3h41m   49% 1d8h";
+        assert_eq!(said(&mut board([100, 49]), SIZE), reached("11:41"));
+        assert!(said(&mut board([99, 49]), SIZE).starts_with("claude  ! 99%"));
+
+        let mut paid = board([100, 49]);
+        change_report(&mut paid, |report| report.credits = Some(true));
+        assert_eq!(said(&mut paid, SIZE), numbers);
+
+        let mut endless = board([100, 49]);
+        change_report(&mut endless, |report| report.limits[0].resets_at = None);
+        assert_eq!(said(&mut endless, SIZE), "claude  ! 100%   49% 1d8h");
+
+        let mut over = board([100, 49]);
+        change_report(&mut over, |report| report.limits[0].resets_at = Some(now()));
+        assert_eq!(said(&mut over, SIZE), "claude  49% 1d8h");
+
+        let mut of_a_model = board([5, 49]);
+        change_report(&mut of_a_model, |report| report.limits[2].percent = 100);
+        assert_eq!(said(&mut of_a_model, SIZE), "claude  5% 3h41m   49% 1d8h");
     }
 
     #[test]

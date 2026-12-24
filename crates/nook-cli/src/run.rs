@@ -1,5 +1,8 @@
 //! `nook run`: hand a task to the daemon and, with `--wait`, stay until it ends.
 
+mod file;
+
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
@@ -22,17 +25,30 @@ use nook_client::text::one_line;
 use crate::task::change::priority_parser;
 use crate::{Here, session};
 
-// The exit codes of `nook run --wait`, which `RUN_EXIT_CODES` documents. They
+// The exit codes of `nook run --wait`, which `EXAMPLE_AND_EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
 const EXIT_TASK_FAILED: u8 = 4;
 const EXIT_TASK_ERROR: u8 = 5;
 const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
 
-const RUN_EXIT_CODES: &str = "\
+const EXAMPLE_AND_EXIT_CODES: &str = "\
+A file for --file:
+  [[task]]
+  name = \"table\"
+  prompt = \"Add the table for reminders\"
+
+  [[task]]
+  name = \"api\"
+  prompt = \"Use the table in the API\"
+  after = [\"table\"]
+  priority = \"urgent\"
+
 Exit codes:
   0  The task passed. Without --wait: the task was created. With --interactive:
-     you left the session or it ended, whatever the result of the task.
-  1  Nook could not create the task or wait for it.
+     you left the session or it ended, whatever the result of the task. With
+     --file: all tasks were created, or you answered no.
+  1  Nook could not create the task or wait for it. With --file, no task was
+     created then.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
   5  With --wait: the task ended in an error, or it was interrupted.
@@ -43,14 +59,18 @@ Exit codes:
 /// Prints the ID of the task and returns at once, unless --interactive or
 /// --wait is given. The daemon runs the agent and then the checks, on a branch
 /// and in a worktree of their own.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is an option of its own"
+)]
 #[derive(Debug, Args)]
-#[command(after_help = RUN_EXIT_CODES)]
+#[command(after_help = EXAMPLE_AND_EXIT_CODES)]
 pub struct RunArgs {
     /// What the agent is asked to do. Optional with --interactive and with
     /// --issue, where it comes after the text of the issue.
     #[arg(
         value_parser = NonEmptyStringValueParser::new(),
-        required_unless_present_any = ["interactive", "issue"]
+        required_unless_present_any = ["interactive", "issue", "file"]
     )]
     prompt: Option<String>,
     /// Start the task from the issue with this number on GitHub.
@@ -130,6 +150,41 @@ pub struct RunArgs {
     /// it to end.
     #[arg(long)]
     wait: bool,
+    /// Create all tasks that this TOML file describes, or none of them.
+    ///
+    /// Each [[task]] has a `prompt`, an `issue`, or both, and can have `after`,
+    /// `priority`, `agent`, `scope`, `branch`, and `title`, which mean the same as the
+    /// options. With a `name`, the others in the file can name it in `after`, in any
+    /// order. A task that exists is named by its number there, without quotes.
+    ///
+    /// Nook checks the whole file first and prints every mistake with its line. In a
+    /// terminal, it then shows the tasks in the order in which they will start, and
+    /// asks. docs/task-files.md says more.
+    #[arg(
+        long,
+        value_name = "PATH",
+        conflicts_with_all = [
+            "prompt", "issue", "interactive", "branch", "agent", "scope", "title", "after",
+            "priority", "wait",
+        ]
+    )]
+    file: Option<PathBuf>,
+    // clap does not apply `requires` if the user gave something that --file conflicts with, so
+    // what a task without a file needs is named here too.
+    /// With --file: create the tasks without asking.
+    #[arg(
+        long,
+        requires = "file",
+        conflicts_with_all = ["prompt", "issue", "interactive"]
+    )]
+    yes: bool,
+    /// With --file: print the tasks as JSON, and do not ask.
+    #[arg(
+        long,
+        requires = "file",
+        conflicts_with_all = ["prompt", "issue", "interactive"]
+    )]
+    json: bool,
 }
 
 /// Creates a task in the project of the current directory and prints its ID. With
@@ -147,7 +202,14 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         after,
         priority,
         wait,
+        file,
+        yes,
+        json,
     } = args;
+    if let Some(path) = file {
+        file::run(&path, file::Options { yes, json })?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if interactive {
         session::ensure_terminal()?;
     }
@@ -221,6 +283,12 @@ fn with_issue(
 
 fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
     let task = here.connection.request_task(request)?;
+    println!("{}", said(&task, None));
+    Ok(task)
+}
+
+/// Says that `task` was created, and what it does now. `name` is what its file calls it.
+fn said(task: &TaskReport, name: Option<&str>) -> String {
     let verb = match task.state {
         TaskState::Waiting => "created",
         TaskState::Queued => "queued",
@@ -233,12 +301,12 @@ fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
         let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
         hold.map_or_else(String::new, |hold| format!(", because {hold}"))
     };
-    println!(
-        "{verb} task {} on the branch {}{waits}",
+    let name = name.map_or_else(String::new, |name| format!(" \"{}\"", one_line(name)));
+    format!(
+        "{verb} task {}{name} on the branch {}{waits}",
         task.id,
         one_line(&task.branch)
-    );
-    Ok(task)
+    )
 }
 
 /// Creates the task and returns it once it has ended. The first Ctrl-C

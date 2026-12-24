@@ -54,7 +54,7 @@ Read the change, also if the task passed: in [the details of the task](terminal-
 | Passed | Review the pull request that Nook opened. `O` opens it. | Review the pull request that Nook opened. Its address is in `nook status <task-id>`. |
 | Needs review | Read each signal in the details. Then approve with `a`, or reject with `r`. | Read each signal in `nook status <task-id>`. Then run `nook task approve <task-id>`, or `nook task reject <task-id> --reason "..."`. |
 | Failed | Read the output of the gate in the details. Then press `t` to let the agent fix it, or `t` twice to run the task again with a text that you add. | Read the output with `nook task log <task-id> <gate>`. Then run `nook task fix <task-id>` to let the agent fix it, or `nook task retry <task-id> --prompt "..."` to run the task again with a text that you add. The agent also gets the first prompt, so write only what to add. |
-| Error | Read the reason in the details. Repair the cause, and press `t`. | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
+| Error | Read the reason in the details. Repair the cause, and press `t`. For `usage limit`, [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached). | Read the reason in `nook status <task-id>`. Repair the cause, and run `nook task retry <task-id>`. |
 
 [What you can do with a task](terminal-ui/actions.md) lists the keys and the commands that do the same. In the terminal UI, you can also press `i` to [talk with the agent](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) about a task in any of these states.
 

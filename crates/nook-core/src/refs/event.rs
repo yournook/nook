@@ -12,10 +12,27 @@ use crate::task::TaskId;
 
 /// The data of [`Event::RefsChanged`]. Refs other than the task branch, or shared Git
 /// settings, changed while the agent or the checks ran.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefsChanged {
-    /// Every changed ref, ordered by name. Never empty.
+    /// Every changed ref, ordered by name. Never empty in an event.
     pub changes: Vec<RefChange>,
+    /// What Nook heard of the agent of the run. Events older than this field do not tell.
+    #[serde(default)]
+    pub heard: HeardOfRefs,
+}
+
+/// Whether an agent told Nook of an operation that can change a branch or a tag. What a script
+/// or a program does when it runs is not heard.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeardOfRefs {
+    /// It told of one.
+    Change,
+    /// It told Nook what it does, and nothing of that can, or no agent ran.
+    NoChange,
+    /// Nook does not know what it did, because it has no kind or said nothing.
+    #[default]
+    Nothing,
 }
 
 /// The data of [`Event::RefsRead`]. What the refs and the Git settings were before the agent
@@ -38,7 +55,7 @@ pub struct RefsRead {
 /// A ref holds the hash of a commit, or of the tag object for an annotated tag.
 /// A symbolic ref holds `ref: ` and the name of the ref it points to. A setting
 /// holds a hash of its value, because the value can be a secret.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RefChange {
     /// The full name, such as `refs/heads/main`. The name of a setting does not
     /// start with `refs/`.
@@ -91,7 +108,7 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{RefChange, RefsChanged, RefsRead};
+    use super::{HeardOfRefs, RefChange, RefsChanged, RefsRead};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -106,6 +123,7 @@ pub(crate) mod samples {
                         old: Some("ba5e".to_owned()),
                         new: None,
                     }],
+                    heard: HeardOfRefs::NoChange,
                 }),
             ),
             sample_recorded(

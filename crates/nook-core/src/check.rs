@@ -55,7 +55,7 @@ use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
 use crate::event::{
     CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
-    PlannedCheck, RefChange, StateChanged,
+    PlannedCheck, RefsChanged, StateChanged,
 };
 use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EndedCheck, Facts};
@@ -191,7 +191,7 @@ pub async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: CheckRun<'_>,
-    changed_refs: impl Future<Output = Result<Vec<RefChange>, Error>>,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
     cancel: impl Future<Output = ()>,
 ) -> Result<Task, Error> {
     let id = run.task.id;
@@ -233,7 +233,7 @@ pub async fn run(
         let risk = judgment::risk(run.changes, &run.config.config.risk, &history.scope);
         // Those of earlier runs too, so that a recheck or a retry does not hide them.
         let ref_changes = history.runs.into_iter().flat_map(|run| run.ref_changes);
-        let ref_changes: Vec<RefChange> = ref_changes.flatten().collect();
+        let ref_changes: Vec<RefsChanged> = ref_changes.collect();
         let signals = judgment::signals(&Facts {
             changes: run.changes,
             checks: &checks,

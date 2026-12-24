@@ -5,13 +5,16 @@
 
 mod hook;
 mod sandbox;
+mod transcript;
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::text::short_line;
 use crate::usage::NEAR;
-use crate::{Adapter, Hook, Limit, LimitKind, Report, Sandbox, Start, StartContext, UsageQuery};
+use crate::{
+    Adapter, Hook, Limit, LimitKind, ReachedLimit, Report, Sandbox, Start, StartContext, UsageQuery,
+};
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
 
@@ -86,6 +89,10 @@ impl Adapter for ClaudeCode {
             env: &[("DISABLE_AUTOUPDATER", "1")],
             read,
         })
+    }
+
+    fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
+        transcript::reached_limit(transcript)
     }
 }
 

@@ -165,6 +165,13 @@ impl Holder {
     }
 }
 
+/// Names it with its state: `task 12 (failed)`.
+impl fmt::Display for Holder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.describe(&[]))
+    }
+}
+
 /// Those of the tasks in `after` that are not done, in the same order. A task without a
 /// state is one that cannot be read, so it counts as one that went wrong.
 pub fn holders(

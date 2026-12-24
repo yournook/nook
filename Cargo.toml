@@ -15,6 +15,7 @@ nook-client = { path = "crates/nook-client" }
 nook-core = { path = "crates/nook-core" }
 nook-presets = { path = "crates/nook-presets" }
 nook-shell = { path = "crates/nook-shell" }
+nook-test-reader = { path = "crates/nook-test-reader" }
 nook-test-support = { path = "crates/nook-test-support" }
 nook-tui = { path = "crates/nook-tui" }
 clap = { version = "4", features = ["derive"] }
@@ -23,6 +24,9 @@ anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 toml = "1"
+tree-sitter = "0.25"
+tree-sitter-go = "0.25"
+tree-sitter-language = "0.1"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 base64 = "0.22"
 glob = "0.3"

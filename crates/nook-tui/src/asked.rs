@@ -256,6 +256,7 @@ fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>)
 
 #[cfg(test)]
 mod tests {
+    use nook_core::config::Sandbox;
     use nook_core::event::AgentExtended;
     use nook_core::issue::Issue;
     use nook_core::note::FORM;
@@ -409,16 +410,32 @@ mod tests {
         run.added = AgentExtended {
             args: vec!["--settings".to_owned(), "{}".to_owned()],
             variables: vec!["AGENT_CONFIG".to_owned()],
+            sandbox: None,
         };
-        let expected = [
-            "Fix a",
-            "",
-            "Nook added to the start of the agent:",
-            "--settings",
-            "{}",
-            "the variable AGENT_CONFIG",
-        ];
-        assert_eq!(shown(&details(vec![run])), expected);
+        let expected = |sandbox| {
+            [
+                "Fix a",
+                "",
+                "Nook added to the start of the agent:",
+                sandbox,
+                "--settings",
+                "{}",
+                "the variable AGENT_CONFIG",
+            ]
+        };
+        assert_eq!(shown(&details(vec![run.clone()])), expected("no sandbox"));
+
+        run.added.sandbox = Some(Sandbox { hosts: Vec::new() });
+        let reaches_nothing = "a sandbox for its commands, which reach no host";
+        assert_eq!(
+            shown(&details(vec![run.clone()])),
+            expected(reaches_nothing)
+        );
+
+        let hosts = ["crates.io", "*.example.com"].map(str::to_owned).to_vec();
+        run.added.sandbox = Some(Sandbox { hosts });
+        let reaches = "a sandbox for its commands, which reach only crates.io, *.example.com";
+        assert_eq!(shown(&details(vec![run])), expected(reaches));
     }
 
     #[test]

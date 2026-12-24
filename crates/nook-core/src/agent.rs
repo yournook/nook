@@ -309,6 +309,7 @@ async fn command<'h, 'a>(
         Some(kind) => {
             kind.start(&StartContext {
                 args,
+                sandbox: run.agent.sandbox.as_ref(),
                 environment: run.environment.variables(),
                 worktree: &run.task.worktree,
                 files: &task_log::agent_files(run.logs),
@@ -329,7 +330,7 @@ async fn command<'h, 'a>(
     if let Some(asking) = &asking {
         start.env.extend(asking.variables());
     }
-    let added = AgentExtended::of(&start);
+    let added = AgentExtended::of(&start, run.agent.sandbox.clone());
     if !added.is_empty() {
         store.record_agent_extended(run.task.id, added)?;
     }
@@ -452,6 +453,7 @@ mod tests {
                 command: script.path().display().to_string(),
                 args: Vec::new(),
                 interactive_args: Some(Vec::new()),
+                sandbox: None,
                 timeout: Duration::from_secs(60),
                 file: ConfigFile::Project,
             };

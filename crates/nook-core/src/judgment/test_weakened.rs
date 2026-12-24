@@ -1,9 +1,9 @@
-//! A Rust test was removed, runs less often, or asserts less, or tests moved to other
-//! files.
+//! A test was removed, runs less often, or asserts less, or tests moved to other files.
 //!
-//! A test is known by its file, its modules, and its name. One that is gone from
-//! there is no signal if the same file has a new test with the same code, which
-//! is then the same test with another name or in another module.
+//! The tests of every language are compared in the same way, those of Rust apart from the
+//! others. A test is known by its file, what it is in, such as a module, and its name. One
+//! that is gone from there is no signal if the same file has a new test with the same code,
+//! which is then the same test with another name or in another module.
 //!
 //! A test that moved to another file is a signal, because nothing here shows that the
 //! other file is compiled. All tests that moved with their name and their code, and are
@@ -21,27 +21,36 @@
 
 use std::collections::BTreeSet;
 
+use nook_test_reader::{Test, TestFile};
+
 use super::Facts;
 use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
-use crate::rust_tests::RustTest;
 
 /// A test and the path of its file.
-type Located<'a> = (&'a str, &'a RustTest);
+type Located<'a> = (&'a str, &'a Test);
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
+    let mut signals = compare(facts.rust_files, "ignored");
+    signals.extend(compare(facts.other_files, "skipped"));
+    signals
+}
+
+/// The signals for the tests in `files`. `ignored` is what people call a test that never runs.
+fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
+    let weaker = |old: &Test, new: &Test| weaker(old, new, ignored);
     let mut signals = Vec::new();
     let mut gone: Vec<Located<'_>> = Vec::new();
     let mut added: Vec<Located<'_>> = Vec::new();
-    for file in facts.rust_files {
+    for file in files {
         let (Ok(before), Ok(after)) = (&file.before, &file.after) else {
             continue;
         };
         let path = file.path.as_str();
-        let mut unmatched: Vec<&RustTest> = after.iter().collect();
-        let mut missing: Vec<&RustTest> = before.iter().collect();
+        let mut unmatched: Vec<&Test> = after.iter().collect();
+        let mut missing: Vec<&Test> = before.iter().collect();
         for same_conditions in [true, false] {
             missing.retain(|old| {
-                let is_it = |new: &&RustTest| {
+                let is_it = |new: &&Test| {
                     new.name == old.name && (!same_conditions || new.conditions == old.conditions)
                 };
                 let Some(index) = unmatched.iter().position(is_it) else {
@@ -57,7 +66,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
             });
         }
         for old in missing {
-            let same = |new: &&RustTest| new.code == old.code && weaker(old, new).is_none();
+            let same = |new: &&Test| new.code == old.code && weaker(old, new).is_none();
             match unmatched.iter().position(same) {
                 Some(index) => drop(unmatched.remove(index)),
                 None => gone.push((path, old)),
@@ -94,7 +103,7 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
         let is_it = |(_, new): &Located<'_>| {
             new.short_name() == old.short_name()
                 && new.code == old.code
-                && weaker(old, new).is_none()
+                && weaker(old, new, "").is_none()
         };
         let Some(at) = added.iter().position(is_it) else {
             return true;
@@ -134,13 +143,14 @@ fn signal((path, test): Located<'_>, detail: String) -> Signal {
     }
 }
 
-/// How `new` shows less than `old`, as what follows the name of the test.
-fn weaker(old: &RustTest, new: &RustTest) -> Option<String> {
+/// How `new` shows less than `old`, as what follows the name of the test. `ignored` is what
+/// people call a test that never runs.
+fn weaker(old: &Test, new: &Test, ignored: &str) -> Option<String> {
     let mut changes = Vec::new();
     let is_new = |condition: &String| !old.conditions.contains(condition);
     if !old.is_ignored {
         if new.is_ignored {
-            changes.push("is now ignored".to_owned());
+            changes.push(format!("is now {ignored}"));
         } else if new.conditions.iter().any(is_new) {
             let which = if old.conditions.is_empty() {
                 "a"

@@ -86,6 +86,9 @@ impl Project {
             ("gofmt", GOFMT),
             ("bundle", BUNDLE),
             ("uv", UV),
+            // The sandbox of the agent needs them on Linux.
+            ("bwrap", "#!/bin/sh\n"),
+            ("socat", "#!/bin/sh\n"),
         ] {
             write_executable(&bin.join(name), script);
         }

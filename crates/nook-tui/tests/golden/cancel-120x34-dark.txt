@@ -31,7 +31,7 @@
                      ││ Update the changelog for 0.4.0                                                                 │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   D drop   n new   o task
+  space keys   enter open   C change   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -387,13 +387,17 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-34 on surface
-33:35-35 on panel
-33:36-36 on surface
-33:37-37 yellow on surface bold
-33:38-42 on surface
-33:43-43 on panel
-33:44-44 on surface
-33:45-45 yellow on surface bold
-33:46-51 on surface
-33:52-119 on panel
+33:29-36 on surface
+33:37-37 on panel
+33:38-38 on surface
+33:39-39 yellow on surface bold
+33:40-45 on surface
+33:46-46 on panel
+33:47-47 on surface
+33:48-48 yellow on surface bold
+33:49-53 on surface
+33:54-54 on panel
+33:55-55 on surface
+33:56-56 yellow on surface bold
+33:57-62 on surface
+33:63-119 on panel

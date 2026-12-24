@@ -70,7 +70,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
     let has_room = body.height >= ROWS_FOR_ACTIONS;
-    let is_small = |action| matches!(action, Action::Recheck | Action::Close | Action::Drop);
+    let is_small = |action| {
+        matches!(
+            action,
+            Action::Change | Action::Recheck | Action::Close | Action::Drop
+        )
+    };
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
         .into_iter()
         .partition(|&action| has_room && !is_small(action));
@@ -167,6 +172,7 @@ fn large_buttons(
         Action::Approve => "Approve".to_owned(),
         Action::Reject => "Reject".to_owned(),
         Action::Stop => "Stop".to_owned(),
+        Action::Change => "Change".to_owned(),
         Action::Fix => "Fix".to_owned(),
         Action::Retry => "Run again".to_owned(),
         Action::Update => "Update".to_owned(),

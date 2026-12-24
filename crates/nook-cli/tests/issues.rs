@@ -170,7 +170,7 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "New task for issue #52");
     terminal.send(b" Keep it short.");
     terminal.wait_for_text(LONG, "fixes #7. Keep it short.");
-    terminal.wait_for_text(LONG, "branch   limit-the-login ");
+    terminal.wait_for_text(LONG, "branch     limit-the-login ");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Created task 1 on limit-the-login.");
     let task = fixture.store().task(id()).unwrap();
@@ -414,14 +414,16 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     terminal.send(OTHER_TAB);
     terminal.wait_for_text(LONG, "#3    --dangerously-skip");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Issue #3: --dangerously-skip");
+    // The last line of the text. What is above it is drawn before it.
+    terminal.wait_for_text(LONG, "\"args\" = []");
     let screen = terminal.screen_text();
-    for intact in ["nook app", "New task for issue #3", "\"args\" = []"] {
+    let title = "Issue #3: --dangerously-skip";
+    for intact in ["nook app", "New task for issue #3", title] {
         assert!(screen.contains(intact), "no {intact:?} on:\n{screen}");
     }
     // The user changes the name of the branch.
     terminal.send(b"\t\t\t-x");
-    terminal.wait_for_text(LONG, "branch   dangerously-skip-x ");
+    terminal.wait_for_text(LONG, "branch     dangerously-skip-x ");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Created task 1 on dangerously-skip-x.");
     let task = fixture.store().task(id()).unwrap();

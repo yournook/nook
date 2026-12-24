@@ -76,9 +76,25 @@ pub fn describe_stuck(holders: &[Holder], stuck_behind: &[Holder]) -> String {
     format!("{text}, stuck behind {}", others.join(", "))
 }
 
+/// Says which tasks would wait for each other if `id` needed the tasks in `after`, or `None`
+/// if there would be no circle. `after_of` gives what another task needs.
+pub fn describe_circle<'a>(
+    id: TaskId,
+    after: &'a [TaskId],
+    after_of: impl Fn(TaskId) -> &'a [TaskId],
+) -> Option<String> {
+    let circle = circle(id, after, after_of)?;
+    let tasks = circle.iter().chain([&id]).map(|id| format!("task {id}"));
+    let tasks: Vec<_> = tasks.collect();
+    Some(format!(
+        "the tasks would wait for each other in a circle: {}",
+        tasks.join(" needs ")
+    ))
+}
+
 /// The tasks of the circle that there would be if `id` needed the tasks in `after`, from
 /// `id` on, each one before one that it needs. `after_of` gives what another task needs.
-pub(crate) fn circle<'a>(
+fn circle<'a>(
     id: TaskId,
     after: &'a [TaskId],
     after_of: impl Fn(TaskId) -> &'a [TaskId],

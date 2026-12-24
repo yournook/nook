@@ -308,13 +308,8 @@ impl Folded {
     /// Fails unless the task `id` can need the tasks in `after`.
     fn ensure_can_need(&self, id: TaskId, after: &[TaskId]) -> Result<(), Error> {
         let after_of = |id| self.tasks.get(&id).map_or(&[][..], |task| &task.after);
-        if let Some(circle) = dependency::circle(id, after, after_of) {
-            let tasks = circle.iter().chain([&id]).map(|id| format!("task {id}"));
-            let tasks: Vec<_> = tasks.collect();
-            return Err(Error::other(format!(
-                "the tasks would wait for each other in a circle: {}",
-                tasks.join(" needs ")
-            )));
+        if let Some(circle) = dependency::describe_circle(id, after, after_of) {
+            return Err(Error::other(circle));
         }
         after.iter().try_for_each(|&id| self.task(id).map(|_| ()))
     }

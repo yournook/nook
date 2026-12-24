@@ -5,9 +5,9 @@
   │ The line on a card     │ a approve   Accepts every reason. Its branch is │h
   │ Gates                  │             then pushed, never merged.          │h
   │ Approve, reject, drop  │ r reject    Says what is wrong. The task stays. │m
-  │ Talking to the agent   │ t fix       The agent fixes what is wrong, or   │h
- W│ GitHub                 │             runs again.                         │
-  │ Agents                 │ c recheck   Only the gates run again.           │s
+  │ Talking to the agent   │ t fix       The agent fixes it, or runs again.  │h
+ W│ GitHub                 │ c recheck   Only the gates run again.           │
+  │ Agents                 │ C change    Its priority and earlier tasks.     │s
   │ Keys                   │ s stop      Stops the agent or the gates.       │m
   │                        │ D drop      Ends it. Keeps its branch and logs. │m
   │                        │                                                 │m
@@ -128,7 +128,11 @@
 8:2-2 blue on panel
 8:3-26 on panel
 8:27-27 line on panel
-8:28-76 on panel
+8:28-28 on panel
+8:29-29 blue on panel bold
+8:30-30 on panel
+8:31-37 blue on panel bold
+8:38-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-26 on panel
@@ -136,8 +140,8 @@
 9:28-28 on panel
 9:29-29 blue on panel bold
 9:30-30 on panel
-9:31-37 blue on panel bold
-9:38-76 on panel
+9:31-36 blue on panel bold
+9:37-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel

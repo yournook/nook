@@ -12,7 +12,6 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
-use nook_core::queue::Priority;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -26,6 +25,7 @@ use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
 use crate::reader::Reading;
+use crate::schedule::Schedule;
 use crate::ui::Does;
 
 /// What a dialog says when a click beside it would close it and lose what the user
@@ -79,6 +79,9 @@ pub(crate) enum Row {
     Find,
     /// The title of an issue.
     Title,
+    Priority,
+    /// The tasks that have to be done before this one starts.
+    After,
 }
 
 #[derive(Debug)]
@@ -110,6 +113,7 @@ pub(crate) struct Form {
     run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) issue: ForIssue,
+    pub(crate) schedule: Schedule,
     /// Where the text of a new task comes from.
     pub(crate) way: Way,
     pub(crate) picker: Picker,
@@ -251,6 +255,7 @@ impl Form {
             run: None,
             fix: ForFix::default(),
             issue: ForIssue::default(),
+            schedule: Schedule::default(),
             way: Way::Write,
             picker: Picker::new(),
             talks: false,
@@ -272,7 +277,16 @@ impl Form {
     pub(crate) fn rows(&self) -> &'static [Row] {
         match self.purpose {
             Purpose::New if self.way == Way::Pick => &[Row::Find],
-            Purpose::New => &[Row::Text, Row::Agent, Row::Talk, Row::Branch, Row::Scope],
+            Purpose::New => &[
+                Row::Text,
+                Row::Agent,
+                Row::Talk,
+                Row::Branch,
+                Row::Scope,
+                Row::Priority,
+                Row::After,
+            ],
+            Purpose::Act(Action::Change, _) => &[Row::Priority, Row::After],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Approve | Action::Reject | Action::Close | Action::Drop, _) => {
@@ -439,13 +453,16 @@ impl Form {
     }
 
     pub(crate) fn field_mut(&mut self) -> Option<&mut Field> {
+        if let Some(list) = &mut self.schedule.list {
+            return Some(&mut list.find);
+        }
         match self.row? {
             Row::Text => Some(&mut self.text),
             Row::Branch => Some(&mut self.branch),
             Row::Scope => Some(&mut self.scope),
             Row::Find => Some(&mut self.picker.find),
             Row::Title => Some(&mut self.issue.title),
-            Row::Agent | Row::Talk | Row::Draft | Row::Method => None,
+            Row::Agent | Row::Talk | Row::Draft | Row::Method | Row::Priority | Row::After => None,
         }
     }
 
@@ -456,6 +473,7 @@ impl Form {
             || self.picker.has_text()
             || self.own_branch().is_some()
             || !self.scope.text().is_empty()
+            || self.schedule.change().is_some()
     }
 
     /// The name of the branch, if the user typed or changed it.
@@ -564,7 +582,11 @@ impl App {
             _ => String::new(),
         };
         let number = overview.pull_request.as_ref().map(|open| open.number);
+        let schedule = Schedule::of(overview);
         self.open_form(Purpose::Act(action, id), &first, text);
+        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Change) {
+            form.schedule = schedule;
+        }
         if let Some(form) = self.form.as_mut().filter(|_| action == Action::Close) {
             form.closes = number;
         }
@@ -755,6 +777,7 @@ impl App {
             return;
         };
         match key.code {
+            _ if form.schedule.list.is_some() => self.list_key(&mut form, key),
             KeyCode::Esc => return,
             KeyCode::Enter if key.modifiers.is_empty() && form.way == Way::Pick => {
                 if self.pick(&mut form) {
@@ -798,6 +821,18 @@ impl App {
                     }
                     KeyCode::Left | KeyCode::Right if form.row == Some(Row::Method) => {
                         form.merge.turn(code == KeyCode::Right);
+                    }
+                    KeyCode::Left | KeyCode::Right if form.row == Some(Row::Priority) => {
+                        form.schedule.turn(code == KeyCode::Right);
+                    }
+                    KeyCode::Char(' ' | '\u{3000}') if form.row == Some(Row::After) => {
+                        form.schedule.open_list();
+                    }
+                    KeyCode::Char('x') if !self.given_up(&form).is_empty() => {
+                        self.take_given_up_away(&mut form);
+                    }
+                    KeyCode::Char('D') if !self.given_up(&form).is_empty() => {
+                        return self.act(Action::Drop, "");
                     }
                     KeyCode::Char(' ') if form.row == Some(Row::Draft) => {
                         form.pull_request.draft = !form.pull_request.draft;
@@ -885,31 +920,22 @@ impl App {
                     Way::Issue(issue) => Some(issue.clone()),
                     Way::Write | Way::Pick => None,
                 };
-                return Ok(if form.talks {
-                    Request::Run(NewTask {
-                        project,
-                        branch,
-                        agent: agent(),
-                        scope,
-                        work: Work::Conversation((!is_empty).then(|| text.to_owned())),
-                        issue,
-                        title: None,
-                        after: Vec::new(),
-                        priority: Priority::Normal,
-                    })
+                let work = if form.talks {
+                    Work::Conversation((!is_empty).then(|| text.to_owned()))
                 } else {
-                    Request::Run(NewTask {
-                        project,
-                        branch,
-                        agent: agent(),
-                        scope,
-                        work: Work::Prompt(text.to_owned()),
-                        issue,
-                        title: None,
-                        after: Vec::new(),
-                        priority: Priority::Normal,
-                    })
-                });
+                    Work::Prompt(text.to_owned())
+                };
+                return Ok(Request::Run(NewTask {
+                    project,
+                    branch,
+                    agent: agent(),
+                    scope,
+                    work,
+                    issue,
+                    title: None,
+                    after: form.schedule.after.iter().copied().collect(),
+                    priority: form.schedule.priority,
+                }));
             }
         };
         Ok(match action {
@@ -938,6 +964,11 @@ impl App {
                 },
             },
             Action::Stop => Request::StopTask { project, task },
+            Action::Change => Request::ChangeTask {
+                project,
+                task,
+                change: form.schedule.change().ok_or("Nothing is changed yet.")?,
+            },
             Action::Update => Request::UpdateTask { project, task },
             Action::Recheck => {
                 self.ensure_seen(form, task, "results")?;
@@ -1176,6 +1207,8 @@ impl App {
                 self.details = None;
                 self.close_talk();
             }
+            // The user sees where the task is now.
+            Purpose::Act(Action::Change, _) => return,
             // What it means for the task comes from GitHub, so the user stays here.
             Purpose::Act(Action::Merge | Action::Close, _) => {
                 if task.state.is_closed() {
@@ -1309,6 +1342,9 @@ impl App {
                 }
                 Does::Row(row) => {
                     form.row = Some(row);
+                    if row == Row::After {
+                        form.schedule.open_list();
+                    }
                     form.pull_request.draft ^= row == Row::Draft;
                     form.talks ^= row == Row::Talk;
                 }
@@ -1321,6 +1357,11 @@ impl App {
                     form.row = Some(Row::Method);
                     form.merge.chosen = Some(method);
                 }
+                Does::Priority(priority) => {
+                    form.row = Some(Row::Priority);
+                    form.schedule.priority = priority;
+                }
+                Does::After(task) => app.switch_after(form, task),
                 _ => {}
             }
             false
@@ -1328,8 +1369,12 @@ impl App {
     }
 
     /// A click beside the open dialog closes it, unless it has something that the user
-    /// wrote.
+    /// wrote. From the list of tasks, it only goes back to the dialog.
     pub(crate) fn leave_dialog(&mut self) {
+        if let Some(form) = self.form.as_mut().filter(|it| it.schedule.list.is_some()) {
+            form.leave_list();
+            return;
+        }
         let (has_text, sending, error) = match (&mut self.form, &mut self.project_form) {
             (Some(form), _) => (form.has_text(), form.sending, &mut form.error),
             (None, Some(form)) => (form.has_text(), form.sending, &mut form.error),
@@ -1345,16 +1390,18 @@ impl App {
 
     /// The wheel over the open dialog moves its list, or its reasons.
     pub(crate) fn scroll_form(&mut self, steps: isize) {
-        let Some(form) = &mut self.form else {
-            return;
-        };
-        if form.way == Way::Pick {
-            form.picker.step(steps);
-        } else if steps < 0 {
-            form.scroll = form.scroll.saturating_sub(1);
-        } else {
-            form.scroll += 1;
-        }
+        self.change_form(|app, form| {
+            if form.schedule.list.is_some() {
+                app.step_in_list(form, steps);
+            } else if form.way == Way::Pick {
+                form.picker.step(steps);
+            } else if steps < 0 {
+                form.scroll = form.scroll.saturating_sub(1);
+            } else {
+                form.scroll += 1;
+            }
+            false
+        });
     }
 }
 
@@ -1517,7 +1564,8 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             return Bottom::Wrong(one_line(&error.to_string()));
         }
         Purpose::New if waits => {
-            format!("Created task {id} on {}. It waits for a slot.", task.branch)
+            let branch = &task.branch;
+            format!("Created task {id} on {branch}. It waits for {for_what}.")
         }
         Purpose::New => format!("Created task {id} on {}.", task.branch),
         Purpose::Act(Action::Approve, _) if is_pushed => {
@@ -1537,6 +1585,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             return Bottom::Message(format!("Task {id} has ended, and is {}.", task.state));
         }
         Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
+        Purpose::Act(Action::Change, _) if waits => {
+            format!("Changed task {id}. It waits for {for_what}.")
+        }
+        Purpose::Act(Action::Change, _) => format!("Changed task {id}. It starts now."),
         Purpose::Act(Action::Fix, _) if waits => {
             format!("Task {id} waits for {for_what} and is then fixed.")
         }

@@ -46,6 +46,8 @@ mod projects;
 mod projects_view;
 mod reader;
 mod said;
+mod schedule;
+mod schedule_view;
 mod screen;
 mod select;
 mod session;

@@ -781,6 +781,16 @@ fn every_way_out_goes_back_one_step_and_other_keys_do_nothing() {
     assert!(app.agree.is_none());
 }
 
+#[test]
+fn esc_takes_back_the_question_whether_to_leave_and_closes_the_list_of_keys() {
+    let mut app = synced(Scheme::Plain, NARROW);
+    type_keys(&mut app, " ");
+    app.event(Event::Key(control('c')));
+    assert!(app.menu.is_some() && matches!(app.bottom, Bottom::Leave(_)));
+    type_keys(&mut app, "\u{1b}");
+    assert!(app.menu.is_none() && !matches!(app.bottom, Bottom::Leave(_)));
+}
+
 /// The first row of the text in the dialog.
 fn first_row(app: &mut App) -> String {
     let screen = screen(app, NARROW);

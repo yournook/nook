@@ -14,8 +14,8 @@ use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
     CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
-    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest, Risk,
-    Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
+    RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -707,6 +707,23 @@ fn signals() -> Vec<Signal> {
                 new: None,
             }),
             "about a ref",
+        ),
+        signal(
+            Some(Subject::Refs {
+                refs: vec![
+                    RefChange {
+                        name: "refs/heads/\u{202e}x".to_owned(),
+                        old: Some("ba5e".to_owned()),
+                        new: None,
+                    },
+                    RefChange {
+                        name: "refs/tags/v1".to_owned(),
+                        old: None,
+                        new: Some("c0ffee".to_owned()),
+                    },
+                ],
+            }),
+            "about two refs",
         ),
     ]
 }

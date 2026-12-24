@@ -9,7 +9,7 @@ use nook_core::config::{self, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{AgentExtended, AgentNote, AgentUnheard, Event, TaskCreated};
 use nook_core::note::FORM;
-use nook_core::operation::{Hooks, Message, Said};
+use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::{EventStore, Stores};
@@ -108,6 +108,7 @@ impl Fixture {
                 environment: &environment,
                 logs: &self.logs,
                 hooks: &self.hooks,
+                refs: &RefWatch::default(),
             },
             cancel,
             std::future::ready(unchanged),

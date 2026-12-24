@@ -1,0 +1,55 @@
+ nook app  ? help                                       1 need you  0/4 running
+ Needs you 1
+ ▌! 1   Task number 1                     usage limit                        1m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   i talk   t retry        claude  ! limit until 11:00
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:55-55 reversed
+0:56-56 bold | reversed
+0:57-57 reversed
+0:58-61 bold | reversed
+0:62-62 reversed
+0:63-65 bold | reversed
+0:66-66 reversed
+0:68-70 dim
+0:72-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-18 bold
+2:20-20 bold
+2:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:37-37 bold
+23:52-57 dim
+23:60-60 bold
+23:62-66 bold
+23:68-72 bold
+23:74-78 bold

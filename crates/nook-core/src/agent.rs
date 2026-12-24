@@ -8,12 +8,17 @@
 //! However the agent ends, its whole process group is stopped before the task
 //! leaves Running. A process that the agent left in the background could
 //! otherwise change the worktree while it is committed and checked.
+//!
+//! An agent that failed may have stopped at a limit of its plan that ends by itself. Only its
+//! adapter can tell, from the file in which the agent keeps its conversation. The task is an
+//! Error either way, so an agent that writes something wrong there changes only the words.
 
 pub(crate) mod event;
 
 use std::path::Path;
+use std::{fs, io};
 
-use nook_agent::{Arg, Start, StartContext};
+use nook_agent::{Arg, ReachedLimit, Start, StartContext};
 use nook_shell::Rules;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
@@ -33,6 +38,10 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
+
+/// The most bytes of the end of a conversation that an adapter gets. One line of it can have
+/// the whole output of a command.
+const CONVERSATION_LIMIT: usize = 1024 * 1024;
 
 /// One run of an agent.
 #[derive(Debug, Clone, Copy)]
@@ -82,7 +91,9 @@ impl<'a> AgentRun<'a> {
 /// The task moves to Running, and then to Verifying if the agent exits with
 /// code 0. It moves to Error, with the reason, if a log cannot be opened, the
 /// agent cannot be started, exits in any other way, runs longer than
-/// its `timeout`, or is still running when `cancel` completes.
+/// its `timeout`, or is still running when `cancel` completes. If the adapter of its kind
+/// proves that it stopped at a limit of its plan, the reason is that, and the limit is
+/// recorded with it.
 ///
 /// `unchanged` is awaited once the agent has exited with code 0 and no process of it is
 /// left. If the agent changed nothing and that needs no check, it gives what happens to
@@ -115,13 +126,14 @@ pub async fn run(
     let prompt = begin(store, &run, note::with_form)?;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
-    let (ended, unheard) = match command {
+    let (ended, unheard, limit) = match command {
         Ok((command, asking)) => {
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
             let unheard = unheard(&run, asking.as_ref(), &ended);
-            (ended, unheard)
+            let limit = reached_limit(&run, asking.as_ref(), &ended).await;
+            (ended, unheard, limit)
         }
-        Err(error) => (Err(error), None),
+        Err(error) => (Err(error), None, None),
     };
     let note = match &ended {
         Ok(_) => read_note(&run, prompt.as_deref()),
@@ -134,7 +146,7 @@ pub async fn run(
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
-    let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?}"));
+    let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
     if trigger == Trigger::AgentSucceeded
         && let Some(instead) = unchanged.await
         // A task that is Passed again would hide it.
@@ -142,7 +154,7 @@ pub async fn run(
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
-    finish(store, id, trigger, reason)
+    finish(store, id, trigger, reason, limit)
 }
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
@@ -162,7 +174,8 @@ pub async fn run(
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
 /// clients after the task has left Running.
 ///
-/// The agent can ask the user, so it is told nothing about notes, and none is read.
+/// The agent can ask the user, so it is told nothing about notes, and none is read. It also
+/// tells the user itself about a limit of its plan, and goes on.
 ///
 /// # Errors
 ///
@@ -193,7 +206,8 @@ pub(crate) async fn converse(
     };
     let has_message = host.watch.end_session();
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
-    let (mut trigger, mut reason) = outcome(ended, &format!("{timeout:?} without input or output"));
+    let waited = format!("{timeout:?} without input or output");
+    let (mut trigger, mut reason) = outcome(ended, None, &waited);
     if is_over
         && !has_message
         && let Some(stop) = untouched.await
@@ -201,7 +215,7 @@ pub(crate) async fn converse(
         tracing::info!(task = %id, reason, "nothing happened in the conversation");
         return match stop {
             Ok(stop) => store.change_state(id, StateChanged::back_to(stop)),
-            Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error)),
+            Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error), None),
         };
     }
     let is_unheard = unheard.is_some();
@@ -216,7 +230,7 @@ pub(crate) async fn converse(
             _ => instead,
         };
     }
-    finish(store, id, trigger, reason)
+    finish(store, id, trigger, reason, None)
 }
 
 /// Moves the task to Running, unless it already is, and returns the whole text for
@@ -264,6 +278,37 @@ fn unheard(
     })
 }
 
+/// The limit at which the agent of `run`, which can talk through `asking`, stopped. It is
+/// `None` if that is not sure, and if the agent did not fail by itself.
+async fn reached_limit(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+) -> Option<ReachedLimit> {
+    let Ok(End::Exited(status)) = &ended.as_ref().ok()?.end else {
+        return None;
+    };
+    if status.success() {
+        return None;
+    }
+    let (kind, transcript) = (run.agent.kind?, asking?.transcript()?);
+    let path = transcript.clone();
+    let read = move || -> io::Result<Option<ReachedLimit>> {
+        // The agent chose the path, and a pipe could keep the task waiting forever.
+        if !fs::metadata(&path)?.is_file() {
+            return Ok(None);
+        }
+        let (end, _) = note::read_end(&path, CONVERSATION_LIMIT)?;
+        Ok(kind.reached_limit(&end))
+    };
+    let read = spawn_blocking(read).await;
+    read.expect("an adapter does not panic")
+        .unwrap_or_else(|error| {
+            tracing::warn!(path = %transcript.display(), %error, "could not look for a limit");
+            None
+        })
+}
+
 /// The note that the agent of `run` left, which got `prompt`.
 fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     let path = task_log::agent_stdout(run.logs);
@@ -273,25 +318,30 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     })
 }
 
-/// What the end of the agent does to the task and why. `waited` says how long an
-/// agent that timed out ran.
-fn outcome(ended: Result<Ended, Error>, waited: &str) -> (Trigger, String) {
+/// What the end of the agent does to the task and why. `limit` is the one at which it
+/// stopped, and `waited` says how long an agent that timed out ran.
+fn outcome(
+    ended: Result<Ended, Error>,
+    limit: Option<ReachedLimit>,
+    waited: &str,
+) -> (Trigger, String) {
     match ended {
-        Ok(ended) => judge(ended, waited),
+        Ok(ended) => judge(ended, limit, waited),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     }
 }
 
-/// Moves the Running task `id` on.
+/// Moves the Running task `id` on, whose agent stopped at `limit` if there is one.
 fn finish(
     store: &mut EventStore,
     id: TaskId,
     trigger: Trigger,
     reason: String,
+    limit: Option<ReachedLimit>,
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
     let change = StateChanged::new(TaskState::Running, trigger, reason)?;
-    store.change_state(id, change)
+    store.change_state(id, change.with_usage_limit(limit))
 }
 
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
@@ -368,13 +418,15 @@ async fn guard(rules: Rules, run: &AgentRun<'_>, talks: bool) -> Result<Guard, E
 }
 
 /// How the agent ended and why.
-fn judge(ended: Ended, waited: &str) -> (Trigger, String) {
+fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, String) {
     let (trigger, reason) = match ended.end {
         // It can exit with code 0 because the daemon told it to end.
         Ok(End::Exited(status)) if status.success() && ended.daemon_stopping => (
             Trigger::AgentFailed,
             "the daemon stopped while the agent ran".to_owned(),
         ),
+        // When it ends is for the board to say, because every agent of the account waits.
+        Ok(End::Exited(_)) if limit.is_some() => (Trigger::AgentFailed, "usage limit".to_owned()),
         Ok(End::Exited(status)) => (
             if status.success() {
                 Trigger::AgentSucceeded

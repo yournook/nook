@@ -9,6 +9,7 @@
 | `last_read_ms` | number or null | When Nook last read the whole list, in milliseconds since 1970 in UTC, or null if it has not yet. |
 | `problem` | string or null | Why Nook could not read all it asked for the last time, or null if it could. The wording can change. |
 | `left_out` | array | The open issues with the label that would have a task if nothing kept them from it. |
+| `circles` | array | The circles in which issues, or tasks because of their issues, would wait for each other, each as a text such as `#7 needs #9 needs #7`. What their tasks wait for stays as it was. |
 
 Each item of `left_out`:
 
@@ -17,3 +18,16 @@ Each item of `left_out`:
 | `number` | number | Its number in the repository. |
 | `title` | string | Its title. |
 | `reason` | string | Why it has no task. The wording can change. |
+
+## What blocks an issue
+
+`blocked_by` is a field of every task. Each item is an issue on GitHub that blocks the issue of the task:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `repository` | string or null | Its repository as `owner/name`, or null if it is that of the project. |
+| `number` | number | Its number there. |
+| `status` | string | `task` if it has a task, which has to pass. Otherwise `open`, `completed`, `not_planned` if it was closed as not planned or as a duplicate, or `unreadable` if GitHub does not say what became of it. The task waits for everything but `completed`, and `not_planned` needs a person. |
+| `task` | number | For `task`, the ID of that task. |
+| `base_commit` | string or null | For `completed`, the commit of the default branch on GitHub that the task starts with at least. Null if the issue is in another repository. |
+| `why` | string | For `unreadable`, why. The wording can change. |

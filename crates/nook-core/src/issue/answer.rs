@@ -19,11 +19,12 @@ use crate::text::{plain, plain_line};
 /// The names of the parts.
 const LIST: &str = "issues";
 const NAMED: &str = "named";
+const HEAD: &str = "head";
 
 /// What is asked about each issue. An issue has at most 100 labels and is blocked by at most
 /// 50 others, so the pages say only whether that has changed.
 const FRAGMENT: &str = "fragment issue on Issue {
-  number url title state authorAssociation updatedAt
+  number url title state stateReason authorAssociation updatedAt
   author { login }
   repository { nameWithOwner }
   labels(first: 100) { pageInfo { hasNextPage } nodes { name } }
@@ -63,6 +64,25 @@ pub(crate) fn named(numbers: &[u64]) -> Part<'static> {
         fragments: FRAGMENT,
         may_lack: Failure::is_a_missing_entry,
     }
+}
+
+/// Asks for the last commit of `branch`.
+pub(crate) fn head(branch: &str) -> Part<'static> {
+    let name = json!(format!("refs/heads/{branch}"));
+    Part {
+        name: HEAD,
+        fields: format!("ref(qualifiedName: {name}) {{ target {{ oid }} }}"),
+        fragments: "",
+        may_lack: |_| false,
+    }
+}
+
+/// Reads what GitHub said to [`head`] about `repository`. It is `None` if there is no such
+/// branch.
+pub(crate) fn read_head(answers: &mut Answers, repository: &str) -> Result<Option<String>, Error> {
+    let head: Option<Head> = answers.take(HEAD)?;
+    let branch = head.ok_or_else(|| no_access(repository))?.branch;
+    Ok(branch.map(|branch| branch.target.oid))
 }
 
 /// A page of the list.
@@ -117,6 +137,22 @@ fn no_access(repository: &str) -> Error {
 }
 
 #[derive(Deserialize)]
+struct Head {
+    #[serde(rename = "ref", deserialize_with = "nullable")]
+    branch: Option<Branch>,
+}
+
+#[derive(Deserialize)]
+struct Branch {
+    target: Target,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    oid: String,
+}
+
+#[derive(Deserialize)]
 struct List {
     issues: Issues,
 }
@@ -158,6 +194,9 @@ struct Entry {
     url: String,
     title: String,
     state: State,
+    /// Missing for an issue that was closed before GitHub had reasons, and for an open one.
+    #[serde(deserialize_with = "nullable")]
+    state_reason: Option<String>,
     author_association: String,
     updated_at: Timestamp,
     #[serde(deserialize_with = "nullable")]
@@ -234,7 +273,10 @@ impl Entry {
             title: plain_line(&self.title),
             state: match self.state {
                 State::Open => KnownIssueState::Open,
-                State::Closed => KnownIssueState::Closed,
+                State::Closed => match self.state_reason.as_deref() {
+                    Some("NOT_PLANNED" | "DUPLICATE") => KnownIssueState::NotPlanned,
+                    _ => KnownIssueState::Closed,
+                },
             },
             author: self
                 .author

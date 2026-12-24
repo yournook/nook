@@ -243,9 +243,14 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
             format!("no task: {}", one_line(&issue.reason)),
         ]
     });
+    let circles = issues.circles.iter().map(|circle| {
+        let circle = one_line(circle);
+        format!("  in a circle: {circle}; what their tasks wait for stays as it was\n")
+    });
     format!(
-        "issues labeled \"{}\": {read}{problem}\n{}",
+        "issues labeled \"{}\": {read}{problem}\n{}{}",
         one_line(&issues.label),
+        circles.collect::<String>(),
         table("  ", &left_out.collect::<Vec<_>>())
     )
 }
@@ -802,6 +807,7 @@ mod tests {
             reason: "ready".to_owned(),
             waiting_check: None,
             held_back_by: Vec::new(),
+            blocked_by: Vec::new(),
             about_earlier: None,
             priority: Priority::Normal,
             turn: None,
@@ -838,8 +844,12 @@ mod tests {
     #[test]
     fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
         let read = UNIX_EPOCH + Duration::from_hours(1);
-        let text = |last_read, problem: Option<&str>, left_out| {
+        let text = |last_read, problem: Option<&str>, left_out: Vec<_>| {
             let issues = IssueSync {
+                circles: { left_out.iter() }
+                    .take(1)
+                    .map(|_| "#7 needs #12 needs #7".to_owned())
+                    .collect(),
                 repository: None,
                 label: "nook".to_owned(),
                 last_read,
@@ -868,6 +878,7 @@ mod tests {
                 vec![left_out(7, "Fix it"), left_out(12, "Go")]
             ),
             "issues labeled \"nook\": read 4m ago\n  \
+             in a circle: #7 needs #12 needs #7; what their tasks wait for stays as it was\n  \
              #7   Fix it  no task: it is blocked by #4\n  \
              #12  Go      no task: it is blocked by #4\n"
         );

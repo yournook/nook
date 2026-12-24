@@ -782,6 +782,7 @@ mod tests {
                 reason: String::new(),
                 waiting_check: None,
                 held_back_by: Vec::new(),
+                blocked_by: Vec::new(),
                 about_earlier: None,
                 priority: crate::queue::Priority::Normal,
                 turn: None,

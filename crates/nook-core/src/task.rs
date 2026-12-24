@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::activity::Activity;
-use crate::dependency::Holder;
+use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict,
@@ -267,10 +267,15 @@ pub struct Task {
     /// The files that the user expects the task to change. Empty if they named none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
-    /// The tasks that have to be done before this one starts.
+    /// The tasks that the user wants done before this one starts. It also needs those of
+    /// `blocked_by`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// Those of them that are not done, with their states as they are now, if the task is
+    /// The issues that block that of the task on GitHub, or that did when it started. Only a
+    /// task that a label made has some.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<Blocker>,
+    /// The tasks that it needs and that are not done, with their states as they are now, if the task is
     /// Waiting. No event says it: it comes from the other tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back_by: Vec<Holder>,
@@ -358,13 +363,7 @@ impl Task {
     }
 
     /// Whether the task waits for its first run, so that it has nothing in git and nobody
-    /// has seen its prompt.
-    pub(crate) fn has_never_started(&self) -> bool {
-        self.state == TaskState::Queued && self.runs == 1
-    }
-
-    /// Whether the task waits for its first run, so that it has no worktree yet. One that
-    /// waits to run again has one.
+    /// has seen its prompt. One that waits to run again has a worktree.
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
@@ -512,6 +511,7 @@ pub(crate) mod samples {
             talks: false,
             scope: Vec::new(),
             after: Vec::new(),
+            blocked_by: Vec::new(),
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,

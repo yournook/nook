@@ -314,7 +314,7 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
             })?;
             match task.state {
                 TaskState::Waiting => {
-                    let waits = dependency::describe(&task.held_back_by);
+                    let waits = dependency::describe(&task.held_back_by, &task.blocked_by);
                     println!("task {id} {waits}, and then runs again");
                 }
                 TaskState::Queued => println!("queued task {id} for a retry"),

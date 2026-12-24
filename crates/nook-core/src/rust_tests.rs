@@ -502,7 +502,7 @@ mod tests {
     fn a_function_of_quickcheck_is_a_test_whose_result_is_an_assertion() {
         let source = r"
 #[quickcheck] fn a(x: u8) -> bool { assert!(x); x == x }
-#[quickcheck_macros::quickcheck] fn b(x: u8) { assert!(x); }
+#[quickcheck_macros::quickcheck] fn b(x: Vec<u8>) { assert!(x); }
 #[test] fn c() -> Result<(), Error> { Ok(()) }
 quickcheck! {
     fn d(x: u8) -> bool { fn helper() {} x == x }

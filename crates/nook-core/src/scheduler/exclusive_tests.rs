@@ -31,6 +31,10 @@ type Key = (&'static str, u64);
 /// anything else. The shell itself creates `runs` (no child process that a signal could
 /// end halfway) and writes its own PID into it, and the trap removes `runs` only if that
 /// PID is in it.
+///
+/// SIGTERM can also come after the shell has forked and before the child has become another
+/// program. The child then loses it and goes on, and the shell waits for it until both get
+/// SIGKILL. So a `runs` whose owner is gone does not count.
 struct Fixture {
     home: TempHome,
     nook: NookDir,
@@ -53,7 +57,11 @@ impl Fixture {
                  trap 'exit 1' TERM\n\
                  trap 'read owner 2>/dev/null < \"$runs\" && [ \"$owner\" = $$ ] && rm \"$runs\"' EXIT\n\
                  set -C\n\
-                 {{ echo $$ > \"$runs\"; }} 2>/dev/null || exit 9\n\
+                 {{ echo $$ > \"$runs\"; }} 2>/dev/null || {{\n\
+                 read owner 2>/dev/null < \"$runs\" || exit 9\n\
+                 kill -0 \"$owner\" 2>/dev/null && exit 9\n\
+                 echo $$ >| \"$runs\"\n\
+                 }}\n\
                  code='{dir}'/$NOOK_PROJECT-$NOOK_TASK_ID\n\
                  {waits}\n\
                  exit \"$(cat \"$code\")\"\n"

@@ -360,7 +360,8 @@ $ nook status 1 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -429,7 +430,8 @@ $ nook status 2 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -507,7 +509,8 @@ $ nook status 3 --json
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -593,7 +596,8 @@ $ nook status 4 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -720,7 +724,8 @@ $ nook status 5 --json
         "agent_prompt": "explain the login",
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -829,7 +834,8 @@ $ nook status 6 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1019,7 +1025,8 @@ $ nook status 7 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1097,7 +1104,8 @@ $ nook status 8 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1194,7 +1202,8 @@ $ nook status 9 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1360,7 +1369,8 @@ $ nook status 10 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1531,7 +1541,8 @@ $ nook status 11 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1702,7 +1713,8 @@ $ nook status 12 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1851,7 +1863,8 @@ $ nook status 13 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -1998,7 +2011,8 @@ $ nook status 14 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2143,7 +2157,8 @@ $ nook status 15 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2293,7 +2308,8 @@ $ nook status 16 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2433,7 +2449,8 @@ $ nook status 17 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2565,7 +2582,8 @@ $ nook status 18 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2726,7 +2744,8 @@ $ nook status 19 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -2887,7 +2906,8 @@ $ nook status 20 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -3055,7 +3075,8 @@ $ nook status 21 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,
@@ -3237,7 +3258,8 @@ $ nook status 22 --json
         "agent_prompt": null,
         "added": {
           "args": [],
-          "variables": []
+          "variables": [],
+          "sandbox": null
         },
         "fix": [],
         "last_message": null,

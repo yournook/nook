@@ -1,6 +1,6 @@
 //! What is recorded about the start of an agent.
 
-use nook_agent::{Arg, Start};
+use nook_agent::{Arg, Sandbox, Start};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -36,11 +36,15 @@ pub struct AgentExtended {
     /// The names of the variables, in order. Their values are left out, because they can
     /// have settings of the user in them.
     pub variables: Vec<String>,
+    /// The sandbox that Nook turned on, with the hosts that it reaches. Events older than
+    /// this field have none, because there was none.
+    #[serde(default)]
+    pub sandbox: Option<Sandbox>,
 }
 
 impl AgentExtended {
-    /// What Nook added to `start`.
-    pub(crate) fn of(start: &Start) -> Self {
+    /// What Nook added to `start`, which has `sandbox` turned on.
+    pub(crate) fn of(start: &Start, sandbox: Option<Sandbox>) -> Self {
         let added = start.args.iter().filter_map(|arg| match arg {
             Arg::Nook(arg) => Some(arg.clone()),
             Arg::User(_) => None,
@@ -48,6 +52,7 @@ impl AgentExtended {
         Self {
             args: added.collect(),
             variables: start.env.keys().cloned().collect(),
+            sandbox,
         }
     }
 
@@ -57,12 +62,16 @@ impl AgentExtended {
         *self == Self::default()
     }
 
-    /// One text for each argument and each variable, for people.
+    /// Whether there is a sandbox, and then one text for each argument and each variable, for
+    /// people.
     #[must_use]
     pub fn describe(&self) -> Vec<String> {
+        let sandbox = self.sandbox.as_ref();
+        let sandbox = sandbox.map_or_else(|| "no sandbox".to_owned(), Sandbox::describe);
         let variables = self.variables.iter();
         let variables = variables.map(|name| format!("the variable {name}"));
-        self.args.iter().cloned().chain(variables).collect()
+        let args = self.args.iter().cloned();
+        [sandbox].into_iter().chain(args).chain(variables).collect()
     }
 }
 
@@ -96,6 +105,8 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
+    use nook_agent::Sandbox;
+
     use super::{AgentExtended, AgentPrompted};
     use crate::event::Event;
     use crate::protocol::Response;
@@ -105,7 +116,18 @@ pub(crate) mod samples {
         AgentExtended {
             args: vec!["--settings".to_owned(), "{\"hooks\":{}}".to_owned()],
             variables: vec!["AGENT_CONFIG".to_owned()],
+            sandbox: Some(Sandbox {
+                hosts: vec!["crates.io".to_owned()],
+            }),
         }
+    }
+
+    #[test]
+    fn an_agent_from_before_there_was_a_sandbox_ran_without_one() {
+        let mut recorded = serde_json::to_value(sample_extended()).unwrap();
+        recorded.as_object_mut().unwrap().remove("sandbox").unwrap();
+        let old: AgentExtended = serde_json::from_value(recorded).unwrap();
+        assert_eq!(old.describe()[0], "no sandbox");
     }
 
     pub(crate) fn all() -> Vec<Response> {

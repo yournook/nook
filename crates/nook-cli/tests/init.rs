@@ -443,6 +443,10 @@ fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
         &bin.join("claude"),
         &format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display()),
     );
+    // The file turns the sandbox on, and on Linux, Nook looks for what it needs.
+    for program in ["bwrap", "socat"] {
+        write_executable(&bin.join(program), "#!/bin/sh\n");
+    }
     write_home_config(&home, &tools(&format!("{}:", bin.display())));
     succeed(&init(&home, repo.path(), &[]));
     repo.commit("start");

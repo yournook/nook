@@ -128,6 +128,7 @@ impl Fixture {
             command: script.path().to_str().unwrap().to_owned(),
             args: Vec::new(),
             interactive_args: None,
+            sandbox: None,
             timeout: LONG,
             file: config::ConfigFile::Project,
         };

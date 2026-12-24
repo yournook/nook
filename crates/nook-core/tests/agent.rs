@@ -74,6 +74,7 @@ impl Fixture {
                 command: "agent.sh".to_owned(),
                 args: Vec::new(),
                 interactive_args: None,
+                sandbox: None,
                 timeout: LONG,
                 file: config::ConfigFile::Project,
             },
@@ -239,6 +240,7 @@ async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_se
         variables: ["NOOK_HOOK_DIR", "NOOK_HOOK_SECRET", "OTHER_CONFIG"]
             .map(str::to_owned)
             .to_vec(),
+        sandbox: None,
     };
     assert_eq!(fixture.added(), [expected]);
 }

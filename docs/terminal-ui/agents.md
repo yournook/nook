@@ -22,12 +22,12 @@ command = "claude"
 
 | Kind | Agent | What Nook does for it |
 |---|---|---|
-| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). |
+| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `nook init` and `nook status` say what to add. Until the first release, its usage is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
-- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. The first line says whether there is a sandbox, and which hosts it reaches. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
 - **If Nook cannot be asked, Claude Code does not carry out the operation.** This happens, for example, when the daemon has stopped. The agent is told why.
 
 ## What an agent did
@@ -39,6 +39,51 @@ An agent with `kind = "claude-code"` tells Nook when it starts, and before and a
 - **An agent that never says that it has started needs a look.** Its hook did not run, for example because of `--safe-mode`, `disableAllHooks`, or a new version that ignores it. The task is Needs review, and the signal stays until you approve or reject the task. If nothing happened in a conversation, the task goes back to what it was.
 - **Nook keeps no content of files and no output of commands.** But [a command line can contain a secret](../security-model.md#what-nook-protects). `nook task delete-logs` deletes the list.
 - **The list has a limit of 64 MiB for each run.** If there was more, its end says so.
+
+## The sandbox
+
+A forbidden command can hide in a script. The sandbox of Claude Code does not look at commands: the system itself limits where they can write and which hosts they can reach. The `nook.toml` that `nook init` creates turns it on:
+
+```toml
+[[agent]]
+name = "claude"
+kind = "claude-code"
+command = "claude"
+sandbox = true
+sandbox_hosts = ["crates.io", "*.example.com"]
+```
+
+- **Commands can write in the worktree,** in the Git directory of the repository, and in a directory for temporary files, but not in your home folder. They can still read there.
+- **Commands reach only the hosts in `sandbox_hosts`.** Without that key, they reach none. `*.example.com` stands for every host below `example.com`. A host is open for everything: with `github.com`, a script can push again. `localhost` and the daemon of Nook are closed too, so `nook status` does not work in there.
+- **It covers the commands of the agent and what they start.** The agent's own tools for editing files and for the web run outside of it, and so do local MCP servers. Nook sees those tools [before each operation](#what-an-agent-did).
+- **The gates run outside of it.** A test that the agent wrote can do there what you can do.
+- **It applies to [conversations](talking.md) too.** There, Claude Code can ask you whether a command may reach another host. Without `--restricted`, it also reads your own settings files, which can open more.
+- **Install dependencies in `worktree.setup`.** It runs before the agent and outside of the sandbox.
+- **If the sandbox cannot start, neither does the agent.** The task is then an Error. A command that fails in the sandbox is never tried again outside of it.
+- **It gives no permissions.** A command that your `args` do not allow is still refused.
+- **Without `sandbox`, nothing changes.** For an agent whose kind has no sandbox, or without a kind, `sandbox = true` is an error.
+
+On macOS, there is nothing to install. On Linux, the sandbox needs the packages `bubblewrap` and `socat`, and the task says which one is missing:
+
+```sh
+sudo apt-get install bubblewrap socat   # Debian and Ubuntu
+sudo dnf install bubblewrap socat       # Fedora
+```
+
+On Ubuntu, AppArmor can stop `bubblewrap` from starting. Nook does not check this, but Claude Code then refuses to start.
+
+Some programs need more than the worktree, such as a package manager with a cache in the home folder, a test that listens on `localhost`, or a directory in `worktree.shared`. Open it with Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
+
+```toml
+args = [
+    "--settings", '{"sandbox": {"filesystem": {"allowWrite": ["~/.npm"]}, "network": {"allowLocalBinding": true}}}',
+    # ...
+]
+```
+
+`allowLocalBinding` opens every server on your machine that listens on `localhost`. Two settings are refused there: `sandbox.excludedCommands`, because it lets commands out of the sandbox, and `sandbox.network.allowedDomains`, because the hosts belong into `sandbox_hosts`.
+
+It is not a boundary for security. [The security model](../security-model.md#what-nook-protects) says why.
 
 ## Forbidden commands
 

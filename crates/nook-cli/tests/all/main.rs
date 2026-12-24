@@ -76,6 +76,8 @@ mod retry;
 mod risk;
 #[path = "../run.rs"]
 mod run;
+#[path = "../sandbox.rs"]
+mod sandbox;
 #[path = "../scope.rs"]
 mod scope;
 #[path = "../status.rs"]

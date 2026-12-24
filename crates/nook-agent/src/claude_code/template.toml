@@ -4,10 +4,18 @@ name = "claude"
 # plan is used. Any other agent works without this key.
 kind = "claude-code"
 command = "claude"
+# The commands of the agent, and all that they start, run in the sandbox of Claude
+# Code. They can write only in the worktree, in the Git directory, and in a directory
+# for temporary files, and reach only the hosts named here, such as "crates.io" or
+# "*.example.com". A host is open for everything: with "github.com", a script can
+# push. So install dependencies with `setup` below, which runs before the agent and
+# outside of the sandbox. The gates run outside of it too, with whatever code the
+# agent wrote.
+sandbox = true
+sandbox_hosts = []
 # The agent may edit files in its worktree and run the commands of the gates
 # below. Claude Code refuses anything else that needs permission, and ignores
-# your own settings files. This is not a sandbox: the tests run whatever code
-# the agent writes.
+# your own settings files.
 args = [
     "--print",
     "--restricted",

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::{Part, Reason, Word, git, take_apart};
+use crate::{Part, Reason, Word, git, name_of, take_apart};
 
 /// The commands of Git that change no tag, and no branch but the one that is checked out where
 /// they run.
@@ -166,9 +166,10 @@ fn names_ref_file(text: &str) -> bool {
 }
 
 /// Whether `git` is a word of `code`, as in `["git", "pull"]`, and not in `digits` or `GitHub`.
+/// Its case does not matter, as for [`name_of`].
 fn names_git(code: &str) -> bool {
     let mut words = code.split(|char: char| char != '_' && !char.is_alphanumeric());
-    words.any(|word| word == "git")
+    words.any(|word| word.eq_ignore_ascii_case("git"))
 }
 
 /// Whether a part that cannot be known may change a branch.
@@ -176,9 +177,9 @@ fn is_suspect(reason: Reason, text: &str) -> bool {
     let program = text.split(' ').next().unwrap_or_default();
     match reason {
         Reason::ProgramName | Reason::StandardInput | Reason::TooDeep => true,
-        Reason::Script if SHELLS.contains(&name_of(program)) => true,
+        Reason::Script if SHELLS.contains(&name_of(program).as_str()) => true,
         Reason::Script | Reason::ScriptFile | Reason::Option | Reason::Syntax => {
-            text.contains("git")
+            text.contains("git") || names_git(text)
         }
     }
 }
@@ -188,15 +189,11 @@ fn is_other_program(words: &[Word]) -> bool {
     let Some((program, arguments)) = words.split_first() else {
         return false;
     };
-    match name_of(program.text()) {
+    match name_of(program.text()).as_str() {
         "gh" => arguments.iter().any(|word| match word {
             Word::Known(text) => GH.contains(&text.as_str()),
             Word::Unknown(_) => true,
         }),
         name => name.starts_with("git") || PROGRAMS.contains(&name),
     }
-}
-
-fn name_of(program: &str) -> &str {
-    program.rsplit('/').next().unwrap_or(program)
 }

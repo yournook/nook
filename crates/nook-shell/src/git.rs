@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Part, Word, take_apart};
+use crate::{Part, Word, name_of, take_apart};
 
 /// The options in front of the command that take the next word as their value.
 const VALUES: &[&str] = &[
@@ -29,7 +29,7 @@ impl<'a> Command<'a> {
     /// `None` if the words call another program.
     pub fn read(words: &'a [Word]) -> Option<Self> {
         let (program, words) = words.split_first()?;
-        if program.text().rsplit('/').next() != Some("git") {
+        if name_of(program.text()) != "git" {
             return None;
         }
         let mut end = 0;

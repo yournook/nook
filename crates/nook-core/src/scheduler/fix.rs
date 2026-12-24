@@ -34,7 +34,7 @@ impl Scheduler {
         .await
     }
 
-    /// Runs the agent of a Passed or Failed task again to fix `confirmed`, which is what
+    /// Runs the agent of a task that can be fixed again to fix `confirmed`, which is what
     /// the user saw and confirmed, in the worktree of the task and on top of what is there.
     /// Returns the task without waiting for the agent: Preparing if a slot is free, and
     /// Queued otherwise.

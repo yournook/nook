@@ -423,6 +423,8 @@ impl Round<'_> {
             self.record_status(task.id, pull_request, status, is_known)
         };
         self.scheduler.start_queued_of_now(self.project);
+        // The pull request of a task that started from this one may have waited for that.
+        self.scheduler.0.to_push.notify_one();
         recorded
     }
 

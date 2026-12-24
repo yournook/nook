@@ -34,6 +34,10 @@ pub struct PushFailed {
     pub commit: String,
     /// Why, and whether only the pull request is missing.
     pub detail: String,
+    /// Whether it was the update before the push that failed, see [`crate::earlier`]. The
+    /// task then needs the user. Events older than this field are from before there was one.
+    #[serde(default)]
+    pub in_update: bool,
 }
 
 impl EventStore {
@@ -190,6 +194,7 @@ pub(crate) mod samples {
         PushFailed {
             commit: "c0ffee".to_owned(),
             detail: "the repository has no remote".to_owned(),
+            in_update: false,
         }
     }
 
@@ -219,6 +224,7 @@ mod tests {
         let failed = PushFailed {
             commit: "c1".to_owned(),
             detail: "no remote".to_owned(),
+            in_update: false,
         };
         let cases = [
             (Passed, "c1", Some(&failed)),

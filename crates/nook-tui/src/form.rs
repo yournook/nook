@@ -547,7 +547,7 @@ impl App {
                 sentence(&error.to_string())
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
-            } else if action == Action::Update && !overview.is_behind() {
+            } else if action == Action::Update && !overview.may_need_update() {
                 format!("Task {id} has the last changes of the tasks that it needs.")
             } else if action.is_allowed_in(state) {
                 format!("You rejected task {id}, so it cannot be {done}.")

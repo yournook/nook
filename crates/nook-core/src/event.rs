@@ -90,6 +90,7 @@ pub enum Event {
     StartConflicted(StartConflict),
     ChangesTaken(BuiltOn),
     UpdatePrepared(Box<Update>),
+    UpdateConflicted(Box<UpdateConflict>),
 }
 
 /// An event as stored.

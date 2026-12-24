@@ -1,0 +1,147 @@
+ n╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮g
+ ┏│ push      nook/3 to yournook/app, 2 commits                              │┓
+ ┃│ into      main                                                           │┃
+ ┃│                                                                          │┃
+ ┃│ It is too early: task 1 has commit c0de0002 now, and this one has its    │┃
+ ┃│ commit c0de0001.                                                         │┃
+ ┃│                                                                          │┃
+ ┃│ Nook writes into it:                                                     │┃
+ ┃│   Use the new logger in the mailer.                                      │┃
+ ┃│                                                                          │┃
+ ┃│   Keep the messages as they are.                                         │┃
+ ┃│                                                                          │┃
+ ┃│   Checked by Nook:                                                       │┃
+ ┃│                                                                          │┃
+ ┃│   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │┃
+ ┃│                                                                          │┃
+ ┃│ Title                                                                    │┃
+ ┃│  Use the new logger in the mailer                                        │┃
+ ┃│                                                                          │┃
+ ┃│ [ ] Open it as a draft                                                   │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┗│  enter push and open   esc cancel   tab next                             │┛
+  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
+--- styles
+0:1-1 dim
+0:2-3 bold
+0:5-8 bold
+0:10-10 bold
+0:12-15 bold
+0:17-23 bold
+0:25-27 bold
+0:29-32 bold
+0:34-34 bold
+0:36-38 bold
+0:40-42 bold
+0:44-48 bold
+0:50-72 bold
+0:74-74 bold
+0:76-77 bold
+0:78-78 dim
+1:1-2 bold
+1:77-78 bold
+2:1-2 bold
+2:77-78 bold
+3:1-2 bold
+3:77-78 bold
+4:1-2 bold
+4:4-5 bold
+4:7-8 bold
+4:10-12 bold
+4:14-19 bold
+4:21-24 bold
+4:26-26 bold
+4:28-30 bold
+4:32-37 bold
+4:39-46 bold
+4:48-51 bold
+4:53-55 bold
+4:57-60 bold
+4:62-64 bold
+4:66-68 bold
+4:70-72 bold
+4:77-78 bold
+5:1-2 bold
+5:4-9 bold
+5:11-19 bold
+5:77-78 bold
+6:1-2 bold
+6:77-78 bold
+7:1-2 bold
+7:77-78 bold
+8:1-2 bold
+8:6-8 dim
+8:10-12 dim
+8:14-16 dim
+8:18-23 dim
+8:25-26 dim
+8:28-30 dim
+8:32-38 dim
+8:77-78 bold
+9:1-2 bold
+9:77-78 bold
+10:1-2 bold
+10:6-9 dim
+10:11-13 dim
+10:15-22 dim
+10:24-25 dim
+10:27-30 dim
+10:32-35 dim
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-2 bold
+12:6-12 dim
+12:14-15 dim
+12:17-21 dim
+12:77-78 bold
+13:1-2 bold
+13:77-78 bold
+14:1-2 bold
+14:6-6 dim
+14:8-13 dim
+14:15-15 dim
+14:17-22 dim
+14:24-24 dim
+14:26-29 dim
+14:31-31 dim
+14:33-36 dim
+14:38-38 dim
+14:40-47 dim
+14:77-78 bold
+15:1-2 bold
+15:77-78 bold
+16:1-2 bold
+16:77-78 bold
+17:1-2 bold
+17:77-78 bold
+18:1-2 bold
+18:77-78 bold
+19:1-2 bold
+19:77-78 bold
+20:1-2 bold
+20:77-78 bold
+21:1-2 bold
+21:77-78 bold
+22:1-2 bold
+22:4-4 reversed
+22:5-9 bold | reversed
+22:10-10 reversed
+22:11-14 bold | reversed
+22:15-15 reversed
+22:16-18 bold | reversed
+22:19-19 reversed
+22:20-23 bold | reversed
+22:24-24 reversed
+22:27-29 bold
+22:40-42 dim
+22:44-47 dim
+22:77-78 bold
+23:2-60 bold
+23:62-62 dim
+23:64-64 dim
+23:67-67 dim
+23:69-69 dim
+23:71-74 dim
+23:76-77 bold

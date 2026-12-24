@@ -9,15 +9,13 @@ use anyhow::Context;
 use clap::Args;
 use nook_client::text::one_line;
 use nook_core::config::Kind;
-use nook_core::init::{self, Draft, Initialized, NookToml, Preset, Proposal};
+use nook_core::init::{
+    self, Draft, HOW_TO_COMMIT, Initialized, NO_GATE, NookToml, Preset, Proposal,
+};
 use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, Registration};
 
 const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.";
-
-/// Commits nothing but the file, from any directory of the working tree.
-const HOW_TO_COMMIT: &str =
-    "  git add :/nook.toml && git commit -m \"Add nook.toml\" -- :/nook.toml";
 
 /// Register the current repository as a project.
 ///
@@ -100,8 +98,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
             Some(without_asking(proposal, &proposal.found, agent))
         };
         if draft.as_ref().is_some_and(|draft| !draft.has_gate) {
-            about_the_file += "It has no gate, so a person has to look at every task until you \
-                               write one.\n";
+            about_the_file = format!("{about_the_file}{NO_GATE}\n");
         }
         Ok(draft)
     })?;
@@ -141,7 +138,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
             );
             let to_do = format!(
                 "Review it, then commit it to the default branch. Nook reads it only from \
-                 there.\n{HOW_TO_COMMIT}"
+                 there.\n  {HOW_TO_COMMIT}"
             );
             (false, Some(to_do))
         }
@@ -150,7 +147,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
             let to_do = try_gates.then(|| {
                 format!(
                     "If nook.toml is new or has changed, commit it to the default branch. Nook \
-                     reads it only from there.\n{HOW_TO_COMMIT}"
+                     reads it only from there.\n  {HOW_TO_COMMIT}"
                 )
             });
             (false, to_do)
@@ -184,13 +181,8 @@ fn kinds(presets: &[&Preset]) -> String {
 
 /// The line that says which files each worktree gets a copy of, or nothing if there are none.
 fn copies(draft: &Draft) -> String {
-    if draft.copied.is_empty() {
-        return String::new();
-    }
-    format!(
-        "Git does not have {}. The worktree of each task gets a copy, which the agent can read.\n",
-        draft.copied.join(", ")
-    )
+    let copies = draft.copies();
+    copies.map_or_else(String::new, |copies| copies + "\n")
 }
 
 /// The file for the kinds `presets` with an `agent`. Says which files it has copied before it is

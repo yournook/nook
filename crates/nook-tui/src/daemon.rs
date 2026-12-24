@@ -7,6 +7,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use anyhow::bail;
 use nook_client::{Attempt, Connection, attempt};
 use nook_core::Error;
 use nook_core::paths::NookDir;
@@ -28,6 +29,16 @@ pub(crate) type OtherVersion = Mutex<bool>;
 /// What the user reads if a request finds a daemon of another version.
 pub(crate) const RUNS_OTHER_VERSION: &str =
     "nook was updated and the daemon runs another version; leave and open nook again";
+
+/// Connects for something that the user asked for. Never starts a daemon, like the rest of
+/// the UI.
+pub(crate) fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
+    match attempt(nook)? {
+        Attempt::Ready(connection) => Ok(connection),
+        Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
+        Attempt::OtherVersion { .. } => bail!(RUNS_OTHER_VERSION),
+    }
+}
 
 /// What one try at the daemon found.
 enum Tried {

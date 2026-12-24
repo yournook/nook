@@ -4,21 +4,17 @@ use std::io::{self, Write as _};
 use std::path::PathBuf;
 
 use anyhow::{Context, bail};
-use nook_client::text::{lines, one_line};
+use nook_client::text::one_line;
+use nook_client::trial::{RUNS_COMMANDS, conclusion, result, still_runs};
 use nook_client::{self as client, Subscription};
 use nook_core::paths::NookDir;
-use nook_core::protocol::{EndedStep, Response, TrialProgress};
+use nook_core::protocol::{Response, TrialProgress};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 
 /// Asks whether to run the commands of the project now. Only a yes is one.
 pub fn wants_trial() -> io::Result<bool> {
-    print!(
-        "Nook can try the setup and the gates now, on the present commit, and then the teardown \
-         if there is one. This runs these commands of the project on your computer, in a \
-         worktree that is removed afterwards.\n\
-         Try them? [y/N] "
-    );
+    print!("{RUNS_COMMANDS}\nTry them? [y/N] ");
     io::stdout().flush()?;
     let mut line = String::new();
     io::stdin().read_line(&mut line)?;
@@ -78,43 +74,19 @@ fn follow(mut trial: Subscription) -> anyhow::Result<bool> {
             TrialProgress::Started { step } => println!("{} runs", one_line(&step.to_string())),
             TrialProgress::Ended(ended) => {
                 has_failed |= ended.failure.is_some();
-                print!("{}", result(&ended));
+                let (result, output) = result(&ended);
+                println!("{result}");
+                for line in output.lines() {
+                    println!("  {line}");
+                }
             }
             TrialProgress::Over { is_stopped, left } => {
                 for process in left {
-                    println!(
-                        "still runs, because it left its process group: {} {}",
-                        process.pid,
-                        one_line(&process.command)
-                    );
+                    println!("{}", still_runs(&process));
                 }
                 println!("{}", conclusion(is_stopped, has_failed));
                 return Ok(!is_stopped && !has_failed);
             }
-        }
-    }
-}
-
-/// How a step ended, with the end of its output if it did not pass.
-fn result(ended: &EndedStep) -> String {
-    let step = one_line(&ended.step.to_string());
-    let seconds = ended.duration.as_secs_f64();
-    let Some(failure) = &ended.failure else {
-        return format!("{step} passed ({seconds:.1}s)\n");
-    };
-    let reason = one_line(&failure.reason);
-    let output = lines(&failure.output);
-    let output: String = output.lines().flat_map(|line| ["  ", line, "\n"]).collect();
-    format!("{step} did not pass: {reason} ({seconds:.1}s)\n{output}")
-}
-
-fn conclusion(is_stopped: bool, has_failed: bool) -> &'static str {
-    match (is_stopped, has_failed) {
-        (true, _) => "The trial was stopped. Its worktree is gone.",
-        (false, false) => "Everything passed. The worktree of the trial is gone.",
-        (false, true) => {
-            "What does not pass now fails in every task, whatever the agent does. Correct the \
-             code, or take the command out of nook.toml. Then try again with `nook init --try`."
         }
     }
 }

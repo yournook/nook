@@ -46,6 +46,20 @@ pub struct Draft {
     pub copied: Vec<&'static str>,
 }
 
+impl Draft {
+    /// Says which files each worktree gets a copy of, or nothing if there are none.
+    #[must_use]
+    pub fn copies(&self) -> Option<String> {
+        let files = self.copied.join(", ");
+        (!files.is_empty()).then(|| {
+            format!(
+                "Git does not have {files}. The worktree of each task gets a copy, which the \
+                 agent can read."
+            )
+        })
+    }
+}
+
 /// What an agent needs so that it can run the gates of a project itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {

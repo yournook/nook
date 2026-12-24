@@ -36,6 +36,7 @@ pub(crate) enum Top {
     Number,
     Form,
     ProjectForm,
+    NewProject,
     Menu,
     /// The list of projects, while it has the keys.
     Projects,
@@ -85,6 +86,7 @@ impl App {
             _ if self.number.is_some() => Top::Number,
             _ if self.form.is_some() => Top::Form,
             _ if self.project_form.is_some() => Top::ProjectForm,
+            _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
             _ if self.list_has_keys() => Top::Projects,
             Bottom::Find(_) | Bottom::Command(_) => Top::Field,
@@ -99,7 +101,7 @@ impl App {
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
         let has_field =
             self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
-        let types = has_field && self.number.is_none();
+        let types = has_field && self.number.is_none() && self.new_project.is_none();
         if !types {
             key.code = half_width(key.code);
         }
@@ -145,6 +147,7 @@ impl App {
             Top::Number => self.number_key(key),
             Top::Form => self.form_key(key),
             Top::ProjectForm => self.project_form_key(key),
+            Top::NewProject => self.new_project_key(key),
             Top::Projects => self.projects_key(key),
             Top::Field => self.field_key(key),
             Top::Talk if modified && control => self.talk_control(key.code),
@@ -466,6 +469,7 @@ impl App {
             Does::Entry(at) => self.choose_entry(at),
             Does::Leave => self.leave_dialog(),
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
+            Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             does @ (Does::Row(_)
             | Does::Agent(_)
             | Does::Method(_)
@@ -488,6 +492,7 @@ impl App {
             Top::Menu => self.menu = None,
             Top::Form => self.form = None,
             Top::ProjectForm => self.project_form = None,
+            Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
             _ => self.closed = None,
@@ -517,6 +522,7 @@ impl App {
             Top::Number => return self.scroll_number(rows),
             Top::Form => return self.scroll_form(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
+            Top::NewProject => return self.scroll_new_project(steps),
             _ => {}
         }
         match does {

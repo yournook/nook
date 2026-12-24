@@ -9,11 +9,10 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 
-use anyhow::bail;
-use nook_client::{Attempt, attempt, unexpected};
+use nook_client::unexpected;
 use nook_core::Error;
 use nook_core::config::{Kind, load_project};
-use nook_core::init::{self, Initialized};
+use nook_core::init::{self, Draft, Initialized, Preset};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
 use nook_core::protocol::{Request, Response};
@@ -21,7 +20,7 @@ use nook_core::repositories;
 use nook_core::task::TaskId;
 
 use crate::Message;
-use crate::daemon::RUNS_OTHER_VERSION;
+use crate::daemon::connect;
 use crate::form::Purpose;
 use crate::project_form::{Added, Change, Changed, How};
 
@@ -98,19 +97,43 @@ impl Ask {
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
-    /// Register the repository that has this folder, and give it a `nook.toml`.
-    Add(PathBuf),
+    /// Register the repository that has this folder.
+    Add(PathBuf, File),
     /// Change the name that is shown for a project.
     Rename(ProjectName, DisplayName),
     /// Make nook forget a project, if the daemon allows it.
     Remove(ProjectName),
 }
 
+/// What happens to the `nook.toml` of a repository that is added without one.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) enum File {
+    /// It is shown to the user first, for these kinds of project or for those that Nook
+    /// finds, and nothing is registered. A repository that needs none is registered.
+    Show(Option<Vec<&'static Preset>>),
+    /// This one is written.
+    Write(Draft),
+    LeaveOut,
+}
+
+/// A `nook.toml` that the user can have.
+#[derive(Debug)]
+pub(crate) struct Offer {
+    /// The folder of the repository that is to be added.
+    pub(crate) folder: PathBuf,
+    /// Where the file will be.
+    pub(crate) path: PathBuf,
+    /// The kinds of project that it is for.
+    pub(crate) presets: Vec<&'static Preset>,
+    pub(crate) draft: Draft,
+}
+
 impl Work {
     /// The dialog that this belongs to.
     pub(crate) fn change(&self) -> Change {
         match self {
-            Self::Add(_) => Change::Add,
+            Self::Add(..) => Change::Add,
             Self::Rename(project, _) => Change::Rename(project.clone()),
             Self::Remove(project) => Change::Remove(project.clone()),
         }
@@ -133,6 +156,8 @@ pub(crate) enum Got {
     Repositories(Vec<PathBuf>),
     /// The projects as the registry has them afterwards.
     Projects(Changed),
+    /// What the user decides before a repository is added.
+    Offer(Offer),
     Nothing,
 }
 
@@ -158,7 +183,14 @@ impl Want {
             Self::Repositories { home, first } => {
                 find_repositories(nook, home.as_deref(), first).map(Got::Repositories)
             }
-            Self::Projects(work) => change_projects(nook, work).map(Got::Projects),
+            Self::Projects(work) => {
+                if let Work::Add(folder, File::Show(presets)) = &work
+                    && let Some(offer) = offer(nook, folder, presets.as_deref())?
+                {
+                    return Ok(Got::Offer(offer));
+                }
+                change_projects(nook, work).map(Got::Projects)
+            }
             Self::Open(url) => open(&url).map(|()| Got::Nothing),
         }
     }
@@ -222,7 +254,7 @@ fn listed(nook: &NookDir) -> Result<Vec<(Project, String)>, String> {
 /// project with the same name comes or goes.
 pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, String> {
     let added = match work {
-        Work::Add(folder) => Some(add(nook, &folder)?),
+        Work::Add(folder, file) => Some(add(nook, &folder, file)?),
         Work::Rename(project, name) => {
             project::rename(nook, &project, name).map_err(said)?;
             None
@@ -241,17 +273,40 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
     Ok(Changed { projects, added })
 }
 
-/// Registers the repository in `folder` as `nook init` does without a terminal: a new
-/// `nook.toml` is for the kinds of project that Nook found.
-fn add(nook: &NookDir, folder: &Path) -> Result<Added, String> {
+/// The `nook.toml` for the repository in `folder`, or `None` if it needs none. It is for
+/// `chosen`, or else for the kinds of project that Nook finds.
+fn offer(
+    nook: &NookDir,
+    folder: &Path,
+    chosen: Option<&[&'static Preset]>,
+) -> Result<Option<Offer>, String> {
+    let Some(proposal) = init::propose(nook, folder).map_err(said)? else {
+        return match chosen {
+            // The user was asked, and has not agreed to anything yet.
+            Some(_) => Err("a nook.toml is not needed anymore; add the project again".to_owned()),
+            None => Ok(None),
+        };
+    };
+    let presets = chosen.unwrap_or(&proposal.found);
+    Ok(Some(Offer {
+        folder: folder.to_owned(),
+        path: proposal.path(),
+        presets: presets.to_owned(),
+        draft: proposal.draft(presets, Kind::of_template()),
+    }))
+}
+
+/// Registers the repository in `folder`.
+fn add(nook: &NookDir, folder: &Path, file: File) -> Result<Added, String> {
+    let draft = match file {
+        File::Write(draft) => Some(draft),
+        File::Show(_) | File::LeaveOut => None,
+    };
     let Initialized {
         registration,
         nook_toml,
         kind_hints,
-    } = init::init(nook, folder, None, |it| {
-        Ok(Some(it.draft(&it.found, Kind::of_template())))
-    })
-    .map_err(said)?;
+    } = init::init(nook, folder, None, |_| Ok(draft)).map_err(said)?;
     let (project, how) = match registration {
         Registration::Added(project) => (project, How::New),
         Registration::Restored(project) => (project, How::Again),
@@ -284,14 +339,8 @@ fn open(url: &str) -> Result<(), String> {
     }
 }
 
-/// Never starts a daemon, like the rest of the UI.
 fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
-    let mut connection = match attempt(nook)? {
-        Attempt::Ready(connection) => connection,
-        Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
-        Attempt::OtherVersion { .. } => bail!(RUNS_OTHER_VERSION),
-    };
-    match connection.request(request)? {
+    match connect(nook)?.request(request)? {
         error @ Response::Error { .. } => Err(unexpected(error)),
         response => Ok(response),
     }
@@ -301,13 +350,23 @@ fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
 mod tests {
     use std::path::Path;
 
-    use nook_core::init::NookToml;
+    use nook_core::init::{NookToml, Preset};
     use nook_core::paths::NookDir;
     use nook_core::project::{DisplayName, ProjectName, Registry};
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{Work, change_projects, find_repositories};
+    use super::{File, Got, Offer, Want, Work, change_projects, find_repositories};
     use crate::project_form::How;
+
+    fn adding(folder: &Path) -> Work {
+        Work::Add(folder.to_owned(), File::LeaveOut)
+    }
+
+    /// What the user gets to see before the repository in `folder` is added.
+    fn show(nook: &NookDir, folder: &Path, presets: Option<Vec<&'static Preset>>) -> Got {
+        let work = Work::Add(folder.to_owned(), File::Show(presets));
+        Want::Projects(work).get(nook).unwrap()
+    }
 
     fn nook(home: &TempHome) -> NookDir {
         NookDir::new(home.nook_dir())
@@ -338,7 +397,7 @@ mod tests {
         let found = find_repositories(&nook, Some(home.path()), None).unwrap();
         assert_eq!(found, [blog.path(), shop.path()]);
 
-        change_projects(&nook, Work::Add(blog.path().to_path_buf())).unwrap();
+        change_projects(&nook, adding(blog.path())).unwrap();
         let found = find_repositories(&nook, Some(home.path()), None).unwrap();
         assert_eq!(found, [shop.path()], "a project in the list is not offered");
     }
@@ -359,7 +418,7 @@ mod tests {
         assert_eq!(found(shop.path()), [shop.path(), blog.path()]);
         assert_eq!(found(&worktree), [worktree.as_path(), blog.path()]);
 
-        change_projects(&nook, Work::Add(shop.path().to_path_buf())).unwrap();
+        change_projects(&nook, adding(shop.path())).unwrap();
         assert_eq!(found(shop.path()), [blog.path()]);
         assert_eq!(found(&worktree), [blog.path()]);
     }
@@ -374,13 +433,64 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_that_is_added_is_in_the_list_with_a_nook_toml_and_added_twice_is_not_added_twice()
-     {
+    fn the_file_is_shown_for_the_kinds_that_are_wanted_and_nothing_is_registered() {
+        let home = TempHome::new();
+        let shop = TestRepo::init(home.path().join("code/shop"));
+        shop.write("go.mod", "module shop\n");
+        let nook = nook(&home);
+        let offer = |presets| match show(&nook, shop.path(), presets) {
+            Got::Offer(offer) => offer,
+            other => panic!("{other:?}"),
+        };
+        let names = |offer: &Offer| -> Vec<_> { offer.presets.iter().map(|it| it.name).collect() };
+
+        let found = offer(None);
+        let chosen = offer(Some(vec![Preset::named("rust").unwrap()]));
+
+        assert_eq!(names(&found), ["go"]);
+        assert!(found.draft.text.contains("go test"), "{found:?}");
+        assert!(found.path.ends_with("code/shop/nook.toml"), "{found:?}");
+        assert_eq!(names(&chosen), ["rust"]);
+        assert!(chosen.draft.text.contains("cargo test"), "{chosen:?}");
+        assert!(!shop.path().join("nook.toml").exists());
+        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
+    }
+
+    #[test]
+    fn a_repository_that_has_a_nook_toml_is_registered_without_a_question() {
+        let home = TempHome::new();
+        let shop = TestRepo::init(home.path().join("code/shop"));
+        shop.write("nook.toml", "");
+        let nook = nook(&home);
+
+        // The file came after the user was asked about one, so nothing was agreed to.
+        let work = Work::Add(shop.path().to_owned(), File::Show(Some(Vec::new())));
+        let refused = Want::Projects(work).get(&nook).unwrap_err();
+        assert!(refused.contains("not needed anymore"), "{refused}");
+        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
+
+        let Got::Projects(done) = show(&nook, shop.path(), None) else {
+            panic!("the repository was not registered");
+        };
+        assert!(matches!(
+            done.added.unwrap().nook_toml,
+            Ok(NookToml::Kept(_))
+        ));
+        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 1);
+    }
+
+    #[test]
+    fn a_repository_that_is_added_has_the_file_that_was_shown_and_added_twice_is_not_added_twice() {
         let home = TempHome::new();
         let shop = TestRepo::init(home.path().join("code/shop"));
         let nook = nook(&home);
+        let Got::Offer(offer) = show(&nook, shop.path(), None) else {
+            panic!("no file was shown");
+        };
+        let text = offer.draft.text.clone();
 
-        let done = change_projects(&nook, Work::Add(shop.path().to_path_buf())).unwrap();
+        let write = Work::Add(offer.folder, File::Write(offer.draft));
+        let done = change_projects(&nook, write).unwrap();
 
         let added = done.added.as_ref().unwrap();
         assert_eq!(added.how, How::New);
@@ -388,11 +498,12 @@ mod tests {
             matches!(added.nook_toml, Ok(NookToml::Created(_))),
             "{added:?}"
         );
-        assert!(shop.path().join("nook.toml").exists());
+        let written = std::fs::read_to_string(shop.path().join("nook.toml")).unwrap();
+        assert_eq!(written, text);
         assert_eq!(labels(&done), ["shop"]);
         assert_eq!(done.projects[0].0.name, added.project);
 
-        let again = change_projects(&nook, Work::Add(shop.path().to_path_buf())).unwrap();
+        let again = change_projects(&nook, adding(shop.path())).unwrap();
         assert_eq!(again.added.unwrap().how, How::Already);
         assert_eq!(again.projects.len(), 1);
     }
@@ -403,7 +514,7 @@ mod tests {
         let folder = home.path().join("code/notes");
         std::fs::create_dir_all(&folder).unwrap();
 
-        let refused = change_projects(&nook(&home), Work::Add(folder)).unwrap_err();
+        let refused = change_projects(&nook(&home), adding(&folder)).unwrap_err();
 
         assert_ne!(refused, "");
         let registry = Registry::load(&nook(&home)).unwrap();
@@ -416,8 +527,8 @@ mod tests {
         let api = TestRepo::init(home.path().join("a/api"));
         let other = TestRepo::init(home.path().join("b/api"));
         let nook = nook(&home);
-        let first = change_projects(&nook, Work::Add(api.path().to_path_buf())).unwrap();
-        let second = change_projects(&nook, Work::Add(other.path().to_path_buf())).unwrap();
+        let first = change_projects(&nook, adding(api.path())).unwrap();
+        let second = change_projects(&nook, adding(other.path())).unwrap();
         assert_eq!(first.projects.len(), 1);
         assert_eq!(labels(&second).len(), 2);
         assert_ne!(
@@ -446,7 +557,7 @@ mod tests {
         let home = TempHome::new();
         let shop = TestRepo::init(home.path().join("code/shop"));
         let nook = nook(&home);
-        let done = change_projects(&nook, Work::Add(shop.path().to_path_buf())).unwrap();
+        let done = change_projects(&nook, adding(shop.path())).unwrap();
         let project = done.projects[0].0.name.clone();
 
         let refused = change_projects(&nook, Work::Remove(project)).unwrap_err();

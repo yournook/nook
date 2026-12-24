@@ -10,7 +10,8 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. They are handed out in batches, so that a client that is
+//! that changed them. Whether the project is stopped comes after the first slots, and
+//! again whenever it changes. The events are handed out in batches, so that a client that is
 //! far behind catches up without the daemon reading everything at once.
 //!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
@@ -31,6 +32,7 @@ use crate::activity::{Activity, INTERVAL};
 use crate::project::ProjectName;
 use crate::protocol::{Response, Snapshot, TaskActivity};
 use crate::scheduler::Scheduler;
+use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
 use crate::task::{Task, TaskId};
@@ -54,8 +56,8 @@ pub struct Slots {
     pub used: u32,
 }
 
-/// What a client that follows a project knows: its tasks and its slots, kept
-/// up to date from the messages of a [`Subscription`].
+/// What a client that follows a project knows: its tasks, its slots, and whether it is
+/// stopped, kept up to date from the messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -63,12 +65,13 @@ pub struct Slots {
 pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
+    stop: Option<Stop>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
-    /// tasks, an event or an activity changes one, and `slots` replaces the slots. Any
-    /// other message is ignored.
+    /// tasks, an event or an activity changes one, and `slots` and `project_stop` replace the
+    /// slots and the stop. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -76,6 +79,7 @@ impl LiveTasks {
             }
             Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
+            Response::ProjectStop { stop } => self.stop = stop,
             Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(task) = self.tasks.get_mut(&task) {
                     task.tell(Some(activity));
@@ -132,6 +136,12 @@ impl LiveTasks {
     pub fn slots(&self) -> Option<Slots> {
         self.slots
     }
+
+    /// Why the project is stopped, if the daemon has said that it is.
+    #[must_use]
+    pub fn stop(&self) -> Option<&Stop> {
+        self.stop.as_ref()
+    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -145,6 +155,8 @@ pub struct Subscription {
     after: Option<u64>,
     /// The slots that were handed out last, or `None` while none were.
     slots: Option<Slots>,
+    /// The message about the stop, or that there is none, that was handed out last.
+    stop: Option<Response>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -162,6 +174,7 @@ impl Subscription {
             recorded,
             after,
             slots: None,
+            stop: None,
             activities: BTreeMap::new(),
         }
     }
@@ -214,6 +227,15 @@ impl Subscription {
                     self.slots = Some(slots);
                     messages.push(Response::Slots(slots));
                 }
+            }
+            let stop = self
+                .scheduler
+                .with_store(&self.project, EventStore::stop)
+                .await?;
+            let stop = Response::ProjectStop { stop };
+            if self.stop.as_ref() != Some(&stop) {
+                self.stop = Some(stop.clone());
+                messages.push(stop);
             }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {

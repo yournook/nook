@@ -23,6 +23,7 @@ use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
     UnfinishedCheck, UnfinishedState,
 };
+use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
@@ -49,6 +50,9 @@ const JSON_VERSION: u32 = 2;
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
 /// does not start yet. A task that waits for one that was dropped or cleaned needs you.
+///
+/// If the project is stopped, the list begins with that, the reason, and how to start it
+/// again.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
@@ -85,6 +89,7 @@ struct List {
     tasks: Vec<TaskReport>,
     next: Option<Next>,
     issues: Option<IssueSync>,
+    stop: Option<Box<Stop>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -124,12 +129,13 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues) = match here.connection.request(&request)? {
+        let (mut tasks, next, issues, stop) = match here.connection.request(&request)? {
             Response::Tasks {
                 tasks,
                 next,
                 issues,
-            } => (tasks, next, issues),
+                stop,
+            } => (tasks, next, issues, stop),
             other => return Err(client::unexpected(other)),
         };
         if closed {
@@ -140,13 +146,15 @@ pub fn status(
                 tasks,
                 next,
                 issues,
+                stop,
             };
             to_json(&here.project, list)?
         } else if closed {
             closed_list(&here.registry.label(&here.project), &tasks)
         } else {
             let project = here.registry.label(&here.project);
-            let mut text = list(&project, &tasks, next.as_ref());
+            let mut text = stop.as_deref().map_or_else(String::new, stop_text);
+            text += &list(&project, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
@@ -200,6 +208,13 @@ pub fn indented(text: &str) -> String {
     text.lines()
         .map(|line| format!("  {}", one_line(line)).trim_end().to_owned() + "\n")
         .collect()
+}
+
+/// That the project is stopped, why, and how to start it again.
+fn stop_text(stop: &Stop) -> String {
+    let ago = age(stop.at, SystemTime::now());
+    let stop = one_line(&stop.to_string());
+    format!("{stop}\nstopped {ago} ago, {HOW_TO_START}\n\n")
 }
 
 /// The open tasks, the order in which they start, and how many are closed.

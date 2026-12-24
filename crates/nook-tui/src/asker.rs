@@ -104,6 +104,10 @@ pub(crate) enum Work {
     Rename(ProjectName, DisplayName),
     /// Make nook forget a project, if the daemon allows it.
     Remove(ProjectName),
+    /// Keep everything from starting in a project, for the reason that the user wrote.
+    Stop(ProjectName, String),
+    /// Start a stopped project again.
+    Start(ProjectName),
 }
 
 impl Work {
@@ -113,6 +117,8 @@ impl Work {
             Self::Add(_) => Change::Add,
             Self::Rename(project, _) => Change::Rename(project.clone()),
             Self::Remove(project) => Change::Remove(project.clone()),
+            Self::Stop(project, _) => Change::Stop(project.clone()),
+            Self::Start(project) => Change::Start(project.clone()),
         }
     }
 }
@@ -233,6 +239,23 @@ pub(crate) fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, Str
                 other => return Err(unexpected(other).to_string()),
             }
             None
+        }
+        Work::Stop(project, reason) => {
+            let request = Request::StopProject {
+                project,
+                reason: Some(reason),
+                now: false,
+            };
+            match send(nook, &request).map_err(said)? {
+                Response::ProjectStop { stop: Some(_) } => None,
+                other => return Err(unexpected(other).to_string()),
+            }
+        }
+        Work::Start(project) => {
+            match send(nook, &Request::StartProject { project }).map_err(said)? {
+                Response::ProjectStop { stop: None } => None,
+                other => return Err(unexpected(other).to_string()),
+            }
         }
     };
     let projects = listed(nook).map_err(|error| {

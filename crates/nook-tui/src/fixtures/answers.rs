@@ -212,6 +212,8 @@ pub(crate) fn change_of(work: &Work) -> Change {
         Work::Add(_) => Change::Add,
         Work::Rename(project, _) => Change::Rename(project.clone()),
         Work::Remove(project) => Change::Remove(project.clone()),
+        Work::Stop(project, _) => Change::Stop(project.clone()),
+        Work::Start(project) => Change::Start(project.clone()),
     }
 }
 

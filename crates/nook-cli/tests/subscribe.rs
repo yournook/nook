@@ -18,6 +18,7 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, Snapshot};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
+use nook_core::stop::Stop;
 use nook_core::store::EventStore;
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -162,6 +163,7 @@ struct Received {
     snapshot: Option<(u64, Vec<Task>)>,
     events: Vec<RecordedEvent>,
     slots: Vec<Slots>,
+    stops: Vec<Option<Stop>>,
     /// The sequence number that the last message ends at.
     seq: u64,
 }
@@ -173,6 +175,7 @@ impl Received {
             snapshot: None,
             events: Vec::new(),
             slots: Vec::new(),
+            stops: Vec::new(),
             seq: after.unwrap_or(0),
         }
     }
@@ -193,6 +196,7 @@ impl Received {
                 self.events.push(*event);
             }
             Response::Slots(slots) => self.slots.push(slots),
+            Response::ProjectStop { stop } => self.stops.push(stop),
             // It comes at any time while a task runs.
             Response::Activity { .. } => {}
             other => panic!("unexpected message {other:?}"),
@@ -813,6 +817,44 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
         received.events,
         project.events_after(received.snapshot_seq())
     );
+}
+
+#[test]
+fn a_client_hears_of_a_stop_and_a_start_once_also_if_it_resumes() {
+    let mut world = World::new();
+    let project = world.project("app", &FakeAgent::new(), 1, &[]);
+    let mut control = world.client();
+    let mut subscriber = world.subscriber(&project, None);
+    let mut received = Received::after(None);
+    received.read_until(&mut subscriber, "no stop", |received| {
+        !received.stops.is_empty()
+    });
+
+    let stopped = control.request(&Request::StopProject {
+        project: project.name.clone(),
+        reason: Some("a test".to_owned()),
+        now: false,
+    });
+    let Response::ProjectStop { stop: Some(stop) } = stopped else {
+        panic!("expected a stop, got {stopped:?}");
+    };
+    // An event shows that the stop is not sent again with it.
+    let task = control.run(&project.name, "waits");
+    assert_eq!(task.state, TaskState::Queued);
+    received.read_to(&mut subscriber, project.last_seq());
+    let mut resumed = world.subscriber(&project, Some(project.last_seq()));
+    let mut known = Received::after(Some(project.last_seq()));
+    known.read_until(&mut resumed, "the stop", |known| !known.stops.is_empty());
+    assert_eq!(known.stops, [Some(stop.clone())]);
+
+    let started = control.request(&Request::StartProject {
+        project: project.name.clone(),
+    });
+    assert_eq!(started, Response::ProjectStop { stop: None });
+    received.read_until(&mut subscriber, "the end of the task", |received| {
+        received.ended_tasks() == 1
+    });
+    assert_eq!(received.stops, [None, Some(stop), None]);
 }
 
 #[test]

@@ -11,6 +11,8 @@ The tasks are in four groups.
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
 
+If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again.
+
 ### A task that waits for others
 
 A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).

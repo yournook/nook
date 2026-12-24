@@ -1,5 +1,5 @@
-//! The dialogs that add, rename, and remove a project, which the list of projects
-//! opens.
+//! The dialogs that add, rename, remove, stop, and start a project, which the list of
+//! projects opens.
 //!
 //! They are not about a task, so they are not [`Form`](crate::form::Form): what is
 //! here can never send a request for a task. Like those, a dialog stays open until
@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use nook_client::text::one_line;
 use nook_core::init::NookToml;
 use nook_core::project::{DisplayName, Project, ProjectName};
+use nook_core::stop::Stop;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Bottom};
@@ -32,6 +33,8 @@ pub(crate) enum Change {
     Add,
     Rename(ProjectName),
     Remove(ProjectName),
+    Stop(ProjectName),
+    Start(ProjectName),
 }
 
 /// How a repository came to be in the list.
@@ -115,7 +118,9 @@ pub(crate) struct ProjectForm {
     pub(crate) label: String,
     /// Where its repository is, as it is shown.
     pub(crate) folder: String,
-    /// What the user looks for, or the name that the user writes.
+    /// Who stopped it and why, if it was stopped when the dialog was opened.
+    pub(crate) stop: String,
+    /// What the user looks for, or the name or the reason that the user writes.
     pub(crate) field: Field,
     /// What was in the field before the user wrote anything.
     first: String,
@@ -139,6 +144,7 @@ impl ProjectForm {
             change,
             label: String::new(),
             folder: String::new(),
+            stop: String::new(),
             field,
             first,
             error: None,
@@ -158,6 +164,7 @@ impl ProjectForm {
         Self {
             label: space.label.clone(),
             folder: shown_path(&space.folder, home),
+            stop: space.live.stop().map_or_else(String::new, stop_sentence),
             ..Self::new(number, change, field)
         }
     }
@@ -249,8 +256,8 @@ impl ProjectForm {
     /// The field that has the keys, if the dialog has one.
     fn field_mut(&mut self) -> Option<&mut Field> {
         match self.change {
-            Change::Add | Change::Rename(_) => Some(&mut self.field),
-            Change::Remove(_) => None,
+            Change::Add | Change::Rename(_) | Change::Stop(_) => Some(&mut self.field),
+            Change::Remove(_) | Change::Start(_) => None,
         }
     }
 
@@ -299,6 +306,11 @@ pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
     path.display().to_string()
 }
 
+/// That the project is stopped, by whom, and why, without the full stop.
+pub(crate) fn stop_sentence(stop: &Stop) -> String {
+    sentence(&one_line(&stop.to_string()))
+}
+
 /// The name of the folder that a path written by the user ends with.
 pub(crate) fn name_of(text: &str) -> &str {
     text.trim()
@@ -330,8 +342,7 @@ impl App {
         self.started_in = Some(folder);
     }
 
-    /// Opens the dialog that adds a project, or the one that renames or removes the
-    /// project of `change`.
+    /// Opens the dialog that adds a project, or the one about the project of `change`.
     pub(crate) fn open_project_form(&mut self, change: Change) {
         let number = self.next_number();
         let form = match &change {
@@ -345,7 +356,10 @@ impl App {
                 });
                 ProjectForm::new(number, change, Field::line())
             }
-            Change::Rename(project) | Change::Remove(project) => {
+            Change::Rename(project)
+            | Change::Remove(project)
+            | Change::Stop(project)
+            | Change::Start(project) => {
                 let Some(space) = self.spaces.by_project(project) else {
                     return;
                 };
@@ -401,6 +415,12 @@ impl App {
                     .map_err(|error| sentence(&one_line(&error.to_string())))
             }
             Change::Remove(project) => self.ensure_same_version().map(|()| Work::Remove(project)),
+            Change::Stop(project) => {
+                let reason = form.field.text().to_owned();
+                self.ensure_same_version()
+                    .map(|()| Work::Stop(project, reason))
+            }
+            Change::Start(project) => self.ensure_same_version().map(|()| Work::Start(project)),
         };
         match work {
             Ok(work) => {
@@ -511,12 +531,12 @@ impl App {
                 return;
             }
         };
-        let removed = match change {
-            Change::Remove(project) => self
-                .spaces
-                .by_project(project)
-                .map(|space| space.label.clone()),
-            Change::Add | Change::Rename(_) => None,
+        // Before it may be gone.
+        let label = match change {
+            Change::Remove(project) | Change::Stop(project) | Change::Start(project) => {
+                self.label_of(project)
+            }
+            Change::Add | Change::Rename(_) => String::new(),
         };
         if is_open {
             self.project_form = None;
@@ -539,12 +559,11 @@ impl App {
                     name.map_or_else(String::new, |(other, _)| other.display_name.to_string());
                 Bottom::done(format!("The project is now called {name}."))
             }
-            (Change::Remove(project), _) => {
-                let label = removed.unwrap_or_else(|| project.to_string());
-                Bottom::done(format!(
-                    "Removed {label} from nook. Its repository is as it was."
-                ))
-            }
+            (Change::Remove(_), _) => Bottom::done(format!(
+                "Removed {label} from nook. Its repository is as it was."
+            )),
+            (Change::Stop(_), _) => Bottom::done(format!("Stopped {label}.")),
+            (Change::Start(_), _) => Bottom::done(format!("Started {label}.")),
             (Change::Add, None) => return,
         };
         self.tell(said);
@@ -555,12 +574,16 @@ impl App {
         match change {
             Change::Add => "No project was added".to_owned(),
             Change::Rename(_) => "The project was not renamed".to_owned(),
-            Change::Remove(project) => {
-                let space = self.spaces.by_project(project);
-                let label = space.map_or_else(|| project.to_string(), |space| space.label.clone());
-                format!("{label} was not removed")
-            }
+            Change::Remove(project) => format!("{} was not removed", self.label_of(project)),
+            Change::Stop(project) => format!("{} was not stopped", self.label_of(project)),
+            Change::Start(project) => format!("{} was not started", self.label_of(project)),
         }
+    }
+
+    /// The name of `project` for a person.
+    fn label_of(&self, project: &ProjectName) -> String {
+        let space = self.spaces.by_project(project);
+        space.map_or_else(|| project.to_string(), |space| space.label.clone())
     }
 
     /// Makes the spaces fit the projects that the registry has. A space that is

@@ -33,6 +33,9 @@
 //! stopped or the daemon stops while it waits, it never starts, and the task ends as
 //! if the check had been running.
 //!
+//! While the project is [stopped](crate::stop), no check starts. The next one waits for the start
+//! in the same way, without a turn.
+//!
 //! The names of all checks are recorded before the first one, from the configuration
 //! of the run, so that a client can show which ones are still to come. Each check is
 //! recorded as started just before it runs, so that a client can show which one
@@ -65,6 +68,7 @@ use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
 use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
+use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -374,24 +378,35 @@ async fn run_one(
         number: u32::try_from(number).unwrap_or(u32::MAX),
         total: u32::try_from(run.config.config.gates.len()).unwrap_or(u32::MAX),
     };
-    // Kept until the result is recorded. However this ends, the drop passes the turn on.
-    let _turn = if check.exclusive {
-        Some(wait_for_turn(supervisor, store, run, &position, cancel.as_mut()).await?)
-    } else {
-        None
+    // The turn is kept until the result is recorded. However this ends, the drop passes it on.
+    let (_turn, command) = loop {
+        let turn = if check.exclusive {
+            Some(wait_for_turn(supervisor, store, run, &position, cancel.as_mut()).await?)
+        } else {
+            None
+        };
+        let (git, settings) = (run.git.clone(), run.settings.clone());
+        let commit = run.commit.to_owned();
+        let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
+        let compare = move || {
+            settings.ensure_unchanged(&git)?;
+            git.ensure_matches(&commit, &prepared)
+        };
+        spawn_blocking(compare)
+            .await
+            .expect("comparing the worktree does not panic")?;
+        let command = command(run, number, check, stopped.as_deref())?;
+        match store.record_check_started(run.task.id, position.clone()) {
+            // The checks of the other projects go on meanwhile.
+            Err(Error::ProjectStopped { .. }) => drop(turn),
+            recorded => {
+                recorded?;
+                break (turn, command);
+            }
+        }
+        let step = step_name(&check.name);
+        stop::wait_until_started(supervisor, store, &step, cancel.as_mut()).await?;
     };
-    let (git, settings) = (run.git.clone(), run.settings.clone());
-    let commit = run.commit.to_owned();
-    let prepared: Vec<PathBuf> = prepared::paths(&run.config.config.worktree).collect();
-    let compare = move || {
-        settings.ensure_unchanged(&git)?;
-        git.ensure_matches(&commit, &prepared)
-    };
-    spawn_blocking(compare)
-        .await
-        .expect("comparing the worktree does not panic")?;
-    let command = command(run, number, check, stopped.as_deref())?;
-    store.record_check_started(run.task.id, position)?;
     let ended = step::run(
         supervisor,
         store,
@@ -474,8 +489,13 @@ async fn wait_for_turn(
 
 fn interrupted(check: &str) -> Error {
     Error::Interrupted {
-        step: format!("the check {check:?}"),
+        step: step_name(check),
     }
+}
+
+/// What an error calls this check.
+fn step_name(check: &str) -> String {
+    format!("the check {check:?}")
 }
 
 fn command(

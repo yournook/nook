@@ -51,6 +51,7 @@ mod pull_request;
 mod queue;
 mod retry;
 mod signals;
+mod stop;
 mod talk;
 mod usage;
 

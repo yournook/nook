@@ -1,0 +1,147 @@
+ nook api  ? help                         2 need you  +6 elsewhere  1/4 running
+ ■ Nook stopped the project: while task 3 ran, …. w and then s starts it again.
+ Needs you 2
+ ▌? 1   Task number 1                     the task changed nothing          10m
+  ✗ 2   Task number 2                     test: exit code 101                5m
+ Working 1
+  ⠋ 3   Task number 3                     the agent works                   20s
+ Ready 1
+  ✓ 4   Task number 4                     all checks passed                  1h
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-40 on panel
+0:41-41 on yellow
+0:42-42 ink on yellow bold
+0:43-43 on yellow
+0:44-47 ink on yellow bold
+0:48-48 on yellow
+0:49-51 ink on yellow bold
+0:52-52 on yellow
+0:53-53 on panel
+0:54-55 yellow on panel bold
+0:56-56 on panel
+0:57-65 yellow on panel bold
+0:66-67 on panel
+0:68-70 dim on panel
+0:71-71 on panel
+0:72-78 dim on panel
+0:79-79 on panel
+1:1-1 yellow bold
+1:3-6 yellow bold
+1:8-14 yellow bold
+1:16-18 yellow bold
+1:20-27 yellow bold
+1:29-33 yellow bold
+1:35-38 yellow bold
+1:40-40 yellow bold
+1:42-45 yellow bold
+1:47-48 yellow bold
+1:50-50 yellow bold
+1:52-54 yellow bold
+1:56-59 yellow bold
+1:61-61 yellow bold
+1:63-68 yellow bold
+1:70-71 yellow bold
+1:73-78 yellow bold
+2:1-5 yellow bold
+2:7-9 yellow bold
+2:11-11 dim
+3:0-0 on surface
+3:1-1 yellow on surface
+3:2-2 yellow on surface bold
+3:3-3 on surface
+3:4-4 dim on surface
+3:5-7 on surface
+3:8-11 on surface bold
+3:12-12 on surface
+3:13-18 on surface bold
+3:19-19 on surface
+3:20-20 on surface bold
+3:21-41 on surface
+3:42-44 yellow on surface
+3:45-45 on surface
+3:46-49 yellow on surface
+3:50-50 on surface
+3:51-57 yellow on surface
+3:58-58 on surface
+3:59-65 yellow on surface
+3:66-75 on surface
+3:76-78 dim on surface
+3:79-79 on surface
+4:2-2 red bold
+4:4-4 dim
+4:8-11 bold
+4:13-18 bold
+4:20-20 bold
+4:42-46 red
+4:48-51 red
+4:53-56 red
+4:58-60 red
+4:77-78 dim
+5:1-7 blue bold
+5:9-9 dim
+6:2-2 blue bold
+6:4-4 dim
+6:42-44 dim
+6:46-50 dim
+6:52-56 dim
+6:76-78 dim
+7:1-5 green bold
+7:7-7 dim
+8:2-2 green bold
+8:4-4 dim
+8:42-44 dim
+8:46-51 dim
+8:53-58 dim
+8:77-78 dim
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-57 on surface
+23:58-58 on panel
+23:59-59 on surface
+23:60-60 yellow on surface bold
+23:61-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
+23:79-79 on panel

@@ -1,0 +1,141 @@
+ nook api  ? help                                       2 need you  1/4 running
+                     │ ■ Nook stopped the project: while t…. s starts it again.
+  Projects           │
+                     │                    the task changed nothing          10m
+  1 app ■            │                    test: exit code 101                5m
+    ?6  ▸4  ·1  ✓2   │
+                     │                    the agent works                   20s
+▌●2 api ■            │
+▌ ╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
+  │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
+  │ which every later task would run with                                    │
+  │                                                                          │
+  │ Its tasks go on in the order of the queue.                               │
+  │                                                                          │
+  │  enter start   esc cancel                                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s start   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:55-55 reversed
+0:56-56 bold | reversed
+0:57-57 reversed
+0:58-61 bold | reversed
+0:62-62 reversed
+0:63-65 bold | reversed
+0:66-66 reversed
+0:68-70 dim
+0:72-78 dim
+1:21-21 bold
+1:23-23 bold
+1:25-28 bold
+1:30-36 bold
+1:38-40 bold
+1:42-49 bold
+1:51-55 bold
+1:57-59 bold
+1:61-61 bold
+1:63-68 bold
+1:70-71 bold
+1:73-78 bold
+2:2-9 bold
+2:21-21 bold
+3:21-21 bold
+3:42-44 dim
+3:46-49 dim
+3:51-57 dim
+3:59-65 dim
+3:76-78 dim
+4:2-2 dim
+4:8-8 bold
+4:21-21 bold
+4:42-46 dim
+4:48-51 dim
+4:53-56 dim
+4:58-60 dim
+4:77-78 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 bold
+6:21-21 bold
+6:42-44 dim
+6:46-50 dim
+6:52-56 dim
+6:76-78 dim
+7:0-1 bold
+7:2-2 dim
+7:4-6 bold
+7:8-8 bold
+7:21-21 bold
+8:0-0 bold
+8:2-3 bold
+8:5-9 bold
+8:11-13 bold
+8:15-72 bold
+8:74-74 bold
+8:76-77 bold
+8:78-78 dim
+9:2-2 bold
+9:4-7 bold
+9:9-15 bold
+9:17-19 bold
+9:21-28 bold
+9:30-34 bold
+9:36-39 bold
+9:41-41 bold
+9:43-46 bold
+9:48-63 bold
+9:65-72 bold
+9:77-77 bold
+10:2-2 bold
+10:4-8 bold
+10:10-14 bold
+10:16-20 bold
+10:22-25 bold
+10:27-31 bold
+10:33-35 bold
+10:37-40 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:4-4 reversed
+14:5-9 bold | reversed
+14:10-10 reversed
+14:11-15 bold | reversed
+14:16-16 reversed
+14:19-21 bold
+14:77-77 bold
+15:2-77 bold
+16:21-21 bold
+17:21-21 bold
+18:21-21 bold
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:53-53 bold
+23:64-66 bold

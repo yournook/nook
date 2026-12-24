@@ -75,7 +75,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - No Git setting changed, because `origin` could then be another repository.
 - The agent told Nook what it did, and nothing of it can change a branch other than that of its worktree. A command line that is not clear counts as one that can, and so does a tool of an MCP server. An agent without a `kind` tells nothing, so a pull always needs a person then. During a recheck no agent runs, so this point holds.
 
-**Later tasks keep their Git settings.** The task is an Error if any of the following changes while the agent or the checks run, because the result could then belong to something else than the commit. The reason names what changed, and Nook does not change it back. After a recheck or a retry, the task needs a person.
+**Later tasks keep their Git settings.** The task is an Error if any of the following changes while the agent or the checks run, because the result could then belong to something else than the commit. The reason names what changed, and Nook does not change it back. After a recheck or a retry, the task needs a person. Later tasks would run with the change too, so Nook also [stops the project](terminal-ui/projects.md#stopping) until a person starts it, except for a setting of the worktree itself.
 
 - The Git configuration of the repository, apart from the `branch` sections, and that of the worktree itself.
 - The files in its `hooks` directory, whether each one is executable, but not those in directories there. `info/attributes`, `info/exclude`, and `shallow`.

@@ -90,8 +90,13 @@ impl App {
         }
         entries.push(does("n", KeyCode::Char('n'), "add a project"));
         if !self.spaces.is_empty() {
+            let stops = match self.spaces.shown().live.stop() {
+                Some(_) => "start it again",
+                None => "stop it",
+            };
             entries.extend([
                 does("e", KeyCode::Char('e'), "change its name"),
+                does("s", KeyCode::Char('s'), stops),
                 does("D", KeyCode::Char('D'), "remove it from nook"),
                 moves("1-9", "go to a project"),
                 moves("j k", "choose a project"),

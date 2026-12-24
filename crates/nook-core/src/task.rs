@@ -21,6 +21,7 @@ use crate::event::{
     UpdateConflict, unix_millis,
 };
 use crate::issue::Issue;
+use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
 
@@ -263,6 +264,9 @@ pub struct Task {
     /// Whether the last run is a conversation, also while its gates run. It takes no slot
     /// then.
     pub talks: bool,
+    /// The files that the user expects the task to change. Empty if they named none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scope: Vec<PathPattern>,
     /// The tasks that have to be done before this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
@@ -281,7 +285,7 @@ pub struct Task {
     /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
     /// Where it is among the tasks that wait to start, if it is one of them.
-    pub turn: Option<Turn>,
+    pub turn: Option<Box<Turn>>,
     /// When the task entered its current state, in milliseconds since the epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
@@ -379,6 +383,12 @@ impl Task {
     #[must_use]
     pub fn stuck_behind(&self) -> &[Holder] {
         self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
+    }
+
+    /// The tasks that run and keep it in the queue, because they may change the same files.
+    #[must_use]
+    pub fn same_files(&self) -> &[TaskId] {
+        self.turn.as_ref().map_or(&[], |turn| &turn.same_files)
     }
 
     /// The conflict between the changes that it needs, if one was found and is not solved.
@@ -500,6 +510,7 @@ pub(crate) mod samples {
             push_failed: None,
             interactive: false,
             talks: false,
+            scope: Vec::new(),
             after: Vec::new(),
             held_back_by: Vec::new(),
             earlier: Vec::new(),

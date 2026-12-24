@@ -67,6 +67,7 @@ pub(crate) mod samples {
             prompt: Some("fix \"it\"\nnow".to_owned()),
             interactive: true,
             talks: true,
+            scope: vec!["src/**".parse().unwrap()],
             after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
             held_back_by: vec![Holder {
                 task: TaskId::new(5).unwrap(),
@@ -80,7 +81,7 @@ pub(crate) mod samples {
             }],
             update_conflict: Some(Box::new(sample_conflict())),
             priority: Priority::Low,
-            turn: Some(sample_turn()),
+            turn: Some(Box::new(sample_turn())),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),

@@ -55,7 +55,7 @@ pub struct TaskReport {
     pub priority: Priority,
     /// Where a Waiting or Queued task is among those that start, and since when it waits.
     /// `None` for any other task.
-    pub turn: Option<Turn>,
+    pub turn: Option<Box<Turn>>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
 }

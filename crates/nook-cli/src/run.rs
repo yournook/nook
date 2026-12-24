@@ -9,7 +9,7 @@ use nook_core::dependency;
 use nook_core::issue::{Issue, NamedIssue};
 use nook_core::pattern::PathPattern;
 use nook_core::protocol::{Request, Response};
-use nook_core::queue::Priority;
+use nook_core::queue::{Priority, Turn};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState, TaskTitle};
@@ -88,9 +88,10 @@ pub struct RunArgs {
     ///
     /// A task that changes a file that no pattern matches has a high risk and
     /// needs review. This does not stop the agent from changing the file, and
-    /// the agent is not told about it before it did so. Patterns are written as in
-    /// [[protect]] of nook.toml. Put them in quotes, so that the shell does not
-    /// expand them.
+    /// the agent is not told about it before it did so. The task also waits while
+    /// another one runs whose patterns can match the same file, because the two
+    /// would conflict. Patterns are written as in [[protect]] of nook.toml. Put
+    /// them in quotes, so that the shell does not expand them.
     #[arg(long, value_name = "PATTERN")]
     scope: Vec<PathPattern>,
     /// The title of the pull request and of the commits that Nook makes, for the
@@ -226,7 +227,10 @@ fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
         _ => "started",
     };
     let waits = match task.held_back_by.as_slice() {
-        [] => String::new(),
+        [] => {
+            let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
+            hold.map_or_else(String::new, |hold| format!(", because {hold}"))
+        }
         holders => format!(", which {}", dependency::describe(holders)),
     };
     println!(

@@ -45,7 +45,7 @@ pub(crate) fn sample_task() -> TaskReport {
         }],
         about_earlier: Some("task 6 has commit c2 now, and this one has its commit c1".to_owned()),
         priority: Priority::Low,
-        turn: Some(sample_turn()),
+        turn: Some(Box::new(sample_turn())),
         activity: None,
     }
 }

@@ -8,6 +8,7 @@ use nook_client::text::{WAITS_FOR_YOU, quiet};
 use nook_core::dependency;
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
+use nook_core::queue::Turn;
 use nook_core::task::{Task, TaskState};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -193,8 +194,11 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
             let (words, tasks) = whole.split_at(end);
             return (words.to_owned(), tasks.to_owned());
         }
-        TaskState::Queued
-        | TaskState::Failed
+        // Known now, while the reason is from when it was queued.
+        TaskState::Queued => { overview.turn.as_deref() }
+            .and_then(Turn::same_files_hold)
+            .map_or_else(|| overview.reason.clone(), |hold| hold.to_string()),
+        TaskState::Failed
         | TaskState::Error
         | TaskState::Cleaned
         | TaskState::Dropped

@@ -11,7 +11,7 @@ use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState::{
-    self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting,
+    self, Cleaned, Dropped, Failed, NeedsReview, Passed, Preparing, Queued, Waiting,
 };
 use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_exists, write_executable};
 use serde_json::{Value, json};
@@ -286,6 +286,40 @@ fn a_task_runs_at_once_if_all_that_it_needs_is_done() {
     let created = fixture.stdout(&["run", "the second", "--after", "1"]);
 
     assert_eq!(created, "started task 2 on the branch nook/2\n");
+}
+
+#[test]
+fn a_task_waits_for_the_one_with_the_same_files_and_says_so_while_another_starts() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.fix();
+    let run = |scope| fixture.stdout(&["run", "a prompt", "--scope", scope]);
+    assert_eq!(run("src/**"), "started task 1 on the branch nook/1\n");
+    let hold = "task 1 runs and may change the same files";
+    assert_eq!(
+        run("**/*.rs"),
+        format!("queued task 2 on the branch nook/2, because {hold}\n")
+    );
+    assert_eq!(run("docs/*.md"), "started task 3 on the branch nook/3\n");
+    run("src/lib.rs");
+
+    let list = fixture.json(&["status"]);
+    assert_eq!(list["next"], json!({ "task": 2, "reason": hold }));
+    assert_eq!(list["tasks"][1]["turn"]["same_files"], json!([1]));
+    let text = fixture.stdout(&["status"]);
+    let (_, order) = { text.split_once("start in this order\n") }.expect("it says the order");
+    for (row, id) in order.lines().zip([2, 4]) {
+        let is_said = row.starts_with(&format!("  task {id} ")) && row.ends_with(hold);
+        assert!(is_said, "{text}");
+    }
+    let shown = fixture.stdout(&["status", "2"]);
+    assert!(shown.contains(&format!(", {hold}\n")), "{shown}");
+
+    // Each agent changes a file outside of its scope.
+    fixture.touch("go-1");
+    fixture.wait_for(&[NeedsReview, Preparing, Preparing, Queued]);
+    fixture.touch("go-2");
+    fixture.wait_for(&[NeedsReview, NeedsReview, Preparing, Preparing]);
 }
 
 #[test]

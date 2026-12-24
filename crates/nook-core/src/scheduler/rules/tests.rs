@@ -178,6 +178,15 @@ impl Model {
         !self.has(Flaw::FailureKeepsSlot)
     }
 
+    /// Starts only the gates of a task that is in one of the states `from`.
+    fn check_again(&mut self, task: usize, from: &[TaskState]) {
+        let has_slot = self.has_slot(false) || self.has(Flaw::RecheckWithoutSlot);
+        if from.contains(&self.tasks[task].state) && has_slot && !self.stopped {
+            self.tasks[task].conversation = false;
+            self.start_step(task, Verifying);
+        }
+    }
+
     /// Does the action, which names only tasks that exist, and returns whether other tasks may
     /// go on after it.
     fn act_now(&mut self, action: &Action) -> bool {
@@ -221,13 +230,14 @@ impl Model {
                     self.move_to(task, Queued);
                 }
             }
-            Action::Recheck(task) => {
-                let has_slot = self.has_slot(false) || self.has(Flaw::RecheckWithoutSlot);
-                if matches!(state_of(task), Failed | Error) && has_slot && !self.stopped {
+            Action::Fix(task) => {
+                if matches!(state_of(task), Passed | Failed) {
                     self.tasks[task].conversation = false;
-                    self.start_step(task, Verifying);
+                    self.move_to(task, Queued);
                 }
             }
+            Action::Recheck(task) => self.check_again(task, &[Failed, Error]),
+            Action::Update(task) => self.check_again(task, &[Passed, Failed]),
             Action::Talk(task) => {
                 let can_talk = matches!(state_of(task), Passed | Failed | Error);
                 if can_talk && !self.stopped && self.has_slot(true) {
@@ -288,7 +298,9 @@ fn named(action: &Action) -> Vec<usize> {
         Action::GoOn(task)
         | Action::Fail(task)
         | Action::Retry(task)
+        | Action::Fix(task)
         | Action::Recheck(task)
+        | Action::Update(task)
         | Action::Talk(task)
         | Action::Drop(task)
         | Action::Clean(task)
@@ -420,11 +432,32 @@ impl Queue {
         }
     }
 
-    fn recheck(&mut self, task: usize) {
+    fn fix(&mut self, task: usize) {
         let Ok(state) = self.store.task(id_of(task)).map(|task| task.state) else {
             return;
         };
-        if let Ok(change) = StateChanged::new(state, Trigger::Recheck, "again".to_owned()) {
+        let change = |hold: Option<Hold>| {
+            let trigger = if hold.is_none() {
+                Trigger::Fix
+            } else {
+                Trigger::FixAtLimit
+            };
+            let change = StateChanged::new(state, trigger, "again".to_owned())?;
+            Ok(change.with_retry(again(false)))
+        };
+        let asked = { &mut self.store }.request_retry(id_of(task), &self.limits, false, change);
+        assert_eq!(asked.is_ok(), matches!(state, Passed | Failed), "{asked:?}");
+        if asked.is_ok() {
+            self.talks[task].1 = false;
+        }
+    }
+
+    /// Starts only the gates again, with `trigger`: a recheck or an update.
+    fn check_again(&mut self, task: usize, trigger: Trigger) {
+        let Ok(state) = self.store.task(id_of(task)).map(|task| task.state) else {
+            return;
+        };
+        if let Ok(change) = StateChanged::new(state, trigger, "again".to_owned()) {
             // It is refused if every slot is in use.
             let store = &mut self.store;
             let asked = store.change_state_in_slot(id_of(task), Vec::new(), change, &self.limits);
@@ -517,7 +550,9 @@ impl Subject for Queue {
                 self.change(task, &ends);
             }
             Action::Retry(task) => self.retry(task),
-            Action::Recheck(task) => self.recheck(task),
+            Action::Fix(task) => self.fix(task),
+            Action::Recheck(task) => self.check_again(task, Trigger::Recheck),
+            Action::Update(task) => self.check_again(task, Trigger::Update),
             Action::Talk(task) => self.talk(task),
             Action::Drop(task) => {
                 self.change(task, &[Trigger::Drop]);
@@ -583,8 +618,8 @@ proptest! {
     }
 }
 
-/// Neither its agent nor its gates take the slot that another task needs, but a recheck of it
-/// does, because nobody talks in that.
+/// Neither its agent nor its gates take the slot that another task needs, but a recheck or
+/// an update of it does, because nobody talks in those.
 #[test]
 fn a_conversation_neither_waits_for_a_slot_nor_takes_one() {
     let mut queue = Queue::new(1);
@@ -605,10 +640,19 @@ fn a_conversation_neither_waits_for_a_slot_nor_takes_one() {
     // The gates of the conversation go on while another task gets the slot.
     assert_eq!(states(Action::Fail(0)), [Error, Verifying, Preparing]);
     assert_eq!(states(Action::Fail(1)), [Error, Failed, Preparing]);
+    assert_eq!(states(Action::Update(1)), [Error, Failed, Preparing]);
     assert_eq!(states(Action::Recheck(1)), [Error, Failed, Preparing]);
     assert_eq!(states(Action::Fail(2)), [Error, Failed, Error]);
-    assert_eq!(states(Action::Recheck(1)), [Error, Verifying, Error]);
+    assert_eq!(states(Action::Update(1)), [Error, Verifying, Error]);
     assert_eq!(states(create(false)), [Error, Verifying, Error, Queued]);
+    assert_eq!(states(Action::Drop(3)), [Error, Verifying, Error, Dropped]);
+    assert_eq!(states(Action::Fail(1)), [Error, Failed, Error, Dropped]);
+    assert_eq!(
+        states(Action::Recheck(1)),
+        [Error, Verifying, Error, Dropped]
+    );
+    let last = states(create(false));
+    assert_eq!(last, [Error, Verifying, Error, Dropped, Queued]);
 }
 
 /// Otherwise the rules could hold because the actions never get to where they matter.

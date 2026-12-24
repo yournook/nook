@@ -273,6 +273,7 @@ fn nothing_starts_in_a_stopped_project_and_afterwards_all_goes_on_in_its_order()
     fixture.nook(&["run", "--file", "../plan.toml"]);
     fixture.refuses(&["task", "recheck", "3"]);
     fixture.refuses(&["task", "update", "7"]);
+    fixture.refuses(&["init", "--try"]);
     let project = || "app".parse().expect("the name is valid");
     fixture.refuses_request(&Request::StartConversation {
         project: project(),

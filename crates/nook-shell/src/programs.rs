@@ -1,6 +1,6 @@
 //! The programs that run another command, and how to find it in their words.
 
-use crate::{Part, Reason, Word, is_assignment, syntax};
+use crate::{Part, Reason, Word, is_assignment, name_of, syntax};
 
 /// A program that runs the command in its words, and its options. An option that is not
 /// listed may take the next word as its value, so then the command is not known.
@@ -356,8 +356,9 @@ pub fn run(words: &[Word], levels: usize, parts: &mut Vec<Part>) -> Option<Reade
             parts.push(unknown(Reason::ProgramName, words));
             return None;
         }
-        Word::Known(path) => path.rsplit('/').next().unwrap_or(path),
+        Word::Known(program) => name_of(program),
     };
+    let name = name.as_str();
     let Some(levels) = levels.checked_sub(1) else {
         parts.push(unknown(Reason::TooDeep, words));
         return None;

@@ -313,7 +313,11 @@ impl Forbidden<'_> {
     fn named_in<'w>(&self, words: impl Iterator<Item = &'w str>, mut has_unknown: bool) -> Verdict {
         let mut missing = self.words.as_slice();
         for word in words {
-            if self.words.last() == Some(&word) && (has_unknown || missing.len() <= 1) {
+            let is_last = match self.words.as_slice() {
+                [program] => word.eq_ignore_ascii_case(program),
+                words => words.last() == Some(&word),
+            };
+            if is_last && (has_unknown || missing.len() <= 1) {
                 return Verdict::Named;
             }
             has_unknown |= word.contains('$');
@@ -355,11 +359,13 @@ impl Forbidden<'_> {
     }
 }
 
-/// Whether the program, which can have a path, is the one with this name.
+/// Whether the program, which can have a path, is the one with this name. The case does not
+/// matter, as for [`name_of`](crate::name_of).
 fn is_called(program: &str, name: &str) -> bool {
     let name = name.strip_prefix("./").unwrap_or(name);
     program
-        .strip_suffix(name)
+        .to_ascii_lowercase()
+        .strip_suffix(&name.to_ascii_lowercase())
         .is_some_and(|path| path.is_empty() || path.ends_with('/'))
 }
 

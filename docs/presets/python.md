@@ -102,7 +102,7 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 |---|---|
 | `ruff.toml`, `mypy.ini`, `pyrightconfig.json`, `pytest.ini`, `pytest.toml`, the same names with a dot in front, and `tox.ini` | Protected |
 | `conftest.py`, and everything in `__snapshots__`, `fixtures`, and `testdata` | Protected, but a task may add new ones |
-| `pyproject.toml`, `setup.cfg`, `setup.py`, the lock files, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
+| `pyproject.toml`, `setup.cfg`, `setup.py`, the lock files, `uv.toml`, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
 
 The test files are not protected, because Nook compares the tests in them, those of pytest, `unittest`, and Django. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/test_*.py` with `added = false`.
 

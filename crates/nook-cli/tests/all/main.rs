@@ -30,6 +30,8 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
+#[path = "../e2e_script.rs"]
+mod e2e_script;
 #[path = "../fix.rs"]
 mod fix;
 #[path = "../follow.rs"]

@@ -7,7 +7,9 @@ use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 8] = [
+const ONLY_IN_CI: [&str; 9] = [
+    // Starts a daemon for each case, and would slow down every task.
+    "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     // The mutation tests, which are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.sh 'HEAD^1' --list > mutants.txt",

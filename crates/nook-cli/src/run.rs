@@ -226,12 +226,12 @@ fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
         TaskState::Queued => "queued",
         _ => "started",
     };
-    let waits = match task.held_back_by.as_slice() {
-        [] => {
-            let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
-            hold.map_or_else(String::new, |hold| format!(", because {hold}"))
-        }
-        holders => format!(", which {}", dependency::describe(holders)),
+    let waits = if task.state == TaskState::Waiting {
+        let waits = dependency::describe(&task.held_back_by, &task.blocked_by);
+        format!(", which {waits}")
+    } else {
+        let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
+        hold.map_or_else(String::new, |hold| format!(", because {hold}"))
     };
     println!(
         "{verb} task {} on the branch {}{waits}",

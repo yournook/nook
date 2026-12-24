@@ -262,6 +262,7 @@ impl History {
             | Event::PushFailed(_)
             | Event::IssueChanged(_)
             | Event::Rescheduled(_)
+            | Event::BlockersChanged(_)
             | Event::StartConflicted(_) => {}
         }
     }

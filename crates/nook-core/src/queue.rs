@@ -20,7 +20,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::dependency::{self, Holder};
+use crate::dependency::{self, Holder, issue_of};
 use crate::event::{Rescheduled, StartConflict, unix_millis};
 use crate::hold::{self, Hold};
 use crate::task::{Task, TaskId, TaskState};
@@ -77,7 +77,8 @@ pub struct Turn {
     pub since: SystemTime,
     /// Its place in the order in which the tasks start, from 1, if every task passes before
     /// the next one starts. So `same_files` does not change it. `None` if it waits for a task
-    /// that has ended and is not done, directly or through others, or until a `conflict` is
+    /// that has ended and is not done, directly or through others, for an issue without a
+    /// task, or until a `conflict` is
     /// solved, because nobody knows when that changes.
     pub place: Option<u32>,
     /// The priority that counts instead of its own, if a task that waits for it has a
@@ -151,11 +152,15 @@ impl Reschedule {
                 task.state.as_str().replace('_', " ")
             )));
         }
-        if let Some(on) = { self.not_after.iter() }.find(|on| !task.after.contains(on)) {
-            return Err(Error::other(format!(
-                "task {} does not wait for task {on}",
-                task.id
-            )));
+        if let Some(&on) = { self.not_after.iter() }.find(|on| !task.after.contains(on)) {
+            let id = task.id;
+            return Err(Error::other(match issue_of(on, &task.blocked_by) {
+                Some(issue) => format!(
+                    "task {id} waits for task {on} because {issue} blocks its issue; remove that \
+                     on GitHub"
+                ),
+                None => format!("task {id} does not wait for task {on}"),
+            }));
         }
         let kept = { task.after.iter() }.filter(|on| !self.not_after.contains(on));
         let after: BTreeSet<_> = kept.chain(&self.after).copied().collect();
@@ -196,7 +201,7 @@ pub(crate) fn arrange(tasks: &mut BTreeMap<TaskId, Task>) {
     for task in tasks.values_mut() {
         if task.state == TaskState::Waiting {
             let state_of = |id| states.get(&id).copied();
-            task.held_back_by = dependency::holders(&task.after, state_of).collect();
+            task.held_back_by = dependency::holders(&task.needs(), state_of).collect();
         }
         if let Some(turn) = &mut task.turn {
             turn.place = None;
@@ -222,7 +227,7 @@ fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
     for from in waiting {
         let mut next = vec![from];
         while let Some(task) = next.pop() {
-            for on in task.after.iter().filter_map(|on| tasks.get(on)) {
+            for on in task.needs().iter().filter_map(|on| tasks.get(on)) {
                 if !seen.insert(on.id) {
                     continue;
                 }
@@ -241,7 +246,7 @@ fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
 fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
     let (mut seen, mut next) = (BTreeMap::new(), vec![task]);
     while let Some(task) = next.pop() {
-        for on in task.after.iter().filter_map(|on| tasks.get(on)) {
+        for on in task.needs().iter().filter_map(|on| tasks.get(on)) {
             let is_new = seen.insert(on.id, on.state).is_none();
             if is_new && on.state == TaskState::Waiting {
                 next.push(on);
@@ -256,8 +261,9 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
 
 /// The tasks that start by themselves, in that order, see [`Turn::place`].
 fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
-    let pending =
-        { tasks.values() }.filter(|task| task.state.is_pending() && task.conflict().is_none());
+    let pending = { tasks.values() }.filter(|task| {
+        task.state.is_pending() && task.conflict().is_none() && !task.waits_for_issue()
+    });
     let mut open: Vec<_> = pending.collect();
     open.sort_by_key(|task| rank(task));
     let (mut order, mut before) = (Vec::new(), BTreeSet::new());
@@ -268,7 +274,7 @@ fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
         };
         let next = open
             .iter()
-            .position(|task| task.after.iter().all(passes_before));
+            .position(|task| task.needs().iter().all(passes_before));
         let Some(next) = next else {
             return order;
         };

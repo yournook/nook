@@ -152,11 +152,28 @@ graphql)
         before=','
         ;;
     esac
-    case "$request" in
+    case "$repository $request" in
+    'yournook/hidden '*'named: repository('*)
+        # As for one that the user must not see.
+        printf '%s"named":null' "$before"
+        errors='{"type":"NOT_FOUND","path":["named"]}'
+        before=','
+        ;;
     *'named: repository('*)
         printf '%s"named":{"nameWithOwner":"%s"' "$before" "$repository"
         named
         printf '}'
+        before=','
+        ;;
+    esac
+    case "$request" in
+    *'head: repository('*'refs/heads/main'*)
+        printf '%s"head":{"ref":{"target":{"oid":"%s"}}}' "$before" \
+            "$(in_app rev-parse refs/heads/main)"
+        before=','
+        ;;
+    *'head: repository('*)
+        printf '%s"head":{"ref":null}' "$before"
         before=','
         ;;
     esac
@@ -347,6 +364,8 @@ pub struct LabeledIssue {
     pub blocked_by: &'static [(&'static str, u64)],
     /// Whether it is open.
     pub is_open: bool,
+    /// Why it was closed, in the words of GitHub, if it is not open.
+    pub closed_as: &'static str,
     /// Whether the list has it, if it is open.
     pub is_listed: bool,
     /// The second of its last change.
@@ -366,6 +385,7 @@ impl LabeledIssue {
             labels: &["nook"],
             blocked_by: &[],
             is_open: true,
+            closed_as: "COMPLETED",
             is_listed: true,
             changed: 0,
         }
@@ -383,6 +403,7 @@ impl LabeledIssue {
             "url": format!("https://github.com/{}/issues/{}", self.repository, self.number),
             "title": self.title,
             "state": if self.is_open { "OPEN" } else { "CLOSED" },
+            "stateReason": if self.is_open { None } else { Some(self.closed_as) },
             "authorAssociation": self.role,
             "updatedAt": format!("2026-01-01T00:00:{:02}Z", self.changed),
             "author": { "login": "mika" },

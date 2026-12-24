@@ -9,25 +9,22 @@
 //! only the issue of a member of the repository gets a task here. Any other is left out, and
 //! a person can read it and start it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
+use super::Round;
+use super::blockers::{Blockers, circles, followed};
 use super::issues::Reading;
-use super::{Round, detail_of};
 use crate::Error;
 use crate::config::load_project;
-use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{Event, IssueChange, StateChanged};
 use crate::github::{GitHub, is_member};
 use crate::issue::Issue;
-use crate::issue::answer::{named, read_named};
-use crate::issue::known::{
-    IssueRef, IssueSync, KnownIssue, KnownIssueState, KnownIssues, LeftOut, NAMED,
-};
+use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED};
 use crate::project::ProjectName;
 use crate::scheduler::request::{ByLabel, last_task_of};
 use crate::scheduler::{NewTask, Scheduler, Work};
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
 impl Scheduler {
@@ -72,20 +69,20 @@ impl Scheduler {
         .await
     }
 
-    /// Makes the task that `nook run --issue` makes of `issue`, whose last task is `last`.
+    /// Makes the task that `nook run --issue` makes of `issue`, but it waits for what blocks
+    /// the issue.
     fn request_from(
         &self,
         project: &ProjectName,
         issue: Issue,
-        last: Option<&Task>,
+        by_label: &ByLabel,
     ) -> Result<Task, Error> {
         let work = Work::Prompt(issue.text());
         let new = NewTask {
             issue: Some(issue),
             ..NewTask::new(project.clone(), work)
         };
-        let last_task = last.map(|task| task.id);
-        self.request_now(new, Some(&ByLabel { last_task }))
+        self.request_now(new, Some(by_label))
     }
 }
 
@@ -147,21 +144,37 @@ impl Round<'_> {
                 leave_out(issue, reason);
             }
         }
+        let circles = circles(known, label);
+        ready.retain(|issue| {
+            let circle = circles.get(&issue.number);
+            if let Some(circle) = circle {
+                leave_out(issue, format!("it would wait for itself: {circle}"));
+            }
+            circle.is_none()
+        });
+        let tasks = self.store.tasks()?;
         let github = GitHub {
             environment: &self.scheduler.0.environment,
             repository,
         };
-        let blockers = Blockers::ask(&github, known, label, &ready);
+        let mut blockers = Blockers::new(known, label);
+        let wanted = { ready.iter() }.map(|&issue| (issue, &[][..])).chain(
+            followed(known, &tasks).map(|(issue, task)| (issue, task.blocked_by.as_slice())),
+        );
+        let wanted: Vec<_> = wanted.collect();
+        if !wanted.is_empty() {
+            blockers.ask(&github, &self.base_branch()?, &wanted, &tasks);
+        }
         for issue in ready {
-            let Some(current) = issue.current() else {
+            let blocked_by = blockers.of(issue, &[], &tasks);
+            let (Some(current), Some(blocked_by)) = (issue.current(), blocked_by) else {
                 continue;
             };
-            if let Some(reason) = blockers.reason(issue) {
-                leave_out(issue, reason);
-                continue;
-            }
-            let last = last_task_of(&tasks, issue.number);
-            match { self.scheduler }.request_from(self.project, current, last) {
+            let by_label = ByLabel {
+                last_task: last_task_of(&tasks, issue.number).map(|task| task.id),
+                blocked_by,
+            };
+            match { self.scheduler }.request_from(self.project, current, &by_label) {
                 Ok(task) => touched.push(task.id),
                 Err(error) => {
                     let reason = format!("its task could not be created: {}", describe(&error));
@@ -169,6 +182,14 @@ impl Round<'_> {
                 }
             }
         }
+        // After that, because a blocker can have got its task only now.
+        let (changed, refused) = self.follow_blockers(&blockers, &circles)?;
+        if !changed.is_empty() {
+            self.scheduler.start_queued_of_now(self.project);
+        }
+        touched.extend(changed);
+        let circles: BTreeSet<String> = circles.into_values().chain(refused).collect();
+        sync.circles = circles.into_iter().collect();
         sync.left_out = left_out;
         Ok(touched)
     }
@@ -181,16 +202,23 @@ impl Round<'_> {
         issue: &KnownIssue,
         label: &str,
     ) -> Result<Task, Error> {
-        let known = task.issue_change;
+        let known = task.issue_change.clone();
         let current = issue.current();
         let lost_label = known.lost_label || !issue.has_label(label);
         let change = if task.state.is_closed() {
             // Nobody looks after it any more. Only another task depends on the label.
             IssueChange {
                 lost_label,
-                ..known
+                ..known.clone()
             }
         } else {
+            let (new_blockers, lost_blockers) = if task.follows_blockers() {
+                (Vec::new(), Vec::new())
+            } else if task.by_label && current.is_some() {
+                other_blockers(task, issue)
+            } else {
+                (known.new_blockers.clone(), known.lost_blockers.clone())
+            };
             let is_same = |current: &Issue| {
                 { task.issue.as_ref() }.is_some_and(|before| has_same_text(before, current))
             };
@@ -199,9 +227,11 @@ impl Round<'_> {
                 lost_label,
                 has_new_text: { current.as_ref() }
                     .map_or(known.has_new_text, |current| !is_same(current)),
+                new_blockers,
+                lost_blockers,
             }
         };
-        let is_ours = task.by_label && task.has_never_started();
+        let is_ours = task.by_label && task.never_ran();
         let only_text = IssueChange {
             has_new_text: true,
             ..IssueChange::default()
@@ -215,12 +245,14 @@ impl Round<'_> {
             return self.store.task(task.id);
         }
         if change != known {
-            self.store.record_issue_change(task.id, change)?;
+            self.store.record_issue_change(task.id, change.clone())?;
         }
         if is_ours && change != IssueChange::default() {
             let number = issue.number;
             let reason = match issue.state {
-                KnownIssueState::Closed => format!("issue #{number} was closed"),
+                KnownIssueState::Closed | KnownIssueState::NotPlanned => {
+                    format!("issue #{number} was closed")
+                }
                 KnownIssueState::Gone => format!("issue #{number} was deleted or moved"),
                 KnownIssueState::Open if lost_label => {
                     format!("issue #{number} lost the label {label:?}")
@@ -231,117 +263,33 @@ impl Round<'_> {
                      repository any more"
                 ),
             };
-            self.drop_unstarted(task.id, reason)?;
+            self.drop_unstarted(task, reason)?;
         }
         self.store.task(task.id)
     }
 
-    /// Drops the task `id` because of `reason`, unless it has started meanwhile. It has
-    /// nothing in git yet.
-    fn drop_unstarted(&mut self, id: TaskId, reason: String) -> Result<(), Error> {
-        let change = StateChanged::new(TaskState::Queued, Trigger::Drop, reason)?;
+    /// Drops `task` because of `reason`, unless it is in another state by now, which the next
+    /// round looks at. It has nothing in git yet.
+    fn drop_unstarted(&mut self, task: &Task, reason: String) -> Result<(), Error> {
+        let change = StateChanged::new(task.state, Trigger::Drop, reason)?;
         let dropped = vec![Event::StateChanged(change)];
-        self.store.record_if(id, dropped, Task::has_never_started)?;
+        self.store.record_if(task.id, dropped, |now| {
+            now.never_ran() && now.state == task.state
+        })?;
         self.scheduler.0.ended.send_replace(());
         Ok(())
     }
 }
 
+/// The issues that block `issue` only since `task` started, and those that did then and do
+/// not any more.
+fn other_blockers(task: &Task, issue: &KnownIssue) -> (Vec<IssueRef>, Vec<IssueRef>) {
+    let before = || task.blocked_by.iter().map(|blocker| &blocker.issue);
+    let new = { issue.blockers() }.filter(|now| !before().any(|before| before == *now));
+    let lost = before().filter(|before| !issue.blockers().any(|now| now == *before));
+    (new.cloned().collect(), lost.cloned().collect())
+}
+
 fn has_same_text(one: &Issue, other: &Issue) -> bool {
     (&one.title, &one.body) == (&other.title, &other.body)
-}
-
-/// What is known of the issues that block others.
-struct Blockers<'a> {
-    known: &'a KnownIssues,
-    label: &'a str,
-    /// What GitHub said about those that are not certainly open, by the repository if it is
-    /// another one. One that it did not show is missing.
-    asked: HashMap<IssueRef, KnownIssueState>,
-}
-
-impl<'a> Blockers<'a> {
-    /// Asks GitHub for the blockers of `issues`, which are in the repository of `github`,
-    /// as far as `known` does not say that one is open.
-    fn ask(
-        github: &GitHub<'_>,
-        known: &'a KnownIssues,
-        label: &'a str,
-        issues: &[&KnownIssue],
-    ) -> Self {
-        let is_open = |blocker: &IssueRef| known.is_open(blocker, label);
-        let mut unknown: BTreeMap<Option<&str>, BTreeSet<u64>> = BTreeMap::new();
-        for issue in issues {
-            if !issue.blockers().any(is_open) {
-                for blocker in issue.blockers() {
-                    let numbers = unknown.entry(blocker.repository.as_deref()).or_default();
-                    numbers.insert(blocker.number);
-                }
-            }
-        }
-        let mut asked = HashMap::new();
-        for (repository, numbers) in unknown {
-            let numbers: Vec<u64> = numbers.into_iter().collect();
-            for numbers in numbers.chunks(NAMED) {
-                let states = states_of(
-                    github.environment,
-                    repository.unwrap_or(github.repository),
-                    numbers,
-                );
-                asked.extend(states.into_iter().map(|(number, state)| {
-                    let repository = repository.map(str::to_owned);
-                    (IssueRef { repository, number }, state)
-                }));
-            }
-        }
-        Self {
-            known,
-            label,
-            asked,
-        }
-    }
-
-    /// Why `issue` cannot be worked on yet, or `None` if every blocker is closed.
-    fn reason(&self, issue: &KnownIssue) -> Option<String> {
-        let names = |blockers: Vec<&IssueRef>| {
-            let names: Vec<_> = blockers.iter().map(ToString::to_string).collect();
-            (!names.is_empty()).then(|| names.join(", "))
-        };
-        let is_open = |blocker: &&IssueRef| {
-            self.known.is_open(blocker, self.label)
-                || self.asked.get(blocker) == Some(&KnownIssueState::Open)
-        };
-        if let Some(open) = names(issue.blockers().filter(is_open).collect()) {
-            return Some(format!("it is blocked by {open}"));
-        }
-        let is_unclear = |blocker: &&IssueRef| !self.asked.contains_key(blocker);
-        let unclear = names(issue.blockers().filter(is_unclear).collect())?;
-        Some(format!(
-            "it depends on {unclear}, and GitHub does not say whether that is a closed issue"
-        ))
-    }
-}
-
-/// What became of the issues `numbers` of `repository`, as far as GitHub shows them.
-fn states_of(
-    environment: &Environment,
-    repository: &str,
-    numbers: &[u64],
-) -> Vec<(u64, KnownIssueState)> {
-    let github = GitHub {
-        environment,
-        repository,
-    };
-    let read = { github.ask(&[named(numbers)]) }
-        .and_then(|mut answers| read_named(&mut answers, repository, numbers));
-    match read {
-        Ok(issues) => { issues.into_iter() }
-            .filter_map(|(number, issue)| Some((number, issue?.state)))
-            .collect(),
-        Err(error) => {
-            let error = detail_of(error);
-            tracing::warn!(repository, error, "could not read what blocks an issue");
-            Vec::new()
-        }
-    }
 }

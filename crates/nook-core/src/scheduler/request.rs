@@ -6,6 +6,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
+use crate::dependency::Blocker;
 use crate::event::TaskCreated;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
@@ -117,6 +118,8 @@ impl NewTask {
 pub(super) struct ByLabel {
     /// The last task of the issue, if it had one.
     pub(super) last_task: Option<TaskId>,
+    /// The issues that block it.
+    pub(super) blocked_by: Vec<Blocker>,
 }
 
 /// The last of `tasks` that was made from the issue `number`. The page of an issue changes
@@ -190,7 +193,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // No other task is created while `running` is locked, so none takes the name, and
         // the issue gets no second task.
-        if let (Some(ByLabel { last_task }), Some(issue)) = (by_label, &issue) {
+        if let (Some(ByLabel { last_task, .. }), Some(issue)) = (by_label, &issue) {
             let last = last_task_of(&store.tasks()?, issue.number).map(|task| task.id);
             if last != *last_task {
                 return Err(Error::other(format!(
@@ -206,35 +209,41 @@ impl Scheduler {
             Work::Prompt(prompt) => (false, Some(prompt)),
             Work::Conversation(prompt) => (true, prompt),
         };
-        let task = store.request_task(limit, talks, &after, |id, trigger| {
-            let branch = branch.unwrap_or_else(|| {
-                let name = { issue.as_ref() }
-                    .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
-                name.first_free(&used, |name| {
-                    let worktree = self.0.nook.task_worktree(project, name);
-                    worktree.symlink_metadata().is_ok()
-                })
-            });
-            let reason = match trigger {
-                Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
-                Trigger::Run if talks => "a conversation needs no slot".to_owned(),
-                Trigger::Run => "a slot was free".to_owned(),
-                _ => format!("waiting for one of {limit} slots"),
-            };
-            let worktree = self.0.nook.task_worktree(project, &branch);
-            let created = TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
-            let created = TaskCreated {
-                by_label: by_label.is_some(),
-                priority,
-                ..created
-            };
-            let created = created
-                .with_agent(agent)
-                .with_scope(scope)
-                .with_issue(issue)
-                .with_title(title);
-            Ok(TaskCreated { prompt, ..created })
-        })?;
+        let blocked_by = by_label.map_or(&[][..], |by_label| &by_label.blocked_by);
+        let task =
+            store.request_blocked_task(limit, talks, &after, blocked_by, |id, trigger| {
+                let branch = branch.unwrap_or_else(|| {
+                    let name = { issue.as_ref() }
+                        .map_or_else(|| BranchName::for_task(id), BranchName::for_issue);
+                    name.first_free(&used, |name| {
+                        let worktree = self.0.nook.task_worktree(project, name);
+                        worktree.symlink_metadata().is_ok()
+                    })
+                });
+                let reason = match trigger {
+                    Trigger::RunWaiting if !blocked_by.is_empty() => {
+                        "its issue is blocked".to_owned()
+                    }
+                    Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
+                    Trigger::Run if talks => "a conversation needs no slot".to_owned(),
+                    Trigger::Run => "a slot was free".to_owned(),
+                    _ => format!("waiting for one of {limit} slots"),
+                };
+                let worktree = self.0.nook.task_worktree(project, &branch);
+                let created =
+                    TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
+                let created = TaskCreated {
+                    by_label: by_label.is_some(),
+                    priority,
+                    ..created
+                };
+                let created = created
+                    .with_agent(agent)
+                    .with_scope(scope)
+                    .with_issue(issue)
+                    .with_title(title);
+                Ok(TaskCreated { prompt, ..created })
+            })?;
         Ok(self.start_requested(running, &mut store, project, &read, task))
     }
 }

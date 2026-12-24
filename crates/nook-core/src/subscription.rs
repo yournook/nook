@@ -524,6 +524,7 @@ mod tests {
             title: None,
             by_label: false,
             after: first.into_iter().collect(),
+            blocked_by: Vec::new(),
             priority: Priority::Urgent,
         });
         created.unwrap();

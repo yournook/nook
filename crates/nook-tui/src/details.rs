@@ -734,6 +734,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         "retry runs the agent"
     };
     let (name, next) = match overview.state {
+        TaskState::Waiting if overview.waits_for_not_planned() => {
+            ("stuck", "drop it, or unblock its issue on GitHub")
+        }
         TaskState::Waiting if !overview.stuck_behind().is_empty() => {
             ("stuck", "drop it, or free it with `nook task change`")
         }

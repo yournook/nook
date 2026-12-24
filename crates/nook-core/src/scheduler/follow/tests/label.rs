@@ -6,7 +6,10 @@ use tokio::time::timeout;
 
 use super::issues::SYNC;
 use super::*;
+use crate::dependency;
+use crate::event::IssueChange;
 use crate::issue::Issue;
+use crate::queue::Reschedule;
 
 /// Waits for [`Fixture::free`], or until the test is gone, with the script that
 /// [`Fixture::holding`] writes.
@@ -102,6 +105,12 @@ impl Fixture {
         { self.sync().left_out.into_iter() }
             .map(|issue| format!("#{} {}", issue.number, issue.reason))
             .collect()
+    }
+
+    /// What task `number` waits for.
+    fn waits(&self, number: u64) -> String {
+        let task = self.store().task(id(number)).unwrap();
+        dependency::describe(&task.held_back_by, &task.blocked_by)
     }
 
     /// Lets the agents go on, and waits until task `number` has passed.
@@ -347,34 +356,246 @@ async fn an_issue_waits_until_everything_that_blocks_it_is_closed() {
         ..LabeledIssue::new(number)
     };
     let (app, other) = ("yournook/app", "yournook/other");
-    let unclear = "#7 it depends on #5, and GitHub does not say whether that is a closed issue";
-    for (blockers, says) in [
+    let not_planned = |closed_as| LabeledIssue {
+        closed_as,
+        ..blocker(5, app, false)
+    };
+    let done = [blocker(4, app, false), blocker(6, other, false)];
+    for (blockers, says, needs_a_person) in [
         (
             vec![blocker(4, app, true), blocker(6, other, true)],
-            "#7 it is blocked by #4, yournook/other#6",
+            "waits for #4 (open), #5 (GitHub does not show it), yournook/other#6 (open)",
+            false,
         ),
         (
             vec![blocker(4, app, false), blocker(6, other, true)],
-            "#7 it is blocked by yournook/other#6",
+            "waits for #5 (GitHub does not show it), yournook/other#6 (open)",
+            false,
         ),
         (
-            vec![blocker(4, app, false), blocker(6, other, false)],
-            unclear,
+            [&done[..], &[not_planned("NOT_PLANNED")]].concat(),
+            "waits for #5 (closed as not planned)",
+            true,
+        ),
+        (
+            [&done[..], &[blocker(5, app, true)]].concat(),
+            "waits for #5 (open)",
+            false,
+        ),
+        (
+            [&done[..], &[not_planned("DUPLICATE")]].concat(),
+            "waits for #5 (closed as not planned)",
+            true,
         ),
     ] {
         fixture.follow(&[&blockers[..], &[waits]].concat()).await;
-        assert_eq!(fixture.left_out(), [says]);
-        assert_eq!(fixture.tasks(), Vec::<String>::new());
+        assert_eq!(fixture.tasks(), ["2 waiting"]);
+        assert_eq!(fixture.waits(2), says);
+        let task = fixture.store().task(id(2)).unwrap();
+        assert_eq!(task.waits_for_not_planned(), needs_a_person, "{says}");
+        assert_eq!(fixture.left_out(), Vec::<String>::new());
     }
 
-    let closed = [
-        blocker(4, app, false),
-        blocker(5, app, false),
-        blocker(6, other, false),
-    ];
-    fixture.follow(&[&closed[..], &[waits]].concat()).await;
-    assert_eq!(fixture.left_out(), Vec::<String>::new());
+    let closed = [&done[..], &[blocker(5, app, false)], &[waits]].concat();
+    fixture.follow(&closed).await;
     assert_eq!(fixture.tasks(), ["2 queued"]);
+}
+
+#[tokio::test]
+async fn a_task_says_why_a_repository_that_blocks_it_cannot_be_read() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let waits = LabeledIssue {
+        blocked_by: &[("yournook/hidden", 6)],
+        ..OLD
+    };
+    fixture.follow(&[waits]).await;
+    assert_eq!(fixture.tasks(), ["2 waiting"]);
+    assert_eq!(
+        fixture.waits(2),
+        "waits for yournook/hidden#6 (GitHub has no repository yournook/hidden that your login \
+         can see; `gh auth status` shows the login)"
+    );
+}
+
+#[tokio::test]
+async fn issues_in_a_row_are_worked_off_in_order() {
+    let mut fixture = Fixture::holding(SYNC);
+    // The one to start with has the highest number, so that its task is made last.
+    let issue = |number, body, blocked_by| LabeledIssue {
+        number,
+        title: "true",
+        body,
+        blocked_by,
+        ..OLD
+    };
+    let issues = [
+        issue(
+            7,
+            r#"cat 9 8 > 7; echo 7 >> "$home/order""#,
+            &[("yournook/app", 8)],
+        ),
+        issue(
+            8,
+            r#"cat 9 > 8; echo 8 >> "$home/order""#,
+            &[("yournook/app", 9)],
+        ),
+        issue(
+            9,
+            ". \"$home/hold\"\necho 9 > 9; echo 9 >> \"$home/order\"",
+            &[],
+        ),
+    ];
+    fixture.follow(&issues).await;
+    let waits = ["1 waiting", "2 waiting"];
+    assert_eq!(fixture.tasks()[..2], waits);
+    assert!(fixture.waits(1).ends_with("(waiting, #8 on GitHub)"));
+
+    for number in [3, 2, 1] {
+        fixture.finish(number).await;
+    }
+    let order = fs::read_to_string(fixture.home.path().join("order")).unwrap();
+    assert_eq!(order, "9\n8\n7\n");
+}
+
+#[tokio::test]
+async fn a_blocker_is_followed_until_the_start_and_only_shown_after_it() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let other = LabeledIssue {
+        number: 8,
+        body: "echo other > other",
+        ..OLD
+    };
+    let blocked = LabeledIssue {
+        blocked_by: &[("yournook/app", 8)],
+        ..OLD
+    };
+    fixture.follow(&[OLD, other]).await;
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+    fixture.follow(&[blocked, other]).await;
+    assert_eq!(fixture.tasks(), ["2 waiting", "3 queued"]);
+    assert_eq!(fixture.waits(2), "waits for task 3 (queued, #8 on GitHub)");
+    fixture.follow(&[OLD, other]).await;
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+
+    fixture.follow(&[blocked, other]).await;
+    fixture.finish(2).await;
+    let before = fixture.store().task(id(2)).unwrap();
+    assert_eq!(before.issue_change, IssueChange::default());
+    let later = LabeledIssue {
+        blocked_by: &[("yournook/app", 4)],
+        ..OLD
+    };
+    fixture.follow(&[later, other]).await;
+    let details = fixture.scheduler.task_details(&project(), id(2)).await;
+    let shown = details.unwrap().about_issue().unwrap();
+    assert!(
+        shown.contains("it is blocked by #4 now, and the task does not wait for that"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("it is not blocked by #8 any more"),
+        "{shown}"
+    );
+    let after = fixture.store().task(id(2)).unwrap();
+    assert_eq!(after.state, TaskState::Passed);
+    assert_eq!(after.blocked_by, before.blocked_by);
+}
+
+#[tokio::test]
+async fn a_circle_on_github_changes_nothing_and_is_shown() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let issue = |number, blocked_by| LabeledIssue {
+        number,
+        blocked_by,
+        ..OLD
+    };
+    let last = issue(9, &[("yournook/app", 7)]);
+    fixture.follow(&[OLD, last]).await;
+    let tasks = ["2 queued", "3 waiting"];
+    assert_eq!(fixture.tasks(), tasks);
+
+    let around = issue(7, &[("yournook/app", 9)]);
+    let itself = issue(10, &[("yournook/app", 10)]);
+    fixture.follow(&[around, last, itself]).await;
+    assert_eq!(fixture.tasks(), tasks);
+    assert_eq!(fixture.waits(3), "waits for task 2 (queued, #7 on GitHub)");
+    let circles = ["#10 needs #10", "#7 needs #9 needs #7"];
+    assert_eq!(fixture.sync().circles, circles);
+    let left_out = "#10 it would wait for itself: #10 needs #10";
+    assert_eq!(fixture.left_out(), [left_out]);
+
+    // The other way around there is none.
+    fixture.follow(&[around, issue(9, &[])]).await;
+    assert_eq!(fixture.tasks(), ["2 waiting", "3 queued"]);
+    assert_eq!(fixture.sync().circles, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn what_a_person_lets_a_task_wait_for_stays() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let other = LabeledIssue { number: 8, ..OLD };
+    fixture.follow(&[OLD, other]).await;
+    let after = |after: &[u64], not_after: &[u64]| Reschedule {
+        after: after.iter().copied().map(id).collect(),
+        not_after: not_after.iter().copied().map(id).collect(),
+        ..Reschedule::default()
+    };
+    let scheduler = fixture.scheduler.clone();
+    let change = |number, change| scheduler.change_task(project(), id(number), change);
+    change(3, after(&[2], &[])).await.unwrap();
+    fixture.follow(&[OLD, other]).await;
+    assert_eq!(fixture.waits(3), "waits for task 2 (queued)");
+
+    // GitHub would close the circle.
+    let blocked = LabeledIssue {
+        blocked_by: &[("yournook/app", 8)],
+        ..OLD
+    };
+    fixture.follow(&[blocked, other]).await;
+    assert_eq!(fixture.tasks(), ["2 queued", "3 waiting"]);
+    assert_eq!(fixture.sync().circles, ["task 2 needs task 3 needs task 2"]);
+
+    // What comes from GitHub ends only there.
+    change(3, after(&[], &[2])).await.unwrap();
+    fixture.follow(&[blocked, other]).await;
+    assert_eq!(fixture.tasks(), ["2 waiting", "3 queued"]);
+    let refused = change(2, after(&[], &[3])).await.unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "task 2 waits for task 3 because #8 blocks its issue; remove that on GitHub"
+    );
+}
+
+#[tokio::test]
+async fn a_task_starts_with_the_change_that_closed_its_blocker_on_github() {
+    let mut fixture = Fixture::holding(SYNC);
+    fixture.free();
+    let blocker = LabeledIssue {
+        number: 4,
+        labels: &[],
+        ..OLD
+    };
+    let waits = LabeledIssue {
+        blocked_by: &[("yournook/app", 4)],
+        ..OLD
+    };
+    fixture.follow(&[blocker, waits]).await;
+    assert_eq!(fixture.tasks(), ["1 waiting"]);
+
+    fixture.repo.write("elsewhere", "x\n");
+    let on_github = fixture.repo.commit("done by somebody else");
+    let remote = fixture.github.repository();
+    let remote = remote.to_str().unwrap();
+    fixture.repo.git(&["push", "-q", remote, "HEAD:main"]);
+    fixture.repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let closed = LabeledIssue {
+        is_open: false,
+        ..blocker
+    };
+    fixture.follow(&[closed, waits]).await;
+    fixture.finish(1).await;
+    let details = fixture.details_of(1).await;
+    assert_eq!(details.start.unwrap().commit, on_github);
 }
 
 #[tokio::test]
@@ -396,9 +617,10 @@ async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_clos
     // The list says that #8 is open, also while GitHub cannot show it by its number.
     fixture.github.break_issue(Some(8));
     fixture.follow(&[first, second, waits, stays]).await;
-    let left_out = ["#7 it is blocked by #8", "#10 it is blocked by #9"];
-    assert_eq!(fixture.left_out(), left_out);
-    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+    let tasks = ["2 queued", "3 queued", "4 waiting", "5 waiting"];
+    assert_eq!(fixture.tasks(), tasks);
+    assert_eq!(fixture.waits(4), "waits for task 2 (queued, #8 on GitHub)");
+    assert_eq!(fixture.waits(5), "waits for task 3 (queued, #9 on GitHub)");
 
     fixture.github.break_issue(None);
     let closed = LabeledIssue {
@@ -407,14 +629,20 @@ async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_clos
     };
     fixture.follow(&[closed, waits, stays]).await;
     // An issue that is gone may be open where it was moved to.
-    let unclear = "#10 it depends on #9, and GitHub does not say whether that is a closed issue";
-    assert_eq!(fixture.left_out(), [unclear]);
+    let unclear = "waits for #9 (GitHub does not show it)";
+    assert_eq!(fixture.waits(5), unclear);
     let tasks = [
         "2 dropped: issue #8 was closed",
         "3 dropped: issue #9 was deleted or moved",
         "4 queued",
+        "5 waiting",
     ];
     assert_eq!(fixture.tasks(), tasks);
+
+    // One that waits has not started either.
+    fixture.follow(&[closed, waits]).await;
+    let dropped = "5 dropped: issue #10 was deleted or moved";
+    assert_eq!(fixture.tasks()[3..], [dropped]);
     let task = fixture.store().task(id(4)).unwrap();
     assert_eq!(task.issue.unwrap().number, 7);
 }

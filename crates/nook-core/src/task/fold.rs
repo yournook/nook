@@ -48,6 +48,7 @@ pub(crate) fn fold_unarranged(
         Event::TaskCreated(_)
             | Event::StateChanged(_)
             | Event::Rescheduled(_)
+            | Event::BlockersChanged(_)
             | Event::StartConflicted(_)
     )
 }
@@ -76,6 +77,7 @@ impl Task {
             interactive: created.interactive,
             talks: created.interactive,
             after: created.after,
+            blocked_by: created.blocked_by,
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
@@ -160,7 +162,8 @@ impl Task {
                     turn.conflict = Some(Box::new(conflict.clone()));
                 }
             }
-            Event::IssueChanged(change) => self.issue_change = *change,
+            Event::BlockersChanged(changed) => self.blocked_by.clone_from(&changed.blocked_by),
+            Event::IssueChanged(change) => self.issue_change = change.clone(),
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());

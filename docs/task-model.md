@@ -50,6 +50,7 @@ A task that needs no other one starts at the default branch here. One that needs
 | Several, and at least one is not merged | At a commit in which Nook merges them, in the order of their numbers |
 
 - **No branch of yours moves.** If the commit from GitHub is not here, Nook fetches that one commit, without a branch. A merge makes only Git objects. If it fails, no branch and no directory is left, and `git gc` removes the objects later.
+- **An issue that was closed without a task counts as merged.** A task [whose issue it blocked](terminal-ui/issues.md#issues-that-block-each-other) starts at least at the commit that the default branch had on GitHub when Nook saw that the issue was closed.
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.

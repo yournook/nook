@@ -13,7 +13,7 @@ From 100 columns on, the groups are columns. From 118 columns on, the list of pr
 
 ### A task that waits for others
 
-A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks.
+A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. Its card says which of them hold it back and where they are, such as `waits for task 12 (failed)`. A narrow card shows only the tasks. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.

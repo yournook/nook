@@ -103,6 +103,7 @@ impl Fixture {
                     title: None,
                     by_label: false,
                     after,
+                    blocked_by: Vec::new(),
                     priority: Priority::Normal,
                 }
             })

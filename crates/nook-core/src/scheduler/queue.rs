@@ -53,7 +53,7 @@ impl Scheduler {
             return Ok(None);
         };
         let reason = if first.state == TaskState::Waiting {
-            dependency::describe(&first.held_back_by)
+            dependency::describe(&first.held_back_by, &first.blocked_by)
         } else {
             self.why_queued(project).await?
         };

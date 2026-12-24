@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::activity::Activity;
 use crate::config::OnFail;
-use crate::dependency::Holder;
+use crate::dependency::{Blocker, Holder};
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
     IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, Risk, Signal,
@@ -48,6 +48,8 @@ pub struct TaskReport {
     /// The tasks that a Waiting task needs and that are not done, with their states as
     /// they are now. Empty for any other task.
     pub held_back_by: Vec<Holder>,
+    /// The issues that block that of the task on GitHub, see [`Task::blocked_by`].
+    pub blocked_by: Vec<Blocker>,
     /// What the user has to know about the earlier tasks whose changes its branch has, see
     /// [`Task::about_earlier`].
     pub about_earlier: Option<String>,
@@ -55,7 +57,7 @@ pub struct TaskReport {
     pub priority: Priority,
     /// Where a Waiting or Queued task is among those that start, and since when it waits.
     /// `None` for any other task.
-    pub turn: Option<Turn>,
+    pub turn: Option<Box<Turn>>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
 }
@@ -70,8 +72,9 @@ impl From<Task> for TaskReport {
             reason: task.reason,
             waiting_check: task.waiting_check,
             held_back_by: task.held_back_by,
+            blocked_by: task.blocked_by,
             priority: task.priority,
-            turn: task.turn,
+            turn: task.turn.map(Box::new),
             activity: task.activity,
         }
     }
@@ -489,7 +492,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         push_failed: task.push_failed.clone(),
         update_conflict: task.update_conflict.clone(),
         issue: task.issue.clone(),
-        issue_change: task.issue_change,
+        issue_change: task.issue_change.clone(),
         runs,
         back_in_run: history.back_in_run,
         settled_in_run: (found.run != runs).then_some(found.run),

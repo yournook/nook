@@ -291,6 +291,7 @@ impl TaskCreated {
             title: None,
             by_label: false,
             after: Vec::new(),
+            blocked_by: Vec::new(),
             priority: Priority::Normal,
         })
     }

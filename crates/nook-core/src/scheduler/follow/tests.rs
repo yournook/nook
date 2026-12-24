@@ -36,6 +36,7 @@ mod end;
 mod fix;
 mod issues;
 mod label;
+mod priority;
 mod start;
 mod teardown;
 

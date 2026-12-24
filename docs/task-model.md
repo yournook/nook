@@ -18,7 +18,7 @@ The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for
 
 ## The rules of the tasks of a project
 
-`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. Nook has no stopped projects yet, so rule 4 was proved first, and the code can follow it.
+`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. Nook has no stopped projects yet, so rule 4 was proved first, and the code can follow it.
 
 1. A task does not start before every task that it depends on is Passed or Merged. This applies to its first run, and to every retry and fix.
 2. A task that fails, or ends with an error, changes nothing for a task that does not depend on it, directly or through others. The other task keeps its state, and it can start if it could before. It may start sooner, because a slot becomes free.
@@ -73,7 +73,7 @@ You have two ways to go on:
 - **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask, except after a merge, as below.
 - **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
 
-If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md) lets the agent merge them. The task then counts as started from what it merged.
+If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `t` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
 
 ### The pull request of a later task
 
@@ -95,12 +95,12 @@ Each time that a slot is free, Nook starts:
 2. the one with the highest priority, `urgent`, `normal`, or `low`,
 3. and of these the one that was added first. A retry or a fix counts as added when it was asked for.
 
-`nook run --priority` sets the priority, and the default is `normal`. A task takes over the highest priority among the tasks that wait for it, directly or through others, so an urgent task does not wait behind a low one. `nook status` shows the order, and both priorities.
+`nook run --priority` sets the priority, and the default is `normal`. A task that Nook made from an issue has the priority that [the labels of the issue](terminal-ui/issues.md#labels-for-the-priority) mean, until it starts or you set another one. A task takes over the highest priority among the tasks that wait for it, directly or through others, so an urgent task does not wait behind a low one. `nook status` shows the order, and both priorities.
 
 - **An urgent task stops nothing.** It starts when a slot is free and nothing else [holds it back](#what-else-holds-a-task-back).
 - **A low task can wait for a long time.** Nook shows for how long, and does not raise its priority.
 - **`nook task change` changes a Waiting or Queued task:** its priority, and what it waits for. It keeps its age. If nothing holds it back anymore, it is Queued in the same transaction, and starts if there is a slot.
-- **Only the priority that the user gave is recorded.** What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
+- **Only the priority that you or the labels of the issue gave is recorded,** and which of the two it was. What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
 
 The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).
 

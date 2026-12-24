@@ -1,6 +1,7 @@
 //! `nook task`: manage the tasks of a project.
 
 pub mod change;
+pub mod fix;
 pub mod log;
 pub mod pull_request;
 
@@ -168,7 +169,7 @@ pub enum TaskCommand {
     /// Only a task that needs review, passed, or failed is updated, and not one that
     /// you rejected. It is refused, and nothing changes, if there is nothing to bring
     /// in, if the worktree has changes, or if no slot is free. If the changes conflict,
-    /// the task stays as it is, and `t` in the terminal UI lets its agent solve them.
+    /// the task stays as it is, and `nook task fix` lets its agent solve them.
     ///
     /// Returns at once. Follow the task with `nook status`.
     Update {
@@ -210,6 +211,7 @@ pub enum TaskCommand {
         #[arg(long, value_name = "NAME")]
         agent: Option<String>,
     },
+    Fix(fix::FixArgs),
     Change(change::ChangeArgs),
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
@@ -319,6 +321,7 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                 _ => println!("retrying task {id}"),
             }
         }
+        TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),

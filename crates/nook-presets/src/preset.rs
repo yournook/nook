@@ -22,7 +22,10 @@ static NONE: Preset = Preset {
     prepare: &[],
     teardown: &[],
     env: &[],
+    write: &[],
+    localhost: |_| false,
     gates: &[],
+    choices: None,
     review_gate: None,
     tests: &[],
     protect: &[],
@@ -49,13 +52,23 @@ pub struct Preset {
     pub teardown: &'static [Setup],
     /// The variables that the commands need, apart from those of `parallel`.
     pub env: &'static [Env],
+    /// Where the programs of the gates write outside of the worktree. The agent runs them in a
+    /// sandbox. What only the setup writes is not here, because that runs outside of it.
+    pub write: &'static [Write],
+    /// Whether the tests of the project with this top directory need a server on this machine,
+    /// such as a database.
+    pub localhost: fn(&Path) -> bool,
     /// The gates that fail a task, in order.
     pub gates: &'static [Gate],
+    /// Other gates that a project can choose in place of its own, as TOML. The file has them as
+    /// a comment.
+    pub choices: Option<&'static str>,
     /// A `[[gate]]` with `on_fail = "review"` that needs a tool which most people do not have,
     /// as TOML. The file has it as a comment.
     pub review_gate: Option<&'static str>,
     /// The patterns of the test files. A task that changes one needs a person, and one that
-    /// only adds some does not. Empty for Rust, whose tests Nook compares itself.
+    /// only adds some does not. Where Nook compares the tests itself, only the files that they
+    /// read, or none.
     pub tests: &'static [&'static str],
     /// The files that only people should change.
     pub protect: &'static [Rule],
@@ -106,6 +119,16 @@ pub struct Env {
     /// Why, in one or more lines.
     pub why: &'static str,
     /// Whether the project with this top directory needs them.
+    pub applies: fn(&Path) -> bool,
+}
+
+/// Directories outside of the worktree that a program writes to.
+#[derive(Debug)]
+pub struct Write {
+    /// Their paths, which start with `~/`. People with different systems share the file, so it
+    /// has the paths of macOS and those of Linux.
+    pub dirs: &'static [&'static str],
+    /// Whether the project with this top directory uses the program.
     pub applies: fn(&Path) -> bool,
 }
 

@@ -10,7 +10,8 @@ use toml::Table;
 
 use super::reader::Reader;
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, Notify, Protect, RiskRule, Screen, Teardown,
+    Agent, Clipboard, Config, ConfigFile, Gate, IssueLabels, Notify, Protect, RiskRule, Screen,
+    Teardown,
     Worktree, file_issue, invalid,
 };
 use crate::Error;
@@ -19,7 +20,6 @@ const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
 /// Shorter than that of the setup, because the project is locked meanwhile.
 const DEFAULT_TEARDOWN_TIMEOUT: Duration = Duration::from_mins(2);
-const DEFAULT_ISSUE_LABEL: &str = "nook";
 
 /// The validated contents of one `nook.toml`. A setting that the file leaves
 /// out is `None` or empty, so that the other file can give it.
@@ -52,6 +52,8 @@ pub struct Settings {
 pub(super) struct IssueSettings {
     pub(super) sync: Option<bool>,
     pub(super) label: Option<String>,
+    pub(super) urgent_label: Option<String>,
+    pub(super) low_label: Option<String>,
 }
 
 /// The `[worktree]` section of one file.
@@ -135,7 +137,10 @@ impl Config {
         let mut env = home.env;
         env.extend(project.env);
         let (issues, issues_of_home) = (project.github_issues, home.github_issues);
-        let issue_label = issues.label.or(issues_of_home.label);
+        let task_label = issues.label.or(issues_of_home.label);
+        let urgent_label = issues.urgent_label.or(issues_of_home.urgent_label);
+        let low_label = issues.low_label.or(issues_of_home.low_label);
+        let default_labels = IssueLabels::default();
         let (ours, theirs) = (project.worktree, home.worktree);
         Self {
             max_parallel: project
@@ -153,7 +158,11 @@ impl Config {
             risk: risk_rules,
             auto_pull_request: project.auto_pull_request.unwrap_or(true)
                 && home.auto_pull_request.unwrap_or(true),
-            issue_label: issue_label.unwrap_or_else(|| DEFAULT_ISSUE_LABEL.to_owned()),
+            issue_labels: IssueLabels {
+                task: task_label.unwrap_or(default_labels.task),
+                urgent: urgent_label.unwrap_or(default_labels.urgent),
+                low: low_label.unwrap_or(default_labels.low),
+            },
             reads_issues: issues.sync.or(issues_of_home.sync).unwrap_or(false),
             worktree: Worktree {
                 base: ours.base.or(theirs.base),

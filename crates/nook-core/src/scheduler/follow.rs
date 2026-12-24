@@ -4,8 +4,8 @@
 //! [`INTERVAL`] and after each push. Its request limit is therefore far away, however many
 //! tasks there are. While GitHub does not answer, it is asked less and less often, and the
 //! last answer stays. The same request asks for the [`issues`] of a project that wants
-//! them, which become tasks by their [`label`]. A project without them and without an open
-//! pull request asks for nothing.
+//! them, which become tasks by their [`label`], and whose labels also give the tasks their
+//! [`priority`]. A project without them and without an open pull request asks for nothing.
 //!
 //! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
 //! the user is derived from the last answer, see
@@ -18,6 +18,7 @@
 mod blockers;
 mod issues;
 mod label;
+mod priority;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io;
@@ -31,7 +32,7 @@ use self::issues::Reading;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
-use crate::config::load_project;
+use crate::config::{IssueLabels, load_project};
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
 use crate::github::GitHub;
@@ -124,12 +125,12 @@ impl Scheduler {
             // for the next round.
             let has_database = self.0.nook.database(&project.name).exists();
             let loaded = load_project(&self.0.nook, &project.name);
-            let label = loaded.map(|(_, loaded)| {
+            let labels = loaded.map(|(_, loaded)| {
                 let config = loaded.config;
-                config.reads_issues.then_some(config.issue_label)
+                config.reads_issues.then_some(config.issue_labels)
             });
             // Without a task, only the issues are a reason to have a database.
-            if !has_database && !matches!(label, Ok(Some(_))) {
+            if !has_database && !matches!(labels, Ok(Some(_))) {
                 continue;
             }
             let pace = memory.paces.entry(project.name.clone()).or_default();
@@ -141,7 +142,7 @@ impl Scheduler {
                     store,
                     log_tries: &mut memory.log_tries,
                 };
-                round.ask(pace, label)
+                round.ask(pace, labels)
             });
             if let Err(error) = asked {
                 tracing::error!(
@@ -222,9 +223,13 @@ impl Scheduler {
 }
 
 impl Round<'_> {
-    /// Asks about the open pull requests and the issues with `label`, the setting of the
+    /// Asks about the open pull requests and the issues with the `labels`, the setting of the
     /// project.
-    fn ask(&mut self, pace: &mut Pace, label: Result<Option<String>, Error>) -> Result<(), Error> {
+    fn ask(
+        &mut self,
+        pace: &mut Pace,
+        labels: Result<Option<IssueLabels>, Error>,
+    ) -> Result<(), Error> {
         let mut open: BTreeMap<String, Vec<(Task, PullRequest)>> = BTreeMap::new();
         for task in self.store.tasks()? {
             let Some(pull_request) = task.pull_request.clone() else {
@@ -249,7 +254,7 @@ impl Round<'_> {
             }
         }
         let _alone = self.scheduler.follow_issues_alone();
-        let mut reading = self.start_reading(label)?;
+        let mut reading = self.start_reading(labels)?;
         if open.is_empty() && reading.is_none() {
             return Ok(());
         }

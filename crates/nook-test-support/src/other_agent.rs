@@ -3,8 +3,8 @@
 use std::ffi::OsStr;
 
 use nook_agent::{
-    Adapter, Arg, Hook, Limit, LimitKind, Message, Report, Said, Start, StartContext, Told,
-    UsageQuery,
+    Adapter, Arg, Hook, Limit, LimitKind, Message, Report, Said, Sandbox, Start, StartContext,
+    Told, UsageQuery,
 };
 
 /// The adapter of an agent that takes only the last `--settings`, one of the settings from a
@@ -27,7 +27,7 @@ impl Adapter for OtherAgent {
         "other"
     }
 
-    fn template(&self, commands: &[&str]) -> String {
+    fn template(&self, commands: &[&str], _: &Sandbox) -> String {
         format!(
             "[[agent]]\nname = \"other\"\nkind = \"other-agent\"\ncommand = \"other\"\n\
              args = {commands:?}\n"
@@ -70,6 +70,7 @@ impl Adapter for OtherAgent {
                 let call = None;
                 Ok(Message {
                     session: None,
+                    transcript: None,
                     said: Said::Asks { call, operation },
                 })
             },
@@ -120,6 +121,7 @@ mod tests {
         let command = "ls".to_owned();
         let asks = Message {
             session: None,
+            transcript: None,
             said: Said::Asks {
                 call: None,
                 operation: Operation::Command { command },

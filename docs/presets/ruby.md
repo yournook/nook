@@ -79,6 +79,20 @@ At most one exclusive gate runs at a time, also among the tasks of one project, 
 
 Other servers, such as Redis, are still shared. If your tests write to one, put `$NOOK_TASK_ID` into its settings as well, or set `max_parallel = 1`.
 
+## What the agent can open
+
+The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need). The `nook.toml` opens in it what the gates need:
+
+| If the project has | In the `[[agent]]` |
+|---|---|
+| A database for each task or `max_parallel = 1`, as the table above says | `sandbox_localhost = true` |
+| RuboCop or Standard | `sandbox_write = ["~/.cache/rubocop_cache"]`, where RuboCop keeps its results |
+
+- With `sandbox_localhost`, the agent reaches every database on your machine, also the one for development.
+- If your server listens on another socket than `/tmp/.s.PGSQL.5432` or `/tmp/mysql.sock`, set `host: localhost` in `config/database.yml`, or [open that socket](../terminal-ui/agents.md#open-what-your-tools-need).
+- Tests with a browser, or without Rails but with a server, need `sandbox_localhost = true` as well. Add it yourself.
+- Codex cannot open a database, so there the agent cannot run such tests.
+
 ## Files that need a person
 
 | Files | Rule |

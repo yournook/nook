@@ -1,0 +1,168 @@
+//! `nook run --file`: hand all tasks of a file to the daemon.
+
+use std::collections::HashMap;
+use std::fs;
+use std::io::{self, IsTerminal, Write};
+use std::path::Path;
+
+use anyhow::{Context, anyhow, bail};
+use nook_client as client;
+use nook_client::text::one_line;
+use nook_core::protocol::{Request, Response};
+use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
+use nook_core::task::TaskId;
+use nook_core::task_file::TaskFile;
+use serde::Serialize;
+
+use super::said;
+use crate::Here;
+use crate::status::{table, to_json};
+use crate::terminal::print;
+
+/// How the user wants the tasks of a file to be created.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Options {
+    pub(super) yes: bool,
+    pub(super) json: bool,
+}
+
+/// What `--json` prints for a task.
+#[derive(Serialize)]
+struct Created<'a> {
+    name: Option<&'a str>,
+    #[serde(flatten)]
+    task: &'a RequestedTask,
+}
+
+/// Creates the tasks of the file at `path`, all or none, and prints the ID of each. Shows
+/// them first and asks, if there is a terminal and `options` do not say otherwise.
+pub(super) fn run(path: &Path, options: Options) -> anyhow::Result<()> {
+    let shown = one_line(&path.to_string_lossy());
+    let text = fs::read_to_string(path).with_context(|| format!("could not read {shown}"))?;
+    let file = TaskFile::parse(&text);
+    if file.tasks.is_empty() {
+        if file.is_valid() {
+            bail!("{shown} has no [[task]]");
+        }
+        return Err(refusal(&shown, &file, Vec::new()));
+    }
+    let mut here = Here::open()?;
+    let asks =
+        !options.yes && !options.json && io::stdin().is_terminal() && io::stdout().is_terminal();
+    if asks || !file.is_valid() {
+        let answer = request(&mut here, &file.tasks, true)?;
+        let planned = match answer {
+            Ok(planned) if file.is_valid() => planned,
+            answer => return Err(refusal(&shown, &file, answer.err().unwrap_or_default())),
+        };
+        warn_of_closed(&file.tasks, &planned);
+        print(&list(&file.tasks, &planned))?;
+        if !confirm(planned.len())? {
+            return print("created no task\n");
+        }
+    }
+    // Something can have changed since the check, so everything is checked again.
+    let created = request(&mut here, &file.tasks, false)?
+        .map_err(|mistakes| refusal(&shown, &file, mistakes))?;
+    if !asks {
+        warn_of_closed(&file.tasks, &created);
+    }
+    let named = file.tasks.iter().map(|task| task.name.as_deref());
+    let named = named.zip(&created);
+    if options.json {
+        let tasks: Vec<_> = named.map(|(name, task)| Created { name, task }).collect();
+        return print(&to_json(
+            &here.project,
+            serde_json::json!({ "tasks": tasks }),
+        )?);
+    }
+    let lines = named.map(|(name, created)| said(&created.task, name) + "\n");
+    print(&lines.collect::<String>())
+}
+
+fn request(
+    here: &mut Here,
+    tasks: &[PlannedTask],
+    only_check: bool,
+) -> anyhow::Result<Result<Vec<RequestedTask>, Vec<Mistake>>> {
+    let request = Request::RunAll {
+        project: here.name(),
+        tasks: tasks.to_vec(),
+        only_check,
+    };
+    match here.connection.request(&request)? {
+        Response::TasksRequested { tasks } => Ok(Ok(tasks)),
+        Response::TasksRefused { mistakes } => Ok(Err(mistakes)),
+        other => Err(client::unexpected(other)),
+    }
+}
+
+/// Every mistake in the `file` at `path` with its line, and those that the daemon `found`.
+fn refusal(path: &str, file: &TaskFile, found: Vec<Mistake>) -> anyhow::Error {
+    let mut lines = vec!["created no task".to_owned()];
+    lines.extend(file.mistakes(found).into_iter().map(|mistake| {
+        let message = one_line(&mistake.message);
+        format!("{path}:{}: {message}", mistake.line)
+    }));
+    anyhow!(lines.join("\n"))
+}
+
+fn warn_of_closed(tasks: &[PlannedTask], requested: &[RequestedTask]) {
+    for (task, requested) in tasks.iter().zip(requested) {
+        if let Some(number) = task.issue.filter(|_| requested.is_issue_closed) {
+            eprintln!("warning: issue #{number} is closed");
+        }
+    }
+}
+
+/// The `planned` tasks in the order in which they start, each with what it waits for.
+fn list(tasks: &[PlannedTask], planned: &[RequestedTask]) -> String {
+    // They have no numbers yet that the user could know.
+    let names: HashMap<TaskId, &str> = { tasks.iter().zip(planned) }
+        .filter_map(|(task, planned)| Some((planned.task.id, task.name.as_deref()?)))
+        .collect();
+    let mut order: Vec<_> = { tasks.iter().zip(planned) }
+        .map(|(task, planned)| {
+            let place = planned.task.turn.as_ref().and_then(|turn| turn.place);
+            (place, task, planned)
+        })
+        .collect();
+    // One without a place waits for a task that has ended and is not done.
+    order.sort_by_key(|&(place, ..)| (place.is_none(), place));
+    let or_none = |text: Option<String>| text.unwrap_or_else(|| "-".to_owned());
+    let mut rows = vec![["order", "name", "priority", "waits for", "title"].map(str::to_owned)];
+    rows.extend(order.into_iter().map(|(place, task, planned)| {
+        let holders = planned.task.held_back_by.iter();
+        let holders = holders.map(|holder| {
+            let name = names.get(&holder.task);
+            name.map_or_else(|| holder.to_string(), |name| one_line(name))
+        });
+        let holders: Vec<_> = holders.collect();
+        [
+            or_none(place.map(|place| place.to_string())),
+            or_none(task.name.as_deref().map(one_line)),
+            task.priority.to_string(),
+            or_none((!holders.is_empty()).then(|| holders.join(", "))),
+            one_line(&planned.title),
+        ]
+    }));
+    table("", &rows)
+}
+
+/// Asks until there is an answer that Nook understands.
+fn confirm(count: usize) -> anyhow::Result<bool> {
+    let what = if count == 1 { "task" } else { "tasks" };
+    loop {
+        print!("Create {count} {what}? [Y/n] ");
+        io::stdout().flush()?;
+        let mut line = String::new();
+        if io::stdin().read_line(&mut line)? == 0 {
+            bail!("created no task: the input ended without an answer");
+        }
+        match line.trim().to_lowercase().as_str() {
+            "" | "y" | "yes" => return Ok(true),
+            "n" | "no" => return Ok(false),
+            _ => {}
+        }
+    }
+}

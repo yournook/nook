@@ -10,6 +10,8 @@
 //! `docs/task-model.md`.
 
 use std::path::PathBuf;
+
+use nook_agent::ReachedLimit;
 use strum::VariantArray as _;
 
 use crate::Error;
@@ -352,6 +354,7 @@ impl StateChanged {
             interrupted: trigger == Trigger::Interrupted,
             back_from: None,
             more_time: Vec::new(),
+            usage_limit: None,
         })
     }
 
@@ -368,6 +371,15 @@ impl StateChanged {
             retry: None,
             interrupted: false,
             more_time: Vec::new(),
+            usage_limit: None,
+        }
+    }
+
+    /// This change with `usage_limit` as the limit at which the agent stopped.
+    pub(crate) fn with_usage_limit(self, usage_limit: Option<ReachedLimit>) -> Self {
+        Self {
+            usage_limit,
+            ..self
         }
     }
 

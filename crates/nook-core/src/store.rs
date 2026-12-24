@@ -12,6 +12,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
@@ -40,7 +41,7 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
-use crate::queue::{self, Reschedule};
+use crate::queue::{self, PrioritySource, Reschedule};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -78,10 +79,15 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
 /// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
 /// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
-/// [`OtherTask::task`](crate::event::OtherTask::task) optional, and 51 added
+/// [`OtherTask::task`](crate::event::OtherTask::task) optional, 51 added
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
-/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned).
-const VERSION: u32 = 51;
+/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), 53 added
+/// [`Sandbox::write`](crate::config::Sandbox::write) and
+/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
+/// [`Event::PriorityChanged`] and
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 57 added
+/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit).
+const VERSION: u32 = 57;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -189,7 +195,7 @@ pub struct EventStore {
 }
 
 /// The tasks of a project as of the last event that was read.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Folded {
     /// The sequence number of that event, and when it was recorded. A database that took
     /// the place of this one does not have both.
@@ -392,6 +398,21 @@ impl Folded {
             settled.push((task.id, Event::StateChanged(change)));
         }
         Ok(settled)
+    }
+
+    /// The ID that the next new task gets.
+    fn next_id(&self) -> TaskId {
+        let id = self.last_task.map_or(1, |last| last.get() + 1);
+        TaskId::new(id).expect("it is not 0")
+    }
+
+    /// Fails if the path of the worktree is not UTF-8, and if a task that has not been closed
+    /// uses the branch or the worktree.
+    fn ensure_can_create(&self, created: &TaskCreated) -> Result<(), Error> {
+        if created.worktree.to_str().is_none() {
+            return Err(Error::non_utf8_path(&created.worktree));
+        }
+        self.ensure_not_in_use(&created.branch, &created.worktree)
     }
 
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
@@ -614,13 +635,9 @@ impl EventStore {
         init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
-            let id = tasks.last_task.map_or(1, |last| last.get() + 1);
-            let id = TaskId::new(id).expect("it is not 0");
+            let id = tasks.next_id();
             let created = init(tasks, id)?;
-            if created.worktree.to_str().is_none() {
-                return Err(Error::non_utf8_path(&created.worktree));
-            }
-            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
+            tasks.ensure_can_create(&created)?;
             Ok(Some((id, vec![Event::TaskCreated(created)])))
         })?;
         Ok(task.expect("the task was created"))
@@ -628,7 +645,8 @@ impl EventStore {
 
     /// Changes the priority of a task that waits to start, or what it waits for. It is
     /// queued in the same transaction if all that it still needs is done, and waits again if
-    /// something is not. Nothing is recorded if that is how the task already is.
+    /// something is not. Nothing is recorded if that is how the task already is, unless
+    /// `change` names the priority that the task has from a label, which then stays.
     ///
     /// # Errors
     ///
@@ -641,7 +659,8 @@ impl EventStore {
             let task = tasks.task(id)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
-            let is_changed = (task.priority, &task.after) != (new.priority, &new.after);
+            let is_changed = (task.priority, &task.after) != (new.priority, &new.after)
+                || (new.sets_priority && task.priority_from == PrioritySource::Labels);
             Ok(is_changed.then(|| (id, vec![Event::Rescheduled(new)])))
         })?;
         changed.map_or_else(|| self.task(id), Ok)

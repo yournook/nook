@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub use nook_presets::{Draft, Preset};
 
 use crate::Error;
-use crate::config::{self, Kind};
+use crate::config::{self, Kind, Sandbox};
 use crate::git::git;
 use crate::paths::NookDir;
 use crate::project::{self, DisplayName, Registration};
@@ -50,7 +50,15 @@ impl Proposal {
             &self.root,
             presets,
             |file| self.is_tracked(file),
-            |commands| agent.template(commands),
+            |needs| {
+                let write = needs.write.iter().map(|&dir| dir.to_owned());
+                let sandbox = Sandbox {
+                    write: write.collect(),
+                    localhost: needs.localhost,
+                    ..Sandbox::default()
+                };
+                agent.template(&needs.commands, &sandbox)
+            },
         )
     }
 
@@ -233,6 +241,8 @@ mod tests {
         prepare: &[],
         teardown: &[],
         env: &[],
+        write: &[],
+        localhost: |_| false,
         gates: &[nook_presets::Gate {
             name: "test",
             command: "other test",
@@ -240,6 +250,7 @@ mod tests {
             agent_runs: "other test",
             applies: |_| true,
         }],
+        choices: None,
         review_gate: None,
         tests: &["tests/**"],
         protect: &[],
@@ -261,7 +272,7 @@ mod tests {
             assert_eq!(config.agents.len(), 1);
             let agent = &config.agents[0];
             assert_eq!(agent.kind, Some(Kind::of_template()));
-            assert_eq!(agent.sandbox, Some(Sandbox { hosts: Vec::new() }));
+            assert_eq!(agent.sandbox, Some(Sandbox::default()));
             assert_eq!(config.kind_hints(), [""; 0]);
             for gate in &config.gates {
                 let command: Vec<_> = gate.command.split(' ').take(2).collect();
@@ -280,6 +291,29 @@ mod tests {
         let added: Vec<_> = both.protect.iter().map(|rule| rule.added).collect();
         assert_eq!(added, [true, false]);
         assert_eq!(both.risk.len(), 1);
+    }
+
+    #[test]
+    fn the_sandbox_opens_what_the_project_needs_as_far_as_the_agent_can() {
+        let temp = TempHome::new();
+        std::fs::write(temp.path().join("requirements.txt"), "psycopg\n").unwrap();
+        std::fs::write(temp.path().join("manage.py"), "").unwrap();
+        let proposal = Proposal {
+            root: temp.path().to_owned(),
+            found: Vec::new(),
+        };
+        let presets = ["go", "python"].map(|name| Preset::named(name).unwrap());
+        let caches = ["~/Library/Caches/go-build", "~/.cache/go-build"];
+        // Codex would not start with an open `localhost`.
+        for (kind, localhost) in [("claude-code", true), ("codex", false)] {
+            let config = read(&proposal.draft(&presets, kind.parse().unwrap()));
+            let expected = Sandbox {
+                write: caches.map(str::to_owned).to_vec(),
+                localhost,
+                ..Sandbox::default()
+            };
+            assert_eq!(config.agents[0].sandbox, Some(expected), "{kind}");
+        }
     }
 
     /// What the rules of the kind `name` say about a changed file: whether only a new one is
@@ -312,9 +346,18 @@ mod tests {
             ("javascript", ".eslintrc", "protected"),
             ("javascript", "biome.json", "protected"),
             ("javascript", "next.config.ts", "protected"),
-            ("javascript", "src/a.test.tsx", "test"),
-            ("javascript", "src/__tests__/a.js", "test"),
-            ("javascript", "test/a.js", "test"),
+            ("javascript", "e2e/playwright.config.ts", "protected"),
+            ("javascript", "cypress.config.js", "protected"),
+            ("javascript", "stryker.config.json", "protected"),
+            ("javascript", ".oxfmtrc.json", "protected"),
+            ("javascript", "src/a.test.tsx", "free"),
+            ("javascript", "src/__tests__/a.js", "free"),
+            ("javascript", "test/a.js", "free"),
+            ("javascript", "tests/a.spec.ts", "free"),
+            ("javascript", "src/a.snap", "test"),
+            ("javascript", "src/__snapshots__/a.txt", "test"),
+            ("javascript", "src/__fixtures__/a.json", "test"),
+            ("javascript", "test/fixtures/a.json", "test"),
             ("javascript", "package.json", "high risk"),
             ("javascript", "package-lock.json", "high risk"),
             ("javascript", "pnpm-lock.yaml", "high risk"),

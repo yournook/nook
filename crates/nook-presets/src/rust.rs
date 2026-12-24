@@ -11,6 +11,9 @@ pub(crate) static RUST: Preset = Preset {
     prepare: &[],
     teardown: &[],
     env: &[],
+    // Cargo writes to its home only what it downloads, which the sandbox does not let it do.
+    write: &[],
+    localhost: |_| false,
     gates: &[
         Gate {
             name: "fmt",
@@ -34,6 +37,7 @@ pub(crate) static RUST: Preset = Preset {
             applies: |_| true,
         },
     ],
+    choices: None,
     review_gate: Some(
         r#"# Changes the code that the task added, and tells whether a test notices. It needs
 # https://mutants.rs.

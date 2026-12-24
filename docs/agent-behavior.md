@@ -408,6 +408,11 @@ More findings. **tried**:
 - Hooks run outside the sandbox. A `PreToolUse` hook connected to a Unix socket
   that the sandbox did not allow, and `SANDBOX_RUNTIME` was not set in it. So
   `nook hook` reaches the socket of the daemon without any setting.
+- A directory in `allowUnixSockets` opens all sockets below it. A socket in `/tmp`
+  needs only one path, with or without `/private` in front, for both ways to connect.
+  `$TMPDIR` is not open for sockets by itself: `DRb.start_service('drbunix:')` of
+  Ruby failed there until `/tmp/claude-<uid>` was in the list. With Claude Code
+  2.1.356 on macOS.
 - A violation is added to the output of the command:
   `<sandbox_violations> deny network-outbound github.com:443 (user denied) </sandbox_violations>`.
 - `"sandbox.enabled"` does not let a command run that `--allowedTools` does not
@@ -1325,11 +1330,13 @@ These follow from the results above. They are not decisions of those issues.
   kill stops everything (section 4.5). Set `OPENCODE_DISABLE_FREE_MODELS=1` so that
   a missing provider does not fall back to a hosted model (section 4.1). There is
   no sandbox.
-- **#300** (usage limits of Claude Code). With `--output-format stream-json`, the
-  reason comes in a form for programs: `rate_limit_event` with
-  `"status": "rejected"` and `resetsAt`, and an assistant message with
-  `"error": "rate_limit"` (section 1.7). With the text output of the template,
-  only the text is there.
+- **#300** (usage limits of Claude Code). With the text output of the template,
+  the output has only the text. The transcript has the limit in a form for
+  programs with every output format (section 1.7), and every hook gets its path as
+  `transcript_path`. So Nook reads the end of the transcript after Claude Code has
+  failed. The last message must be the error with
+  `"apiError": "usage_limit_reached"`, `"status": "rejected"`, and `resetsAt`.
+  `"error": "rate_limit"` alone is no proof, because it can also mean a short wait.
 
 ## 7. Not tried and not found
 

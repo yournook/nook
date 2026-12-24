@@ -105,7 +105,7 @@ impl Fixture {
                     forbid: nook_shell::Rules::default(),
                     risk: Vec::new(),
                     auto_pull_request: true,
-                    issue_label: "nook".to_owned(),
+                    issue_labels: config::IssueLabels::default(),
                     reads_issues: false,
                     worktree: config::Worktree {
                         base: None,

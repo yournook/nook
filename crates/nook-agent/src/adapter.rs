@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::Path;
 
-use crate::{Hook, Report, Sandbox};
+use crate::{Hook, ReachedLimit, Report, Sandbox};
 
 /// Everything that Nook does for one kind of agent and not for another.
 ///
@@ -32,8 +32,8 @@ pub trait Adapter: Debug + Sync {
 
     /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets
     /// the agent edit files and run `commands`, those of the gates, with any further
-    /// arguments.
-    fn template(&self, commands: &[&str]) -> String;
+    /// arguments. Its sandbox opens what `sandbox` says, as far as the agent can do that.
+    fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String;
 
     /// How the agent is started. By default, it is as the user wrote it.
     ///
@@ -60,6 +60,15 @@ pub trait Adapter: Debug + Sync {
 
     /// How the agent tells how much of its plan is used, or `None` if it cannot.
     fn usage(&self) -> Option<UsageQuery> {
+        None
+    }
+
+    /// The limit of the plan at which the agent stopped, if `transcript` proves that this was
+    /// the last thing that happened. It is the end of the file that a [`Message`] named, so
+    /// its first line can be cut off. The user is told what this says, so it never guesses.
+    ///
+    /// [`Message`]: crate::Message
+    fn reached_limit(&self, _transcript: &[u8]) -> Option<ReachedLimit> {
         None
     }
 }

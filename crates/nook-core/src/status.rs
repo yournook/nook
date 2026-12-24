@@ -53,7 +53,7 @@ pub struct TaskReport {
     /// What the user has to know about the earlier tasks whose changes its branch has, see
     /// [`Task::about_earlier`].
     pub about_earlier: Option<String>,
-    /// The priority that the user gave it.
+    /// The priority that the user or the labels of its issue gave it.
     pub priority: Priority,
     /// Where a Waiting or Queued task is among those that start, and since when it waits.
     /// `None` for any other task.

@@ -9,7 +9,7 @@ use toml::{Table, Value};
 
 use crate::changed_files::changed_files;
 use crate::rules::{CI, MIGRATIONS};
-use crate::{Gate, Parallel, Preset, Rule, Setup};
+use crate::{Gate, Parallel, Preset, Rule, Setup, Write};
 
 use Manager::{Pdm, Pip, Pipenv, Poetry, Uv};
 
@@ -182,6 +182,12 @@ pub(crate) static PYTHON: Preset = Preset {
     prepare: &[],
     teardown: &[],
     env: &[],
+    // `uv run` opens its cache for writing also if everything is installed.
+    write: &[Write {
+        dirs: &["~/.cache/uv"],
+        applies: |dir| manager(dir) == Some(Uv),
+    }],
+    localhost: |dir| tested_on_a_server(dir).is_some(),
     gates: gates! {
         Uv: "uv run --locked ", "uv run ", "pytest";
         Poetry: "poetry run ", "poetry run ", "pytest";
@@ -190,6 +196,7 @@ pub(crate) static PYTHON: Preset = Preset {
         // As a module, the top directory is on the path of imports, as with manage.py.
         Pip: ".venv/bin/", ".venv/bin/", "python -m pytest";
     },
+    choices: None,
     review_gate: None,
     tests: &[
         "**/test_*.py",
@@ -241,28 +248,22 @@ pub(crate) static PYTHON: Preset = Preset {
         CI,
     ],
     copy: &[".env"],
-    parallel: |dir| {
-        let packages = manager(dir).map(|manager| Packages::of(dir, manager));
-        let tested = manager(dir)
-            .zip(packages)
-            .filter(|&(manager, _)| runs_pytest(dir, manager) || has_manage_py(dir));
-        match tested.map(|(_, packages)| packages) {
-            Some(it) if it.has("pytest-django") && it.need_postgres() && reads_url(dir, &it) => {
-                Parallel::With {
-                    env: &[(
-                        "DATABASE_URL",
-                        "postgres:///nook-$NOOK_TASK_ID-$NOOK_PROJECT",
-                    )],
-                    why: NAMED,
-                }
+    parallel: |dir| match tested_on_a_server(dir) {
+        Some(it) if it.has("pytest-django") && it.have_postgres() && reads_url(dir, &it) => {
+            Parallel::With {
+                env: &[(
+                    "DATABASE_URL",
+                    "postgres:///nook-$NOOK_TASK_ID-$NOOK_PROJECT",
+                )],
+                why: NAMED,
             }
-            Some(it) if it.need_a_server() && it.has("pytest-django") => Parallel::With {
-                env: &[("TOX_PARALLEL_ENV", "nook-$NOOK_TASK_ID-$NOOK_PROJECT")],
-                why: OWN,
-            },
-            Some(it) if it.need_a_server() => Parallel::OneAtATime { why: SHARED },
-            _ => Parallel::Safe,
         }
+        Some(it) if it.has("pytest-django") => Parallel::With {
+            env: &[("TOX_PARALLEL_ENV", "nook-$NOOK_TASK_ID-$NOOK_PROJECT")],
+            why: OWN,
+        },
+        Some(_) => Parallel::OneAtATime { why: SHARED },
+        None => Parallel::Safe,
     },
 };
 
@@ -433,8 +434,8 @@ impl Packages {
         self.names.iter().any(|name| is_pytest(name))
     }
 
-    fn need_postgres(&self) -> bool {
-        self.need_a_server() && POSTGRES.iter().any(|driver| self.has(driver))
+    fn have_postgres(&self) -> bool {
+        POSTGRES.iter().any(|driver| self.has(driver))
     }
 
     fn need_a_server(&self) -> bool {
@@ -516,6 +517,14 @@ fn requirements(file: &Path, read: &mut Vec<PathBuf>, names: &mut Vec<String>) {
 /// Whether the project uses pytest: it has it, or it has settings for it.
 fn runs_pytest(dir: &Path, manager: Manager) -> bool {
     Packages::of(dir, manager).have_pytest() || has_pytest_settings(dir)
+}
+
+/// The packages of a project whose tests talk to a database server that they do not start.
+fn tested_on_a_server(dir: &Path) -> Option<Packages> {
+    let manager = manager(dir)?;
+    let packages = Packages::of(dir, manager);
+    let is_tested = runs_pytest(dir, manager) || has_manage_py(dir);
+    (is_tested && packages.need_a_server()).then_some(packages)
 }
 
 fn has_pytest_settings(dir: &Path) -> bool {
@@ -642,7 +651,7 @@ mod tests {
     use toml::{Table, Value};
 
     use super::DEVELOPMENT;
-    use crate::fixture::{allowed, file, gates, setup};
+    use crate::fixture::{allowed, file, gates, needs_localhost, setup, writes};
 
     /// Every program of the gates, in the group that each manager installs.
     const WITH_GROUP: &str = "[project]\nname = \"small\"\ndependencies = [\"fastapi>=0.120\"]\n\
@@ -701,6 +710,11 @@ mod tests {
                 "pytest"
             };
             assert_eq!(setup(&file), Some(install), "{lock}");
+            let caches: &[&str] = match lock {
+                "uv.lock" => &["~/.cache/uv"],
+                _ => &[],
+            };
+            assert_eq!(writes(&file), caches, "{lock}");
             let gates = gates(&file);
             let commands: Vec<_> = gates.iter().map(|(_, command)| *command).collect();
             assert_eq!(names(&file), ["lint", "fmt", "mypy", "pyright", "test"]);
@@ -913,8 +927,11 @@ mod tests {
         assert_eq!(allowed(&on_a_server), [".venv/bin/python manage.py test"]);
         assert!(runs_alone(&on_a_server));
         assert_eq!(suffix(&on_a_server), None);
+        assert!(needs_localhost(&on_a_server));
 
-        assert!(!runs_alone(&with("Django==5.2\n")));
+        let on_a_file = with("Django==5.2\n");
+        assert!(!runs_alone(&on_a_file));
+        assert!(!needs_localhost(&on_a_file));
     }
 
     #[test]
@@ -925,6 +942,7 @@ mod tests {
         assert_eq!(gates(&django), [("test", ".venv/bin/python -m pytest")]);
         assert_eq!(suffix(&django), Some("nook-$NOOK_TASK_ID-$NOOK_PROJECT"));
         assert!(!runs_alone(&django));
+        assert!(needs_localhost(&django));
 
         let without_a_server = file("python", &[("requirements.txt", "pytest-django")]);
         assert_eq!(suffix(&without_a_server), None);
@@ -980,6 +998,7 @@ mod tests {
         ] {
             let file = file("python", &[("requirements.txt", requirements)]);
             assert_eq!(runs_alone(&file), alone, "{requirements}");
+            assert_eq!(needs_localhost(&file), alone, "{requirements}");
         }
     }
 

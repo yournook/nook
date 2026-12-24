@@ -47,8 +47,8 @@
 # git_push = false, gh = false, or nook = false under [forbid_default].
 #
 # This is there to prevent mistakes. It is not a boundary for security, because a script
-# can run the same command without being seen. Only an agent with kind = "claude-code" is
-# stopped before it runs one.
+# can run the same command without being seen. Only an agent with a `kind` is stopped
+# before it runs one.
 # [[forbid]]
 # commands = ["terraform apply *", "npm publish *"]
 # reason = "Changes something outside the worktree"

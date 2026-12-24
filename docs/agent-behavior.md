@@ -1312,6 +1312,8 @@ These follow from the results above. They are not decisions of those issues.
   without it, a profile with `network.enabled` opens everything (section 2.8).
   Hooks start through the user's login shell, which can cost hundreds of
   milliseconds (section 2.9). Close stdin of `codex exec` (section 2.1).
+  #331 passes the hooks but not their trust: that question is for the user, so
+  Nook only computes the hash and says where to put it.
 - **#338** (the usage of Codex). `codex exec --json` has no limits. The
   transcript at `transcript_path` has `token_count` with `rate_limits`, and
   `codex app-server` has `account/rateLimits/read` (section 2.7).

@@ -121,6 +121,7 @@ impl Hooks {
             hooks: self,
             secret,
             run,
+            if_unheard: None,
         })
     }
 
@@ -210,6 +211,8 @@ pub(crate) struct Asking<'a> {
     hooks: &'a Hooks,
     secret: String,
     run: Arc<Mutex<Run>>,
+    /// See [`Start::if_unheard`](nook_agent::Start::if_unheard).
+    pub(crate) if_unheard: Option<String>,
 }
 
 impl Asking<'_> {

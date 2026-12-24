@@ -1,6 +1,8 @@
 //! What an agent says about its operations, in one form for all agents, and what Nook says to
 //! it.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -148,4 +150,28 @@ pub struct Told {
     pub code: u8,
     pub stdout: String,
     pub stderr: String,
+}
+
+/// `path` seen from `cwd`. The agent may have gone to another directory, which only its message
+/// says. A `~` is for Nook to replace.
+pub(crate) fn path_in(cwd: &str, path: &str) -> String {
+    if path.starts_with('~') {
+        path.to_owned()
+    } else {
+        Path::new(cwd).join(path).display().to_string()
+    }
+}
+
+/// Code 2 blocks the operation, and the agent gets what is on the standard error. An operation
+/// that Nook allows gets no answer at all, because an agent could take one for a permission
+/// that the user did not give.
+pub(crate) fn tell_by_code(answer: &Answer) -> Told {
+    match answer {
+        Answer::Allow => Told::default(),
+        Answer::Refuse(refusal) => Told {
+            code: 2,
+            stderr: format!("{} {}\n", refusal.reason, refusal.instead),
+            ..Told::default()
+        },
+    }
 }

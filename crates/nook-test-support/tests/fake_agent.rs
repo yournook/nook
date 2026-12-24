@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use common::{KillOnDrop, with_small_files};
 use nook_test_support::{
-    AgentScript, FakeAgent, FakeClaude, Step, TempHome, TestRepo, isolate_git,
+    AgentScript, Cli, FakeAgent, FakeCli, Step, TempHome, TestRepo, isolate_git,
     live_processes_in_group, wait_until,
 };
 
@@ -333,23 +333,22 @@ fn a_file_that_the_agent_writes_is_there_only_once_it_is_whole() {
 }
 
 #[test]
-fn the_results_of_a_fake_claude_are_there_only_once_they_are_whole() {
-    let home = TempHome::new();
-    let claude = FakeClaude::write_to(&home.path().join("claude"));
-    // Only the results of all calls together are larger than a block.
-    let calls = vec![("Read", serde_json::json!({})); 200];
-    claude.will_call(&calls);
+fn the_results_of_a_fake_cli_are_there_only_once_they_are_whole() {
+    for kind in [Cli::ClaudeCode, Cli::Codex] {
+        let home = TempHome::new();
+        let cli = FakeCli::write_to(&home.path().join("cli"), kind);
+        // Only the results of all calls together are larger than a block.
+        let calls = vec![("Read", serde_json::json!({})); 200];
+        cli.will_call(&calls);
 
-    end_in_the_middle_of_a_write(&claude.path(), home.path(), 1);
-    let error = claude.results().unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+        end_in_the_middle_of_a_write(&cli.path(), home.path(), 1);
+        let error = cli.results().unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
 
-    let status = Command::new(claude.path()).status().unwrap();
-    assert!(status.success());
-    assert_eq!(
-        claude.results().unwrap(),
-        vec![("Read".to_owned(), None); 200]
-    );
+        let status = home.command(cli.path()).status().unwrap();
+        assert!(status.success());
+        assert_eq!(cli.results().unwrap(), vec![("Read".to_owned(), None); 200]);
+    }
 }
 
 /// Spawns `script` in its own process group, with its output discarded.

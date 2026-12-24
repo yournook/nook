@@ -1192,7 +1192,7 @@ mod tests {
         let project = agent("p", "claude")
             + &agent("k", "claude")
             + &format!("kind = {:?}\n", kind.name())
-            + &agent("o", "codex");
+            + &agent("o", "other");
         let home = Settings::parse(ConfigFile::Home, &home).unwrap();
         let config = Config::merge(
             home,

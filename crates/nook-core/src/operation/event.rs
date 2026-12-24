@@ -33,6 +33,10 @@ pub struct SessionReported {
 pub struct AgentUnheard {
     /// What people call the kind of the agent.
     pub agent: String,
+    /// What the user can do about it, if its kind knows something. Events older than this field
+    /// have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advice: Option<String>,
 }
 
 impl EventStore {
@@ -91,7 +95,8 @@ pub(crate) mod samples {
             session: "caca5620".to_owned(),
         };
         let unheard = AgentUnheard {
-            agent: "Claude Code".to_owned(),
+            agent: "The Other Agent".to_owned(),
+            advice: Some("turn its hooks on".to_owned()),
         };
         vec![
             sample_recorded(29, Event::OperationRefused(refused)),

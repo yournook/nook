@@ -56,7 +56,7 @@ use crate::worktree;
 const SHOWN_LINES: usize = 20;
 
 /// The most bytes of the end of each output that are read for these lines.
-const SHOWN_BYTES: usize = 16 * 1024;
+const SHOWN_BYTES: usize = 16_384;
 
 /// What to try.
 #[derive(Debug, Clone)]
@@ -234,7 +234,7 @@ impl Trial<'_> {
                 return Ok(());
             }
         }
-        for (index, gate) in check::in_order(gates).into_iter().enumerate() {
+        for (number, gate) in (1..).zip(check::in_order(gates)) {
             // Kept until the gate has ended.
             let _turn = if gate.exclusive {
                 Some(self.wait_for_turn(gate, tell, cancel.as_mut()).await?)
@@ -243,7 +243,7 @@ impl Trial<'_> {
             };
             let gate = Step {
                 kind: TrialStep::Gate(gate.name.clone()),
-                name: check_step(index + 1),
+                name: check_step(number),
                 command: &gate.command,
                 timeout: gate.timeout,
             };

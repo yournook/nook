@@ -5,20 +5,13 @@ This page takes a change to this repository from an issue to a merged pull reque
 ## Before the first task
 
 1. Install Claude Code and log in. Do the same with the [GitHub CLI](https://cli.github.com) (`gh auth login`), which Nook uses to read issues and to open pull requests.
-2. Install `cargo-mutants`, in the version that `CARGO_MUTANTS_VERSION` names in [ci.yml](../.github/workflows/ci.yml), and `cargo-nextest`. Without them, the gate "mutants" does not pass, and every task needs review.
-
-   ```sh
-   cargo install cargo-mutants --version "=<version>" --locked
-   cargo install cargo-nextest --version "=0.9.154" --locked
-   ```
-
-3. Build `nook` from `main` and install it. Tasks do not replace this copy, because each one builds in its own worktree.
+2. Build `nook` from `main` and install it. Tasks do not replace this copy, because each one builds in its own worktree.
 
    ```sh
    cargo install --path crates/nook-cli --locked
    ```
 
-4. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
+3. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
 
 The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again.
 
@@ -67,14 +60,6 @@ Read the change, also if the task passed: in [the details of the task](terminal-
 
 If a task ran more than once, `nook task log <task-id> <gate>` prints the log of the latest run that has the gate. Add `--run 1` for the log of the first run. It works for `agent` and `setup` too.
 
-If the gate "mutants" did not pass, its output lists the changes to the code that no test noticed. It is in the details, and in `nook task log <task-id> mutants`. Retry the task with a prompt that asks for the missing tests, or approve it if a test is not worth it. To retry a task that needs review, reject it first.
-
-The gate tries each change to the code in up to two passes. The first one runs only the tests of the crate that was changed, and the output says how many changes they caught in each crate. The second one runs the tests of all crates that make up `nook`, on what is left, and only its list counts. It gives them at least 15 minutes for each change, so that a change that no test notices is listed as missed, not as timed out, also on a busy machine. The line `Timed out:` at the end says how many changes ran out of time in each pass. The output of the first pass is in `first-pass.log`, next to the results. It is printed only if the first pass failed, for example because a test fails on the unchanged code.
-
-On four changes of `main`, the two passes took between 8 % and 59 % less time than one pass with all tests, with the same result: 151 s instead of 259 s for 33 changes in `nook-core`, and 297 s instead of 731 s for 31 changes in `nook-tui`, where one pass with all tests also ran out of time on 8 changes. With many more, it can run past its timeout, and then the list is not complete, or missing if the first pass did not end.
-
-In this gate, a single test fails after 5 minutes, so a change that makes a test run forever counts as noticed. If the gate fails before it tries any change, look for such a test in its output. At its end, and also when Nook stops it, the gate stops every process that its tests left and deletes their temporary files. Those are in a directory `/tmp/nkm.…` of its own, so other gates can run at the same time. If something kills the script itself without asking it to stop first, that directory stays, and you can delete it.
-
 ## Follow the pull request
 
 Nook pushes a task that passed or that you approved, and opens its pull request, whichever way you started it. [Pull requests](terminal-ui/pull-requests.md) has the details, what this needs, and how to turn it off.
@@ -97,4 +82,32 @@ Nook pushes a task that passed or that you approved, and opens its pull request,
      nook task retry <task-id> --prompt "..."
      ```
 
+   If the check "Mutants" failed, see [The mutation tests](#the-mutation-tests).
+
 4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
+
+## The mutation tests
+
+For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of the packages that make up `nook` have to notice it. No gate does this, because it would slow down every task on your machine.
+
+The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried. It passes if the change has no mutants, as one of the documentation alone.
+
+If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that.
+
+Up to ten jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). If such a job fails before it tries a mutant, look there for a test that fails on the unchanged code. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
+
+To run them on your own machine:
+
+1. Install the tools, in the versions that `CARGO_MUTANTS_VERSION` and `CARGO_NEXTEST_VERSION` name in [ci.yml](../.github/workflows/ci.yml).
+
+   ```sh
+   cargo install cargo-mutants@<version> cargo-nextest@<version> --locked
+   ```
+
+2. Run the script on the branch, with the branch that it started from.
+
+   ```sh
+   scripts/mutants.sh main --jobs 2
+   ```
+
+It also tries what you have not committed, but a new file only after `git add`. The lists are in `mutants.out`. Other arguments go to `cargo mutants`, such as `--list`, which only prints the mutants. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.

@@ -66,6 +66,7 @@ pub mod terminal;
 mod test_files;
 pub mod text;
 pub mod transition;
+pub mod trial;
 pub mod turn;
 pub mod usage;
 pub mod worktree;

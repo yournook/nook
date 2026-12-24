@@ -275,6 +275,16 @@ pub(super) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
     Ok(found)
 }
 
+/// Whether `git worktree list` has `worktree`, also if its directory is gone.
+pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
+    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    let worktree = canonical(worktree);
+    Ok(list
+        .split(|&byte| byte == 0)
+        .filter_map(|field| field.strip_prefix(b"worktree "))
+        .any(|path| canonical(Path::new(OsStr::from_bytes(path))) == worktree))
+}
+
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
 /// longer exists, its parent is canonicalized instead.
 fn canonical(path: &Path) -> PathBuf {

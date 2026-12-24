@@ -497,6 +497,28 @@ pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
     Config::merge(home, project.unwrap_or_default()).kind_hints()
 }
 
+/// The configuration that a project gets once the `nook.toml` in `root`, the root of a
+/// working tree, is committed as it is now. Without that file, only `~/.nook/nook.toml`
+/// counts.
+///
+/// # Errors
+///
+/// Fails if a file cannot be read or is not valid.
+pub(crate) fn load_as_written(nook: &NookDir, root: &Path) -> Result<Config, Error> {
+    let path = root.join(CONFIG_FILE);
+    let project = match fs::read(&path) {
+        Ok(bytes) => parse_bytes(ConfigFile::Project, bytes)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
+        Err(source) => {
+            return Err(Error::failed(
+                format!("could not read {}", path.display()),
+                source,
+            ));
+        }
+    };
+    Ok(Config::merge(home_settings(nook)?, project))
+}
+
 /// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
 ///
 /// Returns `false`, and changes nothing, if something of that name exists.

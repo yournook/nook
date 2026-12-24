@@ -1404,10 +1404,8 @@ impl App {
                 app.step_in_list(form, steps);
             } else if form.way == Way::Pick {
                 form.picker.step(steps);
-            } else if steps < 0 {
-                form.scroll = form.scroll.saturating_sub(1);
             } else {
-                form.scroll += 1;
+                form.scroll = form.scroll.saturating_add_signed(steps.signum());
             }
             false
         });

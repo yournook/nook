@@ -189,7 +189,10 @@ fn aliases(worktree: &Path, environment: &Environment) -> Result<BTreeMap<String
     let listed = String::from_utf8_lossy(&listed);
     let aliases = listed.split_terminator('\0').filter_map(|entry| {
         let (key, value) = entry.split_once('\n')?;
-        Some((key.strip_prefix("alias.")?.to_owned(), value.to_owned()))
+        let name = key.strip_prefix("alias.")?;
+        // Newer versions of Git also have the form `alias.<name>.command`.
+        let name = name.strip_suffix(".command").unwrap_or(name);
+        Some((name.to_owned(), value.to_owned()))
     });
     Ok(aliases.collect())
 }
@@ -440,10 +443,11 @@ mod tests {
         fs::write(fixture.home.path().join(".gitconfig"), of_user).unwrap();
         fixture.repo.git(&["config", "alias.p", "push"]);
         fixture.repo.git(&["config", "alias.safe", "status"]);
+        fixture.repo.git(&["config", "alias.new.command", "push"]);
         let guard = fixture.guard(false);
         fixture.repo.git(&["config", "alias.late", "push"]);
 
-        for line in ["git p", "git share"] {
+        for line in ["git p", "git share", "git new"] {
             let refusal = refusal(guard.answer(&command(line)));
             assert!(refusal.reason.contains("\"git push\""), "{refusal:?}");
         }

@@ -313,11 +313,8 @@ impl Forbidden<'_> {
     fn named_in<'w>(&self, words: impl Iterator<Item = &'w str>, mut has_unknown: bool) -> Verdict {
         let mut missing = self.words.as_slice();
         for word in words {
-            let is_last = match self.words.as_slice() {
-                [program] => word.eq_ignore_ascii_case(program),
-                words => words.last() == Some(&word),
-            };
-            if is_last && (has_unknown || missing.len() <= 1) {
+            // With its case, because a script can have `Nook` in a text that it prints.
+            if self.words.last() == Some(&word) && (has_unknown || missing.len() <= 1) {
                 return Verdict::Named;
             }
             has_unknown |= word.contains('$');

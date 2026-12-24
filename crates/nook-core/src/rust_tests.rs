@@ -7,11 +7,15 @@
 //! exhaust the stack and end the daemon.
 //!
 //! A test is a function with an attribute whose last part ends in `test`, such
-//! as `#[test]` or `#[tokio::test]`. These count as its assertions:
+//! as `#[test]`, `#[tokio::test]`, or `#[rstest]`, or with `#[test_case]` or
+//! `#[quickcheck]`. Every function in `quickcheck!` is one too. A function is one
+//! test, however many such attributes it has, and the [`cases`] that it runs with are
+//! in it. These count as its assertions:
 //!
 //! - A macro whose name starts with `assert`, `debug_assert`, or `prop_assert`.
 //! - `panic!` and `unreachable!`, which fail the test from a branch.
 //! - A call of a function or method whose name starts with `assert`.
+//! - What a function of quickcheck returns, because quickcheck checks it.
 //!
 //! `unwrap`, `expect`, and `?` do not count. Tests use them mostly to prepare
 //! something, so tidying up a test would often be a signal.
@@ -19,10 +23,12 @@
 //! The conditions of a test are its own and those of everything around it: its
 //! modules, a macro, and the file.
 
+mod cases;
+
 use std::borrow::Cow;
 
 pub use nook_test_reader::{Test as RustTest, TestFile as RustFile};
-use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Group, Span, TokenStream, TokenTree};
 
 /// How many brackets may be nested, so that the functions here that call
 /// themselves do not exhaust the stack.
@@ -48,7 +54,7 @@ pub(crate) fn tests_in(source: &str) -> Result<Vec<RustTest>, String> {
         Ok(tokens) => {
             let mut tests = Vec::new();
             let mut left = MAX_CONDITIONS;
-            find(tokens, "", &[], &mut left, &mut tests).map(|()| tests)
+            find(tokens, "", &[], false, &mut left, &mut tests).map(|()| tests)
         }
         Err(error) => {
             let line = error.span().start().line;
@@ -86,12 +92,14 @@ fn is_too_deep(tokens: &TokenStream) -> bool {
 }
 
 /// Adds the tests in `tokens`, which are in `module` of the file and under
-/// `conditions`, to `tests`. Macros are searched like any other code. `left` is how
-/// many bytes the conditions of further tests may take.
+/// `conditions`, to `tests`. Macros are searched like any other code. `in_quickcheck` is
+/// whether `tokens` are the arguments of `quickcheck!`, which makes a test of every
+/// function. `left` is how many bytes the conditions of further tests may take.
 fn find(
     tokens: TokenStream,
     module: &str,
     conditions: &[String],
+    in_quickcheck: bool,
     left: &mut usize,
     tests: &mut Vec<RustTest>,
 ) -> Result<(), String> {
@@ -120,7 +128,7 @@ fn find(
                 ) {
                     let conditions = both(&conditions, &conditions_of(&attributes));
                     let module = format!("{module}{name}::");
-                    find(body.stream(), &module, &conditions, left, tests)?;
+                    find(body.stream(), &module, &conditions, false, left, tests)?;
                     attributes.clear();
                     next += 2;
                 }
@@ -133,6 +141,9 @@ fn find(
                     continue;
                 };
                 let mut attributes = std::mem::take(&mut attributes);
+                if in_quickcheck {
+                    attributes.push(Attribute::quickcheck());
+                }
                 if !attributes.iter().any(Attribute::makes_a_test) {
                     continue;
                 }
@@ -147,28 +158,39 @@ fn find(
                     let body: Vec<TokenTree> = body.stream().into_iter().collect();
                     attributes.extend(inner_attributes(&body));
                 }
+                let signature = &rest[..end];
+                let cases = cases::take_cases(&mut attributes, signature);
                 let conditions = both(&conditions, &conditions_of_test(&attributes));
+                let of_cases = cases.iter().flat_map(|case| &case.conditions);
                 let size = |text: &String| size_of::<String>() + text.len();
                 *left = left
-                    .checked_sub(conditions.iter().map(size).sum())
+                    .checked_sub(conditions.iter().chain(of_cases).map(size).sum())
                     .ok_or("its tests have too many conditions")?;
+                let is_checked =
+                    attributes.iter().any(|a| a.name == "quickcheck") && returns(signature);
                 let code: TokenStream = rest[..=end].iter().cloned().collect();
                 let dollar = if variable { "$" } else { "" };
                 tests.push(RustTest {
                     name: format!("{module}{dollar}{name}"),
-                    line: u32::try_from(name.span().start().line).unwrap_or(u32::MAX),
-                    is_ignored: { attributes.iter() }
-                        .any(|a| a.name == "ignore" && a.condition.is_none()),
+                    line: line_of(name.span()),
+                    is_ignored: attributes.iter().any(Attribute::ignores),
                     conditions: conditions.into_owned(),
                     should_panic: attributes.iter().any(|a| a.name == "should_panic"),
-                    assertions: assertions(code.clone()),
+                    assertions: assertions(code.clone()) + usize::from(is_checked),
                     code: code.to_string(),
+                    cases,
                 });
                 next = at + 1 + end + 1;
             }
             TokenTree::Group(group) => {
                 let conditions = both(&conditions, &conditions_of(&attributes));
-                find(group.stream(), module, &conditions, left, tests)?;
+                let in_quickcheck = matches!(
+                    &tokens[..next - 1],
+                    [.., TokenTree::Ident(name), mark]
+                        if name == "quickcheck" && is_punct(Some(mark), '!')
+                );
+                let inside = group.stream();
+                find(inside, module, &conditions, in_quickcheck, left, tests)?;
                 if group.delimiter() == Delimiter::Brace {
                     attributes.clear();
                 }
@@ -189,8 +211,13 @@ fn both<'a>(outer: &'a [String], own: &[String]) -> Cow<'a, [String]> {
 }
 
 struct Attribute {
-    /// The last part of its path, such as `test` in `#[tokio::test]`.
+    /// The last part of its path, such as `test` in `#[tokio::test]`, but `case` in
+    /// `#[case::label]`.
     name: String,
+    /// What follows `case` in its path.
+    label: Option<String>,
+    /// Where its name is.
+    span: Span,
     /// What is in the parentheses after its name.
     arguments: TokenStream,
     /// The condition of the `cfg_attr` that it is in.
@@ -198,20 +225,50 @@ struct Attribute {
 }
 
 impl Attribute {
+    /// Stands for what `quickcheck!` does to a function.
+    fn quickcheck() -> Self {
+        Self {
+            name: "quickcheck".to_owned(),
+            label: None,
+            span: Span::call_site(),
+            arguments: TokenStream::new(),
+            condition: None,
+        }
+    }
+
     fn makes_a_test(&self) -> bool {
-        self.name.ends_with("test")
+        self.name.ends_with("test") || self.name == "quickcheck" || self.makes_a_case()
+    }
+
+    /// Whether the function runs once more because of it. test-case has `case` as
+    /// another name of `test_case`.
+    fn makes_a_case(&self) -> bool {
+        matches!(&*self.name, "case" | "test_case" | "test_matrix")
+    }
+
+    /// Whether what it belongs to never runs.
+    fn ignores(&self) -> bool {
+        self.name == "ignore" && self.condition.is_none()
     }
 }
 
 /// Adds the attribute with the content `tokens` to `attributes`, and instead of
 /// a `cfg_attr` those in it. `condition` is that of the `cfg_attr` around it.
 fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut Vec<Attribute>) {
-    let mut name = None;
+    let mut name: Option<String> = None;
+    let mut label = None;
+    let mut span = Span::call_site();
     let mut arguments = TokenStream::new();
     for token in tokens {
         match token {
             TokenTree::Ident(part) => {
-                name = Some(part.to_string().trim_start_matches("r#").to_owned());
+                span = part.span();
+                let part = part.to_string().trim_start_matches("r#").to_owned();
+                if name.as_deref() == Some("case") {
+                    label = Some(part);
+                } else {
+                    name = Some(part);
+                }
             }
             TokenTree::Punct(punct) if punct.as_char() == ':' => {}
             TokenTree::Group(group) if name.as_deref() == Some("cfg_attr") => {
@@ -232,6 +289,8 @@ fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut
     }
     attributes.extend(name.map(|name| Attribute {
         name,
+        label,
+        span,
         arguments,
         condition: condition.map(str::to_owned),
     }));
@@ -270,12 +329,7 @@ fn conditions_of(attributes: &[Attribute]) -> Vec<String> {
 /// What `attributes`, which are those of a test, ask for.
 fn conditions_of_test(attributes: &[Attribute]) -> Vec<String> {
     let mut conditions = conditions_of(attributes);
-    let ignored = attributes.iter().filter(|a| a.name == "ignore");
-    conditions.extend(
-        ignored
-            .filter_map(|a| a.condition.as_ref())
-            .map(|condition| format!("cfg_attr({condition}, ignore)")),
-    );
+    conditions.extend(ignored_under(attributes));
     // It is a test if one of these holds, so together they are one condition.
     let test: Option<Vec<&str>> = { attributes.iter() }
         .filter(|a| a.makes_a_test())
@@ -283,6 +337,14 @@ fn conditions_of_test(attributes: &[Attribute]) -> Vec<String> {
         .collect();
     conditions.extend(test.map(|any| format!("cfg_attr({}, test)", any.join(" or "))));
     conditions
+}
+
+/// The conditions under which `attributes` ignore what they belong to.
+fn ignored_under(attributes: &[Attribute]) -> Vec<String> {
+    { attributes.iter().filter(|a| a.name == "ignore") }
+        .filter_map(|a| a.condition.as_ref())
+        .map(|condition| format!("cfg_attr({condition}, ignore)"))
+        .collect()
 }
 
 /// Adds each of the conditions `tokens`, which have commas between them and all
@@ -311,12 +373,23 @@ fn text(condition: &[TokenTree]) -> String {
             parts.sort();
             format!("{name}({})", parts.join(", "))
         }
-        _ => condition
-            .iter()
-            .cloned()
-            .collect::<TokenStream>()
-            .to_string(),
+        _ => code_of(condition),
     }
+}
+
+fn code_of(tokens: &[TokenTree]) -> String {
+    tokens.iter().cloned().collect::<TokenStream>().to_string()
+}
+
+/// The line on which `span` begins, from 1.
+fn line_of(span: Span) -> u32 {
+    u32::try_from(span.start().line).unwrap_or(u32::MAX)
+}
+
+/// Whether a function with `signature` returns something.
+fn returns(signature: &[TokenTree]) -> bool {
+    let is_arrow = |two: &[TokenTree]| is_punct(two.first(), '-') && is_punct(two.get(1), '>');
+    signature.windows(2).any(is_arrow)
 }
 
 /// What is between the commas in `tokens`.
@@ -423,6 +496,51 @@ mod tests {
             found(source),
             expected.map(|(name, line, count)| (name.to_owned(), line, count))
         );
+    }
+
+    #[test]
+    fn a_function_of_quickcheck_is_a_test_whose_result_is_an_assertion() {
+        let source = r"
+#[quickcheck] fn a(x: u8) -> bool { assert!(x); x == x }
+#[quickcheck_macros::quickcheck] fn b(x: u8) { assert!(x); }
+#[test] fn c() -> Result<(), Error> { Ok(()) }
+quickcheck! {
+    fn d(x: u8) -> bool { fn helper() {} x == x }
+    #[ignore] #[test] fn e(x: u8) -> TestResult { f(x) }
+}
+quickcheck::quickcheck! { fn f(x: u8) -> bool { x == x } }
+macro_rules! quickcheck { () => { fn g() -> bool { true } } }
+other! { fn h(x: u8) -> bool { quickcheck; { fn i() {} } } }
+";
+        let expected = [
+            ("a", 2, 2),
+            ("b", 3, 1),
+            ("c", 4, 0),
+            ("d", 6, 1),
+            ("e", 7, 1),
+            ("f", 9, 1),
+        ];
+        assert_eq!(
+            found(source),
+            expected.map(|(name, line, count)| (name.to_owned(), line, count))
+        );
+        let tests = tests_in(source).unwrap();
+        let ignored: Vec<_> = tests.iter().filter(|t| t.is_ignored).collect();
+        assert_eq!(ignored.len(), 1);
+        assert_eq!(ignored[0].name, "e");
+        assert!(tests.iter().all(|test| test.conditions.is_empty()));
+    }
+
+    #[test]
+    fn a_function_with_several_attributes_that_make_a_test_is_one_test() {
+        for attributes in [
+            "#[rstest] #[tokio::test]",
+            "#[test] #[quickcheck]",
+            "#[test_case(1)] #[test_case(2)] #[tokio::test]",
+        ] {
+            let source = format!("{attributes} fn a() {{}}");
+            assert_eq!(found(&source), [("a".to_owned(), 1, 0)], "{attributes}");
+        }
     }
 
     #[test]

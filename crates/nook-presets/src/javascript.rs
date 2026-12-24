@@ -62,6 +62,9 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     // starts no gate in a worktree that differs from the commit.
     prepare: &[],
     env: &[],
+    // The caches of the package managers are for installing, which only the setup does.
+    write: &[],
+    localhost: |_| false,
     gates: &[
         gate("typecheck", "npm run typecheck", |dir| {
             runs(dir, Npm, "typecheck")

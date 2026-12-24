@@ -74,9 +74,11 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`AgentExtended::sandbox`](crate::event::AgentExtended::sandbox), 46 added
 /// [`Event::UpdateConflicted`] and
 /// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
-/// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), and 49 added the kind
-/// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice).
-const VERSION: u32 = 49;
+/// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
+/// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), and 53 added
+/// [`Sandbox::write`](crate::config::Sandbox::write) and
+/// [`Sandbox::localhost`](crate::config::Sandbox::localhost).
+const VERSION: u32 = 53;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of

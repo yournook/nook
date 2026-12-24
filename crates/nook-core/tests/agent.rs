@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::agent::{self, AgentRun};
-use nook_core::config::{self, Kind};
+use nook_core::config::{self, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{AgentExtended, AgentNote, AgentUnheard, Event, TaskCreated};
 use nook_core::note::FORM;
@@ -251,7 +251,8 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
     let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
     // It is started as its template says.
     let kind = Kind::new(&OTHER_AGENT);
-    let template: toml::Table = kind.template(&["cargo test"]).parse().unwrap();
+    let template = kind.template(&["cargo test"], &Sandbox::default());
+    let template: toml::Table = template.parse().unwrap();
     let template = &template["agent"][0];
     assert_eq!(template["kind"].as_str(), Some(kind.name()));
     assert_eq!(template["command"].as_str(), Some(kind.program()));

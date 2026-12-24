@@ -66,6 +66,19 @@ TOX_PARALLEL_ENV = "nook-$NOOK_TASK_ID-$NOOK_PROJECT"
 
 In projects that get `max_parallel = 1`, only your own code knows the name of the database, so one task runs at a time. To run several, read the name from a variable in your settings or in `conftest.py`, set that variable in `[env]` to a value with `$NOOK_TASK_ID`, and delete `max_parallel`.
 
+## What the agent can open
+
+The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need). The `nook.toml` opens in it what the gates need:
+
+| If the project has | In the `[[agent]]` |
+|---|---|
+| Tests, and a driver for a database server | `sandbox_localhost = true` |
+| A `uv.lock` | `sandbox_write = ["~/.cache/uv"]`, because `uv run` opens its cache also if everything is installed |
+
+- With `sandbox_localhost`, the agent reaches every database on your machine, also the one for development.
+- Tests that start a server themselves, such as with `pytest-postgresql` or `live_server`, need `sandbox_localhost = true` as well. Add it yourself. `testcontainers` needs Docker, which stays closed, so only the gates can run such tests.
+- Codex cannot open a database, so there the agent cannot run such tests.
+
 ## Files that need a person
 
 | Files | Rule |

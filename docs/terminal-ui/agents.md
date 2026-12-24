@@ -28,7 +28,7 @@ command = "claude"
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude` or `codex`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
-- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. The first line says whether there is a sandbox, and which hosts it reaches. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
 - **If Nook cannot be asked, the agent does not carry out the operation.** This happens, for example, when the daemon has stopped or does not answer in time. The agent is told why.
 
 ## Codex
@@ -69,7 +69,8 @@ What differs in [the sandbox](#the-sandbox):
 - **Every host in `sandbox_hosts` needs its full name.** `*.example.com` is an error. The hosts need `workspace-write` and the feature `network_proxy`, which Codex calls experimental.
 - **Codex never asks whether a command may run outside of the sandbox.** Such a command fails, also in a conversation.
 - **Nothing else may decide about the sandbox.** Options such as `--yolo`, `-c sandbox_mode=…`, or `-c approval_policy=…` in the `args` are an error. So is `default_permissions` in a `config.toml` of Codex if there are no `sandbox_hosts`, and `sandbox_mode` if there are some. The task says what to take out.
-- **To open a directory without `sandbox_hosts`,** such as a cache, add `-c 'sandbox_workspace_write.writable_roots=["/abs/dir"]'` to the `args`.
+- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` in the `args` is an error.
+- **`sandbox_localhost = true` is an error.** Nobody has tried how to open only this machine. Tests that start a server or need a database fail when the agent runs them, and still work as gates. `nook init --agent codex` leaves the key out.
 - **The Git directory is closed.** A commit of the agent can fail. Nook commits what the agent left.
 - **On Linux, it needs only `bubblewrap`.**
 
@@ -105,10 +106,13 @@ kind = "claude-code"
 command = "claude"
 sandbox = true
 sandbox_hosts = ["crates.io", "*.example.com"]
+sandbox_write = ["~/.cache/uv"]
+sandbox_localhost = true
 ```
 
-- **Commands can write in the worktree,** in the Git directory of the repository, and in a directory for temporary files, but not in your home folder. They can still read there.
-- **Commands reach only the hosts in `sandbox_hosts`.** Without that key, they reach none. `*.example.com` stands for every host below `example.com`. A host is open for everything: with `github.com`, a script can push again. `localhost` and the daemon of Nook are closed too, so `nook status` does not work in there.
+- **Commands can write in the worktree,** in the Git directory of the repository, and in a directory for temporary files, but not in your home folder. They can still read there. `sandbox_write` [opens more directories](#open-what-your-tools-need).
+- **Commands reach only the hosts in `sandbox_hosts`.** Without that key, they reach none. `*.example.com` stands for every host below `example.com`. A host is open for everything: with `github.com`, a script can push again. The daemon of Nook is closed too, so `nook status` does not work in there.
+- **Commands reach no server on your machine,** and tests cannot start one, unless you set [`sandbox_localhost = true`](#open-what-your-tools-need).
 - **It covers the commands of the agent and what they start.** The agent's own tools for editing files and for the web run outside of it, and so do local MCP servers. Nook sees those tools [before each operation](#what-an-agent-did).
 - **The gates run outside of it.** A test that the agent wrote can do there what you can do.
 - **It applies to [conversations](talking.md) too.** There, Claude Code can ask you whether a command may reach another host. Without `--restricted`, it also reads your own settings files, which can open more.
@@ -126,18 +130,41 @@ sudo dnf install bubblewrap socat       # Fedora
 
 On Ubuntu, AppArmor can stop `bubblewrap` from starting. Nook does not check this, but Claude Code then refuses to start.
 
-Some programs need more than the worktree, such as a package manager with a cache in the home folder, a test that listens on `localhost`, or a directory in `worktree.shared`. Open it with Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
+It is not a boundary for security. [The security model](../security-model.md#what-nook-protects) says why.
+
+### Open what your tools need
+
+Some programs need more than the worktree, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
+
+| Project | In the `nook.toml` |
+|---|---|
+| [Go](../presets/go.md) | `~/Library/Caches/go-build` and `~/.cache/go-build` |
+| Ruby with [RuboCop or Standard](../presets/ruby.md#what-the-agent-can-open) | `~/.cache/rubocop_cache` |
+| Python with [uv](../presets/python.md#what-the-agent-can-open) | `~/.cache/uv` |
+| Rails, Django, and other Python projects with tests on a database server | `sandbox_localhost = true` |
+| JavaScript and Rust | Nothing |
+
+Go has one path on macOS and another one on Linux, and the file names both. If your tool keeps its cache elsewhere, change the path.
+
+**`sandbox_write`** names directories that commands may write to, by their path from `/` or `~/`. Also open a directory in `worktree.shared` this way, if a command writes to it. Name only what a tool needs: your own builds, the gates, and other projects use what a command leaves there. These would undo the sandbox, so the agent does not start with them:
+
+- Your home folder, and every directory around `~/.nook`, `~/.claude`, `~/.codex`, `~/.ssh`, or `~/Library/LaunchAgents`, or in one of them.
+- A link or a file in place of the directory.
+
+**`sandbox_localhost = true`** opens every server on your machine that listens on `localhost`, not only the one for your tests, and lets commands start one. It also opens the sockets where PostgreSQL and MySQL listen on macOS if nobody changed that, in `/tmp`. For another socket, name its path in Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
 
 ```toml
 args = [
-    "--settings", '{"sandbox": {"filesystem": {"allowWrite": ["~/.npm"]}, "network": {"allowLocalBinding": true}}}',
+    "--settings", '{"sandbox": {"network": {"allowUnixSockets": ["/opt/db/.s.PGSQL.5433"]}}}',
     # ...
 ]
 ```
 
-`allowLocalBinding` opens every server on your machine that listens on `localhost`. Two settings are refused there: `sandbox.excludedCommands`, because it lets commands out of the sandbox, and `sandbox.network.allowedDomains`, because the hosts belong into `sandbox_hosts`.
+Never name the socket of Docker. A command could start a container there that writes anywhere.
 
-It is not a boundary for security. [The security model](../security-model.md#what-nook-protects) says why.
+Some settings are refused in `--settings`: `sandbox.excludedCommands`, because it lets commands out of the sandbox, and `allowWrite`, `allowedDomains`, and `allowLocalBinding`, because the `[[agent]]` has a key for each of them.
+
+On Linux, nobody has tried whether a command reaches a server on your machine with `sandbox_localhost`.
 
 ## Forbidden commands
 

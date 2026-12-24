@@ -17,8 +17,9 @@ use nook_test_support::{
 use serde_json::{Value, json};
 
 /// The registered project `app`. Its agent `claude` has a sandbox, `open` has none, and the
-/// settings of `leaky` let commands out of it. All are the same fake Claude Code. `codex` is a
-/// fake Codex with a sandbox that reaches no host.
+/// settings of `leaky` let commands out of it. That of `home` would open the data of Nook. All
+/// are the same fake Claude Code. `codex` is a fake Codex with a sandbox that reaches no host
+/// and opens one directory.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -48,12 +49,18 @@ impl Fixture {
                 claude.path().display()
             )
         };
-        let on = "sandbox = true\nsandbox_hosts = [\"crates.io\", \"*.example.com\"]";
+        let on = "sandbox = true\nsandbox_hosts = [\"crates.io\", \"*.example.com\"]\n\
+                  sandbox_write = [\"~/.cache/tool\"]\nsandbox_localhost = true";
         let leaks = r#"'--settings', '{"sandbox":{"excludedCommands":["docker"]}}', "#;
-        let agents = agent("claude", "", on) + &agent("open", "", "") + &agent("leaky", leaks, on);
+        let home_is_open = "sandbox = true\nsandbox_write = [\"~/.nook\"]";
+        let agents = agent("claude", "", on)
+            + &agent("open", "", "")
+            + &agent("leaky", leaks, on)
+            + &agent("home", "", home_is_open);
         repo.write_nook_toml(&format!(
             "{agents}[[agent]]\nname = \"codex\"\nkind = \"codex\"\ncommand = \"{}\"\n\
              args = ['exec', '--sandbox', 'workspace-write', '--', '{{prompt}}']\nsandbox = true\n\
+             sandbox_write = ['~/.cache/tool']\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\nPATH = '{}:{path}'\n",
             codex.path().display(),
             bin.display()
@@ -108,6 +115,12 @@ impl Fixture {
         });
     }
 
+    /// The directory that the sandboxes open. It does not exist yet.
+    fn cache(&self) -> String {
+        let home = self.home.path().canonicalize().expect("the home exists");
+        home.join(".cache/tool").display().to_string()
+    }
+
     /// What the settings of a run say about the sandbox. `logs` is the directory of its logs,
     /// such as `1/run-2` for the second run of task 1.
     #[track_caller]
@@ -136,7 +149,17 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         "failIfUnavailable": true,
         "allowUnsandboxedCommands": false,
         "autoAllowBashIfSandboxed": false,
-        "network": { "allowedDomains": ["crates.io", "*.example.com"] },
+        "filesystem": { "allowWrite": [fixture.cache()] },
+        "network": {
+            "allowedDomains": ["crates.io", "*.example.com"],
+            "allowLocalBinding": true,
+            "allowUnixSockets": [
+                "/tmp/.s.PGSQL.5432",
+                "/private/tmp/.s.PGSQL.5432",
+                "/tmp/mysql.sock",
+                "/private/tmp/mysql.sock",
+            ],
+        },
     });
 
     fixture.run("claude");
@@ -149,7 +172,7 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     for run in ["run 1", "run 2"] {
         let shown = format!(
             "added by Nook for the agent of {run}\n  a sandbox for its commands, which reach \
-             only crates.io, *.example.com\n"
+             only crates.io, *.example.com, localhost and can also write in ~/.cache/tool\n"
         );
         assert!(status.contains(&shown), "{status}");
     }
@@ -157,7 +180,11 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).expect("it is JSON");
     assert_eq!(
         json["task"]["agent_runs"][0]["added"]["sandbox"],
-        json!({ "hosts": ["crates.io", "*.example.com"] })
+        json!({
+            "hosts": ["crates.io", "*.example.com"],
+            "write": ["~/.cache/tool"],
+            "localhost": true,
+        })
     );
 }
 
@@ -172,7 +199,8 @@ fn codex_gets_its_sandbox_in_the_arguments_and_the_details_show_it() {
     let results = fixture.codex.results().expect("the agent ran");
     assert_eq!(results.len(), 1);
     let status = fixture.nook(&["status", "1"]);
-    let shown = "a sandbox for its commands, which reach no host";
+    let shown = "a sandbox for its commands, which reach no host and can also write in \
+                 ~/.cache/tool\n";
     assert!(status.contains(shown), "{status}");
     let json: Value =
         serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).expect("it is JSON");
@@ -182,6 +210,11 @@ fn codex_gets_its_sandbox_in_the_arguments_and_the_details_show_it() {
         "workspace-write",
         "-c",
         "sandbox_workspace_write.network_access=false",
+        "-c",
+        format!(
+            "sandbox_workspace_write.writable_roots=[\"{}\"]",
+            fixture.cache()
+        ),
         "-c",
         "approval_policy=\"never\"",
     ]);
@@ -214,6 +247,21 @@ fn an_agent_whose_settings_let_commands_out_of_the_sandbox_does_not_start() {
     assert_eq!(task.state, TaskState::Error);
     let reason = "the agent cannot start: `sandbox.excludedCommands` in its settings lets \
                   commands run outside of the sandbox";
+    assert!(task.reason.starts_with(reason), "{}", task.reason);
+    assert!(!task.worktree.join("work").exists());
+}
+
+#[test]
+fn an_agent_whose_sandbox_would_open_the_data_of_nook_does_not_start() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.run("home");
+
+    let task = fixture.task(id(1));
+    assert_eq!(task.state, TaskState::Error);
+    let reason = "the agent cannot start: `sandbox_write` of its [[agent]] has \"~/.nook\", which \
+                  would let commands change ";
     assert!(task.reason.starts_with(reason), "{}", task.reason);
     assert!(!task.worktree.join("work").exists());
 }

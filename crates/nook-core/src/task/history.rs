@@ -468,7 +468,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
-    use nook_agent::{Adapter, Kind};
+    use nook_agent::{Adapter, Kind, Sandbox};
     use nook_shell::{Rule, Rules};
 
     use super::{History, OperationsSource};
@@ -643,7 +643,7 @@ mod tests {
             "mute"
         }
 
-        fn template(&self, _: &[&str]) -> String {
+        fn template(&self, _: &[&str], _: &Sandbox) -> String {
             String::new()
         }
     }

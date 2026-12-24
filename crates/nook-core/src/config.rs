@@ -1156,7 +1156,10 @@ mod tests {
         };
         let reaches = |hosts: &[&str]| {
             let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
-            Some(Sandbox { hosts })
+            Some(Sandbox {
+                hosts,
+                ..Sandbox::default()
+            })
         };
         let hosts = "sandbox_hosts = [\"crates.io\", \"*.example.com\"]";
 
@@ -1166,6 +1169,17 @@ mod tests {
         assert_eq!(
             sandbox(&format!("sandbox = true\n{hosts}")),
             reaches(&["crates.io", "*.example.com"])
+        );
+        let opens = "sandbox_write = [\"~/.cache/uv\", \"/cache\"]\nsandbox_localhost = true";
+        let opened = Sandbox {
+            write: vec!["~/.cache/uv".to_owned(), "/cache".to_owned()],
+            localhost: true,
+            ..Sandbox::default()
+        };
+        assert_eq!(sandbox(&format!("sandbox = true\n{opens}")), Some(opened));
+        assert_eq!(
+            sandbox("sandbox = true\nsandbox_localhost = false"),
+            reaches(&[])
         );
         assert_eq!(parse(MINIMAL).unwrap().agents[0].sandbox, None);
     }
@@ -1191,6 +1205,27 @@ mod tests {
         assert_eq!(
             found(&format!("{kind}\nsandbox_hosts = [\"crates.io\"]")),
             ["agent[0].sandbox_hosts: has no effect without sandbox = true"]
+        );
+        assert_eq!(
+            found(&format!(
+                "{kind}\nsandbox_write = [\"/cache\"]\nsandbox_localhost = false"
+            )),
+            [
+                "agent[0].sandbox_write: has no effect without sandbox = true",
+                "agent[0].sandbox_localhost: has no effect without sandbox = true"
+            ]
+        );
+        let directory = "must be the path of a directory below / or ~/, such as \"~/.cache/uv\", \
+                         without \"..\", \"*\", \"?\", \"[\", or \"]\"";
+        assert_eq!(
+            found(&format!(
+                "{kind}\nsandbox = true\nsandbox_write = [\"/cache\", \"~\"]"
+            )),
+            [format!("agent[0].sandbox_write[1]: {directory}")]
+        );
+        assert_eq!(
+            found(&format!("{kind}\nsandbox = true\nsandbox_localhost = 1")),
+            ["agent[0].sandbox_localhost: expected a boolean, found integer"]
         );
         let host = "must be the name of a host, such as \"crates.io\" or \"*.example.com\", \
                     without a scheme, a port, or a path";

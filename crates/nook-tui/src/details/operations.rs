@@ -232,11 +232,13 @@ mod tests {
     use nook_core::status::{AgentReport, LAST_REFUSED, OperationsSource};
     use nook_core::task::TaskState;
     use ratatui::buffer::Buffer;
+    use ratatui::style::Modifier;
     use unicode_segmentation::UnicodeSegmentation;
 
     use crate::app::App;
     use crate::fixtures::*;
     use crate::reader::{Piece, Read, Source};
+    use crate::text::width;
     use crate::theme::Scheme;
 
     const SIZE: (u16, u16) = (132, 40);
@@ -315,6 +317,27 @@ mod tests {
             shown.contains("Nook refused 5 more before these."),
             "{shown}"
         );
+    }
+
+    #[test]
+    fn the_row_about_more_refused_operations_is_dim_and_says_which_run_it_is_of() {
+        let mut first = heard_run(1, 100, &["git push"]);
+        first.operations.refused += 5;
+        let mut app = stopped(vec![first, heard_run(2, 1, &[])]);
+        // The chosen row is never dim.
+        go_down_to(&mut app, "every operation  run 2");
+
+        let buffer = render(&mut app, SIZE.0, SIZE.1);
+
+        let shown = text(&buffer);
+        let what = "5 more before these";
+        let row = (0..).zip(shown.lines()).find(|(_, row)| row.contains(what));
+        let (y, row) = row.unwrap_or_else(|| panic!("{what:?} is not in\n{shown}"));
+        let (before, after) = row.split_once(what).unwrap();
+        let right = after.split('│').next().unwrap().trim();
+        assert_eq!(right, "run 1", "{shown}");
+        let x = u16::try_from(width(before)).unwrap();
+        assert!(buffer[(x, y)].modifier.contains(Modifier::DIM), "{shown}");
     }
 
     #[test]

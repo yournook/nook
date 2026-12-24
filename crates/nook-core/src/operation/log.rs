@@ -27,7 +27,10 @@ use crate::task_log::LIMIT;
 const CUT: &str = "operations over the limit of 64 MiB were left out";
 
 /// How many bytes of the end [`count`] looks at first. An operation is rarely as long.
-const TAIL: u64 = 64 * 1024;
+const TAIL: u64 = 65_536;
+
+/// How many bytes of the end [`count`] looks at next, before it reads the whole file.
+const LONG_TAIL: u64 = 1_048_576;
 
 /// A line of the file.
 #[derive(Debug, Serialize, Deserialize)]
@@ -160,13 +163,12 @@ fn text(line: &Line) -> io::Result<String> {
 pub fn count(path: &Path) -> io::Result<(usize, bool)> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();
-    let mut size = TAIL;
-    loop {
+    let mut is_cut = false;
+    for size in [TAIL, LONG_TAIL, len] {
         let from = len.saturating_sub(size);
         file.seek(SeekFrom::Start(from))?;
         let mut tail = Vec::new();
         file.read_to_end(&mut tail)?;
-        let mut is_cut = false;
         // The first line can have begun before `from`, and is then no whole one.
         for line in tail.rsplit(|&byte| byte == b'\n') {
             match Line::read(line) {
@@ -175,11 +177,8 @@ pub fn count(path: &Path) -> io::Result<(usize, bool)> {
                 Some(Line::Ended { .. }) | None => {}
             }
         }
-        if from == 0 {
-            return Ok((0, is_cut));
-        }
-        size *= 8;
     }
+    Ok((0, is_cut))
 }
 
 /// Reads the operations in the file `path`. A line that is not whole is left out.

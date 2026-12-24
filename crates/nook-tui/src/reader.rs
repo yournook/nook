@@ -373,10 +373,11 @@ fn read_operations(file: &Path, offset: &mut u64) -> anyhow::Result<[Piece; 2]> 
     let mut piece = read_after(file, offset, false)
         .with_context(|| format!("could not read {}", file.display()))?;
     // The end of the last line may not be written yet.
-    let newline = piece.bytes.iter().rposition(|&byte| byte == b'\n');
-    let end = newline.map_or(0, |at| at + 1);
-    *offset -= (piece.bytes.len() - end) as u64;
-    piece.bytes = operations::rows(&piece.bytes[..end]);
+    let mut from_the_end = piece.bytes.rsplit(|&byte| byte == b'\n');
+    let unfinished = from_the_end.next().unwrap_or_default();
+    let whole = piece.bytes.strip_suffix(unfinished).unwrap_or_default();
+    *offset -= unfinished.len() as u64;
+    piece.bytes = operations::rows(whole);
     Ok([piece, Piece::default()])
 }
 

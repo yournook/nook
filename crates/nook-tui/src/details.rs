@@ -2609,6 +2609,38 @@ mod tests {
     }
 
     #[test]
+    fn a_long_reason_of_a_decision_shows_its_end_in_the_list() {
+        let overview = task(1, TaskState::Failed, "rejected by you", 60);
+        let mut results = results(&overview);
+        results.details.decision = Some(Decision {
+            by: Decider::User,
+            commit: "c0de".to_owned(),
+            verdict: Verdict::Rejected {
+                reason: format!("{}the end of the reason", "a word ".repeat(40)),
+            },
+        });
+        let mut app = opened(overview, results, &named);
+        for (width, height) in [(120, 34), (80, 24)] {
+            let screen = text(&render(&mut app, width, height));
+            assert!(screen.contains("the end of the reason │"), "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_file_whose_patch_is_empty_says_that_git_shows_no_difference() {
+        let overview = task(1, TaskState::Passed, "all checks passed", 60);
+        let results = changed(results(&overview), &[], &[("a.rs", Some((0, 0)))]);
+        let mut app = opened(overview, results, &named);
+        let at = place(&screen(&mut app), "a.rs");
+        click(&mut app, at);
+        answer(&mut app, &|_| [String::new(), String::new()]);
+
+        let shown = screen(&mut app);
+
+        assert!(shown.contains("Git shows no difference."), "{shown}");
+    }
+
+    #[test]
     fn a_long_name_of_an_agent_leaves_room_for_what_was_asked() {
         let overview = Task {
             prompt: Some("Make the login work again after the session has ended".to_owned()),

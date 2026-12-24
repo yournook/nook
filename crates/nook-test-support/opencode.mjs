@@ -25,12 +25,20 @@ if (args[0] === "pty") {
   await run();
 }
 
-function shell(command) {
-  const helper = spawn(process.execPath, [process.argv[1], dir, "pty", command], {
-    detached: true,
-    stdio: ["pipe", "ignore", "ignore"],
-  });
-  return new Promise((resolve) => helper.on("exit", resolve));
+async function shell(command) {
+  let helper;
+  try {
+    helper = spawn(process.execPath, [process.argv[1], dir, "pty", command], {
+      detached: true,
+      stdio: ["pipe", "ignore", "ignore"],
+    });
+  } catch (error) {
+    // Linux starts no program with an argument of 128 KiB or more. The call has failed then,
+    // and the agent goes on.
+    if (error.code === "E2BIG") return;
+    throw error;
+  }
+  await new Promise((resolve) => helper.on("exit", resolve));
 }
 
 // The directories of plugins in the settings of the user, and then in those for this run. The

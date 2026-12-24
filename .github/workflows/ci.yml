@@ -151,6 +151,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # This action puts each artifact into a directory with its name, but not if it
+      # downloads only one. So the list, which is alone if there are no mutants, has a step
+      # of its own, and the step for the shards always gets the list too.
+      - uses: actions/download-artifact@v7
+        if: needs.list-mutants.result == 'success'
+        with:
+          name: mutants-list
+          path: results/mutants-list
       - uses: actions/download-artifact@v7
         with:
           pattern: mutants-*

@@ -68,6 +68,12 @@
 //! with what it knows, and another one each time that this changes. It finds out the
 //! usage only while a client watches.
 //!
+//! `try_gates` takes over the connection too. The daemon sends a `trial` message for each
+//! thing that happens. The last one is `over`, or an `error` if the trial could not go on,
+//! and the daemon then closes the connection. A client stops the trial by closing the
+//! connection. If it closes only its sending side, it still gets the last messages, and knows
+//! that the processes and the worktree are gone.
+//!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
@@ -88,6 +94,7 @@
 //! the protocol is testable without a socket.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use serde::de::DeserializeOwned;
 use serde::de::value::MapDeserializer;
@@ -115,6 +122,8 @@ use crate::subscription::{Slots, Subscription};
 use crate::task::{Task, TaskId};
 pub use crate::terminal::protocol::*;
 use crate::terminal::{Attachment, TerminalSize};
+use crate::trial::Watched;
+pub use crate::trial::protocol::*;
 use crate::usage::{Usage, Watcher};
 pub use crate::worktree::protocol::*;
 use crate::worktree::{DropOutcome, Outcome};
@@ -123,7 +132,7 @@ use crate::worktree::{DropOutcome, Outcome};
 pub(crate) mod samples;
 
 /// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 69;
+pub const PROTOCOL_VERSION: u32 = 70;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -419,6 +428,15 @@ pub enum Request {
     },
     WatchUsage,
     RefreshUsage,
+    /// Runs the setup and the gates once, in a worktree that is removed afterwards, and
+    /// takes over the connection. These are commands of the project, so it is sent only after
+    /// the user agreed. It answers with [`Response::Trial`] messages, or with an error if it
+    /// is refused.
+    TryGates {
+        /// A directory in the working tree whose commit and `nook.toml` are tried, the file
+        /// as it is there.
+        dir: PathBuf,
+    },
     /// Deletes the logs of one closed task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
@@ -494,6 +512,7 @@ impl Request {
             | Self::ClosePullRequest { .. }
             | Self::DraftIssue { .. }
             | Self::OpenIssue { .. }
+            | Self::TryGates { .. }
             | Self::DeleteLogs { .. }
             | Self::RemoveProject { .. } => false,
         }
@@ -631,6 +650,7 @@ pub enum Response {
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     SessionEnded,
+    Trial(TrialProgress),
     /// The request failed. The connection stays open, unless a subscription
     /// failed.
     Error {
@@ -758,6 +778,9 @@ pub enum Reply {
     Usage(Watcher),
     /// Connect the client with this session from now on.
     Session(Attachment),
+    /// Send the messages of this trial from now on, and stop it when the client closes the
+    /// connection or its sending side.
+    Trial(Watched),
 }
 
 /// The state of one connection: whether its handshake is done.

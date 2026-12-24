@@ -23,6 +23,8 @@
 //! │                                    # and check-1.files/ for what it writes;
 //! │                                    # a later run has the same in run-<n>/
 //! │   └── diffs/<task-id>.diff          # what the task changed
+//! ├── trials/<project>/             # while its gates are tried: what a task has
+//! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 //!
@@ -191,6 +193,13 @@ impl NookDir {
             .join(format!("{id}.diff"))
     }
 
+    /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
+    /// it. In it, the trial has the paths that a task has in this one.
+    #[must_use]
+    pub(crate) fn trial(&self, project: &ProjectName) -> Self {
+        Self::new(self.root.join("trials").join(project.as_str()))
+    }
+
     /// The directory holding the task worktrees of `project`.
     #[must_use]
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
@@ -244,6 +253,7 @@ mod tests {
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.last_project(), Path::new("/n/last-project"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
+        assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         let branch = BranchName::parse(repo.path(), "feature/login").unwrap();

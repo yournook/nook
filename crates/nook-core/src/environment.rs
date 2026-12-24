@@ -67,8 +67,9 @@ const MARKER: &[u8] = b"NOOK_ENV_BEGIN\0";
 /// The variables of a task, set in every process of the task.
 #[derive(Debug, Clone, Copy)]
 pub struct TaskVariables<'a> {
-    /// `NOOK_TASK_ID`.
-    pub id: TaskId,
+    /// `NOOK_TASK_ID`. `None` for a [trial](crate::trial), which gets the number 0. No task
+    /// has that one, so a database that is named after it is never that of a task.
+    pub id: Option<TaskId>,
     /// `NOOK_WORKTREE`.
     pub worktree: &'a Path,
     /// `NOOK_PROJECT`. This is the internal name of the project, not the name
@@ -274,7 +275,7 @@ impl Environment {
     /// value as it was written, because it must not differ between tasks.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
         let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
-        let number = task.id.to_string();
+        let number = task.id.map_or_else(|| "0".to_owned(), |id| id.to_string());
         let of_the_task = |value: &OsString| match value.to_str() {
             Some(text) => text
                 .replace("$NOOK_TASK_ID", &number)

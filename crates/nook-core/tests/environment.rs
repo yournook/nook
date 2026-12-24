@@ -83,7 +83,7 @@ fn daemon_fixture() {
         daemon.environment().apply(
             &mut check,
             &TaskVariables {
-                id: TaskId::new(task).unwrap(),
+                id: TaskId::new(task),
                 worktree: &worktree,
                 project: &project,
                 branch: &format!("nook/{task}"),
@@ -192,7 +192,7 @@ async fn an_env_override_wins_over_the_login_shell() {
     let login = Environment::from_shell(&shell, DEADLINE).await.unwrap();
     let project: ProjectName = "demo".parse().unwrap();
     let task = TaskVariables {
-        id: TaskId::new(1).unwrap(),
+        id: TaskId::new(1),
         worktree: home.path(),
         project: &project,
         branch: "nook/1",
@@ -223,9 +223,11 @@ async fn a_value_can_have_the_number_and_the_project_of_the_task_and_nothing_els
     for (id, expected) in [
         (1, "nook-1-demo $NOOK_BRANCH $HOME"),
         (12, "nook-12-demo $NOOK_BRANCH $HOME"),
+        // No task has this number. It is that of a trial.
+        (0, "nook-0-demo $NOOK_BRANCH $HOME"),
     ] {
         let task = TaskVariables {
-            id: TaskId::new(id).unwrap(),
+            id: TaskId::new(id),
             worktree: home.path(),
             project: &project,
             branch: "nook/1",
@@ -258,7 +260,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     let dir = home.path().join("run-2/check-1.files");
     let stopped = home.path().join("check-1.files");
     let task = TaskVariables {
-        id: TaskId::new(42).unwrap(),
+        id: TaskId::new(42),
         worktree: &worktree,
         project: &project,
         branch: "feature/login",

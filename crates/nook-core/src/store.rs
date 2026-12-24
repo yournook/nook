@@ -1589,7 +1589,7 @@ mod tests {
         let fixture = Fixture::new();
         let mut store = fixture.open();
         let first = store.create_task(|_| created("nook/1")).unwrap().id;
-        let new = |id: TaskId, trigger| {
+        let new = |id: TaskId, trigger, _| {
             let worktree = PathBuf::from(format!("/w/{id}"));
             TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
         };

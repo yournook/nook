@@ -15,8 +15,10 @@ Needs Python 3.9, cargo, and cargo-about.
 
 import argparse
 import json
+import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -36,13 +38,17 @@ blessing:
    May you share freely, never taking more than you give.
 """
 
+# The crates of tree-sitter do not contain the file with their license, so these lines are from
+# its repositories.
+MIT_OF = "Copyright (c) {}\n\nThe text of this license is among those of the Rust libraries.\n"
+
 # The C code in each crate that builds some: what it is, its license, and the text. The text
 # is a string, or the path of a file in the crate. Without one, the C code has the license of
 # its crate, which is among those of the Rust libraries.
 C_CODE = {
     "libsqlite3-sys": [("SQLite", "public domain", SQLITE)],
     "tree-sitter": [
-        ("the library tree-sitter", "the license of the crate", None),
+        ("the library tree-sitter", "MIT", MIT_OF.format("2018 Max Brunsfeld")),
         (
             "headers of ICU, for Unicode, in tree-sitter",
             "the license of ICU",
@@ -51,8 +57,9 @@ C_CODE = {
     ],
     "tree-sitter-go": [("the grammar for Go", "the license of the crate", None)],
     "tree-sitter-python": [("the grammar for Python", "the license of the crate", None)],
+    "tree-sitter-ruby": [("the grammar for Ruby", "MIT", MIT_OF.format("2016 Rob Rix"))],
     "tree-sitter-typescript": [
-        ("the grammars for TypeScript and TSX", "the license of the crate", None)
+        ("the grammars for TypeScript and TSX", "MIT", MIT_OF.format("2017 Max Brunsfeld"))
     ],
 }
 
@@ -79,6 +86,22 @@ def read(path):
     if not text.strip():
         fail(f"{path} is empty")
     return text
+
+
+class Page(HTMLParser):
+    """The text of a page of HTML."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.parts = []
+        self.feed(page)
+        self.close()
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def text(self):
+        return re.sub(r"\n\s*\n", "\n\n", "".join(self.parts))
 
 
 def crates_with_c_code(metadata):
@@ -187,9 +210,14 @@ def main():
         "contain all of it.\n\n",
         *c_code(with_c_code),
         section("The C library musl\nOnly in nook for Linux", read(arguments.musl)),
+        section(
+            "The standard library of Rust, and the libraries in it",
+            Page(read(rust / "COPYRIGHT-library.html")).text(),
+        ),
         *(
-            section(f"The standard library of Rust: {name}", read(rust / name))
-            for name in ["COPYRIGHT", "LICENSE-APACHE", "LICENSE-MIT"]
+            section(f"The standard library of Rust: the license {name}", read(file))
+            for name in ["Apache-2.0", "BSD-2-Clause", "MIT", "Unicode-3.0"]
+            for file in [rust / "licenses" / f"{name}.txt"]
         ),
         *libraries,
     ]

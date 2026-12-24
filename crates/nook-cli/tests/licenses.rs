@@ -43,9 +43,23 @@ impl Release {
         write_executable(&release.path("bin/rustc"), rustc);
         for (name, text) in [
             ("musl", "The text of musl\n"),
-            ("rust/share/doc/rust/COPYRIGHT", "The text of Rust\n"),
-            ("rust/share/doc/rust/LICENSE-APACHE", "Apache for Rust\n"),
-            ("rust/share/doc/rust/LICENSE-MIT", "MIT for Rust\n"),
+            (
+                "rust/share/doc/rust/COPYRIGHT-library.html",
+                "<h1>The text of Rust</h1>\n\n  \n\n<p>&copy; <b>Ada</b> &amp; Grace</p>\n",
+            ),
+            (
+                "rust/share/doc/rust/licenses/Apache-2.0.txt",
+                "Apache for Rust\n",
+            ),
+            (
+                "rust/share/doc/rust/licenses/BSD-2-Clause.txt",
+                "BSD for Rust\n",
+            ),
+            ("rust/share/doc/rust/licenses/MIT.txt", "MIT for Rust\n"),
+            (
+                "rust/share/doc/rust/licenses/Unicode-3.0.txt",
+                "Unicode for Rust\n",
+            ),
             (
                 "crates/tree-sitter/src/unicode/LICENSE",
                 "The text of ICU ©\n",
@@ -212,8 +226,9 @@ fn the_file_has_the_license_of_everything_in_the_program() {
         ),
         section(
             "C code: the library tree-sitter\nIn the crate tree-sitter 1.2.3\n\
-             License: the license of the crate",
-            "See tree-sitter 1.2.3 among the Rust libraries.",
+             License: MIT",
+            "Copyright (c) 2018 Max Brunsfeld\n\n\
+             The text of this license is among those of the Rust libraries.",
         ),
         section(
             "C code: headers of ICU, for Unicode, in tree-sitter\nIn the crate tree-sitter 1.2.3\n\
@@ -225,14 +240,25 @@ fn the_file_has_the_license_of_everything_in_the_program() {
             "The text of musl",
         ),
         section(
-            "The standard library of Rust: COPYRIGHT",
-            "The text of Rust",
+            "The standard library of Rust, and the libraries in it",
+            "The text of Rust\n\n© Ada & Grace",
         ),
         section(
-            "The standard library of Rust: LICENSE-APACHE",
+            "The standard library of Rust: the license Apache-2.0",
             "Apache for Rust",
         ),
-        section("The standard library of Rust: LICENSE-MIT", "MIT for Rust"),
+        section(
+            "The standard library of Rust: the license BSD-2-Clause",
+            "BSD for Rust",
+        ),
+        section(
+            "The standard library of Rust: the license MIT",
+            "MIT for Rust",
+        ),
+        section(
+            "The standard library of Rust: the license Unicode-3.0",
+            "Unicode for Rust",
+        ),
         section(
             "Rust libraries\nLicense: Apache License 2.0 (Apache-2.0)\n\n  \
              small 1.2.3  https://example.com/small\n  \
@@ -318,8 +344,8 @@ fn what_is_not_agreed_or_not_known_stops_it() {
             "/crates/tree-sitter/src/unicode/LICENSE is empty\n",
         ),
         (
-            |release| release.write("rust/share/doc/rust/LICENSE-MIT", ""),
-            "/rust/share/doc/rust/LICENSE-MIT is empty\n",
+            |release| release.write("rust/share/doc/rust/licenses/MIT.txt", ""),
+            "/rust/share/doc/rust/licenses/MIT.txt is empty\n",
         ),
     ];
     for (damage, says) in cases {

@@ -11,7 +11,7 @@ use nook_core::pull_request::{MergePlan, Plan};
 use nook_core::task::{TaskId, TaskState};
 
 use crate::app::App;
-use crate::asker::{Answer, Ask, Got, Then, Want, Work};
+use crate::asker::{Answer, Ask, Got, Offer, Then, Want, Work};
 use crate::form::Purpose;
 use crate::project_form::{Change, Changed};
 
@@ -77,6 +77,12 @@ pub(crate) fn agents(form: u64, agents: Answered<Vec<String>>) -> Answer {
 
 pub(crate) fn repositories(form: u64, found: Answered<Vec<PathBuf>>) -> Answer {
     answer(Then::Repositories { form }, found.map(Got::Repositories))
+}
+
+/// The `nook.toml` that the user can have for the repository that `form` adds.
+pub(crate) fn offered(form: u64, offer: Offer) -> Answer {
+    let change = Change::Add;
+    answer(Then::Project { form, change }, Ok(Got::Offer(offer)))
 }
 
 pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Changed>) -> Answer {
@@ -209,7 +215,7 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
 /// The dialog that asks for `work`.
 pub(crate) fn change_of(work: &Work) -> Change {
     match work {
-        Work::Add(_) => Change::Add,
+        Work::Add(..) => Change::Add,
         Work::Rename(project, _) => Change::Rename(project.clone()),
         Work::Remove(project) => Change::Remove(project.clone()),
         Work::Stop(project, _) => Change::Stop(project.clone()),

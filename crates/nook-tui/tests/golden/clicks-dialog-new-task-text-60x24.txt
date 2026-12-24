@@ -1,5 +1,4 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aa...................................................bbb..aa
 aa.............ccccccccccccccccccccc......................aa
 aa........................................................aa
@@ -12,36 +11,45 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-aa..dddddddddddddddddeeeeeeedfffffffdddddddddddddddddddd..aa
+aa..dddddddddddddddddddeeeeeeedfffffffdddddddddddddddddd..aa
 aa..gggggggggggggggggggggggggggggggggggggggggggggggggggg..aa
 aa..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..aa
 aa..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..aa
+aa..jjjjjjjjjjkkkkkjjjjjjjjjjlllllllljjjjjjjjjjjjjjjjjjj..aa
+aa..mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..aa
 aa........................................................aa
 aa........................................................aa
-aa..jjjjjjjjjjjjj.kkkkkkkkkkkk............................aa
+aa..nnnnnnnnnnnnn.oooooooooooo............................aa
 aa........................................................aa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
-a click: row 19 │ Still open, to keep what you wrote. esc closes it.   │ [│Still open, to keep what you wrote. esc closes it.│]
+a click: row 20 │ Still open, to keep what you wrote. esc closes it.   │ [│Still open, to keep what you wrote. esc closes it.│]
   wheel: 
 b click: form None
   wheel: 
-c click: asks for ["Issues"]; cursor (10, 5); row 3 │  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]; row 5 ▌│ find  a word of the title, a label, or a number      │h [││]
+c click: asks for ["Issues"]; cursor (10, 5); row 1 Needs you 6 [Needs you]; row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]
   wheel: 
-d click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent claude │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+d click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent claude │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
   wheel: 
-e click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent codex │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 14 │ agent    claude   codex   tests                      │m [│ claude  codex │]
-f click: cursor (0, 0); row 14 │ agent    claude   codex   tests                      │m [│agent tests │]; row 20 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 14 │ agent    claude   codex   tests                      │m [│ claude  tests │]
-g click: cursor (0, 0); row 15 R│ [x] Talk with the agent instead of letting it work … │ [R│[x] Talk with the agent instead of letting it work …│]; row 20 │  enter start   esc cancel   space changes it  tab n… │ [│ enter start esc│]
+e click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent codex │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  codex │]
+f click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent tests │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  tests │]
+g click: cursor (0, 0); row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]; row 21 │  enter start   esc cancel   space changes it  tab n… │ [│ enter start esc│]
   wheel: 
-h click: cursor (13, 16); row 16 │ branch   nook/<id>, unless you name one              │h [│branch│]; row 20 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+h click: cursor (15, 15); row 15 R│ branch     nook/<id>, unless you name one            │ [R│branch│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
   wheel: 
-i click: cursor (13, 17); row 17 │ scope    any file, or patterns: src/** docs/*.md     │d [│scope│]; row 20 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+i click: cursor (15, 16); row 16 │ scope      any file, or patterns: src/** docs/*.md   │h [│scope│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
   wheel: 
-j click: asks for ["Do"]; cursor (0, 0); row 20 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+j click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority normal │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
   wheel: 
-k click: form None
-  wheel: row 20 │  enter start   esc cancel   ctrl+j new line  tab ne… │ [│ enter start esccancel│]
+k click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority low │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
+  wheel: row 17 │ priority   low   normal   urgent                     │d [│ low  normal │]
+l click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority urgent │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
+  wheel: row 17 │ priority   low   normal   urgent                     │d [│ normal  urgent │]
+m click: cursor (10, 3); row 1 Needs you 6 [Needs you]; row 2 ╭─ The new task starts after ────────────────────── ✕ ─╮m [╭─ The new task starts after ────────────────────── ✕ ─╮]
+  wheel: 
+n click: asks for ["Do"]; cursor (0, 0); row 21 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+  wheel: 
+o click: form None
+  wheel: row 21 │  enter start   esc cancel   ctrl+j new line  tab ne… │ [│ enter start esccancel│]

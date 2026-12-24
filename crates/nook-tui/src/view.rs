@@ -28,8 +28,8 @@ use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    closed, dialog, form_view, help_view, menu, number, project_form_view, projects_view, talk,
-    talk_view, usage,
+    closed, dialog, form_view, help_view, menu, new_project_view, number, project_form_view,
+    projects_view, talk, talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -173,6 +173,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     }
     let cursor = form_view::draw(app, ui, area);
     let cursor = cursor.or(project_form_view::draw(app, ui, area));
+    new_project_view::draw(app, ui, area);
     menu::draw(app, ui, area);
     help_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.

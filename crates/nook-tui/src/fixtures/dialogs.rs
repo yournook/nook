@@ -173,6 +173,13 @@ fn one_method(size: Size) -> App {
     app
 }
 
+/// The change of a task whose earlier one was dropped.
+fn given_up(size: Size) -> App {
+    let mut app = after_keys(Scheme::Dark, size, 6, &["C"]);
+    app.asks.clear();
+    app
+}
+
 /// A push of commits into the pull request that is open.
 fn push(size: Size) -> App {
     let mut app = chosen(11)(size);
@@ -225,6 +232,12 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
             "new-task-from-issue",
             after(chosen(12), &["n", "\u{14}", "\n"]),
         ),
+        (
+            "new-task-after",
+            after(chosen(12), &["nFix it", "\t\t\t\t\t\t ", " "]),
+        ),
+        ("change", after(chosen(23), &["C"])),
+        ("change-given-up", Box::new(given_up)),
         ("pull-request", after(chosen(11), &["p"])),
         ("pull-request-asking", asking(chosen(11), "p")),
         ("pull-request-no-plan", without(chosen(11), "p")),

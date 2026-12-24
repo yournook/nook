@@ -8,12 +8,12 @@
   │                                                      │h
  W│                                                      │
   │                                                      │s
-  │                                                      │m
-  │                                                      │m
-  │ agent    claude   codex   tests                      │m
- Q│ [ ] Talk with the agent instead of letting it work … │
-  │ branch   nook/<id>, unless you name one              │m
- R│ scope    any file, or patterns: src/** docs/*.md     │
+  │ agent      claude   codex   tests                    │m
+  │ [ ] Talk with the agent instead of letting it work … │m
+  │ branch     nook/<id>, unless you name one            │m
+ Q│ scope      any file, or patterns: src/** docs/*.md   │
+  │ priority   low   normal   urgent                     │m
+ R│ after      no other task                             │
   │                                                      │h
   │ the task was changed by another client while this di │d
   │ alog was open, so nothing was done; close it with es │
@@ -94,15 +94,19 @@
 8:56-56 on panel
 8:57-57 blue on panel
 9:2-2 blue on panel
-9:3-3 on panel
-9:4-55 on surface
-9:56-56 on panel
+9:3-56 on panel
 9:57-57 blue on panel
 9:58-58 dim
 10:2-2 blue on panel
-10:3-3 on panel
-10:4-55 on surface
-10:56-56 on panel
+10:3-13 on panel
+10:14-14 on blue
+10:15-20 ink on blue bold
+10:21-21 on blue
+10:22-22 on panel
+10:23-29 on surface
+10:30-30 on panel
+10:31-37 on surface
+10:38-56 on panel
 10:57-57 blue on panel
 10:58-58 dim
 11:2-2 blue on panel
@@ -110,53 +114,61 @@
 11:57-57 blue on panel
 11:58-58 dim
 12:2-2 blue on panel
-12:3-11 on panel
-12:12-12 on blue
-12:13-18 ink on blue bold
-12:19-19 on blue
-12:20-20 on panel
-12:21-27 on surface
-12:28-28 on panel
-12:29-35 on surface
-12:36-56 on panel
+12:3-13 on panel
+12:14-14 on surface
+12:15-24 dim on surface
+12:25-25 on surface
+12:26-31 dim on surface
+12:32-32 on surface
+12:33-35 dim on surface
+12:36-36 on surface
+12:37-40 dim on surface
+12:41-41 on surface
+12:42-44 dim on surface
+12:45-55 on surface
+12:56-56 on panel
 12:57-57 blue on panel
 12:58-58 dim
 13:1-1 dim bold
 13:2-2 blue on panel
-13:3-56 on panel
+13:3-13 on panel
+13:14-14 on surface
+13:15-17 dim on surface
+13:18-18 on surface
+13:19-23 dim on surface
+13:24-24 on surface
+13:25-26 dim on surface
+13:27-27 on surface
+13:28-36 dim on surface
+13:37-37 on surface
+13:38-43 dim on surface
+13:44-44 on surface
+13:45-53 dim on surface
+13:54-55 on surface
+13:56-56 on panel
 13:57-57 blue on panel
 14:2-2 blue on panel
-14:3-11 on panel
-14:12-12 on surface
-14:13-22 dim on surface
-14:23-23 on surface
-14:24-29 dim on surface
-14:30-30 on surface
-14:31-33 dim on surface
-14:34-34 on surface
-14:35-38 dim on surface
-14:39-39 on surface
-14:40-42 dim on surface
-14:43-55 on surface
-14:56-56 on panel
+14:3-13 on panel
+14:14-18 on surface
+14:19-19 on panel
+14:20-20 on blue
+14:21-26 ink on blue bold
+14:27-27 on blue
+14:28-28 on panel
+14:29-36 on surface
+14:37-56 on panel
 14:57-57 blue on panel
 14:58-58 dim
 15:1-1 green bold
 15:2-2 blue on panel
-15:3-11 on panel
-15:12-12 on surface
-15:13-15 dim on surface
-15:16-16 on surface
-15:17-21 dim on surface
-15:22-22 on surface
-15:23-24 dim on surface
-15:25-25 on surface
-15:26-34 dim on surface
-15:35-35 on surface
-15:36-41 dim on surface
-15:42-42 on surface
-15:43-51 dim on surface
-15:52-55 on surface
+15:3-13 on panel
+15:14-14 on surface
+15:15-16 dim on surface
+15:17-17 on surface
+15:18-22 dim on surface
+15:23-23 on surface
+15:24-27 dim on surface
+15:28-55 on surface
 15:56-56 on panel
 15:57-57 blue on panel
 16:2-2 blue on panel

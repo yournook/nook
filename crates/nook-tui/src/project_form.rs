@@ -14,7 +14,7 @@ use nook_core::stop::Stop;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Bottom};
-use crate::asker::{Ask, Then, Want, Work};
+use crate::asker::{Ask, File, Then, Want, Work};
 use crate::field::Field;
 use crate::form::sentence;
 use crate::space::Space;
@@ -325,7 +325,7 @@ impl App {
     /// mouse: one that asks before something is done to a task, or one about a
     /// project.
     pub(crate) fn has_dialog(&self) -> bool {
-        self.form.is_some() || self.project_form.is_some()
+        self.form.is_some() || self.project_form.is_some() || self.new_project.is_some()
     }
 
     /// Says that the repository in `folder`, where the user started the UI, is not
@@ -440,7 +440,7 @@ impl App {
         false
     }
 
-    /// Registers the chosen repository.
+    /// Registers the chosen repository, after the user has seen the `nook.toml` that it gets.
     fn work_to_add(&self, form: &ProjectForm) -> Result<Work, String> {
         let found = match &form.found {
             Some(Ok(found)) => found.as_slice(),
@@ -451,7 +451,7 @@ impl App {
             Some(Row::Typed) => Some(path_of(form.field.text(), self.home.as_deref())?),
             None => None,
         };
-        path.map(Work::Add)
+        path.map(|path| Work::Add(path, File::Show(None)))
             .ok_or_else(|| format!("Nothing is chosen. {PATH_HINT}"))
     }
 
@@ -505,23 +505,26 @@ impl App {
     /// Takes in what was done to the projects, or why it was not. If the dialog
     /// `form` is still open, it closes and the keys go where the change leads them.
     /// If it was closed meanwhile, the change is told at the bottom, and the keys
-    /// stay where they are.
+    /// stay where they are. After a new `nook.toml` was written, its dialog goes on.
     pub(crate) fn project_changed(
         &mut self,
         form: u64,
         change: &Change,
         result: Result<Changed, String>,
     ) {
-        let is_open = self
-            .project_form
-            .as_ref()
-            .is_some_and(|open| open.number == form);
+        let mut new = self.new_project.take_if(|open| open.number == form);
+        let old = self.project_form.as_ref();
+        let is_open = new.is_some() || old.is_some_and(|open| open.number == form);
         let done = match result {
             Ok(done) => done,
             Err(error) if is_open => {
-                if let Some(open) = &mut self.project_form {
+                let error = sentence(&one_line(&error));
+                if let Some(mut new) = new {
+                    new.refused(error);
+                    self.new_project = Some(new);
+                } else if let Some(open) = &mut self.project_form {
                     open.sending = false;
-                    open.error = Some(sentence(&one_line(&error)));
+                    open.error = Some(error);
                 }
                 return;
             }
@@ -548,7 +551,15 @@ impl App {
                     self.show(&added.project);
                     self.give_the_board_the_keys();
                 }
-                said_about_adding(&added, &done.projects)
+                let start = added_as(&added, &done.projects);
+                if let Ok(NookToml::Created(_)) = &added.nook_toml
+                    && let Some(mut new) = new.take()
+                {
+                    new.written(start);
+                    self.new_project = Some(new);
+                    return;
+                }
+                said_about_adding(&added, &start)
             }
             (Change::Rename(project), _) => {
                 let name = done
@@ -608,18 +619,25 @@ impl App {
     }
 }
 
-/// What is said after a repository was registered.
-fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
+/// Says how a repository came to be in the list.
+fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
     let found = projects
         .iter()
         .find(|(project, _)| project.name == added.project);
     let label = found.map_or_else(|| added.project.to_string(), |(_, label)| label.clone());
-    let start = match added.how {
+    match added.how {
         How::New => format!("Added {label}."),
         How::Again => format!("Added {label} again. Its tasks are back."),
         How::Already => format!("{label} is already in the list."),
-    };
+    }
+}
+
+/// What is said after a repository was registered, after `start`.
+fn said_about_adding(added: &Added, start: &str) -> Bottom {
     match &added.nook_toml {
+        Ok(NookToml::Declined) => Bottom::Message(format!(
+            "{start} It has no nook.toml. `nook init` creates one."
+        )),
         Ok(NookToml::Created(_)) => Bottom::Message(format!(
             "{start} Review nook.toml and commit it to the default branch. \
              Nook reads it only from there."
@@ -627,7 +645,7 @@ fn said_about_adding(added: &Added, projects: &[(Project, String)]) -> Bottom {
         Ok(_) if !added.kind_hints.is_empty() => {
             Bottom::Message(format!("{start} Note: {}.", added.kind_hints.join("; ")))
         }
-        Ok(NookToml::Kept(_) | NookToml::NotNeeded | NookToml::Declined) => Bottom::done(start),
+        Ok(NookToml::Kept(_) | NookToml::NotNeeded) => Bottom::done(start.to_owned()),
         Err(error) => Bottom::Wrong(format!(
             "{start} Writing nook.toml failed: {}",
             one_line(error)
@@ -651,7 +669,7 @@ mod tests {
 
     use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
     use crate::app::{App, Bottom, Update};
-    use crate::asker::{Ask, Work};
+    use crate::asker::{Ask, File, Work};
     use crate::fixtures::*;
     use crate::theme::Scheme;
 
@@ -667,6 +685,11 @@ mod tests {
         for key in keys.chars() {
             press(app, KeyCode::Char(key));
         }
+    }
+
+    /// That the repository in `folder` is added once its `nook.toml` was shown.
+    fn wanted(folder: PathBuf) -> Work {
+        Work::Add(folder, File::Show(None))
     }
 
     fn erase(app: &mut App, count: usize) {
@@ -801,7 +824,7 @@ mod tests {
         assert_eq!(form(&app).at(6), 5);
         press(&mut app, KeyCode::Enter);
 
-        let Work::Add(path) = work(&mut app) else {
+        let Work::Add(path, _) = work(&mut app) else {
             panic!("a repository was not added");
         };
         assert_eq!(path, Path::new(HOME).join("work/price-importer"));
@@ -816,7 +839,7 @@ mod tests {
         assert_eq!(rows(&app), ["/code/shop"]);
         assert_eq!(form(&app).rows(), [Row::Typed]);
         press(&mut app, KeyCode::Enter);
-        assert_eq!(work(&mut app), Work::Add(PathBuf::from("/code/shop")));
+        assert_eq!(work(&mut app), wanted(PathBuf::from("/code/shop")));
         assert!(
             form(&app).sending,
             "the dialog stays until the answer comes"
@@ -833,10 +856,7 @@ mod tests {
         assert_eq!(form(&app).at(2), 1, "what was written is taken");
         press(&mut app, KeyCode::Up);
         press(&mut app, KeyCode::Enter);
-        assert_eq!(
-            work(&mut app),
-            Work::Add(Path::new(HOME).join("src/billing"))
-        );
+        assert_eq!(work(&mut app), wanted(Path::new(HOME).join("src/billing")));
     }
 
     #[test]
@@ -854,7 +874,7 @@ mod tests {
         let mut app = adding();
         type_keys(&mut app, "~/code/shop");
         press(&mut app, KeyCode::Enter);
-        assert_eq!(work(&mut app), Work::Add(Path::new(HOME).join("code/shop")));
+        assert_eq!(work(&mut app), wanted(Path::new(HOME).join("code/shop")));
     }
 
     #[test]
@@ -907,7 +927,7 @@ mod tests {
         type_keys(&mut app, "/code/shop");
         press(&mut app, KeyCode::Enter);
 
-        assert_eq!(work(&mut app), Work::Add(PathBuf::from("/code/shop")));
+        assert_eq!(work(&mut app), wanted(PathBuf::from("/code/shop")));
     }
 
     #[test]
@@ -1080,7 +1100,7 @@ mod tests {
 
         click(&mut app, area.x + 2, area.y);
 
-        let Work::Add(path) = work(&mut app) else {
+        let Work::Add(path, _) = work(&mut app) else {
             panic!("a repository was not added");
         };
         assert_eq!(path, Path::new(HOME).join("src/billing"));

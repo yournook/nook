@@ -1,0 +1,310 @@
+ nook shop  ? help                                                                                0 need you  0 running
+                     │
+  Projects           │
+                     │
+  1 app              │
+    ?6  ▸4  ·1  ✓2   │
+                     │╭─ The trial ────────────────────────────────────────────────────────── ✕ ─╮
+ ●2 api              ││ ~/shop/api/nook.toml                                                     │
+    ?2  ▸1  ✓1       ││                                                                          │
+                     ││ the setup passed (2.3s)                                                  │
+  3 website          ││ the gate "test" did not pass: exited with code 101 (2.3s)                │
+    ✓1               ││   running 12 tests                                                       │
+                     ││   test export::quotes_a_comma ... FAILED                                 │
+  4 docs             ││                                                                          │
+    no open tasks    ││   test result: FAILED. 11 passed; 1 failed                               │
+                     ││ still runs, because it left its process group: 4242 /usr/bin/java        │
+▌ 5 shop             ││ org.gradle.launcher.Daemon                                               │
+▌   connecting…      ││ What does not pass now fails in every task, whatever the agent does.     │
+                     ││ Correct the code, or take the command out of nook.toml. Then try again   │
+                     ││ with `nook init --try`.                                                  │
+                     ││                                                                          │
+                     ││ Review nook.toml, then commit it to the default branch. Nook reads it    │
+                     ││ only from there.                                                         │
+                     ││ In ~/shop/api:                                                           │
+                     ││   git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml    │
+                     ││                                                                          │
+                     ││  enter close                                                             │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  space keys   n new
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-9 on panel bold
+0:10-10 on panel
+0:11-11 on surface
+0:12-12 yellow on surface bold
+0:13-18 on surface
+0:19-97 on panel
+0:98-98 dim on panel
+0:99-99 on panel
+0:100-103 dim on panel
+0:104-104 on panel
+0:105-107 dim on panel
+0:108-109 on panel
+0:110-110 dim on panel
+0:111-111 on panel
+0:112-118 dim on panel
+0:119-119 on panel
+1:21-21 line
+2:2-9 mauve bold
+2:21-21 line
+3:21-21 line
+4:2-2 dim
+4:21-21 line
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:8-9 blue
+5:12-13 dim
+5:16-17 green
+5:21-21 line
+6:21-21 line
+6:22-23 blue on panel
+6:24-24 on panel
+6:25-27 blue on panel bold
+6:28-28 on panel
+6:29-33 blue on panel bold
+6:34-34 on panel
+6:35-92 blue on panel
+6:93-93 on surface
+6:94-94 on surface bold
+6:95-95 on surface
+6:96-97 blue on panel
+7:1-1 yellow bold
+7:2-2 dim
+7:21-21 line
+7:22-22 blue on panel
+7:23-23 on panel
+7:24-43 on panel bold
+7:44-96 on panel
+7:97-97 blue on panel
+8:3-3 on yellow
+8:4-5 ink on yellow bold
+8:6-6 on yellow
+8:8-9 blue
+8:12-13 green
+8:21-21 line
+8:22-22 blue on panel
+8:23-96 on panel
+8:97-97 blue on panel
+9:21-21 line
+9:22-22 blue on panel
+9:24-26 green bold
+9:28-32 green bold
+9:34-39 green bold
+9:41-46 green bold
+9:97-97 blue on panel
+10:2-2 dim
+10:21-21 line
+10:22-22 blue on panel
+10:24-26 red bold
+10:28-31 red bold
+10:33-38 red bold
+10:40-42 red bold
+10:44-46 red bold
+10:48-52 red bold
+10:54-59 red bold
+10:61-64 red bold
+10:66-69 red bold
+10:71-73 red bold
+10:75-80 red bold
+10:97-97 blue on panel
+11:4-5 green
+11:21-21 line
+11:22-22 blue on panel
+11:97-97 blue on panel
+12:21-21 line
+12:22-22 blue on panel
+12:97-97 blue on panel
+13:2-2 dim
+13:21-21 line
+13:22-22 blue on panel
+13:97-97 blue on panel
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 line
+14:22-22 blue on panel
+14:97-97 blue on panel
+15:21-21 line
+15:22-22 blue on panel
+15:24-28 yellow
+15:30-34 yellow
+15:36-42 yellow
+15:44-45 yellow
+15:47-50 yellow
+15:52-54 yellow
+15:56-62 yellow
+15:64-69 yellow
+15:71-74 yellow
+15:76-88 yellow
+15:97-97 blue on panel
+16:0-0 dim on surface
+16:1-1 on surface
+16:2-2 dim on surface
+16:3-3 on surface
+16:4-7 on surface bold
+16:8-20 on surface
+16:21-21 line
+16:22-22 blue on panel
+16:24-49 yellow
+16:97-97 blue on panel
+17:0-0 dim on surface
+17:1-3 on surface
+17:4-14 dim on surface
+17:15-20 on surface
+17:21-21 line
+17:22-22 blue on panel
+17:23-23 on panel
+17:24-27 red on panel bold
+17:28-28 on panel
+17:29-32 red on panel bold
+17:33-33 on panel
+17:34-36 red on panel bold
+17:37-37 on panel
+17:38-41 red on panel bold
+17:42-42 on panel
+17:43-45 red on panel bold
+17:46-46 on panel
+17:47-51 red on panel bold
+17:52-52 on panel
+17:53-54 red on panel bold
+17:55-55 on panel
+17:56-60 red on panel bold
+17:61-61 on panel
+17:62-66 red on panel bold
+17:67-67 on panel
+17:68-75 red on panel bold
+17:76-76 on panel
+17:77-79 red on panel bold
+17:80-80 on panel
+17:81-85 red on panel bold
+17:86-86 on panel
+17:87-91 red on panel bold
+17:92-96 on panel
+17:97-97 blue on panel
+18:21-21 line
+18:22-22 blue on panel
+18:23-23 on panel
+18:24-30 red on panel bold
+18:31-31 on panel
+18:32-34 red on panel bold
+18:35-35 on panel
+18:36-40 red on panel bold
+18:41-41 on panel
+18:42-43 red on panel bold
+18:44-44 on panel
+18:45-48 red on panel bold
+18:49-49 on panel
+18:50-52 red on panel bold
+18:53-53 on panel
+18:54-60 red on panel bold
+18:61-61 on panel
+18:62-64 red on panel bold
+18:65-65 on panel
+18:66-67 red on panel bold
+18:68-68 on panel
+18:69-78 red on panel bold
+18:79-79 on panel
+18:80-83 red on panel bold
+18:84-84 on panel
+18:85-87 red on panel bold
+18:88-88 on panel
+18:89-93 red on panel bold
+18:94-96 on panel
+18:97-97 blue on panel
+19:21-21 line
+19:22-22 blue on panel
+19:23-23 on panel
+19:24-27 red on panel bold
+19:28-28 on panel
+19:29-33 red on panel bold
+19:34-34 on panel
+19:35-38 red on panel bold
+19:39-39 on panel
+19:40-46 red on panel bold
+19:47-96 on panel
+19:97-97 blue on panel
+20:21-21 line
+20:22-22 blue on panel
+20:23-96 on panel
+20:97-97 blue on panel
+21:21-21 line
+21:22-22 blue on panel
+21:23-96 on panel
+21:97-97 blue on panel
+22:21-21 line
+22:22-22 blue on panel
+22:23-96 on panel
+22:97-97 blue on panel
+23:21-21 line
+23:22-22 blue on panel
+23:23-96 on panel
+23:97-97 blue on panel
+24:21-21 line
+24:22-22 blue on panel
+24:23-25 on panel
+24:26-28 on panel bold
+24:29-29 on panel
+24:30-32 on panel bold
+24:33-33 on panel
+24:34-44 on panel bold
+24:45-45 on panel
+24:46-47 on panel bold
+24:48-48 on panel
+24:49-51 on panel bold
+24:52-52 on panel
+24:53-58 on panel bold
+24:59-59 on panel
+24:60-61 on panel bold
+24:62-62 on panel
+24:63-66 on panel bold
+24:67-67 on panel
+24:68-77 on panel bold
+24:78-78 on panel
+24:79-80 on panel bold
+24:81-81 on panel
+24:82-92 on panel bold
+24:93-96 on panel
+24:97-97 blue on panel
+25:21-21 line
+25:22-22 blue on panel
+25:23-96 on panel
+25:97-97 blue on panel
+26:21-21 line
+26:22-22 blue on panel
+26:23-23 on panel
+26:24-24 on blue
+26:25-29 ink on blue bold
+26:30-30 on blue
+26:31-35 ink on blue bold
+26:36-36 on blue
+26:37-96 on panel
+26:97-97 blue on panel
+27:21-21 line
+27:22-97 blue on panel
+28:21-21 line
+29:21-21 line
+30:21-21 line
+31:21-21 line
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 line
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-13 on panel
+33:14-14 on surface
+33:15-15 yellow on surface bold
+33:16-20 on surface
+33:21-119 on panel

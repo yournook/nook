@@ -21,6 +21,7 @@ use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns};
+use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
@@ -31,6 +32,9 @@ pub(crate) const WIDTH: u16 = 76;
 
 /// Where the value of a row with a name begins.
 pub(crate) const VALUE_AT: u16 = 8;
+
+/// The same in a dialog with a row for the priority, whose name is longer.
+const VALUE_AT_LONG: u16 = 10;
 
 /// How many rows an error has at least.
 const ERROR_ROWS: usize = 3;
@@ -66,7 +70,9 @@ struct Says {
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.form.take()?;
     let places = ui.hits.len();
-    let cursor = if form.way == Way::Pick {
+    let cursor = if form.schedule.list.is_some() {
+        schedule_view::draw(app, &mut form, ui, screen)
+    } else if form.way == Way::Pick {
         issues_view::draw(app, &mut form, ui, screen)
     } else {
         draw_form(app, &mut form, ui, screen)
@@ -101,6 +107,7 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     let more_rows = match form.rows() {
         // There is no field above it.
         [Row::Method] => 1,
+        [Row::Priority, Row::After] => 2,
         [] | [_] => 0,
         all => u16::try_from(all.len()).unwrap_or(0),
     };
@@ -269,7 +276,12 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             u16::try_from(rows).unwrap_or(u16::MAX)
         }
         Purpose::Act(
-            Action::Stop | Action::Fix | Action::Update | Action::Recheck | Action::Merge,
+            Action::Stop
+            | Action::Change
+            | Action::Fix
+            | Action::Update
+            | Action::Recheck
+            | Action::Merge,
             _,
         )
         | Purpose::Issue(_) => 0,
@@ -291,6 +303,11 @@ fn named_rows(
     // The title of an issue is above its text.
     let named = form.rows().iter();
     let named = named.filter(|row| !matches!(row, Row::Text | Row::Title));
+    let value_at = if form.rows().contains(&Row::Priority) {
+        VALUE_AT_LONG
+    } else {
+        VALUE_AT
+    };
     for (y, &which) in (rows.y..).zip(named) {
         let area = Rect {
             y,
@@ -306,6 +323,8 @@ fn named_rows(
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
+            Row::Priority => "priority",
+            Row::After => "after",
         };
         let has_the_keys = form.row == Some(which);
         let style = if has_the_keys {
@@ -315,8 +334,8 @@ fn named_rows(
         };
         canvas.put(area.x, y, name, style);
         let value = Rect {
-            x: area.x + VALUE_AT,
-            width: area.width.saturating_sub(VALUE_AT),
+            x: area.x + value_at,
+            width: area.width.saturating_sub(value_at),
             ..area
         };
         let at = match which {
@@ -343,6 +362,14 @@ fn named_rows(
             }
             Row::Method => {
                 methods(form, canvas, look, value, hits);
+                None
+            }
+            Row::Priority => {
+                schedule_view::priorities(form, canvas, look, value, hits);
+                None
+            }
+            Row::After => {
+                schedule_view::earlier(app, form, canvas, look, value);
                 None
             }
             Row::Text | Row::Agent | Row::Find => {
@@ -380,6 +407,10 @@ fn last_row(
         let mut all = vec![Button::new(KeyCode::Enter, "enter", verb).filled(hue)];
         if matches!(form.purpose, Purpose::Act(Action::Fix, _)) && !form.fix.edits {
             all.extend(fix_buttons(app, form));
+        }
+        if !app.given_up(form).is_empty() {
+            all.push(Button::new(KeyCode::Char('x'), "x", "do not wait"));
+            all.push(Button::new(KeyCode::Char('D'), "D", "drop this too"));
         }
         all.push(Button::new(KeyCode::Esc, "esc", "cancel"));
         let used = buttons(canvas, look, last, &all, hits);
@@ -449,6 +480,8 @@ fn hint(app: &App, form: &Form) -> String {
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
         Some(Row::Method) => "← → another way".to_owned(),
+        Some(Row::Priority) => format!("← → another one  {next}"),
+        Some(Row::After) => format!("space lists the tasks  {next}"),
         Some(Row::Talk | Row::Draft) => format!("space changes it  {next}"),
         Some(Row::Text) if !form.purpose.has_one_line() => {
             format!("{} new line  {next}", app.keyboard.new_line())
@@ -533,7 +566,13 @@ fn agents(
 }
 
 /// Draws one of several things to choose from in `area`.
-fn draw_chip(canvas: &mut Canvas<'_>, look: Look, area: Rect, chip: &str, is_marked: bool) {
+pub(crate) fn draw_chip(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    chip: &str,
+    is_marked: bool,
+) {
     let theme = look.theme;
     let style = if is_marked {
         theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
@@ -635,6 +674,7 @@ fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "it has the text of every dialog")]
 fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let dim = theme.fg(Hue::Dim);
@@ -673,6 +713,12 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 "Every process of the task is stopped. The worktree stays.",
                 text,
             );
+        }
+        Action::Change => {
+            says.title = format!("Change when task {task} starts");
+            for (said, style) in schedule_view::says(app, form, theme) {
+                line(&said, style);
+            }
         }
         Action::Retry => {
             says.title = format!("Run task {task} again");

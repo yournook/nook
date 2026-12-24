@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn a_branch_named_after_the_title_is_shown_and_left_to_the_daemon_to_be_free() {
         let mut app = from_the_issue("accents");
-        shows(&mut app, "branch   search-ignores-accents ");
+        shows(&mut app, "branch     search-ignores-accents ");
         assert_eq!(branch_asked_for(&mut app), None);
 
         // Also for a conversation.
@@ -530,7 +530,7 @@ mod tests {
         clear_branch(&mut app);
         type_keys(&mut app, "mine");
         choose_another(&mut app, "receipt");
-        shows(&mut app, "branch   mine ");
+        shows(&mut app, "branch     mine ");
         assert_eq!(branch_asked_for(&mut app).as_deref(), Some("mine"));
     }
 
@@ -657,6 +657,8 @@ mod tests {
             Row::Talk,
             Row::Branch,
             Row::Scope,
+            Row::Priority,
+            Row::After,
             Row::Text,
         ];
         let row = |app: &App| app.form.as_ref().unwrap().row.unwrap();

@@ -10,14 +10,14 @@
           │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
           │ The line on a card     │             merged.                                                     │eature… │
           │ Gates                  │ r reject    Says what is wrong. The task stays.                         │        │
-          │ Approve, reject, drop  │ t fix       The agent fixes what is wrong, or runs again.               │·PR ────╯
+          │ Approve, reject, drop  │ t fix       The agent fixes it, or runs again.                          │·PR ────╯
           │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
-          │ GitHub                 │ s stop      Stops the agent or the gates.                               │
-          │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
-          │ Keys                   │                                                                         │
+          │ GitHub                 │ C change    Its priority and earlier tasks.                             │
+          │ Agents                 │ s stop      Stops the agent or the gates.                               │
+          │ Keys                   │ D drop      Ends it. Keeps its branch and logs.                         │
+          │                        │                                                                         │
           │                        │ o           Shows what was asked in every run, and what nook added.     │
           │                        │ e           Shows the other output of a log.                            │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -234,10 +234,10 @@
 14:11-34 on panel
 14:35-35 line on panel
 14:36-36 on panel
-14:37-37 red on panel bold
+14:37-37 blue on panel bold
 14:38-38 on panel
-14:39-42 red on panel bold
-14:43-108 on panel
+14:39-44 blue on panel bold
+14:45-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
@@ -251,14 +251,16 @@
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
-16:36-108 on panel
+16:36-36 on panel
+16:37-37 red on panel bold
+16:38-38 on panel
+16:39-42 red on panel bold
+16:43-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-36 on panel
-17:37-37 yellow on panel bold
-17:38-108 on panel
+17:36-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel
@@ -270,7 +272,9 @@
 19:10-10 blue on panel
 19:11-34 on panel
 19:35-35 line on panel
-19:36-108 on panel
+19:36-36 on panel
+19:37-37 yellow on panel bold
+19:38-108 on panel
 19:109-109 blue on panel
 20:10-10 blue on panel
 20:11-34 on panel

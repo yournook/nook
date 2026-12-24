@@ -1,0 +1,57 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbddddddddddddddddddddddddddddddddddddddddddddddddddddbbaa
+aabbeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeebbaa
+aabbffffffffffffffffffffffffffffffffffffffffffffffffffffbbaa
+aabbggggggggggggggggggggggggggggggggggggggggggggggggggggbbaa
+aabbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbbaa
+aabbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbaa
+aabbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbbaa
+aabbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbbaa
+aabbllllllllllllllllllllllllllllllllllllllllllllllllllllbbaa
+aabbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbbaa
+aabbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbbaa
+aabboooooooooooooooooooooooooooooooooooooooooooooooooooobbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbaaaaaaaaaaaabppppppppppppppbaaaaaaaaaabbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: cursor (0, 0); row 1 N╭─ New task ─────────────────────────────────────── ✕ ─╮ [N╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+b click: 
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+c click: form None
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+d click: row 5 ▌│ [ ]   23 Update the changelog for 0.4.0 queued       │h [│[ ]  23Update the changelog for 0.4.0│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+e click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [x]   22 Show unread messages in the s… preparing    │m [│[x]  22Show unread messages in the s…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+f click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 7 │ [x]   21 Rework the settings page       running      │h [│[x]  21Rework the settings page│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+g click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 8 W│ [x]   20 Sort the search results by ne… running      │ [W│[x]  20Sort the search results by ne…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+h click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 9 │ [x]   19 Replace the hand-written date… verifying    │s [│[x]  19Replace the hand-written date…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+i click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 10 │ [x]   18 Add rate limiting to the logi… needs review │m [│[x]  18Add rate limiting to the logi…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+j click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 11 │ [x]   17 Export the customer list as C… failed       │m [│[x]  17Export the customer list as C…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+k click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 12 │ [x]   16 Regenerate the API client fro… needs review │m [│[x]  16Regenerate the API client fro…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+l click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 13 Q│ [x]   15 Move image uploads to a backg… error        │ [Q│[x]  15Move image uploads to a backg…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+m click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 14 │ [x]   14 Fix the crash when the config… needs review │m [│[x]  14Fix the crash when the config…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+n click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 15 R│ [x]   12 Delete accounts never confirm… needs review │ [R│[x]  12Delete accounts never confirm…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+o click: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 16 │ [x]   11 Use the new logger in the mai… passed       │h [│[x]  11Use the new logger in the mai…│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]
+p click: row 5 ▌│ [ ]   23 Update the changelog for 0.4.0 queued       │h [│[ ]  23Update the changelog for 0.4.0│]; row 19 │  enter done   space choose   esc back   ↑ ↓  move  … │ [│ enter done spacechooseesc│]
+  wheel: row 5 ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h [││]; row 6 │ [ ]   22 Show unread messages in the s… preparing    │m [│[ ]  22Show unread messages in the s…│]

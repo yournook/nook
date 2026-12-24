@@ -182,8 +182,8 @@ async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 ) -> io::Result<Closed> {
     let sending = async {
         loop {
-            let usage = watcher.next().await;
-            write_all(writer, &[Response::Usage(usage)]).await?;
+            let usages = watcher.next().await;
+            write_all(writer, &[Response::Usage { usages }]).await?;
         }
     };
     let mut discard = sink();

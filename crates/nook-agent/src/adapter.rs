@@ -137,7 +137,31 @@ pub struct UsageQuery {
     pub args: &'static [&'static str],
     /// Variables in addition to those that the agent gets for a task.
     pub env: &'static [(&'static str, &'static str)],
+    /// What to say to an agent that answers only questions on its standard input. `None` for
+    /// one that answers by itself. Its input is closed then, and it has to exit with code 0.
+    pub dialog: Option<Dialog>,
     /// Reads what the agent printed, or says in a sentence for the user why there are no
     /// numbers in it. It never guesses a number.
     pub read: fn(&[u8]) -> Result<Report, String>,
+}
+
+/// How to talk to an agent that reads questions line by line and goes on until its standard
+/// input ends.
+#[derive(Debug, Clone, Copy)]
+pub struct Dialog {
+    /// What Nook writes first, with a line break at its end.
+    pub opening: &'static str,
+    /// What to do after this line from the agent.
+    pub next: fn(&[u8]) -> Step,
+}
+
+/// What Nook does in a [`Dialog`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// It waits for the next line.
+    Wait,
+    /// It writes this, which has a line break at its end, and waits for the next line.
+    Say(&'static str),
+    /// It has everything that [`UsageQuery::read`] needs.
+    End,
 }

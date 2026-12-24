@@ -5,7 +5,9 @@ use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{LimitKind, ReachedLimit};
+use crate::{Kind, LimitKind, ReachedLimit};
+
+use super::ClaudeCode;
 
 /// A line of the conversation. The others have another `type`, such as `system`.
 #[derive(Debug, Deserialize)]
@@ -58,6 +60,7 @@ pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
         return None;
     }
     Some(ReachedLimit {
+        agent: Kind::new(&ClaudeCode),
         kind: match info.rate_limit_type.as_str() {
             "five_hour" => LimitKind::FiveHours,
             "seven_day" => LimitKind::Week,
@@ -73,7 +76,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::reached_limit;
-    use crate::{LimitKind, ReachedLimit};
+    use crate::{Kind, LimitKind, ReachedLimit};
 
     /// What Claude Code 2.1.311 wrote at a limit, without what is not about it.
     const RECORDED: &str = include_str!("../../../nook-core/tests/fixtures/claude-limit.jsonl");
@@ -91,6 +94,7 @@ mod tests {
 
     fn limit(kind: LimitKind) -> ReachedLimit {
         ReachedLimit {
+            agent: "claude-code".parse::<Kind>().unwrap(),
             kind,
             ends_at: Timestamp::from_second(1_793_595_600).unwrap().into(),
         }

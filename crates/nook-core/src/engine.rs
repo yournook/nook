@@ -7,6 +7,8 @@
 
 use std::sync::Arc;
 
+use nook_agent::Kind;
+
 use crate::Error;
 use crate::error::describe;
 use crate::peer::Peer;
@@ -27,9 +29,10 @@ impl Engine {
     /// An engine that runs its tasks with `scheduler`.
     #[must_use]
     pub fn new(scheduler: Scheduler) -> Self {
+        let tell_usage = Kind::all().filter(|kind| kind.usage().is_some());
         Self {
             scheduler,
-            meter: Arc::default(),
+            meter: Arc::new(Meter::new(tell_usage)),
         }
     }
 

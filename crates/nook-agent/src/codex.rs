@@ -4,8 +4,9 @@
 mod args;
 mod hook;
 mod sandbox;
+mod usage;
 
-use crate::{Adapter, Hook, Sandbox, Start, StartContext};
+use crate::{Adapter, Hook, ReachedLimit, Sandbox, Start, StartContext, UsageQuery};
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
 
@@ -55,6 +56,14 @@ impl Adapter for Codex {
 
     fn has_sandbox(&self) -> bool {
         true
+    }
+
+    fn usage(&self) -> Option<UsageQuery> {
+        Some(usage::QUERY)
+    }
+
+    fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
+        usage::reached_limit(transcript)
     }
 }
 

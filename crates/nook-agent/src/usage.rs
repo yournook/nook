@@ -4,6 +4,8 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Kind;
+
 /// From which share on a limit is near, in percent.
 pub(crate) const NEAR: u32 = 80;
 
@@ -43,9 +45,25 @@ impl Limit {
     }
 }
 
+/// `share`, which an agent told, in whole percent, or `None` if it cannot be a share.
+pub(crate) fn whole_percent(share: f64) -> Option<u32> {
+    if !(0.0..=f64::from(u16::MAX)).contains(&share) {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is in the range"
+    )]
+    let percent = share.round() as u32;
+    Some(percent)
+}
+
 /// A limit that is reached, at which an agent stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReachedLimit {
+    /// Which kind of agent stopped. Agents of another kind have another plan and can go on.
+    pub agent: Kind,
     /// Which one it is.
     pub kind: LimitKind,
     /// From when on an agent can work again.

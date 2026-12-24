@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::text::short_line;
-use crate::usage::NEAR;
+use crate::usage::{NEAR, whole_percent};
 use crate::{
     Adapter, Hook, Limit, LimitKind, ReachedLimit, Report, Sandbox, Start, StartContext, UsageQuery,
 };
@@ -87,6 +87,7 @@ impl Adapter for ClaudeCode {
             args: &USAGE_ARGS,
             // An update in the background would be killed in the middle.
             env: &[("DISABLE_AUTOUPDATER", "1")],
+            dialog: None,
             read,
         })
     }
@@ -165,15 +166,7 @@ fn report_of(report: &Value) -> Result<Report, String> {
 
 /// The limit of a row, or `None` if its share is not one.
 fn limit_of(row: Row) -> Option<Limit> {
-    if !(0.0..=f64::from(u16::MAX)).contains(&row.percent) {
-        return None;
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "it is in the range"
-    )]
-    let percent = row.percent.round() as u32;
+    let percent = whole_percent(row.percent)?;
     let (kind, name) = match row.kind.as_str() {
         "session" => (LimitKind::FiveHours, "5 hours".to_owned()),
         "weekly_all" => (LimitKind::Week, "week".to_owned()),

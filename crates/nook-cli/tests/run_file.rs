@@ -225,6 +225,12 @@ branch = "fix/login"
          ../plan.toml:15: the branch \"fix/login\" is already in the repository\n",
     );
 
+    // The daemon has nothing against this one.
+    fixture.refuses(
+        "[[task]]\nprompt = \"A\"\npriority = \"high\"\n",
+        "../plan.toml:3: `priority`: \"high\" is not one of: low, normal, urgent\n",
+    );
+
     // Those that only the file shows come together with those that the daemon finds.
     fixture.refuses(
         r#"[[task]]
@@ -261,6 +267,26 @@ branch = "X"
          ../plan.toml:21: the branch \"X\" cannot be next to \"x/y\", which is already used by \
          another task of the list\n",
     );
+}
+
+#[test]
+fn a_branch_of_an_open_task_is_taken() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    // The first one waits for `go`, so the second one waits for the only slot and has no
+    // branch in the repository yet.
+    let two = "[[task]]\nprompt = \"A\"\n[[task]]\nprompt = \"B\"\nbranch = \"login\"\n";
+    fixture.run(two, &[]);
+
+    let again = "[[task]]\nprompt = \"C\"\nbranch = \"login\"\n";
+    let output = fixture.command(again, &[]).output();
+
+    assert_eq!(
+        stderr_of(&output.expect("nook should run")),
+        "Error: created no task\n\
+         ../plan.toml:3: the branch \"login\" is already used by task 2\n"
+    );
+    assert_eq!(fixture.states().len(), 2);
 }
 
 #[test]
@@ -329,6 +355,16 @@ Create 5 tasks? [Y/n]"
     let states = fixture.states();
     assert_eq!(states[2..], [Waiting, Waiting, Queued]);
 
+    // One that exists already has no name in the file.
+    let behind = "[[task]]\nprompt = \"Last\"\nafter = [4]\n";
+    let size = TerminalOptions::default().size(40, 132);
+    let mut terminal = Terminal::spawn(fixture.command(behind, &[]), &size);
+    terminal.wait_for_text(LONG, "Create 1 task? [Y/n]");
+    let text = terminal.screen_text();
+    assert!(text.contains("normal    task 4 (waiting)  Last"), "{text}");
+    terminal.send(b"n\r");
+    assert!(terminal.wait_for_exit(LONG).success());
+
     // With the option, there is no question that would wait for an answer.
     let one = "[[task]]\nprompt = \"More\"\n";
     let size = TerminalOptions::default();
@@ -346,7 +382,7 @@ fn as_json_each_task_has_its_name_and_number_and_can_need_one_that_exists() {
 
     let plan = "[[task]]\nname = \"last\"\nprompt = \"C\"\nafter = [\"mid\", 1]\n\
                 [[task]]\nname = \"mid\"\nprompt = \"B\"\nbranch = \"mid\"\nafter = [1]\n\
-                [[task]]\nprompt = \"A\"\n";
+                [[task]]\nprompt = \"A\"\nscope = [\"docs/**\"]\n";
     let output = fixture.run(plan, &["--json"]);
 
     let json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
@@ -376,6 +412,14 @@ fn as_json_each_task_has_its_name_and_number_and_can_need_one_that_exists() {
         .map(|holder| holder["task"].clone())
         .collect();
     assert_eq!(held, [1, 2]);
+    let id = "4".parse().expect("it is an ID");
+    let events = fixture.store().events(id).expect("the events are read");
+    let Event::TaskCreated(created) = &events[0].event else {
+        panic!("{events:?}");
+    };
+    assert_eq!(created.agent.as_deref(), Some("fake"));
+    let scope: Vec<_> = created.scope.iter().map(ToString::to_string).collect();
+    assert_eq!(scope, ["docs/**"]);
 }
 
 #[test]

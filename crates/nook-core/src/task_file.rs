@@ -312,6 +312,9 @@ title = " "
 branch = "x"
 agent = true
 after = "a"
+[[task]]
+prompt = "x"
+issue = 0
 "#,
         );
         assert!(!file.is_valid());
@@ -340,6 +343,7 @@ after = "a"
 17: found Branch
 18: `agent`: it has to be a text in quotes
 19: `after`: it has to be a list in [ ]
+22: `issue`: it has to be a number from 1, without quotes
 ";
         let pattern = "/src".parse::<crate::pattern::PathPattern>().unwrap_err();
         let expected = expected.replace("PATTERN", &pattern.to_string());

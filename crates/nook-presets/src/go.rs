@@ -50,6 +50,7 @@ test -z "$files""#,
             applies: |_| true,
         },
     ],
+    choices: None,
     review_gate: Some(
         r#"# Changes the Go code that differs from the branch `main`, and tells whether a test
 # notices. Name the branch that your tasks start from. It needs https://gremlins.dev.

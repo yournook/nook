@@ -26,7 +26,7 @@
 Each feature has a page of its own:
 
 - [The board](terminal-ui/board.md): the groups, the marks on a card, whose turn it is, the keys, and the messages
-- [The usage of Claude Code](terminal-ui/usage.md): how much of your plan is used
+- [The usage of Claude Code](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note

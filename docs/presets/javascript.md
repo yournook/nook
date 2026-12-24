@@ -36,6 +36,31 @@ A script with `--watch`, `--watchAll`, `watch`, or `nodemon` asks for watching i
 
 Nook reads only the script itself, not the scripts that it starts or the settings of the test program. If a gate runs until its `timeout`, look for watching there.
 
+### Faster tools
+
+Each task runs the gates in a worktree of its own without a warm cache, so a slow check adds to every task. The gates run the scripts of your project. The `nook.toml` also has these faster gates as a comment:
+
+| Tool | In place of |
+|---|---|
+| Oxfmt | Prettier |
+| Oxlint | The slow rules of ESLint |
+| TypeScript 7 | An earlier version of TypeScript |
+| Vitest with `--no-isolate` | Vitest with a new environment for each file |
+
+Their results are not always the same as those of the tools that you use, so compare them on your default branch first. To use one, add it to the `devDependencies`, remove the `#` signs, and take away the gate that it replaces. The commands start with `npx --no-install`. Change that if you use another package manager.
+
+With `--no-isolate`, tests that share state can fail at random. If a gate has another result on the same commit, Nook [marks it as flaky](../security-model.md#what-nook-protects), and a person has to look at the task.
+
+### Mutation testing
+
+A gate with [StrykerJS](https://stryker-mutator.io) is in the file as a comment. It changes the code in the files of the task and tells whether a test notices. To use it:
+
+1. Install StrykerJS, and set `thresholds.break` in its settings. Without it, the gate always passes.
+2. Add `.stryker-tmp/` and `reports/` to the `.gitignore`.
+3. Remove the `#` signs.
+
+It changes no tests, no settings, and no declarations (`*.d.ts`). StrykerJS reads the names of the files as patterns, so it leaves out a file with brackets in its name, such as `[id].tsx`.
+
 ## Next.js
 
 If `next` is a dependency, there are two differences:
@@ -53,8 +78,10 @@ If `next` is a dependency, there are two differences:
 
 | Files | Rule |
 |---|---|
-| The settings of TypeScript, ESLint, Biome, Oxlint, Prettier, Jest, Vitest, Mocha, Next.js, and the package managers | Protected |
-| `*.test.*`, `*.spec.*`, `*.snap`, `test.js`, `test.mjs`, `test.cjs`, `test.ts`, and everything in `__tests__`, `test`, and `tests` | Protected, but a task may add new ones |
+| The settings of TypeScript, ESLint, Biome, Oxlint, Oxfmt, Prettier, Jest, Vitest, Mocha, Playwright, Cypress, StrykerJS, Next.js, and the package managers | Protected |
+| `*.snap`, and everything in `__snapshots__`, `__fixtures__`, and `fixtures` | Protected, but a task may add new ones |
 | `package.json`, the lock files, `migrations`, and the settings of CI | High risk |
+
+The test files are not protected, because Nook compares the tests in them. A task that [weakens or focuses a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/*.test.*` with `added = false`.
 
 The `package.json` is a high risk because it has the scripts that the gates run. If the settings of your tests are in `vite.config.ts`, add that file to the first `[[protect]]`.

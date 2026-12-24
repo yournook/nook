@@ -11,6 +11,7 @@ use nook_core::event::{Decider, Decision, Verdict};
 use nook_core::protocol::Response;
 use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::usage::LimitKind;
 use nook_test_support::assert_golden;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{
@@ -576,6 +577,19 @@ fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
             golden_of(name, &TWO, size, || with_usage(size, shares));
         }
     }
+}
+
+#[test]
+fn a_limit_is_in_the_last_row_and_the_dialog_of_a_retry_warns_of_it() {
+    let make = |size: (u16, u16)| {
+        let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
+        let mut app = app(Scheme::Dark, vec![stopped]);
+        app.usage = Some(usage([97, 49]));
+        render(&mut app, size.0, size.1);
+        app
+    };
+    after_keys("usage-limit", &TWO, make, "");
+    after_keys("usage-limit-retry", &TWO, make, "t");
 }
 
 #[test]

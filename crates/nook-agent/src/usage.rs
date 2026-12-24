@@ -43,6 +43,16 @@ impl Limit {
     }
 }
 
+/// A limit that is reached, at which an agent stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReachedLimit {
+    /// Which one it is.
+    pub kind: LimitKind,
+    /// From when on an agent can work again.
+    #[serde(rename = "ends_at_ms", with = "unix_millis")]
+    pub ends_at: SystemTime,
+}
+
 /// The limits that Nook tells apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -53,6 +63,29 @@ pub enum LimitKind {
     Week,
     /// Any other, also one that Nook does not know.
     Other,
+}
+
+/// Stores a time as a whole number of milliseconds since the epoch.
+mod unix_millis {
+    use std::time::SystemTime;
+
+    use jiff::Timestamp;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
+
+    pub(super) fn serialize<S: Serializer>(
+        time: &SystemTime,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let time = Timestamp::try_from(*time).map_err(ser::Error::custom)?;
+        time.as_millisecond().serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<SystemTime, D::Error> {
+        let time = Timestamp::from_millisecond(i64::deserialize(deserializer)?);
+        time.map(Into::into).map_err(de::Error::custom)
+    }
 }
 
 /// Stores a time that may be missing as a whole number of milliseconds since the epoch.

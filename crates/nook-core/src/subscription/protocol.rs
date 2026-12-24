@@ -44,9 +44,10 @@ pub(crate) mod samples {
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
-    use crate::queue::Priority;
+    use crate::queue::{Priority, PrioritySource};
     use crate::subscription::Slots;
-    use crate::task::{Task, TaskId, TaskState};
+    use crate::task::event::samples::sample_limit;
+    use crate::task::{LimitStop, Task, TaskId, TaskState};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -82,6 +83,7 @@ pub(crate) mod samples {
             }],
             update_conflict: Some(Box::new(sample_conflict())),
             priority: Priority::Low,
+            priority_from: PrioritySource::Labels,
             turn: Some(Box::new(sample_turn())),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
@@ -99,6 +101,10 @@ pub(crate) mod samples {
             issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
             note: Some("the docs".to_owned()),
+            stopped_at_limit: Some(LimitStop {
+                limit: sample_limit(),
+                at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+            }),
             activity: None,
         }
     }

@@ -1,3 +1,3 @@
 {"type":"change_task","project":"app","task":7,"priority":"low","after":[5],"not_after":[4,6]}
 {"type":"change_task","project":"app","task":7}
-{"type":"event","seq":33,"task":7,"recorded_at_ms":1700000000033,"kind":"rescheduled","data":{"priority":"urgent","after":[5]}}
+{"type":"event","seq":33,"task":7,"recorded_at_ms":1700000000033,"kind":"rescheduled","data":{"priority":"urgent","after":[5],"sets_priority":true}}

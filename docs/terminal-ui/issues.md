@@ -38,6 +38,7 @@ What happens on GitHub decides about the task:
 | The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change |
 | The title or the text changes | starts with the new text, or [is dropped](#an-issue-of-somebody-else) if somebody else wrote the issue | goes on with the old one, and Nook shows the change |
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
+| A [label for the priority](#labels-for-the-priority) is added or removed | gets the new priority | keeps its priority |
 
 `nook status <task-id>` shows the change as `issue now`, and the details have it under `the issue changed`.
 
@@ -52,6 +53,29 @@ What happens on GitHub decides about the task:
 - An issue that is missing in the list stays as it is until GitHub says, asked for that one, that it was closed, moved, or deleted, or lost the label.
 - `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then.
 - Turning it off removes the issues from the database, and the tasks stay. Another label or another repository removes them too, and Nook then reads the issues there. With another label, a task that has not started is dropped if its issue does not have that label.
+
+### Labels for the priority
+
+Two more labels say which of the tasks [starts first](../task-model.md#which-task-is-next). These keys name them, here with their defaults:
+
+```toml
+[github.issues]
+urgent_label = "priority: high"
+low_label = "priority: low"
+```
+
+| The issue has | The priority of its task |
+| --- | --- |
+| The label of `urgent_label`, also with the other one | `urgent` |
+| Only the label of `low_label` | `low` |
+| Neither | `normal` |
+
+- The labels count until the task starts for the first time. A task that waits to run again keeps its priority.
+- **A priority that you set stays.** After `nook task change --priority`, the labels do not change the priority of that task anymore, also if you named the one that it had. A change of only what the task waits for leaves the priority to the labels.
+- These labels make no task. The issue needs the one of `label` too.
+- If you change the keys, the tasks that still follow the labels get their new priority the next time that Nook reads the issues.
+- Upper and lower case do not matter, as on GitHub.
+- Only a task that the label made follows them. One that you started from an issue has the priority that you gave it.
 
 ### Issues that block each other
 

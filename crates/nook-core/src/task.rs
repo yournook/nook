@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::SystemTime;
 
+use nook_agent::ReachedLimit;
 use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +24,7 @@ use crate::event::{
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
-use crate::queue::{Priority, Turn};
+use crate::queue::{Priority, PrioritySource, Turn};
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -243,6 +244,17 @@ impl From<TaskTitle> for String {
     }
 }
 
+/// An agent that stopped at a limit of its plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitStop {
+    /// The limit.
+    #[serde(flatten)]
+    pub limit: ReachedLimit,
+    /// When the agent stopped. What it told about its usage before that is old.
+    #[serde(rename = "at_ms", with = "unix_millis")]
+    pub at: SystemTime,
+}
+
 /// A task as it is now, which [`fold`] derives from its events.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
@@ -287,8 +299,11 @@ pub struct Task {
     /// found one and it is not solved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_conflict: Option<Box<UpdateConflict>>,
-    /// The priority that the user gave it. [`Task::effective_priority`] is the one that counts.
+    /// The priority that the user or the labels of its issue gave it.
+    /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
+    /// Who decides that priority.
+    pub priority_from: PrioritySource,
     /// Where it is among the tasks that wait to start, if it is one of them.
     pub turn: Option<Box<Turn>>,
     /// When the task entered its current state, in milliseconds since the epoch.
@@ -342,6 +357,10 @@ pub struct Task {
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
+    /// The limit of the plan at which its agent stopped, until an agent of the task ends in
+    /// another way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_at_limit: Option<LimitStop>,
     /// What the agent or the check that runs is doing, or `None` if none runs. No event says
     /// it: only the daemon that runs it knows.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -367,6 +386,12 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
+    }
+
+    /// Whether the labels of its issue on GitHub still change its priority. That is so until
+    /// its first run, unless a person sets the priority before.
+    pub(crate) fn follows_priority(&self) -> bool {
+        self.priority_from == PrioritySource::Labels && self.never_ran()
     }
 
     /// The priority that decides when the task starts: its own, or the one that it
@@ -483,7 +508,7 @@ pub(crate) mod samples {
 
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
-    use crate::queue::Priority;
+    use crate::queue::{Priority, PrioritySource};
 
     /// A task in `state` of which nothing else is known.
     pub(crate) fn task(state: TaskState) -> Task {
@@ -516,12 +541,14 @@ pub(crate) mod samples {
             earlier: Vec::new(),
             update_conflict: None,
             priority: Priority::Normal,
+            priority_from: PrioritySource::Person,
             turn: None,
             issue: None,
             by_label: false,
             issue_change: IssueChange::default(),
             given_title: None,
             note: None,
+            stopped_at_limit: None,
             activity: None,
         }
     }

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::error::describe;
-use crate::event::{ProcessGroupStarted, StateChanged};
+use crate::event::{HeardOfRefs, ProcessGroupStarted, RefsChanged, StateChanged};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::refs::{self, Snapshot};
@@ -204,7 +204,8 @@ fn record_ref_changes(
         .ok();
     let lock = nook.project_lock(project);
     let changes = snapshot.changes(store, &lock, git_dir, git.as_ref())?;
-    refs::note(store, task.id, changes)
+    let heard = HeardOfRefs::Nothing;
+    refs::note(store, task.id, RefsChanged { changes, heard })
 }
 
 /// The active tasks of `project` and the process groups to stop for them: the

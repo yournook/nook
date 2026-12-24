@@ -22,12 +22,14 @@ use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RefChange, StateChanged, WorktreeCreated};
+use crate::event::{
+    CommitRecorded, DiffSummary, HeardOfRefs, RefsChanged, StateChanged, WorktreeCreated,
+};
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::no_push::without_push;
-use crate::operation::Hooks;
+use crate::operation::{Hooks, RefWatch};
 use crate::paths::NookDir;
 use crate::prepared;
 use crate::project::ProjectName;
@@ -90,6 +92,8 @@ struct Checked<'a> {
 struct Before {
     refs: Arc<refs::Snapshot>,
     git: Arc<TaskGit>,
+    /// What the agent has said since then about branches and tags.
+    heard: RefWatch,
 }
 
 impl TaskRun<'_> {
@@ -155,6 +159,7 @@ impl TaskRun<'_> {
             environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
+            refs: &before.heard,
         };
         let cancel = self.interruption();
         let ended = match host {
@@ -357,6 +362,11 @@ impl TaskRun<'_> {
         let (id, worktree) = (task.id, task.worktree.clone());
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let index = self.nook.task_index(self.project, task.id);
+        let heard = if task.state == TaskState::Verifying {
+            RefWatch::without_agent()
+        } else {
+            RefWatch::default()
+        };
         with_store(self.stores, self.project, move |store| {
             let mut git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
             git.remember_submodules()?;
@@ -364,6 +374,7 @@ impl TaskRun<'_> {
             Ok(Before {
                 refs: Arc::new(refs),
                 git: Arc::new(git),
+                heard,
             })
         })
         .await
@@ -448,8 +459,8 @@ impl TaskRun<'_> {
 
     async fn has_same_refs(&self, task: &Task, before: &Before) -> bool {
         // Logged there if it fails.
-        let changes = self.changed_refs(task, before).await;
-        changes.is_ok_and(|changes| changes.is_empty())
+        let changed = self.changed_refs(task, before).await;
+        changed.is_ok_and(|changed| changed.changes.is_empty())
     }
 
     /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and
@@ -529,11 +540,16 @@ impl TaskRun<'_> {
         Ok(())
     }
 
-    async fn changed_refs(&self, task: &Task, before: &Before) -> Result<Vec<RefChange>, Error> {
+    async fn changed_refs(&self, task: &Task, before: &Before) -> Result<RefsChanged, Error> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let (refs, git) = (before.refs.clone(), before.git.clone());
+        let (heard, environment) = (before.heard.heard(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            refs.changes(store, &lock, &git_dir, Some(&git))
+            let mut changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
+            if heard == HeardOfRefs::NoChange {
+                changes = refs.without_pulled(changes, &git_dir, &environment);
+            }
+            Ok(RefsChanged { changes, heard })
         })
         .await
         .inspect_err(|error| {

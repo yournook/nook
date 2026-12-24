@@ -48,6 +48,17 @@ impl<'a> Command<'a> {
         })
     }
 
+    /// The command and its arguments, or `None` if there are only options.
+    pub fn command(&self) -> Option<(&'a Word, &'a [Word])> {
+        self.rest.split_first()
+    }
+
+    /// Whether an option names the directory or the repository.
+    pub fn names_place(&self) -> bool {
+        let mut options = self.options.iter().map(Word::text);
+        options.any(|option| option == "-C" || option.starts_with("--git-dir"))
+    }
+
     pub fn without_options(self) -> Vec<Word> {
         let mut words = vec![self.program.clone()];
         words.extend_from_slice(self.rest);

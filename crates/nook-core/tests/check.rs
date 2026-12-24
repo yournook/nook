@@ -10,8 +10,8 @@ use nook_core::check::{self, CheckRun};
 use nook_core::config::{self, Config, LoadedConfig, OnFail};
 use nook_core::environment::Environment;
 use nook_core::event::{
-    CheckOutcome, CheckResult, DiffSummary, Event, FileChange, Signal, SignalKind, StateChanged,
-    Subject, TaskCreated,
+    CheckOutcome, CheckResult, DiffSummary, Event, FileChange, RefsChanged, Signal, SignalKind,
+    StateChanged, Subject, TaskCreated,
 };
 use nook_core::exclusive::Line;
 use nook_core::paths::NookDir;
@@ -184,7 +184,7 @@ impl Fixture {
             &self.supervisor,
             &mut self.store,
             run,
-            async { Ok(Vec::new()) },
+            async { Ok(RefsChanged::default()) },
             std::future::pending(),
         )
         .await
@@ -862,7 +862,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
                 &fixture.supervisor,
                 &mut fixture.store,
                 run,
-                async { Ok(Vec::new()) },
+                async { Ok(RefsChanged::default()) },
                 std::future::pending()
             ),
             shutdown

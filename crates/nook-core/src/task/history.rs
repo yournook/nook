@@ -11,7 +11,7 @@ use crate::bases::Bases;
 use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
-    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefChange, RefsRead, Risk, Signal,
+    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefsChanged, RefsRead, Risk, Signal,
     StateChanged, Update, UpdateConflict, WorktreePrepared,
 };
 use crate::fix::Fault;
@@ -101,7 +101,7 @@ pub(crate) struct Run {
     /// name.
     pub(crate) running: Option<String>,
     /// The refs that changed, as they were recorded one after the other.
-    pub(crate) ref_changes: Vec<Vec<RefChange>>,
+    pub(crate) ref_changes: Vec<RefsChanged>,
     /// What the refs were before the agent or the checks started.
     pub(crate) refs_read: Option<RefsRead>,
 }
@@ -227,7 +227,7 @@ impl History {
             }
             // The task has not started, so there is only the first run.
             Event::IssueUpdated(issue) => self.agent_runs[0].prompt = Some(issue.text()),
-            Event::RefsChanged(changed) => run.ref_changes.push(changed.changes),
+            Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::RefsRead(read) => run.refs_read = Some(read),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => {

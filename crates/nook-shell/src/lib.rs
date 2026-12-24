@@ -16,9 +16,11 @@
 mod forbid;
 mod git;
 mod programs;
+mod refs;
 mod syntax;
 
 pub use forbid::{CommandPattern, Decision, DefaultRule, Refusal, Rule, Rules};
+pub use refs::may_change_refs;
 
 /// Something that a command line does.
 #[derive(Debug, Clone, PartialEq, Eq)]

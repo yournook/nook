@@ -15,7 +15,7 @@ use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::supervisor::Supervisor;
-use crate::task::TaskState::{NeedsReview, Preparing, Queued};
+use crate::task::TaskState::{NeedsReview, Preparing, Queued, Running};
 use crate::task::{Task, TaskId};
 
 struct Fixture {
@@ -58,13 +58,13 @@ impl Fixture {
     async fn request(&self, name: &str) -> Task {
         let work = Work::Prompt(name.to_owned());
         let new = NewTask::new(project_of(name), work);
-        self.scheduler.request(new).await.unwrap()
+        answered(self.scheduler.request(new).await.unwrap())
     }
 
     async fn talk(&self, name: &str) -> Task {
         let work = Work::Conversation(Some(name.to_owned()));
         let new = NewTask::new(project_of(name), work);
-        self.scheduler.request(new).await.unwrap()
+        answered(self.scheduler.request(new).await.unwrap())
     }
 
     /// Lets every agent end.
@@ -102,6 +102,15 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = fs::write(self.home.path().join("go"), "");
     }
+}
+
+/// The `task` that the scheduler returned for a request, as it was when it started. Its agent
+/// can run already.
+fn answered(mut task: Task) -> Task {
+    if task.state == Running {
+        task.state = Preparing;
+    }
+    task
 }
 
 fn project_of(name: &str) -> ProjectName {
@@ -224,7 +233,7 @@ async fn the_next_task_is_the_first_one_that_does_not_wait_for_files() {
             scope: vec![scope.parse().unwrap()],
             ..NewTask::new(project_of("a"), Work::Prompt("a1".to_owned()))
         };
-        fixture.scheduler.request(new).await.unwrap().state
+        answered(fixture.scheduler.request(new).await.unwrap()).state
     };
     assert_eq!(scoped("src/**").await, Preparing);
     assert_eq!(scoped("src/**").await, Queued);

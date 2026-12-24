@@ -70,6 +70,8 @@ mod recheck;
 mod recovery;
 #[path = "../refs.rs"]
 mod refs;
+#[path = "../release.rs"]
+mod release;
 #[path = "../rename.rs"]
 mod rename;
 #[path = "../retry.rs"]

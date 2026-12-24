@@ -13,7 +13,7 @@ This page takes a change to this repository from an issue to a merged pull reque
 
 3. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
 
-The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again.
+The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again. Do the same before you install another build from `main`: between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date.
 
 ## Run a task
 

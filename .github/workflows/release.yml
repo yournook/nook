@@ -1,0 +1,163 @@
+# Builds nook for a release and puts the files into a draft on GitHub. A person looks at
+# the draft and publishes it, see docs/releases.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    # To try this workflow. It makes a draft that is marked as a test. A run that is started
+    # by hand would need this file on the default branch, but a push runs the file of the
+    # branch, so a change to it can be tried before it is merged.
+    branches: ["release-test/**"]
+
+# Each job names what it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+# The actions are named by commit, because a tag can be moved. No job uses a cache, because
+# other workflows can write to it.
+jobs:
+  tag:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - id: tag
+        env:
+          RUN: ${{ github.run_id }}
+        run: |
+          tag="$(bash scripts/release.sh tag "$GITHUB_REF" "$RUN")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: tag
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+    env:
+      TARGET: ${{ matrix.target }}
+      # The oldest macOS that the programs are built for.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # The C code of SQLite and tree-sitter has to use the same C library as the rest.
+      CC_aarch64_unknown_linux_musl: musl-gcc
+      CC_x86_64_unknown_linux_musl: musl-gcc
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: cargo build --release --locked --package nook-cli --target "$TARGET"
+      - name: Package
+        run: bash scripts/release.sh package "target/$TARGET/release/nook" "$TARGET" files
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: nook-${{ matrix.target }}
+          path: files
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    name: Assemble
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: nook-*
+          path: files
+          merge-multiple: true
+      - run: bash scripts/release.sh assemble files
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release
+          path: files
+          if-no-files-found: error
+          retention-days: 7
+
+  # With the files of the release, on every system and processor that they are for.
+  try:
+    name: Install (${{ matrix.runner }})
+    needs: assemble
+    runs-on: ${{ matrix.runner }}
+    permissions: {}
+    strategy:
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04-arm, ubuntu-24.04]
+    env:
+      NOOK_INSTALL_DIR: ${{ github.workspace }}/bin
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+          path: files
+      - name: Install and run
+        run: |
+          NOOK_DOWNLOAD_URL="file://$PWD/files" sh files/install.sh
+          version="$(sed -n 's/^  version "\(.*\)"$/\1/p' files/nook.rb)"
+          test "$("$NOOK_INSTALL_DIR/nook" --version)" = "nook $version"
+      # docs/install.md names them.
+      - name: Run on old distributions
+        if: runner.os == 'Linux'
+        run: |
+          for image in debian:10 ubuntu:18.04 almalinux:8 alpine:3.12; do
+            echo "$image"
+            docker run --rm --network none --volume "$NOOK_INSTALL_DIR:/opt/nook:ro" "$image" /opt/nook/nook --version
+          done
+
+  draft:
+    name: Make the draft
+    needs: [tag, try]
+    runs-on: ubuntu-24.04
+    # The only job that can change something. It builds nothing and runs nothing that was
+    # built.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+          # The notes need the commits since the last release.
+          fetch-depth: 0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+          path: files
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: bash scripts/release.sh draft "$TAG" files

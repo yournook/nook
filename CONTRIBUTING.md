@@ -30,7 +30,7 @@ What belongs to one feature is in files of its own, and a shared file has one li
   - The match in `Task::apply` in `crates/nook-core/src/task/fold.rs`, for the list of tasks. If the event does not change the `Task`, it is one more in the last arm.
   - The match in `History::apply` in `crates/nook-core/src/task/history.rs`, for the details of a task and for what its next run starts from.
 
-  A new kind also needs a higher `VERSION` in `crates/nook-core/src/store.rs`, a higher `PROTOCOL_VERSION`, and a sample in `samples` at the end of the same `event.rs` of the feature, with any `seq`. The documentation of `crates/nook-core/src/event.rs` says why. No test fails if the higher version is missing.
+  A new kind also needs a sample in `samples` at the end of the same `event.rs` of the feature, with any `seq`. Leave `VERSION` in `crates/nook-core/src/store.rs` and `PROTOCOL_VERSION` as they are, also after another change to the database or the protocol: if each pull request raised them, all open ones would conflict. [A release](docs/releases.md#raise-the-versions-of-the-formats) raises each of them once if its format changed since the last release. The documentation of `crates/nook-core/src/event.rs` says why they have to change.
 
   The method that records the event, such as `record_note`, is in an `impl EventStore` in the same `event.rs`, and its tests are at the end of that file. What such tests share is in `crates/nook-core/src/store/fixture.rs`.
 - **A state, a trigger, or a transition of a task:** change the table in `crates/nook-core/src/transition.rs` and the same table in `formal/`, as [The rules of a task](docs/task-model.md#change-the-table) describes. A test fails if only one of them changes.

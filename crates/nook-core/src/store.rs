@@ -55,7 +55,8 @@ const WAL_RETRY: Duration = Duration::from_millis(5);
 
 const SCHEMA: &str = include_str!("store/schema.sql");
 
-/// The tables of the issues, which a database from before version 34 does not have.
+/// The tables of the issues. A database from before version 34 has none of them, and one
+/// from before 58 may lack `agreed_issues`.
 const ISSUES: &str = include_str!("store/issues.sql");
 
 /// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
@@ -85,9 +86,16 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
 /// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
 /// [`Event::PriorityChanged`] and
-/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 57 added
-/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit).
-const VERSION: u32 = 57;
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), 57 added
+/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit), and 58 added the
+/// table `agreed_issues`,
+/// [`IssueChange::needs_agreement`](crate::event::IssueChange::needs_agreement),
+/// [`Subject::Refs`](crate::event::Subject::Refs), and
+/// [`RefsChanged::heard`](crate::event::RefsChanged::heard).
+///
+/// Only a release raises it, once for everything that changed since the last one, see
+/// `docs/releases.md`.
+const VERSION: u32 = 58;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -1943,7 +1951,7 @@ mod tests {
         // It is from before there were issues in it.
         store
             .conn
-            .execute_batch("DROP TABLE issues; DROP TABLE issue_sync;")
+            .execute_batch("DROP TABLE issues; DROP TABLE agreed_issues; DROP TABLE issue_sync;")
             .unwrap();
         drop(store);
 
@@ -1952,6 +1960,7 @@ mod tests {
         let old = store.task(id).unwrap();
         assert_eq!(old.branch, "nook/1");
         assert_eq!(store.issues().unwrap(), []);
+        assert!(store.agreed_issues().unwrap().is_empty());
         assert_eq!(store.issue_sync().unwrap(), None);
 
         // A new task can need one that is from before tasks waited for others.

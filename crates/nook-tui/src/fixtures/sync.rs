@@ -7,6 +7,7 @@ use nook_core::issue::agreement::{Agreement, AgreementPlan};
 use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
 use nook_core::protocol::Request;
 use nook_core::subscription::LiveTasks;
+use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::*;
@@ -569,25 +570,39 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     assert!(is_open, "the answer is about another dialog");
 }
 
+/// The cell where `words` begin on the screen of 80 columns.
+fn cell_of(app: &mut App, words: &str) -> Cell {
+    let drawn = render(app, NARROW.0, NARROW.1);
+    let rows = text(&drawn);
+    let mut rows = (0..).zip(rows.lines());
+    let (row, line) = rows.find(|(_, line)| line.contains(words)).unwrap();
+    let (before, _) = line.split_once(words).unwrap();
+    let column = u16::try_from(before.chars().count()).unwrap();
+    drawn[(column, row)].clone()
+}
+
 #[test]
 fn the_button_to_agree_stands_out_only_while_it_does_something() {
     let mut app = sync_text(Scheme::Dark, NARROW);
-    let button = |app: &mut App| {
-        let drawn = render(app, NARROW.0, NARROW.1);
-        let rows = text(&drawn);
-        let (row, line) = { rows.lines().enumerate() }
-            .find(|(_, line)| line.contains("a agree"))
-            .unwrap();
-        let (before, _) = line.split_once("a agree").unwrap();
-        let column = u16::try_from(before.chars().count()).unwrap();
-        drawn[(column, u16::try_from(row).unwrap())].bg
-    };
+    let button = |app: &mut App| cell_of(app, "a agree").bg;
     let stands_out = button(&mut app);
     type_keys(&mut app, "a");
     let (_, then) = asked(&mut app);
     assert_ne!(button(&mut app), stands_out);
     respond(&mut app, then, Err("no daemon"));
     assert_eq!(button(&mut app), stands_out);
+}
+
+#[test]
+fn the_dialog_has_another_color_if_there_is_nothing_to_agree_to() {
+    let title = |agreement| {
+        let mut app = with_plan(Scheme::Dark, NARROW, plan_of(TEXT, agreement));
+        cell_of(&mut app, "issue #53").fg
+    };
+    let waits = title(Agreement::Missing);
+    assert_eq!(title(Agreement::Outdated), waits);
+    assert_ne!(title(Agreement::NotNeeded), waits);
+    assert_eq!(title(Agreement::Given), title(Agreement::NotNeeded));
 }
 
 #[test]

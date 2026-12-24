@@ -1,1 +1,90 @@
-{"type":"event","seq":18,"task":7,"recorded_at_ms":1700000000018,"kind":"config_recorded","data":{"config_commit":"c0f1","max_parallel":1,"agents":[{"name":"plain","kind":"claude-code","command":"claude","args":["{prompt}"],"interactive_args":["{prompt}"],"sandbox":{"hosts":[],"write":[],"localhost":false},"prompt":"/skill {task}","timeout_ms":60000,"file":"home"}],"gates":[{"name":"test","command":"cargo test","timeout_ms":30000,"on_fail":"review","exclusive":true,"file":"project"}],"protect":[{"paths":["docs/spec/**"],"added":false,"reason":"people approve the specs","file":"project"}],"forbid":{"off":["gh"],"own":[{"commands":["terraform apply *"],"reason":"it changes the servers"}]},"risk":[{"paths":["Cargo.lock"],"level":"high","reason":"dependency change","file":"home"}],"auto_pull_request":true,"worktree":{"base":"main","setup":null,"setup_timeout_ms":10000,"copy":[".env"],"shared":["target"]},"env":["API_KEY"]}}
+{
+  "type": "event",
+  "seq": 18,
+  "task": 7,
+  "recorded_at_ms": 1700000000018,
+  "kind": "config_recorded",
+  "data": {
+    "config_commit": "c0f1",
+    "max_parallel": 1,
+    "agents": [
+      {
+        "name": "plain",
+        "kind": "claude-code",
+        "command": "claude",
+        "args": [
+          "{prompt}"
+        ],
+        "interactive_args": [
+          "{prompt}"
+        ],
+        "sandbox": {
+          "hosts": [],
+          "write": [],
+          "localhost": false
+        },
+        "prompt": "/skill {task}",
+        "timeout_ms": 60000,
+        "file": "home"
+      }
+    ],
+    "gates": [
+      {
+        "name": "test",
+        "command": "cargo test",
+        "timeout_ms": 30000,
+        "on_fail": "review",
+        "exclusive": true,
+        "file": "project"
+      }
+    ],
+    "protect": [
+      {
+        "paths": [
+          "docs/spec/**"
+        ],
+        "added": false,
+        "reason": "people approve the specs",
+        "file": "project"
+      }
+    ],
+    "forbid": {
+      "off": [
+        "gh"
+      ],
+      "own": [
+        {
+          "commands": [
+            "terraform apply *"
+          ],
+          "reason": "it changes the servers"
+        }
+      ]
+    },
+    "risk": [
+      {
+        "paths": [
+          "Cargo.lock"
+        ],
+        "level": "high",
+        "reason": "dependency change",
+        "file": "home"
+      }
+    ],
+    "auto_pull_request": true,
+    "worktree": {
+      "base": "main",
+      "setup": null,
+      "setup_timeout_ms": 10000,
+      "copy": [
+        ".env"
+      ],
+      "shared": [
+        "target"
+      ]
+    },
+    "env": [
+      "API_KEY"
+    ]
+  }
+}

@@ -94,18 +94,13 @@ fn not_stoppable(id: TaskId, state: TaskState) -> Error {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::sync::Arc;
     use std::time::Duration;
 
-    use nook_test_support::{FakeAgent, Step, TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, Step, TempHome};
     use tokio::time::timeout;
 
     use crate::lock::ProjectLock;
-    use crate::paths::NookDir;
-    use crate::project::ProjectName;
-    use crate::scheduler::{NewTask, Scheduler, Work};
-    use crate::store::EventStore;
-    use crate::supervisor::Supervisor;
+    use crate::scheduler::fixture::App;
     use crate::task::TaskState;
 
     /// A run records the Error of its agent before it compares the refs, which needs the
@@ -119,19 +114,14 @@ mod tests {
             .step(Step::WaitForFile(gate.clone()))
             .exit(1)
             .write_to(home.path());
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.write_nook_toml(&format!(
+        let nook_toml = format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
             agent.path().display()
-        ));
-        repo.commit("initial commit");
-        let nook = NookDir::new(home.nook_dir());
-        let project: ProjectName = "app".parse().unwrap();
-        home.register_project("app", repo.path());
-        let store = EventStore::open(&nook, &project).unwrap();
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+        );
+        let app = App::in_home(home, &nook_toml);
+        let (scheduler, project) = (&app.scheduler, &app.project);
+        let store = app.open_store();
         let mut recorded = scheduler.0.stores.subscribe();
         let mut reach = async |id, state| {
             let reached = async {
@@ -142,17 +132,15 @@ mod tests {
             let in_time = timeout(Duration::from_secs(60), reached).await.is_ok();
             assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
         };
-        let prompt = "a prompt".to_owned();
-        let request = scheduler.request(NewTask::new(project.clone(), Work::Prompt(prompt)));
-        let id = request.await.unwrap().id;
+        let id = app.request().await;
         // The refs to compare with are read by then, so the lock is free.
         reach(id, TaskState::Running).await;
-        let lock = ProjectLock::acquire(&nook.project_lock(&project)).unwrap();
+        let lock = ProjectLock::acquire(&app.nook.project_lock(project)).unwrap();
         fs::write(gate, "").unwrap();
         reach(id, TaskState::Error).await;
         let events = store.events(id).unwrap();
 
-        let stopped = scheduler.stop(&project, id).await;
+        let stopped = scheduler.stop(project, id).await;
 
         assert_eq!(
             stopped.unwrap_err().to_string(),

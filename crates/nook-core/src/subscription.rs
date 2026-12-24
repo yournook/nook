@@ -89,42 +89,7 @@ impl LiveTasks {
                     task.tell(Some(activity));
                 }
             }
-            Response::Welcome { .. }
-            | Response::Pong
-            | Response::Task(_)
-            | Response::TasksRequested { .. }
-            | Response::TasksRefused { .. }
-            | Response::InterruptRequested
-            | Response::FinishRequested
-            | Response::Changes { .. }
-            | Response::Tasks { .. }
-            | Response::TaskDetails(_)
-            | Response::TaskCleaned { .. }
-            | Response::OpenIssues(_)
-            | Response::Issue(_)
-            | Response::IssuesSynced { .. }
-            | Response::IssuesPlanned { .. }
-            | Response::AgreementPlan(_)
-            | Response::AgreementRecorded
-            | Response::TaskDecided { .. }
-            | Response::TaskDropped { .. }
-            | Response::FixPlan(_)
-            | Response::PullRequestPlan(_)
-            | Response::PullRequest { .. }
-            | Response::MergePlan(_)
-            | Response::IssueDraft(_)
-            | Response::IssueOpened { .. }
-            | Response::LogsDeleted { .. }
-            | Response::ProjectRemoved
-            | Response::OperationAnswered(_)
-            | Response::RestartPlanned { .. }
-            | Response::Usage { .. }
-            | Response::RefreshRequested
-            | Response::SessionResized(_)
-            | Response::SessionOutput { .. }
-            | Response::SessionEnded
-            | Response::Trial(_)
-            | Response::Error { .. } => {}
+            _ => {}
         }
     }
 

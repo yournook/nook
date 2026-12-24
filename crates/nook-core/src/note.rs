@@ -182,22 +182,14 @@ fn clean(text: &str) -> String {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
-    use std::time::UNIX_EPOCH;
 
     use nook_test_support::TempHome;
 
     use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
-    use crate::event::{AgentNote, Decider, Decision, Event, RecordedEvent, StateChanged, Verdict};
+    use crate::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
+    use crate::store::fixture::{self, note, recorded};
+    use crate::task::TaskState;
     use crate::task::history::History;
-    use crate::task::{TaskId, TaskState};
-
-    fn note(text: &str) -> AgentNote {
-        AgentNote {
-            text: text.to_owned(),
-            is_cut: false,
-            is_complete: true,
-        }
-    }
 
     fn incomplete(text: &str) -> AgentNote {
         AgentNote {
@@ -399,19 +391,12 @@ mod tests {
 
         let change = |from, to, verdict: Option<Verdict>| {
             Event::StateChanged(StateChanged {
-                from,
-                to,
-                reason: "test".to_owned(),
                 decision: verdict.map(|verdict| Decision {
                     by: Decider::User,
                     commit: "c0ffee".to_owned(),
                     verdict,
                 }),
-                retry: None,
-                interrupted: false,
-                back_from: None,
-                more_time: Vec::new(),
-                usage_limit: None,
+                ..fixture::change(from, to, "test")
             })
         };
         let left = |text: &str| Event::NoteLeft(note(text));
@@ -419,7 +404,7 @@ mod tests {
         let rejected = Verdict::Rejected {
             reason: "no".to_owned(),
         };
-        let events: Vec<RecordedEvent> = [
+        let events = recorded([
             left("a"),
             change(Verifying, Failed, None),
             change(Failed, Preparing, None),
@@ -430,16 +415,7 @@ mod tests {
             left("c"),
             change(Verifying, NeedsReview, None),
             change(NeedsReview, Passed, Some(approved)),
-        ]
-        .into_iter()
-        .zip(1..)
-        .map(|(event, seq)| RecordedEvent {
-            seq,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event,
-        })
-        .collect();
+        ]);
 
         let unread = |end| History::read(events[..end].to_vec()).unread_notes;
         assert_eq!(unread(5), [(1, note("a")), (2, note("b"))]);

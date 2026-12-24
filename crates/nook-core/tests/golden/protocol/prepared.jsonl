@@ -1,2 +1,69 @@
-{"type":"event","seq":12,"task":7,"recorded_at_ms":1700000000012,"kind":"worktree_prepared","data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"shared":[{"path":"target","target":"/repo/target"}]}}
-{"type":"event","seq":13,"task":7,"recorded_at_ms":1700000000013,"kind":"worktree_prepared","data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"shared":[{"path":"target","target":"/repo/target"}],"made":{"entries":[{"ignore":"/node_modules/","as_a_whole":true},{"ignore":"/shelf.egg-info/","as_a_whole":false}],"files":[{"path":"shelf.egg-info/PKG-INFO","sha256":"ba5e"}],"links":[{"path":"shelf.egg-info/latest","target":"PKG-INFO"}],"directories":["node_modules"]}}}
+{
+  "type": "event",
+  "seq": 12,
+  "task": 7,
+  "recorded_at_ms": 1700000000012,
+  "kind": "worktree_prepared",
+  "data": {
+    "copied": [
+      {
+        "path": ".env",
+        "sha256": "5ec2e7"
+      }
+    ],
+    "shared": [
+      {
+        "path": "target",
+        "target": "/repo/target"
+      }
+    ]
+  }
+}
+{
+  "type": "event",
+  "seq": 13,
+  "task": 7,
+  "recorded_at_ms": 1700000000013,
+  "kind": "worktree_prepared",
+  "data": {
+    "copied": [
+      {
+        "path": ".env",
+        "sha256": "5ec2e7"
+      }
+    ],
+    "shared": [
+      {
+        "path": "target",
+        "target": "/repo/target"
+      }
+    ],
+    "made": {
+      "entries": [
+        {
+          "ignore": "/node_modules/",
+          "as_a_whole": true
+        },
+        {
+          "ignore": "/shelf.egg-info/",
+          "as_a_whole": false
+        }
+      ],
+      "files": [
+        {
+          "path": "shelf.egg-info/PKG-INFO",
+          "sha256": "ba5e"
+        }
+      ],
+      "links": [
+        {
+          "path": "shelf.egg-info/latest",
+          "target": "PKG-INFO"
+        }
+      ],
+      "directories": [
+        "node_modules"
+      ]
+    }
+  }
+}

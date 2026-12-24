@@ -1,6 +1,45 @@
-{"type":"draft_issue","project":"app","task":7}
-{"type":"draft_issue","project":"app","task":7,"run":2}
-{"type":"open_issue","project":"app","task":7,"run":1,"repository":"yournook/app","title":"the docs","body":"the docs\nare wrong\n\n---\nFrom a note.\n"}
-{"type":"issue_draft","run":1,"repository":"yournook/app","title":"the docs","body":"the docs\nare wrong\n\n---\nFrom a note.\n"}
-{"type":"issue_opened","run":1,"number":61,"url":"https://github.com/yournook/app/issues/61"}
-{"type":"event","seq":30,"task":7,"recorded_at_ms":1700000000030,"kind":"issue_opened","data":{"run":1,"number":61,"url":"https://github.com/yournook/app/issues/61"}}
+{
+  "type": "draft_issue",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "draft_issue",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "open_issue",
+  "project": "app",
+  "task": 7,
+  "run": 1,
+  "repository": "yournook/app",
+  "title": "the docs",
+  "body": "the docs\nare wrong\n\n---\nFrom a note.\n"
+}
+{
+  "type": "issue_draft",
+  "run": 1,
+  "repository": "yournook/app",
+  "title": "the docs",
+  "body": "the docs\nare wrong\n\n---\nFrom a note.\n"
+}
+{
+  "type": "issue_opened",
+  "run": 1,
+  "number": 61,
+  "url": "https://github.com/yournook/app/issues/61"
+}
+{
+  "type": "event",
+  "seq": 30,
+  "task": 7,
+  "recorded_at_ms": 1700000000030,
+  "kind": "issue_opened",
+  "data": {
+    "run": 1,
+    "number": 61,
+    "url": "https://github.com/yournook/app/issues/61"
+  }
+}

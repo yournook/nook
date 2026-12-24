@@ -86,8 +86,13 @@ impl Requests {
         for (heading, part) in parts {
             let _ = write!(text, "\n## {heading}\n\n{}\n", part.trim_end());
         }
-        text + "\n## What the user asks for now\n\n" + now.trim_end()
+        text + &asked_now(now)
     }
+}
+
+/// The last part of a text for an agent: `now` with its heading.
+pub(crate) fn asked_now(now: &str) -> String {
+    format!("\n## What the user asks for now\n\n{}", now.trim_end())
 }
 
 #[cfg(test)]

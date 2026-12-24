@@ -1,16 +1,17 @@
 //! What the tests of the store share with those of the features that record in it.
 
 use std::path::PathBuf;
+use std::time::UNIX_EPOCH;
 
 use nook_test_support::TempHome;
 use rusqlite::Connection;
 
-use crate::event::{AgentNote, StateChanged, TaskCreated};
+use crate::event::{AgentNote, Event, RecordedEvent, StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::queue::Priority;
 use crate::store::EventStore;
-use crate::task::TaskState;
+use crate::task::{TaskId, TaskState};
 
 pub(crate) struct Fixture {
     _temp: TempHome,
@@ -72,6 +73,19 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         more_time: Vec::new(),
         usage_limit: None,
     }
+}
+
+/// These events of task 1 as the store returns them, numbered from 1 on.
+pub(crate) fn recorded(events: impl IntoIterator<Item = Event>) -> Vec<RecordedEvent> {
+    let numbered = (1..).zip(events);
+    numbered
+        .map(|(seq, event)| RecordedEvent {
+            seq,
+            task: TaskId::new(1).unwrap(),
+            recorded_at: UNIX_EPOCH,
+            event,
+        })
+        .collect()
 }
 
 pub(crate) fn note(text: &str) -> AgentNote {

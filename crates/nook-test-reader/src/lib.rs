@@ -14,6 +14,7 @@
 mod go;
 mod javascript;
 mod python;
+mod ruby;
 mod walk;
 
 pub use walk::{Language, Place, Role, Scope};
@@ -25,6 +26,7 @@ const LANGUAGES: &[&Language] = &[
     &javascript::TYPESCRIPT,
     &javascript::TSX,
     &python::PYTHON,
+    &ruby::RUBY,
 ];
 
 /// What is found in one version of a file.
@@ -71,7 +73,7 @@ pub struct Test {
     /// formatted.
     pub conditions: Vec<String>,
     /// The markers of its file and its class. What they do is in `is_ignored` and in
-    /// `conditions` too. Only Python has them.
+    /// `conditions` too. Only Python and Ruby have them.
     pub markers: Vec<Marker>,
     /// Whether it passes only if it panics. Only Rust has this.
     pub should_panic: bool,

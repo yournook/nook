@@ -32,6 +32,8 @@ mod details;
 mod drop;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
+#[path = "../first_task.rs"]
+mod first_task;
 #[path = "../fix.rs"]
 mod fix;
 #[path = "../follow.rs"]

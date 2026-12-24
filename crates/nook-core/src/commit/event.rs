@@ -32,9 +32,7 @@ pub struct DiffSummary {
 pub struct FileChange {
     /// The path of the file, relative to the repository root.
     pub path: String,
-    /// Whether the base does not have the file. Events older than this field do not tell, so
-    /// their files count as changed.
-    #[serde(default)]
+    /// Whether the base does not have the file.
     pub is_new: bool,
     /// Lines added, or `None` for a binary file.
     pub added: Option<u64>,

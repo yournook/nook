@@ -31,9 +31,9 @@ const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
 
 // The sections of Phase 1 are not read anymore. These say how to write them now.
 const AGENT_IS_A_LIST: &str =
-    "[agent] is now a list: write [[agent]] and give it a `name`, such as name = \"main\"";
-const GATE_IS_A_LIST: &str =
-    "[[gate.check]] is now [[gate]]: write [[gate]] for each check and keep its keys";
+    "the agents are a list: write [[agent]] and give it a `name`, such as name = \"main\"";
+const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
+     keep its keys";
 
 const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 

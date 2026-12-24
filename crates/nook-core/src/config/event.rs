@@ -26,21 +26,13 @@ pub struct ConfigRecorded {
     pub agents: Vec<Agent>,
     /// The gates, each with the file it is from.
     pub gates: Vec<Gate>,
-    /// The rules for protected files, each with the file it is from. Events older
-    /// than this field have none.
-    #[serde(default)]
+    /// The rules for protected files, each with the file it is from.
     pub protect: Vec<Protect>,
-    /// The commands that the agent must not run. Events older than this field have no
-    /// rules of the user, and every default applies.
-    #[serde(default)]
+    /// The commands that the agent must not run.
     pub forbid: Rules,
-    /// The rules for the risk, each with the file it is from. Events older than
-    /// this field have none.
-    #[serde(default)]
+    /// The rules for the risk, each with the file it is from.
     pub risk: Vec<RiskRule>,
-    /// Whether Nook pushes the task on its own when it has passed. Events older than
-    /// this field say no, so that an update pushes no task from before it.
-    #[serde(default)]
+    /// Whether Nook pushes the task on its own when it has passed.
     pub auto_pull_request: bool,
     /// How the worktree was prepared. After a retry that prepared it again, `copy`
     /// and `shared` also name what an earlier run had put there.
@@ -85,12 +77,11 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use std::collections::BTreeMap;
     use std::num::NonZeroUsize;
     use std::time::Duration;
 
     use nook_agent::{Kind, Sandbox};
-    use nook_shell::{Decision, DefaultRule, Rule, Rules};
+    use nook_shell::{DefaultRule, Rule, Rules};
 
     use super::ConfigRecorded;
     use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
@@ -149,26 +140,6 @@ pub(crate) mod samples {
                 shared: vec!["target".into()],
             },
             env: vec!["API_KEY".to_owned()],
-        }
-    }
-
-    #[test]
-    fn a_recorded_rule_for_protected_files_from_before_added_also_protects_new_ones() {
-        let mut recorded = serde_json::to_value(sample_config()).unwrap();
-        let rule = recorded["protect"][0].as_object_mut().unwrap();
-        rule.remove("added").unwrap();
-        let old: ConfigRecorded = serde_json::from_value(recorded).unwrap();
-        assert!(old.protect[0].added);
-    }
-
-    #[test]
-    fn a_configuration_from_before_there_were_forbidden_commands_has_the_defaults() {
-        let mut recorded = serde_json::to_value(sample_config()).unwrap();
-        recorded.as_object_mut().unwrap().remove("forbid").unwrap();
-        let old: ConfigRecorded = serde_json::from_value(recorded).unwrap();
-        for line in ["git push", "gh pr merge", "nook run"] {
-            let decision = old.forbid.check(line, &BTreeMap::new());
-            assert!(matches!(decision, Decision::Forbidden(_)), "{line}");
         }
     }
 

@@ -231,7 +231,7 @@ mod tests {
                     state: TaskState::Preparing,
                     reason: "started".to_owned(),
                     prompt: Some("Send the mail".to_owned()),
-                    agent: None,
+                    agent: Some("fake".to_owned()),
                     scope: Vec::new(),
                     interactive: false,
                     issue: None,

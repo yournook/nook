@@ -486,7 +486,7 @@ fn again(talks: bool) -> Retry {
     Retry {
         prompt: None,
         agent: "plain".to_owned(),
-        interactive: Some(talks),
+        interactive: talks,
         fix: Vec::new(),
     }
 }

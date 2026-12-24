@@ -162,7 +162,7 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: "e1".to_owned(),
-            timeout: None,
+            timeout: Duration::from_mins(1),
             taken_from: None,
         })
     }
@@ -351,7 +351,7 @@ mod tests {
         Event::StateChanged(change.unwrap().with_retry(Retry {
             prompt: None,
             agent: "plain".to_owned(),
-            interactive: Some(true),
+            interactive: true,
             fix: Vec::new(),
         }))
     }
@@ -397,11 +397,7 @@ mod tests {
     fn after_a_fix_that_changed_nothing_a_check_can_go_on_as_the_details_offer_it() {
         let mut all = vec![config("make test", ".env")];
         all.extend(ended());
-        let Event::CheckResult(mut timed_out) = result("test", CheckOutcome::TimedOut) else {
-            unreachable!("it is a result");
-        };
-        timed_out.timeout = Some(Duration::from_mins(1));
-        all.push(Event::CheckResult(timed_out));
+        all.push(result("test", CheckOutcome::TimedOut));
         all.push(changed(TaskState::Verifying, Trigger::CheckFailed));
         all.push(talk());
         all.push(changed(TaskState::Preparing, Trigger::PreparationSucceeded));

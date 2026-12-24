@@ -62,7 +62,7 @@ impl Scheduler {
                 let retry = Retry {
                     prompt,
                     agent: agent.name.clone(),
-                    interactive: Some(history.was_created_to_talk()),
+                    interactive: history.was_created_to_talk(),
                     fix: Vec::new(),
                 };
                 Ok(Again {

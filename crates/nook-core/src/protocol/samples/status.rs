@@ -64,7 +64,7 @@ fn sample_details() -> TaskDetails {
         agent_prompt: Some("/skill fix it".to_owned()),
         agent_runs: vec![AgentReport {
             run: 1,
-            agent: Some("plain".to_owned()),
+            agent: "plain".to_owned(),
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             added: sample_extended(),

@@ -43,18 +43,14 @@ pub struct PullRequestStatus {
     pub comments: Vec<Comment>,
     /// Whether GitHub has more checks, reviews, or comments than were asked for.
     pub has_more: bool,
-    /// Whether it is a draft, which GitHub does not merge. False for one that was recorded
-    /// before this field.
-    #[serde(default)]
+    /// Whether it is a draft, which GitHub does not merge.
     pub is_draft: bool,
     /// What the rules of the repository say about a merge of `commit`.
-    #[serde(default)]
     pub rules: Rules,
     /// Whether GitHub has registered the checks of `commit`: it lists one, or it had
     /// [`CHECKS_REGISTERED_WITHIN`] to do so after the push, or after it first named a commit
     /// that Nook did not push. Until then, a commit without checks may only not have them
     /// yet.
-    #[serde(default)]
     pub checks_registered: bool,
 }
 
@@ -64,11 +60,10 @@ pub(crate) const CHECKS_REGISTERED_WITHIN: Duration = Duration::from_secs(120);
 
 /// What the rules of a repository say about merging a pull request, apart from its checks
 /// and conflicts.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Rules {
-    /// GitHub has not decided yet, or was not asked about it.
-    #[default]
+    /// GitHub has not decided yet.
     Unknown,
     /// None of them stops the merge.
     Met,
@@ -220,8 +215,7 @@ pub struct Comment {
     /// Its text. A long one ends with `…`.
     pub body: String,
     /// Whether its author belongs to the repository: its owner, a member of its
-    /// organization, or a collaborator. False for one that was recorded before this field.
-    #[serde(default)]
+    /// organization, or a collaborator.
     pub by_member: bool,
 }
 

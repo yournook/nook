@@ -757,7 +757,7 @@ mod tests {
     fn asked(run: u32, prompt: &str) -> AgentReport {
         AgentReport {
             agent_prompt: Some(format!("/skill {prompt}\n\nWhat Nook adds.")),
-            ..AgentReport::new(run, Some("fake".to_owned()), Some(prompt.to_owned()))
+            ..AgentReport::new(run, "fake".to_owned(), Some(prompt.to_owned()))
         }
     }
 
@@ -833,7 +833,7 @@ mod tests {
                 outcome: CheckOutcome::Passed,
                 exit_code: Some(0),
                 duration: Duration::ZERO,
-                timeout: None,
+                timeout: Duration::from_secs(60),
                 taken_from: None,
                 commit: "c0ffee".to_owned(),
                 config_commit: "c0f1".to_owned(),

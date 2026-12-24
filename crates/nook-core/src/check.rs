@@ -450,7 +450,7 @@ async fn run_one(
         commit: run.commit.to_owned(),
         config_commit: run.config.config_commit.clone(),
         env_hash: run.environment.hash().to_string(),
-        timeout: Some(check.timeout),
+        timeout: check.timeout,
         taken_from: None,
     };
     store.record_check(run.task.id, result.clone())?;

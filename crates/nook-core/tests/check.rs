@@ -145,7 +145,7 @@ impl Fixture {
                 commit: self.commit.clone(),
                 config_commit: "the base commit".to_owned(),
                 env_hash: self.environment.hash().to_string(),
-                timeout: Some(Duration::from_secs(1)),
+                timeout: Duration::from_secs(1),
                 taken_from: None,
             },
         }
@@ -549,7 +549,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             commit: fixture.commit.clone(),
             config_commit: "the base commit".to_owned(),
             env_hash: fixture.environment.hash().to_string(),
-            timeout: Some(LONG),
+            timeout: LONG,
             taken_from: None,
         }]
     );
@@ -586,7 +586,7 @@ async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_
     });
     assert_eq!(
         (&*results[1].name, results[1].outcome, results[1].timeout),
-        ("second", CheckOutcome::Passed, Some(LONG))
+        ("second", CheckOutcome::Passed, LONG)
     );
     assert_eq!(results[1].taken_from, None);
     // The new run writes its files to a directory of its own.

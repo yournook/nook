@@ -268,8 +268,8 @@ pub struct Task {
     pub state: TaskState,
     /// Why the task entered its current state.
     pub reason: String,
-    /// What the agent is asked to do. `None` for a task recorded without a
-    /// prompt.
+    /// What the agent is asked to do. `None` if the user started a conversation
+    /// without a prompt.
     pub prompt: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,

@@ -324,6 +324,7 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
                 let worktree = home.path().join(format!("worktree-{id}"));
                 TaskCreated::new(Trigger::RunAtLimit, branch, worktree, "queued".to_owned())
                     .expect("the task can start so")
+                    .with_agent("fake".to_owned())
                     .with_prompt("a prompt".to_owned())
             })
             .expect("the task should be created");

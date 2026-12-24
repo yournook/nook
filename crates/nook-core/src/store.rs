@@ -60,62 +60,19 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// connection held it up.
 const WAL_RETRY: Duration = Duration::from_millis(5);
 
-const SCHEMA: &str = include_str!("store/schema.sql");
-
-/// The tables of the issues. A database from before version 34 has none of them, and one
-/// from before 58 may lack `agreed_issues`.
-const ISSUES: &str = include_str!("store/issues.sql");
-
-/// The tables of the stop and of the refs that runs read. A database of [`VERSION`] can lack
-/// them, because that was not raised for them.
-const LATER: &str = concat!(
+/// The tables of the events, of the issues, of the stop, and of the refs that runs read.
+const SCHEMA: &str = concat!(
+    include_str!("store/schema.sql"),
+    include_str!("store/issues.sql"),
     include_str!("store/stop.sql"),
     include_str!("store/refs_read.sql")
 );
 
-/// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
-/// [`Event::RefsRead`], 34 added [`ISSUES`], 35
-/// [`Subject::MovedTests`](crate::event::Subject::MovedTests), 36
-/// [`Event::ProcessesLeft`], 37 added [`TaskCreated::after`] and
-/// [`TaskState::Waiting`], 38 added [`Event::IssueChanged`] and
-/// [`Event::IssueUpdated`], 39 added [`Event::AgentExtended`] and
-/// [`Agent::kind`](crate::config::Agent::kind), 40 added
-/// [`TaskCreated::priority`] and [`Event::Rescheduled`], 41 added
-/// [`FileChange::is_new`](crate::event::FileChange::is_new) and
-/// [`Protect::added`](crate::config::Protect::added), 42 added
-/// [`Event::OperationRefused`], [`Event::SessionReported`], and
-/// [`Event::AgentUnheard`], 43 added [`Event::StartConflicted`] and
-/// [`WorktreeCreated::contains`](crate::event::WorktreeCreated::contains), 44 added
-/// [`Event::ChangesTaken`], [`Event::UpdatePrepared`], and
-/// [`SignalKind::EarlierTaskChanged`](crate::event::SignalKind::EarlierTaskChanged), 45
-/// added [`Agent::sandbox`](crate::config::Agent::sandbox) and
-/// [`AgentExtended::sandbox`](crate::event::AgentExtended::sandbox), 46 added
-/// [`Event::UpdateConflicted`] and
-/// [`Fault::EarlierConflict`](crate::fix::Fault::EarlierConflict), 47 added
-/// [`SignalKind::TestFocused`](crate::event::SignalKind::TestFocused), 49 added the kind
-/// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
-/// [`OtherTask::task`](crate::event::OtherTask::task) optional, 51 added
-/// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
-/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), 53 added
-/// [`Sandbox::write`](crate::config::Sandbox::write) and
-/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
-/// [`Event::PriorityChanged`] and
-/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), 57 added
-/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit), and 58 added the
-/// table `agreed_issues`,
-/// [`IssueChange::needs_agreement`](crate::event::IssueChange::needs_agreement),
-/// [`Subject::Refs`](crate::event::Subject::Refs), and
-/// [`RefsChanged::heard`](crate::event::RefsChanged::heard).
+/// The version of [`SCHEMA`] and of the events, and the only one that this nook reads.
 ///
 /// Only a release raises it, once for everything that changed since the last one, see
 /// `docs/releases.md`.
-const VERSION: u32 = 58;
-
-/// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
-/// opened, so that an older nook refuses it from then on. The ones below 32 are those of
-/// the databases that also had a table of the tasks. Nook was not released before, so it
-/// does not read them. A later version must read those from 32 on.
-const OLDEST: u32 = 32;
+const VERSION: u32 = 59;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";
@@ -201,7 +158,7 @@ impl Stores {
             recorded: self.recorded.clone(),
             folded,
         };
-        store.configure().in_db(&store.path)?;
+        store.configure()?;
         store.create_schema()?;
         Ok(store)
     }
@@ -495,8 +452,12 @@ impl EventStore {
         Stores::new(nook.clone()).open(project)
     }
 
-    fn configure(&self) -> rusqlite::Result<()> {
-        self.conn.busy_timeout(BUSY_TIMEOUT)?;
+    /// Sets up the connection. Fails before that changes the database if this nook does not
+    /// read it.
+    fn configure(&self) -> Result<(), Error> {
+        let path = &self.path;
+        self.conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
+        has_schema(&self.conn, path)?;
         // SQLite does not call the busy handler when another connection is
         // setting up the WAL, which it does whenever the last connection of a
         // database has closed and a new one opens. Opens at the same moment,
@@ -512,37 +473,35 @@ impl EventStore {
                 {
                     thread::sleep(WAL_RETRY);
                 }
-                other => break other?,
+                other => break other.in_db(path)?,
             }
         };
         if mode != "wal" {
             tracing::warn!(
-                database = %self.path.display(),
+                database = %path.display(),
                 mode,
                 "could not switch the database to WAL mode"
             );
         }
-        self.conn.pragma_update(None, "synchronous", "full")
+        self.conn
+            .pragma_update(None, "synchronous", "full")
+            .in_db(path)
     }
 
-    /// Creates the schema in a database that is empty, and gives one of an older version
-    /// that this nook reads the current one.
+    /// Creates the schema in a database that is empty.
     fn create_schema(&mut self) -> Result<(), Error> {
         let path = &self.path;
         // Looks first, so that a database that has it is opened without waiting for the
         // write lock.
-        if version_of(&self.conn, path)? == Some(VERSION) {
-            return self.conn.execute_batch(LATER).in_db(path);
+        if has_schema(&self.conn, path)? {
+            return Ok(());
         }
         let tx = begin(&mut self.conn).in_db(path)?;
         // Another connection may have created it meanwhile.
-        match version_of(&tx, path)? {
-            Some(VERSION) => return Ok(()),
-            Some(_) => {}
-            None => tx.execute_batch(SCHEMA).in_db(path)?,
+        if has_schema(&tx, path)? {
+            return Ok(());
         }
-        tx.execute_batch(ISSUES).in_db(path)?;
-        tx.execute_batch(LATER).in_db(path)?;
+        tx.execute_batch(SCHEMA).in_db(path)?;
         tx.pragma_update(None, "user_version", VERSION)
             .in_db(path)?;
         tx.commit().in_db(path)
@@ -996,13 +955,12 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The version of the schema that the database has, or `None` if it is empty.
+/// Whether the database has the schema, or is empty.
 ///
 /// # Errors
 ///
-/// Fails if a version of nook that this one does not read, or another program, made the
-/// database.
-fn version_of(conn: &Connection, path: &Path) -> Result<Option<u32>, Error> {
+/// Fails if another version of nook, or another program, made the database.
+fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
     let (version, content): (u32, u32) = conn
         .query_row(
             "SELECT user_version, (SELECT count(*) FROM sqlite_schema) FROM pragma_user_version",
@@ -1012,14 +970,15 @@ fn version_of(conn: &Connection, path: &Path) -> Result<Option<u32>, Error> {
         .in_db(path)?;
     let database = path.display();
     match version {
-        OLDEST..=VERSION => Ok(Some(version)),
-        0 if content == 0 => Ok(None),
+        VERSION => Ok(true),
+        0 if content == 0 => Ok(false),
         0 => Err(Error::other(format!(
             "the database {database} was not made by nook{}",
             start_again(path)
         ))),
-        1..OLDEST => Err(Error::other(format!(
-            "the database {database} was made by an older nook, whose tasks this one cannot read{}",
+        1..VERSION => Err(Error::other(format!(
+            "the database {database} was made by an older version of nook, and this one cannot \
+             read or convert it{}",
             start_again(path)
         ))),
         _ => Err(Error::other(format!(
@@ -1177,8 +1136,8 @@ fn if_unreadable(source: &rusqlite::Error, database: &Path) -> String {
 fn start_again(database: &Path) -> String {
     let dir = database.parent().unwrap_or(database);
     format!(
-        "; to start again without its tasks, run `nook daemon stop` and move {} away, which leaves \
-         every branch",
+        "; to start again without its tasks, run `nook daemon stop` and move away or delete the \
+         directory {}; the branches and the pull requests of the tasks stay",
         dir.display()
     )
 }
@@ -1193,7 +1152,7 @@ mod tests {
     use tokio::sync::watch;
 
     use super::fixture::{Fixture, change, created};
-    use super::{EVENTS_OF_TASK, EventStore, OLDEST, SCHEMA, Stores, VERSION};
+    use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
     use crate::Error;
     use crate::config::OnFail;
     use crate::dependency::Holder;
@@ -1223,7 +1182,7 @@ mod tests {
             commit: "c0ffee".to_owned(),
             config_commit: "ba5e".to_owned(),
             env_hash: "e1".to_owned(),
-            timeout: None,
+            timeout: Duration::from_secs(60),
             taken_from: None,
         }
     }
@@ -1618,6 +1577,7 @@ mod tests {
                 "worktree": "/n/worktrees/app/nook-1",
                 "state": "preparing",
                 "reason": "started",
+                "agent": "fake",
             })
         );
         assert_eq!(rows[1].0, "check_result");
@@ -1632,6 +1592,7 @@ mod tests {
                 "commit": "c0ffee",
                 "config_commit": "ba5e",
                 "env_hash": "e1",
+                "timeout_ms": 60000,
             })
         );
         assert_eq!(rows[2].0, "worktree_prepared");
@@ -1951,41 +1912,43 @@ mod tests {
         assert_eq!(fixture.open().tasks().unwrap().len(), 1);
     }
 
-    /// The error of opening a database that `content` made, which stays as it was.
+    /// The error of opening a database that `content` made, whose directory stays as it was.
     fn refused(content: &str) -> String {
         let fixture = Fixture::new();
         let path = fixture.nook.database(&fixture.project);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let dir = path.parent().unwrap();
+        std::fs::create_dir_all(dir).unwrap();
         let other = rusqlite::Connection::open(&path).unwrap();
         other.execute_batch(content).unwrap();
-        let holds = || -> (u32, String) {
-            let sql = "SELECT (SELECT user_version FROM pragma_user_version), \
-                       (SELECT group_concat(sql) FROM sqlite_schema)";
-            let holds = other.query_row(sql, [], |row| Ok((row.get(0)?, row.get(1)?)));
-            holds.unwrap()
+        drop(other);
+        let files = || -> Vec<(PathBuf, Vec<u8>)> {
+            let entries = std::fs::read_dir(dir).unwrap();
+            let files = entries.map(|entry| entry.unwrap().path());
+            files
+                .map(|file| (file.clone(), std::fs::read(file).unwrap()))
+                .collect()
         };
-        let before = holds();
+        let before = files();
 
         let error = EventStore::open(&fixture.nook, &fixture.project).unwrap_err();
 
-        assert_eq!(holds(), before);
-        let dir = path.parent().unwrap().to_str().unwrap();
-        error.to_string().replace(dir, "DIR")
+        assert!(files() == before, "the directory has changed");
+        error.to_string().replace(dir.to_str().unwrap(), "DIR")
     }
 
     const START_AGAIN: &str = "; to start again without its tasks, run `nook daemon stop` and \
-                               move DIR away, which leaves every branch";
+                               move away or delete the directory DIR; the branches and the pull \
+                               requests of the tasks stay";
 
     #[test]
     fn a_database_from_another_version_of_nook_is_refused() {
-        // The last one with a table of tasks, and the first one.
-        for version in [OLDEST - 1, 1] {
-            let old = format!(
-                "{SCHEMA} CREATE TABLE tasks (id INTEGER PRIMARY KEY, state TEXT) STRICT; \
-                 PRAGMA user_version = {version};"
-            );
-            let says = "the database DIR/nook.db was made by an older nook, whose tasks this one \
-                        cannot read";
+        // The one before this one, and the first one, in the mode that Nook gives a database and
+        // in another one.
+        for (version, mode) in [(VERSION - 1, "wal"), (1, "delete")] {
+            let old =
+                format!("PRAGMA journal_mode = {mode}; {SCHEMA} PRAGMA user_version = {version};");
+            let says = "the database DIR/nook.db was made by an older version of nook, and this \
+                        one cannot read or convert it";
             assert_eq!(refused(&old), format!("{says}{START_AGAIN}"));
         }
         let (newer, supported) = (VERSION + 1, VERSION);
@@ -1995,55 +1958,6 @@ mod tests {
              {supported}; upgrade nook"
         );
         assert_eq!(refused(&new), says);
-    }
-
-    #[test]
-    fn a_database_of_the_oldest_version_that_is_read_keeps_its_tasks_and_gets_the_current_one() {
-        let fixture = Fixture::new();
-        let mut store = fixture.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        store
-            .conn
-            .pragma_update(None, "user_version", OLDEST)
-            .unwrap();
-        // It is from before there were issues in it.
-        store
-            .conn
-            .execute_batch("DROP TABLE issues; DROP TABLE agreed_issues; DROP TABLE issue_sync;")
-            .unwrap();
-        drop(store);
-
-        let mut store = fixture.open();
-
-        let old = store.task(id).unwrap();
-        assert_eq!(old.branch, "nook/1");
-        assert_eq!(store.issues().unwrap(), []);
-        assert!(store.agreed_issues().unwrap().is_empty());
-        assert_eq!(store.issue_sync().unwrap(), None);
-
-        // A new task can need one that is from before tasks waited for others.
-        let new = |id: TaskId, trigger, _| {
-            let worktree = PathBuf::from(format!("/w/{id}"));
-            TaskCreated::new(trigger, format!("nook/{id}"), worktree, "new".to_owned())
-        };
-        let waits = store.request_task(ONE_SLOT, false, &[id], &[], new);
-        let waits = waits.unwrap();
-        assert_eq!(waits.state, TaskState::Waiting);
-        let held = Holder {
-            task: id,
-            state: old.state,
-        };
-        assert_eq!(waits.held_back_by, [held]);
-        assert_eq!(store.task(waits.id).unwrap(), waits);
-        let passes = change(old.state, TaskState::Passed, "it passed");
-        store.change_state(id, passes).unwrap();
-        let next = store.start_next(ONE_SLOT).unwrap();
-        assert_eq!(next.map(|task| task.id), Some(waits.id));
-        let version: u32 = store
-            .conn
-            .pragma_query_value(None, "user_version", |row| row.get(0))
-            .unwrap();
-        assert_eq!(version, VERSION);
     }
 
     #[test]

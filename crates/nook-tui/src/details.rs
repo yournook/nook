@@ -1474,11 +1474,8 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
         (CheckOutcome::Failed, Some(code)) => (("✗", Tone::Bad), format!("  exit code {code}")),
         (CheckOutcome::Failed, None) => (("✗", Tone::Bad), "  killed".to_owned()),
         (CheckOutcome::TimedOut, _) => {
-            let why = result.did_not_finish();
-            (
-                ("✗", Tone::Bad),
-                format!("  {}", why.as_deref().unwrap_or("timed out")),
-            )
+            let why = result.did_not_finish().unwrap_or_default();
+            (("✗", Tone::Bad), format!("  {why}"))
         }
     };
     match details.given_limit(result) {
@@ -1970,7 +1967,7 @@ mod tests {
         let limit = Duration::from_mins(90);
         let (overview, _) = did_not_finish();
         let mut finished = checked(results(&overview), "mutants", 0, OnFail::Fail);
-        finished.details.checks[0].result.timeout = Some(limit);
+        finished.details.checks[0].result.timeout = limit;
         let stopped = timed_out(results(&overview), "slow", limit);
         for (name, mut results, row) in [
             ("mutants", finished, "mutants  with your limit 90m"),
@@ -2595,19 +2592,6 @@ mod tests {
         let shown = screen(&mut app);
         assert!(shown.contains("It did not run."), "{shown}");
         assert!(!shown.contains("It has not run yet."), "{shown}");
-    }
-
-    #[test]
-    fn a_task_from_before_the_names_were_recorded_lists_only_the_gates_that_began() {
-        for (overview, results) in [third_gate_runs(), second_gate_failed()] {
-            let mut app = opened(overview, without_names(results), &named);
-            let shown = screen(&mut app);
-            assert!(shown.contains("✓ format"), "{shown}");
-            assert!(shown.contains(" lint "), "{shown}");
-            for other in ["mutants", "coverage", "did not run"] {
-                assert!(!shown.contains(other), "{other}: {shown}");
-            }
-        }
     }
 
     #[test]

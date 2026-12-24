@@ -14,12 +14,11 @@ pub struct WorktreeCreated {
     /// The commit that the task branch started at, which the changes of every run
     /// are counted against.
     pub base_commit: String,
-    /// The tasks whose changes that commit has, because this one needs them. Empty in
-    /// events older than this field.
+    /// The tasks whose changes that commit has, because this one needs them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contains: Vec<TaskId>,
     /// The commit of the base branch that GitHub named, if the task started with it because
-    /// the branch here did not have it. `None` in events older than this field.
+    /// the branch here did not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_github: Option<String>,
 }
@@ -30,7 +29,7 @@ impl EventStore {
     /// # Errors
     ///
     /// Fails if there is no such task or SQLite fails.
-    pub(crate) fn record_worktree_created(
+    pub fn record_worktree_created(
         &mut self,
         id: TaskId,
         created: WorktreeCreated,

@@ -48,7 +48,7 @@ pub(crate) fn timed_out(results: Results, name: &str, limit: Duration) -> Result
         check.result.outcome = CheckOutcome::TimedOut;
         check.result.exit_code = None;
         check.result.duration = limit;
-        check.result.timeout = Some(limit);
+        check.result.timeout = limit;
     }
     results
 }
@@ -93,12 +93,6 @@ pub(crate) fn unfinished(mut results: Results, gates: &[(&str, UnfinishedState)]
             state,
         })
         .collect();
-    results
-}
-
-/// `results` as they are for a run from before Nook recorded the names of its gates.
-pub(crate) fn without_names(mut results: Results) -> Results {
-    results.details.unfinished_checks.clear();
     results
 }
 

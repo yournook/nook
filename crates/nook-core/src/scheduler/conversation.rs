@@ -54,7 +54,7 @@ impl Scheduler {
                 let retry = Retry {
                     prompt: history.asked().map(str::to_owned),
                     agent: agent.name.clone(),
-                    interactive: Some(true),
+                    interactive: true,
                     fix: Vec::new(),
                 };
                 Ok(Again {

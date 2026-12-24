@@ -16,11 +16,10 @@ pub struct Rescheduled {
     /// The tasks that the user wants done before it starts.
     pub after: Vec<TaskId>,
     /// Whether the user named the priority, also if it stayed the same. The labels of the
-    /// issue do not change it from then on. `false` in events older than this field.
+    /// issue do not change it from then on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sets_priority: bool,
-    /// The name of the agent for the run that has not started, if the user named one. `None`
-    /// in events older than this field.
+    /// The name of the agent for the run that has not started, if the user named one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }

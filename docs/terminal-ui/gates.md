@@ -39,7 +39,6 @@ gates  ✓ fmt  ✓ clippy  ⠹ test 1m 20s  · mutants
 
 - **The names are those of the run.** If you change `nook.toml` while the gates run, only a later run has the new ones.
 - **If there is no room in the box,** the gates that passed are left out first, and then those that have not run. `+2 more` says how many are missing.
-- A run from before Nook recorded the names shows only the gates that were started.
 
 ## Exclusive gates
 

@@ -16,10 +16,8 @@ pub struct Retry {
     pub prompt: Option<String>,
     /// The name of the agent of this run.
     pub agent: String,
-    /// Whether the user talks to the agent in this run. `None` in events older than
-    /// this field, whose run is like the one before.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub interactive: Option<bool>,
+    /// Whether the user talks to the agent in this run.
+    pub interactive: bool,
     /// What the agent is to fix, if the person let it fix something. The prompt is then
     /// the one that they confirmed, most of which Nook wrote.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

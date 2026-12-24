@@ -16,6 +16,7 @@ use nook_core::event::{
     CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
     MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
     RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    WorktreeCreated,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -96,7 +97,7 @@ impl Fixture {
                     state: task.state,
                     reason: task.reason.to_owned(),
                     prompt: task.request.map(|(_, prompt)| prompt.to_owned()),
-                    agent: task.request.map(|(agent, _)| agent.to_owned()),
+                    agent: Some(task.request.map_or("plain", |(agent, _)| agent).to_owned()),
                     scope: Vec::new(),
                     interactive: false,
                     issue: task.issue.clone(),
@@ -120,6 +121,7 @@ impl Fixture {
             store.record_agent_prompt(id, prompted).expect("recorded");
         }
         if let Some(files) = task.files {
+            { store.record_worktree_created(id, worktree()) }.expect("recorded");
             let commit = CommitRecorded {
                 commit: "c0ffee".to_owned(),
                 created: !files.is_empty(),
@@ -343,7 +345,7 @@ struct Recorded {
     /// How it goes on from `state`, before anything else is recorded.
     then: &'static [(Trigger, &'static str)],
     files: Option<Vec<FileChange>>,
-    /// Every check of the run, or none as in a task from before they were recorded.
+    /// Every check of the run, or none if its checks did not begin.
     planned: &'static [(&'static str, OnFail)],
     checks: Vec<CheckResult>,
     /// What those left running, by the number of the check.
@@ -576,6 +578,14 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
     }
 }
 
+fn worktree() -> WorktreeCreated {
+    WorktreeCreated {
+        base_commit: "ba5e".to_owned(),
+        contains: Vec::new(),
+        from_github: None,
+    }
+}
+
 fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64) -> CheckResult {
     CheckResult {
         name: name.to_owned(),
@@ -586,7 +596,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         commit: "c0ffee".to_owned(),
         config_commit: "c0f1".to_owned(),
         env_hash: "e1".to_owned(),
-        timeout: Some(Duration::from_secs(600)),
+        timeout: Duration::from_secs(600),
         taken_from: None,
     }
 }
@@ -784,8 +794,8 @@ fn a_database_that_cannot_be_read_stays_as_it_is_and_the_error_says_how_to_go_on
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stderr = stderr_of(&output);
     let advice = format!(
-        "to start again without its tasks, run `nook daemon stop` and move {} away, which \
-         leaves every branch",
+        "to start again without its tasks, run `nook daemon stop` and move away or delete the \
+         directory {}; the branches and the pull requests of the tasks stay",
         dir.display()
     );
     assert!(stderr.contains(&advice), "{stderr}");
@@ -1051,26 +1061,25 @@ fn a_phase_1_database_is_refused_as_it_is_until_its_directory_is_moved_away() {
     let old = rusqlite::Connection::open(&database).expect("it should open");
     old.execute_batch(&PHASE_1.replace("{home}", home))
         .expect("the old database should be written");
+    drop(old);
+    let before = fs::read(&database).expect("it was written");
     let _stop = StopDaemon(&fixture.home);
 
     for args in [&["status"][..], &["status", "1"], &["run", "do it"]] {
         let refused = fixture.nook(args);
         assert!(!refused.status.success());
         let advice = format!(
-            "nook.db was made by an older nook, whose tasks this one cannot read; to start again \
-             without its tasks, run `nook daemon stop` and move {} away",
+            "nook.db was made by an older version of nook, and this one cannot read or convert it; \
+             to start again without its tasks, run `nook daemon stop` and move away or delete the \
+             directory {}; the branches and the pull requests of the tasks stay",
             dir.display()
         );
         let error = stderr_of(&refused);
         assert!(error.contains(&advice), "{error}");
     }
-    let count = |table: &str| -> u32 {
-        let sql = format!("SELECT count(*) FROM {table}");
-        old.query_row(&sql, [], |row| row.get(0))
-            .expect("it is there")
-    };
-    // The queued task did not start.
-    assert_eq!((count("tasks"), count("events")), (3, 14));
+    // The queued task did not start either.
+    let after = fs::read(&database).expect("it is there");
+    assert!(after == before, "the database has changed");
 
     fixture.stdout(&["daemon", "stop"]);
     fs::rename(dir, fixture.home.path().join("old")).expect("it should be moved");

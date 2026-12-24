@@ -17,7 +17,7 @@ use crate::theme::Scheme;
 pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> AgentReport {
     AgentReport {
         run,
-        agent: Some(agent.to_owned()),
+        agent: agent.to_owned(),
         prompt: Some(prompt.to_owned()),
         agent_prompt: Some(whole.to_owned()),
         added: AgentExtended::default(),
@@ -47,7 +47,7 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
         details.runs = last.run;
         // The gates of `results` are those of the first run.
         details.settled_in_run = (last.run > 1).then_some(1);
-        (details.agent, details.prompt) = (last.agent, last.prompt);
+        (details.agent, details.prompt) = (Some(last.agent), last.prompt);
         details.agent_prompt = last.agent_prompt;
     }
     details.agent_runs = runs;

@@ -89,13 +89,13 @@ pub struct TaskDetails {
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
-    /// The name of the agent of its last run, or `None` for a task older than
-    /// this field.
+    /// The name of the agent of its last run, or `None` for a task without one, in which
+    /// Nook tries the gates.
     pub agent: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
-    /// What the user wrote for the last run of the agent, or `None` for a task
-    /// older than this field and for an interactive run without a prompt.
+    /// What the user wrote for the last run of the agent, or `None` for an interactive run
+    /// without a prompt.
     pub prompt: Option<String>,
     /// The issue on GitHub that the task was made from, with its text as the agent gets it.
     pub issue: Option<Issue>,
@@ -126,14 +126,14 @@ pub struct TaskDetails {
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
-    /// `checks`. A run that began before Nook recorded the names of its checks has none.
+    /// `checks`. A run has none until its checks begin.
     pub unfinished_checks: Vec<UnfinishedCheck>,
     /// The limits that the user gave gates of the task when they did not finish, the
     /// last one for each gate. They apply to the runs since, instead of those of the
     /// `nook.toml`.
     pub limits: Vec<GateLimit>,
     /// The risk of the changes, once every check of the last run has ended and
-    /// none failed the task. `None` for a task that was checked before this field.
+    /// none failed the task.
     pub risk: Option<Risk>,
     /// Why a person has to look at the task although no check failed, in
     /// order, as found in the last run. They stay when the person has decided.
@@ -222,7 +222,7 @@ impl TaskDetails {
     #[must_use]
     pub fn given_limit(&self, result: &CheckResult) -> Option<Duration> {
         let given = self.limits.iter().find(|limit| limit.name == result.name)?;
-        result.timeout.filter(|timeout| *timeout == given.timeout)
+        (result.timeout == given.timeout).then_some(given.timeout)
     }
 
     /// The checks of the run that decides the state of the task that did not finish
@@ -234,11 +234,9 @@ impl TaskDetails {
         let checks = self.checks.iter().filter(|check| check.run == run);
         let timed_out = checks.filter(|check| check.result.outcome == CheckOutcome::TimedOut);
         timed_out
-            .filter_map(|check| {
-                Some(GateLimit {
-                    name: check.result.name.clone(),
-                    timeout: limit::suggested(check.result.timeout?),
-                })
+            .map(|check| GateLimit {
+                name: check.result.name.clone(),
+                timeout: limit::suggested(check.result.timeout),
             })
             .collect()
     }
@@ -272,10 +270,9 @@ impl StartedAt {
 pub struct AgentReport {
     /// The run of the task, counted from 1.
     pub run: u32,
-    /// The name of the agent, or `None` for a task older than this field.
-    pub agent: Option<String>,
-    /// What the user wrote, or `None` for a task older than this field and for an
-    /// interactive run without a prompt.
+    /// The name of the agent.
+    pub agent: String,
+    /// What the user wrote, or `None` for an interactive run without a prompt.
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
@@ -357,7 +354,7 @@ pub struct OperationsLog {
 
 impl AgentReport {
     /// A run whose agent has not started.
-    pub(crate) fn new(run: u32, agent: Option<String>, prompt: Option<String>) -> Self {
+    pub(crate) fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
             run,
             agent,
@@ -382,8 +379,8 @@ pub struct CheckReport {
     pub step: String,
     /// The run that the check belongs to, counted from 1.
     pub run: u32,
-    /// The command of the gate that ran, or `None` for a task from before the settings were
-    /// recorded. Only the daemon knows it.
+    /// The command of the gate that ran, or `None` if the settings of the run have no such
+    /// gate. Only the daemon knows it.
     #[serde(skip)]
     pub command: Option<String>,
     /// The recorded result.
@@ -444,7 +441,7 @@ pub struct StepLog {
     /// The run that the step belongs to, counted from 1.
     pub run: u32,
     /// What a person calls the step: the name of the check, `setup`, or `agent`.
-    /// The same as `step` for a check whose name was not recorded.
+    /// The same as `step` for a check whose log is there before its start was recorded.
     pub name: String,
     /// Whether the step has ended, so that its files no longer change.
     pub ended: bool,
@@ -486,7 +483,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     }
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
-        (last.agent, last.prompt, last.agent_prompt)
+        (Some(last.agent), last.prompt, last.agent_prompt)
     });
     // Each comparison of a run is with its start, so the last one has all of them.
     let compared = history.runs.iter().filter_map(|run| run.ref_changes.last());
@@ -712,7 +709,11 @@ mod tests {
                 PathBuf::from("/w"),
                 "run".to_owned(),
             );
-            let task = store.create_task(|_| created.unwrap()).unwrap();
+            let created = TaskCreated {
+                agent: Some("plain".to_owned()),
+                ..created.unwrap()
+            };
+            let task = store.create_task(|_| created).unwrap();
             let logs = nook.task_logs(&project, task.id);
             Self {
                 _home: home,
@@ -774,7 +775,7 @@ mod tests {
                 commit: "c0ffee".to_owned(),
                 config_commit: "c0f1".to_owned(),
                 env_hash: "e1".to_owned(),
-                timeout: None,
+                timeout: Duration::from_secs(60),
                 taken_from: None,
             };
             self.store.record_check(self.task.id, result).unwrap();
@@ -807,7 +808,7 @@ mod tests {
                 retry: Some(Retry {
                     prompt: None,
                     agent: "plain".to_owned(),
-                    interactive: Some(interactive),
+                    interactive,
                     fix: Vec::new(),
                 }),
                 ..change.unwrap()
@@ -1066,7 +1067,7 @@ mod tests {
             ]
         );
         assert_eq!(details.task.state, TaskState::NeedsReview);
-        // These runs are from before the names of the checks were recorded.
+        // The runs of this fixture record no settings, and so no names of checks.
         assert_eq!(details.unfinished_checks, []);
     }
 

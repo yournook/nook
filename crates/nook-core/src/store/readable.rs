@@ -3,17 +3,16 @@
 
 use rusqlite::{Connection, OpenFlags};
 
-use super::{InDatabase as _, version_of};
+use super::{InDatabase as _, has_schema};
 use crate::Error;
 use crate::paths::NookDir;
 use crate::project::Registry;
 
-/// Fails if this nook cannot read the database of a project. Changes none of them, also not
-/// one that [`EventStore::open`](super::EventStore::open) would give its own version.
+/// Fails if this nook cannot read the database of a project. Changes none of them.
 ///
 /// # Errors
 ///
-/// Fails if a newer nook has changed a database, and if one or the registry cannot be read.
+/// Fails if another version of nook made a database, and if one or the registry cannot be read.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
         let path = nook.database(&project.name);
@@ -22,7 +21,7 @@ pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
             continue;
         }
         let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY);
-        version_of(&conn.in_db(&path)?, &path)?;
+        has_schema(&conn.in_db(&path)?, &path)?;
     }
     Ok(())
 }
@@ -35,10 +34,10 @@ mod tests {
     use super::ensure_readable;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
-    use crate::store::{EventStore, OLDEST, VERSION};
+    use crate::store::{EventStore, VERSION};
 
     #[test]
-    fn a_database_is_readable_up_to_the_own_version_and_is_not_changed() {
+    fn only_a_database_of_the_own_version_is_readable_and_none_is_changed() {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
         ensure_readable(&nook).unwrap();
@@ -51,7 +50,8 @@ mod tests {
         assert!(!nook.database(&web).exists(), "none was created");
 
         drop(EventStore::open(&nook, &web).unwrap());
-        for (version, is_readable) in [(VERSION, true), (OLDEST, true), (VERSION + 1, false)] {
+        for (version, is_readable) in [(VERSION, true), (VERSION - 1, false), (VERSION + 1, false)]
+        {
             let conn = Connection::open(nook.database(&web)).unwrap();
             conn.pragma_update(None, "user_version", version).unwrap();
 

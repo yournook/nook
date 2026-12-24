@@ -91,7 +91,7 @@ impl Scheduler {
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
             Runs::Agent(retry, (starts, waits)) => {
-                let talks = retry.interactive.unwrap_or(task.interactive);
+                let talks = retry.interactive;
                 let limits = running.limits(&loaded.config);
                 store.request_retry(id, &limits, talks, |hold| {
                     let change = match hold {

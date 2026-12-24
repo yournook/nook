@@ -18,7 +18,7 @@ impl Fixture {
     async fn agents_of(&self, number: u64) -> Vec<String> {
         let details = self.scheduler.task_details(&project(), id(number)).await;
         let runs = details.unwrap().agent_runs.into_iter();
-        runs.map(|run| run.agent.unwrap()).collect()
+        runs.map(|run| run.agent).collect()
     }
 
     async fn set_agent(&self, number: u64, agent: &str) -> Result<Task, Error> {

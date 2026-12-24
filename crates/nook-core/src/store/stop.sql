@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS project_stop (
+CREATE TABLE project_stop (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     data TEXT NOT NULL
 ) STRICT;

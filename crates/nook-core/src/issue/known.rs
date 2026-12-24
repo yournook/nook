@@ -149,7 +149,6 @@ pub struct LeftOut {
     pub reason: String,
     /// Whether it gets one once a person has agreed to its text, with
     /// [`Request::AgreeToIssue`](crate::protocol::Request::AgreeToIssue).
-    #[serde(default)]
     pub needs_agreement: bool,
 }
 
@@ -166,11 +165,9 @@ pub struct IssueSync {
     /// Why something could not be read the last time, or `None` if everything was.
     pub problem: Option<String>,
     /// The issues that would have a task if nothing kept them from it.
-    #[serde(default)]
     pub left_out: Vec<LeftOut>,
     /// The circles in which issues or tasks would wait for each other, such as `#1 needs #2
     /// needs #1`. What their tasks wait for stays as it was.
-    #[serde(default)]
     pub circles: Vec<String>,
 }
 

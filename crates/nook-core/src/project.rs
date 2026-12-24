@@ -1482,12 +1482,9 @@ mod tests {
         add_worktree(&repo, &worktree);
         let project = added(&nook, &repo, None);
         let copy = temp.path().join("copy");
-        let copied = std::process::Command::new("cp")
-            .arg("-R")
-            .args([&repo, &copy])
-            .status()
-            .unwrap();
-        assert!(copied.success());
+        let mut cp = std::process::Command::new("cp");
+        let copied = crate::spawn::output(cp.arg("-R").args([&repo, &copy])).unwrap();
+        assert!(copied.status.success());
 
         relocate(&nook, &project.name, &copy).unwrap();
 

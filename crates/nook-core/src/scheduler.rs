@@ -644,7 +644,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use nook_test_support::{TempHome, TestRepo, run_until_stopped};
+    use nook_test_support::{TempHome, TestRepo, run_until_stopped, wait_until};
     use tokio::sync::oneshot;
     use tokio::task::spawn_blocking;
     use tokio::time::{resume, timeout};
@@ -922,8 +922,12 @@ mod tests {
                 let recorded = scheduler.0.stores.subscribe();
                 let signal = recorded.borrow();
                 holds.send(()).unwrap();
-                block_until("the task is in Error", || {
-                    store.task(id).unwrap().state == TaskState::Error
+                // The signal of any other event would hold the run before Error.
+                wait_until(Duration::from_secs(60), || {
+                    match store.task(id).unwrap().state {
+                        TaskState::Error => Ok(()),
+                        state => Err((state, format!("{:?}", store.events(id).unwrap().last()))),
+                    }
                 });
                 let asked = spawn_blocking({
                     let scheduler = scheduler.clone();

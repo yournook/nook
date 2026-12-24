@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::agent::write_executable;
 use crate::git::git;
+use crate::process::output;
 use crate::repo::TestRepo;
 use crate::shared::{copy, once};
 use crate::shell::wait_while_exists;
@@ -683,17 +684,16 @@ impl FakeGitHub {
             json!({ "base": "main", "body": "", "draft": false, "head": branch, "title": "t" });
         let request_file = self.dir.join("request");
         fs::write(&request_file, request.to_string()).expect("the request should be written");
-        let output = Command::new(self.dir.join("bin/gh"))
-            .args([
-                "api",
-                "--hostname",
-                "github.com",
-                "repos/yournook/app/pulls",
-            ])
-            .args(["--method", "POST", "--input", "-"])
-            .stdin(File::open(&request_file).expect("the request should be there"))
-            .output()
-            .expect("gh should run");
+        let mut gh = Command::new(self.dir.join("bin/gh"));
+        gh.args([
+            "api",
+            "--hostname",
+            "github.com",
+            "repos/yournook/app/pulls",
+        ])
+        .args(["--method", "POST", "--input", "-"])
+        .stdin(File::open(&request_file).expect("the request should be there"));
+        let output = output(&mut gh).expect("gh should run");
         let answer: Value = serde_json::from_slice(&output.stdout)
             .unwrap_or_else(|_| panic!("refused: {}", String::from_utf8_lossy(&output.stderr)));
         answer["number"].as_u64().expect("it has a number")

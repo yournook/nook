@@ -98,24 +98,10 @@ impl Drop for Cleanup {
 /// Starts `nook daemon run` on `home` and waits until its socket accepts. The
 /// daemon binds the socket after recovery, so recovery is over then.
 fn start_daemon(home: &TempHome) -> Cleanup {
-    let mut daemon = Cleanup::new(
-        home.command(env!("CARGO_BIN_EXE_nook"))
-            .args(["daemon", "run"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("nook should start"),
-    );
+    let mut daemon = Cleanup::new(home.start_daemon(env!("CARGO_BIN_EXE_nook")));
     let socket = home.nook_dir().join("daemon.sock");
     wait_until(LONG, || {
-        if let Some(status) = daemon
-            .process
-            .try_wait()
-            .expect("the daemon should be waited for")
-        {
-            return Err(format!("the daemon exited early with {status}"));
-        }
+        home.assert_daemon_runs(&mut daemon.process);
         UnixStream::connect(&socket).map_err(|error| format!("cannot connect: {error}"))
     });
     daemon

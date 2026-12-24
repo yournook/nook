@@ -7,17 +7,19 @@
 //! The data of an event is in an `event.rs` next to the code of its feature, and
 //! [`Event`] has one line for each kind.
 //!
-//! A new kind of event is a new variant of [`Event`], added together with a higher
-//! `VERSION` in [`crate::store`]. An older nook then refuses the database as too new
+//! A new kind of event is a new variant of [`Event`]. The next release then has a higher
+//! `VERSION` in [`crate::store`], so that an older nook refuses the database as too new
 //! instead of failing on an event it cannot read.
 //!
 //! Events are also part of the wire protocol, where a client that follows a
-//! project receives them as they are recorded. A new kind of event therefore
-//! also raises [`crate::protocol::PROTOCOL_VERSION`], so that a client that
-//! does not know the kind never meets it.
+//! project receives them as they are recorded. After a new kind of event, the next
+//! release therefore also raises [`crate::protocol::PROTOCOL_VERSION`], so that a
+//! client that does not know the kind never meets it.
 //!
 //! A new [`TaskState`], a new [`SignalKind`], a new [`Subject`], and a new kind of agent
-//! ([`Agent::kind`](crate::config::Agent::kind)) need both too, because an older nook cannot read an event that names one.
+//! ([`Agent::kind`](crate::config::Agent::kind)) need both too, because an older nook cannot
+//! read an event that names one. The change itself raises neither, because then all open
+//! pull requests that do so would conflict. `docs/releases.md` says how a release does it.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

@@ -1,0 +1,90 @@
+# Make a release
+
+For the tag of a version, [a workflow](../.github/workflows/release.yml) builds `nook`, tries the files, and puts them into a draft on GitHub. It publishes nothing. You look at the draft and publish it.
+
+## Prepare the version
+
+Do this in one pull request, and merge it.
+
+1. Choose the version. Before 1.0, raise the second number if something works differently than before or was added, and the third if the release only repairs something.
+2. Set `version` in [Cargo.toml](../Cargo.toml), and run `cargo check`, which updates `Cargo.lock`. The first release is `0.1.0`, which is there already.
+3. [Raise the versions of the formats](#raise-the-versions-of-the-formats) if they changed.
+
+### Raise the versions of the formats
+
+`VERSION` in [store.rs](../crates/nook-core/src/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-core/src/protocol.rs) that of the messages between `nook` and its daemon. An older `nook` refuses what has a higher version, instead of failing at something that it does not know.
+
+Only a release raises them. If each pull request did, all open ones would conflict. So look at what changed since the last release, here `v0.1.0`:
+
+```sh
+git diff v0.1.0 -- crates/nook-core/src/store/ crates/nook-core/tests/golden/protocol/
+```
+
+| What changed | What to raise, by one |
+| --- | --- |
+| A table in `store/*.sql` | `VERSION` |
+| An event in the golden files: a new kind, a new field, or a new value, such as a state, a signal, or a kind of agent | `VERSION` and `PROTOCOL_VERSION` |
+| Another message in the golden files | `PROTOCOL_VERSION` |
+
+If nothing of this changed, leave both as they are. Raise each one once, however much changed. Say in the comment above `VERSION` what is new, and then write the golden files again, because two messages contain `PROTOCOL_VERSION`:
+
+```sh
+UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::
+```
+
+For `0.1.0`, both have been raised for everything up to #464. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
+
+## Try the workflow
+
+Push the commit to a branch whose name begins with `release-test/`:
+
+```sh
+git push origin HEAD:refs/heads/release-test/1
+```
+
+This also works for a branch that is not merged, because GitHub runs the workflow as it is in the pushed commit. The run does the same as for a tag, but the draft is called `test-v<version>-<number of the run>` and is marked as a pre-release. Nobody but you and others with write access can see it. Delete the draft and the branch afterwards:
+
+```sh
+gh release delete test-v0.1.0-123456 --yes
+git push origin --delete release-test/1
+```
+
+## Make the draft
+
+1. Check that CI passed for the commit on `main` that you want to release, including the last nightly run, which tests `main` on macOS.
+2. Tag that commit, and push the tag. The tag is a `v` and the version in `Cargo.toml`. The workflow refuses any other.
+
+   ```sh
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+3. Wait for the workflow "Release". If a job failed for a reason outside of the repository, run the failed jobs again. If there is a draft already, delete it first.
+
+## Check the draft
+
+1. The draft has seven files: four archives, `install.sh`, `nook.rb`, and `SHA256SUMS`.
+2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what a user does not notice, join what belongs together, and begin with what somebody has to do after the update. If `VERSION` was raised, say that an older `nook` cannot open the database any more. For the first release, write the notes yourself.
+3. Install from the files of the draft on your own machine, and run a task:
+
+   ```sh
+   gh release download v0.1.0 --dir /tmp/nook-draft
+   NOOK_DOWNLOAD_URL=file:///tmp/nook-draft sh /tmp/nook-draft/install.sh
+   nook --version
+   ```
+
+If something is wrong, delete the draft and the tag, repair it on `main`, and begin again. After a release is published, never change its files or its tag. Make a new version instead.
+
+## Publish
+
+1. Publish the draft on GitHub as the latest release. From then on, [the command to install Nook](install.md) gets it.
+2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are filled in from the files of the release. Then `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
+3. After the first release, take the note at the top of [Install Nook](install.md) out.
+
+## Update an action
+
+The workflow names each action by its commit, because a tag can be moved to other code. To update one, look up the commit of the new version, and write the version behind it as a comment:
+
+```sh
+gh api repos/actions/checkout/commits/v5.0.0 --jq .sha
+```

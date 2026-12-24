@@ -78,8 +78,8 @@
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
-//! two versions use to find out that they differ. Change them never. Change
-//! [`PROTOCOL_VERSION`] for everything else.
+//! two versions use to find out that they differ. Change them never. For
+//! everything else, the next release raises [`PROTOCOL_VERSION`].
 //!
 //! [`Request`] and [`Response`] have the fields of every message, and
 //! [`Engine::handle`] says what the daemon does for each request. A type of its own is in
@@ -87,8 +87,8 @@
 //!
 //! The wire format is stable: the golden files in
 //! `tests/golden/protocol/` fix the JSON of every message, so changing
-//! it fails a test. Change [`PROTOCOL_VERSION`] when the change is not
-//! backward compatible.
+//! it fails a test. The next release raises [`PROTOCOL_VERSION`] if the change
+//! is not backward compatible.
 //!
 //! This module has no I/O. [`Session`] turns one line into one [`Reply`], so
 //! the protocol is testable without a socket.
@@ -132,8 +132,9 @@ use crate::worktree::{DropOutcome, Outcome};
 #[cfg(test)]
 pub(crate) mod samples;
 
-/// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 78;
+/// The version of this protocol. The handshake fails if the two sides differ. Only a release
+/// raises it, once for everything that changed since the last one, see `docs/releases.md`.
+pub const PROTOCOL_VERSION: u32 = 79;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].

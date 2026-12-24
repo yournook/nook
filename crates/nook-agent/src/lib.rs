@@ -7,8 +7,8 @@
 //! This crate starts no process and does not need the core, so its tests are quick.
 //!
 //! A new kind is a module with an [`Adapter`] and one item in `ADAPTERS` in `kind.rs`. An
-//! older nook cannot read what was recorded with it, so it also needs a higher `VERSION` in
-//! the `store.rs` of the core and a higher `PROTOCOL_VERSION`.
+//! older nook cannot read what was recorded with it, so the next release raises `VERSION` in
+//! the `store.rs` of the core and `PROTOCOL_VERSION`.
 
 mod adapter;
 mod claude_code;

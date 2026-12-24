@@ -22,10 +22,10 @@ use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
-    wait_until_exists,
+    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of,
+    stdout_of, wait_until, wait_until_exists, write_executable,
 };
-use rustix::process::{Signal, kill_process};
+use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
@@ -44,6 +44,13 @@ macro_rules! for_every_kind {
             $(#[test]
             fn $test() {
                 super::$test(nook_test_support::Cli::Codex);
+            })*
+        }
+
+        mod opencode {
+            $(#[test]
+            fn $test() {
+                super::$test(nook_test_support::Cli::OpenCode);
             })*
         }
     };
@@ -95,6 +102,7 @@ impl Fixture {
         let exec = match cli {
             Cli::ClaudeCode => "",
             Cli::Codex => "'exec', ",
+            Cli::OpenCode => "'run', ",
         };
         let program = format!(
             "command = \"{}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n\
@@ -248,13 +256,22 @@ fn bash(command: &str) -> (&'static str, Value) {
     ("Bash", json!({ "command": command }))
 }
 
+/// What `nook hook` gets from `cli` before a command.
+fn question(cli: Cli) -> Value {
+    let input = json!({ "command": "true" });
+    match cli {
+        Cli::ClaudeCode | Cli::Codex => json!({
+            "hook_event_name": "PreToolUse", "cwd": "/w", "tool_name": "Bash", "tool_input": input,
+        }),
+        Cli::OpenCode => json!({
+            "event": "execute.before", "cwd": "/w", "tool": "shell", "input": input,
+        }),
+    }
+}
+
 /// Runs `nook hook` as `cli` does before a command.
 fn ask(cli: Cli, home: &TempHome, secret: &str, args: &[&str]) -> Output {
-    let call = json!({
-        "hook_event_name": "PreToolUse", "cwd": "/w", "tool_name": "Bash",
-        "tool_input": { "command": "true" },
-    });
-    hook(cli, home, secret, args, &call)
+    hook(cli, home, secret, args, &question(cli))
 }
 
 /// Runs `nook hook` as `cli` does, with `message` as its input.
@@ -312,6 +329,20 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
             ("spawn_agent", json!({ "any": "thing" })),
             json!({ "kind": "subagent", "description": "spawn_agent" }),
         )],
+        Cli::OpenCode => vec![
+            (
+                ("read", json!({ "path": "/w/b" })),
+                json!({ "kind": "read", "path": "/w/b" }),
+            ),
+            (
+                ("webfetch", json!({ "url": "https://example.com" })),
+                json!({ "kind": "web", "target": "https://example.com" }),
+            ),
+            (
+                ("subagent", json!({ "description": "Look", "prompt": "p" })),
+                json!({ "kind": "subagent", "description": "Look" }),
+            ),
+        ],
     };
     let (own_calls, own_forms): (Vec<_>, Vec<_>) = own.into_iter().unzip();
     let mut calls = vec![bash("echo hi"), cli.write("/w/a")];
@@ -504,7 +535,7 @@ fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
 fn shown_end(cli: Cli, end: &'static str) -> &'static str {
     match cli {
         Cli::ClaudeCode => end,
-        Cli::Codex => "allowed",
+        Cli::Codex | Cli::OpenCode => "allowed",
     }
 }
 
@@ -575,7 +606,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
         ended("call-5", "succeeded"),
         asked("call-6", &command(&last)),
     ];
-    if cli == Cli::Codex {
+    if cli != Cli::ClaudeCode {
         expected.retain(|line| line["type"] != "ended");
     }
     assert_eq!(lines_of_first_run(&text), expected);
@@ -665,6 +696,10 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
                  {}/trust.toml to ~/.codex/config.toml",
                 files.display()
             ),
+            Cli::OpenCode => ". OpenCode did not load the plugin of Nook, or got no message: \
+                              check that `opencode --version` says 2, and look for \"plugin\" in \
+                              ~/.local/share/opencode/log/opencode.log"
+                .to_owned(),
         };
         format!(
             "every check passed, but {} never told Nook in run {run} that it had started, so Nook \
@@ -748,17 +783,20 @@ fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations(cli:
 
 fn a_message_that_asks_nothing_never_blocks_the_agent(cli: Cli) {
     let home = TempHome::new();
-    let events = match cli {
-        Cli::ClaudeCode => &["SessionStart", "PostToolUse"][..],
-        Cli::Codex => &["SessionStart"],
+    let start = json!({ "hook_event_name": "SessionStart" });
+    let messages = match cli {
+        Cli::ClaudeCode => vec![
+            start,
+            json!({ "hook_event_name": "PostToolUse", "tool_use_id": "call-1" }),
+        ],
+        Cli::Codex => vec![start],
+        Cli::OpenCode => vec![json!({ "event": "started" })],
     };
-    for event in events {
-        let message = json!({ "hook_event_name": event, "tool_use_id": "call-1" });
-
+    for message in messages {
         let output = hook(cli, &home, "s", &[], &message);
 
         // The agent would take 2 for a refusal.
-        assert_eq!(output.status.code(), Some(1), "{event}");
+        assert_eq!(output.status.code(), Some(1), "{message}");
         assert_eq!(stdout_of(&output), "");
         let stderr = stderr_of(&output);
         assert!(
@@ -795,6 +833,7 @@ fn a_run_changes_no_file_of_the_user(cli: Cli) {
     let dir = fixture.home.path().join(match cli {
         Cli::ClaudeCode => ".claude",
         Cli::Codex => ".codex",
+        Cli::OpenCode => ".config/opencode",
     });
     fs::create_dir_all(&dir).expect("the directory should be created");
     fs::write(dir.join("settings.json"), "{\"model\": \"haiku\"}").expect("it is written");
@@ -837,9 +876,90 @@ fn nothing_happens_once_nook_is_gone(cli: Cli) {
     let why = match cli {
         Cli::ClaudeCode => "onFailure is \"block\"",
         Cli::Codex => "configured to block continuation on failure",
+        Cli::OpenCode => "Nook could not be asked whether this is allowed: spawn ",
     };
     assert!(refusal.contains(why), "{refusal}");
     assert!(!made.exists());
+}
+
+/// `OpenCode` itself would wait for ever.
+#[test]
+fn opencode_blocks_an_operation_if_nook_never_answers() {
+    let fixture = Fixture::new(Cli::OpenCode);
+    let _stop = StopDaemon(&fixture.home);
+    let path = |name: &str| fixture.home.path().join(name);
+    let nook = path("nook");
+    let copied = Command::new("cp").arg(NOOK).arg(&nook).status();
+    assert!(copied.expect("cp should run").success());
+    let silent = format!("#!/bin/sh\nexec {}\n", run_until_stopped());
+    write_executable(&path("silent"), &silent);
+    let replace = format!(
+        "mv '{}' '{}'; touch '{}'",
+        path("silent").display(),
+        nook.display(),
+        path("agent/hurry").display()
+    );
+
+    let results = fixture.run_with(&nook, &[bash(&replace), fixture.make_and("made", "true")]);
+
+    assert_eq!(results[0].1, None);
+    let refusal = results[1].1.as_deref().expect("it should be blocked");
+    assert!(refusal.contains("it did not answer in time"), "{refusal}");
+    assert!(!fixture.has("made"));
+}
+
+/// Each command of `OpenCode` has a process group of its own, which Nook does not know.
+#[test]
+fn no_command_of_opencode_is_left_after_a_stop() {
+    let fixture = Fixture::new(Cli::OpenCode);
+    let _stop = StopDaemon(&fixture.home);
+    let file = fixture.home.path().join("pid").display().to_string();
+    let command = format!(
+        "echo $$ > '{file}.new'; mv '{file}.new' '{file}'; exec {}",
+        run_until_stopped()
+    );
+    fixture.agent.will_call(&[bash(&command)]);
+    fixture.nook(&["run", "do it"], 0);
+    let pid = wait_until(LONG, || fs::read_to_string(&file));
+    let pid = pid.trim().parse().ok().and_then(Pid::from_raw);
+    let pid = pid.expect("it is a pid");
+    assert!(is_alive(pid));
+
+    fixture.nook(&["task", "stop", "1"], 0);
+
+    wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("alive"));
+    let task = fixture.store().task(task_id()).expect("the task is read");
+    assert_eq!(task.state, TaskState::Error);
+}
+
+#[test]
+fn opencode_does_not_start_where_nook_could_not_stop_it_or_with_a_sandbox() {
+    let fixture = Fixture::new(Cli::OpenCode);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.agent.will_call(&[bash("true")]);
+    let configure = |sandbox: &str| {
+        fixture.repo.write_nook_toml(&format!(
+            "[[agent]]\nname = \"fake\"\nkind = \"opencode\"\ncommand = \"{}\"\n\
+             args = ['run', '--', '{{prompt}}']\n{sandbox}\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+            fixture.agent.path().display()
+        ));
+        fixture.repo.commit("change the agent");
+    };
+
+    configure("");
+    fixture.nook(&["run", "--wait", "do it"], 5);
+
+    let task = fixture.store().task(task_id()).expect("the task is read");
+    assert_eq!(task.state, TaskState::Error);
+    let start = "the agent cannot start: `--standalone` is missing in its args: ";
+    assert!(task.reason.starts_with(start), "{}", task.reason);
+
+    configure("sandbox = true\n");
+    let error = fixture.nook(&["run", "do it"], 1);
+    let reason = "OpenCode has no sandbox that Nook can turn on";
+    assert!(error.contains(reason), "{error}");
+    assert!(fixture.agent.results().is_err(), "the agent ran");
 }
 
 /// A daemon that answers the handshake and then says `answer` to every request, or nothing
@@ -928,8 +1048,7 @@ fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     let unknown = format!("what {} sent has an unknown form: ", cli.kind().title());
     assert_not_asked(&nothing, &unknown);
     let input = home.path().join("input.json");
-    let call = r#"{"hook_event_name":"PreToolUse","cwd":"/w","tool_name":"X","tool_input":{}}"#;
-    fs::write(&input, call).expect("it is written");
+    fs::write(&input, question(cli).to_string()).expect("it is written");
     let input = || Stdio::from(fs::File::open(&input).expect("the input should open"));
     let without_secret = hook("NOOK_HOOK_DIR", input());
     assert_not_asked(&without_secret, "there is no NOOK_HOOK_SECRET");

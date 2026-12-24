@@ -9,7 +9,14 @@ use serde::{Deserialize, Serialize};
 /// What a command could change to get out of the sandbox or to take over a login, below the
 /// home folder: the data of Nook, the settings of the agents with their hooks, the keys of SSH,
 /// and what macOS starts by itself.
-const PROTECTED: [&str; 5] = [".nook", ".claude", ".codex", ".ssh", "Library/LaunchAgents"];
+const PROTECTED: [&str; 6] = [
+    ".nook",
+    ".claude",
+    ".codex",
+    ".config/opencode",
+    ".ssh",
+    "Library/LaunchAgents",
+];
 
 /// A sandbox around the commands of an agent and what they start. The system itself limits
 /// where they can write and which hosts they can reach.
@@ -276,6 +283,7 @@ mod tests {
             ("~/.nook/projects", ".nook"),
             ("~/.claude", ".claude"),
             ("~/.codex", ".codex"),
+            ("~/.config", ".config/opencode"),
             ("~/.ssh/keys", ".ssh"),
             ("~/Library", "Library/LaunchAgents"),
         ] {

@@ -14,6 +14,7 @@ mod adapter;
 mod claude_code;
 mod codex;
 mod kind;
+mod opencode;
 mod operation;
 mod sandbox;
 pub mod text;

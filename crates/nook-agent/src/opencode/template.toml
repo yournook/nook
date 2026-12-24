@@ -1,0 +1,33 @@
+[[agent]]
+name = "opencode"
+# Which agent this is, so that Nook can refuse what is forbidden before it happens. Any
+# other agent works without this key. It has to be OpenCode 2. Nobody has tried this
+# kind with a real model yet.
+kind = "opencode"
+command = "opencode"
+# OpenCode has no sandbox. Its commands run as you, and can write and reach what you can.
+#
+# Without "--standalone", a server in the background can run the tools, where Nook can
+# neither refuse nor stop them. So Nook does not start the agent without it.
+#
+# "--auto" allows everything that OpenCode would ask you about, not only the commands of
+# the gates below. Without it, OpenCode refuses all of that when it works alone. To
+# allow less, take "--auto" out and commit an opencode.json with what the agent needs.
+# The last rule that matches counts:
+#   { "permissions": [
+#     { "action": "read", "resource": "*", "effect": "allow" },
+#     { "action": "edit", "resource": "*", "effect": "allow" },
+#     { "action": "shell", "resource": "npm test", "effect": "allow" } ] }
+args = ["run", "--standalone", "--auto", "--", "{prompt}"]
+# The arguments for `nook run --interactive`, where you talk to the agent in your
+# terminal. Here OpenCode asks you for permission. It is not known how it takes a first
+# prompt there, so start it without one and type it yourself. A conversation about a
+# task that has run needs a first prompt, and is refused until {prompt} is in here.
+interactive_args = ["--standalone"]
+# How long the agent may run. While you talk to it, only the time without any
+# input or output counts.
+timeout = "1h"
+# A text around {task}, which stands for what you wrote. The whole text replaces
+# {prompt} in the arguments. Without this key, it is only what you wrote. After it,
+# Nook tells an agent that you do not talk to how to leave a note for you.
+# prompt = "{task} Add a test for every change in behavior."

@@ -71,7 +71,13 @@ impl Fixture {
         let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
         write_executable(&agent, &script);
         // Each takes no notice of the arguments that Nook adds for its kind.
-        let deaf = [("claude-code", 2), ("codex", 5)].map(|(kind, added)| {
+        // OpenCode does not start without an argument of the user.
+        let deaf = [
+            ("claude-code", 2, ""),
+            ("codex", 5, ""),
+            ("opencode", 1, "\"--standalone\", "),
+        ];
+        let deaf = deaf.map(|(kind, added, own)| {
             let deaf = home.path().join(format!("deaf-{kind}.sh"));
             let script = format!(
                 "#!/bin/sh\nshift {added}\nexec '{}' \"$@\"\n",
@@ -80,7 +86,8 @@ impl Fixture {
             write_executable(&deaf, &script);
             format!(
                 "[[agent]]\nname = \"deaf-{kind}\"\nkind = \"{kind}\"\ncommand = \"{}\"\n\
-                 args = [\"work\", \"{{prompt}}\"]\ninteractive_args = [\"talk\", \"{{prompt}}\"]\n",
+                 args = [{own}\"work\", \"{{prompt}}\"]\n\
+                 interactive_args = [{own}\"talk\", \"{{prompt}}\"]\n",
                 deaf.display()
             )
         });
@@ -370,6 +377,11 @@ fn a_conversation_whose_claude_code_ran_no_hook_needs_a_look_unless_nothing_happ
 #[test]
 fn a_conversation_whose_codex_ran_no_hook_needs_a_look_unless_nothing_happened() {
     needs_a_look_unless_nothing_happened("codex", "Codex");
+}
+
+#[test]
+fn a_conversation_whose_opencode_ran_no_hook_needs_a_look_unless_nothing_happened() {
+    needs_a_look_unless_nothing_happened("opencode", "OpenCode");
 }
 
 #[track_caller]

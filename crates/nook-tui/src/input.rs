@@ -599,10 +599,10 @@ fn half_width(code: KeyCode) -> KeyCode {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{Task, TaskState};
     use ratatui::crossterm::event::{
         Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, MouseButton,
-        MouseEvent, MouseEventKind,
+        MouseEventKind,
     };
 
     use crate::app::{App, Bottom};
@@ -611,10 +611,6 @@ mod tests {
     use crate::theme::Scheme;
     use crate::ui::Does;
     use nook_core::config::OnFail;
-
-    fn press(app: &mut App, code: KeyCode) {
-        key(app, code, KeyModifiers::NONE, KeyEventKind::Press);
-    }
 
     fn key(app: &mut App, code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) {
         app.event(Event::Key(KeyEvent {
@@ -634,32 +630,12 @@ mod tests {
         );
     }
 
-    /// Presses each character as a key.
-    fn type_keys(app: &mut App, keys: &str) {
-        for char in keys.chars() {
-            press(app, KeyCode::Char(char));
-        }
-    }
-
     /// What is in the open field.
     fn typed(app: &App) -> &str {
         match &app.bottom {
             Bottom::Find(field) | Bottom::Command(field) => field.text(),
             other => panic!("no field is open: {other:?}"),
         }
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, column: u16, row: u16) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
     }
 
     /// Two tasks that need the user, one working, one queued, one ready.
@@ -1175,10 +1151,6 @@ mod tests {
         (area.x + area.width / 2, area.y + area.height / 2)
     }
 
-    fn click(app: &mut App, column: u16, row: u16) {
-        mouse(app, MouseEventKind::Down(MouseButton::Left), column, row);
-    }
-
     #[test]
     fn a_click_on_a_card_chooses_the_card_that_the_keys_choose() {
         for keys in ["l", "h", "j", "jl", "hh", "hhl", "lk"] {
@@ -1187,8 +1159,8 @@ mod tests {
             let chosen = by_keys.spaces.shown().selected.unwrap();
 
             let mut by_mouse = drawn(132, 40);
-            let (column, row) = middle_of(&by_mouse, chosen.get());
-            click(&mut by_mouse, column, row);
+            let at = middle_of(&by_mouse, chosen.get());
+            click(&mut by_mouse, at);
 
             assert_eq!(by_mouse.spaces.shown().selected, Some(chosen), "{keys}");
         }
@@ -1198,8 +1170,8 @@ mod tests {
     fn a_click_on_a_row_of_the_list_chooses_the_task_of_the_row() {
         let mut app = drawn(80, 24);
 
-        let (column, row) = middle_of(&app, 1);
-        click(&mut app, column, row);
+        let at = middle_of(&app, 1);
+        click(&mut app, at);
 
         assert_eq!(app.spaces.shown().selected, Some(id(1)));
     }
@@ -1208,8 +1180,8 @@ mod tests {
     fn a_click_that_hits_no_card_and_a_release_change_nothing() {
         let mut app = drawn(132, 40);
 
-        click(&mut app, 0, 39);
-        mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 5, 5);
+        click(&mut app, (0, 39));
+        mouse(&mut app, MouseEventKind::Up(MouseButton::Left), (5, 5));
 
         assert_eq!(app.spaces.shown().selected, Some(id(4)));
     }
@@ -1218,17 +1190,17 @@ mod tests {
     fn the_wheel_over_the_column_of_the_chosen_card_moves_like_j_and_k() {
         let mut by_keys = drawn(132, 40);
         let mut by_wheel = drawn(132, 40);
-        let (column, row) = middle_of(&by_wheel, 4);
+        let at = middle_of(&by_wheel, 4);
 
         press(&mut by_keys, KeyCode::Char('j'));
-        mouse(&mut by_wheel, MouseEventKind::ScrollDown, column, row);
+        mouse(&mut by_wheel, MouseEventKind::ScrollDown, at);
         assert_eq!(
             by_wheel.spaces.shown().selected,
             by_keys.spaces.shown().selected
         );
 
         press(&mut by_keys, KeyCode::Char('k'));
-        mouse(&mut by_wheel, MouseEventKind::ScrollUp, column, row);
+        mouse(&mut by_wheel, MouseEventKind::ScrollUp, at);
         assert_eq!(
             by_wheel.spaces.shown().selected,
             by_keys.spaces.shown().selected
@@ -1238,9 +1210,9 @@ mod tests {
     #[test]
     fn the_wheel_over_another_column_chooses_its_first_card() {
         let mut app = drawn(132, 40);
-        let (column, row) = middle_of(&app, 2);
+        let at = middle_of(&app, 2);
 
-        mouse(&mut app, MouseEventKind::ScrollDown, column, row);
+        mouse(&mut app, MouseEventKind::ScrollDown, at);
 
         assert_eq!(
             app.spaces.shown().selected,
@@ -1256,10 +1228,10 @@ mod tests {
 
         for _ in 0..3 {
             press(&mut by_keys, KeyCode::Char('j'));
-            mouse(&mut by_wheel, MouseEventKind::ScrollDown, 10, 10);
+            mouse(&mut by_wheel, MouseEventKind::ScrollDown, (10, 10));
         }
         press(&mut by_keys, KeyCode::Char('k'));
-        mouse(&mut by_wheel, MouseEventKind::ScrollUp, 10, 10);
+        mouse(&mut by_wheel, MouseEventKind::ScrollUp, (10, 10));
 
         assert_eq!(
             by_wheel.spaces.shown().selected,
@@ -1392,7 +1364,7 @@ mod tests {
                     render(&mut by_mouse, size.0, size.1);
 
                     by_key.event(Event::Key(key));
-                    click(&mut by_mouse, at, area.y);
+                    click(&mut by_mouse, (at, area.y));
                     // The pointer is not part of what a button does.
                     by_mouse.pointer = None;
 
@@ -1437,9 +1409,9 @@ mod tests {
                 let mut app = make();
                 app.clipboard.copies = copies;
                 render(&mut app, 132, 40);
-                mouse(&mut app, MouseEventKind::Down(MouseButton::Left), x, y);
+                mouse(&mut app, MouseEventKind::Down(MouseButton::Left), (x, y));
                 render(&mut app, 132, 40);
-                mouse(&mut app, MouseEventKind::Up(MouseButton::Left), x, y);
+                mouse(&mut app, MouseEventKind::Up(MouseButton::Left), (x, y));
                 assert_eq!(app.clipboard.take(), None, "{name}: {x}, {y}");
                 let sent = format!("{:?} {:?}", app.to_session, app.asks);
                 (render(&mut app, 132, 40), sent, app.leave)

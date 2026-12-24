@@ -223,10 +223,8 @@ mod tests {
     use nook_core::protocol::{Response, Snapshot};
     use nook_core::queue::{Priority, TakenOver};
     use nook_core::status::StartedAt;
-    use nook_core::task::{Task, TaskId, TaskState};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use nook_core::task::{Task, TaskState};
+    use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
 
     use super::{Relations, Side, why_it_waits, with_notes};
     use crate::app::{App, Group, Update};
@@ -237,10 +235,6 @@ mod tests {
     use crate::ui::Does;
 
     const SIZE: (u16, u16) = (120, 34);
-
-    fn id(id: u64) -> TaskId {
-        TaskId::new(id).unwrap()
-    }
 
     fn screen(app: &mut App) -> String {
         text(&render(app, SIZE.0, SIZE.1))
@@ -253,19 +247,10 @@ mod tests {
         give_results(app, results);
     }
 
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
-    }
-
-    fn click_at(app: &mut App, (column, row): (u16, u16)) {
+    fn click_at(app: &mut App, at: (u16, u16)) {
         let button = MouseButton::Left;
         for kind in [MouseEventKind::Down(button), MouseEventKind::Up(button)] {
-            app.event(Event::Mouse(MouseEvent {
-                kind,
-                column,
-                row,
-                modifiers: KeyModifiers::NONE,
-            }));
+            mouse(app, kind, at);
         }
     }
 

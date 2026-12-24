@@ -276,7 +276,7 @@ fn is_path(text: &str) -> bool {
 
 /// The folder that `text` names, with `~` made the home directory. A path that is
 /// not absolute is refused.
-pub(crate) fn path_of(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
+fn path_of(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
     let text = text.trim();
     let in_home = text
         .strip_prefix('~')
@@ -660,32 +660,16 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use nook_core::init::NookToml;
-    use nook_core::project::{DisplayName, Project, ProjectName};
+    use nook_core::project::{DisplayName, Project};
     use nook_core::protocol::{Response, Snapshot};
     use nook_core::task::TaskState;
-    use ratatui::crossterm::event::{
-        Event as Input, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
     use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
     use crate::app::{App, Bottom, Update};
     use crate::asker::{Ask, File, Work};
     use crate::fixtures::*;
     use crate::theme::Scheme;
-
-    fn name(name: &str) -> ProjectName {
-        name.parse().unwrap()
-    }
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Input::Key(code.into()));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for key in keys.chars() {
-            press(app, KeyCode::Char(key));
-        }
-    }
 
     /// That the repository in `folder` is added once its `nook.toml` was shown.
     fn wanted(folder: PathBuf) -> Work {
@@ -1058,15 +1042,6 @@ mod tests {
         }
     }
 
-    fn click(app: &mut App, column: u16, row: u16) {
-        app.event(Input::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
     #[test]
     fn the_cross_cancels_and_a_click_beside_a_dialog_with_text_says_what_would_be_lost() {
         let mut app = adding();
@@ -1075,17 +1050,17 @@ mod tests {
         let outside = (0, 33);
         type_keys(&mut app, "/code");
 
-        click(&mut app, outside.0, outside.1);
+        click(&mut app, outside);
 
         assert!(app.project_form.is_some());
         let screen = text(&render(&mut app, 120, 34));
         assert!(screen.contains("Still open"), "{screen}");
-        click(&mut app, cross.x, cross.y);
+        click(&mut app, (cross.x, cross.y));
         assert!(app.project_form.is_none());
 
         let mut app = adding();
         render(&mut app, 120, 34);
-        click(&mut app, 0, 33);
+        click(&mut app, outside);
         assert!(
             app.project_form.is_none(),
             "without text a click beside it closes it"
@@ -1098,7 +1073,7 @@ mod tests {
         render(&mut app, 120, 34);
         let area = app.hits.place(&Does::Pick(2)).unwrap();
 
-        click(&mut app, area.x + 2, area.y);
+        click(&mut app, (area.x + 2, area.y));
 
         let Work::Add(path, _) = work(&mut app) else {
             panic!("a repository was not added");
@@ -1112,12 +1087,7 @@ mod tests {
             MouseEventKind::ScrollDown,
             MouseEventKind::ScrollUp,
         ] {
-            app.event(Input::Mouse(MouseEvent {
-                kind,
-                column: 30,
-                row: 12,
-                modifiers: KeyModifiers::NONE,
-            }));
+            mouse(&mut app, kind, (30, 12));
         }
         assert_eq!(form(&app).at(6), 1);
     }

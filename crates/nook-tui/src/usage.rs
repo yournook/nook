@@ -518,9 +518,7 @@ mod tests {
     use nook_core::config::Kind;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::usage::{Finding, Limit, LimitKind, Report, Usage};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{Event, KeyCode};
     use ratatui::layout::Rect;
     use ratatui::style::Modifier;
 
@@ -566,19 +564,6 @@ mod tests {
     /// Where the usage can be clicked.
     fn place(app: &App) -> Rect {
         app.hits.button(KeyCode::Char('u')).unwrap()
-    }
-
-    fn screen(app: &mut App, size: (u16, u16)) -> String {
-        text(&render(app, size.0, size.1))
-    }
-
-    fn click(app: &mut App, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
     }
 
     fn no_answer() -> Finding {

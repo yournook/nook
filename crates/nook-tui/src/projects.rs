@@ -262,12 +262,11 @@ mod tests {
     use std::time::UNIX_EPOCH;
 
     use nook_core::event::{Event, RecordedEvent, StateChanged};
-    use nook_core::project::ProjectName;
     use nook_core::protocol::{Response, Snapshot};
     use nook_core::pull_request::PullRequestCheckOutcome;
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{Task, TaskState};
     use ratatui::crossterm::event::{
-        Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+        Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseEventKind,
     };
     use ratatui::style::Modifier;
 
@@ -282,14 +281,6 @@ mod tests {
 
     const API: u64 = 1;
     const WEB: u64 = 2;
-
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
-    }
-
-    fn name(name: &str) -> ProjectName {
-        name.parse().unwrap()
-    }
 
     fn tasks(states: &[(u64, TaskState)]) -> Vec<Task> {
         let make = |&(number, state)| task(number, state, "why", 60);
@@ -313,32 +304,6 @@ mod tests {
     fn is_marked(app: &App, project: &str) -> bool {
         let space = app.spaces.by_project(&name(project)).unwrap();
         space.is_marked
-    }
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Input::Key(code.into()));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for char in keys.chars() {
-            press(app, KeyCode::Char(char));
-        }
-    }
-
-    fn click(app: &mut App, column: u16, row: u16) {
-        let kind = MouseEventKind::Down(MouseButton::Left);
-        mouse(app, kind, column, row);
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, column: u16, row: u16) {
-        let modifiers = KeyModifiers::NONE;
-        let event = MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers,
-        };
-        app.event(Input::Mouse(event));
     }
 
     /// A task of `number`'s project goes to `to`.
@@ -442,7 +407,7 @@ mod tests {
                 "click" => {
                     render(&mut app, 132, 40);
                     let area = app.hits.place(&Does::Project(name("web"))).unwrap();
-                    click(&mut app, area.x + 5, area.y);
+                    click(&mut app, (area.x + 5, area.y));
                 }
                 _ => {
                     // From the board of the project that has none.
@@ -1059,7 +1024,7 @@ mod tests {
         render(&mut app, 132, 40);
         let web = app.hits.place(&Does::Project(name("web"))).unwrap();
 
-        click(&mut app, web.x + 6, web.y + 1);
+        click(&mut app, (web.x + 6, web.y + 1));
 
         assert_eq!((shown(&app), app.list_has_keys()), ("web", false));
         assert!(!is_marked(&app, "web"));
@@ -1072,7 +1037,7 @@ mod tests {
         render(&mut app, 132, 40);
         let area = app.hits.place(&Does::Task(id(2))).unwrap();
 
-        click(&mut app, area.x + 3, area.y + 1);
+        click(&mut app, (area.x + 3, area.y + 1));
 
         assert!(!app.list_has_keys());
         assert_eq!(app.spaces.shown().selected, Some(id(2)));
@@ -1087,7 +1052,7 @@ mod tests {
         render(&mut app, 80, 24);
         let selected = app.spaces.shown().selected;
 
-        click(&mut app, 60, 10);
+        click(&mut app, (60, 10));
 
         assert_eq!((shown(&app), app.list_has_keys()), ("web", false));
         assert_eq!(
@@ -1103,12 +1068,12 @@ mod tests {
         let mut app = many_projects(Scheme::Plain, 5, 1);
         render(&mut app, 132, 40);
 
-        mouse(&mut app, MouseEventKind::ScrollDown, 5, 10);
+        mouse(&mut app, MouseEventKind::ScrollDown, (5, 10));
         assert_eq!((shown(&app), app.list_has_keys()), ("project-3", true));
-        mouse(&mut app, MouseEventKind::ScrollUp, 5, 10);
-        mouse(&mut app, MouseEventKind::ScrollUp, 5, 10);
+        mouse(&mut app, MouseEventKind::ScrollUp, (5, 10));
+        mouse(&mut app, MouseEventKind::ScrollUp, (5, 10));
         assert_eq!(shown(&app), "project-1");
-        mouse(&mut app, MouseEventKind::ScrollUp, 5, 10);
+        mouse(&mut app, MouseEventKind::ScrollUp, (5, 10));
         assert_eq!(shown(&app), "project-1", "it stops at the end");
     }
 
@@ -1123,7 +1088,7 @@ mod tests {
             .find("app")
             .unwrap();
 
-        click(&mut app, u16::try_from(at).unwrap(), 0);
+        click(&mut app, (u16::try_from(at).unwrap(), 0));
         assert!(app.list_has_keys());
 
         let mut app = four_projects(Scheme::Plain);
@@ -1133,7 +1098,7 @@ mod tests {
             .unwrap()
             .to_owned();
         let at = head.find("+2 elsewhere").unwrap();
-        click(&mut app, u16::try_from(at + 2).unwrap(), 0);
+        click(&mut app, (u16::try_from(at + 2).unwrap(), 0));
         assert!(app.list_has_keys());
     }
 

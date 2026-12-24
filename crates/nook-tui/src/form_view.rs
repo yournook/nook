@@ -20,7 +20,7 @@ use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
-use crate::parts::{Button, Look, buttons, columns};
+use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
 use crate::review_view;
 use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
@@ -85,10 +85,10 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     form.review.is_shown =
         form.way == Way::Review && !form.review.is_reading && ui.hits.len() > places;
     let task = form.task().filter(|_| ui.hits.len() > places);
-    form.pull_request.is_shown = task.is_some() && form.pull_request.plan.is_some();
-    form.merge.is_shown = task.is_some() && form.merge.plan.is_some();
-    form.fix.is_shown = task.is_some() && form.fix.plan.is_some();
-    form.issue.is_shown = task.is_some() && form.issue.draft.is_some();
+    form.pull_request.plan.set_drawn(task.is_some());
+    form.merge.plan.set_drawn(task.is_some());
+    form.fix.plan.set_drawn(task.is_some());
+    form.issue.draft.set_drawn(task.is_some());
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.reading_of(task))
@@ -138,12 +138,7 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     };
     let shown = len(says.reasons.len()).min(most.saturating_sub(field_rows).max(1));
     let height = (fixed + field_rows + shown).min(screen.height);
-    let frame = Rect {
-        x: screen.x + (screen.width - frame_width) / 2,
-        y: screen.y + (screen.height - height) / 2,
-        width: frame_width,
-        height,
-    };
+    let frame = centered(screen, frame_width, height);
     let mut ui = ui.within(frame);
     let number = numbered(app, form);
     ui.form(screen, frame, (&says.title, hue), number.as_ref());
@@ -205,9 +200,8 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
         };
         cursor = named_rows(app, form, &mut canvas, look, below, hits).or(cursor);
     }
-    if hidden > 0 {
-        scroll_hint(canvas, frame, form.scroll, hidden, theme);
-    }
+    let hint = out_of_view(form.scroll, usize::from(shown), says.reasons.len());
+    edge_hint(canvas, frame, &hint, theme);
     for (line, y) in error.iter().zip(errors_at..) {
         canvas.put(frame.x + 2, y, line, theme.bold(Hue::Red));
     }
@@ -250,12 +244,6 @@ fn title_row(
     };
     let at = field(canvas, theme, value, &mut form.issue.title, "");
     at.filter(|_| has_the_keys)
-}
-
-/// Says in the lower edge how many of the `hidden` rows are above and below.
-fn scroll_hint(canvas: &mut Canvas<'_>, frame: Rect, above: usize, hidden: usize, theme: Theme) {
-    let hint = format!("↑ {above}  ↓ {} more", hidden - above);
-    crate::parts::edge_hint(canvas, frame, &hint, theme);
 }
 
 /// How the lines begin that name an issue or a pull request.
@@ -430,7 +418,7 @@ fn last_row(
 /// What else the dialog for a fix leads to.
 fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
     let mut all = Vec::new();
-    if matches!(form.fix.plan, Some(Ok(_))) {
+    if form.fix.plan.plan().is_some() {
         all.push(Button::new(KeyCode::Char('e'), "e", "edit"));
     }
     all.push(Button::new(KeyCode::Char('i'), "i", "talk"));
@@ -453,7 +441,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
                 Action::Fix | Action::Merge if form.lacks_something() => "try again",
                 Action::Close => "close it",
                 Action::Fix if form.is_about_closed() => "do it again",
-                Action::PullRequest => match &form.pull_request.plan {
+                Action::PullRequest => match &form.pull_request.plan.said {
                     Some(Err(_)) => "try again",
                     Some(Ok(plan)) if plan.target.pull_request.is_some() => "push",
                     _ => "push and open",
@@ -844,7 +832,7 @@ fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         title: format!("Fix task {task}?"),
         ..Says::default()
     };
-    let plan = match &form.fix.plan {
+    let plan = match &form.fix.plan.said {
         None => {
             let line = "Looking at what is wrong…".to_owned();
             says.before.push((line, dim));
@@ -950,7 +938,7 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         title: format!("Open a pull request for task {task}?"),
         ..Says::default()
     };
-    let plan = match &form.pull_request.plan {
+    let plan = match &form.pull_request.plan.said {
         None => {
             says.before.push(("Asking GitHub…".to_owned(), dim));
             return says;
@@ -1022,7 +1010,7 @@ fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         title: format!("Merge the pull request of task {task}?"),
         ..Says::default()
     };
-    let plan = match &form.merge.plan {
+    let plan = match &form.merge.plan.said {
         None => {
             says.before.push(("Asking GitHub…".to_owned(), dim));
             return says;
@@ -1074,7 +1062,7 @@ fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Say
         title: format!("Open an issue from the note of task {task}?"),
         ..Says::default()
     };
-    let draft = match &form.issue.draft {
+    let draft = match &form.issue.draft.said {
         None => {
             says.before
                 .push(("Drafting the issue from the note…".to_owned(), dim));

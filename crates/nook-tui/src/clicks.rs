@@ -11,7 +11,7 @@ use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::{Task, TaskState};
 use nook_test_support::assert_golden;
 use ratatui::buffer::Cell;
-use ratatui::crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Modifier;
 
@@ -136,16 +136,6 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     all.push(format!("selects {selects:?}"));
     all.push(format!("tells the session {}", app.to_session.len()));
     all
-}
-
-/// What `kind` at a cell does to the `app`.
-fn mouse(app: &mut App, kind: MouseEventKind, at: (u16, u16)) {
-    app.event(Event::Mouse(MouseEvent {
-        kind,
-        column: at.0,
-        row: at.1,
-        modifiers: KeyModifiers::NONE,
-    }));
 }
 
 /// What is new in the state `after`. Of the rows of a dialog the first two are enough.

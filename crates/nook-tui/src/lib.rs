@@ -44,6 +44,7 @@ mod notify;
 mod number;
 mod parts;
 mod patch;
+mod preview;
 mod project_form;
 mod project_form_view;
 mod projects;

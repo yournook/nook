@@ -7,11 +7,12 @@ use ratatui::style::Modifier;
 use crate::app::App;
 use crate::canvas::Canvas;
 use crate::form::{Form, Row};
-use crate::form_view::{WIDTH, field};
+use crate::form_view::{WIDTH, centered, field};
 use crate::issues::Listing;
 use crate::number::{Numbered, link};
 use crate::parts::{
-    Button, Look, buttons, columns, control, edge_hint, error_below_list, row_ground,
+    Button, Look, buttons, columns, control, edge_hint, error_below_list, out_of_view, row_ground,
+    scrolled,
 };
 use crate::text::{fit, wrap};
 use crate::theme::Hue;
@@ -83,12 +84,7 @@ pub(crate) fn draw(
     if width < 12 || height < 4 {
         return None;
     }
-    let frame = Rect {
-        x: screen.x + (screen.width - width) / 2,
-        y: screen.y + (screen.height - height) / 2,
-        width,
-        height,
-    };
+    let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
     ui.form(screen, frame, ("New task", Hue::Blue), None);
     let Ui { canvas, hits, .. } = &mut ui;
@@ -203,10 +199,7 @@ fn list(
     }
     let visible = usize::from(area.height).max(1);
     let at = picker.at.min(found.len() - 1);
-    let first = picker
-        .first
-        .min(found.len().saturating_sub(visible))
-        .clamp((at + 1).saturating_sub(visible), at);
+    let first = scrolled(picker.first, Some(at..=at), visible, found.len());
     let numbers = found.iter().map(|open| open.issue.number).max();
     let number_at = area.x + MARK_WIDTH;
     let title_at = MARK_WIDTH + columns(&format!("#{} ", numbers.unwrap_or(0))).max(6);
@@ -265,15 +258,14 @@ fn list(
 
 /// Says in the lower edge how many issues are out of view.
 fn edge(form: &Form, canvas: &mut Canvas<'_>, frame: Rect, look: Look, visible: usize) {
-    let first = form.picker.first;
-    let below = (form.picker.matches().len()).saturating_sub(first + visible);
-    if first + below > 0 {
-        let hint = match &form.picker.listing {
-            Some(Listing::Listed { has_more: true, .. }) => {
-                format!("↑ {first}  ↓ {below} more, and older ones on GitHub")
-            }
-            _ => format!("↑ {first}  ↓ {below} more"),
-        };
-        edge_hint(canvas, frame, &hint, look.theme);
+    let picker = &form.picker;
+    let mut hint = out_of_view(picker.first, visible, picker.matches().len());
+    let has_more = matches!(
+        &picker.listing,
+        Some(Listing::Listed { has_more: true, .. })
+    );
+    if has_more && !hint.is_empty() {
+        hint.push_str(", and older ones on GitHub");
     }
+    edge_hint(canvas, frame, &hint, look.theme);
 }

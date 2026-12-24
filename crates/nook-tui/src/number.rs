@@ -18,7 +18,7 @@ use crate::asked::all_lines;
 use crate::canvas::Canvas;
 use crate::details::{Details, KnownPullRequest, pull_request_text};
 use crate::dialog::{pager_rows, silence};
-use crate::doc::{Breaks, Doc, LineKind, Pager};
+use crate::doc::{Doc, LineKind, Pager};
 use crate::form_view::{WIDTH, centered};
 use crate::input::LETTER_HINT;
 use crate::issues::GITHUB;
@@ -199,11 +199,6 @@ fn page_of(issue: &IssueRef, overview: &Task) -> String {
     list.map_or_else(String::new, |(list, _)| format!("{list}/{number}"))
 }
 
-fn doc_of(lines: &[(LineKind, String)]) -> Doc {
-    let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
-    Doc::styled(lines).broken(Breaks::BetweenWords)
-}
-
 impl App {
     /// What is known about `number`, or `None` if its task does not have it anymore.
     /// GitHub is not asked for it.
@@ -285,7 +280,7 @@ impl App {
         self.bottom = Bottom::Keys;
         self.number = Some(Box::new(NumberDialog {
             about: number,
-            pager: Pager::new(doc_of(&lines), false),
+            pager: Pager::new(Doc::written(&lines), false),
             lines,
         }));
     }
@@ -314,16 +309,8 @@ impl App {
         let Some(number) = self.number.as_ref().map(|open| open.about.clone()) else {
             return;
         };
-        match self.about(&number) {
-            // Nothing but a page is ever passed to the program that opens it.
-            Some(About { url, .. }) if url.starts_with(GITHUB) => {
-                self.open_in_the_browser(&number.name(), url);
-            }
-            _ => {
-                let name = number.name();
-                self.bottom = Bottom::Wrong(format!("The address of {name} is not on GitHub."));
-            }
-        }
+        let url = self.about(&number).map_or_default(|about| about.url);
+        self.open_if_on_github(&number.name(), url);
     }
 
     /// Does what `key` does while the dialog is open.
@@ -331,28 +318,18 @@ impl App {
         let Some(open) = &mut self.number else {
             return;
         };
-        if key.modifiers == KeyModifiers::CONTROL {
-            match key.code {
-                KeyCode::Char('d') => open.pager.half_page(true),
-                KeyCode::Char('u') => open.pager.half_page(false),
-                _ => {}
-            }
-            return;
-        }
-        if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+        let is_control = key.modifiers == KeyModifiers::CONTROL;
+        if !is_control && !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return;
         }
         match key.code {
+            _ if is_control => open.pager.key(key),
             KeyCode::Esc | KeyCode::Char('q' | 'P') => self.number = None,
             KeyCode::Enter | KeyCode::Char('O') => self.open_page_of_number(),
-            KeyCode::Char('j') | KeyCode::Down => open.pager.scroll(1),
-            KeyCode::Char('k') | KeyCode::Up => open.pager.scroll(-1),
-            KeyCode::Char('g') | KeyCode::Home => open.pager.go_to_start(),
-            KeyCode::Char('G') | KeyCode::End => open.pager.go_to_end(),
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }
-            _ => {}
+            _ => open.pager.key(key),
         }
     }
 
@@ -385,7 +362,7 @@ fn draw_dialog(
 ) {
     if lines != open.lines {
         // The task went on meanwhile. The user stays where they read.
-        open.pager.replace(doc_of(&lines));
+        open.pager.replace(Doc::written(&lines));
         open.lines = lines;
     }
     let width = WIDTH.min(screen.width.saturating_sub(4));
@@ -429,7 +406,7 @@ mod tests {
     use nook_core::protocol::Response;
     use nook_core::pull_request::PullRequestCheckOutcome;
     use ratatui::buffer::Buffer;
-    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
     use ratatui::layout::Position;
     use ratatui::style::Modifier;
 
@@ -448,26 +425,9 @@ mod tests {
     const NARROW: (u16, u16) = (80, 24);
     const PULL_REQUEST: &str = "https://github.com/yournook/app/pull/40";
 
-    fn id(id: u64) -> TaskId {
-        TaskId::new(id).unwrap()
-    }
-
-    fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
-        app.event(Event::Mouse(MouseEvent {
-            kind,
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
     fn click(app: &mut App, at: (u16, u16)) {
         mouse(app, MouseEventKind::Down(MouseButton::Left), at);
         mouse(app, MouseEventKind::Up(MouseButton::Left), at);
-    }
-
-    fn press(app: &mut App, code: KeyCode) {
-        app.event(Event::Key(code.into()));
     }
 
     /// The screen while the pointer is nowhere.

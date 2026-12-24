@@ -171,7 +171,7 @@ impl Board {
     }
 
     /// The tasks in the order of the list.
-    pub(crate) fn in_list_order(&self) -> Vec<TaskId> {
+    fn in_list_order(&self) -> Vec<TaskId> {
         Group::LIST
             .into_iter()
             .flat_map(|group| self.column(group).iter().copied())
@@ -841,9 +841,8 @@ mod tests {
 
     use nook_core::activity::Activity;
     use nook_core::event::{Event, RecordedEvent, StateChanged};
-    use nook_core::project::ProjectName;
     use nook_core::protocol::{Response, Snapshot, TaskActivity};
-    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task::TaskState;
     use ratatui::crossterm::event::{Event as Key, KeyCode};
 
     use super::{App, Bottom, Link, Update};
@@ -853,14 +852,6 @@ mod tests {
     use crate::reader::Read;
     use crate::session::Command;
     use crate::theme::{Depth, Scheme, Theme};
-
-    fn id(number: u64) -> TaskId {
-        TaskId::new(number).unwrap()
-    }
-
-    fn name(name: &str) -> ProjectName {
-        name.parse().unwrap()
-    }
 
     /// The numbers of the spaces of `api` and `web`.
     const API: u64 = 1;

@@ -50,7 +50,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use nook_core::task::TaskState;
-    use ratatui::crossterm::event::{Event, KeyCode};
+    use ratatui::crossterm::event::KeyCode;
     use unicode_segmentation::UnicodeSegmentation;
 
     use super::STAYS;
@@ -76,10 +76,6 @@ mod tests {
     /// The screen so long after [`now`].
     fn screen(app: &mut App, after: Duration) -> String {
         text(render_at(app, now() + after, SIZE).backend().buffer())
-    }
-
-    fn press(app: &mut App, key: KeyCode) {
-        app.event(Event::Key(key.into()));
     }
 
     /// What can be on the screen when something is said, and where that is then.

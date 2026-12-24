@@ -10,7 +10,7 @@ use crate::reader::Results;
 use crate::theme::Scheme;
 
 /// Task 11 of [`like_the_design`], which passed although somebody pulled `main` meanwhile.
-pub(crate) fn with_a_pulled_branch() -> (Task, Results) {
+fn with_a_pulled_branch() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
     let files = [("src/mailer.rs", Some((12, 5)))];

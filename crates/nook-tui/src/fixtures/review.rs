@@ -6,20 +6,13 @@ use nook_core::issue::plan::PlannedIssue;
 use nook_core::protocol::Request;
 use nook_core::queue::Priority;
 use nook_core::scheduler::{Field, Mistake, Needed, PlannedTask, RequestedTask};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
-use ratatui::layout::Rect;
+use nook_core::task::{Task, TaskState};
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::*;
 use crate::app::{App, Link};
 use crate::theme::Scheme;
 use crate::ui::Does;
-
-fn id(number: u64) -> TaskId {
-    TaskId::new(number).unwrap()
-}
 
 fn blocker(repository: Option<&str>, number: u64, status: BlockerStatus) -> Blocker {
     let repository = repository.map(str::to_owned);
@@ -134,10 +127,6 @@ fn reviewing(numbers: &[u64]) -> App {
     after_steps(Scheme::Plain, SIZE, &[&marks(numbers), "\n"])
 }
 
-fn press(app: &mut App, code: KeyCode) {
-    app.event(Event::Key(code.into()));
-}
-
 fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
@@ -249,17 +238,8 @@ fn click(app: &mut App, does: &Does) {
     render(app, SIZE.0, SIZE.1);
     let place = app.hits.places.iter().rev().find(|(_, it)| it == does);
     let area = place.expect("nothing there does that").0;
-    mouse(app, MouseEventKind::Down(MouseButton::Left), area);
-}
-
-/// Does something at the right end of `area`, where no number can be clicked.
-fn mouse(app: &mut App, kind: MouseEventKind, area: Rect) {
-    app.event(Event::Mouse(MouseEvent {
-        kind,
-        column: area.right() - 1,
-        row: area.y,
-        modifiers: KeyModifiers::NONE,
-    }));
+    // At the right end, where no number can be clicked.
+    super::click(app, (area.right() - 1, area.y));
 }
 
 #[test]
@@ -607,15 +587,13 @@ fn the_mouse_marks_and_chooses_and_a_click_outside_keeps_the_marks() {
     click(&mut app, &Does::Pick(1));
     assert_shows(&mut app, "[x] #61 ");
     assert_shows(&mut app, "2 marked");
-    let outside = Rect::new(0, 0, 1, 1);
-    let down = MouseEventKind::Down(MouseButton::Left);
-    mouse(&mut app, down, outside);
+    super::click(&mut app, (0, 0));
     assert_shows(&mut app, "Still open, to keep what you wrote.");
 
     let mut app = reviewing(&[47, 52, 57]);
     click(&mut app, &Does::Planned(57));
     assert_eq!(shown(&mut app).1, Some(57));
-    let over = Rect::new(40, 12, 1, 1);
+    let over = (40, 12);
     mouse(&mut app, MouseEventKind::ScrollUp, over);
     assert_eq!(shown(&mut app).1, Some(52));
     press(&mut app, KeyCode::Up);

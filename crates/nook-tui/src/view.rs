@@ -973,7 +973,7 @@ mod tests {
     use nook_core::status::UnfinishedState;
     use nook_core::task::{Task, TaskState};
 
-    use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseEvent, MouseEventKind};
+    use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
     use ratatui::style::{Color, Modifier};
 
     use super::column_widths;
@@ -1532,12 +1532,7 @@ mod tests {
         render(&mut app, 120, 34);
         let &(button, _) = app.hits.buttons().last().unwrap();
         let ground = |app: &mut App, x, y| {
-            app.event(Event::Mouse(MouseEvent {
-                kind: MouseEventKind::Moved,
-                column: x,
-                row: y,
-                modifiers: KeyModifiers::NONE,
-            }));
+            mouse(app, MouseEventKind::Moved, (x, y));
             let color = render(app, 120, 34)[(button.x, button.y)].bg;
             app.theme.name(color)
         };

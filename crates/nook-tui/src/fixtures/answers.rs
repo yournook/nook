@@ -186,7 +186,7 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::Several(_) => issues_planned(form, Err(why)),
         Asked::Repositories => repositories(form, Err(why)),
         Asked::Do(project, purpose, _) => done(form, project, purpose, Err(why)),
-        Asked::Project(work) => project_changed(form, change_of(&work), Err(why)),
+        Asked::Project(work) => project_changed(form, work.change(), Err(why)),
         Asked::Open(_) | Asked::Other => panic!("no dialog asked"),
     }
 }
@@ -219,20 +219,9 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
                 projects: projects.collect(),
                 added: None,
             };
-            project_changed(form, change_of(&work), Ok(changed))
+            project_changed(form, work.change(), Ok(changed))
         }
         Asked::Open(_) | Asked::Other => panic!("no dialog asked"),
-    }
-}
-
-/// The dialog that asks for `work`.
-pub(crate) fn change_of(work: &Work) -> Change {
-    match work {
-        Work::Add(..) => Change::Add,
-        Work::Rename(project, _) => Change::Rename(project.clone()),
-        Work::Remove(project) => Change::Remove(project.clone()),
-        Work::Stop(project, _) => Change::Stop(project.clone()),
-        Work::Start(project) => Change::Start(project.clone()),
     }
 }
 

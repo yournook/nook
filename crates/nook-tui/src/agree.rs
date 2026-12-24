@@ -15,10 +15,9 @@ use similar::{ChangeTag, TextDiff};
 use crate::app::{App, Bottom};
 use crate::asked::all_lines;
 use crate::asker::{Ask, Got, Then};
-use crate::doc::{Breaks, Doc, LineKind, Pager};
+use crate::doc::{Doc, LineKind, Pager};
 use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
-use crate::issues::GITHUB;
 
 /// What is said about the keys of the sync while Nook does not read the issues.
 const IS_OFF: &str = "Nook does not read the issues of this project. \
@@ -104,11 +103,6 @@ impl Shown {
     pub(crate) fn needs_agreement(&self) -> bool {
         !self.plan.agreement.is_enough()
     }
-}
-
-fn doc_of(lines: &[(LineKind, String)]) -> Doc {
-    let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
-    Doc::styled(lines).broken(Breaks::BetweenWords)
 }
 
 /// The lines of `now` that `before` lacks, and the other way round.
@@ -282,7 +276,7 @@ impl App {
         dialog.open = Some(Opened {
             ask,
             issue,
-            pager: Pager::new(doc_of(&[reading]), false),
+            pager: Pager::new(Doc::written(&[reading]), false),
             state: State::Asked,
         });
         let request = Request::PlanAgreement {
@@ -308,7 +302,7 @@ impl App {
             Ok(plan) => lines_of(plan),
             Err(error) => vec![(LineKind::Failure, sentence(&one_line(error)))],
         };
-        open.pager = Pager::new(doc_of(&lines), false);
+        open.pager = Pager::new(Doc::written(&lines), false);
         open.state = match plan {
             Ok(plan) => State::Read(Box::new(Shown {
                 plan,
@@ -396,12 +390,7 @@ impl App {
             return;
         };
         let (name, url) = (format!("issue #{issue}"), shown.plan.issue.url.clone());
-        // Nothing but a page is ever passed to the program that opens it.
-        if url.starts_with(GITHUB) {
-            self.open_in_the_browser(&name, url);
-        } else {
-            self.bottom = Bottom::Wrong(format!("The address of {name} is not on GitHub."));
-        }
+        self.open_if_on_github(&name, url);
     }
 
     /// Does what `key` does while the dialog is open.
@@ -426,9 +415,7 @@ impl App {
             return;
         };
         match key.code {
-            KeyCode::Char('d') if is_control => open.pager.half_page(true),
-            KeyCode::Char('u') if is_control => open.pager.half_page(false),
-            _ if is_control => {}
+            _ if is_control => open.pager.key(key),
             KeyCode::Esc | KeyCode::Char('q') => dialog.open = None,
             KeyCode::Enter if matches!(open.state, State::Refused) => {
                 let issue = open.issue;
@@ -436,11 +423,7 @@ impl App {
             }
             KeyCode::Char('a') => self.agree_to_shown(),
             KeyCode::Char('O') => self.open_page_of_agreement(),
-            KeyCode::Char('j') | KeyCode::Down => open.pager.scroll(1),
-            KeyCode::Char('k') | KeyCode::Up => open.pager.scroll(-1),
-            KeyCode::Char('g') | KeyCode::Home => open.pager.go_to_start(),
-            KeyCode::Char('G') | KeyCode::End => open.pager.go_to_end(),
-            _ => {}
+            _ => open.pager.key(key),
         }
     }
 

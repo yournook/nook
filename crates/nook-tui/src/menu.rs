@@ -488,9 +488,7 @@ pub(crate) mod tests {
 
     use nook_core::config::OnFail;
     use nook_core::task::{Task, TaskId, TaskState};
-    use ratatui::crossterm::event::{
-        Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-    };
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
     use crate::app::{App, Bottom};
     use crate::fixtures::*;
@@ -512,25 +510,6 @@ pub(crate) mod tests {
         (KeyCode::Enter, "l"),
         (KeyCode::Enter, "i"),
     ];
-
-    fn press(app: &mut App, key: KeyEvent) {
-        app.event(Event::Key(key));
-    }
-
-    fn click(app: &mut App, column: u16, row: u16) {
-        app.event(Event::Mouse(MouseEvent {
-            kind: MouseEventKind::Down(MouseButton::Left),
-            column,
-            row,
-            modifiers: KeyModifiers::NONE,
-        }));
-    }
-
-    fn type_keys(app: &mut App, keys: &str) {
-        for key in keys.chars() {
-            press(app, KeyCode::Char(key).into());
-        }
-    }
 
     /// Three tasks in `state`, so that there is something before and after the
     /// chosen one, and one in each other group.
@@ -592,14 +571,14 @@ pub(crate) mod tests {
         let searched = move || {
             let mut app = board(TaskState::Failed, size);
             type_keys(&mut app, "/why");
-            press(&mut app, KeyCode::Enter.into());
+            press(&mut app, KeyCode::Enter);
             render(&mut app, size.0, size.1);
             app
         };
         all.push(("a search".to_owned(), Box::new(searched)));
         let found = move || {
             let mut app = details(TaskState::Failed, size, "/line");
-            press(&mut app, KeyCode::Enter.into());
+            press(&mut app, KeyCode::Enter);
             render(&mut app, size.0, size.1);
             app
         };
@@ -696,9 +675,9 @@ pub(crate) mod tests {
             let mut app = make();
             type_keys(&mut app, " ");
             for _ in 0..at {
-                press(&mut app, KeyCode::Down.into());
+                press(&mut app, KeyCode::Down);
             }
-            press(&mut app, KeyCode::Enter.into());
+            press(&mut app, KeyCode::Enter);
             assert!(!matches!(app.bottom, Bottom::Wrong(_)), "{name}: {key:?}");
             assert_ne!(seen(&mut app, size), before, "{name}: {key:?}");
         }
@@ -782,7 +761,7 @@ pub(crate) mod tests {
                 type_keys(&mut by_mouse, " ");
                 render(&mut by_mouse, size.0, size.1);
                 let row = by_mouse.hits.place(&Does::Entry(at)).unwrap();
-                click(&mut by_mouse, row.x, row.y);
+                click(&mut by_mouse, (row.x, row.y));
 
                 assert_eq!(
                     seen(&mut by_mouse, size),
@@ -820,9 +799,9 @@ pub(crate) mod tests {
             type_keys(&mut app, " ");
             assert!(seen(&mut app, size).contains("what you can do here"));
             match way_out {
-                "esc" => press(&mut app, KeyCode::Esc.into()),
+                "esc" => press(&mut app, KeyCode::Esc),
                 "space" => type_keys(&mut app, " "),
-                _ => click(&mut app, 0, 0),
+                _ => click(&mut app, (0, 0)),
             }
             assert_eq!(seen(&mut app, size), before, "{way_out}");
         }

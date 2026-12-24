@@ -11,7 +11,7 @@ use ratatui::style::Style;
 use crate::app::App;
 use crate::form_view::{WIDTH, centered};
 use crate::new_project::{Choice, NewProject, Phase, Step, Trial};
-use crate::parts::{Button, columns};
+use crate::parts::{Button, columns, out_of_view};
 use crate::text::word_rows;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
@@ -117,10 +117,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
         };
         open.is_at_end = open.first_row == last;
         text.draw(&mut ui, inside.inset(), open.first_row);
-        if last > 0 {
-            let (above, below) = (open.first_row, last - open.first_row);
-            ui.hint(frame, &format!("↑ {above}  ↓ {below} more"));
-        }
+        let hint = out_of_view(open.first_row, inside.height.into(), text.rows.len());
+        ui.hint(frame, &hint);
     }
 }
 

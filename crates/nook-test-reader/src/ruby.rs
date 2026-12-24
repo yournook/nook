@@ -298,9 +298,8 @@ fn call<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     let word = field(node, "method", source);
     match declared(node, path, source) {
         Some((Kind::Test | Kind::Taking, scope)) => test(scope, path, source),
-        // The word itself says what skips all of its tests, see [`word`].
+        // The word itself says under which conditions all of its tests run, see [`word`].
         Some((kind, scope)) => Role::Group(Scope {
-            is_skipped: false,
             conditions: match kind {
                 Kind::Shared => vec![TAKEN_OVER.to_owned()],
                 _ => Vec::new(),

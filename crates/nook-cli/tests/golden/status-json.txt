@@ -369,7 +369,9 @@ $ nook status 1 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -439,7 +441,9 @@ $ nook status 2 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -518,7 +522,9 @@ $ nook status 3 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -605,7 +611,9 @@ $ nook status 4 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -733,7 +741,9 @@ $ nook status 5 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -843,7 +853,9 @@ $ nook status 6 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1034,7 +1046,9 @@ $ nook status 7 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1113,7 +1127,9 @@ $ nook status 8 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1211,7 +1227,9 @@ $ nook status 9 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1378,7 +1396,9 @@ $ nook status 10 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1550,7 +1570,9 @@ $ nook status 11 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1722,7 +1744,9 @@ $ nook status 12 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -1872,7 +1896,9 @@ $ nook status 13 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2020,7 +2046,9 @@ $ nook status 14 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2166,7 +2194,9 @@ $ nook status 15 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2317,7 +2347,9 @@ $ nook status 16 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2458,7 +2490,9 @@ $ nook status 17 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2591,7 +2625,9 @@ $ nook status 18 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2753,7 +2789,9 @@ $ nook status 19 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -2915,7 +2953,9 @@ $ nook status 20 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -3084,7 +3124,9 @@ $ nook status 21 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }
@@ -3267,7 +3309,9 @@ $ nook status 22 --json
         "issue": null,
         "session": null,
         "operations": {
+          "source": "not_started",
           "refused": 0,
+          "last_refused": [],
           "log": null
         }
       }

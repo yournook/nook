@@ -371,7 +371,9 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
             rows.push(Row::Item(at, item));
             let about = item.about.as_deref().map(|about| {
                 let fitted = item.signal().and_then(|signal| fit_about(signal, room - 2));
-                Row::About(at, fitted.unwrap_or_else(|| fit_end(about, room - 2)))
+                // The end of a path matters most, and the beginning of a reason.
+                let fit = if item.is_refused() { fit } else { fit_end };
+                Row::About(at, fitted.unwrap_or_else(|| fit(about, room - 2)))
             });
             rows.extend(about);
             at += 1;
@@ -560,6 +562,9 @@ fn draw_text(
                 (false, ..) => String::new(),
                 (true, true, true) => "Nothing was printed yet.".to_owned(),
                 (true, true, false) => "Nothing was printed.".to_owned(),
+                (true, false, _) if item.has_operations() => {
+                    "The agent has reported no operation yet.".to_owned()
+                }
                 (true, false, _) => "Git shows no difference.".to_owned(),
             }
         }

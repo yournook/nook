@@ -522,6 +522,6 @@ fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
     let mut app = start(2, &["n", "x", TO_THE_LIST, "zebra"]);
     let screen = screen(&mut app);
     let row = |text: &str| screen.lines().position(|line| line.contains(text));
-    let find = row("find zebra").expect(&screen);
+    let find = row("find  zebra").expect(&screen);
     assert_eq!(row("No open task matches."), Some(find + 2), "{screen}");
 }

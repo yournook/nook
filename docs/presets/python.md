@@ -36,6 +36,16 @@ Settings for pytest are a `pytest.ini` or `pytest.toml`, also with a dot in fron
 
 The gate `fmt` skips files that no task touched, because another version of Ruff can format them differently. A task that changes such a file has to format it. If your project uses Ruff only as a linter, delete the gate.
 
+### Mutation testing
+
+A gate with [mutmut](https://github.com/boxed/mutmut) is in the file as a comment. It changes the Python code in the files of the task and tells whether a test notices. To use it:
+
+1. Install mutmut 3. It runs the tests with pytest, so it does not work with `manage.py test`.
+2. Add `mutants/` to the `.gitignore`.
+3. Remove the `#` signs, and put what starts your gate `test`, such as `uv run --locked` or `.venv/bin/`, in front of both `mutmut`.
+
+It changes no tests, no migrations, no `conftest.py`, and no `setup.py`. The names of the modules come from the paths of the files, without a `src/` in front.
+
 ## The test database
 
 Tasks run at the same time. If their tests use the same database on a server, they disturb each other. Nook looks for a driver, such as `psycopg`, `asyncpg`, or `mysqlclient`:
@@ -91,8 +101,10 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 | Files | Rule |
 |---|---|
 | `ruff.toml`, `mypy.ini`, `pyrightconfig.json`, `pytest.ini`, `pytest.toml`, the same names with a dot in front, and `tox.ini` | Protected |
-| `test_*.py`, `*_test.py`, `tests.py`, `conftest.py`, and everything in `test` and `tests` | Protected, but a task may add new ones |
+| `conftest.py`, and everything in `__snapshots__`, `fixtures`, and `testdata` | Protected, but a task may add new ones |
 | `pyproject.toml`, `setup.cfg`, `setup.py`, the lock files, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
+
+The test files are not protected, because Nook compares the tests in them, those of pytest, `unittest`, and Django. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/test_*.py` with `added = false`.
 
 The `pyproject.toml` is a high risk because it has the dependencies and often the settings of the gates. If your Alembic migrations are in another directory, add it to the rules.
 

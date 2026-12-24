@@ -197,14 +197,14 @@ pub(crate) static PYTHON: Preset = Preset {
         Pip: ".venv/bin/", ".venv/bin/", "python -m pytest";
     },
     choices: None,
-    review_gate: None,
+    review_gate: Some(MUTANTS),
+    // Nook compares the tests themselves, but not the files that they read. A conftest.py has
+    // no tests and can skip those of others.
     tests: &[
-        "**/test_*.py",
-        "**/*_test.py",
-        "**/tests.py",
         "**/conftest.py",
-        "**/test/**",
-        "**/tests/**",
+        "**/__snapshots__/**",
+        "**/fixtures/**",
+        "**/testdata/**",
     ],
     // Each of them can turn a gate off, also when a task adds it.
     protect: &[Rule {
@@ -266,6 +266,28 @@ pub(crate) static PYTHON: Preset = Preset {
         None => Parallel::Safe,
     },
 };
+
+/// mutmut names a mutant after its module, such as `shop.cart.x_total__mutmut_1`, and does not
+/// fail if one survives.
+const MUTANTS: &str = r#"# Changes the Python code in the files of the task, and tells whether a test notices. It
+# needs https://github.com/boxed/mutmut in version 3, which runs the tests with pytest. Put
+# what starts the gate `test`, such as `uv run --locked`, in front of both `mutmut`, and let
+# Git ignore `mutants`.
+[[gate]]
+name = "mutants"
+command = '''
+changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1
+names=$(printf '%s\n' "$changes" | cut -f3- | grep '\.py$' |
+  grep -Ev '(^|/)(tests?|fixtures|migrations)/|(^|/)(test_[^/]*|tests|conftest|setup)\.py$|_test\.py$' |
+  while IFS= read -r file; do if test -f "$file"; then printf '%s\n' "$file"; fi; done |
+  sed -E 's|^src/||; s|(/__init__)?\.py$|.x*|; s|/|.|g')
+test -n "$names" || exit 0
+set -f
+mutmut run $names && results=$(mutmut results) || exit 1
+! printf '%s\n' "$results" | grep -E ': (survived|no tests)$''''
+timeout = "30m"
+on_fail = "review"
+exclusive = true"#;
 
 const NAMED: &str = "\
 Tasks run at the same time, and the tests of one would delete the test database of another.
@@ -1000,6 +1022,85 @@ mod tests {
             assert_eq!(runs_alone(&file), alone, "{requirements}");
             assert_eq!(needs_localhost(&file), alone, "{requirements}");
         }
+    }
+
+    /// How the gate for mutants ends in a project with `files`, all changed by the task, and
+    /// what it prints. `mutmut run` ends with `code`, and `mutmut results` prints `results`.
+    fn run_mutants(files: &[&str], code: u8, results: &str) -> (Option<i32>, String) {
+        let gate: Table = super::MUTANTS.parse().unwrap();
+        let gate = &gate["gate"][0];
+        assert_eq!(gate["on_fail"].as_str(), Some("review"));
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name);
+        let mut diff = Vec::new();
+        for name in files {
+            if *name != "gone.py" {
+                std::fs::create_dir_all(path(name).parent().unwrap()).unwrap();
+                std::fs::write(path(name), "").unwrap();
+            }
+            diff.push(format!(
+                "diff --git a/{name} b/{name}\n--- a/{name}\n+++ b/{name}\n@@ -1 +1 @@\n-a\n+b\n"
+            ));
+        }
+        std::fs::write(path("task.diff"), diff.concat()).unwrap();
+        std::fs::write(path("results"), results).unwrap();
+        let mutmut = format!(
+            "mutmut() {{ if test \"$1\" = run; then echo \"$@\"; return {code}; fi; cat results; }}"
+        );
+        let command = format!("{mutmut}\n{}", gate["command"].as_str().unwrap());
+        let mut shell = std::process::Command::new("/bin/sh");
+        shell.args(["-c", &command]).current_dir(dir.path());
+        let output = shell.env("NOOK_DIFF", path("task.diff")).output().unwrap();
+        let printed = String::from_utf8(output.stdout).unwrap();
+        (output.status.code(), printed)
+    }
+
+    #[test]
+    fn the_gate_for_mutants_changes_only_the_code_of_the_task_and_no_test() {
+        for (files, run) in [
+            (&["shop/cart.py", "a.py"][..], "run shop.cart.x* a.x*\n"),
+            (
+                &["src/shop/__init__.py", "src/shop/latest.py"],
+                "run shop.x* shop.latest.x*\n",
+            ),
+            (
+                &[
+                    "tests/a.py",
+                    "test/a.py",
+                    "shop/test_a.py",
+                    "a_test.py",
+                    "shop/tests.py",
+                    "conftest.py",
+                    "setup.py",
+                    "shop/migrations/0001_a.py",
+                    "b.py",
+                ],
+                "run b.x*\n",
+            ),
+            (&["README.md", "a.pyi", "gone.py", "tests/a.py"], ""),
+        ] {
+            assert_eq!(run_mutants(files, 0, ""), (Some(0), run.to_owned()));
+        }
+    }
+
+    #[test]
+    fn the_gate_for_mutants_fails_if_one_survives_or_mutmut_fails() {
+        let left = "    a.x_b__mutmut_1: not checked\n    a.x_b__mutmut_2: timeout\n";
+        for (code, result, expected) in [
+            (0, "", 0),
+            (0, "    a.x_b__mutmut_3: survived\n", 1),
+            (0, "    a.x_b__mutmut_3: no tests\n", 1),
+            (2, "", 1),
+        ] {
+            let (ended, printed) = run_mutants(&["a.py"], code, &format!("{left}{result}"));
+            assert_eq!(ended, Some(expected), "{result}");
+            assert_eq!(printed, format!("run a.x*\n{result}"));
+        }
+        let gate: Table = super::MUTANTS.parse().unwrap();
+        let mut shell = std::process::Command::new("/bin/sh");
+        shell.args(["-c", gate["gate"][0]["command"].as_str().unwrap()]);
+        let output = shell.env("NOOK_DIFF", "/missing").output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
     }
 
     #[test]

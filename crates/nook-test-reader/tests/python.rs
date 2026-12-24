@@ -75,11 +75,11 @@ class Orders(BaseCase, metaclass=Meta):
     if FAST:
         def test_sends(self): pass
 
-class Helper:
-    def test_no(self): pass
+class Shared:
+    def test_shared(self): pass
 
 class Plain(object, metaclass=Meta):
-    def test_no(self): pass
+    def test_plain(self): pass
 
 @pytest.fixture
 def test_client(): pass
@@ -103,9 +103,30 @@ def checks_test(): pass
         "TestCart::TestCoupon::test_is_cheaper",
         "CartTests::testOld",
         "Orders::test_sends",
+        "Shared::test_shared",
+        "Plain::test_plain",
     ];
     assert_eq!(names(code), expected);
     assert_eq!(first(code).line, 5);
+}
+
+#[test]
+fn a_test_in_a_class_that_is_not_for_tests_runs_only_under_a_condition() {
+    let method = "    def test_a(self): assert 1\n";
+    for class in [
+        "Shared",
+        "Shared()",
+        "Shared(object)",
+        "Shared(metaclass=Meta)",
+    ] {
+        let shared = first(&format!("class {class}:\n{method}"));
+        assert_eq!(shared.conditions, ["taken over by a class (1)"], "{class}");
+        assert!(!shared.is_ignored && shared.assertions == 1);
+    }
+    for class in ["TestA", "TestA(object)", "A(Shared)", "A(Shared, TestCase)"] {
+        let test = first(&format!("class {class}:\n{method}"));
+        assert_eq!(test.conditions, [""; 0], "{class}");
+    }
 }
 
 #[test]

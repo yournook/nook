@@ -1,9 +1,10 @@
 //! The tests of Python: those of pytest and of `unittest`, which Django uses too.
 //!
 //! A test is a function whose name starts with `test`, as both programs have it, in a file or
-//! in a class for tests: one named `Test...`, or one with a base class. Its base can be a
-//! class of the project, and nothing here tells whether that is a `TestCase`. A fixture is no
-//! test. Those of Hypothesis are functions with a decorator.
+//! in a class. A class for tests is named `Test...` or has a base class. Its base can be a
+//! class of the project, and nothing here tells whether that is a `TestCase`. The tests of
+//! another class run only if a class for tests takes them over, so that is a condition of
+//! them. A fixture is no test. Those of Hypothesis are functions with a decorator.
 //!
 //! What a decorator, `pytestmark`, or a call says about skipping counts for all that it
 //! reaches: a call in `setUp` for the tests of the class, and one outside of every function
@@ -185,16 +186,18 @@ fn function<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t> {
             read_marker(decorator, &mut scope, source);
         }
     }
-    let class = around
-        .iter()
-        .rfind(|node| node.kind() == "class_definition");
-    let is_in_tests = class.is_none_or(|class| is_test_class(*class, source));
-    if is_fixture || !is_in_tests || !name.starts_with("test") {
+    if is_fixture || !name.starts_with("test") {
         return Role::Group(Scope::default());
     }
     let conditions = around.array_windows();
     let conditions = conditions.filter_map(|&[outer, inner]| decides(outer, inner, source));
     scope.conditions.extend(conditions);
+    let class = around
+        .iter()
+        .rfind(|node| node.kind() == "class_definition");
+    if class.is_some_and(|class| !is_test_class(*class, source)) {
+        scope.conditions.push("taken over by a class".to_owned());
+    }
     let code = ["parameters", "body"].map(|field| node.child_by_field_name(field));
     scope.body = code.into_iter().flatten().collect();
     Role::Test(scope)

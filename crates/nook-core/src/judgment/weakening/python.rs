@@ -304,7 +304,7 @@ fn every_way_to_weaken_a_test_of_pytest_gives_a_signal() {
         (
             "class not for tests",
             1,
-            REMOVED,
+            CONDITIONAL,
             lines(is_class, put("class Coupon", "class TestCoupon")),
         ),
         (
@@ -409,7 +409,7 @@ fn every_way_to_weaken_a_test_of_unittest_gives_a_signal() {
         (
             "class not for tests",
             4,
-            REMOVED,
+            CONDITIONAL,
             lines(is_class, |line| {
                 line[..line.find('(').expect("a base")].to_owned() + ":\n"
             }),

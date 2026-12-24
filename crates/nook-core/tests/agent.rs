@@ -409,8 +409,11 @@ async fn an_agent_that_ran_no_hook_is_recorded_however_it_ends_if_it_started() {
             .await;
 
         assert_eq!(task.state, state);
-        let agent = "The Other Agent".to_owned();
-        assert_eq!(fixture.unheard(), [AgentUnheard { agent }]);
+        let unheard = AgentUnheard {
+            agent: "The Other Agent".to_owned(),
+            advice: Some("Turn its hooks on".to_owned()),
+        };
+        assert_eq!(fixture.unheard(), [unheard]);
     }
 
     let mut fixture = Fixture::new(&FakeAgent::new());

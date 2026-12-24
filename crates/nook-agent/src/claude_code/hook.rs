@@ -7,10 +7,17 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::sandbox;
+use crate::operation::{path_in, tell_by_code};
+use crate::sandbox::check_programs;
 use crate::text::shell_word;
-use crate::{Answer, Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext, Told};
+use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
 
-pub(super) const HOOK: Hook = Hook { read, tell };
+/// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
+/// not, so it is never an answer.
+pub(super) const HOOK: Hook = Hook {
+    read,
+    tell: tell_by_code,
+};
 
 const SETTINGS: &str = "--settings";
 
@@ -34,7 +41,11 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     };
     add_hooks(&mut settings, context.nook)?;
     if let Some(wanted) = context.sandbox {
-        sandbox::check_programs(std::env::consts::OS, context.environment)?;
+        check_programs(
+            std::env::consts::OS,
+            context.environment,
+            &sandbox::PROGRAMS,
+        )?;
         sandbox::turn_on(&mut settings, wanted)?;
     }
     let file = context.files.join(FILE);
@@ -168,16 +179,9 @@ fn operation(input: Call) -> Result<Operation, String> {
             .map(str::to_owned)
             .ok_or_else(|| format!("Claude Code sent a {tool} without `{field}`"))
     };
-    // The agent may have gone to another directory, which only this message says. A `~` is for
-    // Nook to replace.
     let edit = |field: &str| {
-        let path = text(field)?;
-        let path = if path.starts_with('~') {
-            path
-        } else {
-            Path::new(&input.cwd).join(path).display().to_string()
-        };
-        Ok::<_, String>(Operation::Edit { paths: vec![path] })
+        let paths = vec![path_in(&input.cwd, &text(field)?)];
+        Ok::<_, String>(Operation::Edit { paths })
     };
     Ok(match tool.as_str() {
         "Bash" => Operation::Command {
@@ -212,20 +216,6 @@ fn operation(input: Call) -> Result<Operation, String> {
             input: input.tool_input,
         },
     })
-}
-
-/// Code 2 blocks the operation, and the agent gets what is on the standard error. An
-/// operation that Nook allows gets no answer at all: `"permissionDecision": "allow"` would
-/// also let through what the user's `--allowedTools` does not.
-fn tell(answer: &Answer) -> Told {
-    match answer {
-        Answer::Allow => Told::default(),
-        Answer::Refuse(refusal) => Told {
-            code: 2,
-            stderr: format!("{} {}\n", refusal.reason, refusal.instead),
-            ..Told::default()
-        },
-    }
 }
 
 #[cfg(test)]

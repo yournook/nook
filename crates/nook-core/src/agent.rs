@@ -256,10 +256,10 @@ fn unheard(
     asking: Option<&Asking<'_>>,
     ended: &Result<Ended, Error>,
 ) -> Option<AgentUnheard> {
-    let is_unheard = ended.is_ok() && asking.is_some_and(|asking| !asking.is_heard());
-    let kind = run.agent.kind.filter(|_| is_unheard)?;
+    let asking = asking.filter(|asking| ended.is_ok() && !asking.is_heard())?;
     Some(AgentUnheard {
-        agent: kind.title().to_owned(),
+        agent: run.agent.kind?.title().to_owned(),
+        advice: asking.if_unheard.clone(),
     })
 }
 
@@ -320,15 +320,16 @@ async fn command<'h, 'a>(
         None => Start::unchanged(args),
     };
     let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
-    let asking = if asks {
+    let mut asking = if asks {
         let rules = store.history(run.task.id)?.forbidden();
         let guard = guard(rules, run, host.is_some()).await?;
         Some(run.hooks.begin(run.project, run.task, run.logs, guard)?)
     } else {
         None
     };
-    if let Some(asking) = &asking {
+    if let Some(asking) = &mut asking {
         start.env.extend(asking.variables());
+        asking.if_unheard = start.if_unheard.take();
     }
     let added = AgentExtended::of(&start, run.agent.sandbox.clone());
     if !added.is_empty() {

@@ -26,6 +26,7 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [JavaScript and TypeScript Projects](docs/presets/javascript.md)
 - [Python Projects](docs/presets/python.md)
 - [Ruby Projects](docs/presets/ruby.md)
+- [Rust Projects](docs/presets/rust.md)
 - [License](LICENSE)
 
 ## License

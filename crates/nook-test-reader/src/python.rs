@@ -57,6 +57,8 @@ fn is_test_file(path: &str) -> bool {
     !directories.clone().any(is_left_out)
         && (stem == "tests"
             || stem.starts_with("test_")
+            // `unittest` and Django find it, but pytest does not.
+            || stem.starts_with("tests_")
             || stem.ends_with("_test")
             || directories.any(|part| matches!(part, "test" | "tests")))
 }

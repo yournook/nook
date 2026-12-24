@@ -40,6 +40,8 @@ pub enum TrialStep {
     Setup,
     /// The gate of this name.
     Gate(String),
+    /// The `worktree.teardown`.
+    Teardown,
 }
 
 impl fmt::Display for TrialStep {
@@ -47,6 +49,7 @@ impl fmt::Display for TrialStep {
         match self {
             Self::Setup => f.write_str("the setup"),
             Self::Gate(name) => write!(f, "the gate {name:?}"),
+            Self::Teardown => f.write_str("the teardown"),
         }
     }
 }
@@ -109,6 +112,9 @@ pub(crate) mod samples {
                     output: "1 failed\n".to_owned(),
                 }),
             }),
+            TrialProgress::Started {
+                step: TrialStep::Teardown,
+            },
             TrialProgress::Over {
                 is_stopped: false,
                 left: vec![sample_process()],

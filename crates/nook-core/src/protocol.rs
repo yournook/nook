@@ -108,8 +108,9 @@ use crate::changes::ChangesSoFar;
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
+use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
-use crate::issue::{NamedIssue, OpenIssues};
+use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
@@ -339,6 +340,23 @@ pub enum Request {
     SyncIssues {
         project: ProjectName,
     },
+    /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
+    /// answers [`Response::AgreementPlan`], or with why there is none.
+    PlanAgreement {
+        /// The project of the repository.
+        project: ProjectName,
+        /// The number of the issue.
+        number: u64,
+    },
+    /// Agrees that an agent gets the text of an issue that somebody else wrote. The label of
+    /// the issue then makes a task while GitHub has this text, and no other one. It answers
+    /// [`Response::AgreementRecorded`].
+    AgreeToIssue {
+        /// The project of the repository.
+        project: ProjectName,
+        /// The issue that the person has read, as [`Response::AgreementPlan`] had it.
+        issue: Issue,
+    },
     /// Starts a conversation with the agent about a task that has stopped, in the
     /// worktree of the task, also if every slot is in use. It answers
     /// [`Response::Task`] with the task, which is then Running, and
@@ -535,6 +553,8 @@ impl Request {
             | Self::PlanFix { .. }
             | Self::FixTask { .. }
             | Self::SyncIssues { .. }
+            | Self::PlanAgreement { .. }
+            | Self::AgreeToIssue { .. }
             | Self::StartConversation { .. }
             | Self::PlanPullRequest { .. }
             | Self::OpenPullRequest { .. }
@@ -657,6 +677,10 @@ pub enum Response {
         /// The tasks that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
     },
+    /// The answer to [`Request::PlanAgreement`].
+    AgreementPlan(Box<AgreementPlan>),
+    /// The answer to [`Request::AgreeToIssue`].
+    AgreementRecorded,
     /// The answer to [`Request::DecideTask`].
     TaskDecided {
         /// The task as it is then.
@@ -1035,6 +1059,8 @@ mod tests {
             "update_task",
             "merge_pull_request",
             "attach",
+            "plan_agreement",
+            "agree_to_issue",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }

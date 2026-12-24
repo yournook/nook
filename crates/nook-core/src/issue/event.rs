@@ -28,6 +28,10 @@ pub struct IssueChange {
     /// The issues that blocked it when the task started and do not any more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lost_blockers: Vec<IssueRef>,
+    /// Whether the task was dropped before it started because nobody has agreed to the new
+    /// text. The issue gets another task once a person has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_agreement: bool,
 }
 
 /// The data of [`Event::BlockersChanged`]. Other issues than before block that of a task that
@@ -147,6 +151,7 @@ pub(crate) mod samples {
             has_new_text: true,
             new_blockers: vec![issue(None, 8), issue(Some("yournook/other"), 9)],
             lost_blockers: vec![issue(None, 4)],
+            needs_agreement: true,
         }
     }
 

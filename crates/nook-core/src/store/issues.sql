@@ -3,6 +3,11 @@ CREATE TABLE IF NOT EXISTS issues (
     data TEXT NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS agreed_issues (
+    number INTEGER PRIMARY KEY,
+    data TEXT NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS issue_sync (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     data TEXT NOT NULL

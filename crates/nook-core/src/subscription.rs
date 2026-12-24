@@ -99,6 +99,8 @@ impl LiveTasks {
             | Response::OpenIssues(_)
             | Response::Issue(_)
             | Response::IssuesSynced { .. }
+            | Response::AgreementPlan(_)
+            | Response::AgreementRecorded
             | Response::TaskDecided { .. }
             | Response::TaskDropped { .. }
             | Response::FixPlan(_)

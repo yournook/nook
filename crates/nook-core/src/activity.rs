@@ -66,7 +66,7 @@ impl Activity {
             let metadata = path.metadata().ok().filter(|file| file.len() > 0)?;
             metadata.modified().ok()
         };
-        (step != Step::Setup).then(|| Self {
+        (!matches!(step, Step::Setup | Step::Teardown)).then(|| Self {
             last_output: printed(&stdout).max(printed(&stderr)),
             waits_for_user: false,
         })
@@ -294,6 +294,9 @@ mod tests {
         write("check-1.stdout", "", 6);
         write("check-1.stderr", "", 6);
         assert_eq!(printed(), Some(None), "the gate has printed nothing");
+        write("teardown.stdout", "drops", 7);
+        write("teardown.stderr", "", 7);
+        assert_eq!(printed(), None, "the task has ended");
     }
 
     #[test]

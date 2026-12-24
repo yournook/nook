@@ -32,6 +32,7 @@
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
+mod agreement;
 mod clean;
 mod conversation;
 mod decision;
@@ -114,7 +115,8 @@ struct Inner {
     ended: watch::Sender<()>,
     /// The event stores, which signal every event recorded in any project.
     stores: Stores,
-    /// Wakes the one that follows the pull requests after a push.
+    /// Wakes the one that follows the pull requests and the issues, after a push and after a
+    /// person agreed to an issue.
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,

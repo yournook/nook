@@ -167,6 +167,7 @@ pub(crate) fn sample_sync() -> IssueSync {
             number: 7,
             title: "Fix it".to_owned(),
             reason: "it would wait for itself: #7 needs #8 needs #7".to_owned(),
+            needs_agreement: true,
         }],
         circles: vec!["#7 needs #8 needs #7".to_owned()],
     }

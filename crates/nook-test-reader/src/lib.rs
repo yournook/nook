@@ -13,6 +13,7 @@
 
 mod go;
 mod javascript;
+mod python;
 mod walk;
 
 pub use walk::{Language, Place, Role, Scope};
@@ -23,6 +24,7 @@ const LANGUAGES: &[&Language] = &[
     &javascript::JAVASCRIPT,
     &javascript::TYPESCRIPT,
     &javascript::TSX,
+    &python::PYTHON,
 ];
 
 /// What is found in one version of a file.
@@ -68,6 +70,9 @@ pub struct Test {
     /// What has to hold for all of it to run, in a form that does not depend on how it is
     /// formatted.
     pub conditions: Vec<String>,
+    /// The markers of its file and its class. What they do is in `is_ignored` and in
+    /// `conditions` too. Only Python has them.
+    pub markers: Vec<Marker>,
     /// Whether it passes only if it panics. Only Rust has this.
     pub should_panic: bool,
     /// How many assertions it has.
@@ -86,6 +91,15 @@ impl Test {
     pub fn short_name(&self) -> &str {
         self.name.rsplit("::").next().unwrap_or(&self.name)
     }
+}
+
+/// What skips every test of a file or a class, such as `pytestmark` in Python.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Marker {
+    /// The line on which it begins, from 1.
+    pub line: u32,
+    /// Those of [`Test::conditions`] that come from it. Empty if the tests never run.
+    pub conditions: Vec<String>,
 }
 
 /// A changed file with tests. The tests of a version are `Err` with the reason if they

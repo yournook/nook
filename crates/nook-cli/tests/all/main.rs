@@ -52,6 +52,8 @@ mod judgment;
 mod left;
 #[path = "../licenses.rs"]
 mod licenses;
+#[path = "../made.rs"]
+mod made;
 #[path = "../measure_script.rs"]
 mod measure_script;
 #[path = "../mutants_script.rs"]

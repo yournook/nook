@@ -87,6 +87,28 @@ Nook opens it once all the tasks that it needs are merged. Until then the card s
 
 A pull request that is open already gets the new commits of its task without waiting, unless an earlier task has changed.
 
+## What the setup made
+
+`worktree.setup` can leave files that Git does not ignore, such as the `shelf.egg-info/` of `pip install -e .` or a `node_modules`. They are not the work of the agent. When the setup has ended, Nook records every untracked file that Git does not ignore, with its content. As long as such a file is as it was recorded, it is no part of the change: it is not committed, it does not stop a gate, and it goes away with the worktree. Nook [says so with the task](terminal-ui/made-by-setup.md) and names the lines for the `.gitignore`. This is no signal, so no task needs review because of it.
+
+| What happens | What holds |
+| --- | --- |
+| The agent, a person, or a gate changes such a file | It is the work of whoever changed it, and counts like every other new file. The other files beside it stay out |
+| It is written again with the same content, or deleted | It is no change |
+| The agent adds a new file beside it | The new file is a part of the change |
+| The agent commits it itself, for example with `git add --all` | It stays in that commit |
+| It is in the `.gitignore` later | Git ignores it, and nothing else changes |
+| The setup changes a file that Git tracks | It is a part of the change, as before |
+
+**A large directory is recorded as a whole.** Nook compares the files before each gate, so it records at most 500 files with 16 MiB in all in directories where Git tracks nothing. A directory that does not fit into what is left of this counts as one, and so does a repository of its own inside the worktree. Then nothing in it is a part of the change, also not what the agent changes or adds there, as if Git ignored it. A file in it that the agent committed counts from then on. Of more than 1,000 such directories and single files, the rest is a part of the change.
+
+**The record belongs to the worktree:**
+
+- **A retry, a fix, a conversation, a recheck, or an update in the same worktree** does not run the setup again, and the record holds. What the agent of an earlier run changed is a part of the change.
+- **If the preparation runs again,** because the setup failed or was stopped, Nook records again after it. What was there before and is not as the last setup left it is the work of somebody, and a part of the change. If the first setup never came to its end, for example because the daemon crashed, and no agent has run, what is there is from that setup.
+- **A dropped task** loses its record with its worktree. A retry gets a new worktree, and Nook records what the setup makes there.
+- **A task that needs another one** has a worktree and a record of its own. It starts at a commit, and what the setup made for the earlier task is not in there.
+
 ## Which task is next
 
 Each time that a slot is free, Nook starts:

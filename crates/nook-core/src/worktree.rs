@@ -15,13 +15,14 @@
 //! `worktree.copy` are copied from the original repository, the directories of
 //! `worktree.shared` are symlinked to it, and `worktree.setup` runs in the
 //! worktree. A failed step stops the preparation and moves the task to Error.
-//! What was copied and linked is recorded as an event of the task.
+//! What was copied and linked is recorded as an event of the task, and so is what setup made
+//! and Git does not ignore.
 //!
 //! [`clean()`] ends a task: it cancels one that has not started, and for a finished one it
 //! removes the worktree and deletes the branch only if it is merged into the
 //! base. The worktree is found through the stored task, never by name. The
-//! recorded copies and links do not count as changes while they are as
-//! prepared, so they go with the worktree.
+//! recorded copies, links, and files of setup do not count as changes while they are as
+//! recorded, so they go with the worktree.
 //!
 //! Dropping a task, which the user gives up, also cancels one that has not started and removes
 //! the worktree, but never the branch. What was not committed is committed to it

@@ -1573,6 +1573,7 @@ mod tests {
                 path: "target".into(),
                 target: "/repo/target".into(),
             }],
+            made: None,
         };
         store.record_prepared(id, prepared).unwrap();
         let changed = RefsChanged {

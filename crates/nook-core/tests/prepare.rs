@@ -40,6 +40,8 @@ struct Fixture {
     config: config::Worktree,
     environment: Environment,
     task: Task,
+    /// Whether an agent has run in the worktree.
+    has_run: bool,
 }
 
 impl Fixture {
@@ -80,6 +82,7 @@ impl Fixture {
             config: loaded.config.worktree,
             environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
             task,
+            has_run: false,
         }
     }
 
@@ -105,6 +108,7 @@ impl Fixture {
                     repo: self.repo.path(),
                     config: &self.config,
                     earlier: earlier.as_ref(),
+                    has_run: self.has_run,
                     environment: &self.environment,
                     logs: &logs,
                 },
@@ -331,6 +335,36 @@ fn setup_has_the_environment_of_the_project_and_the_task_variables() {
             "PATH=/usr/bin:/bin",
         ]
     );
+}
+
+#[test]
+fn what_is_there_before_setup_is_recorded_as_made_only_if_nobody_can_have_worked_there() {
+    let made = |fixture: &Fixture| {
+        let made = fixture.last_prepared().unwrap().made.unwrap();
+        let paths = made.files.into_iter().map(|file| file.path);
+        paths.collect::<Vec<PathBuf>>()
+    };
+    let setup = "copy = [\".env\"]\nsetup = \"test -e made || echo x > made\"";
+    for (has_run, expected) in [(false, vec!["half", "made"]), (true, vec!["made"])] {
+        let mut fixture = Fixture::new(setup);
+        fixture.repo.write(".env", "A=1\n");
+        fs::write(fixture.task.worktree.join("half"), "x").unwrap();
+        fixture.has_run = has_run;
+
+        fixture.prepare().unwrap();
+
+        let expected: Vec<PathBuf> = expected.into_iter().map(PathBuf::from).collect();
+        assert_eq!(made(&fixture), expected, "{has_run}");
+        if has_run {
+            continue;
+        }
+
+        // Setup has ended once, so what differs from then is the work of a person.
+        fs::write(fixture.task.worktree.join("half"), "edited").unwrap();
+        fs::write(fixture.task.worktree.join("work"), "x").unwrap();
+        fixture.prepare().unwrap();
+        assert_eq!(made(&fixture), [PathBuf::from("made")]);
+    }
 }
 
 #[test]

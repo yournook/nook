@@ -32,7 +32,7 @@ use crate::lock::ProjectLock;
 use crate::no_push::without_push;
 use crate::operation::{Hooks, RefWatch};
 use crate::paths::NookDir;
-use crate::prepared;
+use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
@@ -143,9 +143,11 @@ impl TaskRun<'_> {
         stop::wait_until_started(self.supervisor, store, agent::STEP, cancel).await?;
         let before = self.look_before(task).await?;
         let host = host.take_if(|_| history.talks());
-        let prepared: Vec<PathBuf> = prepared::paths(&loaded.config.worktree).collect();
+        // The preparation may just have recorded it.
+        let placed = store.history(task.id)?.placed;
+        let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
         if host.is_some() {
-            self.watch_changes(task, &base_commit, &history, &prepared, changes)
+            self.watch_changes(task, &base_commit, &history, &left_out, changes)
                 .await?;
         }
         let opening =
@@ -154,7 +156,7 @@ impl TaskRun<'_> {
         let checked = history.if_unchanged.zip(history.before.commit.clone());
         let unchanged = async {
             let (trigger, commit) = checked?;
-            let is_unchanged = self.is_unchanged(task, commit, prepared, &before).await;
+            let is_unchanged = self.is_unchanged(task, commit, left_out, &before).await;
             is_unchanged.then_some(trigger)
         };
         let run = AgentRun {
@@ -347,6 +349,7 @@ impl TaskRun<'_> {
             repo: &repo,
             config: &self.loaded.config.worktree,
             earlier: history.placed.as_ref(),
+            has_run: history.has_run_here,
             environment: &self.environment,
             logs: &self.logs(task),
         };
@@ -393,17 +396,17 @@ impl TaskRun<'_> {
         task: &Task,
         base_commit: &str,
         history: &Arc<History>,
-        prepared: &[PathBuf],
+        left_out: &LeftOut,
         changes: &changes::Shared,
     ) -> Result<(), Error> {
         let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
         let index = self.nook.changes_index(self.project, id);
         let objects = self.nook.changes_objects(self.project, id);
         let (base_commit, bases) = (base_commit.to_owned(), history.bases.clone());
-        let (prepared, changes) = (prepared.to_vec(), changes.clone());
+        let (left_out, changes) = (left_out.clone(), changes.clone());
         spawn_blocking(move || {
             let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
-            let opened = Changes::open(git, base_commit, bases, prepared, objects)?;
+            let opened = Changes::open(git, base_commit, bases, left_out, objects)?;
             *changes.lock().expect("comparing files does not panic") = Some(opened);
             Ok(())
         })
@@ -476,7 +479,7 @@ impl TaskRun<'_> {
         &self,
         task: &Task,
         commit: String,
-        prepared: Vec<PathBuf>,
+        left_out: LeftOut,
         before: &Before,
     ) -> bool {
         if !self.has_same_refs(task, before).await {
@@ -485,7 +488,7 @@ impl TaskRun<'_> {
         let (git, branch) = (before.git.clone(), task.branch.clone());
         let compared = spawn_blocking(move || {
             git.ensure_on_branch(&branch)?;
-            git.ensure_matches(&commit, &prepared)
+            git.ensure_matches(&commit, &left_out)
         })
         .await
         .expect("comparing the worktree does not panic");
@@ -518,10 +521,12 @@ impl TaskRun<'_> {
         checked: Checked<'_>,
         before: &Before,
     ) -> Result<(), Error> {
+        let placed = store.history(task.id)?.placed;
         let run = CheckRun {
             task,
             project: self.project,
             config: checked.loaded,
+            prepared: placed.as_ref(),
             commit: checked.commit,
             git: &before.git,
             settings: before.refs.settings(),

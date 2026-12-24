@@ -111,6 +111,7 @@ impl Fixture {
             repo: self.repo.path(),
             config: &self.config,
             earlier: None,
+            has_run: false,
             environment: &environment,
             logs: &logs,
         };

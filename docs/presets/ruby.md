@@ -17,7 +17,7 @@ With a database for each task, the command is `bin/rails db:create db:test:prepa
 
 If the project has `jsbundling-rails` or `cssbundling-rails`, the `nook.toml` sets `SKIP_YARN_INSTALL = "1"` in `[env]`, for npm and the other package managers too. Without it, each build installs the packages again and can rewrite the lock file in Git. With `--preset ruby` alone, add the install command to `setup` yourself.
 
-- Commit a `Gemfile.lock` that has your platform, or let Git ignore the file. Otherwise `bundle install` changes or creates it, and it becomes a part of every task.
+- Commit a `Gemfile.lock` that has your platform, or let Git ignore the file. Otherwise `bundle install` changes the file, and that becomes a part of every task. If the project has none, the one that `bundle install` creates [is left out of the change](../task-model.md#what-the-setup-made).
 - Each worktree gets a copy of `.env`, `.env.local`, `.env.test`, `.env.test.local`, `config/database.yml`, `config/master.key`, and the keys for `development` and `test` in `config/credentials`, if they exist when you run `nook init` and Git does not have them. `nook init` names them before it writes the file. The agent can read the copies.
 
 ## Gates

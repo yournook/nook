@@ -8,7 +8,8 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
-use std::ffi::OsStr;
+use std::collections::BTreeSet;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Read as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -18,6 +19,7 @@ use rustix::fs::OFlags;
 
 use crate::Error;
 use crate::git::{Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, git, listed, untracked_path};
+use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
 
 /// How many changed files an error names.
@@ -236,13 +238,44 @@ impl TaskGit {
         &self.common_dir
     }
 
-    /// Takes out of the index what is at or below the `prepared` paths, unless `HEAD`
+    /// Adds every change in the worktree to the index, which has to hold `HEAD`, except
+    /// what is `left_out` and not in `HEAD`.
+    pub(crate) fn add_changes(&self, left_out: &LeftOut) -> Result<(), Error> {
+        self.add_with(left_out, |args| self.git(args))
+    }
+
+    /// [`add_changes`](Self::add_changes) with the calls that `git` makes.
+    fn add_with(&self, left_out: &LeftOut, git: impl Fn(&[&str]) -> Git) -> Result<(), Error> {
+        let made = left_out.made_in(&self.worktree);
+        let mut excluded = BTreeSet::new();
+        if !made.is_empty() {
+            // Only what is untracked and not ignored now, because Git fails if a pathspec,
+            // even an excluding one, names an ignored file. The agent may have added it to
+            // the `.gitignore`.
+            for file in git(&["ls-files", "--others", "--exclude-standard", "-z"]).entries()? {
+                let mut dirs = Path::new(&file).ancestors();
+                excluded.extend(dirs.find_map(|dir| made.get(dir)));
+            }
+        }
+        // First what is tracked, which counts also in a directory that is left out.
+        git(&["add", "--update"]).run()?;
+        // Git does not read what is excluded, which can be a lot.
+        let excluded = excluded.into_iter().map(|path| {
+            let mut pathspec = OsString::from(":(exclude,top,literal)");
+            pathspec.push(path);
+            pathspec
+        });
+        git(&["add", "--all", "--", ":/"]).args(excluded).run()?;
+        self.leave_out(left_out.placed())
+    }
+
+    /// Takes out of the index what is at or below the `placed` paths, unless `HEAD`
     /// has it.
     ///
     /// This is for after `git add`, which fails if a pathspec, even an excluding one,
     /// names an ignored file. It also covers a path that the agent has staged.
-    pub(crate) fn leave_out(&self, prepared: &[PathBuf]) -> Result<(), Error> {
-        for path in prepared {
+    fn leave_out(&self, placed: &[PathBuf]) -> Result<(), Error> {
+        for path in placed {
             let path = path.to_str().ok_or_else(|| Error::non_utf8_path(path))?;
             let tracked = self.git(["ls-tree", "HEAD", "--", path]).bytes()?;
             if tracked.is_empty() {
@@ -264,13 +297,13 @@ impl TaskGit {
     }
 
     /// Keeps the files of the worktree as they are now, without ignored ones and
-    /// without the `prepared` paths that `HEAD` does not have, and returns the tree
+    /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
     /// repository, and every later command finds them there.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
-        prepared: &[PathBuf],
+        left_out: &LeftOut,
     ) -> Result<String, Error> {
         // Left by a crash.
         remove_dir(&objects)?;
@@ -286,8 +319,7 @@ impl TaskGit {
                     .env("GIT_OBJECT_DIRECTORY", &objects)
                     .env(ALTERNATES, &repository)
             };
-            git(&["add", "--all"]).run()?;
-            self.leave_out(prepared)?;
+            self.add_with(left_out, git)?;
             let tree = git(&["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
         })();
@@ -376,14 +408,14 @@ impl TaskGit {
 
     /// Fails if the worktree holds something else than `commit`: another commit
     /// is checked out, or a file differs from it or is not in it. Ignored files
-    /// do not count, and neither does what is untracked at or below `prepared`.
+    /// do not count, and neither does what is untracked and `left_out`.
     ///
     /// Every file is read. Git takes a file for unchanged if its size and times are those
     /// in the index, but it compares the times in whole seconds, so an index from before a
     /// check does not do. The attributes come from `commit`: with a `.gitattributes` that
     /// is ignored, the agent could make Git convert a file to what the commit has. Git
     /// before 2.41 reads them from the worktree instead.
-    pub(crate) fn ensure_matches(&self, commit: &str, prepared: &[PathBuf]) -> Result<(), Error> {
+    pub(crate) fn ensure_matches(&self, commit: &str, left_out: &LeftOut) -> Result<(), Error> {
         remove(&self.index)?;
         self.read(commit)?;
         let head = self.head()?;
@@ -399,11 +431,12 @@ impl TaskGit {
                 "--no-renames",
             ];
             let status = self.git(args).attributes_from(commit).entries()?;
-            let is_prepared = |path: &Path| prepared.iter().any(|entry| path.starts_with(entry));
+            let left_out = left_out.paths_in(&self.worktree);
+            let is_left_out = |path: &Path| is_below(&left_out, path);
             changes.extend(
                 status
                     .into_iter()
-                    .filter(|record| !untracked_path(record).is_some_and(is_prepared)),
+                    .filter(|record| !untracked_path(record).is_some_and(is_left_out)),
             );
             let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
             for (path, commit) in gitlinks(&entries) {

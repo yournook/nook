@@ -7,7 +7,7 @@ use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
 use crate::event::{Event, Retry, StateChanged, Update};
 use crate::limit::GateLimit;
-use crate::prepared;
+use crate::prepared::made::LeftOut;
 use crate::project::{ProjectName, Registry};
 use crate::recheck;
 use crate::store::EventStore;
@@ -77,8 +77,8 @@ impl Scheduler {
             // What the agent may have changed in the worktree is compared here, and
             // again when the run starts.
             let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
-            let prepared: Vec<_> = prepared::paths(worktree).collect();
-            TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &prepared)?;
+            let left_out = LeftOut::new(worktree, history.placed.as_ref());
+            TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)?;
         } else {
             history.find_worktree(repo, &task, index, loaded.base_branch())?;
         }

@@ -1,4 +1,5 @@
-//! The files and links that nook puts in a worktree when it prepares it.
+//! The files and links that nook puts in a worktree when it prepares it, and those that the
+//! setup makes, see [`made`].
 //!
 //! They are often untracked, and cleaning a task must not take them for work
 //! of the agent. [`scan`] notes what each one is when the preparation ends, and
@@ -6,6 +7,7 @@
 //! can be removed without losing anything.
 
 pub(crate) mod event;
+pub(crate) mod made;
 
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File};
@@ -48,6 +50,7 @@ pub(crate) fn kept(
             .filter(|link| !named(&config.shared, &link.path))
             .cloned()
             .collect(),
+        made: earlier.made.clone(),
     }
 }
 
@@ -90,6 +93,7 @@ pub(crate) fn scan(
     WorktreePrepared {
         copied: kept.copied.iter().cloned().chain(copied).collect(),
         shared: kept.shared.iter().cloned().chain(shared).collect(),
+        made: kept.made.clone(),
     }
 }
 
@@ -100,15 +104,22 @@ pub(crate) fn is_kept(kept: &WorktreePrepared, entry: &Path) -> bool {
 }
 
 /// The paths of `prepared`, relative to `worktree`, that still are what was
-/// recorded: a file with the same content, or a link with the same target.
+/// recorded: a file with the same content, a link with the same target, or a directory of
+/// the setup that was recorded as a whole.
 pub(crate) fn unchanged(prepared: &WorktreePrepared, worktree: &Path) -> HashSet<PathBuf> {
-    let copied = prepared
-        .copied
+    let mut paths = still_the_same(&prepared.copied, &prepared.shared, worktree);
+    if let Some(made) = &prepared.made {
+        paths.extend(made.unchanged(worktree));
+    }
+    paths
+}
+
+fn still_the_same(files: &[CopiedFile], links: &[SharedLink], worktree: &Path) -> HashSet<PathBuf> {
+    let copied = files
         .iter()
         .filter(|file| file_hash(&worktree.join(&file.path)).as_ref() == Some(&file.sha256))
         .map(|file| file.path.clone());
-    let shared = prepared
-        .shared
+    let shared = links
         .iter()
         .filter(|link| is_link_to(&worktree.join(&link.path), &link.target))
         .map(|link| link.path.clone());

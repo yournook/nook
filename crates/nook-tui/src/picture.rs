@@ -450,6 +450,7 @@ fn write_pictures() {
                 running_pictures(scheme, size),
                 asked_screens(scheme, size),
                 left_screens(scheme, size),
+                made_screens(scheme, size),
                 new_project_screens(scheme, size),
                 note_screens(scheme, size),
                 operations_screens(scheme, size),

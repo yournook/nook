@@ -38,6 +38,7 @@ Each feature has a page of its own:
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
+- [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse

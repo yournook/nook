@@ -15,18 +15,23 @@ median and the range of the runs. Without a GROUP it runs all but `mutants` and 
     tasks     From `nook run` to the agent, to the verdict, and to the pull request
     memory    The daemon and the terminal UI: idle, with 50 tasks, while 3 agents write a
               lot of output, and after 300 tasks
+    phase3    What Phase 3 added: the hook of an agent, the daemon while 3 agents ask for
+              each operation, from the end of a task to the agent of the one that waits
+              for it, reading 100 issues, and the proofs in Lean if `lake` is there
     mutants   scripts/mutants.sh on what changed since --base, on this machine alone
     ci        The last runs of CI for pull requests, from GitHub
 
 Needs Python 3.9, git, and cargo. `mutants` needs what scripts/mutants.sh needs, and `ci`
 needs `gh`. Nook runs with a HOME of its own, a fake agent, and a fake GitHub, so nothing
-leaves the machine and ~/.nook is not touched. Close other programs first: they make
-everything slower.
+leaves the machine and ~/.nook is not touched. That HOME is in /tmp, or in $NOOK_TEST_TMP.
+Close other programs first: they make everything slower.
 
 What the numbers mean:
 - cpu is the user and system time of a command with everything that it waited for.
 - rss is the resident memory. That of a build or a test is the largest single process.
   It counts the pages of the program itself, which `footprint` (only on macOS) leaves out.
+- In phase3, the cpu of the daemon is that of its own process, without `git` and `gh`. The
+  fake GitHub answers at once, so reading issues takes longer with the real one.
 """
 
 import argparse
@@ -39,6 +44,7 @@ import re
 import select
 import shutil
 import signal
+import sqlite3
 import statistics
 import struct
 import subprocess
@@ -51,7 +57,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MAC = sys.platform == "darwin"
-DEFAULT = ["size", "build", "test", "parallel", "commands", "tasks", "memory"]
+DEFAULT = ["size", "build", "test", "parallel", "commands", "tasks", "memory", "phase3"]
 GROUPS = [*DEFAULT, "mutants", "ci"]
 # These hold only what tests use.
 TEST_CRATES = {"nook-test-support", "nook-platform-experiments"}
@@ -342,17 +348,20 @@ esac
 
 
 class Nook:
-    """A daemon with a home and a project of its own."""
+    """A daemon with a home and a project of its own. `more_agents` is added to its nook.toml,
+    and `more_programs` are scripts by their names, which can replace the fake `gh`."""
 
-    def __init__(self, options, name):
+    def __init__(self, options, name, more_agents="", more_programs=None):
         self.nook = options.nook
         # A short path, because the home holds a Unix socket.
-        self.home = Path(tempfile.mkdtemp(prefix=f"nkp-{name}-", dir="/tmp")).resolve()
+        parent = os.environ.get("NOOK_TEST_TMP", "/tmp")
+        self.home = Path(tempfile.mkdtemp(prefix=f"nkp-{name}-", dir=parent)).resolve()
         self.repo, self.marks = self.home / "app", self.home / "marks"
         programs, remote = self.home / "bin", self.home / "app.git"
         for directory in (self.repo, self.marks, programs):
             directory.mkdir()
-        for file, text in (("gh", GH), ("ssh", f"#!/bin/sh\nexec \"${{2%% *}}\" '{remote}'\n")):
+        scripts = {"gh": GH, "ssh": f"#!/bin/sh\nexec \"${{2%% *}}\" '{remote}'\n", **(more_programs or {})}
+        for file, text in scripts.items():
             (programs / file).write_text(text)
             (programs / file).chmod(0o755)
         path = f"{programs}:{os.environ['PATH']}"
@@ -381,6 +390,7 @@ class Nook:
         )
         (self.repo / "nook.toml").write_text(
             f"max_parallel = 3\n[pull_request]\nauto = false\n{agents}[[gate]]\nname = \"ok\"\ncommand = \"true\"\n"
+            f"{more_agents}"
         )
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "first")
@@ -615,6 +625,293 @@ def memory(options):
         report("daemon, after 300 tasks: cpu", [used(nook.daemon())[1]], "s")
 
 
+# What Phase 3 added
+
+PHASE3_AGENTS = """
+[[agent]]
+name = "asks"
+kind = "claude-code"
+command = "asks"
+args = ["--", "{prompt}"]
+[[agent]]
+name = "holds"
+command = "sh"
+args = ["-c", 'until [ -e "$MEASURE/go" ]; do sleep 0.01; done; echo "$$" > change', "{prompt}"]
+"""
+
+# Runs the hooks in its settings as Claude Code does, once "$MEASURE/go" is there. The prompt
+# begins with how often, and with which of HOOKS. It leaves the milliseconds of each, and
+# ends once "$MEASURE/over" is there, so that no end of a task is measured with the hooks.
+ASKS = (
+    f"#!{sys.executable}"
+    r'''
+import json, os, shlex, subprocess, sys, time
+
+# The event, the command of the agent, and the exit code that is the expected answer.
+HOOKS = {
+    "allowed": ("PreToolUse", "cargo test", 0),
+    "ended": ("PostToolUse", "cargo test", 0),
+    "refused": ("PreToolUse", "git push", 2),
+}
+own = os.path.join(os.environ["MEASURE"], os.environ["NOOK_TASK_ID"])
+with open(sys.argv[sys.argv.index("--settings") + 1]) as file:
+    settings = json.load(file)["hooks"]
+count, names = sys.argv[-1].split()[:2]
+
+
+def run(name, number):
+    event, command, code = HOOKS[name]
+    message = {
+        "session_id": "measure", "hook_event_name": event, "cwd": os.getcwd(), "tool_name": "Bash",
+        "tool_input": {"command": command}, "tool_use_id": f"call-{number}",
+    }
+    hook = shlex.split(settings[event][0]["hooks"][0]["command"])
+    start = time.perf_counter()
+    ended = subprocess.run(hook, input=json.dumps(message).encode(), capture_output=True)
+    seconds = time.perf_counter() - start
+    # A hook that does not reach the daemon refuses too.
+    if ended.returncode != code or b"could not be asked" in ended.stderr:
+        raise RuntimeError(f"the hook for {name} ended with {ended.returncode}: {ended.stderr.decode()}")
+    return seconds * 1000
+
+
+def leave(ending, text):
+    with open(own + ".partial", "w") as file:
+        file.write(text)
+    os.rename(own + ".partial", own + ending)
+
+
+def wait_for(name):
+    while not os.path.exists(os.path.join(os.environ["MEASURE"], name)):
+        time.sleep(0.01)
+
+
+with open("change", "w") as file:
+    file.write(own)
+leave(".ready", "")
+wait_for("go")
+times = {name: [] for name in names.split(",")}
+try:
+    for number in range(int(count)):
+        for name in times:
+            times[name].append(run(name, number))
+except Exception as error:
+    times = {"error": str(error)}
+leave(".json", json.dumps(times))
+wait_for("over")
+'''
+)
+
+# Answers what Nook asks to read the issues with a label: with the whole list, and with the
+# texts of the issues that it names. "$MEASURE/named" has one of them in each line.
+GH_ISSUES = """#!/bin/sh
+[ "$4" = graphql ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+cd "$MEASURE" || exit 1
+grep -o 'i[0-9]*: issue(' | sed 's/:.*//; s/.*/,"&":/' > asked
+printf '{"data":{"issues":{"issues":'
+cat list
+printf '},"named":{"nameWithOwner":"yournook/app"'
+[ ! -s asked ] || grep -F -f asked named | tr -d '\\n'
+printf '}}}'
+"""
+
+
+def wait_until(found, what):
+    end = time.monotonic() + 120
+    while not (value := found()):
+        if time.monotonic() > end:
+            sys.exit(f"{what} did not happen in time")
+        time.sleep(0.01)
+    return value
+
+
+def start_task(nook, agent, prompt, *args):
+    """Starts a task without waiting for it, and returns its number."""
+    _, printed = nook.run("run", "--agent", agent, *args, prompt)
+    return int(re.search(r"task (\d+)", printed)[1])
+
+
+def states(nook):
+    return [task["state"] for task in json.loads(nook.run("status", "--json")[1])["tasks"]]
+
+
+def passed_at(nook, task):
+    """Waits until a task has passed, and returns when Nook recorded that, in seconds since 1970."""
+    (database,) = (nook.home / ".nook/projects").glob("*/nook.db")
+    query = "SELECT data, recorded_at FROM events WHERE task_id = ? AND kind = 'state_changed' ORDER BY seq"
+
+    def found():
+        connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+        try:
+            changes = connection.execute(query, (task,)).fetchall()
+        finally:
+            connection.close()
+        for data, at in changes:
+            change = json.loads(data)
+            if change["to"] == "passed":
+                return at / 1000
+            if change["to"] in ("failed", "error", "needs_review"):
+                sys.exit(f"task {task} did not pass: {change['reason']}")
+        return None
+
+    return wait_until(found, f"the end of task {task}")
+
+
+def cpu_of(pid):
+    """The CPU seconds of a process. On Linux, `ps` only knows whole seconds."""
+    if MAC:
+        return used(pid)[1]
+    fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+class Watch:
+    """The seconds, the CPU seconds, and the resident MB of a process during a `with`."""
+
+    def __init__(self, pid):
+        self.pid, self.ended = pid, threading.Event()
+        self.thread = threading.Thread(target=self.look)
+
+    def look(self):
+        while not self.ended.wait(0.05):
+            self.peak = max(self.peak, used(self.pid)[0])
+
+    def __enter__(self):
+        self.peak = self.before = used(self.pid)[0]
+        self.cpu = cpu_of(self.pid)
+        self.thread.start()
+        self.start = time.monotonic()
+        return self
+
+    def __exit__(self, *_):
+        self.seconds = time.monotonic() - self.start
+        self.ended.set()
+        self.thread.join()
+        self.cpu = cpu_of(self.pid) - self.cpu
+        self.peak = max(self.peak, used(self.pid)[0])
+
+
+def report_watched(name, watched, times=1):
+    """Reports each of `watched` as one of `times` equal parts."""
+    report(f"{name}: time", [watch.seconds * 1000 / times for watch in watched], "ms")
+    report(f"{name}: cpu", [watch.cpu * 1000 / times for watch in watched], "ms")
+    report(f"{name}: rss before", [watch.before for watch in watched], "MB")
+    report(f"{name}: peak rss", [watch.peak for watch in watched], "MB")
+
+
+def ask(nook, agents, count, hooks):
+    """Lets so many agents run each of `hooks` `count` times, all at the same time. Returns what
+    the daemon used meanwhile, and the milliseconds of every hook by its name."""
+    for mark in nook.marks.iterdir():
+        mark.unlink()
+    tasks = [start_task(nook, "asks", f"{count} {hooks}") for _ in range(agents)]
+    for task in tasks:
+        wait_until((nook.marks / f"{task}.ready").exists, f"the start of the agent of task {task}")
+    with Watch(nook.daemon()) as watch:
+        (nook.marks / "go").touch()
+        for task in tasks:
+            wait_until((nook.marks / f"{task}.json").exists, f"the last operation of task {task}")
+    (nook.marks / "over").touch()
+    times = {name: [] for name in hooks.split(",")}
+    for task in tasks:
+        left = json.loads((nook.marks / f"{task}.json").read_text())
+        if "error" in left:
+            sys.exit(left["error"])
+        for name, values in left.items():
+            times[name] += values
+        passed_at(nook, task)
+    return watch, times
+
+
+def write_issues(marks, count):
+    """Gives the fake GitHub so many open issues of a member, each with 2 KB of text."""
+    whole = {"pageInfo": {"hasNextPage": False, "endCursor": None}}
+    issues = [
+        {
+            "number": number,
+            "url": f"https://github.com/yournook/app/issues/{number}",
+            "title": f"Change part {number}",
+            "state": "OPEN",
+            "stateReason": None,
+            "authorAssociation": "MEMBER",
+            "updatedAt": "2026-01-01T00:00:00Z",
+            "author": {"login": "mika"},
+            "repository": {"nameWithOwner": "yournook/app"},
+            "labels": {**whole, "nodes": [{"name": "nook"}]},
+            "blockedBy": {**whole, "nodes": []},
+        }
+        for number in range(1, count + 1)
+    ]
+    body = "A line of the text of an issue.\n" * 64
+    (marks / "list").write_text(json.dumps({**whole, "nodes": issues}))
+    (marks / "named").write_text(
+        "".join(f',"i{issue["number"]}":{json.dumps({**issue, "body": body})}\n' for issue in issues)
+    )
+
+
+def lean(options):
+    if not shutil.which("lake"):
+        print("  formal/check.sh was left out, because there is no `lake`", flush=True)
+        return
+    copy = copy_of_head(options.tmp / "lean")
+    # The first `lake` may have to install the version of Lean that the proofs need.
+    subprocess.run(["lake", "--version"], cwd=copy / "formal", check=True, capture_output=True)
+    runs = []
+    for _ in range(options.runs):
+        shutil.rmtree(copy / "formal/.lake", ignore_errors=True)
+        runs.append(timed(["bash", "formal/check.sh"], copy))
+    report_timed("formal/check.sh, clean", runs)
+
+
+def phase3(options):
+    count = 100
+    with Nook(options, "phase3", PHASE3_AGENTS, {"asks": ASKS}) as nook:
+        _, times = ask(nook, 1, options.runs * 20, "allowed,ended,refused")
+        report("nook hook claude-code, an operation that is allowed", times["allowed"], "ms")
+        report("nook hook claude-code, the end of that operation", times["ended"], "ms")
+        report("nook hook claude-code, an operation that is refused", times["refused"], "ms")
+
+        asked = [ask(nook, 3, count, "allowed,ended") for _ in range(options.runs)]
+        name = f"3 agents, {count} operations each"
+        report(f"{name}: hook, allowed", [value for _, times in asked for value in times["allowed"]], "ms")
+        report_watched(f"daemon, {name}", [watch for watch, _ in asked])
+
+        waited = []
+        for _ in range(options.runs * 4):
+            for mark in nook.marks.iterdir():
+                mark.unlink()
+            first = start_task(nook, "holds", "a prompt of a task")
+            second = start_task(nook, "quick", "a prompt of a task", "--after", str(first))
+            (nook.marks / "go").touch()
+            wait_until((nook.marks / "ended").exists, f"the start of task {second}")
+            waited.append(((nook.marks / "began").stat().st_mtime - passed_at(nook, first)) * 1000)
+            passed_at(nook, second)
+        report("end of a task until the agent of the next one starts", waited, "ms")
+
+    first, unchanged, repeats = [], [], 10
+    for _ in range(options.runs):
+        with Nook(options, "issues", more_programs={"gh": GH_ISSUES}) as nook:
+            write_issues(nook.marks, count)
+            # They take every slot, so that no agent of an issue starts.
+            for _ in range(3):
+                start_task(nook, "waits", "a prompt of a task")
+            wait_until(lambda: states(nook) == ["running"] * 3, "the start of 3 agents")
+            with Watch(nook.daemon()) as watch:
+                nook.run("issue", "sync")
+            first.append(watch)
+            if (found := states(nook)) != ["running"] * 3 + ["queued"] * count:
+                sys.exit(f"the first sync did not make {count} tasks that wait: {found}")
+            with Watch(nook.daemon()) as watch:
+                printed = [nook.run("issue", "sync")[1] for _ in range(repeats)]
+            unchanged.append(watch)
+            if not all(text.startswith("no task changed\n") for text in printed):
+                sys.exit(f"a sync without a change changed something: {printed}")
+    report_watched(f"first nook issue sync, {count} issues", first)
+    report_watched(f"nook issue sync, {count} issues without a change", unchanged, repeats)
+
+    lean(options)
+
+
 def machine():
     if MAC:
         chip = output_of(["sysctl", "-n", "machdep.cpu.brand_string"], "/")
@@ -647,7 +944,7 @@ def main():
         print(f"{name}: {value}")
     with tempfile.TemporaryDirectory(prefix="nook-measure-") as tmp:
         options.tmp = Path(tmp).resolve()
-        if {"commands", "tasks", "memory"} & set(groups):
+        if {"commands", "tasks", "memory", "phase3"} & set(groups):
             if not options.nook:
                 copy = copy_of_head(options.tmp / "release")
                 timed(["cargo", "build", "--release", "--locked", "-p", "nook-cli"], copy, build_env(copy))

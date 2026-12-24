@@ -60,7 +60,7 @@ The JSON of all samples of a feature is in `crates/nook-core/tests/golden/protoc
 
 ## Measuring size and speed
 
-`scripts/measure.py` counts the lines of code and tests, and measures the builds, the tests, the commands, and the memory of the daemon and the terminal UI. Run it on the commit before a change and on the commit after it, on the same machine and with nothing else running, and compare the two. `scripts/measure.py --help` lists what it can measure, so that you can run only the part that the change is about.
+`scripts/measure.py` counts the lines of code and tests, and measures the builds, the tests, the commands, and the memory of the daemon and the terminal UI. Run it on the commit before a change and on the commit after it, on the same machine and with nothing else running, and compare the two. `scripts/measure.py --help` lists what it can measure, so that you can run only the part that the change is about. For example, `scripts/measure.py phase3` measures the hook that an agent runs before and after each operation, the daemon while agents ask it and while it reads issues, how soon a task starts after the one that it waits for, and the proofs in Lean.
 
 ## Code of Conduct
 

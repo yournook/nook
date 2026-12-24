@@ -42,6 +42,8 @@ jobs:
       # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Check the features from end to end
+        run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with the real cargo-mutants
@@ -68,6 +70,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Check the features from end to end
+        run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with the real cargo-mutants

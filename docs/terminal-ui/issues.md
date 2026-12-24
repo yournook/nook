@@ -36,13 +36,13 @@ What happens on GitHub decides about the task:
 | --- | --- | --- |
 | The label is added | is created | |
 | The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change |
-| The title or the text changes | starts with the new text | goes on with the old one, and Nook shows the change |
+| The title or the text changes | starts with the new text, or [is dropped](#an-issue-of-somebody-else) if somebody else wrote the issue | goes on with the old one, and Nook shows the change |
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 
 `nook status <task-id>` shows the change as `issue now`, and the details have it under `the issue changed`.
 
 - Without `label`, it is `nook`. Where both files have a key, the one of the repository counts.
-- **Only the issues of an owner, a member, or a collaborator of the repository get a task.** Anyone can write an issue in a public repository, and the agent does what it says. Nook leaves out any other, also with the label. Read it, and start it yourself in the dialog or with `nook run --issue`.
+- **Only the issues of an owner, a member, or a collaborator of the repository get a task on their own.** Anyone can write an issue in a public repository, and the agent does what it says. Any other waits until you [agree to its text](#an-issue-of-somebody-else), also with the label.
 - An issue gets one task. If you drop that task, or it is done and the issue is still open, there is no second one. To get another one, remove the label, wait until Nook has seen that, and add it again.
 - A task that you started from an issue yourself counts as its task, and Nook never drops or changes it.
 - The task of an issue that others block [waits for them](#issues-that-block-each-other).
@@ -70,3 +70,20 @@ An issue is blocked by what GitHub lists under "Blocked by", and by the issues i
 - If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` names the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
 - If you drop the task of a blocker that is still open, the tasks behind it need you, as with [any other task](board.md#a-task-that-waits-for-others).
 - Only a task that the label made follows the blockers. One that you started from an issue does not.
+
+### An issue of somebody else
+
+If the author of an issue is no owner, member, or collaborator of the repository, the label makes no task until you have read the text and agreed to it. `nook status` lists the issue and names the command:
+
+```sh
+nook issue agree 53
+```
+
+It prints the title and the text that the agent would get, and asks. Only `y` or `yes` agrees.
+
+- **You agree to the text that was printed, and to no other.** If the title or the text changes on GitHub, the issue waits again. A task that has not started is dropped, and the issue gets another one after you agree to the new text. A task that has started goes on with the text that you agreed to.
+- Each line of the text has a `│` at its left, so the text cannot look like what Nook says. A character that a terminal does not show is written out, such as `\u{200b}`, because the agent reads it. Some emoji are made of such characters and look odd here.
+- The agent never gets the comments of the issue. A link in the text can lead to something that changes later, and Nook does not check that.
+- With `sync = true`, the task is made right after you agreed. Otherwise, `nook issue sync` makes it.
+- Nook remembers one text for each issue, also after you turned `sync` off. To take an agreement back, remove the label or close the issue.
+- An agent cannot agree to an issue. The daemon refuses it.

@@ -1,5 +1,7 @@
 //! `nook issue`: make tasks of the issues with the label of a project.
 
+mod agree;
+
 use std::time::SystemTime;
 
 use anyhow::bail;
@@ -23,12 +25,16 @@ pub enum IssueCommand {
     /// issues without a task.
     ///
     /// Nothing is written to GitHub. If GitHub does not answer, the exit code is 1.
+    ///
+    /// An issue that somebody else wrote gets a task after `nook issue agree`.
     Sync,
+    Agree(agree::AgreeArgs),
 }
 
 pub fn run(command: IssueCommand) -> anyhow::Result<()> {
     match command {
         IssueCommand::Sync => sync(),
+        IssueCommand::Agree(args) => agree::agree(args),
     }
 }
 

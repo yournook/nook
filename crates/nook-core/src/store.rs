@@ -80,10 +80,12 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// `codex` and [`AgentUnheard::advice`](crate::event::AgentUnheard::advice), 50 made
 /// [`OtherTask::task`](crate::event::OtherTask::task) optional, 51 added
 /// [`TaskCreated::blocked_by`], [`Event::BlockersChanged`], and
-/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), and 53 added
+/// [`KnownIssueState::NotPlanned`](crate::issue::known::KnownIssueState::NotPlanned), 53 added
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
-/// [`Sandbox::localhost`](crate::config::Sandbox::localhost).
-const VERSION: u32 = 53;
+/// [`Sandbox::localhost`](crate::config::Sandbox::localhost), and 58 added
+/// [`IssueChange::needs_agreement`](crate::event::IssueChange::needs_agreement) and the table
+/// `agreed_issues`.
+const VERSION: u32 = 58;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of

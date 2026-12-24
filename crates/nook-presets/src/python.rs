@@ -242,6 +242,10 @@ pub(crate) static PYTHON: Preset = Preset {
         MIGRATIONS,
         // Those of Alembic, which most FastAPI projects with a database use.
         Rule {
+            paths: &["**/manage.py"],
+            reason: "Can change what the gates run",
+        },
+        Rule {
             paths: &["**/alembic/versions/**"],
             reason: "Changes a database",
         },

@@ -107,7 +107,7 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 |---|---|
 | `.rubocop.yml`, `.rubocop_todo.yml`, `.standard.yml`, `.standard_todo.yml`, `.rspec`, `config/brakeman.ignore`, `config/brakeman.yml`, `.mutant.yml`, `mutant.yml`, and `config/mutant.yml` | Protected |
 | `spec_helper.rb`, `rails_helper.rb`, `test_helper.rb`, and everything in `__snapshots__`, `cassettes`, and `fixtures` | Protected, but a task may add new ones |
-| `Gemfile`, `Gemfile.lock`, gemspecs, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
+| `Gemfile`, `Gemfile.lock`, gemspecs, `Rakefile`, `*.rake`, `bin/rails`, `bin/rake`, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
 
 The test files are not protected, because Nook compares the tests in them, those of RSpec, Minitest, Rails, and test-unit. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. For example, Nook does not look into shared examples or helpers for the assertions of a test. To see every changed file in `spec`, also the shared examples and helpers in `spec/support`, add this rule:
 

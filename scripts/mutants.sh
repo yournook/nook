@@ -128,7 +128,8 @@ EOF
 if [ "$(uname)" = Linux ]; then
     cat > "$run/limited" <<'END'
 #!/bin/sh
-ulimit -v 4194304
+# Only the soft limit, so that a test can raise it for `node`, which reserves more than this.
+ulimit -S -v 4194304
 exec "$@"
 END
     chmod +x "$run/limited"

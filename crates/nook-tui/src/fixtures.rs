@@ -54,6 +54,7 @@ mod retry;
 mod review;
 mod schedule;
 mod signals;
+mod stop;
 mod talk;
 mod usage;
 

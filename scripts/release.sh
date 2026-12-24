@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# What .github/workflows/release.yml needs to make the draft of a release:
+#
+#     scripts/release.sh tag REF RUN
+#     scripts/release.sh package PROGRAM TARGET DIRECTORY
+#     scripts/release.sh assemble DIRECTORY
+#     scripts/release.sh notes TAG
+#     scripts/release.sh draft TAG DIRECTORY
+#
+# `tag` prints the tag of the release for the Git ref that started the run RUN. For a tag,
+# it is that one, which has to be the version in Cargo.toml after a `v`. For a branch
+# release-test/..., it is a name for a test, which is no version.
+#
+# `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY.
+#
+# `assemble` adds what else a release has to the four archives in DIRECTORY: install.sh,
+# the formula for Homebrew, and the checksums of all files.
+#
+# `notes` prints the notes of a release: the subjects of the commits since the last one.
+#
+# `draft` makes the draft of a release on GitHub with the files in DIRECTORY. Nothing here
+# publishes one.
+set -euo pipefail
+# So that the files are in the same order everywhere.
+export LC_ALL=C
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# Only the version of the workspace is at the beginning of a line.
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
+targets=(aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl)
+
+fail() {
+    echo "error: $1" >&2
+    exit 1
+}
+
+tag() {
+    case "$1" in
+        "refs/tags/v$version") echo "v$version" ;;
+        refs/tags/*) fail "the tag ${1#refs/tags/} is not v$version, the version in Cargo.toml" ;;
+        refs/heads/release-test/*) echo "test-v$version-$2" ;;
+        *) fail "$1 is neither a tag nor a branch release-test/..." ;;
+    esac
+}
+
+package() {
+    # Not local, because the trap runs after this function.
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    cp "$1" "$stage/nook"
+    chmod 755 "$stage/nook"
+    cp "$root/LICENSE" "$stage/LICENSE"
+    mkdir -p "$3"
+    # Without the variable, the tar of macOS can add files such as ._nook.
+    COPYFILE_DISABLE=1 tar -czf "$3/nook-$2.tar.gz" -C "$stage" nook LICENSE
+}
+
+# Prints the checksums of the files in the current directory that are given.
+sums() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum "$@"
+    else
+        shasum -a 256 "$@"
+    fi
+}
+
+assemble() {
+    local target sum formula
+    cd "$1"
+    formula="$(<"$root/scripts/nook.rb")"
+    formula="${formula//@VERSION@/$version}"
+    for target in "${targets[@]}"; do
+        [ -f "nook-$target.tar.gz" ] || fail "there is no nook-$target.tar.gz"
+        sum="$(sums "nook-$target.tar.gz")"
+        formula="${formula//@$target@/${sum%% *}}"
+    done
+    # Without the comment about the template.
+    sed '/^#/d' <<<"$formula" >nook.rb
+    cp "$root/scripts/install.sh" install.sh
+    sums install.sh nook.rb nook-*.tar.gz >SHA256SUMS
+}
+
+notes() {
+    local previous
+    if previous="$(git -C "$root" describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "$1" HEAD 2>/dev/null)"; then
+        echo "Changes since $previous:"
+        echo
+        git -C "$root" log --no-merges --format='- %s' "$previous..HEAD"
+    else
+        echo "The first release of Nook."
+    fi
+}
+
+draft() {
+    local options=(--draft --title "Nook ${1#v}" --notes-file -)
+    # It would not replace the files of a release that people already use. A draft may have
+    # notes that a person has changed.
+    if gh release view "$1" >/dev/null 2>&1; then
+        fail "there is a release or a draft for $1 already; if it is a draft, delete it and run this again"
+    fi
+    case "$1" in
+        v*) options+=(--verify-tag) ;;
+        # If somebody publishes the draft of a test by mistake, it is not the latest release.
+        *) options+=(--prerelease) ;;
+    esac
+    notes "$1" | gh release create "$1" "${options[@]}" "$2"/*
+}
+
+case "$#:${1:-}" in
+    3:tag | 4:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
+    *)
+        echo "usage: scripts/release.sh tag REF RUN | package PROGRAM TARGET DIRECTORY | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
+        exit 64
+        ;;
+esac

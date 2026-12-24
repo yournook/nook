@@ -21,7 +21,9 @@
 //! too: the configuration, the hooks, the files in `info`, and which branch is
 //! the default one. They decide what Git commits and reports, and what runs in
 //! the worktrees of later tasks. So do the settings of the worktree itself. A result
-//! that was found with changed settings cannot be trusted, so the task is an Error.
+//! that was found with changed settings cannot be trusted, so the task is an Error. Every later
+//! task would run with those that the worktrees share, so Nook also [stops](crate::stop) the
+//! project then, and a person starts it again.
 //! [`GitSettings`] are also compared before each check, because an earlier one could
 //! change them and put them back.
 //!
@@ -56,6 +58,7 @@ use crate::error::describe;
 use crate::event::{RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
+use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::{TaskGit, file_error, read_if_exists};
@@ -66,6 +69,11 @@ use elsewhere::OtherWorktrees;
 
 /// The name of the setting that holds the name of the default branch.
 const DEFAULT_BRANCH: &str = "the default branch";
+
+/// The names of the settings that only one worktree has: how those of its own configuration
+/// begin, and the file that says where its repository is.
+const WORKTREE_CONFIG: &str = "worktree config";
+const COMMONDIR: &str = "commondir";
 
 /// The Git settings that apply in the worktree of a task, apart from those of the user,
 /// each with a hash of its value.
@@ -304,8 +312,28 @@ pub(crate) fn record(
     store.change_state(task.id, change)
 }
 
+/// Stops the project if one of `changes`, which were found after a run of the task `id`, would
+/// also be there for every later task.
+fn stop_project(store: &mut EventStore, id: TaskId, changes: &[RefChange]) -> Result<(), Error> {
+    let task = store.task(id)?;
+    let stay = { changes.iter() }.filter(|it| stops(it, &task) && !is_of_worktree(it));
+    let listed: Vec<String> = stay.map(ToString::to_string).collect();
+    if listed.is_empty() {
+        return Ok(());
+    }
+    let reason = format!("while task {id} ran, {}", listed.join(", "));
+    store.stop_project(StoppedBy::Nook, Some(reason))?;
+    Ok(())
+}
+
+/// Whether `change` is to a setting that only the worktree of the task has.
+fn is_of_worktree(change: &RefChange) -> bool {
+    change.name == COMMONDIR || change.name.starts_with(WORKTREE_CONFIG)
+}
+
 /// Records what `changed` for the last run of the task `id`, if there is anything and the run
-/// has not recorded it yet.
+/// has not recorded it yet. Stops the project if later tasks would run with a change that ends
+/// this one.
 pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
     if changed.changes.is_empty() {
         return Ok(());
@@ -317,6 +345,8 @@ pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> 
     if last.is_none_or(|last| last.changes != changed.changes) {
         let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
         tracing::warn!(task = %id, changes = listed.join(", "), "refs changed");
+        // Before anything that lets another task start.
+        stop_project(store, id, &changed.changes)?;
         store.record_refs_changed(id, changed)?;
     }
     Ok(())
@@ -395,7 +425,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
     for (file, path) in [
         ("config", common.join("config")),
         ("config.worktree", common.join("config.worktree")),
-        ("worktree config", own.join("config.worktree")),
+        (WORKTREE_CONFIG, own.join("config.worktree")),
     ] {
         if !path.exists() {
             continue;
@@ -429,7 +459,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         (common, "shallow"),
         // Where the repository is. Git looks for branches through it even if
         // `GIT_COMMON_DIR` is set.
-        (own, "commondir"),
+        (own, COMMONDIR),
     ] {
         if let Some(value) = value_of(&dir.join(file))? {
             settings.insert(file.to_owned(), value);

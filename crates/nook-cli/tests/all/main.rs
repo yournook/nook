@@ -58,6 +58,8 @@ mod notify;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
+#[path = "../project_stop.rs"]
+mod project_stop;
 #[path = "../projects.rs"]
 mod projects;
 #[path = "../protect.rs"]
@@ -70,6 +72,8 @@ mod recheck;
 mod recovery;
 #[path = "../refs.rs"]
 mod refs;
+#[path = "../release.rs"]
+mod release;
 #[path = "../rename.rs"]
 mod rename;
 #[path = "../retry.rs"]

@@ -21,6 +21,11 @@ pub enum Cli {
     /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
     /// that blocked nothing, `PostToolUse`.
     Codex,
+    /// It loads the plugins in the `opencode.json` of the user and, only with `--standalone`,
+    /// those in `OPENCODE_CONFIG_CONTENT`, and says nothing about one that fails. They get each
+    /// of its calls before it happens. A command runs in a process group of its own, which ends
+    /// after the agent. The tool of a `Bash` is called `shell`.
+    OpenCode,
 }
 
 impl Cli {
@@ -34,6 +39,7 @@ impl Cli {
         let name = match self {
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
+            Self::OpenCode => "opencode",
         };
         name.parse().expect("Nook knows the kind")
     }
@@ -48,6 +54,7 @@ impl Cli {
                     format!("*** Begin Patch\n*** Add File: {path}\n+new text\n*** End Patch");
                 ("apply_patch", json!({ "command": adds }))
             }
+            Self::OpenCode => ("write", json!({ "path": path, "content": "new text" })),
         }
     }
 }
@@ -72,13 +79,23 @@ impl FakeCli {
         let script = match cli {
             Cli::ClaudeCode => concat!(env!("CARGO_MANIFEST_DIR"), "/claude.pl"),
             Cli::Codex => concat!(env!("CARGO_MANIFEST_DIR"), "/codex.pl"),
+            Cli::OpenCode => concat!(env!("CARGO_MANIFEST_DIR"), "/opencode.mjs"),
+        };
+        let start = match cli {
+            Cli::ClaudeCode | Cli::Codex => "exec perl".to_owned(),
+            // `scripts/mutants.sh` limits the memory, and `node` reserves more than that when
+            // it starts.
+            Cli::OpenCode => format!(
+                "ulimit -S -v unlimited 2>/dev/null\nexec {}",
+                quote(&node().to_string_lossy())
+            ),
         };
         let fake = Self {
             cli,
             dir: dir.to_owned(),
         };
         let text = format!(
-            "#!/bin/sh\nexec perl {} {} \"$@\"\n",
+            "#!/bin/sh\n{start} {} {} \"$@\"\n",
             quote(script),
             quote(&dir.to_string_lossy())
         );
@@ -154,6 +171,10 @@ impl FakeCli {
             }] } });
             return vec!["--settings".to_owned(), own.to_string()];
         }
+        if self.cli == Cli::OpenCode {
+            self.configure_opencode(home, command, runs_hooks);
+            return vec!["--standalone".to_owned()];
+        }
         let dir = home.join(".codex");
         fs::create_dir_all(&dir).expect("the directory should be created");
         let config = dir.join("config.toml");
@@ -185,4 +206,40 @@ impl FakeCli {
         }
         ["--sandbox", "workspace-write"].map(str::to_owned).to_vec()
     }
+
+    /// The hook of the user is a plugin of their own.
+    fn configure_opencode(&self, home: &Path, command: &str, runs_hooks: bool) {
+        let (settings, plugin) = (home.join(".config/opencode"), home.join("own-plugin"));
+        let own = OWN_PLUGIN.replace("{command}", &json!(command).to_string());
+        let plugins = json!({ "plugins": [&plugin] }).to_string();
+        for (dir, name, text) in [
+            (&settings, "opencode.json", plugins),
+            (&plugin, "index.js", own),
+        ] {
+            fs::create_dir_all(dir).expect("the directory should be created");
+            fs::write(dir.join(name), text).expect("the file should be written");
+        }
+        if !runs_hooks {
+            fs::write(self.dir.join("loads-no-plugin"), "").expect("the file should be written");
+        }
+    }
+}
+
+/// A plugin that runs a command before each command of the agent.
+const OWN_PLUGIN: &str = r#"import { spawnSync } from "node:child_process";
+export default {
+  id: "own",
+  setup: (ctx) =>
+    ctx.tool.hook("execute.before", async (e) => {
+      // It does not throw if the command fails or does not read its input.
+      if (e.tool === "shell") spawnSync({command}, { shell: true, input: JSON.stringify(e) });
+    }),
+};
+"#;
+
+/// The program `node`. The agent has the `PATH` of a login shell, which may not find it.
+fn node() -> PathBuf {
+    let path = std::env::var_os("PATH").expect("PATH is set");
+    let mut found = std::env::split_paths(&path).map(|dir| dir.join("node"));
+    { found.find(|node| node.is_file()) }.expect("the fake OpenCode needs `node` in the PATH")
 }

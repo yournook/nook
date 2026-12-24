@@ -31,7 +31,9 @@
 //!    changed the slots. With `after` and no event to catch up on, it comes
 //!    first. The `used` of a `slots` message can be ahead of the events that
 //!    came before it, and a new `max_parallel` shows with the next event.
-//! 4. An `activity` message after these for each task whose agent or check does
+//! 4. A `project_stop` message after the first `slots`, and whenever the project is stopped
+//!    or started again. It has the stop, or `null` if the project is not stopped.
+//! 5. An `activity` message after these for each task whose agent or check does
 //!    something else than the client knows, at most once a second. The snapshot has
 //!    the activity too. An event that changes the state of a task or its check ends
 //!    what was known. Activities are no events, so they have no sequence number and
@@ -78,8 +80,8 @@
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
-//! two versions use to find out that they differ. Change them never. Change
-//! [`PROTOCOL_VERSION`] for everything else.
+//! two versions use to find out that they differ. Change them never. For
+//! everything else, the next release raises [`PROTOCOL_VERSION`].
 //!
 //! [`Request`] and [`Response`] have the fields of every message, and
 //! [`Engine::handle`] says what the daemon does for each request. A type of its own is in
@@ -87,8 +89,8 @@
 //!
 //! The wire format is stable: the golden files in
 //! `tests/golden/protocol/` fix the JSON of every message, so changing
-//! it fails a test. Change [`PROTOCOL_VERSION`] when the change is not
-//! backward compatible.
+//! it fails a test. The next release raises [`PROTOCOL_VERSION`] if the change
+//! is not backward compatible.
 //!
 //! This module has no I/O. [`Session`] turns one line into one [`Reply`], so
 //! the protocol is testable without a socket.
@@ -119,6 +121,7 @@ use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
+use crate::stop::Stop;
 pub use crate::subscription::protocol::*;
 use crate::subscription::{Slots, Subscription};
 use crate::task::{Task, TaskId};
@@ -133,8 +136,9 @@ use crate::worktree::{DropOutcome, Outcome};
 #[cfg(test)]
 pub(crate) mod samples;
 
-/// The version of this protocol. The handshake fails if the two sides differ.
-pub const PROTOCOL_VERSION: u32 = 78;
+/// The version of this protocol. The handshake fails if the two sides differ. Only a release
+/// raises it, once for everything that changed since the last one, see `docs/releases.md`.
+pub const PROTOCOL_VERSION: u32 = 79;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
@@ -491,6 +495,23 @@ pub enum Request {
         /// The project to remove.
         project: ProjectName,
     },
+    /// Stops a project: no agent and no gate starts in it until [`Request::StartProject`], also
+    /// after a restart of the daemon. It answers [`Response::ProjectStop`] with the stop that
+    /// the project has then, which is an earlier one if that was by Nook.
+    StopProject {
+        project: ProjectName,
+        /// Why, if the user said so.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        /// Whether to interrupt the tasks that run too. The answer comes when they have ended.
+        #[serde(default)]
+        now: bool,
+    },
+    /// Starts a stopped project again, and with it the tasks that wait. It answers
+    /// [`Response::ProjectStop`] without a stop, also if the project was not stopped.
+    StartProject {
+        project: ProjectName,
+    },
     /// Tells what an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
     /// An operation that the agent asks about must not happen then, nor after any other
@@ -556,7 +577,9 @@ impl Request {
             | Self::OpenIssue { .. }
             | Self::TryGates { .. }
             | Self::DeleteLogs { .. }
-            | Self::RemoveProject { .. } => false,
+            | Self::RemoveProject { .. }
+            | Self::StopProject { .. }
+            | Self::StartProject { .. } => false,
         }
     }
 }
@@ -652,6 +675,8 @@ pub enum Response {
         next: Option<Next>,
         /// How far Nook has read the issues of the project, or `None` if it does not.
         issues: Option<IssueSync>,
+        /// Why the project is stopped, or `None` if it is not.
+        stop: Option<Box<Stop>>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskCleaned(Ended<Outcome>),
@@ -700,6 +725,12 @@ pub enum Response {
         tasks: Vec<TaskId>,
     },
     ProjectRemoved,
+    /// The answer to [`Request::StopProject`] and [`Request::StartProject`], and a message of a
+    /// subscription.
+    ProjectStop {
+        /// Why the project is stopped, or `None` if it is not.
+        stop: Option<Stop>,
+    },
     OperationAnswered(Answer),
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),

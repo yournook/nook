@@ -4,7 +4,8 @@
 //! updated or deleted from; triggers reject both. What the tasks are now comes out when the
 //! events are taken in one after the other, which [`crate::task::fold`] does. The stores
 //! that are opened from the same [`Stores`] keep the result together, so that each event is
-//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub.
+//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub, and
+//! whether the project is [stopped](stop).
 //!
 //! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
 //! store refuses a database with another one.
@@ -16,6 +17,7 @@ mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issues;
+mod stop;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
@@ -42,6 +44,7 @@ use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::queue::{self, PrioritySource, Reschedule};
+use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -55,8 +58,13 @@ const WAL_RETRY: Duration = Duration::from_millis(5);
 
 const SCHEMA: &str = include_str!("store/schema.sql");
 
-/// The tables of the issues, which a database from before version 34 does not have.
+/// The tables of the issues. A database from before version 34 has none of them, and one
+/// from before 58 may lack `agreed_issues`.
 const ISSUES: &str = include_str!("store/issues.sql");
+
+/// The table of the stop. A database of [`VERSION`] can lack it, because that was not raised for
+/// it.
+const STOP: &str = include_str!("store/stop.sql");
 
 /// The version of [`SCHEMA`] and [`ISSUES`], and of the events. 33 added
 /// [`Event::RefsRead`], 34 added [`ISSUES`], 35
@@ -85,9 +93,16 @@ const ISSUES: &str = include_str!("store/issues.sql");
 /// [`Sandbox::write`](crate::config::Sandbox::write) and
 /// [`Sandbox::localhost`](crate::config::Sandbox::localhost), 54 added
 /// [`Event::PriorityChanged`] and
-/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), and 57 added
-/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit).
-const VERSION: u32 = 57;
+/// [`Rescheduled::sets_priority`](crate::event::Rescheduled::sets_priority), 57 added
+/// [`StateChanged::usage_limit`](crate::event::StateChanged::usage_limit), and 58 added the
+/// table `agreed_issues`,
+/// [`IssueChange::needs_agreement`](crate::event::IssueChange::needs_agreement),
+/// [`Subject::Refs`](crate::event::Subject::Refs), and
+/// [`RefsChanged::heard`](crate::event::RefsChanged::heard).
+///
+/// Only a release raises it, once for everything that changed since the last one, see
+/// `docs/releases.md`.
+const VERSION: u32 = 58;
 
 /// The oldest version that this nook reads. A database of it gets [`VERSION`] when it is
 /// opened, so that an older nook refuses it from then on. The ones below 32 are those of
@@ -203,6 +218,8 @@ struct Folded {
     /// The highest task ID that an event has.
     last_task: Option<TaskId>,
     tasks: BTreeMap<TaskId, Task>,
+    /// Why the project is stopped, if it is.
+    stop: Option<Stop>,
 }
 
 impl Folded {
@@ -211,8 +228,8 @@ impl Folded {
         self.last.map_or(0, |(seq, _)| seq)
     }
 
-    /// Takes in the events that were committed since. The transaction that `conn` may have
-    /// open must not have appended one yet.
+    /// Takes in the events that were committed since, and the stop. The transaction that `conn`
+    /// may have open must not have appended an event yet.
     fn catch_up(&mut self, conn: &Connection, path: &Path) -> Result<(), Error> {
         if let Some((seq, recorded_at)) = self.last {
             let is_there: bool = conn
@@ -226,7 +243,19 @@ impl Folded {
                 *self = Self::default();
             }
         }
+        self.stop = stop::read(conn, path)?;
         self.take_all(conn, path, EVENTS_AFTER, params![self.seq(), -1])
+    }
+
+    /// Fails if the project is stopped and an agent or a gate would run because of one of the
+    /// `events`.
+    fn ensure_may_start(&self, events: &[Event]) -> Result<(), Error> {
+        match &self.stop {
+            Some(stop) if events.iter().any(lets_start) => {
+                Err(Error::ProjectStopped { stop: stop.clone() })
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Takes in the events that the query `sql` selects with `params`, which come after the
@@ -282,6 +311,9 @@ impl Folded {
     /// What keeps a task with this `scope` from starting now, besides the tasks that it needs
     /// and those that wait. `id` is the task, if it is there already.
     fn hold(&self, limits: &Limits, id: Option<TaskId>, scope: &[PathPattern]) -> Option<Hold> {
+        if self.stop.is_some() {
+            return Some(Hold::Stopped);
+        }
         hold::by_limits(limits, &self.tasks, id).or_else(|| {
             let same_files = hold::same_files(&self.tasks, scope);
             (!same_files.is_empty()).then_some(Hold::SameFiles(same_files))
@@ -317,6 +349,9 @@ impl Folded {
 
     /// The [first](queue::rank) of the queued tasks that may start.
     fn next_to_start(&self, limits: &Limits) -> Option<&Task> {
+        if self.stop.is_some() {
+            return None;
+        }
         let is_free = hold::by_limits(limits, &self.tasks, None).is_none();
         self.queued()
             .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
@@ -490,7 +525,7 @@ impl EventStore {
         // Looks first, so that a database that has it is opened without waiting for the
         // write lock.
         if version_of(&self.conn, path)? == Some(VERSION) {
-            return Ok(());
+            return self.conn.execute_batch(STOP).in_db(path);
         }
         let tx = begin(&mut self.conn).in_db(path)?;
         // Another connection may have created it meanwhile.
@@ -500,6 +535,7 @@ impl EventStore {
             None => tx.execute_batch(SCHEMA).in_db(path)?,
         }
         tx.execute_batch(ISSUES).in_db(path)?;
+        tx.execute_batch(STOP).in_db(path)?;
         tx.pragma_update(None, "user_version", VERSION)
             .in_db(path)?;
         tx.commit().in_db(path)
@@ -520,6 +556,9 @@ impl EventStore {
     ///
     /// What they mean for the tasks that need this one is committed with them. So no caller
     /// can forget it, and a daemon that starts has nothing to make up for.
+    ///
+    /// Whatever starts an agent or a gate records it here first, so this is where a stopped
+    /// project refuses it.
     fn append(
         &mut self,
         decide: impl FnOnce(&Folded) -> Result<Option<(TaskId, Vec<Event>)>, Error>,
@@ -532,6 +571,7 @@ impl EventStore {
             let Some((id, events)) = decide(&folded)? else {
                 return Ok(None);
             };
+            folded.ensure_may_start(&events)?;
             let settled = folded.settle(id, &events)?;
             let events = events.into_iter().map(|event| (id, event));
             let events: Vec<_> = events.chain(settled).collect();
@@ -721,7 +761,8 @@ impl EventStore {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task, and
+    /// Returns [`Error::TaskNotFound`] if there is no such task,
+    /// [`Error::ProjectStopped`] if an agent or a gate would start in a stopped project, and
     /// [`Error::EventStore`] if SQLite fails. Also fails if the task is not in
     /// `change.from`, or if a closed task would become active while another active task
     /// uses its branch or worktree.
@@ -736,7 +777,8 @@ impl EventStore {
     /// # Errors
     ///
     /// Returns [`Error::HeldBack`] if one of the `limits` is reached or a task runs that may
-    /// change the same files, and fails as [`EventStore::change_state`] does.
+    /// change the same files, and fails as [`EventStore::change_state`] does, also if the
+    /// project is stopped.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
@@ -746,7 +788,11 @@ impl EventStore {
     ) -> Result<Task, Error> {
         self.change_state_within(id, events, |tasks| {
             let hold = tasks.hold(limits, Some(id), &tasks.task(id)?.scope);
-            hold.map_or(Ok(change), |hold| Err(Error::HeldBack { hold }))
+            match hold {
+                // The error for that says how to start the project again.
+                None | Some(Hold::Stopped) => Ok(change),
+                Some(hold) => Err(Error::HeldBack { hold }),
+            }
         })
     }
 
@@ -923,7 +969,9 @@ impl EventStore {
     pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let task = folded.task(id)?;
-        Ok({ folded.hold(limits, Some(id), &task.scope) }.filter(|_| !task.talks))
+        let hold = folded.hold(limits, Some(id), &task.scope);
+        // A stop is all that holds back a conversation.
+        Ok(hold.filter(|hold| !task.talks || *hold == Hold::Stopped))
     }
 }
 
@@ -1941,7 +1989,7 @@ mod tests {
         // It is from before there were issues in it.
         store
             .conn
-            .execute_batch("DROP TABLE issues; DROP TABLE issue_sync;")
+            .execute_batch("DROP TABLE issues; DROP TABLE agreed_issues; DROP TABLE issue_sync;")
             .unwrap();
         drop(store);
 
@@ -1950,6 +1998,7 @@ mod tests {
         let old = store.task(id).unwrap();
         assert_eq!(old.branch, "nook/1");
         assert_eq!(store.issues().unwrap(), []);
+        assert!(store.agreed_issues().unwrap().is_empty());
         assert_eq!(store.issue_sync().unwrap(), None);
 
         // A new task can need one that is from before tasks waited for others.

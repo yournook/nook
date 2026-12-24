@@ -20,6 +20,7 @@ use crate::operation::event::samples::sample_refused;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
+use crate::protocol::samples::project::sample_stop;
 use crate::protocol::samples::queue::sample_turn;
 use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
@@ -211,6 +212,7 @@ pub(crate) fn all() -> Samples {
                     reason: "all 2 slots are in use".to_owned(),
                 }),
                 issues: Some(sample_sync()),
+                stop: Some(Box::new(sample_stop())),
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

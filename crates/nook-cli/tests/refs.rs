@@ -45,6 +45,7 @@ impl Fixture {
         let exec = match cli {
             Cli::ClaudeCode => "",
             Cli::Codex => "'exec', ",
+            Cli::OpenCode => "'run', ",
         };
         let program = format!(
             "command = \"{}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n",
@@ -191,7 +192,7 @@ fn assert_one_entry(task: &Value, refs: &[&str], probably: &str) {
 
 #[test]
 fn a_person_who_pulls_main_does_not_send_the_task_to_review() {
-    for cli in [Cli::ClaudeCode, Cli::Codex] {
+    for cli in [Cli::ClaudeCode, Cli::Codex, Cli::OpenCode] {
         let fixture = Fixture::with(cli, "true");
         let _stop = StopDaemon(&fixture.home);
         let before = fixture.repo.head();

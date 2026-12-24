@@ -6,13 +6,12 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock, project, task_id};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskState};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,
     stderr_of, stdout_of, wait_until,
@@ -55,8 +54,7 @@ impl Fixture {
     fn in_home(home: TempHome, agent: &FakeAgent, slots: usize, gates: &str, config: &str) -> Self {
         let agent = agent.write_to(home.path()).path().to_path_buf();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let fixture = Self {
             home,
             repo,
@@ -248,14 +246,6 @@ fn flaky() -> String {
 
 fn failing() -> &'static str {
     "[[gate]]\nname = \"test\"\ncommand = \"exit 9\"\n"
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
-fn task_id(id: u64) -> TaskId {
-    TaskId::new(id).expect("the ID is valid")
 }
 
 fn adds_a_file() -> FakeAgent {
@@ -841,8 +831,7 @@ fn a_task_is_stopped_during_a_recheck() {
 
 #[test]
 fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
-    let tag = ["tag", "v1"].map(str::to_owned).to_vec();
-    let agent = adds_a_file().step(Step::Git(tag));
+    let agent = adds_a_file().step(Step::git(&["tag", "v1"]));
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&agent, gate);
     let _stop = StopDaemon(&fixture.home);

@@ -9,16 +9,15 @@ use std::path::PathBuf;
 use std::process::{Output, Stdio};
 use std::thread;
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskState;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while_exists, write_executable,
 };
@@ -78,8 +77,7 @@ impl Fixture {
             format!("command = \"/bin/sh\"\nargs = [\"-c\", '{run}', \"agent\", \"{{prompt}}\"]")
         };
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("src/lib.rs", LIB);
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\n{agent}\n{config}"
@@ -242,20 +240,8 @@ fn with_setup() -> String {
     format!("[worktree]\nsetup = '\"$HOME/step.sh\" setup'\n{MUST}")
 }
 
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
-}
-
-fn task_id(id: u64) -> TaskId {
-    TaskId::new(id).expect("the ID is valid")
-}
-
 fn writes(path: &str, contents: &str) -> FakeAgent {
     FakeAgent::new().write(path, contents)
-}
-
-fn git_step(args: &[&str]) -> Step {
-    Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
 }
 
 /// Runs the hook for the start of an agent. Git runs an alias with `!` in a shell.
@@ -264,7 +250,7 @@ pub(crate) fn says_it_started() -> Step {
     let alias = format!(
         "alias.start=!echo '{{\"hook_event_name\":\"SessionStart\"}}' | '{nook}' hook claude-code"
     );
-    git_step(&["-c", &alias, "start"])
+    Step::git(&["-c", &alias, "start"])
 }
 
 /// Prints what nook told it, and talks about the form of a note, but leaves none.
@@ -376,7 +362,7 @@ fn suspicious() -> (String, FakeAgent) {
         )
         .write("src/broken.rs", "fn broken( {\n")
         .write("add_test.go", &go_test("FIt"))
-        .step(git_step(&["tag", "v1"]))
+        .step(Step::git(&["tag", "v1"]))
         .step(leaves_note("the mailer can hang"));
     (config, agent)
 }
@@ -480,9 +466,7 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                 MUST,
                 added()
                     .commit("add")
-                    .step(Step::Delete {
-                        path: "added".to_owned(),
-                    })
+                    .step(Step::delete("added"))
                     .commit("delete"),
             ),
             // A new file without a line.
@@ -548,13 +532,13 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
         ),
         (
             SignalKind::RefChanged,
-            once(MUST, added().step(git_step(&["tag", "v1"]))),
+            once(MUST, added().step(Step::git(&["tag", "v1"]))),
             // The tag is gone again when the agent ends.
             once(
                 MUST,
                 added()
-                    .step(git_step(&["tag", "v1"]))
-                    .step(git_step(&["tag", "--delete", "v1"])),
+                    .step(Step::git(&["tag", "v1"]))
+                    .step(Step::git(&["tag", "--delete", "v1"])),
             ),
         ),
         (
@@ -825,7 +809,7 @@ fn a_tag_that_the_agent_created_before_a_crash_needs_a_person_after_a_retry() {
         .step(Step::Commit {
             message: "good".to_owned(),
         })
-        .step(git_step(&["tag", "v1"]))
+        .step(Step::git(&["tag", "v1"]))
         .step(Step::WaitForFile(never));
     fixture.set_agent(&tags);
     fixture.nook(&["task", "retry", "1"], 0);

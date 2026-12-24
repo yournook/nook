@@ -220,6 +220,7 @@ pub(crate) fn all() -> Samples {
                 }),
                 issues: Some(sample_sync()),
                 stop: Some(Box::new(sample_stop())),
+                hints: vec!["the agent \"main\" has no `kind`".to_owned()],
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Command, Output};
 use std::time::{Duration, UNIX_EPOCH};
 
 use common::StopDaemon;
@@ -31,6 +31,7 @@ use nook_core::task::{TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
     FakeAgent, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
+    write_executable,
 };
 use serde_json::Value;
 
@@ -50,15 +51,18 @@ impl Fixture {
         Self { home, repo }
     }
 
-    fn nook(&self, args: &[&str]) -> Output {
-        self.home
-            .command(env!("CARGO_BIN_EXE_nook"))
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
+        command
             .args(args)
             // The pull requests that the tests record are not on GitHub.
             .env("NOOK_FOLLOW_EVERY_MS", "3600000")
-            .current_dir(self.repo.path())
-            .output()
-            .expect("nook should run")
+            .current_dir(self.repo.path());
+        command
+    }
+
+    fn nook(&self, args: &[&str]) -> Output {
+        self.command(args).output().expect("nook should run")
     }
 
     /// The standard output of a command that succeeds, with a fixed home
@@ -1041,6 +1045,41 @@ fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
         fixture.stdout(&["status"]),
         "the project \"app\" has no tasks\n"
     );
+}
+
+#[test]
+fn the_list_with_what_to_add_starts_no_more_git_than_the_json_without_it() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let agent = "[[agent]]\nname = \"main\"\ncommand = \"claude\"\nargs = [\"{prompt}\"]\n";
+    fixture.repo.write_nook_toml(agent);
+    fixture.repo.commit("add nook.toml");
+    // The daemon gets the usual git, so only that of the commands is noted.
+    fixture.stdout(&["daemon", "start"]);
+    let bin = fixture.home.path().join("bin");
+    let noted = fixture.home.path().join("noted");
+    let path = std::env::var("PATH").expect("PATH is set");
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> '{}'\nPATH='{path}' exec git \"$@\"\n",
+        noted.display()
+    );
+    fs::create_dir(&bin).expect("the directory should be created");
+    write_executable(&bin.join("git"), &script);
+    let git_of = |args: &[&str]| {
+        let mut command = fixture.command(args);
+        command.env("PATH", format!("{}:{path}", bin.display()));
+        let output = command.output().expect("nook should run");
+        assert!(output.status.success(), "{}", stderr_of(&output));
+        let git = fs::read_to_string(&noted).expect("the project is found with git");
+        fs::remove_file(&noted).expect("the notes should be removed");
+        (stdout_of(&output), git)
+    };
+
+    let (list, for_the_list) = git_of(&["status"]);
+    let (_, for_the_json) = git_of(&["status", "--json"]);
+
+    assert!(list.contains("has no `kind`"), "{list}");
+    assert_eq!(for_the_list, for_the_json);
 }
 
 /// The database that a nook from before #101 wrote, with a passed task, one that

@@ -63,8 +63,7 @@ impl Fixture {
         let gate = home.path().join("gate.sh");
         write_executable(&gate, &format!("#!/bin/sh\n{GATE}\n"));
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("code", "base\n");
         repo.write(
             "tests/login.rs",

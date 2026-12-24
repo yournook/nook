@@ -1,11 +1,14 @@
 //! Tests of `nook project rename`.
 
+mod common;
+
 use std::path::Path;
 use std::process::Output;
 
+use common::{fail, repo, succeed};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::TempHome;
 
 fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
     home.command(env!("CARGO_BIN_EXE_nook"))
@@ -13,25 +16,6 @@ fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .current_dir(dir)
         .output()
         .expect("nook should run")
-}
-
-#[track_caller]
-fn succeed(output: &Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stderr}");
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-#[track_caller]
-fn fail(output: &Output) -> String {
-    assert!(!output.status.success(), "nook should fail");
-    String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
-fn repo(home: &TempHome, name: &str) -> TestRepo {
-    let repo = TestRepo::init(home.path().join(name));
-    repo.write("README", "hi").commit("init");
-    repo
 }
 
 /// The internal and the display name of every registered project.

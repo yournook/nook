@@ -58,8 +58,7 @@ impl Fixture {
         let agent = FakeAgent::new().step(Step::WaitForFile(home.path().join("gate")));
         let agent = agent.write_to(home.path()).path().to_owned();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n\
              [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\

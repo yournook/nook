@@ -9,7 +9,7 @@ use std::process::Output;
 
 use crate::judgment::says_it_started;
 use cargo::{tools, write_small_crate};
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, fail, repo, succeed};
 use nook_core::config;
 use nook_core::paths::NookDir;
 use nook_core::project::{Project, Registry};
@@ -29,25 +29,6 @@ fn run_nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .current_dir(dir)
         .output()
         .expect("nook should run")
-}
-
-#[track_caller]
-fn succeed(output: &Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stderr}");
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-#[track_caller]
-fn fail(output: &Output) -> String {
-    assert!(!output.status.success(), "nook init should fail");
-    String::from_utf8_lossy(&output.stderr).into_owned()
-}
-
-fn repo(home: &TempHome, name: &str) -> TestRepo {
-    let repo = TestRepo::init(home.path().join(name));
-    repo.write("README", "hi").commit("init");
-    repo
 }
 
 /// Every registered project, ordered by internal name.
@@ -492,8 +473,7 @@ fn on_a_terminal_the_end_of_the_input_is_no_answer() {
 fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     write_small_crate(&repo);
     // The file gives the agent a kind that tells Nook when it starts.
     let agent = FakeAgent::new()

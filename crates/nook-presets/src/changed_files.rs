@@ -34,39 +34,13 @@ pub(crate) use changed_files;
 mod tests {
     use std::process::Command;
 
+    use crate::fixture::run_gate;
+
     /// Whether `gate` passes for a task that writes each content to its file, or removes the
     /// file, and what it prints. `old.rb` and `gone.rb` are there before the task.
     fn run(gate: &str, changes: &[(&str, Option<&str>)]) -> (bool, String) {
-        let dir = tempfile::tempdir().unwrap();
-        let git = |args: &[&str]| {
-            let mut git = Command::new("git");
-            git.arg("-C").arg(dir.path());
-            git.args(["-c", "user.name=Dev", "-c", "user.email=d@example.com"]);
-            let output = git.args(args).output().unwrap();
-            assert!(output.status.success(), "{args:?}: {output:?}");
-            output.stdout
-        };
-        std::fs::write(dir.path().join("old.rb"), "old\n").unwrap();
-        std::fs::write(dir.path().join("gone.rb"), "gone\n").unwrap();
-        git(&["init", "--quiet"]);
-        git(&["add", "."]);
-        git(&["commit", "--quiet", "--message=start"]);
-        for (name, content) in changes {
-            let path = dir.path().join(name);
-            if let Some(content) = content {
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, content).unwrap();
-            } else {
-                std::fs::remove_file(path).unwrap();
-            }
-        }
-        git(&["add", "--all"]);
-        let diff = dir.path().join(".git/task.diff");
-        std::fs::write(&diff, git(&["diff", "--cached", "--no-renames"])).unwrap();
-
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", gate]).env("NOOK_DIFF", &diff);
-        let output = shell.current_dir(dir.path()).output().unwrap();
+        let before = [("old.rb", "old\n"), ("gone.rb", "gone\n")];
+        let output = run_gate(gate, &before, changes);
         let printed = String::from_utf8(output.stdout).unwrap();
         (output.status.success(), printed)
     }

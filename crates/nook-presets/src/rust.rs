@@ -8,13 +8,13 @@ pub(crate) static RUST: Preset = Preset {
     title: "Rust",
     found_by: &["Cargo.toml"],
     setup: &[],
-    // --all and --workspace also cover the other packages if the top directory has one itself.
     prepare: &[],
     teardown: &[],
     env: &[],
     // Cargo writes to its home only what it downloads, which the sandbox does not let it do.
     write: &[],
     localhost: |_| false,
+    // --all and --workspace also cover the other packages if the top directory has one itself.
     gates: &[
         Gate {
             name: "fmt",

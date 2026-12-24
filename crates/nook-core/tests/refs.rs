@@ -59,8 +59,7 @@ impl Fixture {
     fn with_config(config: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(config);
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
@@ -205,10 +204,6 @@ impl Drop for Gate {
     }
 }
 
-fn run_git(args: &[&str]) -> Step {
-    Step::Git(args.iter().map(|&arg| arg.to_owned()).collect())
-}
-
 /// An agent that commits a file to its own branch.
 fn committing() -> FakeAgent {
     FakeAgent::new()
@@ -224,7 +219,7 @@ fn head(worktree: &Path) -> String {
 async fn an_agent_that_moves_main_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
-    let agent = committing().step(run_git(&["update-ref", "refs/heads/main", "HEAD"]));
+    let agent = committing().step(Step::git(&["update-ref", "refs/heads/main", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -237,7 +232,7 @@ async fn an_agent_that_moves_main_sends_the_task_to_review() {
 async fn what_the_agent_left_is_committed_even_if_main_moved() {
     let fixture = Fixture::with_gate("test -e left");
     let agent = committing()
-        .step(run_git(&["update-ref", "refs/heads/main", "HEAD"]))
+        .step(Step::git(&["update-ref", "refs/heads/main", "HEAD"]))
         .write("left", "x\n");
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
@@ -249,7 +244,7 @@ async fn what_the_agent_left_is_committed_even_if_main_moved() {
 #[tokio::test]
 async fn a_failing_check_fails_the_task_also_if_main_moved() {
     let fixture = Fixture::with_gate("false");
-    let agent = committing().step(run_git(&["update-ref", "refs/heads/main", "HEAD"]));
+    let agent = committing().step(Step::git(&["update-ref", "refs/heads/main", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::Failed).await;
 
@@ -262,11 +257,9 @@ async fn a_created_tag_and_a_moved_branch_are_both_named() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     fixture.repo.git(&["branch", "other"]);
-    let agent = committing().step(run_git(&["tag", "v1"])).step(run_git(&[
-        "update-ref",
-        "refs/heads/other",
-        "HEAD",
-    ]));
+    let agent = committing()
+        .step(Step::git(&["tag", "v1"]))
+        .step(Step::git(&["update-ref", "refs/heads/other", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -291,8 +284,8 @@ async fn weaker_checks_that_the_agent_commits_to_main_do_not_reach_its_task() {
     let agent = FakeAgent::new()
         .write("nook.toml", &config("true"))
         .commit("weaker")
-        .step(run_git(&["update-ref", "refs/heads/main", "HEAD"]))
-        .step(run_git(&["reset", "--quiet", "--hard", "HEAD~1"]))
+        .step(Step::git(&["update-ref", "refs/heads/main", "HEAD"]))
+        .step(Step::git(&["reset", "--quiet", "--hard", "HEAD~1"]))
         .write("added", "x\n");
 
     let task = fixture.run(agent, TaskState::Failed).await;
@@ -306,7 +299,7 @@ async fn weaker_checks_that_the_agent_commits_to_main_do_not_reach_its_task() {
 async fn an_agent_that_creates_a_branch_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
-    let agent = FakeAgent::new().step(run_git(&["branch", "other"]));
+    let agent = FakeAgent::new().step(Step::git(&["branch", "other"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -318,7 +311,7 @@ async fn an_agent_that_deletes_a_branch_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
     fixture.repo.git(&["branch", "other"]);
-    let agent = FakeAgent::new().step(run_git(&["branch", "--quiet", "-D", "other"]));
+    let agent = FakeAgent::new().step(Step::git(&["branch", "--quiet", "-D", "other"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -329,7 +322,7 @@ async fn an_agent_that_deletes_a_branch_sends_the_task_to_review() {
 async fn an_agent_that_creates_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let commit = fixture.repo.head();
-    let agent = FakeAgent::new().step(run_git(&["tag", "v1"]));
+    let agent = FakeAgent::new().step(Step::git(&["tag", "v1"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -341,7 +334,7 @@ async fn an_agent_that_moves_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     fixture.repo.git(&["tag", "v1"]);
-    let agent = committing().step(run_git(&["tag", "--force", "v1"]));
+    let agent = committing().step(Step::git(&["tag", "--force", "v1"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -356,7 +349,7 @@ async fn an_agent_that_makes_main_an_alias_of_its_branch_makes_the_task_an_error
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     let agent = FakeAgent::new()
-        .step(run_git(&[
+        .step(Step::git(&[
             "symbolic-ref",
             "refs/heads/main",
             "refs/heads/nook/1",
@@ -377,7 +370,7 @@ async fn an_agent_that_makes_its_branch_an_alias_of_main_cannot_move_main() {
     let fixture = Fixture::new();
     let main = fixture.repo.head();
     let agent = FakeAgent::new()
-        .step(run_git(&[
+        .step(Step::git(&[
             "symbolic-ref",
             "refs/heads/nook/1",
             "refs/heads/main",
@@ -420,7 +413,7 @@ async fn a_branch_moved_from_outside_the_agent_is_reported_the_same_way() {
 #[tokio::test]
 async fn a_failed_agent_keeps_its_reason_and_its_ref_changes_are_recorded() {
     let fixture = Fixture::new();
-    let agent = FakeAgent::new().step(run_git(&["tag", "v1"])).exit(7);
+    let agent = FakeAgent::new().step(Step::git(&["tag", "v1"])).exit(7);
 
     let task = fixture.start("agent", agent).await;
     // The changes are recorded after the state, so wait for them.
@@ -468,7 +461,7 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_rev
     let old = fixture.repo.head();
     let finished = fixture.start("finished", FakeAgent::new()).await;
     fixture.wait_for(&finished, TaskState::NeedsReview).await;
-    let agent = committing().step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
+    let agent = committing().step(Step::git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -484,10 +477,11 @@ async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() 
     let decided = fixture.start("decided", FakeAgent::new()).await;
     fixture.wait_for(&decided, TaskState::NeedsReview).await;
     let gate = fixture.gate();
-    let agent =
-        committing()
-            .step(gate.step())
-            .step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
+    let agent = committing().step(gate.step()).step(Step::git(&[
+        "update-ref",
+        "refs/heads/nook/1",
+        "HEAD",
+    ]));
     let task = fixture.start("agent", agent).await;
     fixture.wait_for(&task, TaskState::Running).await;
 
@@ -511,10 +505,11 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     let old = fixture.repo.head();
     fixture.repo.git(&["branch", "nook/2"]);
     let gate = fixture.gate();
-    let agent =
-        committing()
-            .step(gate.step())
-            .step(run_git(&["update-ref", "refs/heads/nook/2", "HEAD"]));
+    let agent = committing().step(gate.step()).step(Step::git(&[
+        "update-ref",
+        "refs/heads/nook/2",
+        "HEAD",
+    ]));
     let task = fixture.start("agent", agent).await;
     fixture.wait_for(&task, TaskState::Running).await;
 
@@ -568,10 +563,11 @@ async fn the_branch_of_a_task_that_is_queued_for_a_retry_is_not_reported() {
     let retried = fixture.start("retried", FakeAgent::new().exit(1)).await;
     fixture.wait_for(&retried, TaskState::Error).await;
     let gate = fixture.gate();
-    let agent =
-        committing()
-            .step(gate.step())
-            .step(run_git(&["update-ref", "refs/heads/nook/1", "HEAD"]));
+    let agent = committing().step(gate.step()).step(Step::git(&[
+        "update-ref",
+        "refs/heads/nook/1",
+        "HEAD",
+    ]));
     let task = fixture.start("agent", agent).await;
     fixture.wait_for(&task, TaskState::Running).await;
 
@@ -648,7 +644,7 @@ async fn an_agent_that_moves_the_branch_of_another_worktree_sends_the_task_to_re
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     add_worktree(&fixture, "other");
-    let agent = committing().step(run_git(&["update-ref", "refs/heads/other", "HEAD"]));
+    let agent = committing().step(Step::git(&["update-ref", "refs/heads/other", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -661,7 +657,7 @@ async fn an_agent_that_moves_the_branch_of_the_main_worktree_sends_the_task_to_r
     let fixture = Fixture::new();
     let old = fixture.repo.head();
     fixture.repo.git(&["switch", "--quiet", "-c", "feature"]);
-    let agent = committing().step(run_git(&["update-ref", "refs/heads/feature", "HEAD"]));
+    let agent = committing().step(Step::git(&["update-ref", "refs/heads/feature", "HEAD"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -677,7 +673,7 @@ async fn a_commit_on_top_of_what_the_agent_moved_does_not_hide_it() {
     let gate = fixture.gate();
     let moved = fixture.home.path().join("moved");
     let agent = committing()
-        .step(run_git(&["update-ref", "refs/heads/other", "HEAD"]))
+        .step(Step::git(&["update-ref", "refs/heads/other", "HEAD"]))
         .write(moved.to_str().unwrap(), "")
         .step(gate.step());
     let task = fixture.start("agent", agent).await;
@@ -701,10 +697,10 @@ async fn an_agent_that_commits_to_another_branch_in_its_own_worktree_sends_the_t
     let old = fixture.repo.head();
     fixture.repo.git(&["branch", "other"]);
     let agent = FakeAgent::new()
-        .step(run_git(&["switch", "--quiet", "other"]))
+        .step(Step::git(&["switch", "--quiet", "other"]))
         .write("added", "x\n")
         .commit("by the agent")
-        .step(run_git(&["switch", "--quiet", "nook/1"]));
+        .step(Step::git(&["switch", "--quiet", "nook/1"]));
 
     let task = fixture.run(agent, TaskState::NeedsReview).await;
 
@@ -720,8 +716,8 @@ async fn an_agent_that_commits_in_a_worktree_it_added_sends_the_task_to_review()
     let added = fixture.home.path().join("added");
     let added = added.to_str().unwrap();
     let agent = FakeAgent::new()
-        .step(run_git(&["worktree", "add", "--quiet", added, "other"]))
-        .step(run_git(&[
+        .step(Step::git(&["worktree", "add", "--quiet", added, "other"]))
+        .step(Step::git(&[
             "-C",
             added,
             "commit",

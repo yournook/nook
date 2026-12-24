@@ -23,8 +23,7 @@ fn run(gate: &str, project: &str, home: &str) -> (String, Value) {
         .write("src/a.rs", "// new\n")
         .write_to(dir.path());
     let repo = TestRepo::init(dir.path().join("repo"));
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write_nook_toml(&format!(
         "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
          [[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n{project}",

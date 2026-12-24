@@ -11,10 +11,9 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, project};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::queue::Priority;
 use nook_core::status::TaskReport;
@@ -39,8 +38,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         let setup = match setup {
             "" => String::new(),
             setup => format!("[worktree]\nsetup = \"{setup}\"\n"),
@@ -104,10 +102,6 @@ impl Fixture {
             }
         });
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
 }
 
 fn first_task() -> TaskId {

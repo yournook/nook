@@ -140,7 +140,7 @@ impl Scheduler {
     ///
     /// Fails if there is no task, once the scheduler is closed, if there is no such project,
     /// and if its configuration, its repository, or its event store cannot be used.
-    pub async fn request_all(
+    pub(crate) async fn request_all(
         &self,
         project: ProjectName,
         tasks: Vec<PlannedTask>,

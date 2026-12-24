@@ -919,12 +919,6 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// Whether a question about pull requests has waited.
-    #[must_use]
-    pub fn has_hung(&self) -> bool {
-        self.dir.join("hanging").exists()
-    }
-
     /// The branch of pull request `number`.
     fn head(&self, number: u64) -> String {
         fs::read_to_string(self.part(number, "head")).expect("the pull request should exist")

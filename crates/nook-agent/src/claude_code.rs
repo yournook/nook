@@ -53,6 +53,10 @@ impl Adapter for ClaudeCode {
         "claude"
     }
 
+    fn settings(&self) -> &'static str {
+        ".claude"
+    }
+
     fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String {
         let rules = commands
             .iter()

@@ -6,10 +6,15 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::text::cut;
+use crate::Adapter;
+use crate::text::{cut, shell_word};
 
 /// The most characters that Nook keeps of a text of an operation.
 const MOST_KEPT: usize = 4096;
+
+/// How the name of an [`Operation::Other`] starts if it is a tool of an MCP server. Nobody knows
+/// what such a tool does, so it could also change a branch.
+pub const MCP: &str = "mcp__";
 
 /// What an agent tells Nook through its hook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,7 +74,7 @@ pub enum Operation {
     Skill { name: String },
     /// Anything that Nook does not know, such as a tool of an MCP server.
     Other {
-        /// What the agent calls it.
+        /// What the agent calls it. An adapter puts [`MCP`] in front if the agent does not.
         name: String,
         /// Everything that the agent said about it. Null in what Nook keeps.
         #[serde(default, skip_serializing_if = "Value::is_null")]
@@ -153,6 +158,37 @@ pub struct Told {
     pub code: u8,
     pub stdout: String,
     pub stderr: String,
+}
+
+/// The command for a shell that runs [`Hook`] for the agent of `adapter`. `nook` is the path of
+/// this program.
+pub(crate) fn hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
+    let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
+    Ok(format!("{} hook {}", shell_word(nook), adapter.name()))
+}
+
+/// The text `field` of the `input` that the agent of `adapter` gave its `tool`.
+pub(crate) fn text_of(
+    input: &Value,
+    field: &str,
+    adapter: &dyn Adapter,
+    tool: &str,
+) -> Result<String, String> {
+    let text = input.get(field).and_then(Value::as_str);
+    text.map(str::to_owned)
+        .ok_or_else(|| format!("{} sent a {tool} without `{field}`", adapter.title()))
+}
+
+/// The operation of a `tool` that an adapter does not know. If its `input` has a command, it is
+/// taken for one of the shell, so that a new tool is not missed. What a tool of an MCP server
+/// calls a command can be anything.
+pub(crate) fn unknown(tool: String, input: Value) -> Operation {
+    match input.get("command") {
+        Some(Value::String(command)) if !tool.starts_with(MCP) => Operation::Command {
+            command: command.clone(),
+        },
+        _ => Operation::Other { name: tool, input },
+    }
 }
 
 /// `path` seen from `cwd`. The agent may have gone to another directory, which only its message

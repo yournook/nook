@@ -52,8 +52,7 @@ impl Fixture {
         let github = FakeGitHub::new(home.path());
         let agent = FakeAgent::new().write("added", "x\n").write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n{settings}",

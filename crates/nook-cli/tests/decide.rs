@@ -5,10 +5,9 @@ mod common;
 
 use std::process::{Output, Stdio};
 
-use common::StopDaemon;
+use common::{StopDaemon, project};
 use nook_core::event::{Event, TaskCreated};
 use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState;
@@ -40,8 +39,7 @@ impl Fixture {
         let home = TempHome::new();
         let agent = FakeAgent::new().write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
@@ -143,10 +141,6 @@ impl Fixture {
         let task = self.store().create_task(created);
         task.expect("the task should be created").id.get()
     }
-}
-
-fn project() -> ProjectName {
-    "app".parse().expect("the name is valid")
 }
 
 #[test]

@@ -3,10 +3,9 @@
 
 mod common;
 
-use std::path::Path;
 use std::process::Command;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, open_gate};
 use nook_test_support::{
     FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of,
 };
@@ -22,8 +21,7 @@ impl Fixture {
     fn new(home: TempHome, agent: &FakeAgent, settings: &str) -> Self {
         let agent = agent.write_to(home.path());
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("tests/login.txt", "the old test\n");
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n{settings}",
@@ -140,8 +138,4 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
 
     terminal.send(b"q");
     wait_until_gone(&terminal, "the last line");
-}
-
-fn open_gate(gate: &Path) {
-    std::fs::write(gate, "").expect("the gate should open");
 }

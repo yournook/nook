@@ -28,7 +28,7 @@ impl Scheduler {
     ///
     /// Fails if there is no such issue, if `number` is one of a pull request, if the
     /// issue was moved to another repository, and as [`Scheduler::open_issues`] does.
-    pub async fn named_issue(
+    pub(crate) async fn named_issue(
         &self,
         project: ProjectName,
         number: u64,

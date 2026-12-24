@@ -24,8 +24,12 @@ const ELLIPSIS: &str = "…";
 const CHARS_PER_COLUMN: usize = 16;
 
 /// The width of `text` in columns. It is the sum over the grapheme clusters,
-/// which are drawn one by one. Everything that measures text uses this.
+/// which are drawn one by one. Everything that measures text uses this, several times for
+/// each text of a drawing, so the most usual characters are only counted.
 pub(crate) fn width(text: &str) -> usize {
+    if text.bytes().all(|byte| matches!(byte, b' '..=b'~')) {
+        return text.len();
+    }
     text.graphemes(true).map(UnicodeWidthStr::width).sum()
 }
 
@@ -244,6 +248,7 @@ pub(crate) fn fold(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
 
     use super::{
         fit, fit_end, fit_row, fold, width, word_rows, wrap, wrap_between_words, wrap_words,
@@ -264,6 +269,17 @@ mod tests {
         assert_eq!(fit("検索結果", 8), "検索結果");
         assert_eq!(width("検索結果"), 8);
         assert_eq!(fit("検", 1), "…");
+    }
+
+    #[test]
+    fn a_text_is_as_wide_as_its_clusters_also_if_it_is_only_counted() {
+        for first in '\0'..='\u{ff}' {
+            for next in ["", "a", "\n", "\u{301}", "検"] {
+                let text = format!("{first}{next}");
+                let clusters = text.graphemes(true).map(UnicodeWidthStr::width);
+                assert_eq!(width(&text), clusters.sum::<usize>(), "{text:?}");
+            }
+        }
     }
 
     #[test]

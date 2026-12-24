@@ -323,7 +323,7 @@ impl TaskCreated {
 
     /// This task with `title` as the one that the user gave it, if they did.
     #[must_use]
-    pub fn with_title(self, title: Option<TaskTitle>) -> Self {
+    pub(crate) fn with_title(self, title: Option<TaskTitle>) -> Self {
         Self { title, ..self }
     }
 
@@ -391,7 +391,7 @@ impl StateChanged {
 
     /// This change with `retry` as what the agent runs with again.
     #[must_use]
-    pub fn with_retry(self, retry: Retry) -> Self {
+    pub(crate) fn with_retry(self, retry: Retry) -> Self {
         Self {
             retry: Some(retry),
             ..self

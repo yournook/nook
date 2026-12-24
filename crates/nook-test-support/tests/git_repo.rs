@@ -215,8 +215,7 @@ fn the_second_test_only_refreshes_the_index_of_what_the_first_one_did() {
 
 fn first_steps(dir: &Path) -> TestRepo {
     let repo = TestRepo::init(dir);
-    repo.git(&["config", "user.name", "Dev"]);
-    repo.git(&["config", "user.email", "dev@example.com"]);
+    repo.set_user();
     repo.write("README", "hi\n");
     assert_eq!(repo.commit("init").len(), 40);
     repo

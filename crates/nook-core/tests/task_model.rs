@@ -20,8 +20,7 @@ impl Fixture {
         let home = TempHome::new();
         fs::create_dir(home.path().join("bin")).expect("the directory should be created");
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         for script in ["formal/ci.sh", "formal/check.sh"] {
             let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
             let text = fs::read(root.join(script)).expect("the script exists");

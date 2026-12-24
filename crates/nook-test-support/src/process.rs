@@ -48,20 +48,7 @@ pub fn end_with_the_parent() {
 /// Panics if `ps` cannot run.
 #[must_use]
 pub fn child_processes(parent: u32) -> Vec<u32> {
-    let mut ps = Command::new("ps");
-    ps.args(["-A", "-o", "pid=", "-o", "ppid=", "-o", "stat="]);
-    let output = output(ps.stdin(Stdio::null())).expect("ps should run");
-    assert!(output.status.success(), "ps failed");
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter_map(|line| {
-            let mut columns = line.split_whitespace();
-            let process: u32 = columns.next()?.parse().ok()?;
-            let owner: u32 = columns.next()?.parse().ok()?;
-            let state = columns.next()?;
-            (owner == parent && !state.starts_with('Z')).then_some(process)
-        })
-        .collect()
+    live_processes("ppid=", parent)
 }
 
 /// Returns the pids of the processes in process group `pgid` that are still
@@ -72,8 +59,13 @@ pub fn child_processes(parent: u32) -> Vec<u32> {
 /// Panics if `ps` cannot run.
 #[must_use]
 pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
+    live_processes("pgid=", pgid)
+}
+
+/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`.
+fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
     let mut ps = Command::new("ps");
-    ps.args(["-A", "-o", "pid=", "-o", "pgid=", "-o", "stat="]);
+    ps.args(["-A", "-o", "pid=", "-o", column, "-o", "stat="]);
     let output = output(ps.stdin(Stdio::null())).expect("ps should run");
     assert!(
         output.status.success(),
@@ -85,9 +77,9 @@ pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
         .filter_map(|line| {
             let mut columns = line.split_whitespace();
             let process: u32 = columns.next()?.parse().ok()?;
-            let group: u32 = columns.next()?.parse().ok()?;
+            let found: u32 = columns.next()?.parse().ok()?;
             let state = columns.next()?;
-            (group == pgid && !state.starts_with('Z')).then_some(process)
+            (found == wanted && !state.starts_with('Z')).then_some(process)
         })
         .collect()
 }

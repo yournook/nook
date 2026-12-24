@@ -40,8 +40,7 @@ impl Fixture {
         );
         write_executable(&home.path().join("agent"), &script);
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         repo.write("src/base", "x\n");
         let fixture = Self { home, repo };
         fixture.write_config(setup, gates);

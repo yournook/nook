@@ -131,8 +131,7 @@ mod tests {
     ) -> TestFiles {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        repo.git(&["config", "user.name", "Dev"]);
-        repo.git(&["config", "user.email", "dev@example.com"]);
+        repo.set_user();
         before(&repo);
         let base_commit = repo.commit("before");
         after(&repo);

@@ -9,13 +9,11 @@
 //! and often it was a person who pulled, so the task goes on. The change is a
 //! signal that keeps the task from being Passed on its own.
 //!
-//! A branch that only moved by commands in another worktree is left out, see
-//! [`elsewhere`]. The default branch is not, because later tasks take their
-//! settings from it, unless it only got what its remote has and the agent told
-//! Nook of nothing that could have done it, see [`Snapshot::without_pulled`].
-//! That is so if somebody ran `git pull`. Nothing shows where a branch was created
-//! or deleted, so that always counts, and what the agent told says who
-//! probably did it.
+//! A branch that moved forward to what GitHub has is recorded, but is no signal, whoever
+//! moved it, see [`Snapshot::sort_out`]. A branch that only moved by commands in another
+//! worktree is left out, see [`elsewhere`]. The default branch is not, because later tasks
+//! take their settings from it. Nothing shows where a branch was created or deleted, so that
+//! always counts, and what the agent told says who probably did it.
 //!
 //! The settings are compared in the same way, because a worktree shares them
 //! too: the configuration, the hooks, the files in `info`, and which branch is
@@ -54,8 +52,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::branch::default_branch;
 use crate::environment::Environment;
-use crate::error::describe;
-use crate::event::{RefChange, RefsChanged, RefsRead, StateChanged};
+use crate::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::stop::StoppedBy;
@@ -216,46 +213,40 @@ impl Snapshot {
         moved
     }
 
-    /// `changes` without the default branch if somebody only pulled it: commands in another
-    /// worktree moved it forward to what the remote of `repo` has. The remote is asked with
-    /// `environment`, so this blocks, and the lock must not be held. If it does not answer,
-    /// the change stays.
+    /// Tells the branches among `changes` that somebody only pulled from the rest: they moved
+    /// forward to what the remote of `repo` has. The remote is asked with `environment`, so
+    /// this blocks, and the lock must not be held. If it does not answer, none was pulled.
     ///
-    /// An agent can pull too, so this is only for a run in which none told of it.
-    pub(crate) fn without_pulled(
+    /// An agent cannot push to GitHub, so what is there is not from it. It could have pushed
+    /// to another remote. So there, the branch must also have moved in another worktree, and
+    /// the agent, of which this was `heard`, must have told of nothing that can do it.
+    pub(crate) fn sort_out(
         &self,
-        mut changes: Vec<RefChange>,
+        changes: Vec<RefChange>,
+        heard: HeardOfRefs,
         repo: &Path,
         environment: &Environment,
-    ) -> Vec<RefChange> {
+    ) -> RefsChanged {
+        let mut names = Vec::new();
         // With another setting, the remote can be another repository.
         if changes
             .iter()
-            .any(|change| !change.name.starts_with("refs/"))
+            .all(|change| change.name.starts_with("refs/"))
         {
-            return changes;
+            let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
+            let is_not_from_agent = |change: &&RefChange| {
+                others.is_some_and(|others| others.moved(change))
+                    || pulled::is_from_github(repo, environment)
+            };
+            let asked: Vec<&RefChange> = changes.iter().filter(is_not_from_agent).collect();
+            names = pulled::among(repo, environment, &asked);
         }
-        let Some(others) = &self.others else {
-            return changes;
-        };
-        changes.retain(|change| {
-            if !others.moved(change) {
-                return true;
-            }
-            match pulled::is_on_remote(repo, environment, change) {
-                Ok(true) => {
-                    tracing::info!(%change, "a branch was pulled in another worktree");
-                    false
-                }
-                Ok(false) => true,
-                Err(error) => {
-                    let error = describe(&error);
-                    tracing::warn!(%change, error, "could not ask the remote about a branch");
-                    true
-                }
-            }
-        });
-        changes
+        let (pulled, changes) = { changes.into_iter() }.partition(|it| names.contains(&it.name));
+        RefsChanged {
+            changes,
+            pulled,
+            heard,
+        }
     }
 
     /// Whether `change` is to the branch of one of `tasks` that is active, or that ran
@@ -295,9 +286,6 @@ pub(crate) fn record(
     task: Task,
     changed: RefsChanged,
 ) -> Result<Task, Error> {
-    if changed.changes.is_empty() {
-        return Ok(task);
-    }
     let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
     let reason = format!(
         "refs or Git settings outside the task branch changed while the task ran: {}",
@@ -335,16 +323,21 @@ fn is_of_worktree(change: &RefChange) -> bool {
 /// has not recorded it yet. Stops the project if later tasks would run with a change that ends
 /// this one.
 pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
-    if changed.changes.is_empty() {
+    if changed.changes.is_empty() && changed.pulled.is_empty() {
         return Ok(());
     }
     let history = store.history(id)?;
     let run = history.runs.last().expect("there is a run");
     // After a crash of the daemon, it is not known anymore what the agent said.
+    let what = |changed: &RefsChanged| (changed.changes.clone(), changed.pulled.clone());
     let last = run.ref_changes.last();
-    if last.is_none_or(|last| last.changes != changed.changes) {
-        let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
-        tracing::warn!(task = %id, changes = listed.join(", "), "refs changed");
+    if last.is_none_or(|last| what(last) != what(&changed)) {
+        let listed = |refs: &[RefChange]| {
+            let refs: Vec<String> = refs.iter().map(ToString::to_string).collect();
+            refs.join(", ")
+        };
+        let (others, pulled) = (listed(&changed.changes), listed(&changed.pulled));
+        tracing::warn!(task = %id, changes = others, pulled, "refs changed");
         // Before anything that lets another task start.
         stop_project(store, id, &changed.changes)?;
         store.record_refs_changed(id, changed)?;

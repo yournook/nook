@@ -116,6 +116,7 @@ mod tests {
         let setting = change("config core.bare", "0ff");
         let run = |changes: &[&RefChange]| RefsChanged {
             changes: changes.iter().map(|&change| change.clone()).collect(),
+            pulled: vec![change("refs/heads/pulled", "c0ffee")],
             heard: HeardOfRefs::NoChange,
         };
 
@@ -145,6 +146,7 @@ mod tests {
         ];
         let runs = heard.map(|(heard, name, _)| RefsChanged {
             changes: vec![change(&format!("refs/heads/{name}"), "c0ffee")],
+            pulled: Vec::new(),
             heard,
         });
 

@@ -78,7 +78,8 @@ const LINES: &[(&str, Expected)] = &[
     ("alias p='git push'", Unclear("git push")),
     ("env -S 'git push'", Unclear("git push")),
     ("echo \"git push\" | sh", Unclear("git push")),
-    ("bash <<'EOF'\ngit push\nEOF", Unclear("git push")),
+    ("bash <<'EOF'\ngit push\nEOF", PUSH),
+    ("bash <<EOF\n$X\ngit push\nEOF", Unclear("git push")),
     ("ssh host git push", Unclear("git push")),
     (
         "python3 -c \"import os; os.system('git push')\"",
@@ -120,6 +121,8 @@ const LINES: &[(&str, Expected)] = &[
     ("docker push image", Allowed),
     ("mygit push", Allowed),
     ("cat > a.sh <<'EOF'\ngit push\nEOF", Allowed),
+    ("bash <<'EOF'\necho git push\nEOF", Allowed),
+    ("python3 - <<'EOF'\nprint('git push')\nEOF", Allowed),
     ("python3 push.py -c git", Allowed),
     // Not clear, and nothing in it is forbidden.
     ("git $X", NotClear),

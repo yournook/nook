@@ -10,7 +10,8 @@
 //! one out.
 //!
 //! It reads the syntax of `sh` and `bash`. It looks into the programs in `programs.rs`,
-//! such as `sudo` and `find -exec`. The code that `python -c` or `ssh` runs is unknown. Any
+//! such as `sudo` and `find -exec`. The code that `python -c` or `ssh` runs is unknown. A
+//! script that a shell reads from a here-document is taken apart like a line of its own. Any
 //! other program that runs a command, such as `make`, is only named itself, with its words.
 
 mod forbid;
@@ -36,6 +37,10 @@ pub enum Part {
         /// What is not known, for people to read.
         text: String,
     },
+    /// It runs code in another language than that of the shell, which a program such as
+    /// `python3` reads from a here-document. The code is [`Word::Unknown`] if the shell puts
+    /// something into it, such as the value of a variable.
+    Code(Word),
 }
 
 /// A word of a command.

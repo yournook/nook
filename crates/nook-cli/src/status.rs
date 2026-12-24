@@ -382,6 +382,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         push_failed: _,
         update_conflict: _,
         left_running,
+        pulled,
         logs,
     } = details;
     let facts = facts(details, now);
@@ -425,6 +426,12 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
             })
             .collect();
         text += &section("signals", &rows);
+    }
+    if !pulled.is_empty() {
+        let rows: Vec<_> = { pulled.iter() }
+            .map(|change| [one_line(&change.to_string())])
+            .collect();
+        text += &section("pulled while the task ran, which is no signal", &rows);
     }
     if let Some(decision) = decision {
         text += &section("decision", &decision_rows(decision));

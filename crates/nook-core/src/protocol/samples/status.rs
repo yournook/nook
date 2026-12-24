@@ -6,7 +6,7 @@ use crate::agent::event::samples::sample_extended;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
-use crate::event::{Decider, Decision, Verdict};
+use crate::event::{Decider, Decision, RefChange, Verdict};
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
@@ -135,6 +135,11 @@ fn sample_details() -> TaskDetails {
             run: 2,
             name: "test".to_owned(),
             processes: vec![sample_process()],
+        }],
+        pulled: vec![RefChange {
+            name: "refs/heads/main".to_owned(),
+            old: Some("ba5e".to_owned()),
+            new: Some("c0ffee".to_owned()),
         }],
         logs: vec![
             StepLog {

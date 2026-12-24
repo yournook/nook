@@ -14,8 +14,13 @@ use crate::task::TaskId;
 /// settings, changed while the agent or the checks ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefsChanged {
-    /// Every changed ref, ordered by name. Never empty in an event.
+    /// Every changed ref that a person has to look at, ordered by name.
     pub changes: Vec<RefChange>,
+    /// The branches that only moved forward to what the remote has, ordered by name. They are
+    /// no signal. Events older than this field have none. In an event, this or `changes` has
+    /// something.
+    #[serde(default)]
+    pub pulled: Vec<RefChange>,
     /// What Nook heard of the agent of the run. Events older than this field do not tell.
     #[serde(default)]
     pub heard: HeardOfRefs,
@@ -115,6 +120,11 @@ pub(crate) mod samples {
                         name: "refs/heads/main".to_owned(),
                         old: Some("ba5e".to_owned()),
                         new: None,
+                    }],
+                    pulled: vec![RefChange {
+                        name: "refs/heads/next".to_owned(),
+                        old: Some("ba5e".to_owned()),
+                        new: Some("c0ffee".to_owned()),
                     }],
                     heard: HeardOfRefs::NoChange,
                 }),

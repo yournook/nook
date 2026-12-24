@@ -16,8 +16,8 @@ use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, Risk, Signal,
-    UpdateConflict,
+    IssueChange, LeftProcess, NoteIssue, OperationRefused, PullRequest, PushFailed, RefChange,
+    Risk, Signal, UpdateConflict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -160,6 +160,9 @@ pub struct TaskDetails {
     /// The steps of every run that left something running, in the order in which they
     /// ended.
     pub left_running: Vec<LeftRunning>,
+    /// The branches that only moved forward to what the remote has while a run lasted, from
+    /// the first run on. They are no signal.
+    pub pulled: Vec<RefChange>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
 }
@@ -483,6 +486,9 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (last.agent, last.prompt, last.agent_prompt)
     });
+    // Each comparison of a run is with its start, so the last one has all of them.
+    let compared = history.runs.iter().filter_map(|run| run.ref_changes.last());
+    let pulled = compared.flat_map(|last| last.pulled.clone()).collect();
     let found = history.found;
     TaskDetails {
         worktree: task.worktree.clone(),
@@ -516,6 +522,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         decision: found.decision,
         diff: found.diff,
         left_running: history.left_running,
+        pulled,
         logs,
     }
 }

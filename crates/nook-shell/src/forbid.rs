@@ -196,6 +196,8 @@ impl Rules {
                     let verdicts = forbidden.iter().map(|one| one.command(words)).collect();
                     (text, verdicts)
                 }
+                // It can name a command without running it, such as a script that edits a text.
+                Part::Code(_) => continue,
                 Part::Unknown { reason, text } => {
                     let verdicts = forbidden
                         .iter()

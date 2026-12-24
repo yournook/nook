@@ -1587,6 +1587,7 @@ mod tests {
                 old: Some("ba5e".to_owned()),
                 new: None,
             }],
+            pulled: Vec::new(),
             heard: HeardOfRefs::NoChange,
         };
         store.record_refs_changed(id, changed).unwrap();
@@ -1645,6 +1646,7 @@ mod tests {
             data(3),
             serde_json::json!({
                 "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
+                "pulled": [],
                 "heard": "no_change",
             })
         );

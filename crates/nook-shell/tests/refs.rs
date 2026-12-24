@@ -53,6 +53,20 @@ const CHANGE: &[&str] = &[
     "bash",
     "python -c 'run([\"git\", \"pull\"])'",
     "ssh host git pull",
+    "git reflog expire --all",
+    "git reflog delete main@{1}",
+    "git reflog \"$X\"",
+    "cp a \"$DIR/refs/$NAME\"",
+    "cp a \"$DIR\"/refs/h*/main",
+    "cp a other/refs/tags/v1",
+    "cp src/refs/a.rs other/refs/heads/main",
+    // In a here-document.
+    "bash <<'E'\ncd ../repo\ngit pull\nE",
+    "bash <<E\n$X pull\nE",
+    "python3 - <<'E'\nrun([\"git\", \"pull\"])\nE",
+    "python3 - <<'E'\nopen(folder + \"/refs/heads/main\", \"w\")\nE",
+    "python3 - <<E\nrun([\"$X\", \"pull\"])\nE",
+    "python3 - <<'E' && git pull\nprint(1)\nE",
 ];
 
 /// Those that do not, and those of which only the name is known.
@@ -82,6 +96,29 @@ const DO_NOT: &[&str] = &[
     "cargo test",
     "make release",
     "bash scripts/release.sh",
+    "git archive --format=tar HEAD",
+    "git check-ignore target",
+    "git check-ignore -v src/refs/pulled.rs",
+    "git reflog",
+    "git reflog -3",
+    "git reflog show main",
+    "git check-attr -a a",
+    "git cherry main",
+    "git count-objects -v",
+    "git diff-files",
+    "git diff-index HEAD",
+    "git merge-tree a b",
+    "git name-rev HEAD",
+    "git range-diff a b c",
+    "git var GIT_EDITOR",
+    "git whatchanged",
+    "cat src/refs/pulled.rs other/refs/remotes/a",
+    // In a here-document.
+    "bash <<'E'\nset -e\ncargo test\ngit status\nE",
+    "python3 - <<'E'\ntext = open(\"src/refs/a.rs\").read() # 3 digits, GitHub, git_dir\nE",
+    "python3 - a.rs 2>&1 <<'E' | tail -3\nprint(1)\nE",
+    "python3 <<E\nprint(1)\nE",
+    "node <<'E'\nconsole.log(1)\nE",
 ];
 
 fn aliases() -> BTreeMap<String, String> {

@@ -1,45 +1,86 @@
-//! Finding out whether a branch only moved forward to what its remote has.
+//! Finding out which branches only moved forward to what the remote has.
 //!
 //! The remote itself is asked. An agent can write the remote-tracking branch, and with it call
 //! a commit of its own one of the remote.
+//!
+//! On GitHub, that is enough to know that the commit is not from the agent, because an agent
+//! [cannot push](crate::no_push) there. It can push to a remote on this machine.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::environment::Environment;
+use crate::error::describe;
 use crate::event::RefChange;
-use crate::git::{Hooks, git_with_remote, without_logins};
-use crate::github::{REMOTE, run};
+use crate::git::{Git, Hooks, git_with_remote, without_logins};
+use crate::github::{REMOTE, parse_url, run};
 use crate::pull_request::fetch;
 
 /// How long the remote has to answer.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Whether `change` moved a branch of `repo` forward to a commit that the branch with the same
-/// name has on the remote now. No ref of the repository changes. This blocks.
-pub(super) fn is_on_remote(
-    repo: &Path,
-    environment: &Environment,
-    change: &RefChange,
-) -> Result<bool, Error> {
-    let (Some(old), Some(new)) = (&change.old, &change.new) else {
-        return Ok(false);
-    };
-    if !is_ancestor(repo, old, new)? {
-        return Ok(false);
-    }
-    let Some(tip) = tip(repo, environment, &change.name)? else {
-        return Ok(false);
-    };
-    fetch(repo, environment, &tip)?;
-    is_ancestor(repo, new, &tip)
+/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`.
+pub(super) fn is_from_github(repo: &Path, environment: &Environment) -> bool {
+    let args = ["remote", "get-url", REMOTE];
+    let url = Git::new(Hooks::Off, Some(environment), repo).args(args);
+    // It fails if there is no such remote.
+    let url = url.line().ok().flatten();
+    url.is_some_and(|url| parse_url(&url).is_some())
 }
 
-/// The commit that the remote has for the ref `name`.
-fn tip(repo: &Path, environment: &Environment, name: &str) -> Result<Option<String>, Error> {
-    let args = ["ls-remote", "--quiet", REMOTE, name];
+/// The names of those of `changes` that moved a branch of `repo` forward to a commit that the
+/// branch with the same name has on the remote now. If the remote does not answer, there are
+/// none. No ref of the repository changes. This blocks.
+pub(super) fn among(repo: &Path, environment: &Environment, changes: &[&RefChange]) -> Vec<String> {
+    let mut moved: Vec<(&RefChange, &str)> = Vec::new();
+    for change in changes {
+        if let (Some(old), Some(new)) = (&change.old, &change.new)
+            && change.name.starts_with("refs/heads/")
+            && or_not_known(change, is_ancestor(repo, old, new))
+        {
+            moved.push((change, new));
+        }
+    }
+    if moved.is_empty() {
+        return Vec::new();
+    }
+    let names = moved.iter().map(|(change, _)| change.name.as_str());
+    let tips = tips(repo, environment, names).unwrap_or_else(|error| {
+        let error = describe(&error);
+        tracing::warn!(error, "could not ask the remote about the branches");
+        HashMap::new()
+    });
+    moved.retain(|(change, new)| {
+        tips.get(&change.name).is_some_and(|tip| {
+            let has_it = fetch(repo, environment, tip).and_then(|()| is_ancestor(repo, new, tip));
+            or_not_known(change, has_it)
+        })
+    });
+    { moved.into_iter() }
+        .map(|(change, _)| change.name.clone())
+        .collect()
+}
+
+/// `answer` about `change`, or no if it could not be found out.
+fn or_not_known(change: &RefChange, answer: Result<bool, Error>) -> bool {
+    answer.unwrap_or_else(|error| {
+        let error = describe(&error);
+        tracing::warn!(%change, error, "could not compare a branch with the remote");
+        false
+    })
+}
+
+/// The commit that the remote has for each of the refs with these `names`, if it has the ref.
+fn tips<'a>(
+    repo: &Path,
+    environment: &Environment,
+    names: impl Iterator<Item = &'a str>,
+) -> Result<HashMap<String, String>, Error> {
+    // Git also lists each ref whose name only ends in one of the names.
+    let args = ["ls-remote", "--quiet", REMOTE].into_iter().chain(names);
     let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: &str| Error::git("ls-remote", detail);
     let output = run(git, &[], TIMEOUT).map_err(|error| failed(&error.to_string()))?;
@@ -47,9 +88,9 @@ fn tip(repo: &Path, environment: &Environment, name: &str) -> Result<Option<Stri
         let said = String::from_utf8_lossy(&output.stderr);
         return Err(failed(&without_logins(said.trim())));
     }
-    // Git also lists each ref whose name only ends in `name`.
     let listed = String::from_utf8_lossy(&output.stdout);
-    let mut listed = listed.lines().filter_map(|line| line.split_once('\t'));
-    let found = listed.find(|(_, other)| *other == name);
-    Ok(found.map(|(commit, _)| commit.to_owned()))
+    let listed = listed.lines().filter_map(|line| line.split_once('\t'));
+    Ok(listed
+        .map(|(commit, name)| (name.to_owned(), commit.to_owned()))
+        .collect())
 }

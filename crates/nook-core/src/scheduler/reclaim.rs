@@ -165,6 +165,7 @@ impl Scheduler {
         let has_output = |task: &Task| {
             let mut dirs = loaded.config.reclaim.iter();
             dirs.any(|dir| task.worktree.join(dir).is_dir())
+                || Trash::is_left(&self.0.nook.task_tmp(project, task.id))
         };
         let tasks = store.tasks()?.into_iter();
         let idle = tasks.filter_map(|task| {

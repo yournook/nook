@@ -567,8 +567,12 @@ fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>,
         let files = task_log::existing(&task_log::run_dir(logs, number));
         all_unfinished.extend(unfinished_checks(number, run, &ended, &files, current));
         let state = current.map(|task| task.state);
+        // In a recheck and a conversation, the setup can run in the state of the next step.
+        let is_set_up =
+            !run.planned.is_empty() || files.iter().any(|files| files.step != Step::Setup);
         let files = files.into_iter();
-        all_logs.extend(files.map(|files| step_log(files, number, run, &ended, state)));
+        let logs = files.map(|files| step_log(files, number, run, &ended, is_set_up, state));
+        all_logs.extend(logs);
     }
     (all_unfinished, all_logs)
 }
@@ -615,13 +619,14 @@ fn unfinished_checks(
 }
 
 /// Describes the log `files` of a step of `run`, the `number`th. `ended` are the results of
-/// its checks, and `state` is the state of the task if the run is the last one, and `None`
-/// if it is over.
+/// its checks, `is_set_up` says whether something came after its setup, and `state` is the
+/// state of the task if the run is the last one, and `None` if it is over.
 fn step_log(
     files: LogFiles,
     number: u32,
     run: &Run,
     ended: &[&CheckResult],
+    is_set_up: bool,
     state: Option<TaskState>,
 ) -> StepLog {
     use TaskState::{Preparing, Running, Verifying};
@@ -637,7 +642,10 @@ fn step_log(
         state.is_none_or(|state| !state.is_pending() && !active.contains(&state))
     };
     let (name, ended) = match step {
-        Step::Setup => (Some("setup"), past(&[Preparing])),
+        Step::Setup => (
+            Some("setup"),
+            is_set_up || past(&[Preparing, Running, Verifying]),
+        ),
         Step::Agent => (Some("agent"), past(&[Preparing, Running])),
         Step::Check(position) => {
             let is_next = position == ended.len() + 1;
@@ -850,6 +858,44 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn a_setup_that_runs_again_has_ended_only_once_its_run_has_gone_on() {
+        let mut fixture = Fixture::new();
+        let write_setup = |fixture: &Fixture, run| {
+            let dir = task_log::run_dir(&fixture.logs, run);
+            fs::create_dir_all(&dir).unwrap();
+            for stream in ["stdout", "stderr"] {
+                fs::write(dir.join(format!("setup.{stream}")), "").unwrap();
+            }
+        };
+        let setup_ended = |fixture: &Fixture| {
+            let mut logs = fixture.details().logs.into_iter();
+            logs.rfind(|log| log.name == "setup").unwrap().ended
+        };
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 2);
+        assert!(!setup_ended(&fixture), "it runs in a recheck");
+        fixture.plan(&[("test", Fail)]);
+        assert!(setup_ended(&fixture), "the checks come next");
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        write_setup(&fixture, 3);
+        assert!(!setup_ended(&fixture), "it runs before a conversation");
+        fixture.agent_says(3, "");
+        assert!(setup_ended(&fixture), "the agent runs");
+        fixture.change(Trigger::AgentFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 4);
+        fixture.change(Trigger::CheckFailed);
+        assert!(setup_ended(&fixture), "it failed");
     }
 
     #[test]

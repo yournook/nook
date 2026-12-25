@@ -124,7 +124,7 @@ pub(crate) enum Readiness {
     /// No preparation has succeeded, and the worktree may not exist.
     #[default]
     Unprepared,
-    /// The last preparation succeeded.
+    /// A preparation succeeded.
     Ready,
     /// Dropping the task removed the worktree, and no run has made a new one from
     /// the branch since.
@@ -292,12 +292,9 @@ impl History {
             self.limits.push(limit.clone());
         }
         self.has_run_here |= change.to == TaskState::Running;
-        if change.from == TaskState::Preparing {
-            self.readiness = match self.readiness {
-                _ if change.to == TaskState::Running => Readiness::Ready,
-                Readiness::Removed => Readiness::Removed,
-                Readiness::Unprepared | Readiness::Ready => Readiness::Unprepared,
-            };
+        // A worktree that was ready stays so if its setup fails when it runs again.
+        if change.from == TaskState::Preparing && change.to == TaskState::Running {
+            self.readiness = Readiness::Ready;
         }
         if change.to == TaskState::Dropped {
             self.placed = None;

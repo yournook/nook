@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Ended;
+use super::remove_listed;
 use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
@@ -224,11 +225,8 @@ pub(super) fn remove_worktree(
     worktree: &Path,
     untracked_prepared: &[PathBuf],
 ) -> Result<(), Error> {
-    let name = worktree
-        .to_str()
-        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     prepared::set_aside(worktree, untracked_prepared, || {
-        git(repo, ["worktree", "remove", name]).run()
+        remove_listed(repo, &[], worktree)
     })
 }
 
@@ -300,7 +298,7 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
 
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
 /// longer exists, its parent is canonicalized instead.
-fn canonical(path: &Path) -> PathBuf {
+pub(crate) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize()
         .or_else(|error| match (path.parent(), path.file_name()) {
             (Some(parent), Some(name)) => parent.canonicalize().map(|parent| parent.join(name)),

@@ -29,10 +29,13 @@ impl TestRepo {
     #[track_caller]
     pub fn init(dir: impl Into<PathBuf>) -> Self {
         let path = dir.into();
+        // Not as `.git`, because it is below `target/`, and Nook does not remove build output
+        // with a repository in it.
         let empty = once("init", |new| {
             git(new, &["init", "-q", "-b", "main"]);
+            fs::rename(new.join(".git"), new.join("git")).expect("it should be renamed");
         });
-        copy(&empty, &path);
+        copy(&empty.join("git"), &path.join(".git"));
         Self { path }
     }
 

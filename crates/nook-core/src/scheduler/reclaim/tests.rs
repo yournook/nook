@@ -29,7 +29,7 @@ paths = ["guarded"]
 reason = "a person looks at it"
 
 [worktree]
-setup = "mkdir -p deps && echo x > deps/made && echo x >> \"$NOOK_WORKTREE/../setups\""
+setup = "test ! -e \"$NOOK_WORKTREE/../no-setup\" && mkdir -p deps && echo x > deps/made && echo x >> \"$NOOK_WORKTREE/../setups\""
 reclaim = ["out", "deps", "src"]
 "#;
 
@@ -37,7 +37,11 @@ const DEADLINE: Duration = Duration::from_secs(60);
 
 impl App {
     fn that_builds() -> Self {
-        let app = Self::new(NOOK_TOML);
+        Self::that_builds_with(NOOK_TOML)
+    }
+
+    fn that_builds_with(nook_toml: &str) -> Self {
+        let app = Self::new(nook_toml);
         app.repo.write(".gitignore", "out/\ndeps/\n");
         app.repo.write("src/file", "x\n");
         app.repo.commit("ignore the output");
@@ -152,6 +156,56 @@ async fn a_retry_and_a_recheck_make_the_output_again_and_run_the_setup_only_if_i
         assert!(there(&waits));
         assert_eq!(app.setups(), setups);
     }
+}
+
+#[tokio::test]
+async fn a_worktree_that_was_ready_stays_ready_if_its_setup_fails_when_it_runs_again() {
+    let app = App::that_builds();
+    let task = app.run("case-fail").await;
+    app.reclaim_at(task.state_since + AFTER_OTHERS).await;
+    let blocked = app.nook.worktrees(&app.project).join("no-setup");
+    fs::write(&blocked, "").unwrap();
+    // The worktree goes on with the settings that it was prepared with.
+    let other = NOOK_TOML.replace("setup = \"", "setup = \"exit 9; ");
+    app.repo.write_nook_toml(&other);
+    app.repo.commit("change the setup");
+    let retry = async || {
+        let retry = app
+            .scheduler
+            .retry(app.project.clone(), task.id, None, None);
+        retry.await.unwrap();
+        app.end(task.id).await
+    };
+
+    let failed = retry().await;
+    assert_eq!(failed.state, TaskState::Error, "{}", failed.reason);
+    assert!(app.open_store().history(task.id).unwrap().is_ready());
+    fs::remove_file(blocked).unwrap();
+    let again = retry().await;
+
+    assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
+    assert!(task.worktree.join("deps/made").exists());
+    assert_eq!(app.setups(), 2);
+}
+
+#[tokio::test]
+async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
+    let app = App::that_builds_with(&NOOK_TOML.replace(", \"src\"", ""));
+    let task = app.run("pass").await;
+    for dir in ["out", "deps"] {
+        fs::remove_dir_all(task.worktree.join(dir)).unwrap();
+    }
+    // As a daemon leaves it that was killed right after it had moved the output.
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let moved = temporary.join(".nook-reclaimed/0");
+    fs::create_dir_all(&moved).unwrap();
+    fs::write(moved.join("built"), "x").unwrap();
+    fs::write(temporary.join("other"), "x").unwrap();
+
+    app.reclaim_at(task.state_since + AFTER_PASSED).await;
+
+    assert!(!moved.exists());
+    assert!(temporary.join("other").exists());
 }
 
 #[tokio::test]

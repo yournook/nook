@@ -33,6 +33,7 @@ pub use protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
 use crate::Error;
 use crate::check;
 use crate::config::{self, Config, Gate};
+use crate::delete::remove_all;
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{LeftProcess, OtherTask, TaskCreated, WorktreePrepared};
@@ -427,7 +428,7 @@ pub(crate) fn discard(nook: &NookDir, project: &Project) -> Result<(), Error> {
         &project.git_dir,
         &worktree,
     )?;
-    fs::remove_dir_all(trial.root()).map_err(|source| {
+    remove_all(trial.root()).map_err(|source| {
         Error::failed(
             format!("could not remove {}", trial.root().display()),
             source,

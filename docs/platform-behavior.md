@@ -759,6 +759,17 @@ PDM, and `vendor/bundle` were not tried with a recheck.
 - Remove what only the setup makes again only if Nook also runs the setup before the next run
   in that worktree. #497 does so after every removal, if there is a setup, because Nook cannot
   know what the setup made.
+- Keep a directory with a `.git` anywhere below it, a file or a directory. Git says nothing
+  about a repository inside a directory that it ignores, so #497 looks for it in every
+  directory before it moves the output out. On macOS, this took 0.18 to 0.58 s for
+  `target/debug` of Nook, with 2,553 directories and 44,222 files, and 0.21 to 0.53 s for 6,001
+  directories and 48,000 files that were made to look like a `node_modules/`. These are 7 and
+  14 runs of a debug build, with the directories in the cache of the system, while other
+  programs ran. Not tried on Linux, or with directories that are not in the cache. Deleting
+  the same `target/` takes seconds (section 17).
+- A build that clones a repository into its output, as `FetchContent` of CMake does, is
+  therefore not removed before the worktree. The tests of Nook had one in `target/` as well,
+  and now keep it under another name.
 
 ## 19. Processes that outlive their task (#482)
 
@@ -792,8 +803,15 @@ opened in the worktree has the same one.
 
 **Decision for #497 and #498.** A process belongs to a task if a step named it when it ended and it
 still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
-the worktree of the task. Stop only such a process. One that is found only by its
-working directory is written to the log and not stopped.
+the worktree of the task. Stop only such a process, and only if its working directory is also in
+the worktree or in the directory for the temporary files of the task. One that has only the one
+or only the other is written to the log and not stopped.
+
+The working directory is needed too, because a server that everything of the user shares, such as
+that of `sccache` or the daemon of Gradle, inherits the environment of the task that started it
+first. To stop it would break the builds of other tasks and of the user. The servers of RuboCop,
+dmypy, and Nx work in the worktree, as measured above. That those of `sccache` and Gradle work
+elsewhere was not tried.
 
 #497 also compares `NOOK_TASK_ID`. A later task can get the path of a worktree that is gone, so
 the path alone could name a process of the wrong task.

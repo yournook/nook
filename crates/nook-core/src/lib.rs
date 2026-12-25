@@ -13,6 +13,7 @@ mod connection;
 mod conversation;
 pub mod daemon;
 mod decision;
+mod delete;
 pub mod dependency;
 pub mod earlier;
 mod engine;

@@ -257,7 +257,14 @@ impl Environment {
         }
     }
 
-    /// All variables, by name.
+    /// The directory for temporary files that Nook made for the task, if it is the one that its
+    /// processes use.
+    pub(crate) fn temporary(&self) -> Option<&Path> {
+        let own = self.temporary.as_deref();
+        own.filter(|_| !self.is_temporary_set)
+    }
+
+    /// All variables, by name, without the `TMPDIR` that [`temporary`](Self::temporary) names.
     pub(crate) fn variables(&self) -> &BTreeMap<OsString, OsString> {
         &self.variables
     }
@@ -297,7 +304,6 @@ impl Environment {
     /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
     /// value as it was written, because it must not differ between tasks.
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
-        let temporary = self.temporary.iter().filter(|_| !self.is_temporary_set);
         let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
         let number = task.id.map_or_else(|| "0".to_owned(), |id| id.to_string());
         let of_the_task = |value: &OsString| match value.to_str() {
@@ -314,7 +320,7 @@ impl Environment {
                     .iter()
                     .map(|(name, value)| (name, of_the_task(value))),
             )
-            .envs(temporary.map(|dir| (TEMPORARY, dir)))
+            .envs(self.temporary().map(|dir| (TEMPORARY, dir)))
             .env(id, &number)
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())

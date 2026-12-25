@@ -51,6 +51,9 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
             &sandbox::PROGRAMS,
         )?;
         sandbox::turn_on(&mut settings, wanted, context.environment)?;
+        if let Some(temporary) = &context.temporary {
+            sandbox::open_temporary(&mut settings, temporary)?;
+        }
     }
     let file = context.files.join(FILE);
     let file = file
@@ -215,6 +218,7 @@ mod tests {
             args: &args,
             sandbox: None,
             environment: &BTreeMap::new(),
+            temporary: None,
             worktree,
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),

@@ -128,7 +128,7 @@ impl Sandbox {
 }
 
 /// `path` without links. What does not exist yet stays as it is.
-fn real(path: &Path) -> PathBuf {
+pub(crate) fn real(path: &Path) -> PathBuf {
     path.canonicalize()
         .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
             (Some(parent), Some(name)) => real(parent).join(name),

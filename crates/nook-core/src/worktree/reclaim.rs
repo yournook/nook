@@ -10,19 +10,18 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use rustix::fs::{AtFlags, Dir, Mode, OFlags, open, openat, renameat, statat};
+use rustix::fs::{AtFlags, Dir, FileType, Mode, open, openat, renameat, statat};
 use rustix::io::Errno;
 
 use crate::Error;
+use crate::delete::{NO_LINK, make_writable, remove_all};
 use crate::git::{STATUS, git};
 use crate::prepared::normalized;
-use crate::task_dir::remove_all;
 
-/// How a directory is opened, so that a link in its place is an error.
-const NO_LINK: OFlags = OFlags::DIRECTORY
-    .union(OFlags::NOFOLLOW)
-    .union(OFlags::CLOEXEC);
+/// How the name of each [`Trash`] begins.
+const TRASH: &str = ".nook-reclaimed";
 
 /// A directory with nothing but output that Git ignores.
 #[derive(Debug)]
@@ -46,8 +45,8 @@ pub(crate) struct Trash {
 impl<'a> Output<'a> {
     /// Looks up `dir` in `worktree`. Returns `None` if there is no such directory or if it has
     /// to stay: it is or is in a link, it has a file that Git tracks or does not ignore, it is
-    /// of another repository, or it has to do with one of the paths `kept`, which Nook put
-    /// there and which nothing makes again.
+    /// of another repository or has one anywhere below it, or it has to do with one of the paths
+    /// `kept`, which Nook put there and which nothing makes again.
     ///
     /// # Errors
     ///
@@ -66,7 +65,7 @@ impl<'a> Output<'a> {
             let what = format!("could not look up {} in the worktree", dir.display());
             Error::failed(what, io::Error::from(error))
         };
-        let Some((parent, name)) = look_up(worktree, dir).map_err(failed)? else {
+        let Some((parent, name, inside)) = look_up(worktree, dir).map_err(failed)? else {
             return Ok(None);
         };
         // The entries of `nook.toml` are paths and no patterns.
@@ -75,11 +74,18 @@ impl<'a> Output<'a> {
         if !list.args([dir]).entries()?.is_empty() {
             return Ok(None);
         }
+        let status = git(worktree, STATUS).entries()?;
+        // Last, because it takes the longest, and somebody could make one meanwhile. What
+        // cannot be searched has to stay too.
+        if has_repository(&inside).unwrap_or(true) {
+            tracing::debug!("kept {}, which can have a repository", dir.display());
+            return Ok(None);
+        }
         Ok(Some(Self {
             worktree,
             parent,
             name,
-            status: git(worktree, STATUS).entries()?,
+            status,
         }))
     }
 
@@ -101,7 +107,11 @@ impl<'a> Output<'a> {
             Error::failed(what, io::Error::from(error))
         };
         let moved = trash.moved.to_string();
-        renameat(&parent, &name, &trash.handle, &moved).map_err(failed)?;
+        let out = || renameat(&parent, &name, &trash.handle, &moved);
+        // A read-only directory cannot get into another one.
+        out()
+            .or_else(|_| make_writable(&parent, &name).and_then(|()| out()))
+            .map_err(failed)?;
         trash.moved += 1;
         let after = git(worktree, STATUS).entries();
         if after.as_ref().is_ok_and(|after| *after == status) {
@@ -120,9 +130,10 @@ impl<'a> Output<'a> {
     }
 }
 
-/// The directory that has `dir`, opened, and the name of `dir` in it. `None` if a part of the
-/// path is missing, is no directory but for example a link, or is a repository of its own.
-fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString)>, Errno> {
+/// The directory that has `dir`, the name of `dir` in it, and `dir`, both opened. `None` if a
+/// part of the path is missing, is no directory but for example a link, or is a repository of its
+/// own.
+fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString, OwnedFd)>, Errno> {
     let mut found = None;
     let mut parent = open(worktree, NO_LINK, Mode::empty())?;
     for name in dir {
@@ -145,16 +156,53 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString)>, E
         }
         found = Some((name.to_owned(), inside));
     }
-    Ok(found.map(|(name, _)| (parent, name)))
+    Ok(found.map(|(name, inside)| (parent, name, inside)))
+}
+
+/// Whether a `.git` is anywhere below `dir`: the directory of a repository, or the file of a
+/// worktree or a submodule. Git says nothing about a repository in a directory that it ignores,
+/// and its commits may be nowhere else. No link is followed.
+fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
+    let mut inner = Vec::new();
+    for entry in Dir::read_from(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == c".git" {
+            return Ok(true);
+        }
+        // Not every file system says what an entry is.
+        let may_be_dir = matches!(entry.file_type(), FileType::Directory | FileType::Unknown);
+        if may_be_dir && ![c".", c".."].contains(&name) {
+            inner.push(name.to_owned());
+        }
+    }
+    for name in inner {
+        let inside = match openat(dir, &name, NO_LINK, Mode::empty()) {
+            // It is no directory, or it is gone.
+            Err(Errno::NOTDIR | Errno::LOOP | Errno::NOENT) => continue,
+            opened => opened?,
+        };
+        if has_repository(&inside)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 impl Trash {
     /// Makes an empty one in `parent`, the directory for the temporary files of the task, so
     /// that it goes with the task if Nook is killed. What is there from an earlier one is
-    /// deleted.
+    /// deleted. That one may still be deleting it, so each has a name of its own.
+    ///
+    /// The caller holds the [`ProjectLock`](crate::lock::ProjectLock) from here until the last
+    /// [`Output::move_to`], so nothing is still on its way to or from an earlier one.
     pub(crate) fn new(parent: &Path) -> Result<Self, Error> {
-        let dir = parent.join(".nook-reclaimed");
-        let made = remove_all(&dir)
+        static MADE: AtomicU64 = AtomicU64::new(0);
+
+        let number = MADE.fetch_add(1, Ordering::Relaxed);
+        let dir = parent.join(format!("{TRASH}-{number}"));
+        let made = left_in(parent)
+            .and_then(|left| left.iter().try_for_each(|left| remove_all(left)))
             .and_then(|()| fs::create_dir(&dir))
             .and_then(|()| Ok(open(&dir, NO_LINK, Mode::empty())?));
         match made {
@@ -170,6 +218,12 @@ impl Trash {
         }
     }
 
+    /// Whether `parent` has something from an earlier one, because Nook was killed or could not
+    /// delete it.
+    pub(crate) fn is_left(parent: &Path) -> bool {
+        left_in(parent).is_ok_and(|left| !left.is_empty())
+    }
+
     /// Deletes everything in it. This can take some seconds.
     pub(crate) fn delete(self) -> Result<(), Error> {
         remove_all(&self.dir).map_err(|error| {
@@ -178,9 +232,21 @@ impl Trash {
     }
 }
 
+/// The path of every [`Trash`] in `parent`.
+fn left_in(parent: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut left = Vec::new();
+    for entry in fs::read_dir(parent)? {
+        let entry = entry?;
+        if entry.file_name().as_bytes().starts_with(TRASH.as_bytes()) {
+            left.push(entry.path());
+        }
+    }
+    Ok(left)
+}
+
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     use nook_test_support::{TempHome, TestRepo};
 
@@ -266,6 +332,68 @@ mod tests {
         assert!(fixture.find("sub/cache/own").is_none());
         assert!(fixture.find("sub/cache/own/build").is_none());
         assert!(fixture.find("sub/cache/own/.git").is_none());
+    }
+
+    #[test]
+    fn output_with_a_repository_anywhere_below_stays() {
+        let fixture = Fixture::new();
+        fixture.repo.write("out/deep/.github/file", "x");
+        fixture.repo.write("out/deep/x.git/file", "x");
+        assert!(fixture.find("out").is_some(), "it has no repository");
+        // The second one is the file that a worktree or a submodule has.
+        for repository in ["out/deep/tool/.git/HEAD", "sub/cache/tool/.git"] {
+            fixture.repo.write(repository, "x");
+        }
+        assert!(fixture.find("out").is_none(), "a directory");
+        assert!(fixture.find("sub/cache").is_none(), "a file");
+    }
+
+    #[test]
+    fn output_that_cannot_be_searched_stays() {
+        let fixture = Fixture::new();
+        let deep = fixture.path("out/deep");
+        let set = |mode| fs::set_permissions(&deep, fs::Permissions::from_mode(mode)).unwrap();
+        set(0o000);
+        if fs::read_dir(&deep).is_ok() {
+            // Root can read everything.
+            return;
+        }
+        let found = fixture.find("out").is_some();
+        set(0o700);
+        assert!(!found);
+        assert!(fixture.find("out").is_some());
+    }
+
+    #[test]
+    fn read_only_output_goes_too() {
+        let fixture = Fixture::new();
+        for dir in ["out/deep", "out"] {
+            let read_only = fs::Permissions::from_mode(0o500);
+            fs::set_permissions(fixture.path(dir), read_only).unwrap();
+        }
+        let mut trash = fixture.trash();
+        assert!(fixture.find("out").unwrap().move_to(&mut trash).unwrap());
+        assert!(!fixture.path("out").exists());
+
+        let dir = trash.dir.clone();
+        trash.delete().unwrap();
+        assert!(!dir.exists());
+    }
+
+    /// The first removal does not hold the lock any more while it deletes.
+    #[test]
+    fn a_removal_that_still_deletes_leaves_what_the_next_one_moved_out() {
+        let fixture = Fixture::new();
+        let mut first = fixture.trash();
+        fixture.find("out").unwrap().move_to(&mut first).unwrap();
+        let mut second = fixture.trash();
+        { fixture.find("sub/cache").unwrap().move_to(&mut second) }.unwrap();
+
+        first.delete().unwrap();
+
+        assert!(second.dir.join("0/file").exists());
+        second.delete().unwrap();
+        assert!(!Trash::is_left(fixture.home.path()));
     }
 
     #[test]

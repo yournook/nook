@@ -171,7 +171,9 @@ It is not a boundary for security. [The security model](../security-model.md#wha
 
 ### Open what your tools need
 
-Some programs need more than the worktree, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
+Commands can write to the worktree and to the directory that Nook makes for the temporary files of the task, unless Codex runs with `--sandbox read-only`. The sandbox of Claude Code keeps them from changing the file `.nook-task` there, which says whose it is. That of Codex does not. If a command changes it, the directory stays when the worktree goes. With `sandbox_hosts` for Codex, nobody has tried whether commands can write to this directory.
+
+Some programs need more, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
 
 | Project | In the `nook.toml` |
 |---|---|
@@ -229,7 +231,7 @@ reason = "Changes something outside the worktree"
 - **An agent with a kind is refused such a command before it runs.** It is told why and what to do instead, and goes on. This alone does not change the result of the task. Without a kind, no rule refuses anything.
 - **It holds in a conversation too,** also if you ask the agent for it. The agent then names what does it in Nook, such as `p` for the pull request.
 - **A task keeps the rules that it started with.** A rule that you add while its agent runs is for later runs.
-- **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task, and those in the Git directory of the repository. No setting turns this off.
+- **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task and its `TMPDIR`, and those in the Git directory of the repository. No setting turns this off.
 - **Pushes and decisions are stopped without a rule.** For every agent, and also in a script, a `git push` to another machine fails, and the daemon refuses each request that changes something, such as `nook task approve`. No setting turns this off. The error says that Nook pushes after the checks passed, or that a person has to do this. `git fetch` and `nook status` work. [The security model](../security-model.md#what-an-agent-is-refused) says what gets around it.
 - **It prevents mistakes.** It is not a boundary for security, because a script can run the same command without being seen. [The security model](../security-model.md#what-an-agent-is-refused) says what is blocked and what is not seen.
 - **A command is its first words.** `terraform apply *` and `terraform apply` mean the same, and both match `terraform apply -auto-approve`. A `*` can only be the last word. Words are compared as a whole, so `git push` does not match `git stash push`. Only the name of the program matches in any case, because a Mac runs `gh` for `GH` too.

@@ -173,6 +173,25 @@ fn gates_that_pass_run_as_those_of_a_task_without_the_number_of_one() {
     assert_eq!(status["tasks"], serde_json::json!([]));
 }
 
+/// Go makes each module read-only that it downloads.
+#[test]
+fn read_only_directories_do_not_stop_this_trial_or_the_next_one() {
+    let fixture = Fixture::new(
+        "[[gate]]\nname = \"test\"\n\
+         command = \"GROUP; for dir in $TMPDIR/made made; do mkdir $dir; touch $dir/file; \
+         chmod 500 $dir; done\"\n",
+    );
+    let _stop = StopDaemon(&fixture.home);
+    for trials in 1..=2 {
+        let output = fixture.output(&["init", "--try"]);
+
+        let stdout = stdout_of(&output);
+        assert!(output.status.success(), "{stdout}{}", stderr_of(&output));
+        assert!(stdout.contains("Everything passed."), "{stdout}");
+        fixture.assert_nothing_left(trials);
+    }
+}
+
 #[test]
 fn a_gate_that_fails_shows_the_end_of_its_output_and_the_others_still_run() {
     let fixture = Fixture::new(

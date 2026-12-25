@@ -78,6 +78,41 @@ async fn a_dropped_task_says_where_its_changes_are_and_that_the_teardown_failed(
     assert!(!worktree.exists());
 }
 
+#[tokio::test]
+async fn a_task_whose_temporary_files_have_no_place_can_still_be_dropped() {
+    let fixture = Fixture::new();
+    fixture.set_teardown(DROPS);
+    let worktree = fixture.run("echo mine > code").await.worktree;
+    let temporary = NookDir::new(fixture.home.nook_dir()).task_tmp(&project(), id(1));
+    fs::remove_dir_all(&temporary).unwrap();
+    fs::write(&temporary, "").unwrap();
+
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+
+    let failure = dropped.unwrap().teardown_failure.unwrap();
+    let expected = "the teardown failed: could not prepare ";
+    assert!(failure.starts_with(expected), "{failure}");
+    assert!(!worktree.exists());
+}
+
+/// Go makes each module read-only that it downloads.
+#[tokio::test]
+async fn a_worktree_with_a_read_only_directory_goes_with_and_without_a_teardown() {
+    let fixture = Fixture::new();
+    let makes = "mkdir -p made/inner && echo x > made/inner/file && chmod 500 made/inner made";
+    let without = fixture.run(makes).await.worktree;
+    let with = fixture.run(makes).await.worktree;
+
+    fixture.scheduler.clean(project(), id(1)).await.unwrap();
+    fixture.set_teardown(DROPS);
+    let dropped = fixture.scheduler.drop_task(project(), id(2), None).await;
+
+    assert_eq!(dropped.unwrap().teardown_failure, None);
+    assert!(!without.exists() && !with.exists());
+    let listed = fixture.repo.git(&["worktree", "list"]);
+    assert_eq!(listed.lines().count(), 1, "{listed}");
+}
+
 /// The branch is gone, and another task that runs meanwhile must not take that for a change of
 /// its agent.
 #[tokio::test]

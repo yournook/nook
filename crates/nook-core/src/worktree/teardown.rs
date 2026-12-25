@@ -8,6 +8,7 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 
 use super::clean::{check_no_changes, remove_worktree};
+use super::remove_listed;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -81,35 +82,15 @@ pub(super) fn tear_down(
     }
     check_removable(worktree, untracked_prepared)?;
     let Some(config) = &teardown.config else {
-        empty(store, task);
+        teardown.empty(store, task);
         remove_worktree(repo, worktree, untracked_prepared)?;
         return Ok(None);
     };
     let failure = teardown.run(config, store, task)?;
-    empty(store, task);
-    let name = worktree
-        .to_str()
-        .ok_or_else(|| Error::non_utf8_path(worktree))?;
+    teardown.empty(store, task);
     // Everything of the task is committed, so only what the teardown left is lost.
-    git(repo, ["worktree", "remove", "--force", name]).run()?;
+    remove_listed(repo, &["--force"], worktree)?;
     Ok(failure)
-}
-
-/// Makes sure that nothing of `task` runs in its worktree, which goes now.
-fn empty(store: &EventStore, task: &Task) {
-    stop_left(store, task);
-    Handle::current().block_on(left::stop::log_who_works_in(task));
-}
-
-/// Stops the processes that `task` left. If that fails, the worktree goes all the same, because
-/// the user is done with the task.
-fn stop_left(store: &EventStore, task: &Task) {
-    if let Err(error) = Handle::current().block_on(left::stop::stop(store, task)) {
-        tracing::warn!(
-            error = describe(&error),
-            "a task that ends left something running"
-        );
-    }
 }
 
 /// Fails if removing `worktree` by force could lose something, or would fail:
@@ -142,14 +123,19 @@ fn check_removable(worktree: &Path, untracked_prepared: &[PathBuf]) -> Result<()
 }
 
 impl Teardown<'_> {
-    /// Runs the command to its end or its timeout. Returns why it did not succeed.
+    /// Runs the command to its end or its timeout. Returns why it did not succeed, also if it
+    /// could not start, as on a full disk.
     fn run(
         &self,
         config::Teardown { command, timeout }: &config::Teardown,
         store: &mut EventStore,
         task: &Task,
     ) -> Result<Option<String>, Error> {
-        let temporary = task_dir::create(self.nook, self.project, task.id)?;
+        let failed = |error: &Error| format!("the teardown failed: {}", describe(error));
+        let temporary = match task_dir::create(self.nook, self.project, task.id) {
+            Ok(temporary) => temporary,
+            Err(error) => return Ok(Some(failed(&error))),
+        };
         let environment = self.environment.with_temporary(temporary);
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", command]);
@@ -190,14 +176,33 @@ impl Teardown<'_> {
                 "the teardown did not finish in {}, see its log",
                 limit::show(*timeout)
             )),
-            Err(error) => Some(format!("the teardown failed: {}", describe(&error))),
+            Err(error) => Some(failed(&error)),
         })
+    }
+
+    /// Makes sure that nothing of `task` runs in its worktree, which goes now.
+    fn empty(&self, store: &EventStore, task: &Task) {
+        self.stop_left(store, task);
+        Handle::current().block_on(left::stop::log_who_works_in(task));
+    }
+
+    /// Stops the processes that `task` left. If that fails, the worktree goes all the same,
+    /// because the user is done with the task.
+    fn stop_left(&self, store: &EventStore, task: &Task) {
+        let temporary = self.nook.task_tmp(self.project, task.id);
+        let stopped = Handle::current().block_on(left::stop::stop(store, task, &temporary));
+        if let Err(error) = stopped {
+            tracing::warn!(
+                error = describe(&error),
+                "a task that ends left something running"
+            );
+        }
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
     /// files, and the note that its setup has to run again. Does nothing if it is gone too.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
-        stop_left(store, task);
+        self.stop_left(store, task);
         match task_dir::remove(self.nook, self.project, task.id) {
             Ok(true) => {}
             Ok(false) => tracing::warn!(

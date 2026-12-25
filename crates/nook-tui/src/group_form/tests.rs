@@ -517,3 +517,28 @@ fn a_dialog_about_a_group_that_is_gone_does_not_open() {
     app.open_project_form(Change::RenameGroup("other".parse().unwrap()));
     assert!(app.project_form.is_none());
 }
+
+#[test]
+fn a_long_name_in_the_list_of_groups_ends_one_column_before_the_border() {
+    let long = "a".repeat(90);
+    let mut app = managing(Scheme::Plain);
+    tell_groups(&mut app, &[("long", &long, &["app"])]);
+    app.show(&name("website"));
+    type_keys(&mut app, "we");
+    press(&mut app, KeyCode::Tab);
+    let screen = screen(&mut app, SIZE);
+    assert!(screen.contains("a… │"), "{screen}");
+}
+
+#[test]
+fn a_group_that_nobody_asked_to_remove_here_is_named_as_the_list_has_it() {
+    let id = || "shop".parse().unwrap();
+    for (name, called) in [("shop", "Shoes"), ("other", "shop")] {
+        let mut app = managing(Scheme::Plain);
+        tell_groups(&mut app, &[(name, "Shoes", &["app"])]);
+        let done = now(&app, &[]);
+        answer(&mut app, Change::RemoveGroup(id()), Ok(done));
+        let expected = format!("Removed the group “{called}”. Its projects stay in nook.");
+        assert_eq!(said(&app), expected);
+    }
+}

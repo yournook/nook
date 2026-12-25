@@ -939,9 +939,8 @@ fn task_row(
     left.take_left(1);
     let id = format!("{:>id_width$}", overview.id);
     ui.put_next(&mut left, &id, dim);
-    if name_width > 0 {
-        ui.put(left.take_left(names), &format!(" · {project}"), dim);
-    }
+    // Without a name, it has no room, so nothing of it is drawn.
+    ui.put(left.take_left(names), &format!(" · {project}"), dim);
     // The issue takes its room from the title of its row alone, so that the others
     // stay where they are. A line separates the two numbers, as on a card.
     let issue = overview.issue.as_ref();

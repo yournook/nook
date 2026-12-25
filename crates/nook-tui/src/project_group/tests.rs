@@ -844,6 +844,20 @@ fn the_card_beside_another_project_is_not_said_to_be_before_or_after_the_chosen_
 }
 
 #[test]
+fn a_reason_is_left_out_of_a_list_if_a_title_beside_a_project_has_too_little_room() {
+    let mut app = all_in_shop(&[
+        ("api", vec![task(1, NeedsReview, "why", 60)]),
+        ("web", vec![task(1, NeedsReview, "why", 60)]),
+    ]);
+    for (width, has_reason) in [(40, false), (60, true)] {
+        let screen = screen(&mut app, (width, 24));
+        let mut rows = screen.lines().filter(|row| row.contains("1 · "));
+        let row = rows.next().unwrap();
+        assert_eq!(row.contains("why"), has_reason, "{width}: {screen}");
+    }
+}
+
+#[test]
 fn the_first_row_says_how_many_projects_the_group_has_only_with_room_for_all_of_it() {
     let mut app = letters(2, &[("shop", "A group with a long name", &["a", "b"])]);
     app.show_entry(&group("shop"));
@@ -1083,4 +1097,19 @@ fn the_help_of_the_list_is_about_groups_if_one_is_shown() {
     assert_eq!(app.help, Some(crate::help::Topic::Projects));
     type_keys(&mut app, "\u{1b}1?");
     assert_eq!(app.help, Some(crate::help::Topic::Groups));
+}
+
+#[test]
+fn the_row_of_the_projects_in_a_new_task_takes_one_from_the_issues() {
+    let mut app = shop_board(Scheme::Plain, (80, 16));
+    press_keys(&mut app, "n\u{14}");
+    for _ in 0..8 {
+        press(&mut app, KeyCode::Down);
+    }
+    let screen = screen(&mut app, (80, 16));
+    let rows: Vec<_> = screen.lines().collect();
+    let last = rows.iter().position(|row| row.contains("#47")).unwrap();
+    // Two empty rows are between the issues and the buttons.
+    assert!(rows[last + 3].contains("esc cancel"), "{screen}");
+    assert!(screen.contains("↑ 3  ↓ 0 more"), "{screen}");
 }

@@ -622,8 +622,8 @@ impl App {
         };
         self.show_entry(&entry);
         if matches!(entry, Entry::Group(_)) {
-            let at = self.clock;
-            self.digits = Some(Digits { at, ..typed });
+            // It has one digit, which was typed just now.
+            self.digits = Some(typed);
         }
     }
 

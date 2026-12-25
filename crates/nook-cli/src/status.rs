@@ -392,6 +392,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         runs: _,
         back_in_run: _,
         settled_in_run: _,
+        began_again: _,
         cannot_resume: _,
         if_resumed: _,
         gate_runs_since: _,
@@ -419,10 +420,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs);
     text += &check_sections(details);
-    if !left_running.is_empty() {
-        let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
-        text += &section("still ran after its step had ended", &rows);
-    }
+    text += &left_section(left_running);
     text += &made_section(made_by_setup);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
@@ -492,6 +490,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         commit,
         runs,
         back_in_run,
+        began_again,
         pull_request,
         pull_request_status,
         pull_request_unreachable,
@@ -522,6 +521,10 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
+        (
+            "began again",
+            (!began_again.is_empty()).then(|| began_again.join("; ")),
+        ),
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
         ("earlier tasks", task.about_earlier.clone()),
@@ -734,6 +737,15 @@ fn step_name(name: &str, run: u32) -> String {
     } else {
         name
     }
+}
+
+/// The processes that went on after their step had ended, if there are any.
+fn left_section(left: &[LeftRunning]) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = left.iter().flat_map(left_rows).collect();
+    section("still ran after its step had ended", &rows)
 }
 
 /// The step, the process ID, and the command of each process that a step left.

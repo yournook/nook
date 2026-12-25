@@ -369,6 +369,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         runs: 1,
         back_in_run: None,
         settled_in_run: None,
+        began_again: Vec::new(),
         cannot_resume: None,
         if_resumed: None,
         gate_runs_since: None,
@@ -463,6 +464,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
             env_hash: "hash".to_owned(),
             timeout: Duration::from_mins(10),
             taken_from: None,
+            went_on: false,
         },
     });
     results

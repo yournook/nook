@@ -52,7 +52,7 @@ In a stopped project, no agent and no gate starts until you start it again. Othe
 | Stop it and interrupt what runs | | `nook project stop --now` |
 | Start it again | `s` | `nook project start` |
 
-- **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. If the daemon stops while it waits, it ends in an Error like every other task that runs. With `--now`, each task that runs ends in an Error at once, as with `nook task stop`.
+- **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. If you stop the daemon while it waits, it ends in an Error like every other task that runs. If the daemon stops unexpectedly, a task whose gates wait [goes on waiting](../resume.md#after-the-daemon-stopped-unexpectedly). With `--now`, each task that runs ends in an Error at once, as with `nook task stop`, and [stays so](../resume.md#after-the-daemon-stopped-unexpectedly) if the daemon is killed meanwhile.
 - **The queue stays as it is.** A new task, a retry, and a fix are queued. After the start, everything goes on in [the usual order](../task-model.md#which-task-is-next). A recheck, an update, and a conversation never wait in the queue, so they are refused.
 - **The gates are not tried either.** `nook init --try` is refused. A trial that runs already goes on to its end, unless you stop it.
 - **You can still decide.** You can read, approve, reject, drop, and change tasks as before.

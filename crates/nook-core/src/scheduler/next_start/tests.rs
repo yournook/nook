@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use nook_test_support::{
@@ -15,9 +16,10 @@ use crate::config::{Failure, load_project};
 use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict};
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
-use crate::scheduler::fixture::App;
-use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Work};
+use crate::scheduler::fixture::{App, until};
+use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
+use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
@@ -369,6 +371,41 @@ async fn an_agent_is_not_retried_if_the_daemon_ended_before_it_knew_what_changed
     let changes = { run.ref_changes.iter() }.flat_map(|changed| &changed.changes);
     let names: Vec<_> = changes.map(|change| change.name.as_str()).collect();
     assert_eq!(names, ["worktree config core.hookspath"]);
+}
+
+#[tokio::test]
+async fn how_an_agent_failed_is_known_after_the_daemon_stopped_before_it_recorded_that() {
+    let go = wait_until_exists("go");
+    let script = format!("[ -e go ] && exit 0; touch started; {go}; exit 7");
+    let mut app = app(&script, &format!("{RETRY}{PASSING}"));
+    let id = app.request().await;
+    let worktree = app.task(id).worktree;
+    until_there(worktree.join("started")).await;
+    // The settings are compared under it, so the run gets no further than that.
+    let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
+    fs::write(worktree.join("go"), "").unwrap();
+    let store = app.open_store();
+    let is_kept = || store.kept(id).unwrap().ended.is_some();
+    until("the end of the agent is kept", is_kept).await;
+    assert_eq!(app.task(id).state, TaskState::Running);
+
+    app.scheduler.close().shutdown().await;
+    drop(lock);
+    recover(&app.nook).await.unwrap();
+
+    let failed = app.task(id);
+    assert_eq!(failed.state, TaskState::Error);
+    assert_eq!(failed.reason, "the agent exited with code 7");
+    let planned = failed.next_start().expect("a retry is planned");
+
+    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
+    app.start_as(id, planned).await;
+    let retried = app.ended(id).await;
+    assert_eq!((retried.state, retried.runs), (TaskState::Passed, 2));
+    let details = app.scheduler.task_details(&app.project, id).await.unwrap();
+    let why = "nook retried the task by itself after: the agent exited with code 7";
+    assert_eq!(details.began_again, [why]);
 }
 
 #[test]

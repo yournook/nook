@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 77] = [
+const CAUSED_BY: [Row; 78] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -68,7 +68,8 @@ const CAUSED_BY: [Row; 77] = [
     (Some(Verifying), Trigger::CheckFailed, "checks failed", "checks_fail"),
     (Some(Verifying), Trigger::CheckNotStarted, "could not run the check", "a_check_cannot_be_started"),
     (Some(Verifying), Trigger::Interrupted, "the check \"test\" was interrupted", "a_check_is_interrupted"),
-    (Some(Verifying), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_during_a_check"),
+    (Some(Verifying), Trigger::DaemonCrashed, "daemon stopped", "the_daemon_crashes_during_a_check_and_the_commit_is_gone"),
+    (Some(Verifying), Trigger::ChecksRestarted, "daemon stopped unexpectedly, so the checks run again", "the_daemon_crashes_during_a_check"),
     (Some(NeedsReview), Trigger::Approve, "approved by the user", "a_task_that_needs_review_is_approved"),
     (Some(NeedsReview), Trigger::Reject, "the empty change is not wanted", "a_task_that_needs_review_is_rejected"),
     (Some(NeedsReview), Trigger::Clean, "removed the worktree", "a_task_that_changed_nothing_needs_review"),
@@ -124,7 +125,7 @@ const CAUSED_BY: [Row; 77] = [
 /// The rows that nothing in Nook causes yet. Whoever makes something cause one moves it to
 /// [`CAUSED_BY`], with the test.
 #[rustfmt::skip]
-const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 9] = [
+const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 8] = [
     (Some(Failed), Trigger::AutoRetry),
     (Some(Failed), Trigger::AutoRetryAtLimit),
     (Some(Error), Trigger::AutoRetry),
@@ -133,7 +134,6 @@ const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 9] = [
     (Some(Error), Trigger::ConditionMet),
     (Some(Error), Trigger::ConditionMetAtLimit),
     (Some(Queued), Trigger::ResourcesLow),
-    (Some(Verifying), Trigger::ChecksRestarted),
 ];
 
 /// A check that passes.
@@ -1418,14 +1418,64 @@ fn the_daemon_crashes_while_the_agent_runs() {
     );
 }
 
+/// A project whose check passes once there is a file at the path that is returned too.
+fn check_waits_for_a_file() -> (Fixture, PathBuf) {
+    let home = TempHome::new();
+    let go = home.path().join("go");
+    let waits = wait_until_exists(&format!("'{}'", go.display()));
+    let config = format!("[[gate]]\nname = \"test\"\ncommand = '''touch ready; {waits}'''\n");
+    // Git does not see what the check leaves in the worktree.
+    let agent = FakeAgent::new().write(".gitignore", "ready\n");
+    let agent = agent.write_to(home.path());
+    (Fixture::with_command(home, agent.path(), &config), go)
+}
+
+/// Starts task 1 and kills the daemon during its check.
+fn kill_during_the_check(fixture: &Fixture) {
+    let nook = run_until_waiting(fixture, Verifying);
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon should run");
+    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
+    wait_until(LONG, || {
+        (!is_alive(daemon)).then_some(()).ok_or("still alive")
+    });
+    let output = nook.wait_with_output().expect("nook should finish");
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+}
+
 #[test]
 fn the_daemon_crashes_during_a_check() {
-    assert_recovered(
-        "the_daemon_crashes_during_a_check",
-        &FakeAgent::new(),
-        CHECK_WAITS,
-        Verifying,
-    );
+    let (fixture, go) = check_waits_for_a_file();
+    let _stop = StopDaemon(&fixture.home);
+    kill_during_the_check(&fixture);
+    let commit = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let why = "daemon stopped unexpectedly, so the checks run again on the same commit (1 of 3)";
+
+    fixture.assert_status(1, Verifying, why);
+    fs::write(&go, "").expect("the file should be written");
+    fixture.wait_for_state(1, Passed);
+
+    let details = fixture.details(1);
+    assert_eq!(details["runs"], 1);
+    assert_eq!(details["commit"], commit);
+    assert_eq!(fixture.repo.git(&["rev-parse", "nook/1"]), commit);
+    fixture.assert_no_process_left();
+    fixture.assert_caused("the_daemon_crashes_during_a_check");
+}
+
+#[test]
+fn the_daemon_crashes_during_a_check_and_the_commit_is_gone() {
+    let (fixture, _) = check_waits_for_a_file();
+    let _stop = StopDaemon(&fixture.home);
+    kill_during_the_check(&fixture);
+    let commit = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let branch = ["update-ref", "-d", "refs/heads/nook/1"];
+    fixture.repo.git(&branch);
+
+    let gone = format!("the branch \"nook/1\" or its commit {commit} is gone");
+    let reason = format!("daemon stopped unexpectedly; {gone}");
+    fixture.assert_status(1, Error, &reason);
+    fixture.assert_no_process_left();
+    fixture.assert_caused("the_daemon_crashes_during_a_check_and_the_commit_is_gone");
 }
 
 /// Makes the event store of the project refuse every transition from a state

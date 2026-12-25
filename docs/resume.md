@@ -37,7 +37,7 @@ on = ["check", "agent", "timeout"]  # which failures are retried
 | Why the task stopped | In `on` | What the agent is told |
 | --- | --- | --- |
 | A gate failed or timed out | `check` | The name of each such gate and the end of its output |
-| The agent failed | `agent` | That the last run failed |
+| The agent failed, or the daemon [stopped unexpectedly](#after-the-daemon-stopped-unexpectedly) while it ran | `agent` | That the last run failed |
 | The agent ran out of time | `timeout` | That it ran out of time |
 
 Nothing else is retried: the setup or the commit failed, a protected Git setting changed during the run, for which [Nook can stop the project](terminal-ui/projects.md#stopping), the task needs review, the agent reached [the limit of its plan](terminal-ui/usage.md#when-a-limit-is-reached), you stopped or rejected the task, or you were talking to the agent when it ended. If Nook could not find out whether a protected Git setting changed, it does not retry the task either, and the reason of the task says so.
@@ -52,3 +52,23 @@ Nothing else is retried: the setup or the commit failed, a protected Git setting
 - **An agent without `{prompt}` in its `args`** cannot be told anything when it works alone. If you started its task with `--interactive`, a retry waits until you add it.
 
 `nook status` says when the next retry starts, and `nook status 1` also how many the task had. On [the board](terminal-ui/board.md), a task that will be retried is in the group Queued. It moves to Needs you once no other retry comes. `nook run --wait` ends at the first failure, also if a retry follows.
+
+## After the daemon stopped unexpectedly
+
+If the daemon crashed, was killed, or the machine went down, the next daemon finds the tasks that were running. What becomes of each depends on how far it was:
+
+| Where the task was | What the next daemon does |
+| --- | --- |
+| Preparing | The task ends in an Error |
+| Running | The task ends in an Error. With `[retry]` and `agent` in `on`, it is retried like one whose agent failed, and goes on in its conversation if it can |
+| Verifying | The gates run again from the first one, on the commit that was recorded. The agent does not run, and nothing new is committed |
+
+- **How the agent ended is not lost.** If it ended just before the stop, the reason of the task says how, and `on` counts it as that. If it had succeeded and its changes were not committed yet, the task ends in an Error, and its changes stay in the worktree.
+- **The gates run again at most 3 times in one run.** A gate can be what stops the daemon, for example because it needs all of the memory. At the next stop, the task ends in an Error. A start counts also if the daemon stopped again before the first gate, because a setup that runs before it can be the reason too. `nook task recheck` starts a new run with a new count. How often an agent starts again is limited by `max` of `[retry]`.
+- **The gates do not run again if something is not as it was.** The commit was not recorded, the branch is gone or points to another commit, the worktree is gone or a gate that was stopped left changes in it, a protected Git setting changed, or Nook could not find out. The task ends in an Error, and its reason says which of them it is.
+- **A gate with another result than before the stop** makes the task Needs review, [as after a recheck](security-model.md#what-nook-protects).
+- **A stopped project stays stopped.** The gates of its tasks wait until you start it.
+
+The details and the row `began again` of `nook status 1` say why the gates ran again or why the agent did.
+
+**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that run end in an Error, and neither their agents nor their gates start again by themselves. Nook notes that before it stops the first process, so it holds also if a task needs longer to end than the daemon waits, or if the daemon is killed meanwhile. The next daemon then records the Error. If an agent had already failed by itself when you stopped the daemon, that is the reason of the task, and `[retry]` applies to it as usual.

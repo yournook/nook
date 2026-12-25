@@ -1,7 +1,7 @@
 use std::fs;
 
-use nook_test_support::wait_until_written;
-use rustix::process::{Pid, test_kill_process};
+use nook_test_support::{run_until_stopped, wait_until_written};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
 use super::super::fixture::App;
@@ -165,10 +165,6 @@ async fn a_worktree_that_was_ready_stays_ready_if_its_setup_fails_when_it_runs_a
     app.reclaim_at(task.state_since + AFTER_OTHERS).await;
     let blocked = app.nook.worktrees(&app.project).join("no-setup");
     fs::write(&blocked, "").unwrap();
-    // The worktree goes on with the settings that it was prepared with.
-    let other = NOOK_TOML.replace("setup = \"", "setup = \"exit 9; ");
-    app.repo.write_nook_toml(&other);
-    app.repo.commit("change the setup");
     let retry = async || {
         let retry = app
             .scheduler
@@ -186,6 +182,61 @@ async fn a_worktree_that_was_ready_stays_ready_if_its_setup_fails_when_it_runs_a
     assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
     assert!(task.worktree.join("deps/made").exists());
     assert_eq!(app.setups(), 2);
+}
+
+/// The setup of the first run fails for good, so only a corrected one helps.
+#[tokio::test]
+async fn the_setup_that_runs_again_is_the_one_that_a_new_task_would_get_now() {
+    let app = App::that_builds();
+    let failed = app.run("case-fail").await;
+    let waits = app.run("case-review").await;
+    app.reclaim_at(waits.state_since + AFTER_OTHERS).await;
+    fs::write(app.nook.worktrees(&app.project).join("no-setup"), "").unwrap();
+    let with_setup = |setup: &str| {
+        let lines = NOOK_TOML.lines().map(|line| {
+            let is_setup = line.starts_with("setup = ");
+            if is_setup { setup } else { line }
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    };
+    let retry = async || {
+        let retry = app
+            .scheduler
+            .retry(app.project.clone(), failed.id, None, None);
+        retry.await.unwrap();
+        app.end(failed.id).await
+    };
+
+    let hangs = format!(
+        "setup = \"{}\"\nsetup_timeout = \"1s\"",
+        run_until_stopped()
+    );
+    app.repo.write_nook_toml(&with_setup(&hangs));
+    app.repo.commit("a setup that hangs");
+    let again = retry().await;
+    assert_eq!(again.reason, "setup timed out after 1s");
+
+    // What the worktree got when it was prepared stays, so the file to copy is not looked for.
+    let corrected = "setup = \"mkdir -p deps && echo now > deps/made\"\ncopy = [\"missing\"]";
+    app.repo.write_nook_toml(&with_setup(corrected));
+    app.repo.commit("correct the setup");
+    // An agent can write these, and nobody has committed them to the default branch.
+    let of_the_agent = with_setup("setup = \"exit 9\"");
+    app.repo.write_nook_toml(&of_the_agent);
+    fs::write(failed.worktree.join("nook.toml"), &of_the_agent).unwrap();
+    let again = retry().await;
+    assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
+    let recheck = app
+        .scheduler
+        .recheck(app.project.clone(), waits.id, Vec::new());
+    recheck.await.unwrap();
+    let again = app.end(waits.id).await;
+    assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+
+    for task in [failed, waits] {
+        let made = fs::read_to_string(task.worktree.join("deps/made"));
+        assert_eq!(made.unwrap(), "now\n");
+    }
 }
 
 #[tokio::test]
@@ -314,7 +365,7 @@ const LEAVES: &str = r#"
 name = "fake"
 command = "/bin/sh"
 args = ["-c", '''
-perl -e 'use POSIX; setsid(); open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
+perl -e 'use POSIX; setsid(); PLACE; open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
     sleep 1 while kill 0, TEST' &
 WRITTEN
 echo x > code
@@ -325,22 +376,57 @@ name = "test"
 command = "true"
 "#;
 
-/// Closes a task that left something with `close`, and checks that only its branch and its logs
-/// are there after it.
-async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
+/// Runs a task that leaves something, whose process does `place` in Perl first. Returns the task
+/// and the process.
+async fn that_leaves(place: &str) -> (App, Task, Pid) {
     let leaves = LEAVES
+        .replace("PLACE", place)
         .replace("TEST", &std::process::id().to_string())
         .replace("WRITTEN", &wait_until_written("\"$TMPDIR/pid\""));
     let app = App::new(&leaves);
     let task = app.run("pass").await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     let temporary = app.nook.task_tmp(&app.project, task.id);
-    let pid: i32 = fs::read_to_string(temporary.join("pid"))
-        .unwrap()
-        .parse()
-        .unwrap();
-    let runs = || test_kill_process(Pid::from_raw(pid).unwrap()).is_ok();
-    assert!(runs());
+    let pid = fs::read_to_string(temporary.join("pid")).unwrap();
+    let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
+    test_kill_process(pid).expect("it runs");
+    (app, task, pid)
+}
+
+/// Such as the server of sccache. Later builds go through it, also those of the user, and it
+/// needs the `TMPDIR` that it was started with.
+#[tokio::test]
+async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_mark() {
+    for is_dropped in [true, false] {
+        let (app, task, server) = that_leaves("chdir q(/)").await;
+        let note = app.nook.setup_again(&app.project, task.id);
+        fs::write(&note, "x").unwrap();
+
+        let (project, id) = (app.project.clone(), task.id);
+        if is_dropped {
+            let dropped = app.scheduler.drop_task(project, id, None).await;
+            dropped.unwrap();
+        } else {
+            app.scheduler.clean(project, id).await.unwrap();
+        }
+
+        test_kill_process(server).expect("it goes on");
+        let temporary = app.nook.task_tmp(&app.project, id);
+        assert!(temporary.join("pid").exists());
+        assert!(!task.worktree.exists() && !note.exists());
+        // Once it has ended, the mark still says that this can go.
+        kill_process(server, Signal::KILL).unwrap();
+        assert!(task_dir::remove(&app.nook, &app.project, id).unwrap());
+        assert!(!temporary.exists());
+    }
+}
+
+/// Closes a task that left something with `close`, and checks that only its branch and its logs
+/// are there after it.
+async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
+    let (app, task, pid) = that_leaves("1").await;
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let runs = || test_kill_process(pid).is_ok();
     let note = app.nook.setup_again(&app.project, task.id);
     fs::write(&note, "x").unwrap();
     // It is not of this task, and nothing says whose it is.

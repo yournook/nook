@@ -4,8 +4,9 @@
 //! start time, or if its environment names the task and its worktree. It is stopped only if it
 //! also works in the worktree or in the directory for the temporary files of the task. A server
 //! that is shared by everything of the user, such as that of sccache or the daemon of Gradle,
-//! has the environment of the task that happened to start it, and works elsewhere. The details
-//! are in `docs/platform-behavior.md`, section 19.
+//! has the environment of the task that happened to start it, and works elsewhere. While such a
+//! process goes on, it needs the directory for the temporary files of the task, which is its
+//! `TMPDIR`. The details are in `docs/platform-behavior.md`, section 19.
 
 use std::collections::HashMap;
 use std::io;
@@ -47,14 +48,19 @@ struct Owner {
 
 /// Stops every process that provably belongs to `task` and works in its worktree or in
 /// `temporary`, the directory for its temporary files, and waits until they are gone. The others
-/// that belong to it may serve somebody else by now, so they go on, and the log names them.
+/// that belong to it may serve somebody else by now, so they go on, and the log names them. So
+/// does one of which the system does not say where it works. Returns those that go on.
 ///
 /// Must be called when no step of the task runs.
 ///
 /// # Errors
 ///
 /// Fails if the processes cannot be listed, or if one still runs at the end.
-pub(crate) async fn stop(store: &EventStore, task: &Task, temporary: &Path) -> Result<(), Error> {
+pub(crate) async fn stop(
+    store: &EventStore,
+    task: &Task,
+    temporary: &Path,
+) -> Result<Vec<LeftProcess>, Error> {
     let recorded = store.events(task.id)?.into_iter();
     let named = recorded.filter_map(|recorded| match recorded.event {
         Event::ProcessesLeft(left) => Some(left.processes),
@@ -67,15 +73,17 @@ pub(crate) async fn stop(store: &EventStore, task: &Task, temporary: &Path) -> R
         named: named.flatten().collect(),
     };
     let failed = |error| Error::failed(format!("could not stop what task {} left", task.id), error);
-    for LeftProcess { pid, command, .. } in owner.stop(GRACE).await.map_err(failed)? {
+    let going_on = owner.stop(GRACE, working_dirs).await.map_err(failed)?;
+    for LeftProcess { pid, command, .. } in &going_on {
         tracing::info!(
             task = %task.id,
             pid,
             command,
-            "the task started this, but it works elsewhere, so it goes on"
+            "the task started this, but it works elsewhere, or the system does not say where, so \
+             it goes on"
         );
     }
-    Ok(())
+    Ok(going_on)
 }
 
 /// Logs what still works in the worktree of `task`, which goes. That does not prove that it
@@ -90,26 +98,43 @@ pub(crate) async fn log_who_works_in(task: &Task) {
 
 /// The IDs of the processes whose working directory is `dir` or below it.
 async fn working_in(dir: &Path) -> io::Result<Vec<u32>> {
-    let dirs = working_dirs().await?.into_iter();
+    let running = running().await?.into_iter();
+    let ids = running.map(|running| running.process.pid).collect();
+    let dirs = working_dirs(ids).await?.into_iter();
     let inside = dirs.filter(|(_, works_in)| works_in.starts_with(dir));
     Ok(inside.map(|(id, _)| id).collect())
+}
+
+/// Whether both are the same process, and not another one that got its ID later. The command
+/// does not count, because a process can change it.
+fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
+    one.pid == other.pid && one.started.is_some() && one.started == other.started
 }
 
 impl Owner {
     /// Asks the processes that work in the places of the task to end, and kills those that
     /// still run after `grace`. Returns the others that belong to the task, which go on.
-    async fn stop(&self, grace: Duration) -> io::Result<Vec<LeftProcess>> {
-        let (_, elsewhere) = self.processes().await?;
+    ///
+    /// `working_dirs` says where the processes with some IDs work. It is asked only once about
+    /// each, because it can take long, and because a process that is ending works nowhere.
+    async fn stop(
+        &self,
+        grace: Duration,
+        working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
+    ) -> io::Result<Vec<LeftProcess>> {
+        let mut seen = Vec::new();
         for (signal, limit) in [(Signal::TERM, grace), (Signal::KILL, KILL_DEADLINE)] {
             // Looked up right before the signal, so that no other process has the ID.
-            for LeftProcess { pid, command, .. } in self.processes().await?.0 {
+            let (here, _) = self.processes(&mut seen, &working_dirs).await?;
+            for LeftProcess { pid, command, .. } in here {
                 tracing::info!(task = %self.id, pid, command, ?signal, "stopping what is left");
                 // It can have ended just now.
                 let _ = Pid::from_raw(pid.cast_signed()).map(|pid| kill_process(pid, signal));
             }
             let deadline = Instant::now() + limit;
             loop {
-                if self.processes().await?.0.is_empty() {
+                let (here, elsewhere) = self.processes(&mut seen, &working_dirs).await?;
+                if here.is_empty() {
                     return Ok(elsewhere);
                 }
                 if Instant::now() >= deadline {
@@ -122,22 +147,37 @@ impl Owner {
     }
 
     /// The processes of the task that run now: those that work in its places, and the others,
-    /// also if the system does not say where one works.
-    async fn processes(&self) -> io::Result<(Vec<LeftProcess>, Vec<LeftProcess>)> {
+    /// also if the system does not say where one works. `seen` has those about which
+    /// `working_dirs` was asked, and whether they work in the places.
+    async fn processes(
+        &self,
+        seen: &mut Vec<(LeftProcess, bool)>,
+        working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
+    ) -> io::Result<(Vec<LeftProcess>, Vec<LeftProcess>)> {
         let running = running().await?.into_iter();
         let own = running.filter(|running| self.owns(running));
         // An agent can start another daemon, but this one never stops itself.
         let others = own.filter(|running| running.process.pid != std::process::id());
         let others: Vec<_> = others.map(|running| running.process).collect();
-        if others.is_empty() {
-            return Ok((others, Vec::new()));
+        let mut new = others.clone();
+        new.retain(|process| !seen.iter().any(|(it, _)| is_same(it, process)));
+        if !new.is_empty() {
+            let ids = new.iter().map(|process| process.pid).collect();
+            let dirs = working_dirs(ids).await.unwrap_or_else(|error| {
+                tracing::warn!(task = %self.id, %error, "could not find where processes work");
+                HashMap::new()
+            });
+            seen.extend(new.into_iter().map(|process| {
+                let dir = dirs.get(&process.pid);
+                let mut places = self.places.iter();
+                let is_here = dir.is_some_and(|dir| places.any(|place| dir.starts_with(place)));
+                (process, is_here)
+            }));
         }
-        let dirs = working_dirs().await?;
-        let works_here = |process: &LeftProcess| {
-            let dir = dirs.get(&process.pid);
-            dir.is_some_and(|dir| self.places.iter().any(|place| dir.starts_with(place)))
-        };
-        Ok(others.into_iter().partition(works_here))
+        let mut here = seen.clone();
+        here.retain(|(_, is_here)| *is_here);
+        let is_here = |process: &LeftProcess| here.iter().any(|(it, _)| is_same(it, process));
+        Ok(others.into_iter().partition(is_here))
     }
 
     fn owns(&self, running: &Running) -> bool {
@@ -145,9 +185,7 @@ impl Owner {
             process,
             environment,
         } = running;
-        let is_named = self.named.iter().any(|named| {
-            named.pid == process.pid && named.started.is_some() && named.started == process.started
-        });
+        let is_named = self.named.iter().any(|named| is_same(named, process));
         let has = |name: &str, value: &str| {
             let environment = format!("{SEPARATOR}{environment}{SEPARATOR}");
             environment.contains(&format!("{SEPARATOR}{name}={value}{SEPARATOR}"))
@@ -199,29 +237,31 @@ async fn running() -> io::Result<Vec<Running>> {
     Ok(running.collect())
 }
 
-/// The working directory of each process that can be read, by its ID.
+/// The working directory of each process in `ids` that can be read, by its ID.
 #[cfg(target_os = "linux")]
 #[expect(clippy::unused_async, reason = "it waits for a program on macOS")]
-async fn working_dirs() -> io::Result<HashMap<u32, PathBuf>> {
+async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt as _;
 
-    let ids = crate::supervisor::process_ids()?.into_iter();
-    let dirs = ids.filter_map(|id| {
+    let dirs = ids.into_iter().filter_map(|id| {
         let dir = std::fs::read_link(format!("/proc/{id}/cwd")).ok()?;
         // Linux adds this if the directory is gone.
         let path = dir.as_os_str().as_bytes();
         let path = path.strip_suffix(b" (deleted)").unwrap_or(path);
-        Some((id.cast_unsigned(), PathBuf::from(OsStr::from_bytes(path))))
+        Some((id, PathBuf::from(OsStr::from_bytes(path))))
     });
     Ok(dirs.collect())
 }
 
-/// The working directory of each process of the user, by its ID.
+/// The working directory of each process in `ids` that can be read, by its ID.
 #[cfg(not(target_os = "linux"))]
-async fn working_dirs() -> io::Result<HashMap<u32, PathBuf>> {
-    let user = rustix::process::getuid().as_raw().to_string();
-    let args = ["-w", "-a", "-u", &user, "-d", "cwd", "-F", "pn"];
+async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
+    let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
+    let ids = ids.join(",");
+    // With `-b`, it avoids the calls of the system that wait for a network drive that does not
+    // answer.
+    let args = ["-w", "-b", "-a", "-p", &ids, "-d", "cwd", "-F", "pn"];
     let files = super::output_of("/usr/sbin/lsof", &args).await?;
     let (mut pid, mut dirs) = (None, HashMap::new());
     for line in files.lines() {
@@ -358,7 +398,7 @@ mod tests {
             assert!(owner.named[0].started.is_some());
 
             // With no time to end by itself, the second one has to be killed.
-            let elsewhere = owner.stop(Duration::ZERO).await.unwrap();
+            let elsewhere = owner.stop(Duration::ZERO, working_dirs).await.unwrap();
 
             assert!(left.has_ended(), "{script}");
             assert_eq!(elsewhere, []);
@@ -376,10 +416,60 @@ mod tests {
         let both = vec![named(&shared.0).await, named(&left.0).await];
         let owner = owner_in(&home, both.clone());
 
-        let elsewhere = owner.stop(Duration::ZERO).await.unwrap();
+        let elsewhere = owner.stop(Duration::ZERO, working_dirs).await.unwrap();
 
         assert_eq!(elsewhere, both[..1]);
         assert!(!shared.has_ended());
+        assert!(left.has_ended());
+    }
+
+    /// Another process can have files on a network drive that does not answer, and then `lsof`
+    /// hangs if it is asked about that one too.
+    #[tokio::test]
+    async fn only_the_processes_of_the_task_are_asked_about_and_each_of_them_once() {
+        let home = TempHome::new();
+        let [worktree, _] = owner_in(&home, Vec::new()).places;
+        let runs = run_until_stopped();
+        let mut left = Started::new(&format!("trap '' TERM; echo; exec {runs}"), &worktree);
+        let _other = Started::new(&format!("echo; exec {runs}"), &worktree);
+        let owner = owner_in(&home, vec![named(&left.0).await]);
+        let asked = std::cell::RefCell::new(Vec::new());
+
+        let stopped = owner.stop(Duration::ZERO, async |ids: Vec<u32>| {
+            asked.borrow_mut().push(ids.clone());
+            working_dirs(ids).await
+        });
+
+        assert_eq!(stopped.await.unwrap(), []);
+        assert_eq!(asked.into_inner(), [[left.0.id()]]);
+        assert!(left.has_ended());
+    }
+
+    #[tokio::test]
+    async fn a_process_goes_on_and_is_told_if_the_system_does_not_say_where_it_works() {
+        let home = TempHome::new();
+        let [worktree, _] = owner_in(&home, Vec::new()).places;
+        let script = format!("echo; exec {}", run_until_stopped());
+        let mut silent = Started::new(&script, &worktree);
+        let mut left = Started::new(&script, &worktree);
+        let both = vec![named(&silent.0).await, named(&left.0).await];
+
+        let fails = async |_| Err(io::Error::other("lsof did not end in 20s"));
+        let owner = owner_in(&home, both[..1].to_vec());
+        let elsewhere = owner.stop(Duration::ZERO, fails).await.unwrap();
+        assert_eq!(elsewhere, both[..1]);
+
+        // What it says about another process still counts.
+        let says_nothing_about_one = async |ids| {
+            let mut dirs = working_dirs(ids).await?;
+            dirs.remove(&both[0].pid);
+            Ok(dirs)
+        };
+        let owner = owner_in(&home, both.clone());
+        let elsewhere = owner.stop(Duration::ZERO, says_nothing_about_one).await;
+
+        assert_eq!(elsewhere.unwrap(), both[..1]);
+        assert!(!silent.has_ended());
         assert!(left.has_ended());
     }
 
@@ -393,7 +483,7 @@ mod tests {
         let owner = owner_in(&home, vec![named(&left.0).await]);
         std::fs::remove_dir_all(&worktree).unwrap();
 
-        owner.stop(Duration::ZERO).await.unwrap();
+        owner.stop(Duration::ZERO, working_dirs).await.unwrap();
 
         assert!(left.has_ended());
     }
@@ -435,7 +525,7 @@ mod tests {
         let _outside = Started::new(&script, home.path());
 
         assert_eq!(working_in(&owner.worktree).await.unwrap(), [inside.0.id()]);
-        owner.stop(Duration::ZERO).await.unwrap();
+        owner.stop(Duration::ZERO, working_dirs).await.unwrap();
 
         assert!(!inside.has_ended());
     }

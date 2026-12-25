@@ -361,8 +361,12 @@ impl TaskRun<'_> {
         Ok(())
     }
 
-    /// Runs the setup of `task` with the settings `loaded` again if Nook has removed output
-    /// since that it may have made. If this fails, the next run tries it again.
+    /// Runs the setup of `task` again if Nook has removed output since that it may have made. If
+    /// this fails, the next run tries it again.
+    ///
+    /// What was copied and linked is still in the worktree, so it is that of `loaded`, the
+    /// settings that the worktree was prepared with. The command and its timeout are those that a
+    /// new task would get now, or else a setup that was corrected would never run here.
     async fn set_up_again(
         &self,
         store: &mut EventStore,
@@ -380,11 +384,17 @@ impl TaskRun<'_> {
             .await
             .expect("finding the main worktree does not panic")?;
         let history = store.history(task.id)?;
+        let now = &self.loaded.config.worktree;
+        let config = config::Worktree {
+            setup: now.setup.clone(),
+            setup_timeout: now.setup_timeout,
+            ..loaded.config.worktree.clone()
+        };
         let preparation = Preparation {
             task,
             project: self.project,
             repo: &repo,
-            config: &loaded.config.worktree,
+            config: &config,
             earlier: history.placed.as_ref(),
             has_run: true,
             environment: &self.environment,

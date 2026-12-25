@@ -125,18 +125,24 @@ fn check_removable(worktree: &Path, untracked_prepared: &[PathBuf]) -> Result<()
 impl Teardown<'_> {
     /// Runs the command to its end or its timeout. Returns why it did not succeed, also if it
     /// could not start, as on a full disk.
+    ///
+    /// If the task has no directory for temporary files, the command gets the `TMPDIR` of the
+    /// project, and this returns that too. Only the command can remove what the task made
+    /// elsewhere, such as a database, and that matters more than a few temporary files.
     fn run(
         &self,
         config::Teardown { command, timeout }: &config::Teardown,
         store: &mut EventStore,
         task: &Task,
     ) -> Result<Option<String>, Error> {
-        let failed = |error: &Error| format!("the teardown failed: {}", describe(error));
-        let temporary = match task_dir::create(self.nook, self.project, task.id) {
-            Ok(temporary) => temporary,
-            Err(error) => return Ok(Some(failed(&error))),
+        let (environment, unprepared) = match task_dir::create(self.nook, self.project, task.id) {
+            Ok(temporary) => (self.environment.with_temporary(temporary), None),
+            Err(error) => {
+                let error = describe(&error);
+                let why = format!("the teardown got the TMPDIR of the project: {error}");
+                (self.environment.clone(), Some(why))
+            }
         };
-        let environment = self.environment.with_temporary(temporary);
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", command]);
         let logs = task_log::run_dir(&self.logs, task.runs);
@@ -165,7 +171,7 @@ impl Teardown<'_> {
         if self.supervisor.is_stopping() {
             return Err(Error::daemon_stopping());
         }
-        Ok(match end {
+        let failure = match end {
             Ok(End::Exited(status)) if status.success() => None,
             Ok(End::Exited(status)) => Some(format!(
                 "the teardown {}, see its log",
@@ -176,7 +182,11 @@ impl Teardown<'_> {
                 "the teardown did not finish in {}, see its log",
                 limit::show(*timeout)
             )),
-            Err(error) => Some(failed(&error)),
+            Err(error) => Some(format!("the teardown failed: {}", describe(&error))),
+        };
+        Ok(match (failure, unprepared) {
+            (Some(failure), Some(unprepared)) => Some(format!("{failure}; {unprepared}")),
+            (failure, unprepared) => failure.or(unprepared),
         })
     }
 
@@ -186,23 +196,41 @@ impl Teardown<'_> {
         Handle::current().block_on(left::stop::log_who_works_in(task));
     }
 
-    /// Stops the processes that `task` left. If that fails, the worktree goes all the same,
-    /// because the user is done with the task.
-    fn stop_left(&self, store: &EventStore, task: &Task) {
+    /// Stops the processes that `task` left, and returns whether nothing of it runs any more. If
+    /// that fails, the worktree goes all the same, because the user is done with the task.
+    fn stop_left(&self, store: &EventStore, task: &Task) -> bool {
         let temporary = self.nook.task_tmp(self.project, task.id);
-        let stopped = Handle::current().block_on(left::stop::stop(store, task, &temporary));
-        if let Err(error) = stopped {
-            tracing::warn!(
-                error = describe(&error),
-                "a task that ends left something running"
-            );
+        match Handle::current().block_on(left::stop::stop(store, task, &temporary)) {
+            Ok(going_on) => going_on.is_empty(),
+            Err(error) => {
+                tracing::warn!(
+                    error = describe(&error),
+                    "a task that ends left something running"
+                );
+                false
+            }
         }
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
     /// files, and the note that its setup has to run again. Does nothing if it is gone too.
+    ///
+    /// The temporary files stay while a process of the task goes on, or may do so. A server
+    /// that everything of the user shares, such as that of sccache, has their directory as its
+    /// `TMPDIR`, and without it, every later build through that server would fail. The mark
+    /// stays with them, so that they can be removed later.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
-        self.stop_left(store, task);
+        // Usually there is none.
+        let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
+        if !self.stop_left(store, task) {
+            tracing::info!(
+                task = %task.id,
+                dir = %self.nook.task_tmp(self.project, task.id).display(),
+                "kept the temporary files of the task, because a process that it started goes on \
+                 and may need them"
+            );
+            return;
+        }
         match task_dir::remove(self.nook, self.project, task.id) {
             Ok(true) => {}
             Ok(false) => tracing::warn!(
@@ -211,16 +239,48 @@ impl Teardown<'_> {
             ),
             Err(error) => tracing::warn!(error = describe(&error), "temporary files are left"),
         }
-        // Usually there is none.
-        let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use nook_test_support::{TempHome, TestRepo};
+    use tokio::task::spawn_blocking;
 
     use super::*;
+    use crate::store::fixture::{Fixture, created};
+
+    /// The names of the processes of the task are in the store.
+    #[tokio::test]
+    async fn the_temporary_files_stay_if_nobody_can_say_whether_the_task_left_a_process() {
+        let remove_twice = || {
+            let Fixture { nook, project, .. } = &Fixture::new();
+            let mut store = EventStore::open(nook, project).unwrap();
+            let task = store.create_task(|_| created("nook/1")).unwrap();
+            let temporary = task_dir::create(nook, project, task.id).unwrap();
+            let teardown = Teardown {
+                nook,
+                supervisor: &Supervisor::new(),
+                project,
+                config: None,
+                environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+                logs: nook.task_logs(project, task.id),
+            };
+            let rename = |from, to| {
+                let sql = format!("ALTER TABLE {from} RENAME TO {to}");
+                store.conn().execute_batch(&sql).unwrap();
+            };
+
+            rename("events", "gone");
+            teardown.remove_rest(&store, &task);
+            assert!(temporary.join(task_dir::MARK).exists());
+
+            rename("gone", "events");
+            teardown.remove_rest(&store, &task);
+            assert!(!temporary.exists());
+        };
+        spawn_blocking(remove_twice).await.unwrap();
+    }
 
     #[test]
     fn a_worktree_with_an_uncommitted_change_cannot_be_removed() {

@@ -6,6 +6,8 @@ the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
 sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 and
 15 are about terminals and section 14 about pipes. These were measured by hand.
 Section 16 is about what a step leaves running, and the tests of `nook` check it.
+Sections 17 to 21 are about the disk and the memory that tasks use (#482), and were
+measured by hand.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -584,3 +586,309 @@ can hang on a network drive that does not answer.
   process that does not belong to the step.
 - Have no setting for programs that may stay. Nook only says what runs. It does not
   stop it, and the state of the task stays the same, so there is nothing to allow.
+
+## 17. What a task leaves on the disk (#482)
+
+Measured by hand on 2026-12-25 with a debug build of Nook at `97e581e8`. There is no test
+for this. Sections 17 to 21 belong together. #497, #498, and #499 build on them.
+
+| | macOS | Linux |
+| --- | --- | --- |
+| System | macOS 26.7.4, Apple silicon, 10 cores, 32 GB, APFS | Debian 13 in a container of Docker Desktop on the same Mac, Linux 7.0.14, aarch64, ext4 |
+| Rust | 1.100.1 | 1.100.1 |
+| Node.js | 26.15.1 | 20.19.2 |
+| Ruby, Rails | 4.0.10, 8.1.4.1 | 3.3.14, 8.1.4.1 |
+| Python, uv | 3.9.6 of Xcode, 0.14.0 | 3.13.5, 0.14.0 |
+| Go | 1.27.5 | 1.24.4 |
+
+**What the container changes.** It shares the kernel and the disk of the virtual machine of
+Docker. The sizes and the processes are those of Linux. The free disk and the memory are those
+of the virtual machine, and not those of a real computer.
+
+Each kind of project had a home, a daemon, and an empty cache of its own, as in
+`scripts/e2e.sh`. The `nook.toml` was that of `nook init`, with a fake agent that adds one
+line to a source file. A `[[protect]]` rule made each task wait for a decision. The projects
+were small: a command with 5 dependencies for Rust, React with Vite, Vitest, and ESLint for
+TypeScript, a new Rails application with one scaffold, a FastAPI application with pytest,
+Ruff, and mypy, and a Go server with chi and testify. "Nook" is this repository with its own
+gates, on macOS only.
+
+```sh
+git -C <worktree> ls-files -oi --exclude-standard --directory   # what Git ignores
+du -sk <worktree>/<directory>
+```
+
+**The size of a worktree**, in MB of 1024 KB:
+
+| | After the setup, macOS | After the gates, macOS | After the setup, Linux | After the gates, Linux | What takes the space |
+| --- | --- | --- | --- | --- | --- |
+| Nook | 24 | 4276 | not tried | not tried | `target/`: 4253, of which `incremental/` is 2683 |
+| Rust | 0 | 173 | 0 | 216 | `target/` |
+| TypeScript, npm | 99 | 99 | 130 | 131 | `node_modules/`; `dist/` has 0.2 |
+| Python, uv | 99 | 124 | 112 | 127 | `.venv/`: 98 and 119; `.mypy_cache/`: 25 and 7 |
+| Rails | 11 | 19 | 12 | 20 | `tmp/cache/` |
+| Go | 0 | 0 | 0 | 0 | nothing |
+
+- **After the approval, every worktree had the same size as after the gates.** Nothing goes
+  away until the worktree does.
+- Four more rounds of changes, Clippy, and a build of the tests left the `target/` of Nook at
+  4267 MB. The 9 GB that #482 names did not come back in this way. What made them is not known.
+- The logs of a task had less than 0.4 MB.
+
+**What is shared.** These directories are in the home of the user, and all projects use them.
+The size is after the first task:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| Cargo | `~/.cargo`: 23 MB, for Nook 172 MB | 24 MB |
+| npm | `~/.npm`: 274 MB | 160 MB |
+| uv | `~/.cache/uv`: 108 MB | 123 MB |
+| RubyGems, Bundler | `$GEM_HOME`: 97 MB, `~/.bundle`: 31 MB | 216 MB, 31 MB |
+| Go | `~/Library/Caches/go-build`: 140 MB, `~/go`: 3 MB | `~/.cache/go-build`: 110 MB, `~/go`: 4 MB |
+
+A second task added less than 1 MB to each of them.
+
+**What `du` says is not always what comes free.** Some package managers do not copy files from
+their cache into the worktree. On APFS they clone them, and on ext4 they link them. The
+directories below were removed on an APFS volume that nothing else wrote to, and `df -k` was
+read before and after:
+
+| Removed on macOS | `du -sk` | Came free |
+| --- | --- | --- |
+| `target/` of Nook, 28,725 files | 4267 MB | 4205 MB |
+| `target/` of the Rust project | 172 MB | 172 MB |
+| `node_modules/` of npm 11.21.3 | 96 MB | 98 MB |
+| `node_modules/` of pnpm 12.6.0 | 97 MB | **2 MB** |
+| `node_modules/` of Bun 1.3.3 | 96 MB | **1 MB** |
+| `.venv/` of uv | 98 MB | **1 MB** |
+| `tmp/` of Rails | 19 MB | 20 MB |
+
+On Linux, 2517 of the 2993 files in the `.venv/` of uv were hard links to the cache, and only
+7 of its 119 MB were in no other place. The `.venv/` of `python3 -m venv` and pip shares
+nothing.
+
+- Without removing anything, macOS says how much only one file has, with `getattrlist` and
+  `ATTR_CMNEXT_PRIVATESIZE`. The sums fit the table within 2 MB. The exception is the `target/`
+  of Nook, where the sum was 4095 MB before the four more rounds. Files in it probably share
+  space with each other.
+- `du -sk` took 0.06 to 0.09 s in 7 runs for a `target/` of Nook with 19,211 files and
+  directories, which were in the cache of the system.
+- `rm -rf` took 8.8 s for the `target/` of Nook and at most 1.0 s for each of the others, in
+  one run each, while other builds ran.
+- Building the `target/` of Nook again for its gates took 67, 84, and 90 s, against 12, 13,
+  and 16 s with it after a small change. Other builds kept the load of the 10 cores between 30
+  and 88, so a quiet machine is faster.
+
+**What is left outside the worktree.** After `nook task drop`, the worktree was gone, and the
+branch and the logs were still there, as they should be. This stayed too:
+
+| | Where | Size |
+| --- | --- | --- |
+| Node.js, through npm and TypeScript | `$TMPDIR/node-compile-cache` | about 9 MB more for each task on macOS, nothing on Linux with Node.js 20 |
+| The Python of Xcode | `~/Library/Caches/com.apple.python/<path of the worktree>` | 4.7 MB for each task |
+| uv | `$TMPDIR/uv-<hash>.lock` | an empty file for each worktree |
+
+Nook sets no `TMPDIR`, so all tasks and all other programs of the user share one, and nothing
+in it says which task made it.
+
+**What Nook's own agents left.** This is the Mac on which Nook develops Nook, looked at and not
+changed:
+
+- Claude Code gives the commands in its sandbox one `TMPDIR` for all of its sessions,
+  `/tmp/claude-<uid>`. It had 158 directories of tasks of Nook, together 5.6 MB, and 1 of these
+  worktrees still existed. It also had 80 directories `nk*` of tests of Nook.
+- In 3 transcripts, among those of 171 worktrees of Nook tasks, the agent had built with
+  `cargo --target-dir` in `/tmp/claude-<uid>`. Such a directory can be as large as the `target/`
+  in the worktree, and nothing in it says whose it is. The two that they named were gone by
+  now, so their size is not known.
+- A job of the developer removes `/tmp/nk*` when it is 3 hours old. It removed 1928 of them in
+  32 hours. The most that one of its hourly runs freed was 162 MB.
+- The same job writes down the free space once an hour. In these 32 hours, the least was 5 GB,
+  and the largest fall within one hour was 27 GB.
+
+**Decisions.**
+
+- #497 gives each task a directory for temporary files, sets `TMPDIR` to it in every step, and
+  removes it with the worktree. Only then can Nook prove what is its own. The sandbox of
+  Claude Code still replaces `TMPDIR` for its commands, so what an agent builds there stays
+  out of reach.
+- A size that Nook shows is what `du` counts, so the text says "up to". The sum of the private
+  sizes would be exact, but it needs `unsafe` code, which this workspace forbids.
+
+## 18. Which directories can go before the worktree (#482)
+
+Measured like section 17. A task waited for a decision. The directory was removed, and then
+`nook task recheck` ran all gates again.
+
+| | Removed | The next run |
+| --- | --- | --- |
+| Rust | `target/` | makes it again, the gates pass |
+| Rails | `tmp/cache/`, `log/`, `storage/` | makes them again, the gates pass |
+| Python with uv | `.venv/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/` | makes them again, because `uv run` does, and the gates pass |
+| TypeScript with npm | `node_modules/`, `dist/` | **every gate fails**, with exit code 127 on macOS, and 127 or 2 on Linux |
+| Python with pip (macOS only) | `.venv/` | **every gate fails**, with exit code 127 |
+
+`git status` was empty after each removal, and the branch pointed to the same commit.
+
+The reason is that Nook runs the setup only once for a worktree. A recheck, a retry, a fix, a
+conversation, or an update in the same worktree [does not run it
+again](task-model.md#what-the-setup-made). `nook task retry` did not help either: the agent
+ran, and the same gates failed. So a removed `node_modules/` turns a task that waits for a
+decision into a failed one. After `nook task drop`, a retry gets a new worktree, and the setup
+runs there.
+
+**What can be removed, and what never.**
+
+| | Made again by the gates | Made again only by the setup | Never, because it is shared |
+| --- | --- | --- | --- |
+| Rust | `target/` | | `~/.cargo`, `~/.rustup`, a `target/` that `CARGO_TARGET_DIR` puts outside the worktree |
+| JavaScript, TypeScript | `dist/` and other output of the script `build` | `node_modules/` | `~/.npm`, `~/Library/pnpm`, `~/.bun`, the cache of Yarn |
+| Ruby | `tmp/cache/` | gems, if the project installs them into `vendor/bundle` | `$GEM_HOME`, `~/.bundle`, `~/.cache/rubocop_cache` |
+| Python | `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/`, `__pycache__/`, and the `.venv/` of uv | the `.venv/` of pip, Poetry, PDM | `~/.cache/uv`, `~/Library/Caches/pip` |
+| Go | nothing is in the worktree | | `~/go`, `~/Library/Caches/go-build`, `~/.cache/go-build` |
+
+Of this table, the directories in the table before it were tried. pnpm, Bun, Yarn, Poetry,
+PDM, and `vendor/bundle` were not tried with a recheck.
+
+**Decisions for #497.**
+
+- Remove a directory only if Git ignores it and tracks no file in it. Otherwise it can be work.
+  `dist/` and `tmp/` are committed in some projects.
+- Leave out `log/` and `storage/` of Rails. They can be made again, but they were smaller than
+  0.1 MB, and `storage/` can have uploads.
+- Remove what only the setup makes again only if Nook also runs the setup before the next run
+  in that worktree.
+
+## 19. Processes that outlive their task (#482)
+
+Measured like section 17. Each gate started one program and ended. `ps -axo
+pid,ppid,pgid,rss,command` was read after the gates, after `nook task approve`, after
+`nook task drop`, and after `nook daemon stop`. The gates that `nook init` writes left no process in
+any of the five projects, on macOS and Linux.
+
+| Started by a gate | After the gate | Named by Nook (section 16) | After the worktree was removed | Memory |
+| --- | --- | --- | --- | --- |
+| a server with `&`, or with `nohup` and `&` | stopped with its group | | | |
+| a server with `setsid` | runs | yes | runs, also after the daemon stopped | 55 MB |
+| a server that Node.js started with `detached: true` | runs | no on macOS, yes on Linux | the same | 55 MB |
+| `dmypy run --timeout 120` (mypy 1.19.1) | runs | yes | runs | 69 MB |
+| `rubocop --server` (RuboCop 1.93.0) | runs | yes | runs | 88 MB |
+| the daemon of Nx 24.2.1 | runs | **no** | ends by itself within 3 s | 134 MB |
+| `turbo run` (Turborepo 2.11.17) | leaves nothing | | | |
+
+The last four were tried on macOS only. `spring`, Watchman, Gradle, and `sccache` were not
+tried.
+
+**How to find such a process later.**
+
+| | macOS | Linux |
+| --- | --- | --- |
+| `NOOK_WORKTREE` in its environment, which every step gets | `ps -Eww -p <pid>`; found for dmypy and Nx, not for RuboCop, which writes over it | `/proc/<pid>/environ`, tried with a `sleep` |
+| Its working directory is the worktree | `lsof -a -u <uid> -d cwd -Fpn`; found for all three, also after the worktree was removed; 0.6 s in one run | the link `/proc/<pid>/cwd`, which ends in ` (deleted)` once the worktree is gone; a few ms |
+
+The working directory alone does not prove that Nook started the process. A shell that a person
+opened in the worktree has the same one.
+
+**Decision for #497 and #498.** A process belongs to a task if a step named it when it ended and it
+still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
+the worktree of the task. Stop only such a process. One that is found only by its
+working directory is written to the log and not stopped.
+
+## 20. Reading the free disk and the memory (#482)
+
+Measured with a small release build in Rust that repeats each call, 1000 times for a call of
+the system and 50 times for a program, while other builds ran.
+
+| | How | macOS: median (lowest to highest) | Linux container: median (lowest to highest) |
+| --- | --- | --- | --- |
+| Free disk | `statvfs`, `f_bavail * f_frsize` | 0.7 µs (0.6 to 6.4) | 0.5 µs (0.4 to 2.5) |
+| | `df -k <path>` | 5.6 ms (3.0 to 16.2) | 0.7 ms (0.3 to 1.1) |
+| Memory | `sysctlbyname` of `kern.memorystatus_vm_pressure_level` | 1.3 µs (1.2 to 4.5) | |
+| | `/usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level kern.memorystatus_level` | 2.3 ms (1.5 to 7.0) | |
+| | `vm_stat` | 2.3 ms (1.5 to 5.0) | |
+| | `/proc/meminfo` | | 4.3 µs (4.2 to 12.6) |
+| | `/proc/pressure/memory` | | 3.3 µs (3.2 to 10.3) |
+| | `memory.max`, `memory.current` in `/sys/fs/cgroup` | | 2.6 µs (2.5 to 13.2) each |
+
+**The disk.**
+
+- `f_bavail` is what a normal user can still write. `f_bfree` also counts what ext4 keeps for
+  root: 440 against 417 GB in the container. On APFS both are the same.
+- On macOS, `statvfs` does not count what the system would delete when space gets short. It said
+  46 GB when `NSURLVolumeAvailableCapacityForImportantUsageKey` said 59 GB. So a limit on what
+  `statvfs` says is reached too early rather than too late.
+- The worktrees, the temporary directory, and the caches can be on different disks. In the
+  container, `/dev/shm` had 64 MB beside a disk of 453 GB.
+
+**The memory on macOS.**
+
+- `kern.memorystatus_vm_pressure_level` is 1 for normal, 2 for a warning, and 4 for critical.
+- "Free" memory says nothing: `top` showed 943 MB unused of 32 GB at level 1.
+- The level was read every 17 s for 18 minutes, while two other tasks and these measurements
+  were building. It was 2 in 25 of 64 readings, in four stretches. Three of them took 51 to
+  86 s, and the last one more than 3 minutes. The builds of these measurements went on without
+  an error. It never was 4, so what happens then was not tried.
+- `kern.memorystatus_level`, the share of the memory that is available in percent, was between
+  36 and 53. It does not tell the two levels apart: 1 came at 38 to 53, and 2 at 36 to 44.
+- The Mac did run out before: `/Library/Logs/DiagnosticReports` has a `JetsamEvent` of the
+  night before, which macOS writes when it stops processes to get memory.
+
+**The memory on Linux.**
+
+- `MemAvailable` in `/proc/meminfo` is that of the whole computer, also in a container. With
+  `docker run --memory 256m`, it said 5.7 GB while a process was killed because the container
+  had no memory left.
+- `memory.current` counts files that are only cached. The container was at its limit with
+  0.4 MB of memory of programs and 247 MB of `inactive_file` in `memory.stat`. So available is
+  `memory.max - (memory.current - inactive_file)`.
+
+**What a build needs.** Clippy and the build of the tests of Nook, with changes in three crates,
+used up to 2.8 GB in 10 processes at the same time. This is the sum of `rss` in `ps`, which counts
+shared memory more than once.
+
+**Decisions for #499.**
+
+- Read the disk with `rustix::fs::statvfs`, for the directory of the worktrees and for the
+  temporary directory. It costs so little that Nook can read it whenever it looks at the queue.
+- On macOS, run `/usr/sbin/sysctl` for the memory, because calling `sysctlbyname` needs
+  `unsafe` code. On Linux, use the lower one of `MemAvailable` and what is left of the limit of the
+  group.
+
+## 21. `fseventsd` and worktrees (#482)
+
+While Nook was developed with Nook, `fseventsd` of macOS once used about 58 GB of memory. It
+writes down every change of a file and tells the programs that watch directories.
+
+A script made a repository with 200 files. For 25 s it did nothing, for 25 s it added and
+removed 4 worktrees at a time with `git worktree add` and `git worktree remove`, and for 25 s it did
+the same while a program watched the directory with `fs.watch` of Node.js, which uses
+FSEvents. It went through this 6 times. The memory was read after each part:
+
+```sh
+top -l 1 -stats pid,mem,cmprs,time,command | grep fseventsd
+```
+
+| | Memory of `fseventsd` | Its CPU time in 6 parts |
+| --- | --- | --- |
+| At the start | 6.2 MB | |
+| After a part without worktrees | 5.4 to 7.1 MB | 28 s |
+| After a part with worktrees, 1432 in all | 5.5 to 6.3 MB | 116 s |
+| After a part with worktrees and a program that watches, 1476 in all | 5.6 to 6.3 MB | 133 s |
+| At the end | 6.2 MB | |
+
+- **Creating and removing 2908 worktrees did not make it grow.** Neither did the builds that
+  ran at the same time: over the 18 minutes of section 20, its `rss` was between 5.3 and 7.3 MB.
+- It costs CPU. `fseventsd` was busy for more than two thirds of the time while worktrees came and went.
+- A report that macOS wrote by itself agrees. On 2026-12-21, while Nook was developed,
+  `fseventsd` had at most 9.0 MB in 21 hours
+  (`/Library/Logs/DiagnosticReports/fseventsd_2026-12-21-224131_*.diag`, `Footprint`).
+
+**How sure this is.** Other builds ran on the machine. They could hide a small effect but not a
+large one, because they too only add changes. So it is close to certain that worktrees alone
+are not the cause. What the cause was stays open. The `fseventsd` that runs now started on
+2026-12-24, and none of the reports that macOS kept shows the one before it growing. One guess
+is a program that watches directories and stops reading, so that `fseventsd` has to keep its
+changes. That was not tried, because it could make a service of the system grow.
+
+**Decision.** Nook does nothing about `fseventsd`. It does not watch directories itself, and it
+never stops a process of the system.

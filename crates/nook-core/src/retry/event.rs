@@ -16,7 +16,8 @@ pub struct Retry {
     pub prompt: Option<String>,
     /// The name of the agent of this run.
     pub agent: String,
-    /// Whether the user talks to the agent in this run.
+    /// Whether the user talks to the agent in this run. Never if Nook lets a task that has
+    /// ended run again by itself, as nobody may be there.
     pub interactive: bool,
     /// What the agent is to fix, if the person let it fix something. The prompt is then
     /// the one that they confirmed, most of which Nook wrote.

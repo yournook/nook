@@ -82,7 +82,9 @@ impl Action {
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
-            Self::Recheck | Self::Update if was_rejected(overview) => false,
+            Self::Recheck | Self::Update if overview.rejection().is_some() => false,
+            // The table knows the state now, and not the one before a conversation was gone.
+            Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
             Self::Update if !overview.may_need_update() => false,
             _ => self.is_allowed_in(overview.state),
         }
@@ -208,16 +210,11 @@ pub(crate) fn allows(state: TaskState, triggers: &[Trigger]) -> bool {
     transitions().any(|(from, trigger, _)| from == Some(state) && triggers.contains(&trigger))
 }
 
-/// Whether the user rejected the task and nothing happened since.
-pub(crate) fn was_rejected(overview: &Task) -> bool {
-    overview.state == TaskState::Failed && overview.previous_state == Some(TaskState::NeedsReview)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::fixtures::answers::Asked;
     use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState};
-    use nook_core::task::TaskState;
+    use nook_core::task::{BeforeResume, Task, TaskState};
     use nook_core::transition::{Trigger, transitions};
     use ratatui::crossterm::event::{Event, KeyCode};
 
@@ -337,5 +334,79 @@ mod tests {
             "The last attempt was rejected: The limit has to stay"
         );
         assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
+    }
+
+    /// A task whose conversation was gone when the user resumed it from `state`.
+    fn lost(state: TaskState, previous: TaskState) -> Task {
+        Task {
+            previous_state: Some(TaskState::Running),
+            before_resume: Some(Box::new(BeforeResume {
+                state,
+                reason: "The limit has to stay".to_owned(),
+                previous_state: Some(previous),
+            })),
+            checks_passed: Some(true),
+            ..task(1, TaskState::Failed, "The conversation is gone", 1)
+        }
+    }
+
+    #[test]
+    fn a_rejected_task_stays_rejected_when_its_conversation_is_gone() {
+        let rejected = lost(TaskState::Failed, TaskState::NeedsReview);
+        let mut app = app(Scheme::Plain, vec![rejected]);
+        let board = text(&render(&mut app, 120, 34));
+        assert!(board.contains("The conversation is gone"), "{board}");
+
+        app.event(Event::Key(KeyCode::Char('c').into()));
+        assert_eq!(
+            app.bottom,
+            Bottom::Wrong("You rejected task 1, so it cannot be checked again.".to_owned())
+        );
+        app.event(Event::Key(KeyCode::Char('t').into()));
+        let form = app.form.as_ref().unwrap();
+        assert!(matches!(form.purpose, Purpose::Act(Action::Retry, _)));
+        assert_eq!(
+            form.text.text(),
+            "The last attempt was rejected: The limit has to stay"
+        );
+    }
+
+    #[test]
+    fn a_task_whose_conversation_is_gone_is_checked_again_only_if_it_could_be_before() {
+        use TaskState::{Dropped, Error, NeedsReview, Passed, Running, Verifying};
+        for (state, previous, can) in [
+            (NeedsReview, Verifying, true),
+            (Error, Running, true),
+            (Passed, Verifying, false),
+            (Dropped, Passed, false),
+        ] {
+            let mut app = app(Scheme::Plain, vec![lost(state, previous)]);
+            render(&mut app, 120, 34);
+            app.event(Event::Key(KeyCode::Char('c').into()));
+            assert_eq!(app.form.is_some(), can, "{state}");
+            if !can {
+                let why = format!(
+                    "Task 1 was {state} before its conversation was gone, so it cannot be checked \
+                     again."
+                );
+                assert_eq!(app.bottom, Bottom::Wrong(why));
+            }
+        }
+    }
+
+    #[test]
+    fn a_task_whose_conversation_is_gone_says_whether_the_user_rejected_it() {
+        use TaskState::{Failed, NeedsReview, Passed, Verifying};
+        for (state, previous, name) in [
+            (Failed, NeedsReview, "rejected by you"),
+            (Passed, Verifying, "failed"),
+        ] {
+            let overview = lost(state, previous);
+            let mut app = app(Scheme::Plain, vec![overview.clone()]);
+            render(&mut app, 120, 34);
+            open(&mut app, results(&overview), &named);
+            let shown = text(&render(&mut app, 120, 34));
+            assert!(shown.contains(&format!("✗ {name}")), "{shown}");
+        }
     }
 }

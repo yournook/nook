@@ -80,6 +80,14 @@ pub struct StateChanged {
     /// Whether the user interrupted the task with this change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
+    /// Whether the user resumed the task with this change, so that its agent goes on in the
+    /// conversation that it had.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resumes: bool,
+    /// Whether the state changed because the conversation in which the agent was to go on is
+    /// gone. The task is Failed then, and the user is asked whether to retry it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub conversation_gone: bool,
     /// The state from which the task once came to `to`, if this change brings it back
     /// there after a conversation in which nothing happened. The reason and the decision
     /// are then those of that time.
@@ -115,11 +123,11 @@ impl StateChanged {
 
     /// Whether this change brings the task back to where it was before its last run,
     /// because the agent changed nothing. Only such an agent leads from Running to a
-    /// verdict.
+    /// verdict, and from Preparing only one whose conversation is gone.
     #[must_use]
     pub fn goes_back(&self) -> bool {
         self.back_from.is_some()
-            || (self.from == TaskState::Running
+            || (matches!(self.from, TaskState::Preparing | TaskState::Running)
                 && matches!(self.to, TaskState::Passed | TaskState::Failed))
     }
 
@@ -179,6 +187,8 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: Some(sample_limit()),
@@ -212,6 +222,8 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -226,6 +238,8 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: vec![GateLimit {
                         name: "mutants".to_owned(),
@@ -249,6 +263,8 @@ pub(crate) mod samples {
                     }),
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -268,6 +284,8 @@ pub(crate) mod samples {
                         fix: Vec::new(),
                     }),
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -287,6 +305,8 @@ pub(crate) mod samples {
                         fix: sample_faults(),
                     }),
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -301,6 +321,8 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -315,6 +337,8 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: true,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -329,7 +353,46 @@ pub(crate) mod samples {
                     decision: None,
                     retry: None,
                     interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
                     back_from: Some(TaskState::Verifying),
+                    more_time: Vec::new(),
+                    usage_limit: None,
+                }),
+            ),
+            sample_recorded(
+                31,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Passed,
+                    to: TaskState::Queued,
+                    reason: "the user resumed the task".to_owned(),
+                    decision: None,
+                    retry: Some(Retry {
+                        prompt: Some("add a test".to_owned()),
+                        agent: "plain".to_owned(),
+                        interactive: false,
+                        fix: Vec::new(),
+                    }),
+                    interrupted: false,
+                    resumes: true,
+                    conversation_gone: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                    usage_limit: None,
+                }),
+            ),
+            sample_recorded(
+                32,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Running,
+                    to: TaskState::Failed,
+                    reason: "its conversation is gone".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    resumes: false,
+                    conversation_gone: true,
+                    back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
                 }),

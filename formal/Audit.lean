@@ -8,8 +8,8 @@ one that no other file imports.
 
 open Lean
 
-/-- The theorems of the four rules of a task, of the five rules of a project, and of the order in
-which its tasks start. -/
+/-- The theorems of the four rules of a task, of the five rules of a project, of the order in which
+its tasks start, of tasks that run again, and of cleaning. -/
 def rules : List Name :=
   [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_fix_or_update,
     `Nook.failed_or_error_needs_verdict, `Nook.new_needs_verdict,
@@ -25,7 +25,15 @@ def rules : List Name :=
     `Nook.next_waits_for_nothing, `Nook.next_shares_no_files,
     `Nook.next_is_highest_then_oldest, `Nook.exactly_one_is_next,
     `Nook.effective_exists, `Nook.effective_unique, `Nook.taken_over_through_two,
-    `Nook.nothing_lower_goes_first, `Nook.urgent_stops_nothing]
+    `Nook.nothing_lower_goes_first, `Nook.urgent_stops_nothing,
+    `Nook.retries_are_counted, `Nook.retry_is_below_limit, `Nook.retries_within_limit,
+    `Nook.failed_task_is_retried, `Nook.going_on_is_no_retry, `Nook.interrupted_task_goes_on,
+    `Nook.reviewed_and_passed_wait_for_person,
+    `Nook.no_retry_while_stopped, `Nook.no_retry_until_allowed,
+    `Nook.queued_retry_waits_for_person,
+    `Nook.resumed_needs_verdict, `Nook.resumes_from, `Nook.resumed_can_pass,
+    `Nook.gone_conversation_asks, `Nook.gone_conversation_can_be_retried,
+    `Nook.removed_belongs_to_nobody, `Nook.removable_states]
 
 /-- The axioms of Lean itself. -/
 def standard : List Name := [``propext, ``Classical.choice, ``Quot.sound]

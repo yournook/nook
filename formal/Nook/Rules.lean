@@ -18,7 +18,8 @@ def State.ended : State → Bool
 structure Task where
   state : State
   /-- The state from which the run that goes on began: that of a task that had ended, and that a
-  person ran again. `none` in the first run, and if nothing runs. -/
+  person or Nook ran again. `none` in the first run, if nothing runs, and in a run that resumes a
+  Passed task, because that one needs a new verdict and never goes back to Passed without it. -/
   began : Option State
   deriving DecidableEq, Repr
 
@@ -39,6 +40,11 @@ def Task.move (task : Task) (to : State) : Task where
     else if task.state.ended then some task.state
     else task.began
 
+/-- The task after a person resumed it, which moved it to the state `to`. -/
+def Task.resume (task : Task) (to : State) : Task where
+  state := to
+  began := if task.state = .passed then none else some task.state
+
 /-- A new task, if the trigger creates one. -/
 def create (trigger : Trigger) : Option Task :=
   (next none trigger).map fun state => { state, began := none }
@@ -51,6 +57,9 @@ def step (task : Task) : Event → Option Task
     if task.began = some .passed then
       (next (some task.state) .nothingChanged).map task.move
     else none
+  -- `History` in the same file does the same for a run that `StateChanged::resumes` names.
+  | .trigger .resume => (next (some task.state) .resume).map task.resume
+  | .trigger .resumeAtLimit => (next (some task.state) .resumeAtLimit).map task.resume
   | .trigger trigger => (next (some task.state) trigger).map task.move
   | .nothingHappened => if task.state = .running then task.began.map task.move else none
 
@@ -66,11 +75,10 @@ def Event.isVerdict : Event → Bool
 
 /-- What happens only because a person asked for it. `interrupted` is not in it, because the
 daemon also interrupts tasks when it stops. `update` is in it although Nook also updates a task
-before it pushes it, because it does so only with a Passed one. The rules that use this are
-about tasks in Needs review and Dropped. -/
+before it pushes it, because it does so only with a Passed one and starts no agent for it. -/
 def Trigger.isByPerson : Trigger → Bool
   | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
-  | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update => true
+  | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update | .resume | .resumeAtLimit => true
   | _ => false
 
 /-! ## Rule 1: how a task becomes Passed -/
@@ -87,7 +95,7 @@ theorem passed_in_three_ways {task after : Task} {event : Event}
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind
   | trigger trigger =>
-    cases state <;> cases trigger <;> simp_all [step, next, Task.move] <;> grind
+    cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume] <;> grind
 
 /-- No task is Passed when it is created. -/
 theorem not_created_passed {trigger : Trigger} {task : Task}
@@ -107,7 +115,8 @@ theorem began_passed_by_talk_fix_or_update {task after : Task} {event : Event}
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind [State.ended]
   | trigger trigger =>
-    cases state <;> cases trigger <;> simp_all [step, next, Task.move, State.ended] <;> grind
+    cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume, State.ended] <;>
+      grind
 
 /-- Why the third way is not about a conversation alone: a fix that changed nothing brings a
 Passed task back too. -/
@@ -133,7 +142,8 @@ theorem needsVerdict_step {task after : Task} {event : Event}
     cases state <;> simp_all [step, Task.move, Task.needsVerdict, State.ended] <;> grind
   | trigger trigger =>
     cases state <;> cases trigger <;>
-      simp_all [step, next, Task.move, Task.needsVerdict, State.ended, Event.isVerdict] <;> grind
+      simp_all [step, next, Task.move, Task.resume, Task.needsVerdict, State.ended,
+        Event.isVerdict] <;> grind
 
 theorem needsVerdict_steps {task after : Task} {events : List Event}
     (needs : task.needsVerdict) (happen : steps task events = some after)

@@ -127,6 +127,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         run_event: 1,
         runs: 1,
         previous_state: None,
+        before_resume: None,
         running_check: None,
         waiting_check: None,
         checks_passed: match state {
@@ -375,6 +376,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         issue: overview.issue.clone(),
         issue_change: overview.issue_change.clone(),
         update_conflict: overview.update_conflict.clone(),
+        other_verdict: None,
         left_running: Vec::new(),
         pulled: Vec::new(),
         made_by_setup: Vec::new(),

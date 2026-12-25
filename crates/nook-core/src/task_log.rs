@@ -12,7 +12,9 @@
 //! The first run of a task keeps its logs in the log directory of the task. A
 //! later run, such as a recheck, has a directory of its own below it, so that it
 //! does not replace the logs of an earlier one. [`run_dir`] says where, and
-//! [`step_id`] names a step so that the name is unique across runs.
+//! [`step_id`] names a step so that the name is unique across runs. If a daemon runs the checks
+//! of a run again because the one before had stopped, they have a directory below that of the
+//! run, see [`pass_dir`].
 //!
 //! A pipe would give an exact limit, but it changes how processes behave. One
 //! that outlives the step would be killed by its next write, and on macOS Node.js
@@ -386,7 +388,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{check_step, create_check_dir, run_dir, step_id, with_id};
+    use super::{check_step, create_check_dir, pass_dir, pass_step, run_dir, step_id, with_id};
     use crate::error::describe;
 
     #[test]
@@ -438,6 +440,15 @@ mod tests {
         assert_eq!(run_dir(logs, 1), logs);
         assert_eq!(run_dir(logs, 2), Path::new("/n/logs/7/run-2"));
         assert_eq!(run_dir(logs, 10), Path::new("/n/logs/7/run-10"));
+    }
+
+    #[test]
+    fn the_logs_of_a_later_pass_are_where_its_step_ids_say() {
+        let run = Path::new("/n/logs/7/run-2");
+        for (pass, step) in [(1, "check-1"), (2, "pass-2/check-1"), (3, "pass-3/check-1")] {
+            assert_eq!(pass_step(pass, "check-1"), step);
+            assert_eq!(pass_dir(run, pass).join("check-1"), run.join(step));
+        }
     }
 
     #[test]

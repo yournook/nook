@@ -2,7 +2,8 @@
 //! `nook` binary and the daemon that it starts.
 //!
 //! [`CAUSED_BY`] names the test that causes each row of the transition table,
-//! and `every_transition_is_caused_by_a_test` fails if a row has none. Each
+//! and `every_transition_is_caused_by_a_test` fails if a row has none and
+//! [`CAUSED_BY_NOTHING`] does not say that nothing can cause it yet. Each
 //! test asserts the final state and reason with `nook status --json`, and
 //! [`Fixture::assert_caused`] compares its rows with the recorded events.
 //!
@@ -106,6 +107,33 @@ const CAUSED_BY: [Row; 65] = [
     (Some(NeedsReview), Trigger::Merge, "PR #3", "merged_tasks_are_closed"),
     (Some(Passed), Trigger::Merge, "PR #1", "merged_tasks_are_closed"),
     (Some(Failed), Trigger::Merge, "PR #2", "merged_tasks_are_closed"),
+];
+
+/// The rows that nothing in Nook causes yet. Whoever makes something cause one moves it to
+/// [`CAUSED_BY`], with the test.
+#[rustfmt::skip]
+const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 21] = [
+    (Some(Failed), Trigger::AutoRetry),
+    (Some(Failed), Trigger::AutoRetryAtLimit),
+    (Some(Error), Trigger::AutoRetry),
+    (Some(Error), Trigger::AutoRetryAtLimit),
+    (Some(NeedsReview), Trigger::Resume),
+    (Some(NeedsReview), Trigger::ResumeAtLimit),
+    (Some(Passed), Trigger::Resume),
+    (Some(Passed), Trigger::ResumeAtLimit),
+    (Some(Failed), Trigger::Resume),
+    (Some(Failed), Trigger::ResumeAtLimit),
+    (Some(Error), Trigger::Resume),
+    (Some(Error), Trigger::ResumeAtLimit),
+    (Some(Dropped), Trigger::Resume),
+    (Some(Dropped), Trigger::ResumeAtLimit),
+    (Some(Queued), Trigger::ConditionMet),
+    (Some(Error), Trigger::ConditionMet),
+    (Some(Error), Trigger::ConditionMetAtLimit),
+    (Some(Queued), Trigger::ResourcesLow),
+    (Some(Verifying), Trigger::ChecksRestarted),
+    (Some(Preparing), Trigger::ConversationGone),
+    (Some(Running), Trigger::ConversationGone),
 ];
 
 /// A check that passes.
@@ -423,14 +451,15 @@ fn every_transition_is_caused_by_a_test() {
         .collect();
 
     for (from, trigger, _) in transitions() {
+        let is_caused = { CAUSED_BY.iter() }
+            .any(|row| (row.0, row.1) == (from, trigger) && tests.contains(&row.3));
         assert!(
-            CAUSED_BY
-                .iter()
-                .any(|row| (row.0, row.1) == (from, trigger) && tests.contains(&row.3)),
-            "no test causes {trigger} from {from:?}"
+            is_caused != CAUSED_BY_NOTHING.contains(&(from, trigger)),
+            "either a test causes {trigger} from {from:?}, or CAUSED_BY_NOTHING names it"
         );
     }
-    assert_eq!(CAUSED_BY.len(), transitions().count(), "a row is too many");
+    let rows = CAUSED_BY.len() + CAUSED_BY_NOTHING.len();
+    assert_eq!(rows, transitions().count(), "a row is too many");
 }
 
 #[test]

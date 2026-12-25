@@ -181,6 +181,23 @@ pub(crate) mod samples {
     use std::time::Duration;
 
     use super::{AutoRetries, Failure, RetryRule, Stop};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskState};
+
+    /// The task 1, whose first run failed because of a gate.
+    pub(crate) fn will_be_retried() -> Task {
+        Task {
+            retries: AutoRetries {
+                rule: sample_retries().rule,
+                stop: Stop {
+                    failure: Some(Failure::Check),
+                    ..Stop::default()
+                },
+                ..AutoRetries::default()
+            },
+            ..task(TaskState::Failed)
+        }
+    }
 
     /// After a gate has failed twice.
     pub(crate) fn sample_retries() -> AutoRetries {

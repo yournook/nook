@@ -7,9 +7,11 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::clean::{
-    branch_commit, check_no_changes, delete_branch, has_worktree, with_details, worktrees_on,
+    branch_commit, check_no_changes, delete_branch, forgotten, has_worktree, with_details,
+    worktrees_on,
 };
-use super::protocol::Ended;
+use super::protocol::{Ended, Problems};
+use super::rest::LEFT;
 use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::commit::commit;
@@ -75,8 +77,8 @@ pub(crate) struct Place<'a> {
     pub(crate) loaded: &'a LoadedConfig,
     /// The branch that a task starts from now.
     pub(crate) base: &'a str,
-    /// What runs in the worktree before it is removed.
-    pub(crate) teardown: Option<Teardown<'a>>,
+    /// What happens before the worktree is removed.
+    pub(crate) teardown: Teardown<'a>,
 }
 
 /// Drops the task `id`: commits what is left in its worktree to its branch, runs the
@@ -113,16 +115,16 @@ pub(crate) fn drop_task(
         ))
     })?;
     let history = store.history(id)?;
-    let (outcome, teardown_failure) = if task.never_ran() {
-        (DropOutcome::Cancelled, None)
+    let (outcome, problems) = if task.never_ran() {
+        (DropOutcome::Cancelled, Problems::default())
     } else {
         close_worktree(store, place, &task, &history)?
     };
     let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
-    let details = outcome.saved().into_iter().chain(teardown_failure.clone());
+    let details = outcome.saved().into_iter().chain(problems.details());
     let change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
     let task = store.change_state(id, change)?;
-    Ok(Ended::new(task, outcome, teardown_failure))
+    Ok(Ended::new(task, outcome, problems))
 }
 
 /// Removes the worktree that a retry made for the dropped task `id`, before the task goes
@@ -143,8 +145,8 @@ pub(crate) fn drop_again(
 ) -> Result<StateChanged, Error> {
     let _lock = ProjectLock::acquire(place.lock)?;
     let (task, history) = (store.task(id)?, store.history(id)?);
-    let (outcome, teardown_failure) = close_worktree(store, place, &task, &history)?;
-    let details = outcome.saved().into_iter().chain(teardown_failure);
+    let (outcome, problems) = close_worktree(store, place, &task, &history)?;
+    let details = outcome.saved().into_iter().chain(problems.details());
     Ok(StateChanged {
         reason: with_details(stop.reason, details),
         ..stop
@@ -190,11 +192,11 @@ pub(crate) fn close_merged(
         return Ok(None);
     }
     let history = store.history(id)?;
-    let (outcome, teardown_failure) = close_worktree(store, place, &task, &history)?;
+    let (outcome, problems) = close_worktree(store, place, &task, &history)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
-    // `was_branch_deleted` needs the one about the teardown to be the last.
+    // `was_branch_deleted` needs the problems to be the last.
     let details = outcome.saved().into_iter().chain(kept);
-    let reason = with_details(reason, details.chain(teardown_failure));
+    let reason = with_details(reason, details.chain(problems.details()));
     let change = StateChanged::new(task.state, Trigger::Merge, reason)?;
     store.change_state(id, change).map(Some)
 }
@@ -212,9 +214,12 @@ pub(crate) fn was_branch_deleted(task: &Task) -> bool {
         return false;
     };
     let details = task.reason.strip_prefix(&merged_reason(pull_request));
+    let is_about_something_else = |details: &str| {
+        let details = details.strip_prefix(" (");
+        details.is_some_and(|it| it.starts_with("the teardown ") || it.starts_with(LEFT))
+    };
     task.state == TaskState::Merged
-        && details
-            .is_some_and(|details| details.is_empty() || details.starts_with(" (the teardown "))
+        && details.is_some_and(|details| details.is_empty() || is_about_something_else(details))
 }
 
 /// Deletes the local branch `branch` of a task whose worktree was removed, if it points to
@@ -243,33 +248,50 @@ fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Optio
     Ok(Some(format!("kept the branch because {why}")))
 }
 
-/// Returns why the teardown did not succeed too. The caller holds the [`ProjectLock`].
+/// Removes the worktree of `task`, and everything else that was made only for it. Returns what
+/// did not go well too. The caller holds the [`ProjectLock`].
 fn close_worktree(
     store: &mut EventStore,
     place: &Place<'_>,
     task: &Task,
     history: &History,
-) -> Result<(DropOutcome, Option<String>), Error> {
-    let teardown = place.teardown.as_ref();
+) -> Result<(DropOutcome, Problems), Error> {
+    let closed = save_and_remove(store, place, task, history)?;
+    place.teardown.remove_rest(store, task);
+    Ok(closed)
+}
+
+fn save_and_remove(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    task: &Task,
+    history: &History,
+) -> Result<(DropOutcome, Problems), Error> {
+    let teardown = Some(&place.teardown);
     let is_listed = has_worktree(place.repo, task)?;
+    let no_worktree = (DropOutcome::NoWorktree, Problems::default());
     if !task.worktree.exists() {
         if !is_listed {
-            return Ok((DropOutcome::NoWorktree, None));
+            return Ok(no_worktree);
         }
-        let teardown_failure = tear_down(store, place.repo, task, &[], teardown)?;
-        return Ok((
-            DropOutcome::WorktreeRemoved { saved: None },
-            teardown_failure,
-        ));
+        let problems = tear_down(store, place.repo, task, &[], teardown)?;
+        return Ok((DropOutcome::WorktreeRemoved { saved: None }, problems));
     }
     if history.readiness == Readiness::Removed && !is_listed {
         // What is there now is not of this task.
-        return Ok((DropOutcome::NoWorktree, None));
+        return Ok(no_worktree);
+    }
+    if let Some(left) = forgotten(place.repo, task, history)? {
+        let problems = Problems {
+            left: Some(left),
+            ..Problems::default()
+        };
+        return Ok((DropOutcome::NoWorktree, problems));
     }
     let Found::Worktree { base_commit } =
         history.find_worktree(place.repo, task, place.index.clone(), place.base)?
     else {
-        return Ok((DropOutcome::NoWorktree, None));
+        return Ok(no_worktree);
     };
     let git = TaskGit::open(&task.worktree, place.index.clone())?;
     let settings = history.settings(place.loaded).config.worktree;
@@ -280,7 +302,7 @@ fn close_worktree(
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
     let untracked = check_no_changes(&task.worktree, &not_committed)?;
-    let teardown_failure = tear_down(store, place.repo, task, &untracked, teardown)?;
+    let problems = tear_down(store, place.repo, task, &untracked, teardown)?;
     if history.base_commit.is_none() {
         // The daemon was killed before it recorded this. A later run needs it.
         let created = WorktreeCreated {
@@ -291,7 +313,7 @@ fn close_worktree(
         store.record_worktree_created(task.id, created)?;
     }
     let saved = recorded.created.then_some(recorded.commit);
-    Ok((DropOutcome::WorktreeRemoved { saved }, teardown_failure))
+    Ok((DropOutcome::WorktreeRemoved { saved }, problems))
 }
 
 /// The untracked files and links at the `prepared` paths, which are not committed.

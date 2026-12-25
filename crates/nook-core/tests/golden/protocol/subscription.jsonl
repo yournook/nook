@@ -267,7 +267,8 @@
         "agent": "claude-code",
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
-        "at_ms": 1700000000000
+        "at_ms": 1700000000000,
+        "is_last_end": true
       },
       "retries": {
         "rule": {
@@ -568,7 +569,8 @@
         "agent": "claude-code",
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
-        "at_ms": 1700000000000
+        "at_ms": 1700000000000,
+        "is_last_end": true
       },
       "retries": {
         "rule": {

@@ -133,17 +133,14 @@ impl TaskRun<'_> {
             && let Some(conversation) = history.goes_on_in()
             && let Some(reason) = resume::is_gone(conversation, agent, history.talks()).await
         {
-            let gone = Trigger::ConversationGone;
-            let gone = StateChanged::new(TaskState::Preparing, gone, reason)?;
+            let gone = StateChanged::new(TaskState::Preparing, Trigger::ConversationGone, reason)?;
             store.change_state(task.id, gone)?;
             return Ok(());
         }
         let Some(base_commit) = self.open_worktree(task, &history).await? else {
             return Ok(());
         };
-        if !history.is_ready() {
-            self.prepare(store, task, &history).await?;
-        }
+        self.make_ready(store, task, &history, &loaded).await?;
         // Before the repository is looked at, because a person may change its settings while the
         // project is stopped. The agent would be blamed for that.
         let cancel = pin!(self.interruption());
@@ -220,6 +217,21 @@ impl TaskRun<'_> {
         Ok(())
     }
 
+    /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.
+    async fn make_ready(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        history: &History,
+        loaded: &LoadedConfig,
+    ) -> Result<(), Error> {
+        if history.is_ready() {
+            self.set_up_again(store, task, loaded).await
+        } else {
+            self.prepare(store, task, history).await
+        }
+    }
+
     /// Runs an agent to whom nobody talks. `unchanged` is as for [`agent::run`]. Returns the task
     /// as it is then, or `None` if a failure of the agent ended the run: what changed since
     /// `before` was recorded before the failure, so nothing is left to do.
@@ -280,6 +292,7 @@ impl TaskRun<'_> {
         }
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
+        self.set_up_again(store, task, &loaded).await?;
         let before = self.look_before(task).await?;
         if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
             let config = &loaded.config.worktree;
@@ -350,38 +363,50 @@ impl TaskRun<'_> {
                 contains: Vec::new(),
                 from_github: None,
             };
-            let mut taken = None;
+            let starts = Starts {
+                repo: &git_dir,
+                base: &base,
+                environment: &environment,
+            };
+            let mut started = None;
             match found {
-                Found::Worktree { base_commit } => return Ok(Some(base_commit)),
+                Found::Worktree { base_commit } => {
+                    if history.has_recorded_worktree() {
+                        return Ok(Some(base_commit));
+                    }
+                    // The daemon was killed between creating the worktree and recording that.
+                    // Without a record, nobody knows later that the worktree is the task's.
+                    if history.base_commit.is_some() {
+                        created.base_commit = base_commit;
+                        created.contains.clone_from(&history.contains);
+                    } else {
+                        started = Some(starts.find_of_branch(store, &task)?);
+                    }
+                }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
                     created.base_commit = base_commit;
                     created.contains.clone_from(&history.contains);
                 }
-                Found::Nothing => {
-                    let starts = Starts {
-                        repo: &git_dir,
-                        base: &base,
-                        environment: &environment,
-                    };
-                    match starts.find(store, &task)? {
-                        Start::Conflict(conflict) => {
-                            store.record_start_conflict(task.id, conflict)?;
-                            return Ok(None);
-                        }
-                        Start::At(built_on) => {
-                            worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
-                            created.base_commit.clone_from(&built_on.start);
-                            created.contains = task.needs();
-                            created.from_github.clone_from(&built_on.from_github);
-                            taken = Some(built_on).filter(|it| !it.of.is_empty());
-                        }
+                Found::Nothing => match starts.find(store, &task)? {
+                    Start::Conflict(conflict) => {
+                        store.record_start_conflict(task.id, conflict)?;
+                        return Ok(None);
                     }
-                }
+                    Start::At(built_on) => {
+                        worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
+                        started = Some(built_on);
+                    }
+                },
+            }
+            if let Some(built_on) = &started {
+                created.base_commit.clone_from(&built_on.start);
+                created.contains = task.needs();
+                created.from_github.clone_from(&built_on.from_github);
             }
             let base_commit = created.base_commit.clone();
             store.record_worktree_created(task.id, created)?;
-            if let Some(taken) = taken {
+            if let Some(taken) = started.filter(|it| !it.of.is_empty()) {
                 store.record_changes_taken(task.id, taken)?;
             }
             Ok(Some(base_commit))
@@ -409,7 +434,52 @@ impl TaskRun<'_> {
             environment: &self.environment,
             logs: &self.logs(task),
         };
-        worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
+        worktree::prepare(self.supervisor, store, preparation, self.interruption()).await?;
+        // The setup has just run. Usually there is no note.
+        let _ = std::fs::remove_file(self.nook.setup_again(self.project, task.id));
+        Ok(())
+    }
+
+    /// Runs the setup of `task` again if Nook has removed output since that it may have made. If
+    /// this fails, the next run tries it again.
+    ///
+    /// `loaded` has the settings that the worktree was prepared with, and its setup is the one
+    /// that runs. Only if it does not succeed, the one that a new task would get now is tried, or
+    /// else a setup that was corrected would never run here.
+    async fn set_up_again(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        loaded: &LoadedConfig,
+    ) -> Result<(), Error> {
+        let note = self.nook.setup_again(self.project, task.id);
+        if !note.exists() {
+            return Ok(());
+        }
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, "the setup", cancel).await?;
+        let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
+        let index = self.nook.task_index(self.project, id);
+        let opened = spawn_blocking(move || {
+            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            Ok::<_, Error>((Arc::new(git), worktree::main_worktree(&git_dir)?))
+        });
+        let (git, repo) = opened.await.expect("opening the worktree does not panic")?;
+        let history = store.history(task.id)?;
+        let preparation = Preparation {
+            task,
+            project: self.project,
+            repo: &repo,
+            config: &loaded.config.worktree,
+            earlier: history.placed.as_ref(),
+            has_run: true,
+            environment: &self.environment,
+            logs: &self.logs(task),
+        };
+        let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
+        worktree::set_up_again(self.supervisor, store, preparation, &git, now, cancel).await?;
+        std::fs::remove_file(&note)
+            .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
 
     /// The environment for the agent of `task`, in which Git does not push. The setup, the
@@ -501,14 +571,16 @@ impl TaskRun<'_> {
         let (supervisor, project) = (Arc::clone(self.supervisor), self.project.clone());
         let environment = self.environment.clone();
         let logs = self.nook.task_logs(self.project, id);
+        let nook = self.nook.clone();
         with_store(self.stores, self.project, move |store| {
-            let teardown = loaded.config.teardown.clone().map(|config| Teardown {
+            let teardown = Teardown {
+                nook: &nook,
                 supervisor: &supervisor,
                 project: &project,
-                config,
+                config: loaded.config.teardown.clone(),
                 environment,
                 logs,
-            });
+            };
             let place = worktree::Place {
                 lock: &lock,
                 repo: &git_dir,

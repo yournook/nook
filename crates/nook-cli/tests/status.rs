@@ -501,6 +501,7 @@ fn left(pid: u32, command: &str) -> LeftProcess {
     LeftProcess {
         pid,
         command: command.to_owned(),
+        started: Some("Fri Dec 25 09:01:02 2026".to_owned()),
     }
 }
 

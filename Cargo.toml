@@ -43,7 +43,7 @@ nix = { version = "0.32", features = ["process"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 proptest = "1"
 pty-process = { version = "0.5", features = ["async"] }
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["fs", "process"] }
 sha2 = "0.10"
 strum = { version = "0.28", features = ["derive"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }

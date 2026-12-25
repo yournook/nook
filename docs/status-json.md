@@ -291,6 +291,7 @@ If the command fails, for example because the task does not exist, it prints not
     },
     "pull_request_unreachable": null,
     "push_failed": null,
+    "issue_write_failed": null,
     "left_running": [
       {
         "step": "check-1",
@@ -299,7 +300,8 @@ If the command fails, for example because the task does not exist, it prints not
         "processes": [
           {
             "pid": 4242,
-            "command": "java GradleDaemon"
+            "command": "java GradleDaemon",
+            "started": "Fri Dec 25 09:01:02 2026"
           }
         ]
       }
@@ -365,6 +367,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
+| `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
@@ -410,11 +413,11 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. If the daemon stopped during the checks and the next one ran them again, the new ones have `pass-2/` before `check-<number>`, such as `run-2/pass-2/check-1`, and `pass-3/` the next time. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. If the daemon stopped during the checks and the next one ran them again, the new ones have `pass-2/` before `check-<number>`, such as `run-2/pass-2/check-1`, and `pass-3/` the next time. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. Both also have `setup` if Nook had [removed build output](security-model.md#what-nook-protects) before. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
 | `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. For a moment, a check that has just started can have its `step` here. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
-| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |
+| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. If [a second setup](security-model.md#what-nook-protects) writes to the file, at most 48 MiB of the first one stay, and `[nook: output over 48 MiB was cut off here, to leave room for what follows]` marks the place. |
 
 ## The pull request of `nook task pr`
 

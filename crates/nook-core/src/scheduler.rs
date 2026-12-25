@@ -43,6 +43,8 @@ mod fix;
 mod follow;
 mod interrupt;
 mod issue;
+mod issue_report;
+mod leftovers;
 mod next_start;
 mod note_issue;
 mod plan_issues;
@@ -52,6 +54,7 @@ mod pull_request;
 mod push;
 mod queue;
 mod recheck;
+mod reclaim;
 mod request;
 mod restart;
 mod resume;
@@ -91,6 +94,7 @@ use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_dir;
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
@@ -130,6 +134,8 @@ struct Inner {
     to_push: Notify,
     /// Wakes the one that starts tasks by itself: one may have failed, or a project started.
     to_start: Notify,
+    /// Wakes the one that looks for what tasks left behind, after a task was closed.
+    closed: Notify,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
@@ -249,6 +255,7 @@ impl Scheduler {
             pushed: Notify::new(),
             to_push: Notify::new(),
             to_start: Notify::new(),
+            closed: Notify::new(),
             restart: Notify::new(),
             issues: Mutex::new(()),
         }))
@@ -343,9 +350,15 @@ impl Scheduler {
     /// Tells those who wait that a task may have ended, and starts queued tasks,
     /// because a slot may have become free during the pause, or one task fewer needs review.
     /// An update before a push may have waited for that too.
-    fn after_closing(&self, project: &ProjectName) {
+    ///
+    /// What the task left behind is looked for only if `is_closed`. That takes a while, and a
+    /// merged task that cannot be closed is tried again every minute.
+    fn after_closing(&self, project: &ProjectName, is_closed: bool) {
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
+        if is_closed {
+            self.0.closed.notify_one();
+        }
         self.start_queued_of_now(project);
     }
 
@@ -421,6 +434,11 @@ impl Scheduler {
                 "could not record how the task ended"
             );
         }
+        // A dropped task that was retried can have been dropped again. Nobody can go on with it
+        // before the controls are gone.
+        let id = task.id;
+        let state = self.with_store(&project, move |store| Ok(store.task(id)?.state));
+        let is_closed = state.await.is_ok_and(TaskState::is_closed);
         if let Some(running) = self.running().as_mut() {
             let key = (project.clone(), task.id);
             // A task that waits again because of a conflict can run again before this, with
@@ -430,6 +448,9 @@ impl Scheduler {
             if running.controls.get(&key).is_some_and(is_of_this_run) {
                 running.controls.remove(&key);
             }
+        }
+        if is_closed {
+            self.0.closed.notify_one();
         }
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
@@ -475,6 +496,7 @@ impl Scheduler {
                 hooks,
                 ..
             } = &*self.0;
+            let temporary = task_dir::create(nook, project, task.id)?;
             let run = TaskRun {
                 nook,
                 stores,
@@ -484,7 +506,8 @@ impl Scheduler {
                 interrupted,
                 project,
                 git_dir: registered.git_dir,
-                environment: environment.with_overrides(&loaded.config.env),
+                environment: { environment.with_overrides(&loaded.config.env) }
+                    .with_temporary(temporary),
                 daemon_environment: environment,
                 loaded,
             };

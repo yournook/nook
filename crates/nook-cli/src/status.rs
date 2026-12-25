@@ -27,12 +27,12 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
-use nook_client as client;
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
 };
+use nook_client::{self as client, Address};
 
-use crate::{Here, terminal};
+use crate::{Here, host, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
@@ -112,13 +112,14 @@ pub struct Pushed {
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
 pub fn status(
+    daemon: &Address,
     StatusArgs {
         task_id: id,
         closed,
         json,
     }: StatusArgs,
 ) -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
         let task = here.details(id)?;
         if json {
@@ -129,7 +130,7 @@ pub fn status(
             };
             to_json(&here.project, One { task })?
         } else {
-            details(&task, SystemTime::now())
+            details(daemon, &task, SystemTime::now())
         }
     } else {
         let request = Request::ListTasks {
@@ -159,10 +160,12 @@ pub fn status(
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
-            let mut text = stop.as_deref().map_or_else(String::new, stop_text);
-            text += &list(&here.label, &tasks, next.as_ref());
+            let mut text =
+                { stop.as_deref() }.map_or_else(String::new, |stop| stop_text(daemon, stop));
+            text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
-                let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
+                let issues = issues_text(&issues, SystemTime::now());
+                let _ = write!(text, "\n{issues}");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -215,14 +218,15 @@ pub fn indented(text: &str) -> String {
 }
 
 /// That the project is stopped, why, and how to start it again.
-fn stop_text(stop: &Stop) -> String {
+fn stop_text(daemon: &Address, stop: &Stop) -> String {
     let ago = age(stop.at, SystemTime::now());
     let stop = one_line(&stop.to_string());
-    format!("{stop}\nstopped {ago} ago, {HOW_TO_START}\n\n")
+    let how = host::commands_in(daemon, HOW_TO_START);
+    format!("{stop}\nstopped {ago} ago, {how}\n\n")
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
-fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
+fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
     let now = SystemTime::now();
     let project = one_line(project);
     if tasks.is_empty() {
@@ -239,8 +243,9 @@ fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
         let plural = if closed.len() == 1 { "" } else { "s" };
         let _ = writeln!(
             text,
-            "\n{} closed task{plural}, see `nook status --closed`",
-            closed.len()
+            "\n{} closed task{plural}, see `{}`",
+            closed.len(),
+            host::command_for(daemon, "status --closed")
         );
     }
     text
@@ -368,7 +373,7 @@ fn pull_request_line(
     state.to_owned()
 }
 
-fn details(details: &TaskDetails, now: SystemTime) -> String {
+fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     // Every field, so that the compiler asks about each new one.
     let TaskDetails {
         task,
@@ -399,6 +404,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        issue_write_failed: _,
         update_conflict: _,
         other_verdict: _,
         left_running,
@@ -406,7 +412,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         made_by_setup,
         logs,
     } = details;
-    let facts = facts(details, now);
+    let facts = facts(daemon, details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
     text += &agent_sections(agent_runs);
@@ -472,7 +478,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
 }
 
 /// The facts at the top of the details, in one table.
-fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
+fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     let TaskDetails {
         task,
         worktree,
@@ -505,11 +511,12 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
-    let [priority, queue, needs_you] = queue::facts(task, now);
+    let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
+    let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
-        needs_you,
+        (needs_you, ways_out.map(named)),
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
@@ -529,6 +536,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
                 .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
         ),
         ("issue now", details.about_issue()),
+        ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.

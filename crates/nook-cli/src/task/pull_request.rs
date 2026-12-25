@@ -3,13 +3,13 @@
 use anyhow::bail;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Args, ValueEnum};
-use nook_client as client;
 use nook_client::text::one_line;
+use nook_client::{self as client, Address};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
 use nook_core::task::{TaskId, TaskState};
 
-use crate::{Here, status, terminal};
+use crate::{Here, host, status, terminal};
 
 /// Push a passed task and open its pull request on GitHub.
 ///
@@ -136,11 +136,11 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
         Response::PullRequestPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
     };
-    if let Some(reason) = plan.target.early.as_ref().filter(|_| !early) {
+    if let Some(reason) = too_early(&here.daemon, &plan).filter(|_| !early) {
         bail!(
             "it is too early for a pull request of task {id}, so nothing was pushed: {}; open it \
              all the same with --early",
-            one_line(reason)
+            one_line(&reason)
         );
     }
     if let Some(title) = title
@@ -149,7 +149,7 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
         plan.title = title;
     }
     if !json {
-        terminal::print(&plan_summary(&plan, draft))?;
+        terminal::print(&plan_summary(&here.daemon, &plan, draft))?;
     }
     let request = Request::OpenPullRequest {
         project: here.name(),
@@ -169,8 +169,14 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
     terminal::print(&format!("\n{}\n", one_line(&pull_request.url)))
 }
 
+/// Why it is too early for what `plan` does, if it is.
+fn too_early(daemon: &Address, plan: &Plan) -> Option<String> {
+    let early = plan.target.early.as_deref();
+    early.map(|early| host::commands_in(daemon, early))
+}
+
 /// What is pushed where, and what Nook writes into a new pull request.
-fn plan_summary(plan: &Plan, draft: bool) -> String {
+fn plan_summary(daemon: &Address, plan: &Plan, draft: bool) -> String {
     let target = &plan.target;
     let commits = match plan.from_base {
         0 => plan.commits.to_string(),
@@ -191,7 +197,8 @@ fn plan_summary(plan: &Plan, draft: bool) -> String {
         ["into", &into],
         ["title", &plan.title],
     ];
-    facts.extend(target.early.as_deref().map(|early| ["too early", early]));
+    let early = too_early(daemon, plan);
+    facts.extend(early.as_deref().map(|early| ["too early", early]));
     let facts: Vec<_> = { facts.into_iter() }
         .map(|fact| fact.map(one_line))
         .collect();
@@ -294,4 +301,44 @@ pub fn close_pull_request(here: &mut Here, args: ClosePrArgs) -> anyhow::Result<
     })?;
     println!("closed pull request #{} of task {id}", open.number);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_client::ssh::Host;
+    use nook_core::paths::NookDir;
+    use nook_core::pull_request::{Plan, Target};
+
+    use super::plan_summary;
+
+    #[test]
+    fn a_plan_that_is_too_early_names_the_command_for_the_same_machine() {
+        let plan = Plan {
+            target: Target {
+                repository: "octo/app".to_owned(),
+                base: "main".to_owned(),
+                commit: "c0ffee".to_owned(),
+                pull_request: Some(5),
+                early: Some("`nook task update 3` brings the branch up to date".to_owned()),
+            },
+            branch: "nook/3".to_owned(),
+            commits: 1,
+            from_base: 0,
+            title: "Name `nook status`".to_owned(),
+            body: String::new(),
+        };
+        let nook = NookDir::new("/home/me/.nook");
+        let build = Host::new("build", &nook).expect("the name is valid");
+
+        let here = plan_summary(&(&nook).into(), &plan, false);
+        let there = plan_summary(&build.into(), &plan, false);
+
+        assert!(here.contains("`nook task update 3`"), "{here}");
+        assert!(
+            there.contains("`nook --host build task update 3`"),
+            "{there}"
+        );
+        // What the user wrote stays.
+        assert!(there.contains("Name `nook status`"), "{there}");
+    }
 }

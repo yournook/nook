@@ -12,6 +12,8 @@
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── last-project                      # the project whose board was open last
+//! ├── last-project@<host>               # the same for the daemon of another machine
+//! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
 //! ├── projects/<project>/
@@ -20,11 +22,18 @@
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start
+//! │   ├── setup-<task-id>           # the setup has to run again, because Nook
+//! │                                    # removed output that it may have made
+//! │   ├── trial-left.json           # what the trials of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
 //! │                                    # a later run has the same in run-<n>/
 //! │   └── diffs/<task-id>.diff          # what the task changed
+//! ├── tmp/<project>/
+//! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
+//! │   │                                # no process that the task started needs it
+//! │   └── trial/<number>/           # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -142,6 +151,19 @@ impl NookDir {
         self.root.join("last-project")
     }
 
+    /// The same as [`NookDir::last_project`] for the daemon of another machine.
+    #[must_use]
+    pub fn last_project_on(&self, host: &str) -> PathBuf {
+        let host = host.replace('/', "_");
+        self.root.join(format!("last-project@{host}"))
+    }
+
+    /// How the sockets begin through which `ssh` shares a login to another machine.
+    #[must_use]
+    pub fn ssh_control(&self) -> PathBuf {
+        self.root.join("ssh-")
+    }
+
     /// The file with the last answer to whether there is a newer version.
     pub(crate) fn update_check(&self) -> PathBuf {
         self.root.join("update-check.json")
@@ -207,11 +229,41 @@ impl NookDir {
             .join(format!("{id}.diff"))
     }
 
+    /// The file that says that the setup of task `id` has to run again.
+    #[must_use]
+    pub(crate) fn setup_again(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("setup-{id}"))
+    }
+
+    /// The directory for the temporary files of task `id`. It is short, because programs make
+    /// sockets in it, whose path can have 103 bytes on macOS.
+    #[must_use]
+    pub fn task_tmp(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.tmp().join(project.as_str()).join(id.to_string())
+    }
+
+    /// The directory that has a directory for the temporary files of each project.
+    pub(crate) fn tmp(&self) -> PathBuf {
+        self.root.join("tmp")
+    }
+
     /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
     /// it. In it, the trial has the paths that a task has in this one.
     #[must_use]
     pub(crate) fn trial(&self, project: &ProjectName) -> Self {
         Self::new(self.root.join("trials").join(project.as_str()))
+    }
+
+    /// The directory that has one for the temporary files of each trial of `project`. It can have
+    /// to stay after a trial, as that of a task does.
+    pub(crate) fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
+        self.tmp().join(project.as_str()).join("trial")
+    }
+
+    /// The file that names the processes that a trial of `project` left. The commands of the trial
+    /// never write near it.
+    pub(crate) fn trial_left(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("trial-left.json")
     }
 
     /// The directory holding the task worktrees of `project`.
@@ -261,15 +313,29 @@ mod tests {
             Path::new("/n/projects/app/diffs/7.diff")
         );
         assert_eq!(
+            nook.task_tmp(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/tmp/app/7")
+        );
+        assert_eq!(
+            nook.setup_again(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/projects/app/setup-7")
+        );
+        assert_eq!(
             nook.project_lock(&project),
             Path::new("/n/projects/app/git.lock")
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.last_project(), Path::new("/n/last-project"));
+        let on_build = nook.last_project_on("ssh://build/");
+        assert_eq!(on_build, Path::new("/n/last-project@ssh:__build_"));
+        assert_eq!(nook.ssh_control(), Path::new("/n/ssh-"));
         assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
         assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
+        assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));
+        let left = nook.trial_left(&project);
+        assert_eq!(left, Path::new("/n/projects/app/trial-left.json"));
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         let branch = BranchName::parse(repo.path(), "feature/login").unwrap();

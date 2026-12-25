@@ -19,7 +19,7 @@ use std::io;
 use std::path::Path;
 use std::pin::{Pin, pin};
 
-use nook_agent::{Arg, ReachedLimit, Start, StartContext};
+use nook_agent::{Arg, ReachedLimit, Start, StartContext, Temporary};
 use nook_shell::Rules;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
@@ -43,6 +43,7 @@ use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_dir;
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
@@ -578,6 +579,10 @@ async fn command<'h, 'a>(
                 args,
                 sandbox: run.agent.sandbox.as_ref(),
                 environment: run.environment.variables(),
+                temporary: run.environment.temporary().map(|dir| Temporary {
+                    dir,
+                    mark: task_dir::MARK,
+                }),
                 worktree: &run.task.worktree,
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,

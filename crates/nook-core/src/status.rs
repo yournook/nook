@@ -162,6 +162,9 @@ pub struct TaskDetails {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// Why the issue does not have the current state of the task, if Nook tried to write it
+    /// there and failed. It tries again.
+    pub issue_write_failed: Option<String>,
     /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
     /// there is one. Only the daemon needs it, to plan a fix.
     #[serde(skip)]
@@ -460,6 +463,17 @@ pub struct LeftRunning {
     pub processes: Vec<LeftProcess>,
 }
 
+impl LeftRunning {
+    /// Adds this to `steps`, which has one entry for each step. Two setups of one run are one
+    /// step, and so are two teardowns.
+    pub(crate) fn add_to(self, steps: &mut Vec<Self>) {
+        match steps.iter_mut().find(|earlier| earlier.step == self.step) {
+            Some(earlier) => earlier.processes.extend(self.processes),
+            None => steps.push(self),
+        }
+    }
+}
+
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
@@ -500,15 +514,17 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
+    let report = store.issue_report(id)?;
     let cannot_resume = resume::why_not(&task, &history);
     Ok(TaskDetails {
+        issue_write_failed: report.and_then(|report| report.problem),
         cannot_resume,
         ..describe(task, logs, history)
     })
 }
 
-/// Describes `task`, whose log directory is `logs`. `history` ends with its state. It does not
-/// look whether the task can be resumed.
+/// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
+/// [`details`] says whether its issue could be written to and whether it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let dir = logs;
@@ -538,6 +554,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
+        issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),
         other_verdict: Some(task.verdict_state()).filter(|&state| state != task.state),
         issue: task.issue.clone(),
@@ -630,8 +647,11 @@ fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>,
         }
         all_unfinished.extend(unfinished_checks(number, run, &ended, &files, current));
         let state = current.map(|task| task.state);
+        // In a recheck and a conversation, the setup can run in the state of the next step.
+        let is_set_up = run.is_set_up || files.iter().any(|files| files.step != Step::Setup);
         let files = files.into_iter();
-        all_logs.extend(files.map(|files| step_log(files, number, run, &ended, state)));
+        let logs = files.map(|files| step_log(files, number, run, &ended, is_set_up, state));
+        all_logs.extend(logs);
     }
     (all_unfinished, all_logs)
 }
@@ -678,13 +698,14 @@ fn unfinished_checks(
 }
 
 /// Describes the log `files` of a step of `run`, the `number`th. `ended` are the results of
-/// its checks, and `state` is the state of the task if the run is the last one, and `None`
-/// if it is over.
+/// its checks, `is_set_up` says whether something came after its setup, and `state` is the
+/// state of the task if the run is the last one, and `None` if it is over.
 fn step_log(
     files: LogFiles,
     number: u32,
     run: &Run,
     ended: &[&CheckResult],
+    is_set_up: bool,
     state: Option<TaskState>,
 ) -> StepLog {
     use TaskState::{Preparing, Running, Verifying};
@@ -700,7 +721,10 @@ fn step_log(
         state.is_none_or(|state| !state.is_pending() && !active.contains(&state))
     };
     let (name, ended) = match step {
-        Step::Setup => (Some("setup"), past(&[Preparing])),
+        Step::Setup => (
+            Some("setup"),
+            is_set_up || past(&[Preparing, Running, Verifying]),
+        ),
         Step::Agent => (Some("agent"), past(&[Preparing, Running])),
         Step::Check(position) => {
             let is_next = position == ended.len() + 1;
@@ -743,9 +767,9 @@ mod tests {
     use crate::config::RiskLevel;
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-        CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, NoteIssue, OtherTask,
-        PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged,
-        TaskCreated, Verdict,
+        CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
+        OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
+        StateChanged, TaskCreated, Verdict,
     };
     use crate::fix::{self, Fault};
     use crate::logging::logged;
@@ -927,6 +951,52 @@ mod tests {
     }
 
     #[test]
+    fn a_setup_that_runs_again_has_ended_only_once_its_run_has_gone_on() {
+        let mut fixture = Fixture::new();
+        let write_setup = |fixture: &Fixture, run| {
+            let dir = task_log::run_dir(&fixture.logs, run);
+            fs::create_dir_all(&dir).unwrap();
+            for stream in ["stdout", "stderr"] {
+                fs::write(dir.join(format!("setup.{stream}")), "").unwrap();
+            }
+        };
+        let setup_ended = |fixture: &Fixture| {
+            let mut logs = fixture.details().logs.into_iter();
+            logs.rfind(|log| log.name == "setup").unwrap().ended
+        };
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 2);
+        assert!(!setup_ended(&fixture), "it runs in a recheck");
+        fixture.plan(&[("test", Fail)]);
+        assert!(setup_ended(&fixture), "the checks come next");
+        fixture.change(Trigger::ChecksRestarted);
+        assert!(setup_ended(&fixture), "only the checks begin again");
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 3);
+        fixture.change(Trigger::ChecksRestarted);
+        assert!(!setup_ended(&fixture), "it was interrupted and runs again");
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.retry(Trigger::Talk, TaskState::Running, true);
+        write_setup(&fixture, 4);
+        assert!(!setup_ended(&fixture), "it runs before a conversation");
+        fixture.agent_says(4, "");
+        assert!(setup_ended(&fixture), "the agent runs");
+        fixture.change(Trigger::AgentFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 5);
+        fixture.change(Trigger::CheckFailed);
+        assert!(setup_ended(&fixture), "it failed");
+    }
+
+    #[test]
     fn a_gate_runs_since_its_log_was_created() {
         let mut fixture = Fixture::new();
         fixture.change(Trigger::PreparationSucceeded);
@@ -1050,6 +1120,40 @@ mod tests {
         fixture.change(Trigger::Drop);
         let details = fixture.details();
         assert_eq!(logs(&details), [("teardown", 1, "teardown", true)]);
+    }
+
+    /// Two setups can run in one run, with one log.
+    #[test]
+    fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
+        let mut fixture = Fixture::new();
+        let left = |fixture: &mut Fixture, pid| {
+            let process = LeftProcess {
+                pid,
+                command: "server".to_owned(),
+                started: None,
+            };
+            let left = ProcessesLeft {
+                step: "setup".to_owned(),
+                processes: vec![process],
+            };
+            let recorded = fixture.store.record_processes_left(fixture.task.id, left);
+            recorded.unwrap();
+        };
+        left(&mut fixture, 41);
+        left(&mut fixture, 42);
+        fixture.change(Trigger::PreparationFailed);
+        fixture.retry(Trigger::Retry, TaskState::Preparing, false);
+        left(&mut fixture, 43);
+
+        let entries = fixture.details().left_running.into_iter();
+        let entries: Vec<_> = entries
+            .map(|left| {
+                let ids: Vec<_> = left.processes.iter().map(|process| process.pid).collect();
+                (left.step, ids)
+            })
+            .collect();
+        let expected = [("setup", vec![41, 42]), ("run-2/setup", vec![43])];
+        assert_eq!(entries, expected.map(|(step, ids)| (step.to_owned(), ids)));
     }
 
     #[test]

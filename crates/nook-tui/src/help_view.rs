@@ -6,6 +6,7 @@ use ratatui::layout::Rect;
 use crate::app::App;
 use crate::form_view::centered;
 use crate::help::Topic;
+use crate::machine::Machine;
 use crate::parts::{Button, columns};
 use crate::text::wrap_words;
 use crate::theme::Hue;
@@ -67,7 +68,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let link = inside.take_bottom(u16::try_from(url.len()).unwrap_or(0));
     ui.page_link(link, &url);
     inside.take_bottom(1);
-    if !meanings(&mut ui, inside, topic) {
+    if !meanings(&mut ui, inside, topic, &app.machine) {
         ui.hint(frame, "a larger window shows more");
     }
 }
@@ -99,7 +100,7 @@ fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
 
 /// What the words, the marks, and the keys of `topic` mean. Returns whether `area` has
 /// room for all of it.
-fn meanings(ui: &mut Ui<'_>, area: Rect, topic: Topic) -> bool {
+fn meanings(ui: &mut Ui<'_>, area: Rect, topic: Topic, machine: &Machine) -> bool {
     let theme = ui.theme();
     let mut canvas = ui.canvas.within(area);
     let room = usize::from(area.width.saturating_sub(TEXT_AT));
@@ -108,7 +109,8 @@ fn meanings(ui: &mut Ui<'_>, area: Rect, topic: Topic) -> bool {
         y += u16::from(at > 0);
         for meaning in *group {
             canvas.put(area.x, y, meaning.term, theme.bold(meaning.hue));
-            for line in wrap_words(meaning.text, room, usize::from(area.height)) {
+            let text = machine.commands_in(meaning.text);
+            for line in wrap_words(&text, room, usize::from(area.height)) {
                 canvas.put(area.x + TEXT_AT, y, &line, theme.fg(Hue::Text));
                 y += 1;
             }

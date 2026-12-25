@@ -258,6 +258,7 @@ mod tests {
             args: &args,
             sandbox: None,
             environment: &BTreeMap::from_iter(home),
+            temporary: None,
             worktree: Path::new("/w"),
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),

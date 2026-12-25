@@ -58,6 +58,13 @@ pub enum Ended {
 /// persistent failure such as running out of descriptors does not spin.
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 
+/// How often is looked for build output that no task needs any more.
+const RECLAIM_INTERVAL: Duration = Duration::from_mins(10);
+
+/// How often is looked for what tasks left behind if none is closed. It is only some megabytes for
+/// each task, and most of it goes when a task is closed.
+const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
+
 /// The longest socket path that binds, in bytes without the terminating NUL:
 /// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
 /// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
@@ -273,12 +280,13 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass,
-    /// follows the pull requests on GitHub, finds out how much of a plan is used while a
-    /// client shows it, and serves clients until `SIGTERM` or `SIGINT`, or until a client of
-    /// a newer protocol version meets a daemon with no active task. Then it removes the
-    /// socket, starts no more queued tasks, shuts the supervisor down, lets the tasks it
-    /// stopped record how they ended, and returns. Open connections end when it returns. The
+    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
+    /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
+    /// tasks no longer need, also what an earlier daemon had no time for, finds out how much of a
+    /// plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
+    /// until a client of a newer protocol version meets a daemon with no active task. Then it
+    /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
+    /// it stopped record how they ended, and returns. Open connections end when it returns. The
     /// lock is released when the daemon is dropped on return.
     ///
     /// It also ends once no task is active after a client has asked for
@@ -298,6 +306,12 @@ impl Daemon {
         // Dropping it aborts it too. A start that goes on finds the scheduler closed.
         let mut starting = JoinSet::new();
         starting.spawn(self.scheduler.clone().start_planned_tasks());
+        let scheduler = self.scheduler.clone();
+        on_github.spawn(scheduler.report_to_issues(self.follow_interval));
+        let mut reclaiming = JoinSet::new();
+        let scheduler = self.scheduler.clone();
+        reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
+        reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

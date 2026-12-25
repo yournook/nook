@@ -340,9 +340,11 @@ mod tests {
         assert_left(&[again.concat(), fails()], &["a"]);
         assert_left(&[lost_a(), retry("b"), fails()], &[]);
         assert_left(&[lost_a(), resume(Some("Fix it")), fails()], &[]);
-        // A fix has only its own text.
+        // The text of a fix has everything that the user asked for.
         let fix = begins(Failed, Trigger::Fix, Some("Written by Nook"));
-        assert_left(&[lost_a(), fix, fails()], &["a"]);
+        assert_left(&[lost_a(), fix.clone(), fails()], &[]);
+        let not_started = runs(vec![prompted(), step(Running, Trigger::AgentFailed)]);
+        assert_left(&[lost_a(), fix, not_started], &["a"]);
         // An agent on a terminal can start without a text, also after one that had one.
         let silent = runs(vec![group(), step(Running, Trigger::AgentFailed)]);
         assert_left(&[lost_a(), resume(None), silent.clone()], &["a"]);

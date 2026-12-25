@@ -9,7 +9,8 @@
     "processes": [
       {
         "pid": 4242,
-        "command": "java GradleDaemon"
+        "command": "java GradleDaemon",
+        "started": "Fri Dec 25 09:01:02 2026"
       }
     ]
   }

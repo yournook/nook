@@ -1,0 +1,207 @@
+ nook on build · app  ? help        6 need you  4/4 running  1 queued  3 closed
+  build              │
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
+                     │ API client from t… every check passed, but lint: pa… 50m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+                     │e customer list as… test: exit code 101               25m
+ ●2 api              │oads to a backgrou… agent: exit code 1                 1h
+    ?2  ▸1  ✓1       │
+                     │ssages in the side… setup                              0s
+  3 website          │tings page          the agent works                   21m
+    ✓1               │h results by newes… the agent works                    8m
+                     │nd-written date pa… gate 2 of 4: lint                  1m
+  4 docs             │
+    no open tasks    │ngelog for 0.4.0    waits for a slot                   1m
+                     │
+                     │gger in the mailer  every check passed                 5h
+                     │sed feature flags   every check passed                 1d
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-7 dim
+0:9-13 bold
+0:15-15 dim
+0:17-19 bold
+0:22-22 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:2-6 bold
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:22-29 dim
+2:31-32 dim
+2:34-36 dim
+2:38-40 dim
+2:42-46 dim
+2:48-52 dim
+2:54-60 dim
+2:62-64 dim
+2:66-70 dim
+2:72-74 dim
+2:76-78 dim
+3:21-21 bold
+3:23-25 dim
+3:27-32 dim
+3:34-37 dim
+3:39-40 dim
+3:42-46 dim
+3:48-52 dim
+3:54-60 dim
+3:62-64 dim
+3:66-70 dim
+3:72-74 dim
+3:76-78 dim
+4:0-0 bold
+4:2-2 dim
+4:4-6 bold
+4:21-21 bold
+4:22-25 dim
+4:27-30 dim
+4:32-34 dim
+4:36-40 dim
+4:42-44 dim
+4:46-49 dim
+4:51-57 dim
+4:59-65 dim
+4:77-78 dim
+5:0-0 bold
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 bold
+5:22-27 dim
+5:29-33 dim
+5:35-40 dim
+5:42-46 dim
+5:48-52 dim
+5:54-60 dim
+5:62-64 dim
+5:66-69 dim
+5:71-74 dim
+5:77-78 dim
+6:21-21 bold
+6:22-22 dim
+6:24-31 dim
+6:33-36 dim
+6:38-40 dim
+6:42-46 dim
+6:48-51 dim
+6:53-56 dim
+6:58-60 dim
+6:76-78 dim
+7:1-1 bold
+7:2-2 dim
+7:21-21 bold
+7:22-25 dim
+7:27-28 dim
+7:30-30 dim
+7:32-40 dim
+7:42-47 dim
+7:49-52 dim
+7:54-57 dim
+7:59-59 dim
+7:77-78 dim
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:21-21 bold
+9:21-21 bold
+9:22-27 dim
+9:29-30 dim
+9:32-34 dim
+9:36-40 dim
+9:42-46 dim
+9:77-78 dim
+10:2-2 dim
+10:21-21 bold
+10:22-26 dim
+10:28-31 dim
+10:42-44 dim
+10:46-50 dim
+10:52-56 dim
+10:76-78 dim
+11:21-21 bold
+11:22-22 dim
+11:24-30 dim
+11:32-33 dim
+11:35-40 dim
+11:42-44 dim
+11:46-50 dim
+11:52-56 dim
+11:77-78 dim
+12:21-21 bold
+12:22-31 dim
+12:33-36 dim
+12:38-40 dim
+12:42-45 dim
+12:47-47 dim
+12:49-50 dim
+12:52-53 dim
+12:55-58 dim
+12:77-78 dim
+13:2-2 dim
+13:21-21 bold
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 bold
+14:22-27 dim
+14:29-31 dim
+14:33-37 dim
+14:42-46 dim
+14:48-50 dim
+14:52-52 dim
+14:54-57 dim
+14:77-78 dim
+15:21-21 bold
+16:21-21 bold
+16:22-25 dim
+16:27-28 dim
+16:30-32 dim
+16:34-39 dim
+16:42-46 dim
+16:48-52 dim
+16:54-59 dim
+16:77-78 dim
+17:21-21 bold
+17:22-24 dim
+17:26-32 dim
+17:34-38 dim
+17:42-46 dim
+17:48-52 dim
+17:54-59 dim
+17:77-78 dim
+18:21-21 bold
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:52-52 bold
+23:63-65 bold

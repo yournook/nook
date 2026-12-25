@@ -34,10 +34,20 @@ pub(crate) struct GitHub<'a> {
     pub(crate) repository: &'a str,
 }
 
+impl<'a> GitHub<'a> {
+    /// The same GitHub with another `repository`.
+    pub(crate) fn at(&self, repository: &'a str) -> Self {
+        Self {
+            environment: self.environment,
+            repository,
+        }
+    }
+}
+
 impl GitHub<'_> {
     /// Asks for `path` of the repository.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, Error> {
-        parsed(&self.read(path)?)
+        parsed(&self.rest(path, &[], &[])?)
     }
 
     /// Sends `input` to `path` of the repository with the HTTP method `method`.
@@ -51,9 +61,25 @@ impl GitHub<'_> {
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
     }
 
-    /// Asks for `path` of the repository, which need not be JSON.
+    /// Deletes `path` of the repository.
+    pub(crate) fn delete(&self, path: &str) -> Result<(), Error> {
+        self.rest(path, &["--method", "DELETE"], &[]).map(drop)
+    }
+
+    /// Asks for `path` of the repository, which is no JSON but text that can have escape
+    /// sequences in it.
+    ///
+    /// A new `gh` prints them only with an option. An older one does not know the option,
+    /// says so before it asks GitHub, and prints them without it.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
-        self.rest(path, &[], &[])
+        match self.rest(path, &["--allow-escape-sequences"], &[]) {
+            Err(Error::GitHub { detail })
+                if detail.contains("unknown flag: --allow-escape-sequences") =>
+            {
+                self.rest(path, &[], &[])
+            }
+            answer => answer,
+        }
     }
 
     fn rest(&self, path: &str, options: &[&str], input: &[u8]) -> Result<Vec<u8>, Error> {
@@ -383,8 +409,17 @@ mod tests {
         answer: &str,
         ask: impl FnOnce(&GitHub<'_>) -> Result<Value, Error> + Send + 'static,
     ) -> Result<Value, String> {
+        let script = format!("echo '{answer}'\necho 'gh: No (HTTP 422)' >&2\nexit 1");
+        from_gh(&script, ask)
+    }
+
+    /// What `ask` gets from a `gh` that runs `script`.
+    fn from_gh(
+        script: &str,
+        ask: impl FnOnce(&GitHub<'_>) -> Result<Value, Error> + Send + 'static,
+    ) -> Result<Value, String> {
         let home = TempHome::new();
-        let script = format!("#!/bin/sh\necho '{answer}'\necho 'gh: No (HTTP 422)' >&2\nexit 1\n");
+        let script = format!("#!/bin/sh\n{script}\n");
         write_executable(&home.path().join("gh"), &script);
         let environment = Environment::from_iter([("PATH", home.path())]);
         let work = move || {
@@ -426,6 +461,28 @@ mod tests {
         assert_eq!(from_failing("{}", |github| github.get("pulls/1")), refused);
         let send = |github: &GitHub<'_>| github.send("POST", "pulls", &json!({}));
         assert_eq!(from_failing("{}", send), refused);
+    }
+
+    #[test]
+    fn a_text_is_asked_for_again_only_if_gh_does_not_know_the_option_for_escape_sequences() {
+        let read = |why: &str| {
+            let script = format!(
+                "if [ \"$5\" = --allow-escape-sequences ]; then echo '{why}' >&2; exit 1; fi\n\
+                 printf 'a log'"
+            );
+            from_gh(&script, |github| {
+                let text = github.read("actions/jobs/1/logs")?;
+                Ok(json!(String::from_utf8(text).unwrap()))
+            })
+        };
+        assert_eq!(
+            read("unknown flag: --allow-escape-sequences"),
+            Ok(json!("a log"))
+        );
+        assert_eq!(
+            read("gh: Bad Gateway (HTTP 502)"),
+            Err("GitHub did not answer as expected: Bad Gateway (HTTP 502)".to_owned())
+        );
     }
 
     #[test]

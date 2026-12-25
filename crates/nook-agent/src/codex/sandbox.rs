@@ -232,6 +232,7 @@ mod tests {
                 args: &args,
                 sandbox: Some(sandbox),
                 environment: &environment,
+                temporary: None,
                 worktree: &self.0.join("worktree"),
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),

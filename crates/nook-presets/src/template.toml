@@ -76,12 +76,18 @@
 # make such a task urgent, or let it start after the others. `agent` is the name of the
 # [[agent]] for these tasks, from this file or ~/.nook/nook.toml. Without it, they get the
 # first one.
+#
+# With `write`, Nook writes the state of each task to the issue that it was made from, in
+# one comment that it changes. With `write_labels` as well, it sets the labels
+# "nook: running" and "nook: needs review". Each is off if one of the two files says so.
 # [github.issues]
 # sync = true
 # label = "nook"
 # urgent_label = "priority: high"
 # low_label = "priority: low"
 # agent = "claude"
+# write = true
+# write_labels = true
 
 # Nook runs a task again by itself if a gate failed ("check"), the agent failed ("agent"),
 # or the agent ran out of time ("timeout"), at most `max` times for each task. It waits
@@ -113,6 +119,11 @@ max = 1
 # Directories that all worktrees share through a link. A task can change what is in
 # them, for the other tasks and for you.
 # shared = ["data"]
+# Directories with output that the next run makes again. Nook removes them 1 hour after
+# the last step of a task that passed, and 24 hours after that of one that failed or waits
+# for you. It leaves out what has a file that Git tracks or does not ignore. If one of them
+# is gone, the setup runs again before the next run.
+{reclaim}
 
 # Variables for the setup, the teardown, the agents, and the gates, in addition to
 # those of your login shell. Do not put secrets here, because this file is in the

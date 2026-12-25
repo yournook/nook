@@ -13,6 +13,8 @@ pub(crate) static GO: Preset = Preset {
     }],
     prepare: &[],
     teardown: &[],
+    reclaim: &[],
+    reclaim_with_setup: &[],
     env: &[],
     // Without its build cache, Go builds nothing. The setup has filled the module cache.
     write: &[Write {

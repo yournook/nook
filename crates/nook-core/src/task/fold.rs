@@ -215,6 +215,7 @@ impl Task {
     /// Its state is not known anymore, because the event that changed it cannot be read.
     pub(crate) fn lose_state(&mut self, reason: String) {
         self.leave_check();
+        self.end_without_limit();
         self.held_back_by.clear();
         self.turn = None;
         self.previous_state = Some(self.state);
@@ -253,7 +254,13 @@ impl Task {
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {
-            self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop { limit, at });
+            self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop {
+                limit,
+                at,
+                is_last_end: true,
+            });
+        } else if change.to.is_finished() && change.back_from.is_none() {
+            self.end_without_limit();
         }
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
@@ -266,6 +273,13 @@ impl Task {
                     earlier.had.clone_from(&earlier.now);
                 }
             }
+        }
+    }
+
+    /// It ended for another reason than the limit that is still known.
+    fn end_without_limit(&mut self) {
+        if let Some(stop) = &mut self.stopped_at_limit {
+            stop.is_last_end = false;
         }
     }
 
@@ -438,6 +452,7 @@ mod tests {
         let known = Some(LimitStop {
             limit: sample_limit(),
             at: UNIX_EPOCH + Duration::from_secs(9),
+            is_last_end: true,
         });
         assert_eq!(stopped.stopped_at_limit, known);
 
@@ -445,6 +460,12 @@ mod tests {
         let earlier = Some(LimitStop {
             limit: sample_limit(),
             at: UNIX_EPOCH,
+            is_last_end: true,
+        });
+        // The task ended in another way since.
+        let before_that = earlier.map(|stop| LimitStop {
+            is_last_end: false,
+            ..stop
         });
         let left = |change: StateChanged| {
             let before = Task {
@@ -455,16 +476,25 @@ mod tests {
         };
         for (from, trigger) in [
             (TaskState::Error, Trigger::Retry),
-            (TaskState::Error, Trigger::Drop),
+            (TaskState::Error, Trigger::Talk),
             (TaskState::Preparing, Trigger::PreparationSucceeded),
         ] {
             assert_eq!(left(change(from, trigger)), earlier, "{trigger}");
         }
-        for from in [TaskState::Preparing, TaskState::Running] {
+        for (from, trigger) in [
+            (TaskState::Error, Trigger::Drop),
+            (TaskState::Preparing, Trigger::PreparationFailed),
+            (TaskState::Verifying, Trigger::DaemonCrashed),
             // No agent ran.
-            assert_eq!(left(change(from, Trigger::ConversationGone)), earlier);
+            (TaskState::Preparing, Trigger::ConversationGone),
+            (TaskState::Running, Trigger::ConversationGone),
+        ] {
+            assert_eq!(left(change(from, trigger)), before_that, "{trigger}");
         }
         assert_eq!(left(StateChanged::back_to(stop)), earlier);
+        let mut lost = stopped;
+        lost.lose_state("not readable".to_owned());
+        assert!(!lost.stopped_at_limit.unwrap().is_last_end);
         for trigger in [Trigger::AgentSucceeded, Trigger::AgentFailed] {
             assert_eq!(left(change(TaskState::Running, trigger)), None, "{trigger}");
         }

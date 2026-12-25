@@ -688,8 +688,8 @@ branch and the logs were still there, as they should be. This stayed too:
 | The Python of Xcode | `~/Library/Caches/com.apple.python/<path of the worktree>` | 4.7 MB for each task |
 | uv | `$TMPDIR/uv-<hash>.lock` | an empty file for each worktree |
 
-Nook sets no `TMPDIR`, so all tasks and all other programs of the user share one, and nothing
-in it says which task made it.
+Nook set no `TMPDIR` when this was measured, so all tasks and all other programs of the user
+shared one, and nothing in it said which task made it. Since #497, each task has its own.
 
 **What Nook's own agents left.** This is the Mac on which Nook develops Nook, looked at and not
 changed:
@@ -757,7 +757,19 @@ PDM, and `vendor/bundle` were not tried with a recheck.
 - Leave out `log/` and `storage/` of Rails. They can be made again, but they were smaller than
   0.1 MB, and `storage/` can have uploads.
 - Remove what only the setup makes again only if Nook also runs the setup before the next run
-  in that worktree.
+  in that worktree. #497 does so after every removal, if there is a setup, because Nook cannot
+  know what the setup made.
+- Keep a directory with a `.git` anywhere below it, a file or a directory. Git says nothing
+  about a repository inside a directory that it ignores, so #497 looks for it in every
+  directory before it moves the output out. On macOS, this took 0.18 to 0.58 s for
+  `target/debug` of Nook, with 2,553 directories and 44,222 files, and 0.21 to 0.53 s for 6,001
+  directories and 48,000 files that were made to look like a `node_modules/`. These are 7 and
+  14 runs of a debug build, with the directories in the cache of the system, while other
+  programs ran. Not tried on Linux, or with directories that are not in the cache. Deleting
+  the same `target/` takes seconds (section 17).
+- A build that clones a repository into its output, as `FetchContent` of CMake does, is
+  therefore not removed before the worktree. The tests of Nook had one in `target/` as well,
+  and now keep it under another name.
 
 ## 19. Processes that outlive their task (#482)
 
@@ -791,8 +803,64 @@ opened in the worktree has the same one.
 
 **Decision for #497 and #498.** A process belongs to a task if a step named it when it ended and it
 still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
-the worktree of the task. Stop only such a process. One that is found only by its
-working directory is written to the log and not stopped.
+the worktree of the task. Stop only such a process, and only if its working directory is also in
+the worktree or in the directory for the temporary files of the task. One that has only the one
+or only the other is written to the log and not stopped. To ask `lsof` can take long, and an ID can
+be used again meanwhile, so #497 compares the ID and the start once more right before each signal.
+
+The working directory is needed too, because a server that everything of the user shares, such as
+that of `sccache` or the daemon of Gradle, inherits the environment of the task that started it
+first. To stop it would break the builds of other tasks and of the user. The servers of RuboCop,
+dmypy, and Nx work in the worktree, as measured above. That those of `sccache` and Gradle work
+elsewhere was not tried.
+
+Such a server also inherits `TMPDIR`, which is the directory for the temporary files of the task.
+So #497 keeps this directory, with its mark, while a process of the task goes on, or if the
+processes cannot be listed. By default, the server of `sccache` ends after 10 minutes without
+work, and the daemon of Gradle after 3 hours. #498 removes the directory after that.
+
+#498 looks for the rest of closed tasks, and of tasks that have ended and whose worktree is gone:
+when the daemon starts, after each task that was closed, and every 24 hours. It lists the
+processes once for all tasks, and each task that has something goes through the steps of #497,
+under the lock of its project. It asks `lsof` about every process, with the same limit of 20 s,
+to name in the log who still works in a worktree that is gone. When the daemon stops, nothing
+waits for this, and the next one looks at its start. A trial of the gates has the same rules, with
+`NOOK_TASK_ID=0`. Its records go with it, so the names of the processes that its steps left are
+kept in `~/.nook/projects/<project>/trial-left.json` while one goes on. If the records cannot be
+read, this file says so with the ID of the boot, and the temporary files stay until the computer
+starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
+because a server of an earlier one can still use the files there. All of them go together once
+nothing of the trials runs.
+
+A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
+moved. `git worktree remove` fails then, and has forgotten the worktree all the same. So the rest
+is moved to `.nook-left-<number>` in the directory for the temporary files of the task, and each
+look tries it again. If the daemon is killed before that, the rest is still at the path of the
+worktree. A drop or a clean then closes the task and names the directory, but does not delete it:
+Git also forgets a worktree while its disk is away, and then it can have work that was never
+committed.
+
+Before it stops any, #497 asks `lsof` only about the processes of the task:
+`lsof -w -b -a -p <pids> -d cwd -Fpn`. Asked about every process of the user, it can hang on a
+network drive that has nothing to do with the task. #497 does that only afterwards, to name in the
+log who still works in the worktree, and goes on after 20 s without an answer. `-b` avoids the calls of the system that can block. On macOS, the working directory is
+still shown with it, also after it was removed. That it does not hang on a drive that does not
+answer was not tried. If `lsof` fails or says nothing about a process, that process goes on.
+
+A daemon starts in the directory of its parent and goes elsewhere a moment later. So #497 asks
+again right before `SIGKILL`, and spares a process that works elsewhere by then. The first answer
+counts only if there is no new one.
+
+The environment of a running process cannot always be read. On Linux, `/proc/<pid>/environ` gave
+nothing or `permission denied` in 402 of 120,000 reads while the process started another program
+with `exec`, and in 219 of 400 reads after a signal, before it was a zombie. On macOS, the
+arguments can change between the two calls of `ps`, and then the environment cannot be told from
+them. So #497 takes a process for ended only if it is not listed any more or is a zombie. What was
+seen once in its environment counts until then, and one that a step named needs only its ID and
+its start. If the system does not say where a process works, #497 asks up to three times.
+
+#497 also compares `NOOK_TASK_ID`. A later task can get the path of a worktree that is gone, so
+the path alone could name a process of the wrong task.
 
 ## 20. Reading the free disk and the memory (#482)
 

@@ -4,7 +4,7 @@ If the top directory of a repository has a `Cargo.toml`, `nook init` writes a `n
 
 ## Setup and gates
 
-There is no setup. The gates download what they need, and all worktrees use the Cargo home of your user. Each worktree has its own `target` directory, so the first build in it takes longer.
+There is no setup. The gates download what they need, and all worktrees use the Cargo home of your user. Each worktree has its own `target` directory, so the first build in it takes longer. `reclaim` has `target`, so Nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The next run builds it again.
 
 The agent runs in [a sandbox](../terminal-ui/agents.md#the-sandbox), whose commands cannot write in your home folder. Cargo writes there only what it downloads.
 

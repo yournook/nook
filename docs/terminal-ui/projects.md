@@ -1,6 +1,6 @@
 # Projects
 
-The list of projects shows every project that is registered on this computer, in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot or for other tasks (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
+The list of projects shows every project that is registered on this computer, or on [the machine that you named with `--host`](another-machine.md), in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot or for other tasks (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
 
 The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping).
 

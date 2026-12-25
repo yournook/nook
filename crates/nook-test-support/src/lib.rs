@@ -18,6 +18,8 @@ mod git;
 mod github;
 mod golden;
 mod home;
+#[cfg(not(target_os = "linux"))]
+mod locked;
 mod other_agent;
 mod process;
 mod repo;
@@ -33,6 +35,8 @@ pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
+#[cfg(not(target_os = "linux"))]
+pub use locked::Locked;
 pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{
     child_processes, end_with_the_parent, kill_process_group, live_processes_in_group, starting,

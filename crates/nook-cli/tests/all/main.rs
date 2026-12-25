@@ -44,6 +44,8 @@ mod follow;
 mod home_config;
 #[path = "../hook.rs"]
 mod hook;
+#[path = "../host.rs"]
+mod host;
 #[path = "../init.rs"]
 mod init;
 #[path = "../interactive.rs"]
@@ -54,6 +56,8 @@ mod issues;
 mod judgment;
 #[path = "../left.rs"]
 mod left;
+#[path = "../leftovers.rs"]
+mod leftovers;
 #[path = "../licenses.rs"]
 mod licenses;
 #[path = "../made.rs"]

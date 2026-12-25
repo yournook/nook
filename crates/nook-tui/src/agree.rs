@@ -18,6 +18,7 @@ use crate::asker::{Ask, Got, Then};
 use crate::doc::{Doc, LineKind, Pager};
 use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
+use crate::machine::Machine;
 
 /// What is said about the keys of the sync while Nook does not read the issues.
 const IS_OFF: &str = "Nook does not read the issues of this project. \
@@ -129,9 +130,11 @@ fn changed_lines(before: &str, now: &str) -> Vec<(LineKind, String)> {
 
 /// Who wrote the issue, what agreeing means, what changed since the user agreed, and the
 /// whole text that an agent would get, with a line at its left as `nook issue agree` has it.
-fn lines_of(plan: &AgreementPlan) -> Vec<(LineKind, String)> {
+fn lines_of(plan: &AgreementPlan, machine: &Machine) -> Vec<(LineKind, String)> {
     let blank = || (LineKind::Plain, String::new());
     let author = one_line(&plan.author);
+    let place = machine.place();
+    let does_it = format!("An agent would do what this text says, on {place}.");
     let (is_member, kind, means) = match plan.agreement {
         Agreement::NotNeeded => ("a member", LineKind::Quiet, "Nobody has to agree to it."),
         Agreement::Given => {
@@ -139,8 +142,7 @@ fn lines_of(plan: &AgreementPlan) -> Vec<(LineKind, String)> {
             ("no member", LineKind::Quiet, given)
         }
         Agreement::Missing | Agreement::Outdated => {
-            let means = "An agent would do what this text says, on your computer.";
-            ("no member", LineKind::Waits, means)
+            ("no member", LineKind::Waits, does_it.as_str())
         }
     };
     let about = format!("{author} wrote it, and is {is_member} of the repository.");
@@ -295,12 +297,12 @@ impl App {
 
     /// Takes in the text of an issue, or why there is none.
     fn agreement_read(&mut self, ask: u64, plan: Result<AgreementPlan, String>) {
+        let lines = match &plan {
+            Ok(plan) => lines_of(plan, &self.machine),
+            Err(error) => vec![(LineKind::Failure, sentence(&one_line(error)))],
+        };
         let Some(open) = self.opened(ask) else {
             return;
-        };
-        let lines = match &plan {
-            Ok(plan) => lines_of(plan),
-            Err(error) => vec![(LineKind::Failure, sentence(&one_line(error)))],
         };
         open.pager = Pager::new(Doc::written(&lines), false);
         open.state = match plan {

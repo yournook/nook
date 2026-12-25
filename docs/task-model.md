@@ -144,7 +144,7 @@ A pull request that is open already gets the new commits of its task without wai
 
 **The record belongs to the worktree:**
 
-- **A retry, a fix, a conversation, a recheck, or an update in the same worktree** does not run the setup again, and the record holds. What the agent of an earlier run changed is a part of the change.
+- **A retry, a fix, a conversation, a recheck, or an update in the same worktree** does not run the setup again, and the record holds, unless Nook [removed build output](security-model.md#what-nook-protects) since: then the setup runs again first, and what it makes is added to the record. What the agent of an earlier run changed is a part of the change.
 - **If the preparation runs again,** because the setup failed or was stopped, Nook records again after it. What was there before and is not as the last setup left it is the work of somebody, and a part of the change. If the first setup never came to its end, for example because the daemon crashed, and no agent has run, what is there is from that setup.
 - **A dropped task** loses its record with its worktree. A retry gets a new worktree, and Nook records what the setup makes there.
 - **A task that needs another one** has a worktree and a record of its own. It starts at a commit, and what the setup made for the earlier task is not in there.

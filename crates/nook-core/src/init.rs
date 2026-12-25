@@ -266,6 +266,8 @@ mod tests {
         }],
         prepare: &[],
         teardown: &[],
+        reclaim: &[],
+        reclaim_with_setup: &[],
         env: &[],
         write: &[],
         localhost: |_| false,

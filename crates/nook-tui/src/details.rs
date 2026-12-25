@@ -78,6 +78,8 @@ enum ItemId {
     WholeText,
     /// How the issue on GitHub differs from what the task got.
     IssueNow,
+    /// Why the issue on GitHub does not have the state of the task.
+    IssueNotWritten,
     Signal(Signal),
     Reason,
     RiskRule(usize),
@@ -852,6 +854,7 @@ fn sections(results: &Results) -> Vec<Section> {
         asked_items(details),
     )];
     all.extend(details.about_issue().as_deref().map(issue_now));
+    all.extend({ details.issue_write_failed.as_deref() }.map(issue_not_written));
 
     if !details.signals.is_empty() {
         let title = if state == TaskState::NeedsReview {
@@ -946,6 +949,17 @@ fn issue_now(now: &str) -> Section {
     let item = Item {
         title: title.to_owned(),
         ..Item::new(ItemId::IssueNow, now, Show::Text(now.to_owned()))
+    };
+    section(title, Tone::Waits, vec![item])
+}
+
+/// Why the issue on GitHub does not have the state of the task.
+fn issue_not_written(why: &str) -> Section {
+    let title = "the issue does not have this state";
+    let text = format!("{why}\n\nNook tries again.");
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(ItemId::IssueNotWritten, why, Show::Text(text))
     };
     section(title, Tone::Waits, vec![item])
 }
@@ -3122,6 +3136,27 @@ mod tests {
             let chosen = screen(&mut app);
             let is_beside = chosen.contains("╭─ the issue changed ─");
             assert_eq!(is_beside, lost_label, "{chosen}");
+        }
+    }
+
+    #[test]
+    fn an_issue_that_could_not_be_written_to_is_shown() {
+        for has_failed in [true, false] {
+            let overview = Task {
+                issue: Some(crate::fixtures::issue(47)),
+                ..task(1, TaskState::Passed, "recorded", 60)
+            };
+            let mut results = results(&overview);
+            results.details.issue_write_failed = has_failed.then(|| "it is locked".to_owned());
+            let mut app = opened(overview, results, &named);
+
+            press(&mut app, KeyCode::Char('g'));
+            press(&mut app, KeyCode::Char('j'));
+            let shown = screen(&mut app);
+
+            for text in ["▸ it is locked", "╭─ the issue does not have this state ─"] {
+                assert_eq!(shown.contains(text), has_failed, "{text:?}\n{shown}");
+            }
         }
     }
 

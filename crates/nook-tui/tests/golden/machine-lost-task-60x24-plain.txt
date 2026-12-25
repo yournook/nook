@@ -1,0 +1,186 @@
+ nook on build ! · app    6 need you  4/4 running  1 queued
+ No connection to build, trying again: ssh: connect to host…
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                   │┃
+ ┃│   #52 Login has no rate limit                 claude │┃
+ ┃│ why it needs you                                     │┃
+ ┃│ ▸ protected file changed  Specs are approved by hum… │┃
+ ┃│   docs/spec/auth.md:20                               │┃
+ ┃│ ● protected file changed  Tests are not deleted      │┃
+ ┃╰────────────────────────────────────────── ↓ 26 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans │┃
+ ┃│▸+After 10 failed attempts in a minute, further attem │┃
+ ┃│ pts are refused for a minute.                        │┃
+ ┃│                                                      │┃
+ ┃│  The answer never says whether the email address exi │┃
+ ┃╰────────────────────────────────────────── 6-8 of 11 ─╯┃
+ ┃                                                        ┃
+ ┃  space keys   q close   a approve   r reject   i talk  ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk
+--- styles
+0:1-4 dim
+0:6-7 dim
+0:9-13 dim
+0:15-15 dim
+0:17-17 dim
+0:19-21 dim
+0:26-26 dim
+0:28-31 dim
+0:33-35 dim
+0:38-40 dim
+0:42-48 dim
+0:51-51 dim
+0:53-58 dim
+1:1-2 bold
+1:4-13 bold
+1:15-16 bold
+1:18-23 bold
+1:25-30 bold
+1:32-37 bold
+1:39-42 bold
+1:44-50 bold
+1:52-53 bold
+1:55-59 bold
+2:1-2 bold
+2:4-4 bold
+2:6-7 bold
+2:9-9 bold
+2:12-14 bold
+2:16-19 bold
+2:21-28 bold
+2:30-30 bold
+2:32-33 bold
+2:35-38 dim
+2:40-41 dim
+2:43-43 dim
+2:45-47 dim
+2:49-49 bold
+2:51-51 bold
+2:53-53 bold
+2:55-55 bold
+2:57-58 bold
+3:1-1 bold
+3:11-11 dim
+3:13-13 bold
+3:15-19 bold
+3:21-21 dim
+3:23-23 bold
+3:25-27 bold
+3:29-29 dim
+3:31-31 dim
+3:33-34 dim
+3:58-58 bold
+4:1-1 bold
+4:3-3 bold
+4:5-13 bold
+4:58-58 bold
+5:1-3 bold
+5:5-8 bold
+5:10-58 bold
+6:1-2 bold
+6:4-8 bold
+6:11-14 bold
+6:16-21 bold
+6:57-58 bold
+7:1-2 bold
+7:6-8 underlined
+7:50-55 dim
+7:57-58 bold
+8:1-2 bold
+8:4-6 bold
+8:8-9 bold
+8:11-15 bold
+8:17-19 bold
+8:57-58 bold
+9:1-2 bold
+9:6-14 bold
+9:16-19 bold
+9:21-27 bold
+9:30-34 dim
+9:36-38 dim
+9:40-47 dim
+9:49-50 dim
+9:52-55 dim
+9:57-58 bold
+10:1-2 bold
+10:57-58 bold
+11:1-2 bold
+11:6-14 bold
+11:16-19 bold
+11:21-27 bold
+11:30-34 dim
+11:36-38 dim
+11:40-42 dim
+11:44-50 dim
+11:57-58 bold
+12:1-44 bold
+12:46-46 dim
+12:48-49 dim
+12:51-54 dim
+12:56-58 bold
+13:1-1 bold
+13:2-3 dim
+13:5-21 bold
+13:23-57 dim
+13:58-58 bold
+14:1-1 bold
+14:2-2 dim
+14:4-12 bold
+14:14-17 bold
+14:19-26 bold
+14:28-32 bold
+14:34-36 bold
+14:38-45 bold
+14:47-48 bold
+14:50-55 bold
+14:57-57 dim
+14:58-58 bold
+15:1-1 bold
+15:2-2 dim
+15:3-3 bold
+15:57-57 dim
+15:58-58 bold
+16:1-1 bold
+16:2-2 dim
+16:57-57 dim
+16:58-58 bold
+17:1-1 bold
+17:2-2 dim
+17:57-57 dim
+17:58-58 bold
+18:1-1 bold
+18:2-2 dim
+18:57-57 dim
+18:58-58 bold
+19:1-1 bold
+19:2-44 dim
+19:46-48 dim
+19:50-51 dim
+19:53-54 dim
+19:56-57 dim
+19:58-58 bold
+20:1-1 bold
+20:58-58 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:39-39 bold
+21:50-50 bold
+21:58-58 bold
+22:1-58 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-36 dim
+23:40-40 dim
+23:42-47 dim
+23:51-51 dim
+23:53-56 dim

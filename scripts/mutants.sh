@@ -135,6 +135,15 @@ END
     chmod +x "$run/limited"
     machine="$(uname -m | tr '[:lower:]' '[:upper:]')"
     export "CARGO_TARGET_${machine}_UNKNOWN_LINUX_GNU_RUNNER=$run/limited"
+
+    # Linux does not compile these files, so no test there can notice a mutant in them. The
+    # tests on macOS do, and a run on macOS tries them. crates/nook-core/tests/repository_config.rs
+    # checks that each one is only for other systems. Name whole files and nothing else.
+    set -- \
+        --exclude crates/nook-core/src/delete/macos.rs \
+        --exclude crates/nook-core/src/left/macos.rs \
+        --exclude crates/nook-test-support/src/locked.rs \
+        "$@"
 fi
 
 # Nothing reads debug info here, and linking is faster without it.

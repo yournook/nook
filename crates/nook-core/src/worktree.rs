@@ -56,15 +56,19 @@ mod drop_task;
 pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
+pub(crate) mod reclaim;
+pub(crate) mod rest;
 mod teardown;
+mod tracked;
 
-pub(crate) use clean::has_worktree;
 pub use clean::{KeptBecause, Outcome, clean};
+pub(crate) use clean::{canonical, has_worktree};
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branch_deleted};
-pub(crate) use prepare::place_files;
 pub use prepare::{Preparation, prepare};
+pub(crate) use prepare::{place_files, set_up_again};
 pub use protocol::Ended;
+use rest::Keeper;
 pub use teardown::Teardown;
 
 /// Creates the branch and the worktree of `task`, starting at the local
@@ -179,22 +183,48 @@ pub(crate) fn create_detached(
 }
 
 /// Makes the repository forget the `worktree` that [`create_detached`] made, however far it
-/// got, and deletes it with all that is in it. Does nothing if Git does not know it.
+/// got, and deletes it with all that is in it. Does nothing if Git does not know it. Returns what
+/// could not be deleted, see [`rest::delete`].
 ///
 /// # Errors
 ///
 /// Fails if the project lock cannot be taken, if the path is not UTF-8, and if git cannot be
 /// run or fails.
-pub(crate) fn remove_detached(lock: &Path, repo: &Path, worktree: &Path) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire(lock)?;
+pub(crate) fn remove_detached(
+    repo: &Path,
+    worktree: &Path,
+    keeper: Keeper<'_>,
+) -> Result<Option<String>, Error> {
+    let _lock = ProjectLock::acquire(&keeper.nook.project_lock(keeper.project))?;
     if !clean::is_listed(repo, worktree)? {
-        return Ok(());
+        return Ok(None);
     }
+    // Git locks a worktree while it creates it, and only the second `--force` is for that.
+    remove_listed(repo, &["--force", "--force"], worktree, Some(keeper))
+}
+
+/// Runs `git worktree remove` for `worktree` with `options`. The caller holds the
+/// [`ProjectLock`]. What Git cannot delete of a worktree that it has forgotten is deleted here.
+/// Returns what is left even then, see [`rest::delete`].
+fn remove_listed(
+    repo: &Path,
+    options: &[&str],
+    worktree: &Path,
+    keeper: Option<Keeper<'_>>,
+) -> Result<Option<String>, Error> {
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    // Git locks a worktree while it creates it, and only the second `--force` is for that.
-    git(repo, ["worktree", "remove", "--force", "--force", name]).run()
+    let was_listed = clean::is_listed(repo, worktree)?;
+    let removed = git(repo, ["worktree", "remove"]).args(options).args([name]);
+    let Err(error) = removed.run() else {
+        return Ok(None);
+    };
+    // Git refused to remove it, or it is none of the repository.
+    if !was_listed || clean::is_listed(repo, worktree)? {
+        return Err(error);
+    }
+    Ok(rest::delete(worktree, keeper))
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was
@@ -206,4 +236,29 @@ pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
         .and_then(|field| field.strip_prefix("worktree "))
         .map(PathBuf::from)
         .ok_or_else(|| Error::git("worktree list", "unexpected output"))
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::*;
+
+    #[test]
+    fn what_git_does_not_remove_on_purpose_stays() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "x").commit("a commit");
+        let locked = home.path().join("locked");
+        repo.git(&["worktree", "add", "-q", locked.to_str().unwrap()]);
+        repo.git(&["worktree", "lock", locked.to_str().unwrap()]);
+        let unknown = home.path().join("unknown");
+        std::fs::create_dir(&unknown).unwrap();
+        std::fs::write(unknown.join("file"), "x").unwrap();
+
+        for worktree in [locked, unknown] {
+            remove_listed(repo.path(), &["--force"], &worktree, None).unwrap_err();
+            assert!(worktree.join("file").exists(), "{}", worktree.display());
+        }
+    }
 }

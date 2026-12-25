@@ -65,13 +65,6 @@ impl App {
         self.scheduler.wait(&self.project, id).await.unwrap()
     }
 
-    /// Waits until nothing of the run is left to do. The state is recorded before that.
-    async fn until_over(&self, id: TaskId) {
-        let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
-        let waits = spawn_blocking(move || scheduler.wait_until_over(&project, id));
-        waits.await.unwrap().unwrap();
-    }
-
     /// How many times it was recorded that `id` could not start by itself.
     fn failed_starts(&self, id: TaskId) -> usize {
         let events = self.open_store().events(id).unwrap();

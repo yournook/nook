@@ -2,6 +2,7 @@
 
 mod file;
 
+use std::future::pending;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -17,13 +18,13 @@ use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState, TaskTitle};
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinHandle, spawn_blocking};
 
-use nook_client as client;
 use nook_client::text::one_line;
+use nook_client::{self as client, Address};
 
 use crate::task::change::priority_parser;
-use crate::{Here, session};
+use crate::{Here, host, session};
 
 // The exit codes of `nook run --wait`, which `EXAMPLE_AND_EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
@@ -190,7 +191,7 @@ pub struct RunArgs {
 /// Creates a task in the project of the current directory and prints its ID. With
 /// `interactive`, then lets the user talk to its agent. With `wait`, also waits for its
 /// end and returns the exit code for it.
-pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
+pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
     let RunArgs {
         prompt,
         issue,
@@ -207,13 +208,13 @@ pub fn run(args: RunArgs) -> anyhow::Result<ExitCode> {
         json,
     } = args;
     if let Some(path) = file {
-        file::run(&path, file::Options { yes, json })?;
+        file::run(daemon, &path, file::Options { yes, json })?;
         return Ok(ExitCode::SUCCESS);
     }
     if interactive {
         session::ensure_terminal()?;
     }
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let (prompt, issue) = with_issue(&mut here, prompt, issue)?;
     let work = if interactive {
         Work::Conversation(prompt)
@@ -321,16 +322,45 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
         project: project.clone(),
         task: id,
     };
-    let mut connection = here.connection;
-    let mut ended = spawn_blocking(move || connection.request_task(&wait));
+    let (daemon, connection) = (here.daemon.clone(), here.connection);
+    let mut ended = spawn_blocking(move || host::wait(&daemon, connection, &wait));
     let mut interrupted = false;
+    let mut has_failed = false;
+    // Until the daemon knows of the interrupt.
+    let mut interrupting: Option<JoinHandle<anyhow::Result<()>>> = None;
     loop {
         tokio::select! {
             biased;
             result = &mut ended => {
                 return result?.with_context(|| format!("lost track of task {id}"));
             }
+            told = async {
+                match &mut interrupting {
+                    Some(interrupting) => interrupting.await,
+                    None => pending().await,
+                }
+            } => {
+                interrupting = None;
+                // The task may have ended before. What is waited for says that.
+                if let Err(error) = told? {
+                    eprintln!("could not interrupt task {id}: {error:#}");
+                    has_failed = true;
+                }
+            }
             _ = interrupts.recv() => {
+                if interrupting.is_some() {
+                    bail!(
+                        "stopped waiting for task {id}, which may go on, because the daemon has \
+                         not answered the interrupt"
+                    );
+                }
+                if has_failed {
+                    let stop = host::command_for(&here.daemon, &format!("task stop {id}"));
+                    bail!(
+                        "stopped waiting for task {id}, which may go on, because it could not be \
+                         interrupted; `{stop}` stops it"
+                    );
+                }
                 if interrupted {
                     bail!("stopped waiting for task {id}, which may still be stopping");
                 }
@@ -341,10 +371,9 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                     project: project.clone(),
                     task: id,
                 };
-                match client::connect(&here.nook)?.request(&interrupt)? {
-                    Response::InterruptRequested => {}
-                    other => return Err(client::unexpected(other)),
-                }
+                let daemon = here.daemon.clone();
+                let ask = move || host::interrupt(&daemon, &interrupt);
+                interrupting = Some(spawn_blocking(ask));
             }
         }
     }

@@ -109,6 +109,7 @@ impl Fixture {
                     issue_agent: None,
                     reads_issues: false,
                     retry: config::RetryRule::default(),
+                    issue_writing: config::IssueWriting::Off,
                     worktree: config::Worktree {
                         base: None,
                         setup: None,
@@ -117,6 +118,7 @@ impl Fixture {
                         shared: Vec::new(),
                     },
                     teardown: None,
+                    reclaim: Vec::new(),
                     env: BTreeMap::new(),
                 },
                 branch: "main".to_owned(),

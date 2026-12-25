@@ -1,0 +1,301 @@
+ nook on build ! · app    6 need you  4/4 running  1 queued
+ No connection to build, trying again: ssh: connect to host…
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                   │┃
+ ┃│   #52 Login has no rate limit                 claude │┃
+ ┃│ why it needs you                                     │┃
+ ┃│ ▸ protected file changed  Specs are approved by hum… │┃
+ ┃│   docs/spec/auth.md:20                               │┃
+ ┃│ ● protected file changed  Tests are not deleted      │┃
+ ┃╰────────────────────────────────────────── ↓ 26 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans │┃
+ ┃│▸+After 10 failed attempts in a minute, further attem │┃
+ ┃│ pts are refused for a minute.                        │┃
+ ┃│                                                      │┃
+ ┃│  The answer never says whether the email address exi │┃
+ ┃╰────────────────────────────────────────── 6-8 of 11 ─╯┃
+ ┃                                                        ┃
+ ┃  space keys   q close   a approve   r reject   i talk  ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-7 hover on #1c1c2b
+0:8-8 on #1c1c2b
+0:9-13 #694459 on #1c1c2b bold
+0:14-14 on #1c1c2b
+0:15-15 #694459 on #1c1c2b bold
+0:16-16 on #1c1c2b
+0:17-17 hover on #1c1c2b
+0:18-18 on #1c1c2b
+0:19-21 #5b5e73 on #1c1c2b bold
+0:22-24 on #1c1c2b
+0:25-25 on #6b635b
+0:26-26 #191927 on #6b635b bold
+0:27-27 on #6b635b
+0:28-31 #191927 on #6b635b bold
+0:32-32 on #6b635b
+0:33-35 #191927 on #6b635b bold
+0:36-36 on #6b635b
+0:37-37 on #1c1c2b
+0:38-40 hover on #1c1c2b
+0:41-41 on #1c1c2b
+0:42-48 hover on #1c1c2b
+0:49-50 on #1c1c2b
+0:51-51 hover on #1c1c2b
+0:52-52 on #1c1c2b
+0:53-58 hover on #1c1c2b
+0:59-59 on #1c1c2b
+1:1-2 red bold
+1:4-13 red bold
+1:15-16 red bold
+1:18-23 red bold
+1:25-30 red bold
+1:32-37 red bold
+1:39-42 red bold
+1:44-50 red bold
+1:52-53 red bold
+1:55-59 red bold
+2:1-2 yellow
+2:4-4 yellow bold
+2:6-7 yellow bold
+2:9-9 yellow bold
+2:12-14 yellow bold
+2:16-19 yellow bold
+2:21-28 yellow bold
+2:30-30 yellow bold
+2:32-33 yellow
+2:35-38 dim
+2:40-41 dim
+2:43-43 dim
+2:45-47 dim
+2:49-49 yellow
+2:50-50 on surface
+2:51-51 yellow on surface bold
+2:52-52 on surface
+2:53-53 yellow
+2:54-54 on surface
+2:55-55 on surface bold
+2:56-56 on surface
+2:57-58 yellow
+3:0-0 on #252536
+3:1-1 yellow
+3:3-3 green
+3:5-9 green
+3:11-11 line
+3:13-13 red bold
+3:15-19 red bold
+3:21-21 line
+3:23-23 yellow bold
+3:25-27 yellow bold
+3:29-29 line
+3:31-31 dim
+3:33-34 dim
+3:58-58 yellow
+3:59-59 on #252536
+4:1-1 yellow
+4:2-2 on panel
+4:3-3 yellow on panel bold
+4:4-4 on panel
+4:5-13 yellow on panel bold
+4:14-57 on panel
+4:58-58 yellow
+5:1-3 yellow
+5:5-8 yellow bold
+5:10-58 yellow
+6:1-2 yellow
+6:4-8 blue bold
+6:11-14 blue bold
+6:16-21 blue bold
+6:57-58 yellow
+7:1-2 yellow
+7:6-8 underlined
+7:50-55 dim
+7:57-58 yellow
+8:1-2 yellow
+8:4-6 yellow bold
+8:8-9 yellow bold
+8:11-15 yellow bold
+8:17-19 yellow bold
+8:57-58 yellow
+9:1-2 yellow
+9:3-3 on surface
+9:4-4 yellow on surface
+9:5-5 on surface
+9:6-14 yellow on surface bold
+9:15-15 on surface
+9:16-19 yellow on surface bold
+9:20-20 on surface
+9:21-27 yellow on surface bold
+9:28-29 on surface
+9:30-34 dim on surface
+9:35-35 on surface
+9:36-38 dim on surface
+9:39-39 on surface
+9:40-47 dim on surface
+9:48-48 on surface
+9:49-50 dim on surface
+9:51-51 on surface
+9:52-55 dim on surface
+9:56-56 on surface
+9:57-58 yellow
+10:1-2 yellow
+10:3-56 on surface
+10:57-58 yellow
+11:1-2 yellow
+11:4-4 yellow
+11:6-14 yellow bold
+11:16-19 yellow bold
+11:21-27 yellow bold
+11:30-34 dim
+11:36-38 dim
+11:40-42 dim
+11:44-50 dim
+11:57-58 yellow
+12:1-44 yellow
+12:46-46 dim
+12:48-49 dim
+12:51-54 dim
+12:56-58 yellow
+13:1-1 yellow
+13:2-3 line
+13:5-21 blue bold
+13:23-57 line
+13:58-58 yellow
+14:1-1 yellow
+14:2-2 line
+14:3-3 on note
+14:4-12 yellow on note bold
+14:13-13 on note
+14:14-17 yellow on note bold
+14:18-18 on note
+14:19-26 yellow on note bold
+14:27-27 on note
+14:28-32 yellow on note bold
+14:33-33 on note
+14:34-36 yellow on note bold
+14:37-37 on note
+14:38-45 yellow on note bold
+14:46-46 on note
+14:47-48 yellow on note bold
+14:49-49 on note
+14:50-55 yellow on note bold
+14:56-56 on note
+14:57-57 line
+14:58-58 yellow
+15:1-1 yellow
+15:2-2 line
+15:3-3 yellow bold
+15:4-9 green on added
+15:10-10 on added
+15:11-12 green on added
+15:13-13 on added
+15:14-19 green on added
+15:20-20 on added
+15:21-28 green on added
+15:29-29 on added
+15:30-31 green on added
+15:32-32 on added
+15:33-33 green on added
+15:34-34 on added
+15:35-41 green on added
+15:42-42 on added
+15:43-49 green on added
+15:50-50 on added
+15:51-55 green on added
+15:57-57 line
+15:58-58 yellow
+16:1-1 yellow
+16:2-2 line
+16:4-6 green on added
+16:7-7 on added
+16:8-10 green on added
+16:11-11 on added
+16:12-18 green on added
+16:19-19 on added
+16:20-22 green on added
+16:23-23 on added
+16:24-24 green on added
+16:25-25 on added
+16:26-32 green on added
+16:33-55 on added
+16:57-57 line
+16:58-58 yellow
+17:1-1 yellow
+17:2-2 line
+17:57-57 line
+17:58-58 yellow
+18:1-1 yellow
+18:2-2 line
+18:57-57 line
+18:58-58 yellow
+19:1-1 yellow
+19:2-44 line
+19:46-48 dim
+19:50-51 dim
+19:53-54 dim
+19:56-57 line
+19:58-58 yellow
+20:1-1 yellow
+20:58-58 yellow
+21:1-1 yellow
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-36 on surface
+21:37-37 on panel
+21:38-38 on surface
+21:39-39 yellow on surface bold
+21:40-47 on surface
+21:48-48 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-56 on surface
+21:57-57 on panel
+21:58-58 yellow
+22:1-58 yellow
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-36 #5b5e73 on #252536
+23:37-37 on #252536
+23:38-38 on #1c1c2b
+23:39-39 on #252536
+23:40-40 #6b635b on #252536 bold
+23:41-41 on #252536
+23:42-47 #5b5e73 on #252536
+23:48-48 on #252536
+23:49-49 on #1c1c2b
+23:50-50 on #252536
+23:51-51 #6b635b on #252536 bold
+23:52-52 on #252536
+23:53-56 #5b5e73 on #252536
+23:57-57 on #252536
+23:58-59 on #1c1c2b

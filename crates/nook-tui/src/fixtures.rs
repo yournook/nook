@@ -47,6 +47,7 @@ mod gate;
 mod input;
 mod issue;
 mod left;
+mod machine;
 mod made;
 mod new_project;
 mod note;
@@ -64,6 +65,7 @@ mod stop;
 mod sync;
 mod talk;
 mod usage;
+mod waits;
 
 mod features;
 pub(crate) use features::*;
@@ -377,6 +379,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         push_failed: overview.push_failed.clone(),
+        issue_write_failed: None,
         issue: overview.issue.clone(),
         issue_change: overview.issue_change.clone(),
         update_conflict: overview.update_conflict.clone(),

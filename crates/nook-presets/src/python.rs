@@ -181,6 +181,8 @@ pub(crate) static PYTHON: Preset = Preset {
     ],
     prepare: &[],
     teardown: &[],
+    reclaim: &[".mypy_cache", ".pytest_cache", ".ruff_cache"],
+    reclaim_with_setup: &[".venv"],
     env: &[],
     // `uv run` opens its cache for writing also if everything is installed.
     write: &[Write {

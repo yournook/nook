@@ -31,7 +31,7 @@
                      ││ Use the new logger in the mailer                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -423,9 +423,13 @@
 33:61-61 on 234
 33:62-62 on 237
 33:63-63 223 on 237 bold
-33:64-68 on 237
-33:69-69 on 234
-33:70-70 on 237
-33:71-71 223 on 237 bold
-33:72-77 on 237
-33:78-119 on 234
+33:64-71 on 237
+33:72-72 on 234
+33:73-73 on 237
+33:74-74 223 on 237 bold
+33:75-79 on 237
+33:80-80 on 234
+33:81-81 on 237
+33:82-82 223 on 237 bold
+33:83-88 on 237
+33:89-119 on 234

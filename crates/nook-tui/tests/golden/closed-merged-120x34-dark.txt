@@ -28,10 +28,10 @@
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃   │
-    ┃  space keys   q close   enter open   t retry                                                j k move  / find ┃   │
+    ┃  space keys   q close   enter open   t resume   T retry                                     j k move  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new   o task
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -236,8 +236,12 @@
 30:41-41 on panel
 30:42-42 on surface
 30:43-43 yellow on surface bold
-30:44-50 on surface
-30:51-97 on panel
+30:44-51 on surface
+30:52-52 on panel
+30:53-53 on surface
+30:54-54 yellow on surface bold
+30:55-61 on surface
+30:62-97 on panel
 30:98-98 dim on panel
 30:99-99 on panel
 30:100-100 dim on panel
@@ -300,12 +304,18 @@
 33:66-66 on #252536
 33:67-67 #6b635b on #252536 bold
 33:68-68 on #252536
-33:69-71 #5b5e73 on #252536
-33:72-72 on #252536
-33:73-73 on #1c1c2b
-33:74-74 on #252536
-33:75-75 #6b635b on #252536 bold
-33:76-76 on #252536
-33:77-80 #5b5e73 on #252536
-33:81-81 on #252536
-33:82-119 on #1c1c2b
+33:69-74 #5b5e73 on #252536
+33:75-75 on #252536
+33:76-76 on #1c1c2b
+33:77-77 on #252536
+33:78-78 #6b635b on #252536 bold
+33:79-79 on #252536
+33:80-82 #5b5e73 on #252536
+33:83-83 on #252536
+33:84-84 on #1c1c2b
+33:85-85 on #252536
+33:86-86 #6b635b on #252536 bold
+33:87-87 on #252536
+33:88-91 #5b5e73 on #252536
+33:92-92 on #252536
+33:93-119 on #1c1c2b

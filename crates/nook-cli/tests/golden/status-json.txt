@@ -403,7 +403,7 @@ $ nook status --json
   ],
   "next": {
     "task": 1,
-    "reason": "the settings of the project cannot be read"
+    "reason": "all 3 slots are in use"
   },
   "issues": null,
   "stop": null
@@ -452,6 +452,7 @@ $ nook status 1 --json
       {
         "run": 1,
         "agent": "pstack",
+        "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
@@ -476,6 +477,7 @@ $ nook status 1 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],
@@ -532,6 +534,7 @@ $ nook status 2 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -556,6 +559,7 @@ $ nook status 2 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
@@ -621,6 +625,7 @@ $ nook status 3 --json
       {
         "run": 1,
         "agent": "pstack",
+        "resumed": false,
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "added": {
@@ -645,6 +650,7 @@ $ nook status 3 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
@@ -718,6 +724,7 @@ $ nook status 4 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -745,6 +752,7 @@ $ nook status 4 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -856,6 +864,7 @@ $ nook status 5 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": "explain the login",
         "agent_prompt": "explain the login",
         "added": {
@@ -883,7 +892,8 @@ $ nook status 5 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -976,6 +986,7 @@ $ nook status 6 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1003,7 +1014,8 @@ $ nook status 6 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1177,6 +1189,7 @@ $ nook status 7 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1201,7 +1214,8 @@ $ nook status 7 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -1266,6 +1280,7 @@ $ nook status 8 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1293,6 +1308,7 @@ $ nook status 8 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
@@ -1374,6 +1390,7 @@ $ nook status 9 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1401,7 +1418,8 @@ $ nook status 9 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1570,6 +1588,7 @@ $ nook status 10 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1597,7 +1616,8 @@ $ nook status 10 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1771,6 +1791,7 @@ $ nook status 11 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1798,7 +1819,8 @@ $ nook status 11 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1972,6 +1994,7 @@ $ nook status 12 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -1999,7 +2022,8 @@ $ nook status 12 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2132,6 +2156,7 @@ $ nook status 13 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2159,7 +2184,8 @@ $ nook status 13 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2290,6 +2316,7 @@ $ nook status 14 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2317,7 +2344,8 @@ $ nook status 14 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -2446,6 +2474,7 @@ $ nook status 15 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2473,6 +2502,7 @@ $ nook status 15 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
@@ -2607,6 +2637,7 @@ $ nook status 16 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2634,6 +2665,7 @@ $ nook status 16 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -2758,6 +2790,7 @@ $ nook status 17 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2785,6 +2818,7 @@ $ nook status 17 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -2901,6 +2935,7 @@ $ nook status 18 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -2928,6 +2963,7 @@ $ nook status 18 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -3073,6 +3109,7 @@ $ nook status 19 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3100,7 +3137,8 @@ $ nook status 19 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3245,6 +3283,7 @@ $ nook status 20 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3272,7 +3311,8 @@ $ nook status 20 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3424,6 +3464,7 @@ $ nook status 21 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3451,7 +3492,8 @@ $ nook status 21 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3620,6 +3662,7 @@ $ nook status 22 --json
       {
         "run": 1,
         "agent": "plain",
+        "resumed": false,
         "prompt": null,
         "agent_prompt": null,
         "added": {
@@ -3644,6 +3687,7 @@ $ nook status 22 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "began_again": [],
     "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],

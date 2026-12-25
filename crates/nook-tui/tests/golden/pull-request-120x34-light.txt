@@ -31,7 +31,7 @@
                      ││ Use the new logger in the mailer                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -423,9 +423,13 @@
 33:61-61 on panel
 33:62-62 on surface
 33:63-63 yellow on surface bold
-33:64-68 on surface
-33:69-69 on panel
-33:70-70 on surface
-33:71-71 yellow on surface bold
-33:72-77 on surface
-33:78-119 on panel
+33:64-71 on surface
+33:72-72 on panel
+33:73-73 on surface
+33:74-74 yellow on surface bold
+33:75-79 on surface
+33:80-80 on panel
+33:81-81 on surface
+33:82-82 yellow on surface bold
+33:83-88 on surface
+33:89-119 on panel

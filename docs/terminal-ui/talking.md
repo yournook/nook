@@ -17,9 +17,9 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
   - If the agent did not start at all, for example because its program is gone or `{prompt}` is no longer in `interactive_args`, the reason of the task also says why. What you wrote for it [is kept](../resume.md#when-a-task-cannot-be-resumed) for the next agent.
   - If the daemon was killed or crashed during the conversation, the task is Error, as for every task that runs. `c` runs its gates again.
 - **You wrote something, but nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
-- `t` lets the agent work alone again, if the task was started so.
+- [`t` and `T`](resume.md) let the agent work alone again, if the task was started so.
 
-A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `t`.
+A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `T`.
 
 ## The keys
 

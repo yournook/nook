@@ -768,7 +768,7 @@ fn log_of<'a>(details: &'a Value, step: &str) -> &'a Value {
 }
 
 #[test]
-fn the_daemon_that_is_killed_during_a_recheck_leaves_an_error_that_can_be_rechecked() {
+fn the_daemon_that_is_killed_during_a_recheck_leaves_it_to_the_next_one() {
     let fixture = Fixture::waiting();
     let _stop = StopDaemon(&fixture.home);
     fixture.run_then_hold_back();
@@ -780,30 +780,38 @@ fn the_daemon_that_is_killed_during_a_recheck_leaves_an_error_that_can_be_rechec
     wait_until(LONG, || {
         (!is_alive(daemon)).then_some(()).ok_or("still alive")
     });
-    // Starts a new daemon, which recovers the task.
+    let interrupted = *fixture.process_groups(1).last().expect("a check ran");
+    // Starts a new daemon, which runs the check again.
     let details = fixture.details(1);
 
-    assert_eq!(details["state"], "error");
-    assert_eq!(details["reason"], "daemon stopped unexpectedly");
+    assert_eq!(details["state"], "verifying");
+    let why = "daemon stopped unexpectedly, so the checks run again on the same commit (1 of 3)";
+    assert_eq!(details["reason"], why);
+    assert_eq!(details["began_again"], json!([why]));
     assert_eq!(details["runs"], 2);
-    fixture.assert_no_process_left(1);
-    // The check that was cut short has no result, and keeps its name.
-    let log = log_of(&details, "run-2/check-1");
-    assert_eq!(
-        (&log["name"], &log["ended"]),
-        (&json!("test"), &json!(true))
-    );
+    assert_eq!(live_processes_in_group(interrupted), Vec::<u32>::new());
+    assert_eq!(outcomes(&details, 2), []);
 
     fs::write(fixture.go(), "").expect("the file should be written");
-    let details = fixture.recheck(1);
+    fixture.wait_until_ended(1);
 
-    assert_eq!(details["runs"], 3);
+    let details = fixture.details(1);
+    assert_eq!(details["runs"], 2);
+    // Only because the task changed nothing.
     assert_eq!(details["state"], "needs_review");
-    assert_eq!(
-        outcomes(&details, 3),
-        [("test".to_owned(), "passed".to_owned())]
-    );
-    assert_eq!(outcomes(&details, 2), []);
+    let kinds: Vec<_> = { signals(&details).into_iter() }
+        .map(|(kind, _)| kind)
+        .collect();
+    assert_eq!(kinds, ["nothing_changed"]);
+    let passed = [("test".to_owned(), "passed".to_owned())];
+    assert_eq!(outcomes(&details, 2), passed);
+    // The one that was cut short is not listed.
+    let logs = details["logs"].as_array().expect("logs is an array");
+    let steps: Vec<_> = { logs.iter().map(|log| &log["step"]) }
+        .filter(|step| step.as_str().is_some_and(|step| step.starts_with("run-2/")))
+        .collect();
+    assert_eq!(steps, ["run-2/pass-2/check-1"]);
+    fixture.assert_no_process_left(1);
 }
 
 #[test]

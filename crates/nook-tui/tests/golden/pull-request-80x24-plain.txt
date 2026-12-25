@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -155,4 +155,3 @@
 23:45-45 bold
 23:54-54 bold
 23:63-63 bold
-23:71-71 bold

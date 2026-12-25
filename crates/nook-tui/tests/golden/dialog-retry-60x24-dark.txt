@@ -1,11 +1,12 @@
  nook app  ? help                   1 need you  0/4 running
- ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃╭─ Run task 21 again ────────────────────────────── ✕ ─╮┃
+ ┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓
  ┃│ Task number 21                                       │┃
  ┃│                                                      │┃
- ┃│ The agent goes on from what is there.                │┃
- ┃│ It gets what you asked for before, and then what yo… │┃
- ┃│ An empty field gives it the first prompt, or what n… │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ A new conversation starts, so it remembers nothing.  │┃
+ ┃│ It gets what you asked before, then what you write.  │┃
+ ┃│ An empty field gives it the first prompt, or what no │┃
+ ┃│ agent got yet.                                       │┃
  ┃│  Try again                                           │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
@@ -17,11 +18,10 @@
  ┃│ agent    claude   codex   tests                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter run   esc cancel   ctrl+j new line  tab next  │┃
+ ┃│  enter retry   esc cancel   ctrl+j new line  tab ne… │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   t fix   i talk   c recheck     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   c recheck
+  space keys   enter open   f fix   i talk   t resume
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -46,55 +46,37 @@
 0:51-51 on #1c1c2b
 0:52-58 hover on #1c1c2b
 0:59-59 on #1c1c2b
-1:1-2 red
-1:4-4 red bold
-1:6-7 red bold
-1:9-9 red bold
-1:12-15 red bold
-1:17-22 red bold
-1:24-25 red bold
-1:27-33 red
-1:35-38 dim
-1:40-41 dim
-1:43-43 dim
-1:45-47 dim
-1:49-49 red
-1:50-50 on surface
-1:51-51 yellow on surface bold
-1:52-52 on surface
-1:53-53 red
-1:54-54 on surface
-1:55-55 on surface bold
-1:56-56 on surface
-1:57-58 red
+1:1-1 red
+1:2-3 blue on panel
+1:4-4 on panel
+1:5-9 blue on panel bold
+1:10-10 on panel
+1:11-14 blue on panel bold
+1:15-15 on panel
+1:16-18 blue on panel bold
+1:19-19 on panel
+1:20-52 blue on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 blue on panel
+1:58-58 red
 2:0-0 on #252536
 2:1-1 red
-2:2-3 blue on panel
-2:4-4 on panel
-2:5-7 blue on panel bold
+2:2-2 blue on panel
+2:3-3 on panel
+2:4-7 on panel bold
 2:8-8 on panel
-2:9-12 blue on panel bold
-2:13-13 on panel
-2:14-15 blue on panel bold
-2:16-16 on panel
-2:17-21 blue on panel bold
-2:22-22 on panel
-2:23-52 blue on panel
-2:53-53 on surface
-2:54-54 on surface bold
-2:55-55 on surface
-2:56-57 blue on panel
+2:9-14 on panel bold
+2:15-15 on panel
+2:16-17 on panel bold
+2:18-56 on panel
+2:57-57 blue on panel
 2:58-58 red
 2:59-59 on #252536
 3:1-1 red
 3:2-2 blue on panel
-3:3-3 on panel
-3:4-7 on panel bold
-3:8-8 on panel
-3:9-14 on panel bold
-3:15-15 on panel
-3:16-17 on panel bold
-3:18-56 on panel
+3:3-56 on panel
 3:57-57 blue on panel
 3:58-58 red
 4:1-1 red
@@ -142,8 +124,12 @@
 8:1-1 red
 8:2-2 blue on panel
 8:3-3 on panel
-8:4-55 on surface
-8:56-56 on panel
+8:4-8 dim on panel
+8:9-9 on panel
+8:10-12 dim on panel
+8:13-13 on panel
+8:14-17 dim on panel
+8:18-56 on panel
 8:57-57 blue on panel
 8:58-58 red
 9:1-1 red
@@ -190,25 +176,27 @@
 14:58-58 red
 15:1-1 red
 15:2-2 blue on panel
-15:3-56 on panel
+15:3-3 on panel
+15:4-55 on surface
+15:56-56 on panel
 15:57-57 blue on panel
 15:58-58 red
 16:1-1 red
 16:2-2 blue on panel
-16:3-11 on panel
-16:12-12 on blue
-16:13-18 ink on blue bold
-16:19-19 on blue
-16:20-20 on panel
-16:21-27 on surface
-16:28-28 on panel
-16:29-35 on surface
-16:36-56 on panel
+16:3-56 on panel
 16:57-57 blue on panel
 16:58-58 red
 17:1-1 red
 17:2-2 blue on panel
-17:3-56 on panel
+17:3-11 on panel
+17:12-12 on blue
+17:13-18 ink on blue bold
+17:19-19 on blue
+17:20-20 on panel
+17:21-27 on surface
+17:28-28 on panel
+17:29-35 on surface
+17:36-56 on panel
 17:57-57 blue on panel
 17:58-58 red
 18:1-1 red
@@ -218,54 +206,36 @@
 18:58-58 red
 19:1-1 red
 19:2-2 blue on panel
-19:3-3 on panel
-19:4-4 on blue
-19:5-9 ink on blue bold
-19:10-10 on blue
-19:11-13 ink on blue bold
-19:14-14 on blue
-19:15-15 on panel
-19:16-16 on surface
-19:17-19 yellow on surface bold
-19:20-27 on surface
-19:28-29 on panel
-19:30-35 dim on panel
-19:36-36 on panel
-19:37-39 dim on panel
-19:40-40 on panel
-19:41-44 dim on panel
-19:45-46 on panel
-19:47-49 dim on panel
-19:50-50 on panel
-19:51-54 dim on panel
-19:55-56 on panel
+19:3-56 on panel
 19:57-57 blue on panel
 19:58-58 red
 20:1-1 red
-20:2-57 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-15 ink on blue bold
+20:16-16 on blue
+20:17-17 on panel
+20:18-18 on surface
+20:19-21 yellow on surface bold
+20:22-29 on surface
+20:30-31 on panel
+20:32-37 dim on panel
+20:38-38 on panel
+20:39-41 dim on panel
+20:42-42 on panel
+20:43-46 dim on panel
+20:47-48 on panel
+20:49-51 dim on panel
+20:52-52 on panel
+20:53-55 dim on panel
+20:56-56 on panel
+20:57-57 blue on panel
 20:58-58 red
 21:1-1 red
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-32 on surface
-21:33-33 on panel
-21:34-34 on surface
-21:35-35 yellow on surface bold
-21:36-41 on surface
-21:42-42 on panel
-21:43-43 on surface
-21:44-44 yellow on surface bold
-21:45-53 on surface
-21:54-57 on panel
+21:2-57 blue on panel
 21:58-58 red
 22:1-58 red
 23:0-0 on #1c1c2b
@@ -296,6 +266,6 @@
 23:44-44 on #252536
 23:45-45 #6b635b on #252536 bold
 23:46-46 on #252536
-23:47-53 #5b5e73 on #252536
-23:54-54 on #252536
-23:55-59 on #1c1c2b
+23:47-52 #5b5e73 on #252536
+23:53-53 on #252536
+23:54-59 on #1c1c2b

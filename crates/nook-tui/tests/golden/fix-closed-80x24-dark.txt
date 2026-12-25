@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  none                                                   │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t fix   p pull request   i talk   D drop  j k move ┃
+ ┃  space keys   q close   f fix   p pull request   i talk   D drop  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   p pull request   i talk   D drop   n new
+  space keys   enter open   f fix   p pull request   i talk   D drop
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -339,10 +339,4 @@
 23:63-63 on #252536
 23:64-67 #5b5e73 on #252536
 23:68-68 on #252536
-23:69-69 on #1c1c2b
-23:70-70 on #252536
-23:71-71 #6b635b on #252536 bold
-23:72-72 on #252536
-23:73-75 #5b5e73 on #252536
-23:76-76 on #252536
-23:77-79 on #1c1c2b
+23:69-79 on #1c1c2b

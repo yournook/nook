@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t fix   i talk   m no merge   X close PR   D drop  ┃
+ ┃  space keys   q close   f fix   i talk   m no merge   X close PR   D drop  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -182,4 +182,4 @@
 23:58-58 dim
 23:60-63 dim
 23:67-67 dim
-23:69-71 dim
+23:69-74 dim

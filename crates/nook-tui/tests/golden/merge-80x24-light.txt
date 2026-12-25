@@ -19,9 +19,9 @@
  ┃│  enter merge   esc cancel   ← → another way                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   m merge   i talk   X close PR   D drop   tab next  ┃
+ ┃  space keys   q close   m merge   i talk   X close PR   D drop   t resume  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk   X close PR   D drop   n new
+  space keys   enter open   m merge   i talk   X close PR   D drop   t resume
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -269,8 +269,8 @@
 21:60-65 on surface
 21:66-66 on panel
 21:67-67 on surface
-21:68-70 yellow on surface bold
-21:71-76 on surface
+21:68-68 yellow on surface bold
+21:69-76 on surface
 21:77-77 on panel
 21:78-78 green
 22:1-78 green
@@ -316,6 +316,6 @@
 23:68-68 on #e3e5ec
 23:69-69 #cdbc9f on #e3e5ec bold
 23:70-70 on #e3e5ec
-23:71-73 #b0b3be on #e3e5ec
-23:74-74 on #e3e5ec
-23:75-79 on #eceef3
+23:71-76 #b0b3be on #e3e5ec
+23:77-77 on #e3e5ec
+23:78-79 on #eceef3

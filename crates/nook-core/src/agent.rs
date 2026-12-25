@@ -163,6 +163,7 @@ impl<'a> AgentRun<'a> {
 /// Another run would hide a changed Git setting, so `changed_refs` is awaited and recorded before
 /// that, while the task is still Running. If it fails or `cancel` completes first, no [`Failure`]
 /// is recorded, and the reason says so. So wherever there is one, the settings were compared.
+/// Until then, how the agent ended is kept for the [`recovery`](crate::recovery) after a crash.
 ///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
@@ -245,6 +246,8 @@ pub async fn run(
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let mut failure = failure(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    // What follows can take a while, and the next daemon has to know it if this one stops then.
+    store.keep_end(id, &end(trigger, reason.clone(), limit, failure)?);
     if failure.is_some()
         && let Err(error) = note_refs(store, id, changed_refs, cancel).await
     {
@@ -610,10 +613,19 @@ fn finish(
     unused: Option<Unused>,
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
+    let change = end(trigger, reason, limit, failure)?;
+    store.change_state(id, change.with_unused(unused))
+}
+
+/// The change of a Running task whose agent ended as for [`finish`].
+fn end(
+    trigger: Trigger,
+    reason: String,
+    limit: Option<ReachedLimit>,
+    failure: Option<Failure>,
+) -> Result<StateChanged, Error> {
     let change = StateChanged::new(TaskState::Running, trigger, reason)?;
-    let change = change.with_usage_limit(limit).with_failure(failure);
-    let change = change.with_unused(unused);
-    store.change_state(id, change)
+    Ok(change.with_usage_limit(limit).with_failure(failure))
 }
 
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what

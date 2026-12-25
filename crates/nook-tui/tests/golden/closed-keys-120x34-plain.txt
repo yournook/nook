@@ -23,15 +23,15 @@
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
 │ task 9                              move                                go                                     │ ┃
 │  enter     open                      j k       task                      q         back to the board           │ ┃
-│  t         run again                 gg G      first, last task          n         new task                    │ ┃
-│  o         what was asked            ctrl+d/u  by half of the list       /         find a task                 │ ┃───╮
-│                                                                          :         type a command              │ ┃   │
+│  t         resume the conversation   gg G      first, last task          n         new task                    │ ┃
+│  T         retry in a new one        ctrl+d/u  by half of the list       /         find a task                 │ ┃───╮
+│  o         what was asked                                                :         type a command              │ ┃   │
 │                                                                          ?         what it all means           │ ┃…  │
 │                                                                          ctrl+c x2 leave nook                  │ ┃s  │
 │                                                                                                                │ ┃…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -204,6 +204,7 @@
 26:115-115 bold
 26:116-119 dim
 27:0-0 bold
+27:3-3 bold
 27:75-75 bold
 27:113-113 bold
 27:115-115 bold
@@ -255,6 +256,8 @@
 33:72-72 dim
 33:74-77 dim
 33:81-81 dim
-33:83-85 dim
-33:89-89 dim
-33:91-94 dim
+33:83-88 dim
+33:92-92 dim
+33:94-96 dim
+33:100-100 dim
+33:102-105 dim

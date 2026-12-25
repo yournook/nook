@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─────────────────────────────────────────────────────────────── 2-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   n next match   t fix   i talk   c recheck          ┃
+ ┃  space keys   q close   n next match   f fix   i talk   t resume  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -209,8 +209,14 @@
 21:57-57 on 234
 21:58-58 on 237
 21:59-59 223 on 237 bold
-21:60-68 on 237
-21:69-77 on 234
+21:60-67 on 237
+21:68-68 on 234
+21:69-69 103 on 234
+21:70-70 on 234
+21:71-71 103 on 234
+21:72-72 on 234
+21:73-76 103 on 234
+21:77-77 on 234
 21:78-78 211
 22:1-78 211
 23:0-0 on 234
@@ -227,11 +233,11 @@
 23:38-41 241
 23:43-43 on 234
 23:45-45 241 bold
-23:47-53 241
-23:55-55 on 234
-23:57-57 241 bold
-23:59-62 241
+23:47-52 241
+23:54-54 on 234
+23:56-56 241 bold
+23:58-62 241
 23:64-64 on 234
 23:66-66 241 bold
-23:68-70 241
-23:72-79 on 234
+23:68-74 241
+23:76-79 on 234

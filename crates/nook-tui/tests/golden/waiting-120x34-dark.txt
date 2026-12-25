@@ -31,7 +31,7 @@
                      ││ Task number 6 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -241,17 +241,25 @@
 33:43-43 on panel
 33:44-44 on surface
 33:45-45 yellow on surface bold
-33:46-54 on surface
-33:55-55 on panel
-33:56-56 on surface
-33:57-57 yellow on surface bold
-33:58-63 on surface
+33:46-53 on surface
+33:54-54 on panel
+33:55-55 on surface
+33:56-56 yellow on surface bold
+33:57-63 on surface
 33:64-64 on panel
 33:65-65 on surface
 33:66-66 yellow on surface bold
-33:67-71 on surface
-33:72-72 on panel
-33:73-73 on surface
-33:74-74 yellow on surface bold
-33:75-80 on surface
-33:81-119 on panel
+33:67-75 on surface
+33:76-76 on panel
+33:77-77 on surface
+33:78-78 yellow on surface bold
+33:79-84 on surface
+33:85-85 on panel
+33:86-86 on surface
+33:87-87 yellow on surface bold
+33:88-92 on surface
+33:93-93 on panel
+33:94-94 on surface
+33:95-95 yellow on surface bold
+33:96-101 on surface
+33:102-119 on panel

@@ -5,12 +5,13 @@
 ▌ 1 ┃                                                                                                              ┃ ─╮
 ▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
     ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
-    ┃  - 7  Add a heal╭─ Run task 9 again ─────────────────────────────────────────────────── ✕ ─╮eted the mer… 3d ┃──╯
+    ┃  - 7  Add a heal╭─ Retry task 9? ────────────────────────────────────────────────────── ✕ ─╮eted the mer… 3d ┃──╯
     ┃                 │ Try another HTML sanitizer                                               │                 ┃
     ┃                 │                                                                          │                 ┃ ─╮
-    ┃                 │ The agent goes on from the branch nook/9.                                │                 ┃… │
-    ┃                 │ It gets what you asked for before, and then what you write here.         │                 ┃  │
-    ┃                 │ An empty field gives it the first prompt, or what no agent got yet.      │                 ┃──╯
+    ┃                 │ What the agent changed is kept on the branch nook/9.                     │                 ┃… │
+    ┃                 │ A new conversation starts, so it remembers nothing.                      │                 ┃  │
+    ┃                 │ It gets what you asked before, then what you write.                      │                 ┃──╯
+    ┃                 │ An empty field gives it the first prompt, or what no agent got yet.      │                 ┃
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -22,16 +23,15 @@
     ┃                 │ agent    claude   codex   tests                                          │                 ┃
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
-    ┃                 │  enter run   esc cancel   ctrl+j new line  tab next                      │                 ┃
-    ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃
-    ┃                                                                                                              ┃───╮
+    ┃                 │  enter retry   esc cancel   ctrl+j new line  tab next                    │                 ┃
+    ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃───╮
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃   │
-    ┃  space keys   q close   enter open   t retry                                                j k move  / find ┃…  │
+    ┃  space keys   q close   enter open   t resume   T retry                                     j k move  / find ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -114,11 +114,10 @@
 7:7-7 dim
 7:9-9 dim
 7:22-23 bold
-7:25-27 bold
-7:29-32 bold
-7:34-34 bold
-7:36-40 bold
-7:42-92 bold
+7:25-29 bold
+7:31-34 bold
+7:36-37 bold
+7:39-92 bold
 7:94-94 bold
 7:96-97 bold
 7:98-101 dim
@@ -153,25 +152,25 @@
 11:118-118 dim
 12:4-4 bold
 12:22-22 bold
-12:24-25 dim
-12:27-31 dim
-12:33-37 dim
-12:39-43 dim
-12:45-46 dim
-12:48-50 dim
-12:52-56 dim
-12:58-64 dim
-12:66-67 dim
-12:69-72 dim
-12:74-75 dim
-12:77-81 dim
-12:83-85 dim
-12:87-90 dim
 12:97-97 bold
 12:115-115 bold
 12:116-118 dim
 13:4-4 bold
 13:22-22 bold
+13:24-25 dim
+13:27-31 dim
+13:33-37 dim
+13:39-43 dim
+13:45-46 dim
+13:48-50 dim
+13:52-56 dim
+13:58-64 dim
+13:66-67 dim
+13:69-72 dim
+13:74-75 dim
+13:77-81 dim
+13:83-85 dim
+13:87-90 dim
 13:97-97 bold
 13:115-115 bold
 14:4-4 bold
@@ -216,23 +215,25 @@
 23:115-115 bold
 24:4-4 bold
 24:22-22 bold
-24:24-24 reversed
-24:25-29 bold | reversed
-24:30-30 reversed
-24:31-33 bold | reversed
-24:34-34 reversed
-24:37-39 bold
-24:50-55 dim
-24:57-59 dim
-24:61-64 dim
-24:67-69 dim
-24:71-74 dim
 24:97-97 bold
 24:115-115 bold
 25:4-4 bold
-25:22-97 bold
+25:22-22 bold
+25:24-24 reversed
+25:25-29 bold | reversed
+25:30-30 reversed
+25:31-35 bold | reversed
+25:36-36 reversed
+25:39-41 bold
+25:52-57 dim
+25:59-61 dim
+25:63-66 dim
+25:69-71 dim
+25:73-76 dim
+25:97-97 bold
 25:115-115 bold
 26:4-4 bold
+26:22-97 bold
 26:115-115 bold
 26:116-119 dim
 27:4-4 bold
@@ -249,6 +250,7 @@
 30:20-20 bold
 30:30-34 bold
 30:43-43 bold
+30:54-54 bold
 30:98-98 dim
 30:100-100 dim
 30:102-105 dim
@@ -279,6 +281,8 @@
 33:72-72 dim
 33:74-77 dim
 33:81-81 dim
-33:83-85 dim
-33:89-89 dim
-33:91-94 dim
+33:83-88 dim
+33:92-92 dim
+33:94-96 dim
+33:100-100 dim
+33:102-105 dim

@@ -28,10 +28,10 @@
     ┃╰───────────────────────────────── ↓ 8 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -297,7 +297,8 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
-30:39-41 bold
+30:39-39 bold
+30:50-52 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -327,6 +328,8 @@
 33:54-54 dim
 33:56-59 dim
 33:63-63 dim
-33:65-67 dim
-33:71-71 dim
-33:73-76 dim
+33:65-70 dim
+33:74-74 dim
+33:76-78 dim
+33:82-82 dim
+33:84-87 dim

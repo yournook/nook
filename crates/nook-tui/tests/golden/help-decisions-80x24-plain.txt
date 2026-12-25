@@ -1,18 +1,18 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ ● ○         A reason to look at, and one that   │m
-  │ The projects           │             you have looked at.                 │m
-  │ The line on a card     │ a approve   Accepts every reason. Its branch is │h
-  │ Gates                  │             then pushed, never merged.          │h
-  │ Approve, reject, drop  │ r reject    Says what is wrong. The task stays. │m
-  │ Talking to the agent   │ t fix       The agent fixes it, or runs again.  │h
- W│ GitHub                 │ c recheck   Only the gates run again.           │
-  │ Issues                 │ C change    Its priority and earlier tasks.     │s
-  │ Agents                 │ s stop      Stops the agent or the gates.       │m
-  │ Keys                   │ D drop      Ends it. Keeps its branch and logs. │m
-  │                        │                                                 │m
- Q│                        │ o           Shows what was asked in every run,  │
-  │                        │             and what nook added.                │m
+ ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
+  │ The projects           │ a approve   Accepts every reason. Its branch is │m
+  │ The line on a card     │             then pushed, never merged.          │h
+  │ Gates                  │ r reject    Says what is wrong. The task stays. │h
+  │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.      │m
+  │ Talking to the agent   │ t resume    The agent goes on and remembers.    │h
+ W│ GitHub                 │ T retry     It starts over, on the same files.  │
+  │ Issues                 │ c recheck   Only the gates run again.           │s
+  │ Agents                 │ C change    Its priority and earlier tasks.     │m
+  │ Keys                   │ s stop      Stops the agent or the gates.       │m
+  │                        │ D drop      Ends it. Keeps its branch and logs. │m
+ Q│                        │                                                 │
+  │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -52,16 +52,18 @@
 2:78-78 dim
 3:2-2 bold
 3:27-27 dim
+3:29-29 bold
+3:31-37 bold
 3:77-77 bold
 3:78-78 dim
 4:2-2 bold
 4:27-27 dim
-4:29-29 bold
-4:31-37 bold
 4:77-77 bold
 4:78-78 dim
 5:2-2 bold
 5:27-27 dim
+5:29-29 bold
+5:31-36 bold
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold
@@ -70,30 +72,30 @@
 6:21-24 bold
 6:27-27 dim
 6:29-29 bold
-6:31-36 bold
+6:31-33 bold
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
 7:27-27 dim
 7:29-29 bold
-7:31-33 bold
+7:31-36 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
 8:27-27 dim
 8:29-29 bold
-8:31-37 bold
+8:31-35 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
 9:29-29 bold
-9:31-36 bold
+9:31-37 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
 10:27-27 dim
 10:29-29 bold
-10:31-34 bold
+10:31-36 bold
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
@@ -104,15 +106,17 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
+12:29-29 bold
+12:31-34 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
-13:29-29 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim
+14:29-29 bold
 14:77-77 bold
 14:78-78 dim
 15:1-2 bold

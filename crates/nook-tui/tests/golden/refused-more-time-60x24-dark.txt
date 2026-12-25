@@ -19,9 +19,9 @@
  ┃│  answer may be another one                           │┃
  ┃│  enter recheck   esc cancel   ctrl+j new line        │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   t fix   i talk   c recheck     ┃
+ ┃  space keys   q close   f fix   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   c recheck
+  space keys   enter open   f fix   i talk   t resume
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -336,8 +336,8 @@
 21:42-42 on panel
 21:43-43 on surface
 21:44-44 yellow on surface bold
-21:45-53 on surface
-21:54-57 on panel
+21:45-52 on surface
+21:53-57 on panel
 21:58-58 red
 22:1-58 red
 23:0-0 on #1c1c2b
@@ -368,6 +368,6 @@
 23:44-44 on #252536
 23:45-45 #6b635b on #252536 bold
 23:46-46 on #252536
-23:47-53 #5b5e73 on #252536
-23:54-54 on #252536
-23:55-59 on #1c1c2b
+23:47-52 #5b5e73 on #252536
+23:53-53 on #252536
+23:54-59 on #1c1c2b

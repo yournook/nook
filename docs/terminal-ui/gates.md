@@ -60,3 +60,5 @@ At most one exclusive gate runs at a time, over all projects. The default is `fa
 - **Its `timeout` counts from its start,** not while it waits.
 - **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If you stop the daemon, the task ends in an error, like one whose gate runs, and `c` runs its gates again. If the daemon stops unexpectedly, the next one [runs them again by itself](../resume.md#after-the-daemon-stopped-unexpectedly).
 - **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.
+
+While [memory is short](../task-model.md#space-and-memory), the next gate of any task waits in the same way, also without `exclusive`: `test waits for memory`. It starts when there is enough again, or when nothing else of Nook works.

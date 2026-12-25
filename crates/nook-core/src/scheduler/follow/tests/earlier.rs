@@ -4,6 +4,7 @@ use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::event::Event;
 use crate::fix::Fault;
+use crate::room::tests::Fake;
 use tokio::time::timeout;
 
 const MORE: &str = "echo more > added";
@@ -430,6 +431,27 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     fs::write(go, "").unwrap();
     fixture.until(|task| task.pull_request.is_some()).await;
     assert_eq!(fixture.shown_on_github(), "added");
+}
+
+#[tokio::test]
+async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let fake = Fake::new();
+    fake.says().free = 1_000_000_000;
+    let scheduler = &fixture.scheduler;
+    scheduler.supervisor().room().measure_with(fake.clone());
+
+    // What makes room waits for this. The end of a task before may take it back at once.
+    let held = scheduler.held();
+    let refused = fixture.update_error(2).await;
+    assert!(refused.contains("has 1 GB free"), "{refused}");
+    assert!(held.has_changed().unwrap());
+
+    fake.says().free = 5_000_000_000;
+    fixture.update().await;
 }
 
 #[tokio::test]

@@ -86,13 +86,20 @@ impl Scheduler {
 
     /// Why the queued task `id` of `project` does not start.
     async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<String, Error> {
-        let Some(config) = self.config_of(project).await else {
+        let name = project.clone();
+        let read = self.blocking(move |this| {
+            let (registered, loaded) = load_project(&this.0.nook, &name).ok()?;
+            let short = this.measure(&registered, &loaded.config);
+            Some((loaded.config, short))
+        });
+        let Some((config, short)) = read.await else {
             return Ok("the settings of the project cannot be read".to_owned());
         };
         let (limits, is_paused) = {
             let (running, closed) = (self.running(), Running::default());
             let running = running.as_ref().unwrap_or(&closed);
-            (running.limits(&config), running.closing.contains(project))
+            let limits = running.limits(&config, &short);
+            (limits, running.closing.contains(project))
         };
         let hold = self.with_store(project, move |store| store.hold(&limits, id));
         Ok(match hold.await? {

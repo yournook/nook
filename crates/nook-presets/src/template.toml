@@ -10,7 +10,8 @@
 
 # With this many tasks of this project in Needs review, no other one starts until you
 # decide about one. Of this file and ~/.nook/nook.toml, the lower number counts. Only
-# the other file can have max_parallel_total, for the tasks of all projects together.
+# the other file can have max_parallel_total, for the tasks of all projects together,
+# and min_free_disk = "5GB" and wait_for_memory = true, for the room that a task needs.
 # max_in_review = 5
 
 # The first agent here is the default. `nook run --agent <name>` chooses another one.

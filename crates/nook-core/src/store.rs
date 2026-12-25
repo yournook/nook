@@ -882,6 +882,21 @@ impl EventStore {
         Ok(self.folded()?.queued().next().is_some())
     }
 
+    /// What the machine lacks, if that is what holds back the queued tasks that are no
+    /// conversations.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if SQLite fails.
+    pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
+        let folded = self.folded()?;
+        if folded.stop.is_some() || folded.queued().all(|task| task.talks) {
+            return Ok(None);
+        }
+        let hold = hold::by_limits(limits, &folded.tasks, None);
+        Ok(hold.filter(Hold::is_no_room))
+    }
+
     /// The current state of every task, ordered by ID.
     ///
     /// # Errors

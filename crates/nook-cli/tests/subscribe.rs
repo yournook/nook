@@ -199,7 +199,7 @@ impl Received {
             Response::Slots(slots) => self.slots.push(slots),
             Response::ProjectStop { stop } => self.stops.push(stop),
             // An activity comes at any time while a task runs.
-            Response::IssueSync { .. } | Response::Activity { .. } => {}
+            Response::IssueSync { .. } | Response::Activity { .. } | Response::NoRoom { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }
     }

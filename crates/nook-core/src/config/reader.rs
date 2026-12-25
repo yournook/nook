@@ -19,6 +19,7 @@ use super::{
     Sandbox, Screen, TASK,
 };
 use crate::limit;
+use crate::room::size;
 use crate::update::Update;
 
 pub(super) use retry::RetrySettings;
@@ -48,6 +49,9 @@ const IS_FOR_ALL_AGENTS: &str =
 
 const IS_FOR_ALL_PROJECTS: &str =
     "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
+
+const IS_FOR_THE_MACHINE: &str =
+    "is about the whole machine, so it can only be set in ~/.nook/nook.toml";
 
 fn join(parent: &str, key: &str) -> String {
     if parent.is_empty() {
@@ -109,6 +113,8 @@ impl Reader {
                 "max_parallel",
                 "max_parallel_total",
                 "max_in_review",
+                "min_free_disk",
+                "wait_for_memory",
                 "agent",
                 "gate",
                 "protect",
@@ -130,6 +136,8 @@ impl Reader {
             max_parallel: self.limit(root, "max_parallel"),
             max_parallel_total: self.max_parallel_total(root),
             max_in_review: self.limit(root, "max_in_review"),
+            min_free_disk: self.min_free_disk(root),
+            wait_for_memory: self.wait_for_memory(root),
             agents: self.agents(root),
             gates: self.gates(root),
             protect: self.protect(root),
@@ -159,11 +167,44 @@ impl Reader {
 
     fn max_parallel_total(&mut self, root: &Table) -> Option<NonZeroUsize> {
         let key = "max_parallel_total";
-        if self.file == ConfigFile::Project && root.contains_key(key) {
-            self.issue(key, IS_FOR_ALL_PROJECTS);
+        if self.is_misplaced(root, key, IS_FOR_ALL_PROJECTS) {
             return None;
         }
         self.limit(root, key)
+    }
+
+    /// Whether a repository has the setting `key`, which only the home directory can have. That
+    /// is reported with `why`.
+    fn is_misplaced(&mut self, root: &Table, key: &str, why: &str) -> bool {
+        let is_misplaced = self.file == ConfigFile::Project && root.contains_key(key);
+        if is_misplaced {
+            self.issue(key, why);
+        }
+        is_misplaced
+    }
+
+    fn min_free_disk(&mut self, root: &Table) -> Option<u64> {
+        let key = "min_free_disk";
+        if self.is_misplaced(root, key, IS_FOR_THE_MACHINE) {
+            return None;
+        }
+        // Without a unit, only 0 is clear.
+        if root.get(key).and_then(Value::as_integer) == Some(0) {
+            return Some(0);
+        }
+        let expected = "a string such as \"5GB\", or 0";
+        let text = self.get(Some(root), "", key, expected, Value::as_str)?;
+        size::parse(text)
+            .map_err(|message| self.issue(key, message))
+            .ok()
+    }
+
+    fn wait_for_memory(&mut self, root: &Table) -> Option<bool> {
+        let key = "wait_for_memory";
+        if self.is_misplaced(root, key, IS_FOR_THE_MACHINE) {
+            return None;
+        }
+        self.get(Some(root), "", key, "a boolean", Value::as_bool)
     }
 
     fn agents(&mut self, root: &Table) -> Vec<Agent> {

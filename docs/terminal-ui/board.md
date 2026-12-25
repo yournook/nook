@@ -35,6 +35,8 @@ The tasks in Queued are in the order in which they will start, if each one passe
 
 A card says `urgent` or `low` if [the priority](../task-model.md#which-task-is-next) of its task is not the usual one. `urgent for task 5` means that the task has it only because task 5 waits for it. `nook status` shows the same order, and why the next task does not start yet.
 
+If the tasks wait for [space on the disk or for memory](../task-model.md#space-and-memory), each card in Queued says so, as it is at the moment. Where there is little room, that is `3.1 GB free on ~/.nook`, and the details have the whole reason.
+
 ## The marks on a card
 
 A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.

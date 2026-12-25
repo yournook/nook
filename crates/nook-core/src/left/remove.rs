@@ -6,6 +6,7 @@ use super::stop;
 use crate::error::describe;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::room::size;
 use crate::store::EventStore;
 use crate::task::Task;
 use crate::task_dir::{self, Whose};
@@ -64,19 +65,13 @@ pub(crate) fn remove_temporary(
             %project,
             %whose,
             files = removed.removed,
-            freed = megabytes(removed.freed),
+            freed = size::show(removed.freed),
             "removed the temporary files"
         );
     }
     if let Some(left) = removed.left() {
         tracing::warn!(%project, %whose, left, "could not remove all temporary files");
     }
-}
-
-/// `bytes` for a person, such as `5.2 MB`.
-fn megabytes(bytes: u64) -> String {
-    let tenths = bytes.div_ceil(100_000);
-    format!("{}.{} MB", tenths / 10, tenths % 10)
 }
 
 #[cfg(test)]
@@ -97,18 +92,5 @@ mod tests {
         task_dir::create(&nook, &project, Whose::Trial).unwrap();
         let log = remove();
         assert!(log.contains("removed the temporary files"), "{log}");
-    }
-
-    #[test]
-    fn the_space_is_shown_in_megabytes_and_a_little_is_not_nothing() {
-        for (bytes, shown) in [
-            (0, "0.0 MB"),
-            (1, "0.1 MB"),
-            (100_000, "0.1 MB"),
-            (5_200_000, "5.2 MB"),
-            (134_000_001, "134.1 MB"),
-        ] {
-            assert_eq!(megabytes(bytes), shown);
-        }
     }
 }

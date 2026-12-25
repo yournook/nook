@@ -225,7 +225,9 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => { overview.turn.as_deref() }
             .and_then(Turn::same_files_hold)
-            .map_or_else(|| overview.reason.clone(), |hold| hold.to_string()),
+            .map(|hold| hold.to_string())
+            .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
+            .unwrap_or_else(|| overview.reason.clone()),
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
         TaskState::Passed => passed_reason(overview, now, names_pull_request),
     };
@@ -245,12 +247,18 @@ pub(crate) fn fit_reason(
     room: usize,
     names_pull_request: bool,
 ) -> String {
-    let (text, end) = match overview.state {
+    let (mut text, end) = match overview.state {
         TaskState::Waiting if overview.open_conflict().is_none() => {
             (why_it_waits(overview), String::new())
         }
         _ => reason_and_end(overview, now, names_pull_request),
     };
+    if let Some(no_room) = &overview.no_room
+        && text == no_room.reason
+        && width(&text) > room
+    {
+        text.clone_from(&no_room.short);
+    }
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
@@ -718,6 +726,29 @@ mod tests {
         // The user has to act on those, not on this one.
         assert_eq!(Standing::of(&waiting).group, Some(Group::Queued));
         assert_eq!(Standing::of(&waiting).hue, Hue::Dim);
+    }
+
+    #[test]
+    fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that() {
+        let no_room = Some(Box::new(full_disk()));
+        let mut queued = task(2, TaskState::Queued, "waiting for space on the disk", 1);
+        assert_eq!(reason(&queued, now()), "waiting for space on the disk");
+        queued.no_room.clone_from(&no_room);
+        let said = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
+        assert_eq!(reason(&queued, now()), said);
+        let fitted = |room| fit_reason(&queued, now(), room, true);
+        assert_eq!(fitted(said.len()), said);
+        assert_eq!(fitted(said.len() - 1), "3.1 GB free on ~/.nook");
+        assert_eq!(fitted(16), "3.1 GB free on …");
+
+        // The tasks that it also waits for come first, and nothing about the disk is mixed in.
+        let same_files = Task {
+            no_room,
+            ..same_files(2, 1)
+        };
+        let fitted = |room| fit_reason(&same_files, now(), room, true);
+        assert_eq!(fitted(60), "task 1 runs and may change the same files");
+        assert!(fitted(20).starts_with("task 1 runs"));
     }
 
     #[test]

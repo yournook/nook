@@ -927,6 +927,13 @@ shared memory more than once.
 - On macOS, run `/usr/sbin/sysctl` for the memory, because calling `sysctlbyname` needs
   `unsafe` code. On Linux, use the lower one of `MemAvailable` and what is left of the limit of the
   group.
+- Keep 5 GB free by default. That is a little more than the largest `target` in section 17, 4.3 GB,
+  and Nook looks again before each start. 10 GB would keep a laptop with a small disk from working
+  at all. On macOS, the limit is reached too early rather than too late, as above.
+- On macOS, only level 4 is short memory. Level 2 lasted for minutes while the builds went on, so a
+  machine that builds all day would stand still, also if only a level 2 that lasts counted.
+- On Linux, memory is short below 1 GB, or below a tenth where there is less than 10 GB in all. A
+  fixed limit alone would always be reached in a small container.
 
 ## 21. `fseventsd` and worktrees (#482)
 

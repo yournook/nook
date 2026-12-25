@@ -107,8 +107,13 @@ pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Change
 
 /// Whether a conversation about `task` began.
 pub(crate) fn started(project: ProjectName, task: TaskId, result: Answered<()>) -> Answer {
-    let report = super::task(task.get(), TaskState::Running, "why", 1).into();
-    let got = result.map(|()| Got::Response(Response::Task(report)));
+    started_for(project, task, result.map(|()| "why"))
+}
+
+/// The same, with the reason why it began.
+pub(crate) fn started_for(project: ProjectName, task: TaskId, reason: Answered<&str>) -> Answer {
+    let report = |reason| super::task(task.get(), TaskState::Running, reason, 1).into();
+    let got = reason.map(|reason| Got::Response(Response::Task(report(reason))));
     answer(Then::Started { project, task }, got)
 }
 

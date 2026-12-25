@@ -25,6 +25,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::Error;
 use crate::left::Trace;
+use crate::room::Room;
 use crate::spawn;
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
@@ -410,6 +411,8 @@ pub struct Supervisor {
     agents: Mutex<Vec<u32>>,
     /// Holds `true` once the shutdown has begun.
     stopping: watch::Sender<bool>,
+    /// Whether there is room for what is to start.
+    room: Room,
 }
 
 impl Default for Supervisor {
@@ -427,7 +430,12 @@ impl Supervisor {
             state: Mutex::new(State::Accepting(Vec::new())),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
+            room: Room::default(),
         }
+    }
+
+    pub(crate) fn room(&self) -> &Room {
+        &self.room
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

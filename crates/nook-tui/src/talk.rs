@@ -366,13 +366,13 @@ impl App {
     }
 
     /// Takes in whether the daemon started a conversation about task `id` of
-    /// `project`. It opens unless the user went on to something else, or to another
-    /// project.
+    /// `project`, and what to say after that. It opens unless the user went on to something
+    /// else, or to another project.
     pub(crate) fn talk_started(
         &mut self,
         project: &ProjectName,
         id: TaskId,
-        result: Result<(), String>,
+        result: Result<String, String>,
     ) {
         if let Some(space) = self.spaces.by_project_mut(project) {
             space.starting.remove(&id);
@@ -390,12 +390,17 @@ impl App {
                     one_line(&error)
                 )),
             ),
-            Ok(()) if is_elsewhere => {
-                self.tell_about(project, Bottom::Message(waits_for_you(id)));
-            }
-            Ok(()) => {
-                self.bottom = Bottom::Keys;
-                self.open_talk(id);
+            Ok(but) => {
+                // Short, so that what is wrong is not cut off.
+                let warns = (!but.is_empty())
+                    .then(|| Bottom::Message(format!("Task {id} talks with you.{but}")));
+                if is_elsewhere {
+                    let says = warns.unwrap_or_else(|| Bottom::Message(waits_for_you(id)));
+                    self.tell_about(project, says);
+                } else {
+                    self.bottom = warns.unwrap_or(Bottom::Keys);
+                    self.open_talk(id);
+                }
             }
         }
     }
@@ -1567,6 +1572,28 @@ mod tests {
             .drain(..)
             .any(|command| matches!(command, Command::Open { task, .. } if task == id(6)));
         assert!(opened);
+    }
+
+    #[test]
+    fn who_starts_a_conversation_on_a_full_disk_is_told_wherever_they_are_then() {
+        let short = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
+        let reason = format!("a conversation needs no slot, although {short}");
+        for is_elsewhere in [false, true] {
+            let mut app = board();
+            app.spaces.shown_mut().select(id(6));
+            press(&mut app, KeyCode::Char('i'));
+            if is_elsewhere {
+                app.spaces.shown_mut().select(id(5));
+            }
+            let project = app.spaces.shown().project.clone();
+            app.answered(answers::started_for(project, id(6), Ok(&reason)));
+
+            let says = format!("Task 6 talks with you. But {short}.");
+            assert_eq!(app.bottom, Bottom::Message(says));
+            assert_eq!(app.talk.is_some(), !is_elsewhere);
+            let screen = text(&render(&mut app, SIZE.0, SIZE.1));
+            assert!(screen.contains("3.1 GB free"), "{screen}");
+        }
     }
 
     #[test]

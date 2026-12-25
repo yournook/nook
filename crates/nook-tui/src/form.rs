@@ -6,6 +6,7 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::fix::{Fault, FixPlan};
+use nook_core::hold;
 use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
@@ -1146,8 +1147,8 @@ impl App {
             (Then::Project { form, change }, Err(error)) => {
                 self.project_changed(form, &change, Err(error));
             }
-            (Then::Started { project, task }, Ok(Got::Response(Response::Task(_)))) => {
-                self.talk_started(&project, task, Ok(()));
+            (Then::Started { project, task }, Ok(Got::Response(Response::Task(now)))) => {
+                self.talk_started(&project, task, Ok(but_short(&now.reason)));
             }
             (Then::Started { project, task }, Err(error)) => {
                 self.talk_started(&project, task, Err(error));
@@ -1579,6 +1580,21 @@ fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
     )
 }
 
+/// What a task that does not run yet waits for.
+fn what_it_waits_for(task: &TaskReport) -> &'static str {
+    match task.state {
+        TaskState::Waiting => "other tasks",
+        _ => hold::lacks(&task.reason).unwrap_or("a slot"),
+    }
+}
+
+/// What follows after it was said that a conversation started for this `reason`: that a disk is
+/// short, or nothing.
+fn but_short(reason: &str) -> String {
+    let warning = hold::warning(reason).map(one_line);
+    warning.map_or_else(String::new, |warning| format!(" But {warning}."))
+}
+
 /// What is said after a task was dropped, also if its teardown did not succeed or files are left.
 fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
     let id = ended.task.id;
@@ -1630,10 +1646,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let id = task.id;
     let is_pushed = matches!(response, Response::TaskDecided { is_pushed, .. } if *is_pushed);
     let waits = task.state.is_pending();
-    let for_what = match task.state {
-        TaskState::Waiting => "other tasks",
-        _ => "a slot",
-    };
+    let for_what = what_it_waits_for(task);
     let text = match purpose {
         Purpose::Issue(_) => {
             let error = nook_client::unexpected(response.clone());
@@ -1643,7 +1656,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             let why = why_it_waits(task, for_what);
             format!("Created task {id} on {}. It waits {why}.", task.branch)
         }
-        Purpose::New => format!("Created task {id} on {}.", task.branch),
+        Purpose::New => {
+            let but = but_short(&task.reason);
+            format!("Created task {id} on {}.{but}", task.branch)
+        }
         Purpose::Act(Action::Approve, _) if is_pushed => {
             format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
         }
@@ -3500,6 +3516,15 @@ mod tests {
     }
 
     #[test]
+    fn a_new_conversation_on_a_full_disk_says_so() {
+        let reason = "a conversation needs no slot, although the disk of / has 1 GB free";
+        let created = task(4, TaskState::Preparing, reason, 0);
+        let said = super::said(super::Purpose::New, &Response::Task(created.into()), false);
+        let says = "Created task 4 on nook/4. But the disk of / has 1 GB free.";
+        assert_eq!(said, Bottom::done(says));
+    }
+
+    #[test]
     fn a_long_prompt_is_shown_between_words_and_sent_without_the_breaks() {
         for size in SIZES {
             let mut app = board(TaskState::Passed, size);
@@ -3884,11 +3909,14 @@ mod tests {
 
     #[test]
     fn a_run_that_does_not_start_yet_says_what_it_waits_for() {
-        for (state, what) in [
-            (TaskState::Queued, "a slot"),
-            (TaskState::Waiting, "other tasks"),
+        let (disk, memory) = ("waiting for space on the disk", "waiting for memory");
+        for (state, reason, what) in [
+            (TaskState::Queued, "why", "a slot"),
+            (TaskState::Queued, disk, "space on the disk"),
+            (TaskState::Queued, memory, "memory"),
+            (TaskState::Waiting, memory, "other tasks"),
         ] {
-            let response = Response::Task(task(1, state, "why", 1).into());
+            let response = Response::Task(task(1, state, reason, 1).into());
             for (action, then) in [
                 (Action::Fix, "is then fixed"),
                 (Action::Resume, "then goes on"),

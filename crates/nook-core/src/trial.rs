@@ -37,7 +37,7 @@ use crate::check;
 use crate::config::{self, Config, Gate};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
-use crate::event::{LeftProcess, OtherTask, TaskCreated, WorktreePrepared};
+use crate::event::{LeftProcess, OtherTask, TaskCreated, WaitsFor, WorktreePrepared};
 use crate::exclusive::{Line, Place};
 use crate::git::git;
 use crate::limit;
@@ -47,6 +47,7 @@ use crate::paths::NookDir;
 use crate::private;
 use crate::project::{self, Project, ProjectName, Registry};
 use crate::protocol::{ErrorCode, Response};
+use crate::room;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -281,6 +282,19 @@ impl Trial<'_> {
             } else {
                 None
             };
+            if self.plan.config.wait_for_memory {
+                let step = TrialStep::Gate(gate.name.clone());
+                let waiting = TrialProgress::Waiting {
+                    step: step.clone(),
+                    waits_for: WaitsFor::MEMORY,
+                };
+                let tell = || {
+                    tell(waiting);
+                    Ok(())
+                };
+                let name = || step.to_string();
+                room::wait_for_memory(self.supervisor, name, cancel.as_mut(), tell).await?;
+            }
             let gate = Step {
                 kind: TrialStep::Gate(gate.name.clone()),
                 name: check_step(number),
@@ -305,8 +319,9 @@ impl Trial<'_> {
             let step = TrialStep::Gate(gate.name.clone());
             tell(TrialProgress::Waiting {
                 step: step.clone(),
-                waits_for: OtherTask::seen_from(self.name(), &holder),
+                waits_for: WaitsFor::Task(OtherTask::seen_from(self.name(), &holder)),
             });
+            let _rests = self.supervisor.room().rest();
             tokio::select! {
                 biased;
                 () = cancel.as_mut() => return Err(interrupted(&step)),

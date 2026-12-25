@@ -27,6 +27,16 @@
 }
 {
   "type": "trial",
+  "progress": "waiting",
+  "step": {
+    "gate": "test"
+  },
+  "waits_for": {
+    "memory": true
+  }
+}
+{
+  "type": "trial",
   "progress": "ended",
   "step": {
     "gate": "test"

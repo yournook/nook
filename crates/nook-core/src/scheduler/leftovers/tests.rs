@@ -394,6 +394,7 @@ async fn a_run_that_is_not_over_keeps_the_temporary_files() {
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
         takes_slot: true,
+        _work: app.scheduler.supervisor().room().work(),
     };
     let with_running = |change: &mut dyn FnMut(&mut super::super::Running)| {
         change(app.scheduler.running().as_mut().unwrap());

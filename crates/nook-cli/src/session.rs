@@ -18,7 +18,7 @@ use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, Connection, SessionWriter, Subscription, unexpected};
 use nook_core::account::{AccountName, AccountReport};
 use nook_core::config::Kind;
-use nook_core::protocol::Response;
+use nook_core::protocol::{ErrorCode, Response};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 use rustix::termios::{OptionalActions, Termios, tcgetattr, tcgetwinsize, tcsetattr};
@@ -53,7 +53,7 @@ pub fn sign_in(
         "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
         kind.title()
     );
-    match show(connection.sign_in(kind, name, window_size())?, true)? {
+    match show(connection.sign_in(kind, name, window_size())?)? {
         Left::Ended(last) => match *last {
             Response::AccountAdded(account) => Ok(account),
             other => Err(unexpected(other)),
@@ -73,7 +73,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          `{again}` comes back to it"
     );
     let session = here.connection.attach(project.clone(), id, window_size())?;
-    match show(session, false)? {
+    match show(session)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
@@ -98,12 +98,9 @@ enum Left {
     Detached,
 }
 
-/// Shows the session until it ends or the user leaves. If the daemon says that it failed and
-/// `explains`, its last screen stays on the terminal, because only the agent has said why.
-fn show(
-    (mut session, writer): (Subscription, SessionWriter),
-    explains: bool,
-) -> anyhow::Result<Left> {
+/// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
+/// login, its last screen stays on the terminal, because only the agent has said why.
+fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
@@ -126,15 +123,19 @@ fn show(
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
                 return Ok(Left::Ended(Box::new(last)));
             }
-            // Among others, the daemon says that nobody has signed in.
             Ok(other) => {
-                if explains {
+                // If something else ended the sign-in, the screen can have a code that is still
+                // valid.
+                let code = match &other {
+                    Response::Error { code, .. } => Some(code),
+                    _ => None,
+                };
+                if code == Some(&ErrorCode::SignInFailed) {
                     display.leaves = text_of(display.parser.screen());
                 }
                 return Err(unexpected(other));
             }
             Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
-            // The screen can have a code that is still valid.
             Err(error) => return Err(anyhow::Error::from(error).context("lost the daemon")),
         }
         if !session.has_more() || drawn.elapsed() >= REDRAW {

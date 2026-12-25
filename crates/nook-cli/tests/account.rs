@@ -267,23 +267,29 @@ fn a_sign_in_that_is_cancelled_or_fails_leaves_no_account() {
 }
 
 #[test]
-fn a_sign_in_whose_daemon_is_lost_leaves_nothing_on_the_screen() {
-    let fixture = Fixture::new("");
-    let _stop = StopDaemon(&fixture.home);
-    let mut terminal = fixture.begin_adding("work");
-    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
+fn a_sign_in_that_its_agent_did_not_end_leaves_nothing_on_the_screen() {
+    for (signal, says) in [
+        (Signal::KILL, "lost the daemon"),
+        // As `nook daemon stop` does.
+        (Signal::TERM, "no account was added: "),
+    ] {
+        let fixture = Fixture::new("");
+        let _stop = StopDaemon(&fixture.home);
+        let mut terminal = fixture.begin_adding("work");
+        let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
 
-    kill_process(daemon, Signal::KILL).expect("it is killed");
+        kill_process(daemon, signal).expect("it gets the signal");
 
-    assert!(!terminal.wait_for_exit(LONG).success());
-    let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
-    // The code in it may still be valid.
-    let (_, left) = printed
-        .rsplit_once("\x1b[?1049l")
-        .expect("the screen of the user is back");
-    assert!(left.contains("lost the daemon"), "{left}");
-    assert!(!left.contains("secret"), "{left}");
-    assert!(!left.contains("Paste code here"), "{left}");
+        assert!(!terminal.wait_for_exit(LONG).success());
+        let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
+        // The code in it may still be valid.
+        let (_, left) = printed
+            .rsplit_once("\x1b[?1049l")
+            .expect("the screen of the user is back");
+        assert!(left.contains(says), "{left}");
+        assert!(!left.contains("secret"), "{left}");
+        assert!(!left.contains("Paste code here"), "{left}");
+    }
 }
 
 #[test]

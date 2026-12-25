@@ -122,6 +122,7 @@ fn shared() -> Samples {
             Response::error(ErrorCode::UnknownCommand, "unknown command \"nope\""),
             Response::error(ErrorCode::HandshakeRequired, "send hello first"),
             Response::error(ErrorCode::LineTooLong, "the line is too long"),
+            Response::error(ErrorCode::SignInFailed, "no account was added"),
             Response::error(
                 ErrorCode::VersionMismatch {
                     daemon_protocol: 1,

@@ -44,16 +44,30 @@ pub struct SigningIn {
 /// What comes of a sign-in.
 #[derive(Debug)]
 pub(crate) struct Outcome {
-    added: oneshot::Receiver<Result<AccountReport, Error>>,
+    added: oneshot::Receiver<Result<AccountReport, NotAdded>>,
     /// Nothing is sent. The other side waits for its end.
     _cancel: oneshot::Sender<()>,
 }
 
+/// Why there is no account after a sign-in.
+#[derive(Debug)]
+pub(crate) struct NotAdded {
+    pub(crate) error: Error,
+    /// Whether the agent ended by itself, so that its terminal says why. If something else ended
+    /// it, a code that is still there may be valid.
+    pub(crate) says_why: bool,
+}
+
 impl Outcome {
     /// The account once it is there, or why there is none.
-    pub(crate) async fn added(self) -> Result<AccountReport, Error> {
+    pub(crate) async fn added(self) -> Result<AccountReport, NotAdded> {
         let added = self.added.await;
-        added.unwrap_or_else(|_| Err(Error::daemon_stopping()))
+        added.unwrap_or_else(|_| {
+            Err(NotAdded {
+                error: Error::daemon_stopping(),
+                says_why: false,
+            })
+        })
     }
 }
 
@@ -62,8 +76,10 @@ impl Outcome {
 pub(crate) struct SignIn {
     changing: Changing,
     host: Host,
-    added: oneshot::Sender<Result<AccountReport, Error>>,
+    added: oneshot::Sender<Result<AccountReport, NotAdded>>,
     cancelled: oneshot::Receiver<()>,
+    /// See [`NotAdded::says_why`].
+    says_why: bool,
 }
 
 /// The arguments with which an agent signs in or out.
@@ -100,6 +116,7 @@ impl Accounts {
             host,
             added: sender,
             cancelled,
+            says_why: false,
         };
         Ok((signing_in, sign_in))
     }
@@ -280,8 +297,9 @@ impl SignIn {
             let report = list.borrow().find(key).cloned();
             report.ok_or_else(gone)
         });
+        let says_why = self.says_why;
         // It fails if the client is gone.
-        let _ = self.added.send(added);
+        let _ = { self.added }.send(added.map_err(|error| NotAdded { error, says_why }));
     }
 
     async fn sign_in(&mut self, supervisor: &Supervisor) -> Result<(), Error> {
@@ -321,7 +339,11 @@ impl SignIn {
                 }
                 return Ok(());
             }
-            End::Exited(status) => format!("{title} {}", describe_exit(status)),
+            End::Exited(status) => {
+                // A daemon that stops ends it, too.
+                self.says_why = !supervisor.is_stopping();
+                format!("{title} {}", describe_exit(status))
+            }
             End::Interrupted | End::Finished => format!("{title} was cancelled"),
             End::TimedOut => format!("nothing happened in {title} for {SIGN_IN_LIMIT:?}"),
         };

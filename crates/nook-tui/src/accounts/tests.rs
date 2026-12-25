@@ -501,6 +501,25 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
 }
 
 #[test]
+fn the_command_that_tells_the_rest_of_the_warnings_is_for_the_same_machine() {
+    for (host, command) in [
+        ("build", "`nook --host build account list` tells the rest."),
+        (
+            "a-very-long-name-of-a-server.example.com",
+            "tells the rest.",
+        ),
+    ] {
+        let mut app = after(default(), "uj");
+        app.machine = machine(host);
+        with_scripts(&mut app, 40);
+        let shown = screen(&mut app, (80, 24));
+        assert!(shown.contains(command), "{shown}");
+        assert!(shown.contains(&format!("--host {host}")), "{shown}");
+        assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+    }
+}
+
+#[test]
 fn a_warning_cannot_change_the_screen() {
     let mut app = after(default(), "u");
     app.accounts.scripts = vec![Script {

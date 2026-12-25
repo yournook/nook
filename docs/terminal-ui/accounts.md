@@ -99,6 +99,6 @@ nook account rename claude-code work company
 nook account remove claude-code company
 ```
 
-`claude` is short for `claude-code`. If a sign-in fails, `nook account add` leaves the last screen of the agent on your terminal, because only the agent says why. If you cancel it, or only the connection to the daemon is lost, nothing of it stays, because a code on it may still be valid. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
+`claude` is short for `claude-code`. If a sign-in fails, `nook account add` leaves the last screen of the agent on your terminal, because only the agent says why. If something else ended it, for example because you cancelled it, the daemon stopped, or nothing happened for 15 minutes, nothing of it stays, because a code on it may still be valid. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
 
 An agent can list the accounts, but [cannot change them](../security-model.md#what-nook-protects).

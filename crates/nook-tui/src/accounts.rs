@@ -356,7 +356,12 @@ impl App {
         };
         let left = rows.saturating_sub(said.len() + why.len());
         let doubts: Vec<_> = self.accounts.doubts(key.kind).collect();
-        let doubts = in_rows(&doubts, room, left.clamp(LEAST_DOUBT_ROWS, DOUBT_ROWS));
+        let doubts = in_rows(
+            &doubts,
+            &self.machine.commands_in(MORE_DOUBTS),
+            room,
+            left.clamp(LEAST_DOUBT_ROWS, DOUBT_ROWS),
+        );
         let doubts = doubts.into_iter();
         said.extend(doubts.map(|row| (row, theme.bold(Hue::Yellow))));
         said.extend(why);
@@ -467,9 +472,9 @@ fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {
     rows.map(|row| (row, style)).collect()
 }
 
-/// The sentences `doubts` in at most `rows` rows. If they need more, the last row says where the
-/// rest is.
-fn in_rows(doubts: &[String], room: usize, rows: usize) -> Vec<String> {
+/// The sentences `doubts` in at most `rows` rows. If they need more, the end says with `more` where
+/// the rest is.
+fn in_rows(doubts: &[String], more: &str, room: usize, rows: usize) -> Vec<String> {
     let all = doubts.iter();
     // One row more than there can be, to see that they need it.
     let all = all.flat_map(|doubt| wrap_words(doubt, room, rows + 1));
@@ -477,11 +482,13 @@ fn in_rows(doubts: &[String], room: usize, rows: usize) -> Vec<String> {
     if all.len() <= rows {
         return all;
     }
+    // The name of a host can be long.
+    let more = wrap_words(more, room, rows);
     let mut said = Vec::new();
     for doubt in doubts {
-        said.extend(wrap_words(doubt, room, rows - 1 - said.len()));
+        said.extend(wrap_words(doubt, room, rows - more.len() - said.len()));
     }
-    said.push(MORE_DOUBTS.to_owned());
+    said.extend(more);
     said
 }
 

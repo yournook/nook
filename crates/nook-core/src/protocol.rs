@@ -1032,6 +1032,8 @@ pub enum ErrorCode {
     LineTooLong,
     /// The request is valid, but the daemon could not do what it asks.
     RequestFailed,
+    /// The agent ended a sign-in by itself without a login, and its terminal says why.
+    SignInFailed,
     /// The client speaks another protocol version than the daemon.
     VersionMismatch {
         /// The version the daemon speaks.

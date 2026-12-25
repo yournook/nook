@@ -147,7 +147,7 @@ impl Fixture {
         attachment.keyboard.send(format!("{answer}\n").into()).await;
         let supervisor = Supervisor::new();
         let ((), added) = tokio::join!(sign_in.run(&supervisor), outcome.added());
-        added.map(|account| account.key)
+        { added.map(|account| account.key) }.map_err(|it| it.error)
     }
 
     async fn add(&self, account: &str) -> AccountKey {
@@ -403,7 +403,9 @@ async fn a_sign_in_in_which_nothing_happens_ends_after_15_minutes() {
 
     let ((), added) = tokio::join!(sign_in.run(&supervisor), waits);
 
-    let error = text(&added.unwrap_err());
+    let not_added = added.unwrap_err();
+    assert!(!not_added.says_why);
+    let error = text(&not_added.error);
     let expected = "nothing happened in `claude auth login` for 900s";
     assert!(error.ends_with(expected), "{error}");
 }
@@ -1252,7 +1254,7 @@ async fn an_account_that_cannot_be_written_down_is_none_and_what_is_left_can_be_
     let supervisor = Supervisor::new();
     let ((), added) = tokio::join!(sign_in.run(&supervisor), outcome.added());
 
-    let error = text(&added.unwrap_err());
+    let error = text(&added.unwrap_err().error);
     assert!(error.contains("something of it is left"), "{error}");
     assert_eq!(fixture.calls().len(), 2, "the agent signed out again");
     fs::write(&file, good).unwrap();

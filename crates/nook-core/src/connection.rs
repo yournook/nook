@@ -17,7 +17,7 @@ use tokio::io::{
 };
 use tokio::task::spawn_blocking;
 
-use crate::account::sign_in::SigningIn;
+use crate::account::sign_in::{NotAdded, SigningIn};
 use crate::engine::Engine;
 use crate::error::describe;
 use crate::peer::Peer;
@@ -162,10 +162,17 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
                 outcome,
             }) => {
                 let last = async {
-                    let failed =
-                        |error| Response::error(ErrorCode::RequestFailed, describe(&error));
-                    let added = outcome.added().await;
-                    added.map_or_else(failed, Response::AccountAdded)
+                    match outcome.added().await {
+                        Ok(account) => Response::AccountAdded(account),
+                        Err(NotAdded { error, says_why }) => {
+                            let code = if says_why {
+                                ErrorCode::SignInFailed
+                            } else {
+                                ErrorCode::RequestFailed
+                            };
+                            Response::error(code, describe(&error))
+                        }
+                    }
                 };
                 return converse(&mut reader, &mut writer, attachment, last).await;
             }

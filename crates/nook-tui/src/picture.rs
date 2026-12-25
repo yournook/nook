@@ -463,6 +463,7 @@ fn write_pictures() {
                 schedule_screens(scheme, size),
                 review_screens(scheme, size),
                 waits_screens(scheme, size),
+                machine_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {
                 let scheme = format!("{scheme:?}").to_lowercase();

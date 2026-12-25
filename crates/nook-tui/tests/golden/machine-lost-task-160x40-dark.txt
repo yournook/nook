@@ -1,0 +1,671 @@
+ nook on build ! · app  ? help                                                                                      6 need you  4/4 running  1 queued  3 closed
+ No connection to build, trying again: ssh: connect to host build port 22: Operation timed out. Tasks may be out of date.
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                                                     approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                                                              ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans                                                │┃  │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                                                              │┃──╯
+    ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
+    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.                                                     │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │                                                                                                     │┃… │
+    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.                │┃  │
+    ┃│   tests/legacy_login.rs                    │ │▸+After 10 failed attempts in a minute, further attempts are refused for a minute.                   │┃──╯
+    ┃│ ● high risk  A dependency changed          │ │                                                                                                     │┃
+    ┃│   Cargo.lock                               │ │  The answer never says whether the email address exists.                                            │┃
+    ┃│ ● gate not passed  mutation: exit code 2   │ │                                                                                                     │┃
+    ┃│   mutation                                 │ │ -Example: the sixth attempt with a correct password is refused.                                     │┃
+    ┃│ ● result changed  test: exit code 101 bef… │ │ +Example: the eleventh attempt within a minute is refused.                                          │┃
+    ┃│   test                                     │ │                                                                                                     │┃
+    ┃│ gates                                      │ │                                                                                                     │┃
+    ┃│   ✓ format                            2.3s │ │                                                                                                     │┃
+    ┃│   ✓ lint                              2.3s │ │                                                                                                     │┃
+    ┃│   ✓ test                              2.3s │ │                                                                                                     │┃
+    ┃│   ✗ mutation  exit code 2             2.3s │ │                                                                                                     │┃
+    ┃│ commits  3                                 │ │                                                                                                     │┃
+    ┃│   ccccccc Limit the login attempts per em… │ │                                                                                                     │┃
+    ┃│   ccccccc Update the spec to 10 attempts … │ │                                                                                                     │┃
+    ┃│   ccccccc Remove the old login form        │ │                                                                                                     │┃
+    ┃│ changes  6 files                           │ │                                                                                                     │┃
+    ┃│   docs/spec/auth.md                  +2 -2 │ │                                                                                                     │┃
+    ┃│   src/auth/limit.rs                 +84 -0 │ │                                                                                                     │┃
+    ┃│   src/auth/login.rs                 +12 -5 │ │                                                                                                     │┃
+    ┃│   Cargo.lock                         +9 -0 │ │                                                                                                     │┃───╮
+    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
+    ┃  a Approve all 5   r Reject   i Talk to the agent                                                                                                    ┃   │
+    ┃                                                                                                                                                      ┃s  │
+    ┃  space keys   q close   c recheck   D drop   tab next   O GitHub                                              j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-7 hover on #1c1c2b
+0:8-8 on #1c1c2b
+0:9-13 #694459 on #1c1c2b bold
+0:14-14 on #1c1c2b
+0:15-15 #694459 on #1c1c2b bold
+0:16-16 on #1c1c2b
+0:17-17 hover on #1c1c2b
+0:18-18 on #1c1c2b
+0:19-21 #5b5e73 on #1c1c2b bold
+0:22-22 on #1c1c2b
+0:23-23 on #252536
+0:24-24 #6b635b on #252536 bold
+0:25-25 on #252536
+0:26-29 #5b5e73 on #252536
+0:30-30 on #252536
+0:31-114 on #1c1c2b
+0:115-115 on #6b635b
+0:116-116 #191927 on #6b635b bold
+0:117-117 on #6b635b
+0:118-121 #191927 on #6b635b bold
+0:122-122 on #6b635b
+0:123-125 #191927 on #6b635b bold
+0:126-126 on #6b635b
+0:127-127 on #1c1c2b
+0:128-130 hover on #1c1c2b
+0:131-131 on #1c1c2b
+0:132-138 hover on #1c1c2b
+0:139-140 on #1c1c2b
+0:141-141 hover on #1c1c2b
+0:142-142 on #1c1c2b
+0:143-148 hover on #1c1c2b
+0:149-150 on #1c1c2b
+0:151-151 hover on #1c1c2b
+0:152-152 on #1c1c2b
+0:153-158 hover on #1c1c2b
+0:159-159 on #1c1c2b
+1:1-2 red bold
+1:4-13 red bold
+1:15-16 red bold
+1:18-23 red bold
+1:25-30 red bold
+1:32-37 red bold
+1:39-42 red bold
+1:44-50 red bold
+1:52-53 red bold
+1:55-58 red bold
+1:60-64 red bold
+1:66-69 red bold
+1:71-73 red bold
+1:75-83 red bold
+1:85-89 red bold
+1:91-94 red bold
+1:96-100 red bold
+1:102-104 red bold
+1:106-107 red bold
+1:109-111 red bold
+1:113-114 red bold
+1:116-120 red bold
+2:2-3 #5b4e74 bold
+2:4-5 yellow
+2:7-7 yellow bold
+2:9-10 yellow bold
+2:12-12 yellow bold
+2:15-17 yellow bold
+2:19-22 yellow bold
+2:24-31 yellow bold
+2:33-34 yellow bold
+2:36-38 yellow bold
+2:40-44 yellow bold
+2:46-53 yellow bold
+2:55-130 yellow
+2:132-135 dim
+2:137-138 dim
+2:140-140 dim
+2:142-144 dim
+2:146-146 yellow
+2:147-147 on surface
+2:148-148 yellow on surface bold
+2:149-149 on surface
+2:150-150 yellow
+2:151-151 on surface
+2:152-152 on surface bold
+2:153-153 on surface
+2:154-155 yellow
+2:157-157 #4e6356 bold
+3:4-4 yellow
+3:6-6 green
+3:8-12 green
+3:14-14 line
+3:16-16 red bold
+3:18-22 red bold
+3:24-24 line
+3:26-26 yellow bold
+3:28-30 yellow bold
+3:32-32 line
+3:34-34 dim
+3:36-37 dim
+3:123-129 dim
+3:131-134 dim
+3:136-138 dim
+3:140-143 dim
+3:145-148 dim
+3:150-153 dim
+3:155-155 yellow
+3:156-157 #4e6356
+4:0-0 hover on #252536
+4:1-1 on #252536
+4:2-2 hover on #252536
+4:3-3 on #252536
+4:4-4 yellow
+4:5-5 on panel
+4:6-6 yellow on panel bold
+4:7-7 on panel
+4:8-16 yellow on panel bold
+4:17-154 on panel
+4:155-155 yellow
+4:157-158 #323345
+5:0-0 hover on #252536
+5:1-2 on #252536
+5:3-3 on #6b635b
+5:4-6 yellow
+5:8-11 yellow bold
+5:13-50 yellow
+5:52-53 line
+5:55-71 blue bold
+5:73-154 line
+5:155-155 yellow
+5:156-156 #5b5e73
+5:158-158 #323345
+6:4-5 yellow
+6:7-11 blue bold
+6:14-17 blue bold
+6:19-24 blue bold
+6:50-50 yellow
+6:52-52 line
+6:53-53 on note
+6:54-62 yellow on note bold
+6:63-63 on note
+6:64-67 yellow on note bold
+6:68-68 on note
+6:69-76 yellow on note bold
+6:77-77 on note
+6:78-82 yellow on note bold
+6:83-83 on note
+6:84-86 yellow on note bold
+6:87-87 on note
+6:88-95 yellow on note bold
+6:96-96 on note
+6:97-98 yellow on note bold
+6:99-99 on note
+6:100-105 yellow on note bold
+6:106-153 on note
+6:154-154 line
+6:155-155 yellow
+6:158-158 #323345
+7:4-5 yellow
+7:9-11 underlined
+7:43-48 dim
+7:50-50 yellow
+7:52-52 line
+7:54-57 blue bold
+7:59-75 blue bold
+7:154-154 line
+7:155-155 yellow
+7:156-158 #323345
+8:4-5 yellow
+8:7-9 yellow bold
+8:11-12 yellow bold
+8:14-18 yellow bold
+8:20-22 yellow bold
+8:50-50 yellow
+8:52-52 line
+8:54-55 cyan
+8:57-61 cyan
+8:63-67 cyan
+8:69-70 cyan
+8:72-73 cyan
+8:75-79 cyan
+8:154-154 line
+8:155-155 yellow
+9:4-5 yellow
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-17 yellow on surface bold
+9:18-18 on surface
+9:19-22 yellow on surface bold
+9:23-23 on surface
+9:24-30 yellow on surface bold
+9:31-32 on surface
+9:33-37 dim on surface
+9:38-38 on surface
+9:39-41 dim on surface
+9:42-42 on surface
+9:43-48 dim on surface
+9:49-49 on surface
+9:50-50 yellow
+9:52-52 line
+9:154-154 line
+9:155-155 yellow
+9:157-158 #323345
+10:4-5 yellow
+10:6-49 on surface
+10:50-50 yellow
+10:52-52 line
+10:154-154 line
+10:155-155 yellow
+10:156-156 #5b5e73
+10:158-158 #323345
+11:4-5 yellow
+11:7-7 yellow
+11:9-17 yellow bold
+11:19-22 yellow bold
+11:24-30 yellow bold
+11:33-37 dim
+11:39-41 dim
+11:43-45 dim
+11:47-48 dim
+11:50-50 yellow
+11:52-52 line
+11:54-59 red on removed
+11:60-60 on removed
+11:61-61 red on removed
+11:62-62 on removed
+11:63-68 red on removed
+11:69-69 on removed
+11:70-77 red on removed
+11:78-78 on removed
+11:79-81 red on removed
+11:82-82 on removed
+11:83-89 red on removed
+11:90-90 on removed
+11:91-92 red on removed
+11:93-93 on removed
+11:94-99 red on removed
+11:100-100 on removed
+11:101-103 red on removed
+11:104-104 on removed
+11:105-106 red on removed
+11:107-107 on removed
+11:108-115 red on removed
+11:116-116 on removed
+11:117-119 red on removed
+11:120-120 on removed
+11:121-122 red on removed
+11:123-123 on removed
+11:124-128 red on removed
+11:129-129 on removed
+11:130-131 red on removed
+11:132-132 on removed
+11:133-137 red on removed
+11:138-152 on removed
+11:154-154 line
+11:155-155 yellow
+11:158-158 #323345
+12:4-5 yellow
+12:50-50 yellow
+12:52-52 line
+12:53-53 yellow bold
+12:54-59 green on added
+12:60-60 on added
+12:61-62 green on added
+12:63-63 on added
+12:64-69 green on added
+12:70-70 on added
+12:71-78 green on added
+12:79-79 on added
+12:80-81 green on added
+12:82-82 on added
+12:83-83 green on added
+12:84-84 on added
+12:85-91 green on added
+12:92-92 on added
+12:93-99 green on added
+12:100-100 on added
+12:101-108 green on added
+12:109-109 on added
+12:110-112 green on added
+12:113-113 on added
+12:114-120 green on added
+12:121-121 on added
+12:122-124 green on added
+12:125-125 on added
+12:126-126 green on added
+12:127-127 on added
+12:128-134 green on added
+12:135-152 on added
+12:154-154 line
+12:155-155 yellow
+12:156-158 #323345
+13:4-5 yellow
+13:7-7 yellow
+13:9-12 yellow bold
+13:14-17 yellow bold
+13:20-20 dim
+13:22-31 dim
+13:33-39 dim
+13:50-50 yellow
+13:52-52 line
+13:154-154 line
+13:155-155 yellow
+14:4-5 yellow
+14:50-50 yellow
+14:52-52 line
+14:154-154 line
+14:155-155 yellow
+15:4-5 yellow
+15:7-7 yellow
+15:9-12 yellow bold
+15:14-16 yellow bold
+15:18-23 yellow bold
+15:26-34 dim
+15:36-39 dim
+15:41-44 dim
+15:46-46 dim
+15:50-50 yellow
+15:52-52 line
+15:154-154 line
+15:155-155 yellow
+16:4-5 yellow
+16:50-50 yellow
+16:52-52 line
+16:54-62 red on removed
+16:63-63 on removed
+16:64-66 red on removed
+16:67-67 on removed
+16:68-72 red on removed
+16:73-73 on removed
+16:74-80 red on removed
+16:81-81 on removed
+16:82-85 red on removed
+16:86-86 on removed
+16:87-87 red on removed
+16:88-88 on removed
+16:89-95 red on removed
+16:96-96 on removed
+16:97-104 red on removed
+16:105-105 on removed
+16:106-107 red on removed
+16:108-108 on removed
+16:109-116 red on removed
+16:117-152 on removed
+16:154-154 line
+16:155-155 yellow
+17:4-5 yellow
+17:7-7 yellow
+17:9-14 yellow bold
+17:16-22 yellow bold
+17:25-29 dim
+17:31-34 dim
+17:36-39 dim
+17:41-43 dim
+17:45-48 dim
+17:50-50 yellow
+17:52-52 line
+17:54-62 green on added
+17:63-63 on added
+17:64-66 green on added
+17:67-67 on added
+17:68-75 green on added
+17:76-76 on added
+17:77-83 green on added
+17:84-84 on added
+17:85-90 green on added
+17:91-91 on added
+17:92-92 green on added
+17:93-93 on added
+17:94-99 green on added
+17:100-100 on added
+17:101-102 green on added
+17:103-103 on added
+17:104-111 green on added
+17:112-152 on added
+17:154-154 line
+17:155-155 yellow
+18:4-5 yellow
+18:50-50 yellow
+18:52-52 line
+18:154-154 line
+18:155-155 yellow
+19:4-5 yellow
+19:7-11 blue bold
+19:50-50 yellow
+19:52-52 line
+19:154-154 line
+19:155-155 yellow
+20:4-5 yellow
+20:9-9 green bold
+20:45-48 dim
+20:50-50 yellow
+20:52-52 line
+20:154-154 line
+20:155-155 yellow
+21:4-5 yellow
+21:9-9 green bold
+21:45-48 dim
+21:50-50 yellow
+21:52-52 line
+21:154-154 line
+21:155-155 yellow
+22:4-5 yellow
+22:9-9 green bold
+22:45-48 dim
+22:50-50 yellow
+22:52-52 line
+22:154-154 line
+22:155-155 yellow
+23:4-5 yellow
+23:9-9 red bold
+23:11-18 red
+23:21-24 red
+23:26-29 red
+23:31-31 red
+23:45-48 dim
+23:50-50 yellow
+23:52-52 line
+23:154-154 line
+23:155-155 yellow
+24:4-5 yellow
+24:7-13 blue bold
+24:16-16 blue bold
+24:50-50 yellow
+24:52-52 line
+24:154-154 line
+24:155-155 yellow
+25:4-5 yellow
+25:50-50 yellow
+25:52-52 line
+25:154-154 line
+25:155-155 yellow
+26:4-5 yellow
+26:50-50 yellow
+26:52-52 line
+26:154-154 line
+26:155-155 yellow
+27:4-5 yellow
+27:50-50 yellow
+27:52-52 line
+27:154-154 line
+27:155-155 yellow
+28:4-5 yellow
+28:7-13 blue bold
+28:16-16 blue bold
+28:18-22 blue bold
+28:50-50 yellow
+28:52-52 line
+28:154-154 line
+28:155-155 yellow
+29:4-5 yellow
+29:44-45 dim
+29:47-48 dim
+29:50-50 yellow
+29:52-52 line
+29:154-154 line
+29:155-155 yellow
+30:4-5 yellow
+30:43-45 dim
+30:47-48 dim
+30:50-50 yellow
+30:52-52 line
+30:154-154 line
+30:155-155 yellow
+31:4-5 yellow
+31:43-45 dim
+31:47-48 dim
+31:50-50 yellow
+31:52-52 line
+31:154-154 line
+31:155-155 yellow
+32:4-5 yellow
+32:44-45 dim
+32:47-48 dim
+32:50-50 yellow
+32:52-52 line
+32:154-154 line
+32:155-155 yellow
+32:156-159 #6b635b on #1c1c2b
+33:4-38 yellow
+33:40-40 dim
+33:42-42 dim
+33:44-47 dim
+33:49-50 yellow
+33:52-154 line
+33:155-155 yellow
+33:156-158 on #1c1c2b
+33:159-159 #6b635b on #1c1c2b
+34:4-4 yellow
+34:6-6 on green
+34:7-7 ink on green bold
+34:8-8 on green
+34:9-15 ink on green bold
+34:16-16 on green
+34:17-19 ink on green bold
+34:20-20 on green
+34:21-21 ink on green bold
+34:22-22 on green
+34:24-24 on red
+34:25-25 ink on red bold
+34:26-26 on red
+34:27-32 ink on red bold
+34:33-33 on red
+34:35-35 on mauve
+34:36-36 ink on mauve bold
+34:37-37 on mauve
+34:38-41 ink on mauve bold
+34:42-42 on mauve
+34:43-44 ink on mauve bold
+34:45-45 on mauve
+34:46-48 ink on mauve bold
+34:49-49 on mauve
+34:50-54 ink on mauve bold
+34:55-55 on mauve
+34:155-155 yellow
+34:156-158 on #1c1c2b
+34:159-159 #6b635b on #1c1c2b
+35:4-4 yellow
+35:155-155 yellow
+35:156-156 hover on #1c1c2b
+35:157-158 on #1c1c2b
+35:159-159 #6b635b on #1c1c2b
+36:4-4 yellow
+36:5-5 on panel
+36:6-6 on surface
+36:7-11 yellow on surface bold
+36:12-17 on surface
+36:18-18 on panel
+36:19-19 on surface
+36:20-20 yellow on surface bold
+36:21-27 on surface
+36:28-28 on panel
+36:29-29 on surface
+36:30-30 yellow on surface bold
+36:31-39 on surface
+36:40-40 on panel
+36:41-41 on surface
+36:42-42 yellow on surface bold
+36:43-48 on surface
+36:49-49 on panel
+36:50-50 on surface
+36:51-53 yellow on surface bold
+36:54-59 on surface
+36:60-60 on panel
+36:61-61 on surface
+36:62-62 yellow on surface bold
+36:63-70 on surface
+36:71-115 on panel
+36:116-116 dim on panel
+36:117-117 on panel
+36:118-118 dim on panel
+36:119-119 on panel
+36:120-123 dim on panel
+36:124-125 on panel
+36:126-131 dim on panel
+36:132-132 on panel
+36:133-138 dim on panel
+36:139-139 on panel
+36:140-145 dim on panel
+36:146-147 on panel
+36:148-148 dim on panel
+36:149-149 on panel
+36:150-153 dim on panel
+36:154-154 on panel
+36:155-155 yellow
+36:156-158 on #1c1c2b
+36:159-159 #6b635b on #1c1c2b
+37:4-155 yellow
+37:156-159 #6b635b on #1c1c2b
+38:2-2 hover
+38:4-6 hover
+38:8-8 hover
+38:10-16 hover
+38:21-21 #323345
+39:0-0 on #1c1c2b
+39:1-1 on #252536
+39:2-6 #6b635b on #252536 bold
+39:7-7 on #252536
+39:8-11 #5b5e73 on #252536
+39:12-12 on #252536
+39:13-13 on #1c1c2b
+39:14-14 on #252536
+39:15-19 #6b635b on #252536 bold
+39:20-20 on #252536
+39:21-24 #5b5e73 on #252536
+39:25-25 on #252536
+39:26-26 on #1c1c2b
+39:27-27 on #252536
+39:28-28 #6b635b on #252536 bold
+39:29-29 on #252536
+39:30-36 #5b5e73 on #252536
+39:37-37 on #252536
+39:38-38 on #1c1c2b
+39:39-39 on #252536
+39:40-40 #6b635b on #252536 bold
+39:41-41 on #252536
+39:42-47 #5b5e73 on #252536
+39:48-48 on #252536
+39:49-49 on #1c1c2b
+39:50-50 on #252536
+39:51-51 #6b635b on #252536 bold
+39:52-52 on #252536
+39:53-56 #5b5e73 on #252536
+39:57-57 on #252536
+39:58-58 on #1c1c2b
+39:59-59 on #252536
+39:60-60 #6b635b on #252536 bold
+39:61-61 on #252536
+39:62-68 #5b5e73 on #252536
+39:69-69 on #252536
+39:70-70 on #1c1c2b
+39:71-71 on #252536
+39:72-72 #6b635b on #252536 bold
+39:73-73 on #252536
+39:74-77 #5b5e73 on #252536
+39:78-78 on #252536
+39:79-79 on #1c1c2b
+39:80-80 on #252536
+39:81-81 #6b635b on #252536 bold
+39:82-82 on #252536
+39:83-85 #5b5e73 on #252536
+39:86-86 on #252536
+39:87-87 on #1c1c2b
+39:88-88 on #252536
+39:89-89 #6b635b on #252536 bold
+39:90-90 on #252536
+39:91-94 #5b5e73 on #252536
+39:95-95 on #252536
+39:96-159 on #1c1c2b

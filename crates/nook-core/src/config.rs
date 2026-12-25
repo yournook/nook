@@ -20,6 +20,7 @@ use std::time::Duration;
 
 pub use nook_agent::{Kind, Sandbox};
 use nook_shell::Rules;
+pub use reader::IS_PERSONAL;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 

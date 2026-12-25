@@ -1,0 +1,213 @@
+ nook on deploy@build-server-17.… ! · app     6 need you  4/4 running  1 queued
+  deploy@build-serve…│ No connection to deploy@build-…, trying again: could not…
+  Projects           │
+                     │limiting to the lo… every check passed, but Specs ar… 12m
+▌ 1 app !            │ API client from t… every check passed, but lint: pa… 50m
+▌   ?6  ▸4  ·1  ✓2   │rash when the conf… the task changed nothing           1h
+                     │counts never confi… every check passed, but high ris…  2h
+ ●2 api              │e customer list as… test: exit code 101               25m
+    ?2  ▸1  ✓1       │oads to a backgrou… agent: exit code 1                 1h
+                     │
+  3 website          │ssages in the side… setup                              0s
+    ✓1               │tings page          the agent works                   21m
+                     │h results by newes… the agent works                    8m
+  4 docs             │nd-written date pa… gate 2 of 4: lint                  1m
+    no open tasks    │
+                     │ngelog for 0.4.0    waits for a slot                   1m
+                     │
+                     │gger in the mailer  every check passed                 5h
+                     │sed feature flags   every check passed                 1d
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-7 dim
+0:9-32 bold
+0:34-34 bold
+0:36-36 dim
+0:38-40 bold
+0:45-45 reversed
+0:46-46 bold | reversed
+0:47-47 reversed
+0:48-51 bold | reversed
+0:52-52 reversed
+0:53-55 bold | reversed
+0:56-56 reversed
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:2-21 bold
+1:23-24 bold
+1:26-35 bold
+1:37-38 bold
+1:40-54 bold
+1:56-61 bold
+1:63-68 bold
+1:70-74 bold
+1:76-79 bold
+2:2-9 bold
+2:21-21 bold
+3:21-21 bold
+3:22-29 dim
+3:31-32 dim
+3:34-36 dim
+3:38-40 dim
+3:42-46 dim
+3:48-52 dim
+3:54-60 dim
+3:62-64 dim
+3:66-70 dim
+3:72-74 dim
+3:76-78 dim
+4:0-0 bold
+4:2-2 dim
+4:4-6 bold
+4:8-8 bold
+4:21-21 bold
+4:23-25 dim
+4:27-32 dim
+4:34-37 dim
+4:39-40 dim
+4:42-46 dim
+4:48-52 dim
+4:54-60 dim
+4:62-64 dim
+4:66-70 dim
+4:72-74 dim
+4:76-78 dim
+5:0-0 bold
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 bold
+5:22-25 dim
+5:27-30 dim
+5:32-34 dim
+5:36-40 dim
+5:42-44 dim
+5:46-49 dim
+5:51-57 dim
+5:59-65 dim
+5:77-78 dim
+6:21-21 bold
+6:22-27 dim
+6:29-33 dim
+6:35-40 dim
+6:42-46 dim
+6:48-52 dim
+6:54-60 dim
+6:62-64 dim
+6:66-69 dim
+6:71-74 dim
+6:77-78 dim
+7:1-1 bold
+7:2-2 dim
+7:21-21 bold
+7:22-22 dim
+7:24-31 dim
+7:33-36 dim
+7:38-40 dim
+7:42-46 dim
+7:48-51 dim
+7:53-56 dim
+7:58-60 dim
+7:76-78 dim
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:21-21 bold
+8:22-25 dim
+8:27-28 dim
+8:30-30 dim
+8:32-40 dim
+8:42-47 dim
+8:49-52 dim
+8:54-57 dim
+8:59-59 dim
+8:77-78 dim
+9:21-21 bold
+10:2-2 dim
+10:21-21 bold
+10:22-27 dim
+10:29-30 dim
+10:32-34 dim
+10:36-40 dim
+10:42-46 dim
+10:77-78 dim
+11:21-21 bold
+11:22-26 dim
+11:28-31 dim
+11:42-44 dim
+11:46-50 dim
+11:52-56 dim
+11:76-78 dim
+12:21-21 bold
+12:22-22 dim
+12:24-30 dim
+12:32-33 dim
+12:35-40 dim
+12:42-44 dim
+12:46-50 dim
+12:52-56 dim
+12:77-78 dim
+13:2-2 dim
+13:21-21 bold
+13:22-31 dim
+13:33-36 dim
+13:38-40 dim
+13:42-45 dim
+13:47-47 dim
+13:49-50 dim
+13:52-53 dim
+13:55-58 dim
+13:77-78 dim
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 bold
+15:21-21 bold
+15:22-27 dim
+15:29-31 dim
+15:33-37 dim
+15:42-46 dim
+15:48-50 dim
+15:52-52 dim
+15:54-57 dim
+15:77-78 dim
+16:21-21 bold
+17:21-21 bold
+17:22-25 dim
+17:27-28 dim
+17:30-32 dim
+17:34-39 dim
+17:42-46 dim
+17:48-52 dim
+17:54-59 dim
+17:77-78 dim
+18:21-21 bold
+18:22-24 dim
+18:26-32 dim
+18:34-38 dim
+18:42-46 dim
+18:48-52 dim
+18:54-59 dim
+18:77-78 dim
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:52-52 bold
+23:63-65 bold

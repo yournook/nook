@@ -450,9 +450,11 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     terminal.wait_for_text(LONG, "q close");
 
     fixture.cut();
-    terminal.wait_for_text(LONG, "Connection lost");
+    let lost = "No connection to there, trying again: ";
+    terminal.wait_for_text(LONG, lost);
     let screen = terminal.screen_text();
     assert!(screen.contains("q close"), "{screen}");
+    assert!(screen.contains("nook on there ! · "), "{screen}");
     // The command says why it cannot connect while there is no network.
     let stderr = BufReader::new(wait.stderr.take().expect("it is a pipe"));
     let mut said = stderr.lines().map(|line| line.expect("it is text"));
@@ -467,8 +469,8 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
 
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        let is_back = !text.contains("Connection lost") && text.contains("lint");
-        (is_back && text.contains("q close")).then_some(())
+        let is_back = text.contains("nook on there · ") && !text.contains(lost);
+        (is_back && text.contains("lint") && text.contains("q close")).then_some(())
     });
     let waited = wait.wait_with_output().expect("nook should end");
     let printed = String::from_utf8_lossy(&waited.stdout).into_owned();

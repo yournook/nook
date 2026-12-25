@@ -1,0 +1,437 @@
+ nook on build ! · app  ? help                                                                                      6 need you  4/4 running  1 queued  3 closed
+ No connection to build, trying again: ssh: connect to host build port 22: Operation timed out. Tasks may be out of date.
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                                                     approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                                                              ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans                                                │┃  │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                                                              │┃──╯
+    ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
+    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.                                                     │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │                                                                                                     │┃… │
+    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.                │┃  │
+    ┃│   tests/legacy_login.rs                    │ │▸+After 10 failed attempts in a minute, further attempts are refused for a minute.                   │┃──╯
+    ┃│ ● high risk  A dependency changed          │ │                                                                                                     │┃
+    ┃│   Cargo.lock                               │ │  The answer never says whether the email address exists.                                            │┃
+    ┃│ ● gate not passed  mutation: exit code 2   │ │                                                                                                     │┃
+    ┃│   mutation                                 │ │ -Example: the sixth attempt with a correct password is refused.                                     │┃
+    ┃│ ● result changed  test: exit code 101 bef… │ │ +Example: the eleventh attempt within a minute is refused.                                          │┃
+    ┃│   test                                     │ │                                                                                                     │┃
+    ┃│ gates                                      │ │                                                                                                     │┃
+    ┃│   ✓ format                            2.3s │ │                                                                                                     │┃
+    ┃│   ✓ lint                              2.3s │ │                                                                                                     │┃
+    ┃│   ✓ test                              2.3s │ │                                                                                                     │┃
+    ┃│   ✗ mutation  exit code 2             2.3s │ │                                                                                                     │┃
+    ┃│ commits  3                                 │ │                                                                                                     │┃
+    ┃│   ccccccc Limit the login attempts per em… │ │                                                                                                     │┃
+    ┃│   ccccccc Update the spec to 10 attempts … │ │                                                                                                     │┃
+    ┃│   ccccccc Remove the old login form        │ │                                                                                                     │┃
+    ┃│ changes  6 files                           │ │                                                                                                     │┃
+    ┃│   docs/spec/auth.md                  +2 -2 │ │                                                                                                     │┃
+    ┃│   src/auth/limit.rs                 +84 -0 │ │                                                                                                     │┃
+    ┃│   src/auth/login.rs                 +12 -5 │ │                                                                                                     │┃
+    ┃│   Cargo.lock                         +9 -0 │ │                                                                                                     │┃───╮
+    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
+    ┃  a Approve all 5   r Reject   i Talk to the agent                                                                                                    ┃   │
+    ┃                                                                                                                                                      ┃s  │
+    ┃  space keys   q close   c recheck   D drop   tab next   O GitHub                                              j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+--- styles
+0:1-4 dim
+0:6-7 dim
+0:9-13 dim
+0:15-15 dim
+0:17-17 dim
+0:19-21 dim
+0:24-24 dim
+0:26-29 dim
+0:116-116 dim
+0:118-121 dim
+0:123-125 dim
+0:128-130 dim
+0:132-138 dim
+0:141-141 dim
+0:143-148 dim
+0:151-151 dim
+0:153-158 dim
+1:1-2 bold
+1:4-13 bold
+1:15-16 bold
+1:18-23 bold
+1:25-30 bold
+1:32-37 bold
+1:39-42 bold
+1:44-50 bold
+1:52-53 bold
+1:55-58 bold
+1:60-64 bold
+1:66-69 bold
+1:71-73 bold
+1:75-83 bold
+1:85-89 bold
+1:91-94 bold
+1:96-100 bold
+1:102-104 bold
+1:106-107 bold
+1:109-111 bold
+1:113-114 bold
+1:116-120 bold
+2:2-3 dim
+2:4-5 bold
+2:7-7 bold
+2:9-10 bold
+2:12-12 bold
+2:15-17 bold
+2:19-22 bold
+2:24-31 bold
+2:33-34 bold
+2:36-38 bold
+2:40-44 bold
+2:46-53 bold
+2:55-130 bold
+2:132-135 dim
+2:137-138 dim
+2:140-140 dim
+2:142-144 dim
+2:146-146 bold
+2:148-148 bold
+2:150-150 bold
+2:152-152 bold
+2:154-155 bold
+2:157-157 dim
+3:4-4 bold
+3:14-14 dim
+3:16-16 bold
+3:18-22 bold
+3:24-24 dim
+3:26-26 bold
+3:28-30 bold
+3:32-32 dim
+3:34-34 dim
+3:36-37 dim
+3:123-129 dim
+3:131-134 dim
+3:136-138 dim
+3:140-143 dim
+3:145-148 dim
+3:150-153 dim
+3:155-155 bold
+3:156-157 dim
+4:0-0 dim
+4:2-2 dim
+4:4-4 bold
+4:6-6 bold
+4:8-16 bold
+4:155-155 bold
+4:157-158 dim
+5:0-0 dim
+5:4-6 bold
+5:8-11 bold
+5:13-50 bold
+5:52-53 dim
+5:55-71 bold
+5:73-154 dim
+5:155-155 bold
+5:156-156 dim
+5:158-158 dim
+6:4-5 bold
+6:7-11 bold
+6:14-17 bold
+6:19-24 bold
+6:50-50 bold
+6:52-52 dim
+6:54-62 bold
+6:64-67 bold
+6:69-76 bold
+6:78-82 bold
+6:84-86 bold
+6:88-95 bold
+6:97-98 bold
+6:100-105 bold
+6:154-154 dim
+6:155-155 bold
+6:158-158 dim
+7:4-5 bold
+7:9-11 underlined
+7:43-48 dim
+7:50-50 bold
+7:52-52 dim
+7:54-57 bold
+7:59-75 bold
+7:154-154 dim
+7:155-155 bold
+7:156-158 dim
+8:4-5 bold
+8:7-9 bold
+8:11-12 bold
+8:14-18 bold
+8:20-22 bold
+8:50-50 bold
+8:52-52 dim
+8:154-154 dim
+8:155-155 bold
+9:4-5 bold
+9:9-17 bold
+9:19-22 bold
+9:24-30 bold
+9:33-37 dim
+9:39-41 dim
+9:43-48 dim
+9:50-50 bold
+9:52-52 dim
+9:154-154 dim
+9:155-155 bold
+9:157-158 dim
+10:4-5 bold
+10:50-50 bold
+10:52-52 dim
+10:154-154 dim
+10:155-155 bold
+10:156-156 dim
+10:158-158 dim
+11:4-5 bold
+11:9-17 bold
+11:19-22 bold
+11:24-30 bold
+11:33-37 dim
+11:39-41 dim
+11:43-45 dim
+11:47-48 dim
+11:50-50 bold
+11:52-52 dim
+11:154-154 dim
+11:155-155 bold
+11:158-158 dim
+12:4-5 bold
+12:50-50 bold
+12:52-52 dim
+12:53-53 bold
+12:154-154 dim
+12:155-155 bold
+12:156-158 dim
+13:4-5 bold
+13:9-12 bold
+13:14-17 bold
+13:20-20 dim
+13:22-31 dim
+13:33-39 dim
+13:50-50 bold
+13:52-52 dim
+13:154-154 dim
+13:155-155 bold
+14:4-5 bold
+14:50-50 bold
+14:52-52 dim
+14:154-154 dim
+14:155-155 bold
+15:4-5 bold
+15:9-12 bold
+15:14-16 bold
+15:18-23 bold
+15:26-34 dim
+15:36-39 dim
+15:41-44 dim
+15:46-46 dim
+15:50-50 bold
+15:52-52 dim
+15:154-154 dim
+15:155-155 bold
+16:4-5 bold
+16:50-50 bold
+16:52-52 dim
+16:154-154 dim
+16:155-155 bold
+17:4-5 bold
+17:9-14 bold
+17:16-22 bold
+17:25-29 dim
+17:31-34 dim
+17:36-39 dim
+17:41-43 dim
+17:45-48 dim
+17:50-50 bold
+17:52-52 dim
+17:154-154 dim
+17:155-155 bold
+18:4-5 bold
+18:50-50 bold
+18:52-52 dim
+18:154-154 dim
+18:155-155 bold
+19:4-5 bold
+19:7-11 bold
+19:50-50 bold
+19:52-52 dim
+19:154-154 dim
+19:155-155 bold
+20:4-5 bold
+20:9-9 bold
+20:45-48 dim
+20:50-50 bold
+20:52-52 dim
+20:154-154 dim
+20:155-155 bold
+21:4-5 bold
+21:9-9 bold
+21:45-48 dim
+21:50-50 bold
+21:52-52 dim
+21:154-154 dim
+21:155-155 bold
+22:4-5 bold
+22:9-9 bold
+22:45-48 dim
+22:50-50 bold
+22:52-52 dim
+22:154-154 dim
+22:155-155 bold
+23:4-5 bold
+23:9-9 bold
+23:45-48 dim
+23:50-50 bold
+23:52-52 dim
+23:154-154 dim
+23:155-155 bold
+24:4-5 bold
+24:7-13 bold
+24:16-16 bold
+24:50-50 bold
+24:52-52 dim
+24:154-154 dim
+24:155-155 bold
+25:4-5 bold
+25:50-50 bold
+25:52-52 dim
+25:154-154 dim
+25:155-155 bold
+26:4-5 bold
+26:50-50 bold
+26:52-52 dim
+26:154-154 dim
+26:155-155 bold
+27:4-5 bold
+27:50-50 bold
+27:52-52 dim
+27:154-154 dim
+27:155-155 bold
+28:4-5 bold
+28:7-13 bold
+28:16-16 bold
+28:18-22 bold
+28:50-50 bold
+28:52-52 dim
+28:154-154 dim
+28:155-155 bold
+29:4-5 bold
+29:44-45 dim
+29:47-48 dim
+29:50-50 bold
+29:52-52 dim
+29:154-154 dim
+29:155-155 bold
+30:4-5 bold
+30:43-45 dim
+30:47-48 dim
+30:50-50 bold
+30:52-52 dim
+30:154-154 dim
+30:155-155 bold
+31:4-5 bold
+31:43-45 dim
+31:47-48 dim
+31:50-50 bold
+31:52-52 dim
+31:154-154 dim
+31:155-155 bold
+32:4-5 bold
+32:44-45 dim
+32:47-48 dim
+32:50-50 bold
+32:52-52 dim
+32:154-154 dim
+32:155-155 bold
+32:156-159 dim
+33:4-38 bold
+33:40-40 dim
+33:42-42 dim
+33:44-47 dim
+33:49-50 bold
+33:52-154 dim
+33:155-155 bold
+33:159-159 dim
+34:4-4 bold
+34:6-6 reversed
+34:7-7 bold | reversed
+34:8-8 reversed
+34:9-15 bold | reversed
+34:16-16 reversed
+34:17-19 bold | reversed
+34:20-20 reversed
+34:21-21 bold | reversed
+34:22-22 reversed
+34:24-24 reversed
+34:25-25 bold | reversed
+34:26-26 reversed
+34:27-32 bold | reversed
+34:33-33 reversed
+34:35-35 reversed
+34:36-36 bold | reversed
+34:37-37 reversed
+34:38-41 bold | reversed
+34:42-42 reversed
+34:43-44 bold | reversed
+34:45-45 reversed
+34:46-48 bold | reversed
+34:49-49 reversed
+34:50-54 bold | reversed
+34:55-55 reversed
+34:155-155 bold
+34:159-159 dim
+35:4-4 bold
+35:155-155 bold
+35:156-156 dim
+35:159-159 dim
+36:4-4 bold
+36:7-11 bold
+36:20-20 bold
+36:30-30 bold
+36:42-42 bold
+36:51-53 bold
+36:62-62 bold
+36:116-116 dim
+36:118-118 dim
+36:120-123 dim
+36:126-131 dim
+36:133-138 dim
+36:140-145 dim
+36:148-148 dim
+36:150-153 dim
+36:155-155 bold
+36:159-159 dim
+37:4-155 bold
+37:156-159 dim
+38:2-2 dim
+38:4-6 dim
+38:8-8 dim
+38:10-16 dim
+38:21-21 dim
+39:2-6 dim
+39:8-11 dim
+39:15-19 dim
+39:21-24 dim
+39:28-28 dim
+39:30-36 dim
+39:40-40 dim
+39:42-47 dim
+39:51-51 dim
+39:53-56 dim
+39:60-60 dim
+39:62-68 dim
+39:72-72 dim
+39:74-77 dim
+39:81-81 dim
+39:83-85 dim
+39:89-89 dim
+39:91-94 dim

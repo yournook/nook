@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use std::{fmt, io, mem, thread};
+use std::{io, mem, thread};
 
 use anyhow::{Error, bail};
 use nook_client::{Address, Attempt, Connection, START_TIMEOUT};
@@ -13,6 +13,7 @@ use nook_core::protocol::{ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;
+use crate::machine::Machine;
 use crate::space::ToFollow;
 use crate::waits::{Rest, Waits};
 
@@ -27,6 +28,8 @@ const RETRY: Duration = Duration::from_millis(500);
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
     daemon: Address,
+    /// The same for what is said about it.
+    machine: Machine,
     /// The requests of all threads that have no answer yet.
     pub(crate) waits: Waits,
     /// Only for a daemon on another machine. It holds back what the user asks for too, which
@@ -68,6 +71,7 @@ impl Access {
         Self {
             waits: Waits::default(),
             rest: matches!(daemon, Address::Ssh(_)).then(Arc::default),
+            machine: (&daemon).into(),
             daemon,
             patience: START_TIMEOUT,
             handshakes: Arc::default(),
@@ -78,8 +82,8 @@ impl Access {
     pub(crate) fn connect(&self) -> anyhow::Result<Connection> {
         match self.attempt()? {
             Tried::Ready(connection) => Ok(connection),
-            Tried::Nothing => bail!("the daemon does not run"),
-            Tried::OtherVersion => Err(OtherVersion.into()),
+            Tried::Nothing => bail!(self.machine.no_daemon()),
+            Tried::OtherVersion => bail!(self.machine.other_version()),
         }
     }
 
@@ -94,7 +98,7 @@ impl Access {
                 self.patience.saturating_sub(since.elapsed())
             });
             if left.is_zero() {
-                bail!("the daemon does not answer");
+                bail!(self.machine.no_answer());
             }
             let mut handshakes = self.handshakes();
             let found = match &mut *handshakes {
@@ -180,21 +184,6 @@ fn is_timeout(error: &Error) -> bool {
     { error.downcast_ref::<io::Error>() }.is_some_and(|error| is_late(error.kind()))
 }
 
-/// The error of a request that finds a daemon of another version. It stays until the user
-/// opens nook again.
-#[derive(Debug)]
-pub(crate) struct OtherVersion;
-
-impl fmt::Display for OtherVersion {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "nook was updated and the daemon runs another version; leave and open nook again",
-        )
-    }
-}
-
-impl std::error::Error for OtherVersion {}
-
 /// What one try at the daemon found.
 #[derive(Debug)]
 enum Tried {
@@ -236,11 +225,14 @@ pub(crate) fn follow(
             return;
         }
         if let Some(connection) = connection.take() {
-            let Some(reason) = read(connection, project, &tell) else {
+            let Some(end) = read(connection, access.machine.ended(), project, &tell) else {
                 return;
             };
-            told = Some(reason.clone());
-            if !tell(Update::Lost(reason)) || is_removed(access, project) {
+            told = match &end {
+                Update::Lost(reason) => Some(reason.clone()),
+                _ => None,
+            };
+            if !tell(end) || is_removed(access, project) {
                 return;
             }
         }
@@ -250,21 +242,24 @@ pub(crate) fn follow(
         if is_gone() {
             return;
         }
-        match access.attempt() {
-            Ok(Tried::Ready(ready)) => connection = Some(ready),
-            Ok(Tried::Nothing) => {}
+        let failure = match access.attempt() {
+            Ok(Tried::Ready(ready)) => {
+                connection = Some(ready);
+                None
+            }
+            Ok(Tried::Nothing) => access.machine.nothing_there(),
             Ok(Tried::OtherVersion) => {
                 tell(Update::OtherVersion);
                 return;
             }
-            Err(error) => {
-                let reason = format!("{error:#}");
-                if told.as_deref() != Some(&reason) {
-                    told = Some(reason.clone());
-                    if !tell(Update::Lost(reason)) {
-                        return;
-                    }
-                }
+            Err(error) => Some(format!("{error:#}")),
+        };
+        if let Some(reason) = failure
+            && told.as_ref() != Some(&reason)
+        {
+            told = Some(reason.clone());
+            if !tell(Update::Lost(reason)) {
+                return;
             }
         }
     }
@@ -308,29 +303,31 @@ fn is_removed(access: &Access, project: &ProjectName) -> bool {
         .is_ok_and(|list| list.projects.iter().all(is_other))
 }
 
-/// Passes on the messages of a subscription until it is lost. Returns why, or
-/// `None` if the UI is gone.
+/// Passes on the messages of a subscription until its end. Returns that end, which is the
+/// refusal of the daemon or else a loss, or `None` if the UI is gone. The reason of a loss is
+/// `ended` if nobody says why.
 fn read(
     connection: Connection,
+    ended: &str,
     project: &ProjectName,
     tell: &impl Fn(Update) -> bool,
-) -> Option<String> {
+) -> Option<Update> {
     let mut subscription = match connection.subscribe(project.clone()) {
         Ok(subscription) => subscription,
-        Err(error) => return Some(format!("{error:#}")),
+        Err(error) => return Some(Update::Lost(format!("{error:#}"))),
     };
     loop {
         match subscription.next() {
-            Ok(Response::Error { message, .. }) => return Some(message),
+            Ok(refusal @ Response::Error { .. }) => return Some(Update::Message(refusal)),
             Ok(message) => {
                 if !tell(Update::Message(message)) {
                     return None;
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
-                return Some("the daemon closed the connection".to_owned());
+                return Some(Update::Lost(ended.to_owned()));
             }
-            Err(error) => return Some(error.to_string()),
+            Err(error) => return Some(Update::Lost(error.to_string())),
         }
     }
 }
@@ -349,8 +346,11 @@ mod tests {
     use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Request, Response};
     use nook_test_support::TempHome;
 
-    use super::{Access, Handshakes, Heard, OtherVersion, follow, is_removed};
-    use crate::fixtures::{FakeDaemon, greet, name, of_another_version, project, welcome};
+    use super::{Access, Handshakes, Heard, follow, is_removed};
+    use crate::Message;
+    use crate::app::Update;
+    use crate::fixtures::{FakeDaemon, greet, machine, name, of_another_version, project, welcome};
+    use crate::machine::Machine;
     use crate::space::ToFollow;
     use crate::waits::Rest;
 
@@ -461,7 +461,7 @@ mod tests {
 
         for came in came {
             let error = came.recv_timeout(LONG).unwrap().unwrap_err();
-            assert_eq!(error, OtherVersion.to_string());
+            assert_eq!(error, Machine::default().other_version());
         }
         assert_nobody_else_connected(&listener);
     }
@@ -704,6 +704,88 @@ mod tests {
         assert_eq!(times_followed(&["app"], true), 2);
         assert_eq!(times_followed(&["app"], false), 1, "nobody listens");
         assert_eq!(times_followed(&["web"], true), 1, "it is removed");
+    }
+
+    #[test]
+    fn what_the_daemon_refuses_is_told_as_its_answer_and_not_as_a_loss() {
+        let refusal = Response::error(ErrorCode::RequestFailed, "the disk is full");
+        let answer = refusal.clone();
+        let daemon = FakeDaemon::start(move |request| match request {
+            Request::Subscribe { .. } => Some(answer.clone()),
+            _ => Some(list(&["web"])),
+        });
+        let space = ToFollow {
+            number: 7,
+            project: name("app"),
+            gone: Arc::default(),
+        };
+        let (sender, receiver) = mpsc::channel();
+
+        follow(&daemon.access, &space, None, &sender);
+
+        let told = receiver.try_recv().unwrap();
+        let is_it = matches!(&told, Message::Daemon(7, Update::Message(it)) if *it == refusal);
+        assert!(is_it, "{told:?}");
+    }
+
+    #[test]
+    fn a_request_to_another_machine_that_finds_no_daemon_names_the_machine() {
+        let (_home, listener, local) = silent_daemon();
+        let access = Access {
+            machine: machine("build"),
+            ..local
+        };
+        let failure = |answer: Option<Response>| {
+            let came = connect(&access);
+            let (stream, _) = listener.accept().unwrap();
+            match answer {
+                Some(answer) => greet(stream, &answer),
+                None => drop(stream),
+            }
+            came.recv_timeout(LONG).unwrap().unwrap_err()
+        };
+        assert_eq!(failure(None), "no daemon runs on build");
+        let other = "the nook on build has another version than this one; leave and open nook \
+                     again";
+        assert_eq!(failure(Some(of_another_version())), other);
+        let hasty = Access {
+            patience: Duration::ZERO,
+            ..access
+        };
+        let late = hasty.connect().unwrap_err().to_string();
+        assert_eq!(late, "the daemon on build does not answer");
+    }
+
+    #[test]
+    fn a_project_of_another_machine_says_once_that_no_daemon_runs_there() {
+        let (_home, listener, local) = silent_daemon();
+        let access = Access {
+            machine: machine("build"),
+            ..local
+        };
+        let gone = Arc::new(AtomicBool::new(false));
+        let space = ToFollow {
+            number: 7,
+            project: name("app"),
+            gone: Arc::clone(&gone),
+        };
+        let (sender, receiver) = mpsc::channel();
+        let thread = thread::spawn(move || follow(&access, &space, None, &sender));
+        // No daemon answers two times, and then one does that ends the subscription.
+        for _ in 0..2 {
+            drop(listener.accept().unwrap());
+        }
+        greet(listener.accept().unwrap().0, &welcome());
+        let said = || match receiver.recv_timeout(LONG).unwrap() {
+            Message::Daemon(7, Update::Lost(why)) => why,
+            other => panic!("something else was told: {other:?}"),
+        };
+        let nothing = "no daemon runs there; open nook again to start it";
+        assert_eq!(said(), nothing);
+        assert_eq!(said(), "the connection ended");
+        gone.store(true, Ordering::Release);
+        drop(listener);
+        thread.join().unwrap();
     }
 
     #[test]

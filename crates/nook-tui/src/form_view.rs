@@ -676,7 +676,7 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let (action, task) = match form.purpose {
         Purpose::New => return new_task(form, theme, room),
         Purpose::Act(Action::PullRequest, task) => {
-            return pull_request(form, task, theme, room);
+            return pull_request(app, form, task, theme, room);
         }
         Purpose::Act(Action::Merge, task) => return merge(form, task, theme, room),
         Purpose::Act(Action::Fix, task) => return fix(form, task, theme, room),
@@ -932,7 +932,7 @@ fn evidence(plan: &FixPlan) -> String {
 }
 
 /// What is pushed where, and what Nook writes into the pull request, or what is missing.
-fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+fn pull_request(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let mut says = Says {
         title: format!("Open a pull request for task {task}?"),
@@ -976,7 +976,7 @@ fn pull_request(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     }
     if let Some(early) = &target.early {
         line("", text);
-        let whole = format!("It is too early: {early}.");
+        let whole = format!("It is too early: {}.", app.machine.commands_in(early));
         for row in wrap_words(&whole, room, MISSING_ROWS) {
             line(&row, theme.bold(Hue::Yellow));
         }
@@ -1094,9 +1094,9 @@ fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Say
             1 => String::new(),
             count => format!(" and {} more", count - 1),
         };
-        let warning = format!(
-            "! It names a path in your home folder: {first}{more}. Change it if it is private."
-        );
+        let folder = app.machine.home_folder();
+        let warning =
+            format!("! It names a path in {folder}: {first}{more}. Change it if it is private.");
         let lines = wrap_words(&warning, room, 2).into_iter();
         says.before
             .extend(lines.map(|line| (line, theme.bold(Hue::Yellow))));

@@ -116,10 +116,7 @@ pub fn status(
 ) -> anyhow::Result<()> {
     let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
-        let mut task = here.details(id)?;
-        if let Some(failed) = &mut task.push_failed {
-            failed.detail = host::commands_in(daemon, &failed.detail);
-        }
+        let task = here.details(id)?;
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
@@ -134,7 +131,7 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, mut issues, stop, hints) = match here.connection.request(&request)? {
+        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
             Response::Tasks {
                 tasks,
                 next,
@@ -144,9 +141,6 @@ pub fn status(
             } => (tasks, next, issues, stop, hints),
             other => return Err(client::unexpected(other)),
         };
-        if let Some(issues) = &mut issues {
-            name_commands(daemon, issues);
-        }
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -250,14 +244,6 @@ fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Nex
         );
     }
     text
-}
-
-/// Lets what `daemon` says about `issues` name its commands as the user calls them.
-pub fn name_commands(daemon: &Address, issues: &mut IssueSync) {
-    let reasons = issues.left_out.iter_mut().map(|issue| &mut issue.reason);
-    for text in reasons.chain(&mut issues.problem) {
-        *text = host::commands_in(daemon, text);
-    }
 }
 
 /// When the issues on GitHub were read last, and why not later. After that, those that have
@@ -848,18 +834,14 @@ mod tests {
     };
     use std::time::{Duration, UNIX_EPOCH};
 
-    use nook_client::ssh::Host;
     use nook_core::activity::Activity;
-    use nook_core::paths::NookDir;
     use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
-    use super::{
-        activity, agent_sections, issues_text, name_commands, operations, pull_request_line, rows,
-    };
+    use super::{activity, agent_sections, issues_text, operations, pull_request_line, rows};
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -948,31 +930,6 @@ mod tests {
              in a circle: #7 needs #12 needs #7; what their tasks wait for stays as it was\n  \
              #7   Fix it  no task: it is blocked by #4\n  \
              #12  Go      no task: it is blocked by #4\n"
-        );
-    }
-
-    #[test]
-    fn what_can_be_done_about_the_issues_of_another_machine_is_for_that_machine() {
-        let mut issues = IssueSync {
-            circles: Vec::new(),
-            repository: None,
-            label: "nook".to_owned(),
-            last_read: None,
-            problem: Some("run `nook project start`".to_owned()),
-            left_out: vec![LeftOut {
-                number: 7,
-                title: "Name `nook status`".to_owned(),
-                reason: "agree to it with `nook issue agree 7`".to_owned(),
-                needs_agreement: true,
-            }],
-        };
-        let nook = NookDir::new("/home/me/.nook");
-        let build = Host::new("build", &nook).expect("the name is valid");
-        name_commands(&build.into(), &mut issues);
-        assert_eq!(
-            issues_text(&issues, UNIX_EPOCH),
-            "issues labeled \"nook\": not read yet, run `nook --host build project start`\n  \
-             #7  Name `nook status`  no task: agree to it with `nook --host build issue agree 7`\n"
         );
     }
 

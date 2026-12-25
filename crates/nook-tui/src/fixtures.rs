@@ -46,6 +46,7 @@ mod gate;
 mod input;
 mod issue;
 mod left;
+mod machine;
 mod made;
 mod new_project;
 mod note;

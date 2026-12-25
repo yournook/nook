@@ -1,0 +1,237 @@
+ nook on build · app              6 need you  ●+2 elsewhere
+ N╭─ help ─────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ gate        A command in    │m
+  │ The projects           │             nook.toml that  │m
+  │ The line on a card     │             judges a        │h
+  │ Gates                  │             change, such as │h
+  │ Approve, reject, drop  │             the tests.      │m
+  │ Talking to the agent   │ on_fail     What happens if │h
+ W│ GitHub                 │             it does not     │
+  │ Issues                 │             pass.           │s
+  │ Agents                 │ "fail"      The task is     │m
+  │ Keys                   │             Failed.         │m
+  │                        │ "review"    You judge the   │m
+ Q│                        │             result. It runs │
+  │                        │             after the other │m
+ R│                        │             gates passed.   │
+  │                        │                             │h
+  │                        │ https://github.com/yournook │d
+  │                        │ /nook/blob/main/docs/termi… │
+  │                        │                             │
+  │  enter read more   esc close   j k  topic            │
+  ╰───────────────────────── a larger window shows more ─╯
+
+  space keys   enter open   a approve   r reject   i talk
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-7 dim on panel
+0:8-8 on panel
+0:9-13 blue on panel bold
+0:14-14 on panel
+0:15-15 dim on panel
+0:16-16 on panel
+0:17-19 on panel bold
+0:20-32 on panel
+0:33-33 on yellow
+0:34-34 ink on yellow bold
+0:35-35 on yellow
+0:36-39 ink on yellow bold
+0:40-40 on yellow
+0:41-43 ink on yellow bold
+0:44-44 on yellow
+0:45-45 on panel
+0:46-48 yellow on panel bold
+0:49-49 on panel
+0:50-58 yellow on panel bold
+0:59-59 on panel
+1:1-1 yellow bold
+1:2-3 blue on panel
+1:4-4 on panel
+1:5-8 blue on panel bold
+1:9-9 on panel
+1:10-52 blue on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 blue on panel
+2:0-0 on surface
+2:1-1 yellow on surface
+2:2-2 blue on panel
+2:3-26 on panel
+2:27-27 line on panel
+2:28-28 on panel
+2:29-32 yellow on panel bold
+2:33-56 on panel
+2:57-57 blue on panel
+2:58-58 dim on surface
+2:59-59 on surface
+3:2-2 blue on panel
+3:3-26 on panel
+3:27-27 line on panel
+3:28-56 on panel
+3:57-57 blue on panel
+3:58-58 dim
+4:2-2 blue on panel
+4:3-26 on panel
+4:27-27 line on panel
+4:28-56 on panel
+4:57-57 blue on panel
+4:58-58 dim
+5:2-2 blue on panel
+5:3-3 on surface
+5:4-8 blue on surface bold
+5:9-25 on surface
+5:26-26 on panel
+5:27-27 line on panel
+5:28-56 on panel
+5:57-57 blue on panel
+5:58-58 dim
+6:2-2 blue on panel
+6:3-26 on panel
+6:27-27 line on panel
+6:28-56 on panel
+6:57-57 blue on panel
+6:58-58 dim
+7:2-2 blue on panel
+7:3-26 on panel
+7:27-27 line on panel
+7:28-28 on panel
+7:29-35 yellow on panel bold
+7:36-56 on panel
+7:57-57 blue on panel
+7:58-58 dim
+8:1-1 blue bold
+8:2-2 blue on panel
+8:3-26 on panel
+8:27-27 line on panel
+8:28-56 on panel
+8:57-57 blue on panel
+9:2-2 blue on panel
+9:3-26 on panel
+9:27-27 line on panel
+9:28-56 on panel
+9:57-57 blue on panel
+9:58-58 dim
+10:2-2 blue on panel
+10:3-26 on panel
+10:27-27 line on panel
+10:28-28 on panel
+10:29-34 yellow on panel bold
+10:35-56 on panel
+10:57-57 blue on panel
+10:58-58 dim
+11:2-2 blue on panel
+11:3-26 on panel
+11:27-27 line on panel
+11:28-56 on panel
+11:57-57 blue on panel
+11:58-58 dim
+12:2-2 blue on panel
+12:3-26 on panel
+12:27-27 line on panel
+12:28-28 on panel
+12:29-36 yellow on panel bold
+12:37-56 on panel
+12:57-57 blue on panel
+12:58-58 dim
+13:1-1 dim bold
+13:2-2 blue on panel
+13:3-26 on panel
+13:27-27 line on panel
+13:28-56 on panel
+13:57-57 blue on panel
+14:2-2 blue on panel
+14:3-26 on panel
+14:27-27 line on panel
+14:28-56 on panel
+14:57-57 blue on panel
+14:58-58 dim
+15:1-1 green bold
+15:2-2 blue on panel
+15:3-26 on panel
+15:27-27 line on panel
+15:28-56 on panel
+15:57-57 blue on panel
+16:2-2 blue on panel
+16:3-26 on panel
+16:27-27 line on panel
+16:28-56 on panel
+16:57-57 blue on panel
+16:58-58 dim
+17:2-2 blue on panel
+17:3-26 on panel
+17:27-27 line on panel
+17:28-28 on panel
+17:29-55 blue on panel underlined
+17:56-56 on panel
+17:57-57 blue on panel
+17:58-58 dim
+18:2-2 blue on panel
+18:3-26 on panel
+18:27-27 line on panel
+18:28-28 on panel
+18:29-55 blue on panel underlined
+18:56-56 on panel
+18:57-57 blue on panel
+19:2-2 blue on panel
+19:3-26 on panel
+19:27-27 line on panel
+19:28-56 on panel
+19:57-57 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-14 ink on blue bold
+20:15-15 on blue
+20:16-19 ink on blue bold
+20:20-20 on blue
+20:21-21 on panel
+20:22-22 on surface
+20:23-25 yellow on surface bold
+20:26-32 on surface
+20:33-34 on panel
+20:35-35 dim on panel
+20:36-36 on panel
+20:37-37 dim on panel
+20:38-39 on panel
+20:40-44 dim on panel
+20:45-56 on panel
+20:57-57 blue on panel
+21:2-27 blue on panel
+21:28-28 on panel
+21:29-29 dim on panel
+21:30-30 on panel
+21:31-36 dim on panel
+21:37-37 on panel
+21:38-43 dim on panel
+21:44-44 on panel
+21:45-49 dim on panel
+21:50-50 on panel
+21:51-54 dim on panel
+21:55-55 on panel
+21:56-57 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-38 on panel
+23:39-39 on surface
+23:40-40 yellow on surface bold
+23:41-48 on surface
+23:49-49 on panel
+23:50-50 on surface
+23:51-51 yellow on surface bold
+23:52-57 on surface
+23:58-59 on panel

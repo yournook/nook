@@ -35,7 +35,9 @@ const AGENT_IS_A_LIST: &str =
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
      keep its keys";
 
-const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+/// Said of a setting that a project cannot have. Most of these are for the program in front of
+/// the user, which reads them on their own machine, also if the daemon is on another one.
+pub const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 
 const IS_FOR_ALL_PROJECTS: &str =
     "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";

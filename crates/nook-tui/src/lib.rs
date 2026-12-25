@@ -36,6 +36,7 @@ mod issues;
 mod issues_view;
 mod last;
 mod late_answer;
+mod machine;
 mod menu;
 mod motion;
 mod new_project;
@@ -229,6 +230,7 @@ pub fn run(
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = list.home;
+        app.machine = address.into();
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
             app.started_in_unregistered(folder);

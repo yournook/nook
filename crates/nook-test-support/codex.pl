@@ -171,7 +171,9 @@ while (@args) {
 if ($is_exec && !-t STDIN) {
     1 while <STDIN>;
 }
-if (-e "$dir/refuses") {
+if (open my $refuses, '<', "$dir/refuses") {
+    my $first = do { local $/; <$refuses> } // '';
+    system '/bin/sh', '-c', $first if length $first;
     unlink "$dir/refuses" or die "$dir/refuses: $!";
     print STDERR "Not logged in\n";
     exit 1;

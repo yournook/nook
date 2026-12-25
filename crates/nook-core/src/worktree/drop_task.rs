@@ -2,6 +2,7 @@
 //! everything that was not committed yet. A task whose pull request was merged is closed in
 //! the same way, but its branch is deleted if the pull request had all of it.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -275,7 +276,7 @@ fn save_and_remove(
         if !is_listed {
             return Ok(no_worktree);
         }
-        let problems = tear_down(store, place.repo, task, &[], teardown)?;
+        let problems = tear_down(store, place.repo, task, None, &[], teardown)?;
         return Ok((DropOutcome::WorktreeRemoved { saved: None }, problems));
     }
     if history.readiness == Readiness::Removed && !is_listed {
@@ -302,37 +303,39 @@ fn save_and_remove(
     let recorded = commit(&git, task, &merged, &left_out)?;
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
-    let untracked = check_no_changes(&task.worktree, &not_committed)?;
-    let problems = tear_down(store, place.repo, task, &untracked, teardown)?;
+    let untracked = check_no_changes(&git, &not_committed)?.ours;
+    let problems = tear_down(store, place.repo, task, Some(&git), &untracked, teardown)?;
     let saved = recorded.created.then_some(recorded.commit);
     Ok((DropOutcome::WorktreeRemoved { saved }, problems))
 }
 
-/// The untracked files and links at the `prepared` paths, which are not committed.
-/// Fails if one of them is not what nook put there.
+/// The paths that still are as nook left them. What is untracked at the `prepared` ones is not
+/// committed, so this fails if something there is not what nook put there.
 fn untouched_copies(
     git: &TaskGit,
     task: &Task,
     history: &History,
     prepared: &[PathBuf],
-) -> Result<Vec<PathBuf>, Error> {
+) -> Result<HashSet<PathBuf>, Error> {
     let unchanged = history
         .placed
         .as_ref()
         .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
-    let status = git.git(STATUS).entries()?;
-    let (ours, edited): (Vec<PathBuf>, Vec<PathBuf>) = status
+    // What is in the submodules is compared once the rest is committed.
+    let status = git.git(STATUS).args(["--ignore-submodules=dirty"]);
+    let status = status.entries()?;
+    let edited: Vec<_> = status
         .iter()
         .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
-        .map(Path::to_path_buf)
-        .partition(|path| unchanged.contains(path));
+        .filter(|path| !unchanged.contains(*path))
+        .map(Path::to_string_lossy)
+        .collect();
     if edited.is_empty() {
-        return Ok(ours);
+        return Ok(unchanged);
     }
-    let edited: Vec<_> = edited.iter().map(|path| path.to_string_lossy()).collect();
     Err(Error::other(format!(
         "the worktree {} was not removed, because files that Nook copied into it were edited, and \
          Nook does not commit those; copy what you need and delete them:\n{}",

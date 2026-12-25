@@ -185,8 +185,8 @@ impl Scheduler {
         let _lock = ProjectLock::acquire(&nook.project_lock(project))?;
         let task = store.task(id)?;
         if no_longer_needs(&task) && self.is_over(project, id)? {
-            let nothing_runs = left::remove::stop_left(nook, project, &store, &task);
-            left::remove::remove_temporary(nook, project, id.into(), nothing_runs);
+            let needed_by = left::remove::stop_left(nook, project, &store, &task);
+            left::remove::remove_temporary(nook, project, id.into(), needed_by);
         }
         Ok(())
     }

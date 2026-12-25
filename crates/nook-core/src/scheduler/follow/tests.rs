@@ -44,6 +44,7 @@ mod label;
 mod plan_issues;
 mod priority;
 mod start;
+mod submodules;
 mod teardown;
 mod unrecorded;
 

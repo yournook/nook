@@ -17,7 +17,7 @@
 │  j k       card                      u         usage of your plan        │ 5h
 │  gg G      first, last card          q q       leave nook                │ 1d
 │  ctrl+d/u  3 cards down, up                                              │
-│  0-9       the task with that numb…                                      │
+│  0-9       a task by its number                                          │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
@@ -257,16 +257,16 @@
 19:1-2 on panel
 19:3-5 yellow on panel bold
 19:6-12 on panel
-19:13-15 dim on panel
-19:16-16 on panel
-19:17-20 dim on panel
-19:21-21 on panel
-19:22-25 dim on panel
+19:13-13 dim on panel
+19:14-14 on panel
+19:15-18 dim on panel
+19:19-19 on panel
+19:20-21 dim on panel
+19:22-22 on panel
+19:23-25 dim on panel
 19:26-26 on panel
-19:27-30 dim on panel
-19:31-31 on panel
-19:32-36 dim on panel
-19:37-74 on panel
+19:27-32 dim on panel
+19:33-74 on panel
 19:75-75 yellow on panel
 20:0-0 yellow on panel
 20:1-74 on panel

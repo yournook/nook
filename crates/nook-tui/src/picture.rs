@@ -358,7 +358,7 @@ fn write_pictures() {
                 ("asked-from-issue", after(details(scheme, size), "o")),
                 ("keys", after(board(scheme, size), " ")),
                 ("help", after(board(scheme, size), "?")),
-                ("help-card", after(board(scheme, size), "?jj")),
+                ("help-card", after(board(scheme, size), "?jjj")),
                 ("help-decisions", after(details(scheme, size), "?")),
                 ("help-keys", after(board(scheme, size), "?k")),
                 ("keys-details", after(details(scheme, size), " ")),

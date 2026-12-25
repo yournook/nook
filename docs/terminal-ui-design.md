@@ -210,7 +210,11 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
 
 ### Groups
 
-A group is a heading in the list, and its projects are indented under it by three cells. [Groups of projects](terminal-ui/groups.md) says how they work, and shows the board of one. In 80 columns, with the group folded:
+A group is a heading in the list, and its projects are indented under it by three cells. [Groups of projects](terminal-ui/groups.md) says how they work.
+
+![The board of a group, with its two projects under it in the list and the project on each card](images/terminal-ui/group-board.png)
+
+In 80 columns, with the group folded:
 
 ```text
  nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed

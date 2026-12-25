@@ -20,7 +20,7 @@
 │  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
 │  r         reject                    gg G      first, last card          n         new task                    │
 │  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │
-│  c         run the gates again       0-9       the task with that numb…  :         type a command              │
+│  c         run the gates again       0-9       a task by its number      :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  t         resume the conversation                                       v         closed tasks                │
 │  o         what was asked                                                w         projects                    │
@@ -267,11 +267,11 @@
 22:0-0 bold
 22:3-3 bold
 22:39-41 bold
-22:49-51 dim
-22:53-56 dim
-22:58-61 dim
-22:63-66 dim
-22:68-72 dim
+22:49-49 dim
+22:51-54 dim
+22:56-57 dim
+22:59-61 dim
+22:63-68 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold

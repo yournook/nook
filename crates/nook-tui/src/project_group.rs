@@ -507,7 +507,9 @@ impl App {
         let fitted = self.spaces.fit(projects);
         self.to_follow.extend(fitted.added);
         if fitted.shown_is_gone {
+            let started = self.form.as_ref().and_then(|form| form.group.started);
             self.leave_the_board();
+            self.follow_started(started);
         }
         let gone = self.spaces.take_groups(groups);
         let project = self.spaces.shown().project.clone();

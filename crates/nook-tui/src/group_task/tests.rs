@@ -647,6 +647,16 @@ fn a_new_conversation_is_there_after_the_dialog_for_the_rest_whenever_its_event_
 }
 
 #[test]
+fn a_new_conversation_is_there_if_the_project_of_the_rest_is_gone() {
+    for comes in ALWAYS {
+        let app = start_and_close(true, comes, &|app| {
+            tell_projects(app, &["app", "web"], &[("shop", "shop", &["app", "web"])]);
+        });
+        assert_eq!(place(&app), ("web", Some(1), Some(1)), "{comes:?}");
+    }
+}
+
+#[test]
 fn a_new_task_is_chosen_after_the_dialog_for_the_rest_whenever_its_event_comes() {
     for comes in ALWAYS {
         let app = start_and_close(false, comes, &|app| press(app, KeyCode::Esc));

@@ -33,7 +33,7 @@ pub(crate) struct ForGroup {
     behind: Option<(Card, bool)>,
     /// The task that was started before the dialog opened again for the rest, and whether it
     /// is a conversation. The user sees it once the dialog is closed.
-    started: Option<(Card, bool)>,
+    pub(crate) started: Option<(Card, bool)>,
 }
 
 /// What the user did in the dialog for a project that is not chosen now.
@@ -189,11 +189,19 @@ impl App {
     /// have come already, or comes later.
     fn go_to_started(&mut self, card: Card, talks: bool) {
         self.go_to_project(card.space);
-        // The project can be gone from nook, and another one has other tasks.
+        self.follow_started(Some((card, talks)));
+        self.sync();
+    }
+
+    /// Has the new task in `started` chosen once its board has it. A project that is gone from
+    /// nook has none, and another one has other tasks.
+    pub(crate) fn follow_started(&mut self, started: Option<(Card, bool)>) {
+        let Some((card, talks)) = started else {
+            return;
+        };
         if let Some(space) = self.spaces.by_number_mut(card.space) {
             space.follow = Some((card.task, talks));
         }
-        self.sync();
     }
 
     /// Goes on once `task` was started from the dialog `open`: to that task, or to what the

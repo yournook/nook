@@ -275,7 +275,7 @@ impl App {
                     moves("j k", "card"),
                     moves("gg G", "first, last card"),
                     moves("ctrl+d/u", "3 cards down, up"),
-                    moves("0-9", "the task with that number"),
+                    moves("0-9", "a task by its number"),
                 ]);
                 entries
             }

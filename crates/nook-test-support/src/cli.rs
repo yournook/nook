@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use nook_agent::{Kind, StartContext};
+use nook_agent::{Conversation, Kind, StartContext};
 use serde_json::{Value, json};
 
 use crate::agent::{quote, write_executable};
@@ -133,6 +133,56 @@ impl FakeCli {
         }
     }
 
+    /// Makes later runs end well again, after [`FakeCli::will_fail`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was to fail.
+    pub fn will_succeed(&self) {
+        fs::remove_file(self.dir.join("failure")).expect("a run was to fail");
+    }
+
+    /// Makes every later run that is to go on in a conversation say that there is none, although
+    /// its record is there. Only [`Cli::ClaudeCode`] can go on in one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_forget(&self) {
+        fs::write(self.dir.join("forgets"), "").expect("the file should be written");
+    }
+
+    /// Makes later runs find their conversations again, after [`FakeCli::will_forget`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was to forget.
+    pub fn will_remember(&self) {
+        fs::remove_file(self.dir.join("forgets")).expect("a run was to forget");
+    }
+
+    /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
+    /// file of its conversation. Only [`Cli::ClaudeCode`] can do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_refuse(&self) {
+        fs::write(self.dir.join("refuses"), "").expect("the file should be written");
+    }
+
+    /// Everything that was said to the agent in the conversation of its last run, also in
+    /// earlier runs. Only [`Cli::ClaudeCode`] remembers it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run has got so far.
+    #[must_use]
+    pub fn remembered(&self) -> Vec<String> {
+        let said = fs::read(self.dir.join("remembered.json")).expect("the agent has run");
+        serde_json::from_slice(&said).expect("the script writes texts")
+    }
+
     /// Each call of the last run, with what the agent was told if a hook blocked it. An error
     /// if no run has got to its end since [`FakeCli::will_call`].
     ///
@@ -194,9 +244,11 @@ impl FakeCli {
                 args: &[],
                 sandbox: None,
                 environment: &BTreeMap::new(),
+                temporary: None,
                 worktree: home,
                 files: home,
                 nook,
+                conversation: Conversation::New("new"),
             });
             let [(_, lines)] = &start.expect("the agent can start").files[..] else {
                 panic!("not one file");

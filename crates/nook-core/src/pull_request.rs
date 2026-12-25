@@ -480,20 +480,19 @@ struct Prompt {
     text: String,
 }
 
-/// What a person asked for in the last run and in the first one, the last one first.
+/// What a person asked for in the last run and in the first one, the last one first. A run for
+/// which they wrote nothing, such as a resume without a text, does not count.
 ///
 /// The last one only adds to the first, so both are there. The prompt of a fix is not: Nook
 /// wrote it, and it has logs and comments of others in it.
 fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     let issue = details.issue.as_ref();
-    let by_a_person = details.agent_runs.iter().filter(|run| run.fix.is_empty());
-    let asked: Vec<(u32, &str)> = by_a_person
-        .map(|run| {
-            let prompt = run.prompt.as_deref().unwrap_or_default().trim();
-            (
-                run.run,
-                issue.map_or(prompt, |issue| added_to(issue, prompt)),
-            )
+    let runs = details.agent_runs.iter();
+    let asked: Vec<(u32, &str)> = runs
+        .filter_map(|run| {
+            let prompt = run.asked()?.trim();
+            let added = issue.map_or(prompt, |issue| added_to(issue, prompt));
+            Some((run.run, added))
         })
         .collect();
     let (Some(&(_, first)), Some(&(_, last))) = (asked.first(), asked.last()) else {
@@ -802,6 +801,7 @@ mod tests {
             runs,
             back_in_run: None,
             settled_in_run: None,
+            cannot_resume: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),
@@ -954,6 +954,22 @@ mod tests {
                 block("Prompt of run 2", "Only the text of the issue.")
             )
         );
+    }
+
+    #[test]
+    fn a_run_that_was_resumed_without_a_text_hides_nothing_that_was_asked_before() {
+        let resumed = |run| AgentReport::new(run, "fake".to_owned(), None);
+        let text = issue_52().text();
+        let from_issue = asked(1, &format!("{text}\n\nKeep it short."));
+        let runs = vec![from_issue, asked(2, "Add a test."), resumed(3)];
+        let last = block("Prompt of run 2", "Add a test.");
+        assert_eq!(
+            body(3, runs, Some(issue_52())),
+            format!("Closes #52.\n\nKeep it short.\n\n{NO_GATES}- runs: 3\n{last}")
+        );
+        let once = body(2, vec![asked(1, "Do it."), resumed(2)], None);
+        let prompt = block("Prompt of run 1", "Do it.");
+        assert_eq!(once, format!("{NO_GATES}- runs: 2\n{prompt}"));
     }
 
     #[test]

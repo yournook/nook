@@ -806,7 +806,7 @@ fn retry(app: &App, overview: Option<&Task>, theme: Theme) -> Vec<(String, Style
     };
     let has_prompt = overview.is_some_and(|overview| overview.prompt.is_some());
     let without = if has_prompt {
-        "An empty field gives it only the first prompt again."
+        "An empty field gives it the first prompt, or what no agent got yet."
     } else {
         "An empty field gives it no prompt."
     };

@@ -336,6 +336,7 @@
   "runs": 2,
   "back_in_run": 1,
   "settled_in_run": 1,
+  "cannot_resume": "the ID of its last conversation is not known",
   "checks": [
     {
       "step": "check-1",

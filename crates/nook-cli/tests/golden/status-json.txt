@@ -407,6 +407,7 @@ $ nook status 1 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -483,6 +484,7 @@ $ nook status 2 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -568,6 +570,7 @@ $ nook status 3 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -664,6 +667,7 @@ $ nook status 4 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [
       {
         "step": "check-1",
@@ -798,6 +802,7 @@ $ nook status 5 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -914,6 +919,7 @@ $ nook status 6 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -1108,6 +1114,7 @@ $ nook status 7 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -1196,6 +1203,7 @@ $ nook status 8 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -1300,6 +1308,7 @@ $ nook status 9 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -1492,6 +1501,7 @@ $ nook status 10 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -1689,6 +1699,7 @@ $ nook status 11 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -1886,6 +1897,7 @@ $ nook status 12 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -2042,6 +2054,7 @@ $ nook status 13 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -2196,6 +2209,7 @@ $ nook status 14 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -2348,6 +2362,7 @@ $ nook status 15 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -2505,6 +2520,7 @@ $ nook status 16 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [
       {
         "step": "check-1",
@@ -2652,6 +2668,7 @@ $ nook status 17 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [
       {
         "step": "check-1",
@@ -2791,6 +2808,7 @@ $ nook status 18 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "it has not stopped",
     "checks": [
       {
         "step": "check-1",
@@ -2959,6 +2977,7 @@ $ nook status 19 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -3127,6 +3146,7 @@ $ nook status 20 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -3302,6 +3322,7 @@ $ nook status 21 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -3371,11 +3392,13 @@ $ nook status 21 --json
         "processes": [
           {
             "pid": 4242,
-            "command": "java GradleDaemon"
+            "command": "java GradleDaemon",
+            "started": "Fri Dec 25 09:01:02 2026"
           },
           {
             "pid": 97,
-            "command": "node\n\u001b[31mred"
+            "command": "node\n\u001b[31mred",
+            "started": "Fri Dec 25 09:01:02 2026"
           }
         ]
       }
@@ -3489,6 +3512,7 @@ $ nook status 22 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],

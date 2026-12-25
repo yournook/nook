@@ -13,10 +13,10 @@ mod common;
 
 use std::fs;
 use std::num::NonZeroU16;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
 use nook_client::Attempt;
 use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
@@ -30,7 +30,7 @@ use nook_core::task::TaskState::{
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
+    Cli, FakeAgent, FakeCli, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
     run_until_stopped, wait_until, wait_until_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 65] = [
+const CAUSED_BY: [Row; 77] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -107,33 +107,33 @@ const CAUSED_BY: [Row; 65] = [
     (Some(NeedsReview), Trigger::Merge, "PR #3", "merged_tasks_are_closed"),
     (Some(Passed), Trigger::Merge, "PR #1", "merged_tasks_are_closed"),
     (Some(Failed), Trigger::Merge, "PR #2", "merged_tasks_are_closed"),
+    (Some(NeedsReview), Trigger::Resume, "the user resumed the task", "every_stopped_task_is_resumed"),
+    (Some(Passed), Trigger::Resume, "the user resumed the task", "every_stopped_task_is_resumed"),
+    (Some(Failed), Trigger::Resume, "the user resumed the task", "every_stopped_task_is_resumed"),
+    (Some(Error), Trigger::Resume, "the user resumed the task", "every_stopped_task_is_resumed"),
+    (Some(Dropped), Trigger::Resume, "the user resumed the task", "every_stopped_task_is_resumed"),
+    (Some(NeedsReview), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
+    (Some(Passed), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
+    (Some(Failed), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
+    (Some(Error), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
+    (Some(Dropped), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
+    (Some(Preparing), Trigger::ConversationGone, "the record of its last conversation is gone", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
+    (Some(Running), Trigger::ConversationGone, "Claude Code does not know its last conversation anymore", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
 ];
 
 /// The rows that nothing in Nook causes yet. Whoever makes something cause one moves it to
 /// [`CAUSED_BY`], with the test.
 #[rustfmt::skip]
-const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 21] = [
+const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 9] = [
     (Some(Failed), Trigger::AutoRetry),
     (Some(Failed), Trigger::AutoRetryAtLimit),
     (Some(Error), Trigger::AutoRetry),
     (Some(Error), Trigger::AutoRetryAtLimit),
-    (Some(NeedsReview), Trigger::Resume),
-    (Some(NeedsReview), Trigger::ResumeAtLimit),
-    (Some(Passed), Trigger::Resume),
-    (Some(Passed), Trigger::ResumeAtLimit),
-    (Some(Failed), Trigger::Resume),
-    (Some(Failed), Trigger::ResumeAtLimit),
-    (Some(Error), Trigger::Resume),
-    (Some(Error), Trigger::ResumeAtLimit),
-    (Some(Dropped), Trigger::Resume),
-    (Some(Dropped), Trigger::ResumeAtLimit),
     (Some(Queued), Trigger::ConditionMet),
     (Some(Error), Trigger::ConditionMet),
     (Some(Error), Trigger::ConditionMetAtLimit),
     (Some(Queued), Trigger::ResourcesLow),
     (Some(Verifying), Trigger::ChecksRestarted),
-    (Some(Preparing), Trigger::ConversationGone),
-    (Some(Running), Trigger::ConversationGone),
 ];
 
 /// A check that passes.
@@ -161,12 +161,17 @@ impl Fixture {
     fn new(agent: &FakeAgent, config: &str) -> Self {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
+        Self::with_command(home, agent.path(), config)
+    }
+
+    /// The agent runs `command`.
+    fn with_command(home: TempHome, command: &Path, config: &str) -> Self {
         let waiting = waiting().write_to(&home.path().join("waiting"));
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
         repo.write_nook_toml(&format!(
             "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
-            agent.path().display(),
+            command.display(),
             config.replace("{waiting}", &waiting.path().to_string_lossy())
         ));
         repo.commit("initial commit");
@@ -188,7 +193,14 @@ impl Fixture {
     /// Runs `nook` with `args`, which must exit with `code`.
     #[track_caller]
     fn nook(&self, args: &[&str], code: i32) -> Output {
-        let output = self.command(args).output().expect("nook should run");
+        let nook = self.command(args).spawn().expect("nook should run");
+        let id = nook.id();
+        let output = nook.wait_with_output().expect("nook should run");
+        if output.status.code().is_none() {
+            // The daemon logs the ID of every process that it stops because of a task.
+            let log = fs::read_to_string(self.home.nook_dir().join("daemon.log"));
+            panic!("a signal ended nook {args:?}, process {id}: {output:?}\n{log:?}");
+        }
         assert_eq!(output.status.code(), Some(code), "{output:?}");
         output
     }
@@ -765,6 +777,104 @@ fn retries_wait_for_a_slot() {
     fixture.wait_for_state(2, Passed);
     fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 1");
     fixture.assert_caused("retries_wait_for_a_slot");
+}
+
+/// The project with a Claude Code that changes something in each run. Task 2 fails, 3 needs
+/// review, and the setup of each task from number `waits` on keeps the slot.
+fn with_claude_code(waits: u64) -> (Fixture, FakeCli) {
+    let home = TempHome::new();
+    let claude = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
+    claude.will_call(&[bash("echo x >> added")]);
+    let config = format!(
+        r#"kind = "claude-code"
+args = ["{{prompt}}"]
+[worktree]
+setup = 'test $NOOK_TASK_ID -lt {waits} || exec {{waiting}}'
+[[gate]]
+name = "test"
+command = "test $NOOK_TASK_ID != 2"
+[[gate]]
+name = "look"
+command = "test $NOOK_TASK_ID != 3"
+on_fail = "review"
+"#
+    );
+    let fixture = Fixture::with_command(home, &claude.path(), &config);
+    (fixture, claude)
+}
+
+#[test]
+fn every_stopped_task_is_resumed() {
+    let (fixture, claude) = with_claude_code(6);
+    let _stop = StopDaemon(&fixture.home);
+    let resume = |id: u64| fixture.nook(&["task", "resume", &id.to_string()], 0);
+    // Task 4 ends in an error, and 5 is dropped.
+    for (id, code) in [(1, 0), (2, 4), (3, 6), (4, 5), (5, 0)] {
+        if id == 4 {
+            claude.will_fail("failed", "");
+        }
+        fixture.nook(&["run", "a prompt", "--wait"], code);
+        if id == 4 {
+            claude.will_succeed();
+        }
+    }
+    fixture.nook(&["task", "drop", "5"], 0);
+
+    for (id, state) in [(1, Passed), (2, Failed), (3, NeedsReview), (5, Passed)] {
+        resume(id);
+        fixture.wait_for_state(id, state);
+    }
+    claude.will_fail("failed", "");
+    resume(4);
+    fixture.wait_for_state(4, Error);
+    claude.will_succeed();
+    fixture.nook(&["task", "drop", "5"], 0);
+
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(6);
+    for id in 1..=5 {
+        resume(id);
+        let reason = "the user resumed the task, which waits for one of 1 slots";
+        fixture.assert_status(id, Queued, reason);
+    }
+    fixture.nook(&["task", "stop", "6"], 0);
+    let ends = [Passed, Failed, NeedsReview, Passed, Passed];
+    for (id, state) in (1..).zip(ends) {
+        fixture.wait_for_state(id, state);
+    }
+    fixture.assert_caused("every_stopped_task_is_resumed");
+}
+
+#[test]
+fn a_conversation_is_gone_when_its_agent_is_to_go_on() {
+    let (fixture, claude) = with_claude_code(3);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+    let reported = |event| match event {
+        Event::SessionReported(reported) => reported.transcript,
+        _ => None,
+    };
+    let record = fixture.events().into_iter().find_map(reported);
+    let record = record.expect("the agent of task 1 named its file");
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_until_ready(3);
+    // It is there when the user asks, and gone when the agent is to start.
+    fixture.nook(&["task", "resume", "1"], 0);
+    fs::remove_file(&record).expect("the record was there");
+    fixture.nook(&["task", "stop", "3"], 0);
+    fixture.wait_for_state(1, Failed);
+
+    claude.will_forget();
+    fixture.nook(&["task", "resume", "2"], 0);
+    fixture.wait_for_state(2, Failed);
+
+    for id in [1, 2] {
+        let (_, reason) = fixture.status(id);
+        let asks = "; retry the task in a new conversation?";
+        assert!(reason.ends_with(asks), "{reason}");
+    }
+    fixture.assert_caused("a_conversation_is_gone_when_its_agent_is_to_go_on");
 }
 
 #[test]

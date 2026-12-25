@@ -90,6 +90,8 @@ mod refs;
 mod release;
 #[path = "../rename.rs"]
 mod rename;
+#[path = "../resume.rs"]
+mod resume;
 #[path = "../retry.rs"]
 mod retry;
 #[path = "../risk.rs"]

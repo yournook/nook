@@ -58,6 +58,9 @@ pub enum Ended {
 /// persistent failure such as running out of descriptors does not spin.
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 
+/// How often is looked for build output that no task needs any more.
+const RECLAIM_INTERVAL: Duration = Duration::from_mins(10);
+
 /// The longest socket path that binds, in bytes without the terminating NUL:
 /// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
 /// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
@@ -298,6 +301,9 @@ impl Daemon {
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
+        let mut reclaiming = JoinSet::new();
+        let scheduler = self.scheduler.clone();
+        reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

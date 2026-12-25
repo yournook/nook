@@ -43,6 +43,8 @@ pub(crate) static RUBY: Preset = Preset {
         command: DROP_DATABASES,
         applies: has_own_database,
     }],
+    reclaim: &["tmp/cache"],
+    reclaim_with_setup: &[],
     env: &[
         Env {
             env: &[("DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL", "true")],

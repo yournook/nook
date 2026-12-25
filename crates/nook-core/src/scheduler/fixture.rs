@@ -34,6 +34,7 @@ impl App {
     /// Like [`new`](Self::new), in a `home` that already has what `nook_toml` names.
     pub(super) fn in_home(home: TempHome, nook_toml: &str) -> Self {
         let repo = TestRepo::init(home.path().join("repo"));
+        repo.set_user();
         repo.write_nook_toml(nook_toml);
         repo.commit("initial commit");
         home.register_project("app", repo.path());

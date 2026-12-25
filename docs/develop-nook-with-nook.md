@@ -50,6 +50,7 @@ To talk to the agent instead, add `--interactive`.
 [Read the result](first-task.md#read-the-result) says what the four states mean and what to do in each of them. There is more that you can do:
 
 - **Add a text when you run a failed task again,** with `t` twice in the terminal UI, or with `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add.
+- **Let the agent go on in the same conversation** after an interruption or for a small correction, with [`nook task resume <task-id> "..."`](resume.md).
 - **After the error `usage limit`,** [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached) before you run the task again.
 - **Talk with the agent** about a task in any of these states: press `i` [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped).
 - **Read the log of an earlier run** with `nook task log <task-id> <gate> --run 1`. Without `--run`, it is the log of the latest run that has the gate. It works for `agent` and `setup` too.
@@ -107,7 +108,7 @@ For each pull request, CI changes the code in small ways, such as `<` to `>`, in
 
 The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried. It passes if the change has no mutants, as one of the documentation alone.
 
-If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that.
+If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that. Only code that Linux does not compile is left out, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names.
 
 Up to ten jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). If such a job fails before it tries a mutant, look there for a test that fails on the unchanged code. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
 

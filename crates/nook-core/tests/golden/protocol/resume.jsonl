@@ -1,0 +1,11 @@
+{
+  "type": "resume_task",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "resume_task",
+  "project": "app",
+  "task": 7,
+  "prompt": "keep the old name"
+}

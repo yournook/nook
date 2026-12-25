@@ -103,6 +103,9 @@ pub struct Config {
     /// What runs in a worktree before it is removed. It has to fit the values of
     /// [`Self::env`]. Those are not recorded with a task, so this is not either.
     pub teardown: Option<Teardown>,
+    /// The directories with output that the next run makes again, relative to the worktree.
+    /// What is written now counts for every task, so it is not recorded with one.
+    pub reclaim: Vec<PathBuf>,
     /// Environment variables added to, or overriding, the inherited ones.
     pub env: BTreeMap<String, String>,
 }
@@ -225,6 +228,11 @@ impl Agent {
             self.file,
             self.commit_it()
         ))
+    }
+
+    /// Whether the agent can get a prompt. `talks` says whether the user talks to it.
+    pub(crate) fn takes_prompt(&self, talks: bool) -> bool {
+        !talks || self.check_interactive(true).is_ok()
     }
 
     /// Checks that the agent can run interactively, and that it gets the prompt if
@@ -708,6 +716,7 @@ mod tests {
         teardown_timeout = "30s"
         copy = [".env", "config/local.toml"]
         shared = ["target"]
+        reclaim = ["dist", "tmp/cache/"]
 
         [env]
         RUSTC_WRAPPER = "sccache"
@@ -804,6 +813,7 @@ mod tests {
             [Path::new(".env"), Path::new("config/local.toml")]
         );
         assert_eq!(config.worktree.shared, [Path::new("target")]);
+        assert_eq!(config.reclaim, [Path::new("dist"), Path::new("tmp/cache")]);
         assert_eq!(config.env["RUSTC_WRAPPER"], "sccache");
     }
 
@@ -1041,6 +1051,12 @@ mod tests {
                 "[worktree]\nshared = []",
                 |config| format!("{:?}", config.worktree.shared),
                 ["[]", r#"["h"]"#, "[]", "[]"],
+            ),
+            (
+                "[worktree]\nreclaim = [\"h\"]",
+                "[worktree]\nreclaim = [\"p\"]",
+                |config| format!("{:?}", config.reclaim),
+                ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
             ),
             // Another key of the same section does not count.
             (

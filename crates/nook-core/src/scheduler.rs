@@ -50,8 +50,10 @@ mod pull_request;
 mod push;
 mod queue;
 mod recheck;
+mod reclaim;
 mod request;
 mod restart;
+mod resume;
 mod retry;
 mod run_again;
 mod run_all;
@@ -88,6 +90,7 @@ use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_dir;
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
@@ -468,6 +471,7 @@ impl Scheduler {
                 hooks,
                 ..
             } = &*self.0;
+            let temporary = task_dir::create(nook, project, task.id)?;
             let run = TaskRun {
                 nook,
                 stores,
@@ -477,7 +481,8 @@ impl Scheduler {
                 interrupted,
                 project,
                 git_dir: registered.git_dir,
-                environment: environment.with_overrides(&loaded.config.env),
+                environment: { environment.with_overrides(&loaded.config.env) }
+                    .with_temporary(temporary),
                 daemon_environment: environment,
                 loaded,
             };
@@ -533,7 +538,7 @@ impl Scheduler {
         by_user: bool,
     ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
-        let state = store.task(id)?.state;
+        let Task { state, runs, .. } = store.task(id)?;
         let trigger = match state {
             _ if by_user && state.is_active() => Trigger::Interrupted,
             TaskState::Preparing => Trigger::PreparationFailed,
@@ -550,7 +555,9 @@ impl Scheduler {
             | TaskState::Dropped
             | TaskState::Merged => return Ok(()),
         };
-        store.change_state(id, StateChanged::new(state, trigger, reason)?)?;
+        let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
+        let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
+        store.change_state(id, change)?;
         Ok(())
     }
 
@@ -640,8 +647,10 @@ mod tests {
     use crate::event::{Event, TaskCreated};
     use crate::hold::Limits;
     use crate::lock::ProjectLock;
+    use crate::operation::log;
     use crate::paths::NookDir;
     use crate::project::ProjectName;
+    use crate::store::fixture::{change, created};
     use crate::task::{Task, TaskId, TaskState};
 
     /// The paused clock moves on only when every task is idle and no blocking
@@ -689,6 +698,31 @@ mod tests {
         assert!(first.reason.contains("could not create"), "{first:?}");
         let second = scheduler.wait(project, second.id).await.unwrap();
         assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
+    }
+
+    #[tokio::test]
+    async fn an_error_of_nook_leaves_in_doubt_what_an_agent_got_that_told_of_nothing() {
+        let app = App::new(DO_NOTHING);
+        let mut store = app.open_store();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        let ready = change(TaskState::Preparing, TaskState::Running, "ready");
+        store.change_state(task.id, ready).unwrap();
+        let logs = app.nook.task_logs(&app.project, task.id);
+        fs::create_dir_all(&logs).unwrap();
+        fs::write(log::path(&logs), "").unwrap();
+
+        let reason = "the disk is full".to_owned();
+        let recorded = app
+            .scheduler
+            .record_error(&app.project, task.id, reason, false);
+
+        recorded.unwrap();
+        let last = store.events(task.id).unwrap().pop().unwrap().event;
+        let Event::StateChanged(change) = last else {
+            panic!("{last:?}");
+        };
+        assert_eq!(change.to, TaskState::Error);
+        assert!(change.agent_in_doubt);
     }
 
     /// Asks for another run of `kind` of a Failed task of the project `app`. The request reads

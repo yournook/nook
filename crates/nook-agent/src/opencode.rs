@@ -133,7 +133,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::OpenCode;
-    use crate::{Adapter as _, Arg, Sandbox, Start, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Sandbox, Start, StartContext};
 
     fn owned(args: &[&str]) -> Vec<String> {
         args.iter().map(|&arg| arg.to_owned()).collect()
@@ -153,9 +153,11 @@ mod tests {
             args: &owned(args),
             sandbox: None,
             environment: &environment,
+            temporary: None,
             worktree,
             files,
             nook,
+            conversation: Conversation::New("new"),
         })
     }
 

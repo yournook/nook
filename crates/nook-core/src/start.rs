@@ -79,13 +79,120 @@ impl Starts<'_> {
         ids.sort_unstable();
         let earlier = ids.into_iter().map(|id| self.read(store, id));
         let earlier: Vec<Earlier> = earlier.collect::<Result<_, _>>()?;
-        let closed = { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
-            BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
-            _ => None,
-        });
-        let closed: Vec<&str> = closed.collect();
+        let closed: Vec<&str> = closed_without_a_task(task).collect();
         let (parts, from_github) = self.parts(&earlier, &closed)?;
         self.join(task.id, &parts, from_github, &earlier)
+    }
+
+    /// Finds where the branch of `task` started, which exists although nothing about it is
+    /// recorded, because the daemon was killed right after it had made the worktree. That is
+    /// looked for with the start that the task would get now.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`find`](Self::find) does, and if it cannot be known, because the tasks that it
+    /// needs or the base branch have changed too much since.
+    pub(crate) fn find_of_branch(&self, store: &EventStore, task: &Task) -> Result<BuiltOn, Error> {
+        let start = match self.find(store, task)? {
+            Start::At(now) => self.in_branch(store, task, now)?,
+            Start::Conflict(_) => None,
+        };
+        start.ok_or_else(|| {
+            let needs = task.needs().into_iter().map(|id| format!("task {id}"));
+            let parts = needs.chain([format!("the branch {:?}", self.base)]);
+            Error::other(format!(
+                "the daemon was killed before it recorded where the branch {:?} started, and Nook \
+                 cannot find out which changes of {} it has, which would count as changes of this \
+                 task; request a new task instead",
+                task.branch,
+                parts.collect::<Vec<_>>().join(" and ")
+            ))
+        })
+    }
+
+    /// `now`, where `task` would start now, but with the commit that its branch started at.
+    /// `None` if no commit of the branch is known to have what `task` needs and nothing else.
+    fn in_branch(
+        &self,
+        store: &EventStore,
+        task: &Task,
+        now: BuiltOn,
+    ) -> Result<Option<BuiltOn>, Error> {
+        let head = resolve_branch(self.repo, &task.branch)?;
+        let mut start = self.with_files_of(&now.start, &head)?;
+        if start.is_none() {
+            // The base branch can have moved on, or an earlier task can have been merged.
+            start = self.in_common(&now.start, &head)?;
+            if let Some(common) = &start
+                && !self.has_needs(store, task, common)?
+            {
+                start = None;
+            }
+        }
+        let Some(start) = start else {
+            return Ok(None);
+        };
+        let from_github = match now.from_github {
+            Some(named) if is_ancestor(self.repo, &named, &start)? => Some(named),
+            _ => None,
+        };
+        Ok(Some(BuiltOn {
+            start,
+            of: now.of,
+            from_github,
+        }))
+    }
+
+    /// The commit that has everything that the branch at `head` has in common with `start` and with
+    /// the base branch. `None` if there is none: with two such commits, each lacks what the other
+    /// one has, and that would count as work of the task.
+    fn in_common(&self, start: &str, head: &str) -> Result<Option<String>, Error> {
+        let base = resolve_branch(self.repo, self.base)?;
+        let all = git(self.repo, ["merge-base", "--all", head, start, &base]).line()?;
+        Ok(all.filter(|all| !all.contains('\n')))
+    }
+
+    /// Whether `commit` has the changes of every task that `task` needs, and those of the issues
+    /// that were closed without one.
+    fn has_needs(&self, store: &EventStore, task: &Task, commit: &str) -> Result<bool, Error> {
+        for closed in closed_without_a_task(task) {
+            if !is_ancestor(self.repo, closed, commit)? {
+                return Ok(false);
+            }
+        }
+        for id in task.needs() {
+            let earlier = self.read(store, id)?;
+            let mut is_in = earlier.has.is_none();
+            for with_changes in [earlier.has, earlier.merged].iter().flatten() {
+                is_in |= has_commit(self.repo, with_changes)?
+                    && is_ancestor(self.repo, with_changes, commit)?;
+            }
+            if !is_in {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The first commit of the branch at `head` that has the same files as `start`, but is not in
+    /// its history. If the start is a merge that Nook makes, it is another commit each time.
+    fn with_files_of(&self, start: &str, head: &str) -> Result<Option<String>, Error> {
+        let tree = format!("{start}^{{tree}}");
+        let tree = git(self.repo, ["rev-parse", "--verify", &tree]).text()?;
+        let args = [
+            "rev-list",
+            "--first-parent",
+            "--reverse",
+            "--no-commit-header",
+            "--format=%H %T",
+            head,
+            "--not",
+            start,
+        ];
+        let commits = git(self.repo, args).text()?;
+        let mut commits = commits.lines().filter_map(|line| line.split_once(' '));
+        let found = commits.find(|(_, of)| *of == tree.trim());
+        Ok(found.map(|(commit, _)| commit.to_owned()))
     }
 
     fn read(&self, store: &EventStore, id: TaskId) -> Result<Earlier, Error> {
@@ -266,6 +373,15 @@ impl Starts<'_> {
         tasks.sort_unstable_by_key(|conflicting| conflicting.task);
         Ok(StartConflict { tasks, files })
     }
+}
+
+/// The commits of the base branch on GitHub that have the changes of the issues that blocked the
+/// one of `task` and were closed without a task.
+fn closed_without_a_task(task: &Task) -> impl Iterator<Item = &str> {
+    { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
+        BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
+        _ => None,
+    })
 }
 
 /// What a merge of two commits gives.

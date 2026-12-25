@@ -139,12 +139,17 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     let user = { fs::metadata(fixture.home.path()) }
         .expect("the home exists")
         .uid();
+    let nook = { fixture.home.nook_dir().canonicalize() }.expect("the directory exists");
+    let temporary = nook.join("tmp/app/1");
     let on = json!({
         "enabled": true,
         "failIfUnavailable": true,
         "allowUnsandboxedCommands": false,
         "autoAllowBashIfSandboxed": false,
-        "filesystem": { "allowWrite": [fixture.cache()] },
+        "filesystem": {
+            "allowWrite": [fixture.cache(), temporary],
+            "denyWrite": [temporary.join(".nook-task")],
+        },
         "network": {
             "allowedDomains": ["crates.io", "*.example.com"],
             "allowLocalBinding": true,

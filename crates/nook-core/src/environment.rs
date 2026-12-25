@@ -61,6 +61,9 @@ const PASSED_TO_LOGIN_SHELL: [&str; 4] = ["HOME", "USER", "LOGNAME", "SHELL"];
 /// directory an agent or a check runs in.
 const SHELL_DIRECTORY: [&str; 2] = ["PWD", "OLDPWD"];
 
+/// The variable with the directory for temporary files.
+const TEMPORARY: &str = "TMPDIR";
+
 /// Printed before the environment, so text that a profile prints is skipped.
 const MARKER: &[u8] = b"NOOK_ENV_BEGIN\0";
 
@@ -97,7 +100,14 @@ pub struct CheckVariables<'a> {
 
 /// A set of environment variables, sorted by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Environment(BTreeMap<OsString, OsString>);
+pub struct Environment {
+    variables: BTreeMap<OsString, OsString>,
+    /// The `TMPDIR` of the task that the environment is for. It is apart from the others,
+    /// because it differs between tasks by design, so the [`EnvHash`] must not have it.
+    temporary: Option<PathBuf>,
+    /// Whether the project has set `TMPDIR` itself, which wins.
+    is_temporary_set: bool,
+}
 
 /// The SHA-256 of an [`Environment`] without its [`TASK_VARIABLES`]. It is
 /// shown as 64 lowercase hex digits.
@@ -112,11 +122,14 @@ impl fmt::Display for EnvHash {
 
 impl<K: Into<OsString>, V: Into<OsString>> FromIterator<(K, V)> for Environment {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> Self {
-        Self(
-            iter.into_iter()
+        Self {
+            variables: iter
+                .into_iter()
                 .map(|(key, value)| (key.into(), value.into()))
                 .collect(),
-        )
+            temporary: None,
+            is_temporary_set: false,
+        }
     }
 }
 
@@ -211,32 +224,57 @@ impl Environment {
             })
             .collect();
         for name in SHELL_DIRECTORY {
-            environment.0.remove(OsStr::new(name));
+            environment.variables.remove(OsStr::new(name));
         }
         tracing::info!(
             shell = %shell.display(),
-            variables = environment.0.len(),
+            variables = environment.variables.len(),
             "loaded the environment of the login shell"
         );
         Ok(environment)
     }
 
     /// This environment with `overrides`, a project's `[env]` table, added
-    /// or replacing what is there.
+    /// or replacing what is there. A `TMPDIR` in it is then that of every task.
     #[must_use]
     pub fn with_overrides(&self, overrides: &BTreeMap<String, String>) -> Self {
         let mut environment = self.clone();
-        environment.0.extend(
+        environment.variables.extend(
             overrides
                 .iter()
                 .map(|(key, value)| (key.into(), value.into())),
         );
+        environment.is_temporary_set |= overrides.contains_key(TEMPORARY);
         environment
     }
 
-    /// All variables, by name.
+    /// This environment for one task, whose directory for temporary files is `dir`, unless the
+    /// project has set another one.
+    pub(crate) fn with_temporary(&self, dir: PathBuf) -> Self {
+        Self {
+            temporary: Some(dir),
+            ..self.clone()
+        }
+    }
+
+    /// This environment with the `TMPDIR` of the project, whichever task it was for.
+    pub(crate) fn without_temporary(&self) -> Self {
+        Self {
+            temporary: None,
+            ..self.clone()
+        }
+    }
+
+    /// The directory for temporary files that Nook made for the task, if it is the one that its
+    /// processes use.
+    pub(crate) fn temporary(&self) -> Option<&Path> {
+        let own = self.temporary.as_deref();
+        own.filter(|_| !self.is_temporary_set)
+    }
+
+    /// All variables, by name, without the `TMPDIR` that [`temporary`](Self::temporary) names.
     pub(crate) fn variables(&self) -> &BTreeMap<OsString, OsString> {
-        &self.0
+        &self.variables
     }
 
     /// The hash of this environment without its [`TASK_VARIABLES`].
@@ -245,7 +283,7 @@ impl Environment {
         let mut hasher = Sha256::new();
         // A name holds no `=` or NUL and a value no NUL, so the encoding is
         // unambiguous.
-        for (key, value) in &self.0 {
+        for (key, value) in &self.variables {
             if TASK_VARIABLES.iter().any(|name| key == name) {
                 continue;
             }
@@ -263,7 +301,7 @@ impl Environment {
         &self,
         command: &'c mut std::process::Command,
     ) -> &'c mut std::process::Command {
-        command.env_clear().envs(&self.0)
+        command.env_clear().envs(&self.variables)
     }
 
     /// Makes `command` run with exactly this environment and the variables of
@@ -286,10 +324,11 @@ impl Environment {
         command
             .env_clear()
             .envs(
-                self.0
+                self.variables
                     .iter()
                     .map(|(name, value)| (name, of_the_task(value))),
             )
+            .envs(self.temporary().map(|dir| (TEMPORARY, dir)))
             .env(id, &number)
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())
@@ -308,8 +347,11 @@ impl Environment {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::path::Path;
 
-    use super::{Environment, TASK_VARIABLES};
+    use tokio::process::Command;
+
+    use super::{Environment, TASK_VARIABLES, TaskVariables};
 
     fn base() -> Environment {
         [
@@ -362,6 +404,39 @@ mod tests {
     fn task_variables_do_not_affect_the_hash() {
         let with_task = base().with_overrides(&overrides(&TASK_VARIABLES.map(|name| (name, "x"))));
         assert_eq!(with_task.hash(), base().hash());
+    }
+
+    #[test]
+    fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one() {
+        let project = "app".parse().unwrap();
+        let task = TaskVariables {
+            id: None,
+            worktree: Path::new("/w"),
+            project: &project,
+            branch: "b",
+            check: None,
+        };
+        let tmpdir = |environment: &Environment| {
+            let mut command = Command::new("true");
+            environment.apply(&mut command, &task);
+            let set = command.as_std().get_envs();
+            let mut set = set.filter(|(name, _)| *name == "TMPDIR");
+            set.next().and_then(|(_, value)| Some(value?.to_owned()))
+        };
+        let variables = [("LANG", "C"), ("TMPDIR", "/shared")];
+        let login: Environment = variables.into_iter().collect();
+        assert_eq!(tmpdir(&login), Some("/shared".into()));
+
+        let own = login.with_temporary("/n/tmp/app/7".into());
+        assert_eq!(tmpdir(&own), Some("/n/tmp/app/7".into()));
+        assert_eq!(own.hash(), login.hash());
+        let with_other = own.with_overrides(&overrides(&[("LANG", "C")]));
+        assert_eq!(tmpdir(&with_other), Some("/n/tmp/app/7".into()));
+        // Also if something else is added after the settings of the project.
+        let by_project = login.with_overrides(&overrides(&[("TMPDIR", "/ram")]));
+        let by_project = by_project.with_overrides(&overrides(&[("LANG", "C")]));
+        let by_project = by_project.with_temporary("/n/tmp/app/7".into());
+        assert_eq!(tmpdir(&by_project), Some("/ram".into()));
     }
 
     #[test]

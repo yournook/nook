@@ -163,6 +163,7 @@ If the command fails, for example because the task does not exist, it prints not
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
+    "cannot_resume": "the settings of its agent are not known",
     "checks": [
       {
         "step": "check-1",
@@ -287,7 +288,8 @@ If the command fails, for example because the task does not exist, it prints not
         "processes": [
           {
             "pid": 4242,
-            "command": "java GradleDaemon"
+            "command": "java GradleDaemon",
+            "started": "Fri Dec 25 09:01:02 2026"
           }
         ]
       }
@@ -335,12 +337,13 @@ If the command fails, for example because the task does not exist, it prints not
 | `issue` | object or null | The issue on GitHub that the task was made from, or null if there is none. |
 | `issue_change` | object | What has changed on GitHub since the task got the `issue`. Nook looks only while it [reads the issues with the label](terminal-ui/issues.md#tasks-from-a-label), and not after the task is closed. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. Null before the agent starts, and for an interactive agent without a prompt. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. Null before the agent starts, and for an interactive agent without a prompt. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
-| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry` or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
+| `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
+| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. |
 | `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |
@@ -398,11 +401,11 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. If the daemon stopped during the checks and the next one ran them again, the new ones have `pass-2/` before `check-<number>`, such as `run-2/pass-2/check-1`, and `pass-3/` the next time. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. If the daemon stopped during the checks and the next one ran them again, the new ones have `pass-2/` before `check-<number>`, such as `run-2/pass-2/check-1`, and `pass-3/` the next time. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. Both also have `setup` if Nook had [removed build output](security-model.md#what-nook-protects) before. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
 | `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. For a moment, a check that has just started can have its `step` here. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
-| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |
+| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. If [a second setup](security-model.md#what-nook-protects) writes to the file, at most 48 MiB of the first one stay, and `[nook: output over 48 MiB was cut off here, to leave room for what follows]` marks the place. |
 
 ## The pull request of `nook task pr`
 

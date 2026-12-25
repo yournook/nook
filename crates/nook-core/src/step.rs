@@ -5,6 +5,7 @@
 //! it started can change the worktree during the next step.
 
 use std::convert::Infallible;
+use std::fs::File;
 use std::future::pending;
 use std::path::Path;
 use std::process::ExitStatus;
@@ -65,11 +66,31 @@ impl Surroundings<'_> {
     /// apart.
     pub(crate) fn apply<'h>(
         &self,
+        command: Command,
+        step: &str,
+        host: Option<&'h mut Host>,
+    ) -> Result<StepCommand<'h>, Error> {
+        self.apply_to(task_log::create(self.logs, step)?, command, step, host)
+    }
+
+    /// Like [`apply`](Self::apply) without a host, but the log files keep what an earlier
+    /// command of the same `step` wrote, and `line` comes after it.
+    pub(crate) fn apply_after(
+        &self,
+        line: &str,
+        command: Command,
+        step: &str,
+    ) -> Result<StepCommand<'static>, Error> {
+        self.apply_to(task_log::go_on(self.logs, step, line)?, command, step, None)
+    }
+
+    fn apply_to<'h>(
+        &self,
+        ([stdout, stderr], trimmer): ([File; 2], Trimmer),
         mut command: Command,
         step: &str,
         host: Option<&'h mut Host>,
     ) -> Result<StepCommand<'h>, Error> {
-        let ([stdout, stderr], trimmer) = task_log::create(self.logs, step)?;
         command.current_dir(&self.task.worktree);
         self.environment.apply(
             &mut command,

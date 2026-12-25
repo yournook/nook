@@ -134,13 +134,12 @@ fn fix_of(run: &AgentReport) -> Option<String> {
     (!faults.is_empty()).then(|| format!("fix: {}", faults.join(", ")))
 }
 
-/// The last run in the fewest words.
+/// What was asked last in the fewest words. The user can resume a task without a word.
 pub(crate) fn name(details: &TaskDetails) -> String {
-    let Some(run) = details.agent_runs.last() else {
-        return "not recorded".to_owned();
-    };
-    fix_of(run).unwrap_or_else(|| {
-        let prompt = run.prompt.as_deref().unwrap_or("not recorded");
+    let runs = &details.agent_runs;
+    runs.last().and_then(fix_of).unwrap_or_else(|| {
+        let asked = runs.iter().rev().find_map(AgentReport::asked);
+        let prompt = asked.unwrap_or("not recorded");
         let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
         first.unwrap_or("nothing").to_owned()
     })
@@ -479,7 +478,19 @@ mod tests {
         assert_eq!(named(" \n"), "nothing");
         let fix = fix_run(2, "claude", "Fix it", "Fix it");
         let expected = "fix: CI failed: test, conflict with main";
-        assert_eq!(name(&details(vec![fix])), expected);
+        assert_eq!(name(&details(vec![fix.clone()])), expected);
+
+        // The user resumed the task without a word, once after what they asked for and once
+        // after a fix.
+        let asked = agent_run(1, "claude", "Fix a", "Fix a");
+        let mut resumed = agent_run(3, "claude", "", "Go on");
+        resumed.prompt = None;
+        for runs in [
+            vec![asked.clone(), resumed.clone()],
+            vec![asked, fix, resumed],
+        ] {
+            assert_eq!(name(&details(runs)), "Fix a");
+        }
     }
 
     #[test]

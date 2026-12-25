@@ -39,10 +39,18 @@ pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
 /// The end of a log file whose output was over the limit.
 pub(crate) const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
 
+/// How large a log file can be if another command of the same step goes on in it, see [`go_on`].
+/// The rest is for the output of that one.
+const EARLIER_LIMIT: u64 = LIMIT / 4 * 3;
+
+/// The end of an earlier output that was over [`EARLIER_LIMIT`].
+const EARLIER_CUT: &str =
+    "\n[nook: output over 48 MiB was cut off here, to leave room for what follows]\n";
+
 /// How much of the beginning of a log file never changes once it is written.
 /// While the step runs, what comes after it can still be cut off and replaced by
 /// the line that says so.
-pub const SETTLED: u64 = LIMIT - CUT.len() as u64;
+pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
 
 /// What a line has in it if it reports a failure.
 const FAILURES: [&[u8]; 3] = [b"FAILED", b"panicked", b"MISSED"];
@@ -146,6 +154,11 @@ pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
 }
 
+/// The file with its standard error, which stays empty if it runs on a terminal.
+pub(crate) fn agent_stderr(logs: &Path) -> PathBuf {
+    stream(logs, &Step::Agent.id(), "stderr")
+}
+
 /// The logs of `step` in `logs`, the directory of one run.
 fn log_of(logs: &Path, step: Step) -> LogFiles {
     LogFiles {
@@ -214,10 +227,15 @@ pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
 /// Cuts off what is over [`LIMIT`] in `file`, which is open for appending, and
 /// ends it with [`CUT`]. What a process writes meanwhile or later makes the file
 /// too large again, and the next call removes it.
-fn trim(mut file: &File) -> io::Result<()> {
-    if file.metadata()?.len() > LIMIT {
-        file.set_len(SETTLED)?;
-        file.write_all(CUT.as_bytes())?;
+fn trim(file: &File) -> io::Result<()> {
+    cut_off(file, LIMIT, CUT)
+}
+
+/// Cuts off what is over `limit` in `file`, which is open for appending, and ends it with `line`.
+fn cut_off(mut file: &File, limit: u64, line: &str) -> io::Result<()> {
+    if file.metadata()?.len() > limit {
+        file.set_len(limit - line.len() as u64)?;
+        file.write_all(line.as_bytes())?;
     }
     Ok(())
 }
@@ -290,10 +308,32 @@ impl Trimmer {
 ///
 /// Fails if the directory or a file cannot be created.
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |file| file.set_len(0))
+}
+
+/// Like [`create`], but keeps what the earlier start wrote and adds `line` after it, in both
+/// files. Of an output over [`EARLIER_LIMIT`], the end is cut off.
+///
+/// # Errors
+///
+/// Fails as [`create`] does.
+pub(crate) fn go_on(logs: &Path, name: &str, line: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |mut file| {
+        cut_off(file, EARLIER_LIMIT, EARLIER_CUT)?;
+        file.write_all(format!("\n[nook: {line}]\n").as_bytes())
+    })
+}
+
+fn open_both(
+    logs: &Path,
+    name: &str,
+    begin: impl Fn(&File) -> io::Result<()>,
+) -> Result<([File; 2], Trimmer), Error> {
     private::create_dir(logs).map_err(|source| not_opened(logs, source))?;
     let open = |kind: &str| {
         let path = stream(logs, name, kind);
-        open(&path).map_err(|source| not_opened(&path, source))
+        let opened = open(&path).and_then(|file| begin(&file).map(|()| file));
+        opened.map_err(|source| not_opened(&path, source))
     };
     let clone = |file: &File| file.try_clone().map_err(|source| not_opened(logs, source));
     let (stdout, stderr) = (open("stdout")?, open("stderr")?);
@@ -371,25 +411,57 @@ pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Resu
     })
 }
 
-/// Opens an empty file for appending. On Linux, a process that opens
+/// Opens a file for appending. On Linux, a process that opens
 /// `/dev/stdout` gets its own offset in the file. Without append mode, it and
 /// the other processes would overwrite each other's output.
 fn open(path: &Path) -> io::Result<File> {
-    let file = private::file().append(true).open(path)?;
-    file.set_len(0)?;
-    Ok(file)
+    private::file().append(true).open(path)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
 
     use nook_test_support::TempHome;
 
-    use super::{check_step, create_check_dir, pass_dir, pass_step, run_dir, step_id, with_id};
+    use super::*;
     use crate::error::describe;
+
+    /// Somebody who follows the log has printed its beginning, and goes on after it.
+    #[tokio::test]
+    async fn what_follows_in_a_log_has_room_and_the_settled_beginning_stays() {
+        let home = TempHome::new();
+        let logs = home.path();
+        let line = "\n[nook: next]\n";
+        let limit = usize::try_from(EARLIER_LIMIT).unwrap();
+        let settled = usize::try_from(SETTLED).unwrap();
+        // The error output of the earlier command just fits.
+        for (stream, size) in [("stdout", 64 * 1024 * 1024), ("stderr", limit)] {
+            let earlier: Vec<u8> = b"0123456".iter().copied().cycle().take(size).collect();
+            fs::write(logs.join(format!("setup.{stream}")), earlier).unwrap();
+        }
+
+        let (files, trimmer) = go_on(logs, "setup", "next").unwrap();
+        for mut file in &files {
+            file.write_all(b"of the next command\n").unwrap();
+        }
+        trimmer.finish().await;
+
+        let read = |stream: &str| fs::read(logs.join(format!("setup.{stream}"))).unwrap();
+        let after = format!("{line}of the next command\n");
+        let (stdout, stderr) = (read("stdout"), read("stderr"));
+        let begins = |bytes: &[u8]| {
+            let mut expected = b"0123456".iter().cycle();
+            bytes.iter().all(|byte| Some(byte) == expected.next())
+        };
+        assert!(begins(&stdout[..settled]));
+        let end = String::from_utf8_lossy(&stdout[settled..]).into_owned();
+        assert_eq!(end, format!("{EARLIER_CUT}{after}"));
+        assert!(EARLIER_CUT.contains(" 48 MiB "));
+        assert_eq!(stdout.len() - after.len(), 48 * 1024 * 1024);
+        assert!(begins(&stderr[..limit]));
+        assert_eq!(String::from_utf8_lossy(&stderr[limit..]), after);
+    }
 
     #[test]
     fn only_the_id_of_a_step_has_logs_and_they_are_those_of_the_task() {

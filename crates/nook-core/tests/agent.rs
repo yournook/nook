@@ -106,6 +106,7 @@ impl Fixture {
                 project: &self.project,
                 agent: &self.agent,
                 prompt: Some(prompt),
+                conversation: None,
                 environment: &environment,
                 logs: &self.logs,
                 hooks: &self.hooks,

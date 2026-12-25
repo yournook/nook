@@ -24,6 +24,10 @@ pub struct LeftProcess {
     pub pid: u32,
     /// Its program and arguments, cut off if they are long.
     pub command: String,
+    /// When it started, in the words of the system. Together with the ID, it tells the process
+    /// from a later one. An older version of Nook did not record it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<String>,
 }
 
 impl EventStore {
@@ -48,15 +52,20 @@ pub(crate) mod samples {
         LeftProcess {
             pid: 4242,
             command: "java GradleDaemon".to_owned(),
+            started: None,
         }
     }
 
     pub(crate) fn all() -> Vec<Response> {
+        let process = LeftProcess {
+            started: Some("Fri Dec 25 09:01:02 2026".to_owned()),
+            ..sample_process()
+        };
         vec![sample_recorded(
             24,
             Event::ProcessesLeft(ProcessesLeft {
                 step: "check-1".to_owned(),
-                processes: vec![sample_process()],
+                processes: vec![process],
             }),
         )]
     }

@@ -14,7 +14,7 @@ Each item of `agent_runs`:
 | `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, after `nook task delete-logs`, and for a run in which the user talked to it. |
 | `note` | object or null | What the agent [left for the user](../terminal-ui/notes.md) in its last message, or null if it left nothing. It stays when the logs are deleted. |
 | `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
-| `session` | string or null | The ID that the agent gave its conversation, or null if it told Nook none. If it began another conversation in the same run, the last one. |
+| `session` | string or null | The ID of the conversation of the agent, or null if Nook does not know it. Nook chooses it for Claude Code, and other agents tell it. A run that `nook task resume` started has the ID of the run before. If the agent began another conversation in the same run, the last one. |
 | `operations` | object | What the agent [told Nook about its operations](#the-operations). |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:

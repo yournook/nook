@@ -196,7 +196,7 @@ mod tests {
     use std::path::PathBuf;
 
     use crate::codex::Codex;
-    use crate::{Adapter as _, Arg, Sandbox, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Sandbox, StartContext};
 
     /// A home and a worktree. On Linux, `bwrap` is there.
     struct Fixture(PathBuf);
@@ -232,9 +232,11 @@ mod tests {
                 args: &args,
                 sandbox: Some(sandbox),
                 environment: &environment,
+                temporary: None,
                 worktree: &self.0.join("worktree"),
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
+                conversation: Conversation::New("new"),
             })?;
             let args = start.args.into_iter().map(|arg| match arg {
                 Arg::Nook(arg) | Arg::User(arg) => arg,

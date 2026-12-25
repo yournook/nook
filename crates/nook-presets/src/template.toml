@@ -109,6 +109,11 @@
 # Directories that all worktrees share through a link. A task can change what is in
 # them, for the other tasks and for you.
 # shared = ["data"]
+# Directories with output that the next run makes again. Nook removes them 1 hour after
+# the last step of a task that passed, and 24 hours after that of one that failed or waits
+# for you. It leaves out what has a file that Git tracks or does not ignore. If one of them
+# is gone, the setup runs again before the next run.
+{reclaim}
 
 # Variables for the setup, the teardown, the agents, and the gates, in addition to
 # those of your login shell. Do not put secrets here, because this file is in the

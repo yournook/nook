@@ -13,6 +13,7 @@ use crate::{Hook, MCP, Message, Operation, Said};
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    is_often_silent: true,
 };
 
 #[derive(Debug, Deserialize)]

@@ -75,8 +75,8 @@ pub(crate) struct Place<'a> {
     pub(crate) loaded: &'a LoadedConfig,
     /// The branch that a task starts from now.
     pub(crate) base: &'a str,
-    /// What runs in the worktree before it is removed.
-    pub(crate) teardown: Option<Teardown<'a>>,
+    /// What happens before the worktree is removed.
+    pub(crate) teardown: Teardown<'a>,
 }
 
 /// Drops the task `id`: commits what is left in its worktree to its branch, runs the
@@ -243,14 +243,26 @@ fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Optio
     Ok(Some(format!("kept the branch because {why}")))
 }
 
-/// Returns why the teardown did not succeed too. The caller holds the [`ProjectLock`].
+/// Removes the worktree of `task`, and everything else that was made only for it. Returns why
+/// the teardown did not succeed too. The caller holds the [`ProjectLock`].
 fn close_worktree(
     store: &mut EventStore,
     place: &Place<'_>,
     task: &Task,
     history: &History,
 ) -> Result<(DropOutcome, Option<String>), Error> {
-    let teardown = place.teardown.as_ref();
+    let closed = save_and_remove(store, place, task, history)?;
+    place.teardown.remove_rest(store, task);
+    Ok(closed)
+}
+
+fn save_and_remove(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    task: &Task,
+    history: &History,
+) -> Result<(DropOutcome, Option<String>), Error> {
+    let teardown = Some(&place.teardown);
     let is_listed = has_worktree(place.repo, task)?;
     if !task.worktree.exists() {
         if !is_listed {

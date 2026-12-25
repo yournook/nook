@@ -29,7 +29,7 @@ command = "claude"
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
-- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. For OpenCode, it is the variables `OPENCODE_CONFIG_CONTENT`, which names the plugin for this run, and `OPENCODE_DISABLE_FREE_MODELS`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox, and `--session-id` or `--resume` with the ID of the conversation, unless your `args` decide about the conversation. For Codex, it is several `-c`. For OpenCode, it is the variables `OPENCODE_CONFIG_CONTENT`, which names the plugin for this run, and `OPENCODE_DISABLE_FREE_MODELS`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
 - **If Nook cannot be asked, the agent does not carry out the operation.** This happens, for example, when the daemon has stopped or does not answer in time. The agent is told why.
 
 ## Codex
@@ -171,7 +171,9 @@ It is not a boundary for security. [The security model](../security-model.md#wha
 
 ### Open what your tools need
 
-Some programs need more than the worktree, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
+Commands can write to the worktree and to the directory that Nook makes for the temporary files of the task, unless Codex runs with `--sandbox read-only`. The sandbox of Claude Code keeps them from changing the file `.nook-task` there, which says whose it is. That of Codex does not. If a command changes it, the directory stays when the worktree goes. With `sandbox_hosts` for Codex, nobody has tried whether commands can write to this directory.
+
+Some programs need more, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
 
 | Project | In the `nook.toml` |
 |---|---|
@@ -191,7 +193,7 @@ Go has one path on macOS and another one on Linux, and the file names both. If y
 **`sandbox_localhost = true`** opens every server on your machine that listens on `localhost`, not only the one for your tests, and lets commands start one. It also opens these sockets:
 
 - Those where PostgreSQL and MySQL listen on macOS if nobody changed that, in `/tmp`.
-- All in the directory for temporary files that Claude Code gives to commands, `/tmp/claude-<your user ID>`. Tests can talk over sockets of their own there, as the parallel tests of Rails do. All agents that you run with Claude Code use the same directory, so a command also reaches the sockets that commands of another agent opened there. If `CLAUDE_CODE_TMPDIR` is set for the agent, Nook opens `claude-<your user ID>` in that directory instead.
+- All in the directory for temporary files that Claude Code gives to commands, `/tmp/claude-<your user ID>`. Tests can talk over sockets of their own there, as the parallel tests of Rails do. All agents that you run with Claude Code use the same directory, so a command also reaches the sockets that commands of another agent opened there. Nook cannot tell which task made what in it, so it removes nothing there. If `CLAUDE_CODE_TMPDIR` is set for the agent, Nook opens `claude-<your user ID>` in that directory instead.
 
 For another socket, name its path in Claude Code's own settings, in `args` and in `interactive_args`. Nook adds its part to them:
 
@@ -229,7 +231,7 @@ reason = "Changes something outside the worktree"
 - **An agent with a kind is refused such a command before it runs.** It is told why and what to do instead, and goes on. This alone does not change the result of the task. Without a kind, no rule refuses anything.
 - **It holds in a conversation too,** also if you ask the agent for it. The agent then names what does it in Nook, such as `p` for the pull request.
 - **A task keeps the rules that it started with.** A rule that you add while its agent runs is for later runs.
-- **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task, and those in the Git directory of the repository. No setting turns this off.
+- **Changes of some files are refused as well:** those under `~/.nook/`, apart from the worktree of the task and its `TMPDIR`, and those in the Git directory of the repository. No setting turns this off.
 - **Pushes and decisions are stopped without a rule.** For every agent, and also in a script, a `git push` to another machine fails, and the daemon refuses each request that changes something, such as `nook task approve`. No setting turns this off. The error says that Nook pushes after the checks passed, or that a person has to do this. `git fetch` and `nook status` work. [The security model](../security-model.md#what-an-agent-is-refused) says what gets around it.
 - **It prevents mistakes.** It is not a boundary for security, because a script can run the same command without being seen. [The security model](../security-model.md#what-an-agent-is-refused) says what is blocked and what is not seen.
 - **A command is its first words.** `terraform apply *` and `terraform apply` mean the same, and both match `terraform apply -auto-approve`. A `*` can only be the last word. Words are compared as a whole, so `git push` does not match `git stash push`. Only the name of the program matches in any case, because a Mac runs `gh` for `GH` too.

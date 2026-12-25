@@ -716,7 +716,7 @@ async fn a_change_that_removes_no_label_asks_github_only_once() {
 fn only_an_event_that_cannot_be_read_leaves_a_task_without_its_reasons() {
     let id = TaskId::new(1).unwrap();
     let unreadable = crate::Error::other("an unknown event");
-    assert!(without_reasons(id, unreadable).unwrap().is_empty());
+    assert_eq!(without_reasons(id, unreadable).unwrap(), []);
     let busy = crate::Error::EventStore {
         what: "could not read".to_owned(),
         source: "the database is locked".into(),

@@ -904,6 +904,19 @@ mod tests {
         let says = "task 2 has the last commit of task 1, but an update took its changes away \
                     before, and Git does not merge them again; commit them anew in task 1";
         assert_eq!(refused.unwrap_err().to_string(), says);
+
+        // What was recorded already is no news, also if that of another task is.
+        let recorded = repo.built_on(&start);
+        let mut built_on = repo.built_on(&start);
+        built_on.of.push(Taken {
+            task: id(3),
+            commit: Some(repo.first.clone()),
+        });
+        let made = update(repo.repo.path(), id(2), built_on.clone(), &mine, &recorded);
+        let Merged::To(made) = made.unwrap() else {
+            panic!("the record changes");
+        };
+        assert_eq!(made.built_on, built_on);
     }
 
     #[test]

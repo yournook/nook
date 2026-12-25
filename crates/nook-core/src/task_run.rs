@@ -358,13 +358,12 @@ impl TaskRun<'_> {
         let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
         let (task, environment) = (task.clone(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            let (history, found) = if task.runs > 1 {
+            // Nothing is found in the first run.
+            let (history, found) = {
                 let _lock = ProjectLock::acquire(&lock)?;
                 let history = unrecorded::complete(store, &git_dir, &task)?;
                 let found = history.find_worktree(&git_dir, &task, index)?;
                 (history, found)
-            } else {
-                (History::default(), Found::Nothing)
             };
             let base_commit = match found {
                 Found::Worktree { base_commit } => {

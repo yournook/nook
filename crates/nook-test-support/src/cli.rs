@@ -244,6 +244,7 @@ impl FakeCli {
                 args: &[],
                 sandbox: None,
                 environment: &BTreeMap::new(),
+                temporary: None,
                 worktree: home,
                 files: home,
                 nook,

@@ -519,6 +519,7 @@ impl Reader {
                 "teardown_timeout",
                 "copy",
                 "shared",
+                "reclaim",
             ],
         );
         WorktreeSettings {
@@ -529,6 +530,7 @@ impl Reader {
             teardown_timeout: self.duration(table, "worktree", "teardown_timeout"),
             copy: self.relative_paths(table, "worktree", "copy"),
             shared: self.relative_paths(table, "worktree", "shared"),
+            reclaim: self.relative_paths(table, "worktree", "reclaim"),
         }
     }
 

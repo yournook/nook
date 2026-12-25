@@ -8,7 +8,8 @@ use std::ffi::{OsStr, OsString};
 
 use serde_json::{Map, Value, json};
 
-use crate::Sandbox;
+use crate::Temporary;
+use crate::sandbox::{Sandbox, real};
 
 /// The programs that the sandbox needs on Linux, each with its package. Without one, Claude Code
 /// would not start either, but does not say what to install.
@@ -82,6 +83,28 @@ pub(super) fn turn_on(
     Ok(())
 }
 
+/// Lets commands also write to the directory `temporary` of the task, but not to its mark, in
+/// `settings` in which the sandbox is on. Claude Code gives commands another `TMPDIR`, but its
+/// own tools and the checks use this one, so a command can be told to change a file in it.
+pub(super) fn open_temporary(
+    settings: &mut Map<String, Value>,
+    temporary: &Temporary<'_>,
+) -> Result<(), String> {
+    let own = object_in(settings, "sandbox", "sandbox")?;
+    let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
+    // The system compares paths without links.
+    let dir = real(temporary.dir);
+    for (key, path) in [("denyWrite", dir.join(temporary.mark)), ("allowWrite", dir)] {
+        let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
+        let paths = filesystem.entry(key).or_insert_with(|| json!([]));
+        let paths = paths
+            .as_array_mut()
+            .ok_or_else(|| format!("`sandbox.filesystem.{key}` in its settings is not a list"))?;
+        paths.push(path.into());
+    }
+    Ok(())
+}
+
 /// The directory for temporary files that Claude Code gives to commands in the sandbox, for an
 /// agent with the variables `environment`. All agents of the user share it.
 fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {
@@ -118,11 +141,14 @@ fn object_in<'a>(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::fs;
+    use std::os::unix::fs::symlink;
 
     use serde_json::{Map, Value, json};
 
+    use super::super::hook::start;
     use super::turn_on;
-    use crate::Sandbox;
+    use crate::{Conversation, Sandbox, StartContext, Temporary};
 
     /// The settings `own` with `sandbox`, for an agent whose home does not exist.
     fn turned_on(own: &Value, sandbox: &Sandbox) -> Result<Value, String> {
@@ -174,6 +200,56 @@ mod tests {
         );
         let error = turned_on(&json!({}), &writing(&["/no-home/me"])).unwrap_err();
         assert!(error.contains("get around the sandbox"), "{error}");
+    }
+
+    #[test]
+    fn the_temporary_files_of_the_task_are_open_but_not_their_mark() {
+        let root = std::env::temp_dir().join(format!("nook-claude-tmp-{}", std::process::id()));
+        fs::create_dir_all(root.join("tmp/app/7")).unwrap();
+        symlink("tmp", root.join("link")).unwrap();
+        let started_with = |filesystem: Value| {
+            let own = json!({ "sandbox": { "filesystem": filesystem } });
+            start(&StartContext {
+                args: &["--settings".to_owned(), own.to_string()],
+                sandbox: Some(&Sandbox {
+                    write: vec!["/no-cache".to_owned()],
+                    ..Sandbox::default()
+                }),
+                environment: &BTreeMap::from([
+                    ("HOME".into(), "/no-home/me".into()),
+                    ("PATH".into(), root.join("bin").into()),
+                ]),
+                conversation: Conversation::New("new"),
+                temporary: Some(Temporary {
+                    dir: &root.join("link/app/7"),
+                    mark: ".mark",
+                }),
+                worktree: "/w".as_ref(),
+                files: "/n/files".as_ref(),
+                nook: "/nook".as_ref(),
+            })
+        };
+        fs::create_dir_all(root.join("bin")).unwrap();
+        for (program, _) in super::PROGRAMS {
+            fs::write(root.join("bin").join(program), "").unwrap();
+        }
+        let started = started_with(json!({ "denyWrite": ["/mine"] })).unwrap();
+        let refused = started_with(json!({ "denyWrite": "/mine" })).unwrap_err();
+        let dir = root.canonicalize().unwrap().join("tmp/app/7");
+        fs::remove_dir_all(&root).unwrap();
+
+        let settings: Value = serde_json::from_str(&started.files[0].1).unwrap();
+        assert_eq!(
+            settings["sandbox"]["filesystem"],
+            json!({
+                "allowWrite": ["/no-cache", dir],
+                "denyWrite": ["/mine", dir.join(".mark")],
+            })
+        );
+        assert_eq!(
+            refused,
+            "`sandbox.filesystem.denyWrite` in its settings is not a list"
+        );
     }
 
     #[test]

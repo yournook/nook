@@ -202,6 +202,9 @@ fn the_second_test_only_refreshes_the_index_of_what_the_first_one_did() {
     };
     // `git init`, two options, and the commit.
     assert_eq!(kept(), 4);
+    // Otherwise Nook would keep the `target/` that they are in.
+    let is_repository = |dir: std::fs::DirEntry| dir.path().join(".git").exists();
+    assert!(!{ std::fs::read_dir(&shared).unwrap() }.any(|dir| is_repository(dir.unwrap())));
 
     // What no other test can use is not kept.
     let output = common::run_test_in_child("later_steps_inner", |command| {

@@ -100,6 +100,28 @@ fn the_gates_are_the_commands_of_ci() {
     assert_eq!(in_ci, expected);
 }
 
+/// Otherwise nobody would find out that no test notices wrong code in there.
+#[test]
+fn the_mutation_tests_leave_out_only_files_that_linux_does_not_compile() {
+    let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
+    let script = read(Path::new("scripts/mutants.sh"));
+    let words: Vec<_> = script.split_whitespace().collect();
+    let left_out = words.windows(2).filter(|pair| pair[0] == "--exclude");
+    let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
+    assert_ne!(left_out.len(), 0, "the script leaves out nothing");
+    assert!(!script.contains("--exclude="), "{script}");
+    assert!(!script.contains("--exclude-re"), "{script}");
+    for file in left_out {
+        assert!(root().join(file).is_file(), "{}", file.display());
+        // `left/macos.rs` is a module of `left.rs`.
+        let parent = file.parent().expect("it is in a directory");
+        let name = file.file_stem().expect("it has a name").display();
+        let declared = format!("#[cfg(not(target_os = \"linux\"))]\nmod {name};\n");
+        let module = read(&parent.with_extension("rs"));
+        assert!(module.contains(&declared), "{}", file.display());
+    }
+}
+
 #[test]
 fn the_release_workflow_names_actions_by_commit_and_lets_one_job_write() {
     let path = root().join(".github/workflows/release.yml");

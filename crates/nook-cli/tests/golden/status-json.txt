@@ -3371,11 +3371,13 @@ $ nook status 21 --json
         "processes": [
           {
             "pid": 4242,
-            "command": "java GradleDaemon"
+            "command": "java GradleDaemon",
+            "started": "Fri Dec 25 09:01:02 2026"
           },
           {
             "pid": 97,
-            "command": "node\n\u001b[31mred"
+            "command": "node\n\u001b[31mred",
+            "started": "Fri Dec 25 09:01:02 2026"
           }
         ]
       }

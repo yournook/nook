@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use common::{LONG, StopDaemon, assert_lock_is_held, is_alive, pid_in_lock};
+use common::{LONG, StopDaemon, assert_lock_is_held, is_alive, pid_in_lock, running_daemon};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::{TempHome, stderr_of, wait_until, write_executable};
 use rustix::process::{Pid, Signal, getsid, kill_process};
@@ -421,7 +421,7 @@ fn killed_test_fixture() {
 /// that a killed fixture leaves behind.
 struct KilledTest {
     fixture: Child,
-    daemon: Option<(Pid, PathBuf)>,
+    home: Option<PathBuf>,
 }
 
 impl KilledTest {
@@ -436,8 +436,10 @@ impl KilledTest {
 impl Drop for KilledTest {
     fn drop(&mut self) {
         self.kill_fixture();
-        if let Some((daemon, home)) = &self.daemon {
-            let _ = kill_process(*daemon, Signal::KILL);
+        if let Some(home) = &self.home {
+            if let Some(daemon) = running_daemon(&home.join(".nook")) {
+                let _ = kill_process(daemon, Signal::KILL);
+            }
             let _ = std::fs::remove_dir_all(home);
         }
     }
@@ -459,7 +461,7 @@ fn a_daemon_stops_when_the_test_that_started_it_is_killed() {
     let stdout = fixture.stdout.take().expect("stdout is piped");
     let mut test = KilledTest {
         fixture,
-        daemon: None,
+        home: None,
     };
     // Ends without the line if the fixture fails, because `nook daemon start`
     // gives up on its own.
@@ -471,7 +473,7 @@ fn a_daemon_stops_when_the_test_that_started_it_is_killed() {
             Some((Pid::from_raw(pid.parse().ok()?)?, PathBuf::from(home)))
         })
         .expect("the fixture should print its daemon");
-    test.daemon = Some((daemon, home));
+    test.home = Some(home);
     assert!(is_alive(daemon), "the daemon should run");
 
     test.kill_fixture();

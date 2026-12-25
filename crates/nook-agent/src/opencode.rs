@@ -153,6 +153,7 @@ mod tests {
             args: &owned(args),
             sandbox: None,
             environment: &environment,
+            temporary: None,
             worktree,
             files,
             nook,

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::protocol::Ended;
+use super::remove_listed;
 use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
@@ -88,7 +89,8 @@ impl fmt::Display for Outcome {
 /// changed until every check has passed. The logs of the task are kept.
 ///
 /// With a `teardown`, its command then runs in the worktree. The worktree is removed even if
-/// that fails, and the reason of the task says so. This needs a Tokio runtime.
+/// that fails, and the reason of the task says so. The processes and the temporary files that
+/// the task left go too. This needs a Tokio runtime.
 ///
 /// `repo` is any path inside the repository, and `lock` the lock file of the
 /// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
@@ -126,7 +128,12 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let prepared = store.history(id)?.placed;
-        remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?
+        let removed =
+            remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?;
+        if let Some(teardown) = teardown {
+            teardown.remove_rest(store, &task);
+        }
+        removed
     };
     let reason = with_details(outcome.to_string(), teardown_failure.clone());
     let change = StateChanged::new(task.state, trigger, reason)?;
@@ -218,11 +225,8 @@ pub(super) fn remove_worktree(
     worktree: &Path,
     untracked_prepared: &[PathBuf],
 ) -> Result<(), Error> {
-    let name = worktree
-        .to_str()
-        .ok_or_else(|| Error::non_utf8_path(worktree))?;
     prepared::set_aside(worktree, untracked_prepared, || {
-        git(repo, ["worktree", "remove", name]).run()
+        remove_listed(repo, &[], worktree)
     })
 }
 
@@ -294,7 +298,7 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
 
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
 /// longer exists, its parent is canonicalized instead.
-fn canonical(path: &Path) -> PathBuf {
+pub(crate) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize()
         .or_else(|error| match (path.parent(), path.file_name()) {
             (Some(parent), Some(name)) => parent.canonicalize().map(|parent| parent.join(name)),

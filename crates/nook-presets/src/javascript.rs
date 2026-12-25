@@ -108,6 +108,8 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     // starts no gate in a worktree that differs from the commit.
     prepare: &[],
     teardown: &[],
+    reclaim: &["dist"],
+    reclaim_with_setup: &["node_modules"],
     env: &[],
     // The caches of the package managers are for installing, which only the setup does.
     write: &[],

@@ -136,7 +136,7 @@ pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> 
 }
 
 /// `entry` the way git prints it, without `.` components.
-fn normalized(entry: &Path) -> PathBuf {
+pub(crate) fn normalized(entry: &Path) -> PathBuf {
     entry
         .components()
         .filter(|component| *component != Component::CurDir)
@@ -145,7 +145,7 @@ fn normalized(entry: &Path) -> PathBuf {
 
 /// The hash of the regular file at `path`, or `None` if there is none or it
 /// cannot be read. A symlink is not followed.
-fn file_hash(path: &Path) -> Option<String> {
+pub(crate) fn file_hash(path: &Path) -> Option<String> {
     if !fs::symlink_metadata(path).ok()?.is_file() {
         return None;
     }

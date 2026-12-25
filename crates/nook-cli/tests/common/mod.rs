@@ -11,6 +11,8 @@ use std::process::Output;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use nook_core::daemon::LockHolder;
+use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, Response};
 use nook_core::task::TaskId;
@@ -87,6 +89,15 @@ pub fn pid_in_lock(home: &TempHome) -> Option<Pid> {
     Pid::from_raw(content.trim().parse().ok()?)
 }
 
+/// The ID of the daemon that holds the lock of the data directory `nook`. The file keeps it when
+/// the daemon has ended, and then another process can have it, which must not get a signal.
+pub fn running_daemon(nook: &Path) -> Option<Pid> {
+    match LockHolder::find(&NookDir::new(nook)) {
+        Ok(LockHolder::Daemon(pid)) => pid,
+        Ok(LockHolder::Nobody) | Err(_) => None,
+    }
+}
+
 pub fn is_alive(pid: Pid) -> bool {
     test_kill_process(pid).is_ok()
 }
@@ -98,7 +109,8 @@ pub struct StopDaemon<'a>(pub &'a TempHome);
 
 impl Drop for StopDaemon<'_> {
     fn drop(&mut self) {
-        let Some(pid) = pid_in_lock(self.0) else {
+        let nook = self.0.nook_dir();
+        let Some(pid) = running_daemon(&nook) else {
             return;
         };
         let deadline = Instant::now() + LONG;
@@ -106,7 +118,9 @@ impl Drop for StopDaemon<'_> {
         let _ = kill_process(pid, Signal::TERM);
         while is_alive(pid) {
             if Instant::now() >= deadline {
-                let _ = kill_process(pid, Signal::KILL);
+                if running_daemon(&nook) == Some(pid) {
+                    let _ = kill_process(pid, Signal::KILL);
+                }
                 return;
             }
             thread::sleep(Duration::from_millis(10));

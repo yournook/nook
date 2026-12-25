@@ -3,19 +3,23 @@
 
 use std::fs;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until};
+use tokio::sync::watch;
 use tokio::task::{JoinSet, spawn_blocking};
 
-use super::Memory;
+use super::{Memory, Names};
+use crate::activity::Session;
+use crate::changes;
 use crate::event::{
     PullRequest, PushFailed, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
 };
 use crate::issue::Issue;
+use crate::issue::report::IssueReport;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::scheduler::Scheduler;
+use crate::scheduler::{Controls, Scheduler};
 use crate::store::EventStore;
 use crate::store::fixture::{change, created, note};
 use crate::supervisor::Supervisor;
@@ -23,6 +27,7 @@ use crate::task::TaskState::{
     Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
 };
 use crate::task::{Task, TaskId, TaskState};
+use crate::terminal;
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -75,6 +80,17 @@ impl Fixture {
     /// The next task, which is Preparing and was made from the issue `number`.
     fn create(&self, number: u64) -> TaskId {
         create_in(&mut self.store(), number)
+    }
+
+    /// Another project whose repository is a clone of the same one on GitHub.
+    fn clone_project(&self) -> (TestRepo, EventStore) {
+        let clone = TestRepo::init(self.home.path().join("clone"));
+        clone.write_nook_toml("");
+        clone.commit("initial commit");
+        self.home.register_project("clone", clone.path());
+        let nook = NookDir::new(self.home.nook_dir());
+        let store = EventStore::open(&nook, &"clone".parse().unwrap()).unwrap();
+        (clone, store)
     }
 
     fn task(&self, id: TaskId) -> Task {
@@ -574,12 +590,7 @@ async fn two_tasks_of_one_issue_have_a_comment_each_and_share_the_labels() {
 async fn a_label_stays_while_a_task_in_another_clone_of_the_repository_needs_it() {
     let mut fixture = Fixture::new(LABELS);
     let id = fixture.create(7);
-    let clone = TestRepo::init(fixture.home.path().join("clone"));
-    clone.write_nook_toml("");
-    clone.commit("initial commit");
-    fixture.home.register_project("clone", clone.path());
-    let nook = NookDir::new(fixture.home.nook_dir());
-    let mut store = EventStore::open(&nook, &"clone".parse().unwrap()).unwrap();
+    let (_clone, mut store) = fixture.clone_project();
     let other = create_in(&mut store, 7);
     fixture.round().await;
     assert_eq!(fixture.comments(7).len(), 2);
@@ -592,6 +603,366 @@ async fn a_label_stays_while_a_task_in_another_clone_of_the_repository_needs_it(
     store.change_state(other, dropped).unwrap();
     fixture.round().await;
     assert_eq!(fixture.github.issue_labels(7), Vec::<String>::new());
+}
+
+const RUNNING: [&str; 1] = ["nook: running"];
+
+fn none() -> Vec<String> {
+    Vec::new()
+}
+
+#[tokio::test]
+async fn no_label_is_removed_while_a_project_that_may_need_it_cannot_be_read() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    let (clone, mut store) = fixture.clone_project();
+    let other = create_in(&mut store, 7);
+    fixture.round().await;
+
+    clone.write_nook_toml("[").commit("break it");
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    // The rest is written.
+    assert!(fixture.comments(7).contains(&says(1, "passed")));
+    let requests = fixture.requests();
+    fixture.round().await;
+    assert_eq!(fixture.requests(), requests);
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+
+    let dropped = change(Preparing, Dropped, "it is over");
+    store.change_state(other, dropped).unwrap();
+    clone.write_nook_toml("").commit("repair it");
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+}
+
+#[tokio::test]
+async fn a_label_that_has_to_wait_for_another_project_is_not_removed_sooner_after_a_failure() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    let (clone, mut store) = fixture.clone_project();
+    create_in(&mut store, 8);
+    fixture.round().await;
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.github.refuse_labels(Some("No"));
+
+    let mut tried = Vec::new();
+    for round in 1..=5 {
+        let settings = if round == 2 { "[" } else { "" };
+        let settings = format!("# {round}\n{settings}");
+        clone.write_nook_toml(&settings).commit("change it");
+        let requests = fixture.requests();
+        fixture.round().await;
+        if fixture.requests() > requests {
+            tried.push(round);
+        }
+    }
+
+    assert_eq!(tried, [1, 4]);
+}
+
+#[tokio::test]
+async fn a_label_that_was_removed_for_another_task_comes_back_when_it_is_needed_again() {
+    let mut fixture = Fixture::new(LABELS);
+    let [one, two] = [7, 7].map(|number| fixture.create(number));
+    fixture.round().await;
+    fixture.go(one, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+
+    // The label is removed for the first task, while the second one gets no further than its
+    // comment.
+    fixture.set(WRITE);
+    fixture.go(two, &[Running, Verifying]);
+    fixture.github.refuse_comments(Some("This issue is locked"));
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+    assert!(fixture.problem(two).await.is_some());
+
+    fixture.github.refuse_comments(None);
+    fixture.set(LABELS);
+    fixture.restart();
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+}
+
+#[tokio::test]
+async fn a_label_comes_back_in_a_project_that_did_not_write_when_it_was_removed() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    let (clone, mut store) = fixture.clone_project();
+    create_in(&mut store, 7);
+    fixture.round().await;
+
+    let off = "[github.issues]\nwrite = false\n";
+    clone.write_nook_toml(off).commit("turn it off");
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+
+    clone.write_nook_toml("").commit("turn it on");
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+}
+
+#[tokio::test]
+async fn a_label_whose_removal_got_no_answer_is_set_again_when_the_task_needs_it() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    fixture.round().await;
+    fixture.github.lose_answers(true);
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+    assert!(fixture.problem(id).await.is_some());
+
+    fixture.github.lose_answers(false);
+    fixture.restart();
+    fixture.go(id, &[Verifying]);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+}
+
+#[tokio::test]
+async fn a_label_that_the_repository_has_in_capitals_is_removed() {
+    let mut fixture = Fixture::new(LABELS);
+    fixture.github.have_label("Nook: Running");
+    let id = fixture.create(7);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), ["Nook: Running"]);
+
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.round().await;
+
+    assert_eq!(fixture.github.issue_labels(7), none());
+    assert_eq!(fixture.problem(id).await, None);
+}
+
+#[tokio::test]
+async fn an_issue_that_is_deleted_after_nook_wrote_to_it_is_given_up() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    fixture.round().await;
+    fixture.github.delete_issue(7);
+    fixture.go(id, &[Running, Verifying]);
+    fixture.round().await;
+    assert_eq!(fixture.problem(id).await, None);
+
+    let requests = fixture.requests();
+    fixture.go(id, &[Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.requests(), requests);
+}
+
+#[tokio::test]
+async fn after_a_rename_of_the_repository_nook_goes_on_with_the_same_comment() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    fixture.round().await;
+    let first = fixture.github.issue_comments(7);
+
+    fixture.github.rename("yournook/renamed");
+    fixture.go(id, &[Running, Verifying, NeedsReview]);
+    fixture.round().await;
+    let need = "somebody has to look at the changes";
+    assert_eq!(fixture.comments(7), [waits(1, "needs review", need)]);
+    // Another task may know the issue by the new name and need the label.
+    let both = ["nook: needs review", "nook: running"];
+    assert_eq!(fixture.github.issue_labels(7), both);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), ["nook: needs review"]);
+    assert_eq!(fixture.problem(id).await, None);
+
+    // The new name is known from now on.
+    fixture.restart();
+    let before = fixture.requests();
+    fixture.go(id, &[Passed]);
+    fixture.round().await;
+    let requests = fixture.github.requests().split_off(before);
+    let is_old = |request: &String| request.contains(" repos/yournook/app/");
+    assert!(!requests.iter().any(is_old), "{requests:?}");
+    assert_eq!(fixture.comments(7), [says(1, "passed")]);
+    assert_eq!(fixture.github.issue_labels(7), none());
+    let last = fixture.github.issue_comments(7);
+    assert!(last.keys().eq(first.keys()), "{last:?}");
+
+    // A task that begins now has an address with either name.
+    fixture.create(7);
+    fixture.round().await;
+    let second = says(2, "an agent works on it");
+    assert_eq!(fixture.comments(7), [says(1, "passed"), second]);
+}
+
+#[tokio::test]
+async fn a_label_is_set_after_a_rename_also_if_the_comment_stays_as_it_is() {
+    let mut fixture = Fixture::new(WRITE);
+    let id = fixture.create(7);
+    fixture.round().await;
+    fixture.github.rename("yournook/renamed");
+    fixture.set(LABELS);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    assert_eq!(fixture.problem(id).await, None);
+}
+
+/// A task whose issue has the address that it got with the new name of the repository.
+fn create_renamed(store: &mut EventStore) -> TaskId {
+    let issue = Issue {
+        url: "https://github.com/yournook/renamed/issues/7".to_owned(),
+        ..issue(7)
+    };
+    let branch = format!("nook/{}", store.tasks().unwrap().len() + 1);
+    let new = created(&branch).with_issue(Some(issue));
+    store.create_task(|_| new).unwrap().id
+}
+
+#[tokio::test]
+async fn a_label_stays_after_a_rename_while_a_task_that_did_not_hear_of_it_needs_it() {
+    let mut fixture = Fixture::new(LABELS);
+    let [one, two] = [7, 7].map(|number| fixture.create(number));
+    fixture.round().await;
+    fixture.github.rename("yournook/renamed");
+    fixture.go(one, &[Running, Verifying, Passed]);
+    for _ in 0..3 {
+        fixture.round().await;
+        assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    }
+
+    fixture.go(two, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+}
+
+#[tokio::test]
+async fn tasks_from_before_and_after_a_rename_share_the_labels() {
+    let mut fixture = Fixture::new(LABELS);
+    let old = fixture.create(7);
+    fixture.round().await;
+    fixture.github.rename("yournook/renamed");
+    let new = create_renamed(&mut fixture.store());
+    fixture.round().await;
+    fixture.go(old, &[Running, Verifying, Passed]);
+    for _ in 0..3 {
+        fixture.round().await;
+        assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    }
+
+    fixture.go(new, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
+}
+
+#[tokio::test]
+async fn a_rename_is_noticed_before_a_label_is_removed_although_the_comment_stays() {
+    let mut fixture = Fixture::new(LABELS);
+    let (clone, mut store) = fixture.clone_project();
+    create_in(&mut store, 7);
+    fixture.round().await;
+    fixture.github.rename("yournook/renamed");
+    create_renamed(&mut fixture.store());
+    fixture.round().await;
+
+    let off = "[github.issues]\nwrite_labels = false\n";
+    clone.write_nook_toml(off).commit("turn the labels off");
+    for _ in 0..3 {
+        fixture.round().await;
+        assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    }
+}
+
+#[test]
+fn every_name_of_a_repository_that_was_renamed_twice_means_the_same() {
+    let mut names = Names::default();
+    names.join("o/first", "O/Second");
+    names.join("o/first", "o/third");
+    names.join("o/third", "o/first");
+    names.join("o/other", "o/other");
+
+    let [first, second, third, other] =
+        ["O/first", "o/second", "o/third", "o/other"].map(|name| names.of(name));
+    assert_eq!([&second, &third], [&first, &first]);
+    assert_eq!(other, "o/other");
+}
+
+#[tokio::test]
+async fn another_login_writes_a_comment_of_its_own_and_goes_on_with_that() {
+    let mut fixture = Fixture::new(WRITE);
+    let id = fixture.create(7);
+    fixture.round().await;
+    fixture.github.switch_login();
+    fixture.go(id, &[Running, Verifying]);
+
+    // It has no right to write at all yet.
+    fixture.github.refuse_comments(Some("Must have access"));
+    fixture.round().await;
+    assert_eq!(fixture.comments(7), [says(1, "an agent works on it")]);
+    let why = "Must have access (HTTP 403)";
+    assert_eq!(fixture.problem(id).await.as_deref(), Some(why));
+
+    fixture.github.refuse_comments(None);
+    fixture.restart();
+    fixture.round().await;
+    let old = says(1, "an agent works on it");
+    let checked = says(1, "the changes are being checked");
+    assert_eq!(fixture.comments(7), [old.clone(), checked]);
+    assert_eq!(fixture.problem(id).await, None);
+    fixture.go(id, &[Passed]);
+    fixture.round().await;
+    assert_eq!(fixture.comments(7), [old, says(1, "passed")]);
+}
+
+#[tokio::test]
+async fn a_comment_that_github_refuses_to_change_for_now_gets_no_second_one() {
+    let mut fixture = Fixture::new(WRITE);
+    let id = fixture.create(7);
+    fixture.round().await;
+    fixture.go(id, &[Running, Verifying]);
+    fixture
+        .github
+        .refuse_comments(Some("API rate limit exceeded"));
+    let requests = fixture.requests();
+    fixture.round().await;
+    // The change, and the question whether the comment is still there.
+    assert_eq!(fixture.requests(), requests + 2);
+    let why = "API rate limit exceeded (HTTP 403)";
+    assert_eq!(fixture.problem(id).await.as_deref(), Some(why));
+
+    fixture.github.refuse_comments(None);
+    fixture.restart();
+    fixture.round().await;
+    let checked = says(1, "the changes are being checked");
+    assert_eq!(fixture.comments(7), [checked]);
+}
+
+#[tokio::test]
+async fn a_conversation_in_which_the_agent_waits_is_said_on_the_issue() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    fixture.go(id, &[Running]);
+    let (_host, terminal) = terminal::channel();
+    terminal.watch.begin_session(false);
+    // It has been quiet for long.
+    let long_ago = |session: &mut Session, _| *session = Session::new(UNIX_EPOCH, false);
+    terminal.watch.in_session(long_ago);
+    let controls = Controls {
+        interrupt: watch::channel(false).0,
+        terminal,
+        changes: changes::Shared::default(),
+        takes_slot: false,
+    };
+    {
+        let mut running = fixture.scheduler.running();
+        let running = running.as_mut().unwrap();
+        running.controls.insert((project(), id), controls);
+    }
+
+    fixture.round().await;
+
+    let need = "the agent waits for an answer";
+    let waits = waits(1, "an agent works on it", need);
+    assert_eq!(fixture.comments(7), [waits]);
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
 }
 
 #[tokio::test]
@@ -645,12 +1016,16 @@ async fn a_round_without_readable_settings_does_not_shorten_the_pauses() {
 #[tokio::test]
 async fn a_project_that_is_removed_during_a_round_is_not_made_again() {
     let fixture = Fixture::new(WRITE);
-    fixture.create(7);
+    let id = fixture.create(7);
+    let mut report = IssueReport::new(id);
+    report.problem = Some("No".to_owned());
     let mut jobs = fixture.scheduler.issues_to_write(&mut Memory::default());
     let database = NookDir::new(fixture.home.nook_dir()).database(&project());
     fs::remove_dir_all(database.parent().unwrap()).unwrap();
 
     assert!(fixture.scheduler.write_issue(jobs.remove(0)));
+    let key = (project(), id);
+    fixture.scheduler.forget_problem(&key, &mut report);
 
     assert!(!database.exists());
     assert_eq!(fixture.requests(), 0);

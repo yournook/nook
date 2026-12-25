@@ -40,6 +40,13 @@ impl Scheduler {
     /// What the agent or the gate of every task of `project` that is active does now, for
     /// [`Task::tell`].
     pub(crate) async fn activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
+        let project = project.clone();
+        self.blocking(move |this| this.read_activities(&project))
+            .await
+    }
+
+    /// Like [`Scheduler::activities`], on a thread that may read files.
+    pub(super) fn read_activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
         let watches: Vec<_> = match self.running().as_ref() {
             Some(running) => { running.controls.iter() }
                 .filter(|((name, _), _)| name == project)
@@ -47,12 +54,9 @@ impl Scheduler {
                 .collect(),
             None => Vec::new(),
         };
-        self.blocking(move |_| {
-            let activities = watches.into_iter();
-            let activities = activities.map(|(id, watch)| watch.activity().map(|now| (id, now)));
-            activities.flatten().collect()
-        })
-        .await
+        let activities = watches.into_iter();
+        let activities = activities.map(|(id, watch)| watch.activity().map(|now| (id, now)));
+        activities.flatten().collect()
     }
 
     /// Whether a task of `project` is active, so that its activity can change.

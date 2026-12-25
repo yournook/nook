@@ -4,6 +4,7 @@ pub(crate) mod event;
 pub(crate) mod fold;
 pub(crate) mod history;
 mod lost_conversation;
+mod needs;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -28,6 +29,7 @@ use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachab
 use crate::queue::{Priority, PrioritySource, Turn};
 
 pub use lost_conversation::BeforeResume;
+pub use needs::Need;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

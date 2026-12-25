@@ -188,13 +188,17 @@ With `write`, each task gets one comment, which Nook changes when the state chan
 >
 > Pull request: https://github.com/yournook/app/pull/34
 
-With `write_labels` as well, the issue has the label `nook: running` while its task runs, and `nook: needs review` while it waits for a person.
+With `write_labels` as well, the issue has the label `nook: running` while its task runs, and `nook: needs review` while it waits for a person. If the agent of a conversation waits for an answer, the comment says so and the label stays `nook: running`, because there is nothing to review yet.
+
+The issue says that a task waits for a person whenever the board has it under Needs you.
 
 - **If one of the two files says `false`, that counts.** So a repository cannot turn it on if `~/.nook/nook.toml` turns it off. `write_labels` does nothing without `write`.
 - It is for every task with an issue, also one that you started yourself. A task that was merged, cleaned, or dropped before you turned it on gets no comment. Every other one does, also an old one that is Passed or Failed.
 - **The comment has only the state, the reasons in words of Nook, and the link.** What the agent wrote, the names of files and checks, the logs, the diff, and errors are never in it. Look at the task for them.
 - Nook looks once a minute, so a state that ends sooner may not be written.
 - Nook changes only the comment that it wrote for this task. If somebody deletes it, Nook writes another one when the state changes the next time. If the issue was deleted or moved to another repository, Nook writes nothing more for the task.
-- Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it.
+- If the repository gets another name or owner on GitHub, Nook goes on with the same comment.
+- If you log `gh` in as somebody else who may not change the comment, Nook writes a new one with that login. The old one stays as it was.
+- Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it. While Nook cannot read one of your projects, it removes no label, because a task there may need it.
 - If you turn `write_labels` off, Nook removes the labels that it set. If you turn `write` off, the comments and the labels stay as they are.
 - If GitHub refuses it, for example because the issue is locked, the task stays as it is. `nook status <task-id>` says why under `not on issue`, and so do the details when you open them. Nook tries again, after longer and longer pauses of up to ten minutes.

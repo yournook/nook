@@ -27,6 +27,7 @@ use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
+use crate::resume;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
@@ -94,8 +95,8 @@ pub struct TaskDetails {
     pub agent: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
-    /// What the user wrote for the last run of the agent, or `None` for an interactive run
-    /// without a prompt.
+    /// What the user wrote for the last run of the agent, or `None` for an interactive or a
+    /// resumed run without a prompt.
     pub prompt: Option<String>,
     /// The issue on GitHub that the task was made from, with its text as the agent gets it.
     pub issue: Option<Issue>,
@@ -123,6 +124,9 @@ pub struct TaskDetails {
     /// had a conversation or was to fix something. `nook status --json` does not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settled_in_run: Option<u32>,
+    /// Why the task cannot be resumed now, or `None` if it can. Nook looks for the record of the
+    /// conversation each time.
+    pub cannot_resume: Option<String>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -285,7 +289,7 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
-    /// What the user wrote, or `None` for an interactive run without a prompt.
+    /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
@@ -301,7 +305,7 @@ pub struct AgentReport {
     pub note: Option<AgentNote>,
     /// The issue that the user opened on GitHub from the note, if they did.
     pub issue: Option<NoteIssue>,
-    /// The ID that the agent gave its conversation last, if it told Nook one.
+    /// The ID of its last conversation, if Nook chose it or the agent told it.
     pub session: Option<String>,
     /// The operations that the agent told Nook about.
     pub operations: Operations,
@@ -381,6 +385,13 @@ impl AgentReport {
             session: None,
             operations: Operations::default(),
         }
+    }
+
+    /// What a person asked for in this run. `None` for a fix, because Nook writes most of its
+    /// prompt, and if they wrote nothing, for example when they resumed the task.
+    #[must_use]
+    pub fn asked(&self) -> Option<&str> {
+        self.prompt.as_deref().filter(|_| self.fix.is_empty())
     }
 }
 
@@ -495,10 +506,15 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
-    Ok(describe(task, logs, history))
+    let cannot_resume = resume::why_not(&task, &history);
+    Ok(TaskDetails {
+        cannot_resume,
+        ..describe(task, logs, history)
+    })
 }
 
-/// Describes `task`, whose log directory is `logs`. `history` ends with its state.
+/// Describes `task`, whose log directory is `logs`. `history` ends with its state. It does not
+/// look whether the task can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let dir = logs;
@@ -535,6 +551,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         runs,
         back_in_run: history.back_in_run,
         settled_in_run: (found.run != runs).then_some(found.run),
+        cannot_resume: None,
         task: task.into(),
         agent,
         interactive,

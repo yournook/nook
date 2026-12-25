@@ -57,6 +57,7 @@ impl Patience {
             | Request::DecideTask { .. }
             | Request::RecheckTask { .. }
             | Request::UpdateTask { .. }
+            | Request::ResumeTask { .. }
             | Request::RetryTask { .. }
             | Request::FixTask { .. }
             | Request::PlanFix { .. }

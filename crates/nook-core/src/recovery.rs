@@ -153,12 +153,14 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
                     "could not compare the refs of a task left active by an earlier daemon"
                 );
             }
-            trim_logs(&nook.task_logs(&project, task.id), &store, &task);
+            let logs = nook.task_logs(&project, task.id);
+            trim_logs(&logs, &store, &task);
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
             let _ = std::fs::remove_dir_all(nook.changes_objects(&project, task.id));
             let marked = StateChanged::new(task.state, Trigger::DaemonCrashed, REASON.to_owned())
+                .map(|change| change.out_of_sight(&task_log::run_dir(&logs, task.runs)))
                 .and_then(|change| store.change_state(task.id, change));
             match marked {
                 Ok(_) => tracing::warn!(
@@ -260,7 +262,10 @@ mod tests {
     };
 
     use super::{REASON, boot_id, recover};
-    use crate::event::{ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated};
+    use crate::event::{
+        Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated,
+    };
+    use crate::operation::log;
     use crate::paths::NookDir;
     use crate::store::EventStore;
     use crate::task::TaskState;
@@ -344,6 +349,26 @@ mod tests {
             (TaskState::Error, REASON)
         );
         assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+    }
+
+    #[tokio::test]
+    async fn what_the_agent_was_told_is_in_doubt_if_it_told_of_no_operation() {
+        for (operations, in_doubt) in [("", true), ("{}\n", false)] {
+            let home = TempHome::new();
+            let (nook, store) = running_task(&home, 1, "another boot".to_owned());
+            let id = store.tasks().unwrap()[0].id;
+            let logs = nook.task_logs(&"app".parse().unwrap(), id);
+            std::fs::create_dir_all(&logs).unwrap();
+            std::fs::write(log::path(&logs), operations).unwrap();
+
+            recover(&nook).await.unwrap();
+
+            let last = store.events(id).unwrap().pop().unwrap().event;
+            let Event::StateChanged(change) = last else {
+                panic!("{last:?}");
+            };
+            assert_eq!(change.agent_in_doubt, in_doubt, "{operations:?}");
+        }
     }
 
     #[tokio::test]

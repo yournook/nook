@@ -67,6 +67,12 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// How the agent goes on in an earlier conversation, or `None` if it cannot. If it can,
+    /// [`Adapter::start`] makes it do so for a [`Conversation::Resumed`].
+    fn resume(&self) -> Option<Resume> {
+        None
+    }
+
     /// The limit of the plan at which the agent stopped, if `transcript` proves that this was
     /// the last thing that happened. It is the end of the file that a [`Message`] named, so
     /// its first line can be cut off. The user is told what this says, so it never guesses.
@@ -97,6 +103,17 @@ pub struct StartContext<'a> {
     pub files: &'a Path,
     /// The absolute path of the program `nook`, for [`Adapter::hook`].
     pub nook: &'a Path,
+    /// The conversation that the agent has.
+    pub conversation: Conversation<'a>,
+}
+
+/// The conversation of an agent that starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Conversation<'a> {
+    /// A new one. This is a new UUID, for an agent that lets others choose the ID.
+    New(&'a str),
+    /// The earlier one with this ID, only for an agent with an [`Adapter::resume`].
+    Resumed(&'a str),
 }
 
 /// The directory for the temporary files of one task.
@@ -123,6 +140,9 @@ pub struct Start {
     /// What the user can do if the agent then never tells Nook that it has started, without a
     /// full stop. Only for an agent with an [`Adapter::hook`].
     pub if_unheard: Option<String>,
+    /// The ID of the conversation, if it is known before the start. An agent that chooses it
+    /// itself tells it through its [`Adapter::hook`].
+    pub session: Option<String>,
 }
 
 impl Start {
@@ -144,6 +164,20 @@ pub enum Arg {
     /// Nook added it, and the agent gets it as it is. The user sees it in the details of the
     /// task.
     Nook(String),
+}
+
+/// How to find out whether an agent can go on in an earlier conversation.
+#[derive(Debug, Clone, Copy)]
+pub struct Resume {
+    /// Fails if an agent with these arguments in `nook.toml` cannot go on in the conversation
+    /// with this ID. The error says why, for the user and without a full stop.
+    pub check: fn(args: &[String], session: &str) -> Result<(), String>,
+    /// Whether this line of the file that a [`Message`](crate::Message) named is something that
+    /// was said in the conversation. A file without such a line is no record of it.
+    pub remembers: fn(line: &[u8]) -> bool,
+    /// Whether the agent, which has failed after it printed this, says there that it does not
+    /// know the conversation with this ID.
+    pub is_lost: fn(session: &str, printed: &[u8]) -> bool,
 }
 
 /// How an agent is asked how much of its plan is used. That must cost nothing and leave

@@ -82,6 +82,7 @@ impl Adapter for OtherAgent {
                 stdout: serde_json::to_string(answer).expect("an answer is JSON"),
                 ..Told::default()
             },
+            is_often_silent: true,
         })
     }
 

@@ -127,7 +127,13 @@ impl ProcessGroup {
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
     /// that names no process group. It may have been that of an interactive agent.
+    ///
+    /// No group of Nook has the ID 1. To signal it would reach every process of the user,
+    /// because `kill` takes -1 for all of them, so a record that is wrong must not lead there.
     pub(crate) fn orphan(pgid: u32) -> Option<Self> {
+        if pgid <= 1 {
+            return None;
+        }
         let pgid = Pid::from_raw(i32::try_from(pgid).ok()?)?;
         Some(Self {
             pgid,
@@ -591,6 +597,15 @@ mod tests {
         let mut command = Command::new("sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command
+    }
+
+    /// No signal is sent here: with these IDs, it would reach far more than one group.
+    #[test]
+    fn a_recorded_id_that_stands_for_more_than_a_group_is_none() {
+        for id in [0, 1, u32::MAX] {
+            assert!(ProcessGroup::orphan(id).is_none(), "{id}");
+        }
+        assert_eq!(ProcessGroup::orphan(2).unwrap().id(), 2);
     }
 
     #[test]

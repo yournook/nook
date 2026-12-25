@@ -172,6 +172,8 @@ These were sections of this page. Each name keeps old links working and leads to
 
 #### [Exclusive gates]
 
+#### [Gates before the agent ends]
+
 ### [Agents]
 
 ### [Notifications]
@@ -208,6 +210,7 @@ These were sections of this page. Each name keeps old links working and leads to
 [Gates that did not finish]: terminal-ui/gates.md#gates-that-did-not-finish
 [Gates that have not run]: terminal-ui/gates.md#gates-that-have-not-run
 [Exclusive gates]: terminal-ui/gates.md#exclusive-gates
+[Gates before the agent ends]: terminal-ui/gates.md#gates-before-the-agent-ends
 [Agents]: terminal-ui/agents.md
 [Notifications]: terminal-ui/notifications.md
 [Copying text]: terminal-ui/copying.md

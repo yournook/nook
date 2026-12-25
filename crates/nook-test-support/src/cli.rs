@@ -15,7 +15,8 @@ use crate::agent::{quote, write_executable};
 pub enum Cli {
     /// It runs the hooks of its last `--settings`, unless `disableAllHooks` is in there:
     /// `SessionStart`, and for each of its calls `PreToolUse` and, if that blocked nothing,
-    /// `PostToolUse` or `PostToolUseFailure`.
+    /// `PostToolUse` or `PostToolUseFailure`. Unless it fails, it runs `Stop` before it ends, and
+    /// again after it was sent back.
     ClaudeCode,
     /// It runs the hooks of its `-c` and of `config.toml` that the user trusts, and skips the
     /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
@@ -121,6 +122,29 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
+    /// Makes every later run make the first of these lists of calls when it is sent back for the
+    /// first time, the next one after that, and so on, and none once there is no list left. Only
+    /// [`Cli::ClaudeCode`] can be sent back.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_go_on_with(&self, calls: &[&[(&str, Value)]]) {
+        let calls = serde_json::to_string(calls).expect("the calls are JSON");
+        fs::write(self.dir.join("goes-on.json"), calls).expect("the calls should be written");
+    }
+
+    /// What the last run was told each time when it was sent back, also while it runs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was about to end.
+    #[must_use]
+    pub fn sent_back(&self) -> Vec<String> {
+        let told = fs::read(self.dir.join("sent-back.json")).expect("the agent was about to end");
+        serde_json::from_slice(&told).expect("the script writes texts")
+    }
+
     /// Makes `said` the last message of every later run, as JSON if the agent is to print that.
     /// Only [`Cli::Codex`] can do so.
     ///
@@ -129,6 +153,19 @@ impl FakeCli {
     /// Panics if the file cannot be written.
     pub fn will_say(&self, said: &str) {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
+    }
+
+    /// Makes the first of `messages` the last message of every later run when it is about to end for
+    /// the first time, the next one after it was sent back, and so on. Its `Stop` hook gets each,
+    /// and it prints the one with which it ends. `None` is a message that the hook does not get and
+    /// that is not printed. Only [`Cli::ClaudeCode`] does so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_say_each(&self, messages: &[Option<&str>]) {
+        let messages = serde_json::to_string(messages).expect("the messages are JSON");
+        fs::write(self.dir.join("messages.json"), messages).expect("the file should be written");
     }
 
     /// Makes every later run print `said` and exit with code 1 after its calls, with
@@ -270,6 +307,7 @@ impl FakeCli {
                 files: home,
                 nook,
                 conversation: Conversation::New("new"),
+                before_end: None,
             });
             let [(_, lines)] = &start.expect("the agent can start").files[..] else {
                 panic!("not one file");

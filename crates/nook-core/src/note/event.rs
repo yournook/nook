@@ -11,7 +11,8 @@ use crate::task::TaskId;
 /// wrote it, so it can be wrong.
 ///
 /// The agent left the note for the user in its last message. Recorded once for a run, after
-/// the agent has ended.
+/// the agent has ended. One from a message after which Nook sent the agent back is recorded with
+/// that, in [`AgentSentBack`](crate::event::AgentSentBack). The last note of a run counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentNote {
     /// The text, which is never blank and has no control characters other than line
@@ -22,6 +23,10 @@ pub struct AgentNote {
     /// Whether the note had its beginning and its end. Without one of them, `text` can
     /// have more of the last message than what was meant as the note.
     pub is_complete: bool,
+    /// Whether the agent left the note before Nook [sent it back](crate::during), and not in the
+    /// last message of the run.
+    #[serde(default)]
+    pub before_sent_back: bool,
 }
 
 impl EventStore {
@@ -47,6 +52,7 @@ pub(crate) mod samples {
             text: "the docs\nare wrong".to_owned(),
             is_cut: false,
             is_complete: true,
+            before_sent_back: false,
         }
     }
 
@@ -77,7 +83,10 @@ mod tests {
         store.record_note(id, note("first\nmore")).unwrap();
         assert_eq!(
             data(&store),
-            serde_json::json!({ "text": "first\nmore", "is_cut": false, "is_complete": true })
+            serde_json::json!({
+                "text": "first\nmore", "is_cut": false, "is_complete": true,
+                "before_sent_back": false,
+            })
         );
         store.record_note(id, note("second")).unwrap();
         let failed = change(TaskState::Preparing, TaskState::NeedsReview, "look");

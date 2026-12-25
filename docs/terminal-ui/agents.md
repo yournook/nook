@@ -22,9 +22,9 @@ command = "claude"
 
 | Kind | Agent | What Nook does for it |
 |---|---|---|
-| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
-| `codex` | Codex of OpenAI | The same. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). For a resume and a usage limit, [`--json`](#resume-codex) is enough too. |
-| `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
+| `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Gives it the result of [fast gates before it ends](gates.md#gates-before-the-agent-ends). Turns on [its sandbox](#the-sandbox). |
+| `codex` | Codex of OpenAI | The same, but no result of a gate before it ends. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). For a resume and a usage limit, [`--json`](#resume-codex) is enough too. |
+| `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox and gets no result of a gate before it ends. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.

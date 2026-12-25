@@ -32,6 +32,8 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
+#[path = "../during.rs"]
+mod during;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
 #[path = "../first_task.rs"]

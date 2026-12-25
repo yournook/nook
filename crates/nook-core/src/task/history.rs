@@ -12,6 +12,7 @@ use crate::Error;
 use crate::bases::Bases;
 use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
+use crate::during::{self, GatesDuring};
 use crate::event::{
     AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk,
@@ -280,17 +281,19 @@ impl History {
                     last.added = added;
                 }
             }
-            Event::NoteLeft(note) => {
-                self.unread_notes.push((number, note.clone()));
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.note = Some(note);
-                }
-            }
+            Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.operations.add_refused(refused);
                 }
             }
+            Event::AgentSentBack(sent) => {
+                self.gates_during(|it| it.sent_back.push(sent.gates));
+                if let Some(note) = sent.note {
+                    self.take_note(number, note);
+                }
+            }
+            Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::IssueOpened(opened) => {
@@ -320,9 +323,7 @@ impl History {
                 run.running = None;
                 self.end_check(number, result);
             }
-            Event::ProcessesLeft(left) => {
-                run.name_left(number, left).add_to(&mut self.left_running);
-            }
+            Event::ProcessesLeft(left) => self.add_left(number, left),
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
@@ -336,6 +337,34 @@ impl History {
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
         }
+    }
+
+    /// Takes in the `note` that the agent of the run `number` left. The last one of a run counts.
+    fn take_note(&mut self, number: u32, note: AgentNote) {
+        self.unread_notes.retain(|(run, _)| *run != number);
+        self.unread_notes.push((number, note.clone()));
+        if let Some(last) = self.agent_runs.last_mut() {
+            last.note = Some(note);
+        }
+    }
+
+    /// Changes what is known about the gates that run before the last agent ends.
+    fn gates_during(&mut self, change: impl FnOnce(&mut GatesDuring)) {
+        let last = self.agent_runs.last_mut();
+        if let Some(during) = last.and_then(|last| last.gates_during.as_mut()) {
+            change(during);
+        }
+    }
+
+    /// Takes in what a step of the run `number` left. The name of a gate that ran before the
+    /// agent ended is not in its step.
+    fn add_left(&mut self, number: u32, left: ProcessesLeft) {
+        let gates = self.config.as_ref().map(|config| config.gates.as_slice());
+        let during = during::gate_name(gates.unwrap_or_default(), &left.step);
+        let run = self.runs.last().expect("there is a run");
+        let mut left = run.name_left(number, left);
+        left.name = during.unwrap_or(left.name);
+        left.add_to(&mut self.left_running);
     }
 
     fn take_changes(&mut self, built_on: BuiltOn) {
@@ -529,10 +558,10 @@ impl History {
         }
     }
 
-    /// Notes whether the agent of this run, which starts now, tells Nook what it does. A
-    /// recheck has no agent.
+    /// Notes whether the agent of this run, which starts now, tells Nook what it does, and whether
+    /// it gets the result of gates before it ends. A recheck has no agent.
     fn find_source(&mut self) {
-        let run = self.run();
+        let (run, talks) = (self.run(), self.talks());
         let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
             return;
         };
@@ -542,6 +571,8 @@ impl History {
             Some(false) => OperationsSource::NoHook,
             Some(true) => OperationsSource::Hook,
         };
+        let gates = self.config.as_ref().map(|config| config.gates.as_slice());
+        last.gates_during = GatesDuring::of(gates.unwrap_or_default(), kind, talks);
     }
 
     /// Notes which of the prompts that no agent got yet the agent of this run is told now: those

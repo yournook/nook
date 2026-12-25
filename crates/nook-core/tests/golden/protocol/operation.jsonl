@@ -133,6 +133,16 @@
   }
 }
 {
+  "type": "hear_agent",
+  "secret": "5ec7e7",
+  "message": {
+    "session": "caca5620",
+    "transcript": "/u/caca5620.jsonl",
+    "said": "ends",
+    "last_message": "Done."
+  }
+}
+{
   "type": "operation_answered",
   "answer": "allow"
 }

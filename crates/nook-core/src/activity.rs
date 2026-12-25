@@ -95,6 +95,8 @@ struct Watched {
     session: Option<Session>,
     /// When the agent last told of an operation.
     last_operation: Option<SystemTime>,
+    /// Whether the agent waits for Nook, so that it can give no sign.
+    waits_for_nook: bool,
 }
 
 impl Watch {
@@ -127,6 +129,13 @@ impl Watch {
         self.watched().last_operation = Some(at);
     }
 
+    /// Keeps whether the agent `waits` for Nook from now on. It is not quiet while it does.
+    pub(crate) fn wait_for_nook(&self, waits: bool) {
+        let mut watched = self.watched();
+        watched.waits_for_nook = waits;
+        watched.last_operation = Some(SystemTime::now());
+    }
+
     /// What the agent or the gate does now, or `None` if none has started. Reads the logs.
     pub(crate) fn activity(&self) -> Option<Activity> {
         let (logs, last_operation) = {
@@ -134,7 +143,8 @@ impl Watch {
             if let Some(session) = &watched.session {
                 return Some(session.activity(SystemTime::now()));
             }
-            (watched.logs.clone(), watched.last_operation)
+            let now = watched.waits_for_nook.then(SystemTime::now);
+            (watched.logs.clone(), now.or(watched.last_operation))
         };
         Activity::of_logs(&logs?, last_operation)
     }
@@ -441,6 +451,13 @@ mod tests {
         assert_eq!(last_operation(), None, "the screen tells in a conversation");
         watch.end_session();
         assert_eq!(last_operation(), Some(at(3)));
+
+        watch.wait_for_nook(true);
+        let asked = SystemTime::now();
+        assert!(last_operation() >= Some(asked), "it waits all the time");
+        watch.wait_for_nook(false);
+        let over = SystemTime::now();
+        assert!(last_operation() >= Some(asked) && last_operation() <= Some(over));
         fs::write(logs.join("check-1.stdout"), "").unwrap();
         assert_eq!(last_operation(), None, "a gate has no operations");
     }

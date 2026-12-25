@@ -1,0 +1,30 @@
+{
+  "type": "event",
+  "seq": 33,
+  "task": 7,
+  "recorded_at_ms": 1700000000033,
+  "kind": "agent_sent_back",
+  "data": {
+    "gates": [
+      "fmt",
+      "clippy"
+    ],
+    "note": {
+      "text": "the docs\nare wrong",
+      "is_cut": false,
+      "is_complete": true,
+      "before_sent_back": true
+    }
+  }
+}
+{
+  "type": "event",
+  "seq": 34,
+  "task": 7,
+  "recorded_at_ms": 1700000000034,
+  "kind": "gate_without_result",
+  "data": {
+    "gate": "test",
+    "reason": "it did not finish in 1m"
+  }
+}

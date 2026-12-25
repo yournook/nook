@@ -37,6 +37,12 @@
 # This is for a gate that needs the machine for itself. Other programs, the agents,
 # and the gates without it still use the machine at the same time. The default is
 # false.
+#
+# With during = true, a gate also runs when an agent of the kind "claude-code" is about to
+# end, on the files as they are then. If it does not pass, the agent is told and goes on,
+# at most 3 times in a run. That time counts toward the `timeout` of the agent, so this is
+# for fast gates that change no file. All gates still run afterwards, and only that
+# counts. The default is false.
 {review_gate}
 
 # Files that only people should change, such as specs and the scripts of the gates.

@@ -249,6 +249,20 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
+    fn a_directory_is_not_empty_if_something_in_it_cannot_be_deleted() {
+        // Nobody can delete anything there, also not the superuser.
+        let dir = Path::new("/proc/self/ns");
+        let opened = openat(CWD, dir, NO_LINK, Mode::empty()).unwrap();
+        let mut deletion = Deletion::default();
+
+        assert!(!deletion.empty(&opened, dir, None).unwrap());
+
+        assert_eq!(deletion.removed, 0);
+        assert!(deletion.left().unwrap().starts_with("/proc/self/ns/"));
+    }
+
+    #[test]
     fn a_file_in_place_of_a_directory_on_the_way_is_an_error() {
         let home = TempHome::new();
         fs::write(home.path().join("file"), "x").unwrap();

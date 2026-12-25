@@ -281,18 +281,18 @@ impl History {
                     last.added = added;
                 }
             }
-            Event::NoteLeft(note) => {
-                self.unread_notes.push((number, note.clone()));
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.note = Some(note);
-                }
-            }
+            Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.operations.add_refused(refused);
                 }
             }
-            Event::AgentSentBack(sent) => self.gates_during(|it| it.sent_back.push(sent.gates)),
+            Event::AgentSentBack(sent) => {
+                self.gates_during(|it| it.sent_back.push(sent.gates));
+                if let Some(note) = sent.note {
+                    self.take_note(number, note);
+                }
+            }
             Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
@@ -336,6 +336,15 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// Takes in the `note` that the agent of the run `number` left. The last one of a run counts.
+    fn take_note(&mut self, number: u32, note: AgentNote) {
+        self.unread_notes.retain(|(run, _)| *run != number);
+        self.unread_notes.push((number, note.clone()));
+        if let Some(last) = self.agent_runs.last_mut() {
+            last.note = Some(note);
         }
     }
 

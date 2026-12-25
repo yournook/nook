@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::Event;
+use crate::event::{AgentNote, Event};
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -15,6 +15,10 @@ use crate::task::TaskId;
 pub struct AgentSentBack {
     /// The names of the gates that did not pass, in the order in which they ran. Never empty.
     pub gates: Vec<String>,
+    /// The note in the message with which the agent was about to end, if there is one. It counts
+    /// until the agent leaves another one in the same run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<AgentNote>,
 }
 
 /// The data of [`Event::GateWithoutResult`]. The agent of the task was about to end, and a gate
@@ -59,7 +63,8 @@ impl EventStore {
 #[cfg(test)]
 pub(crate) mod samples {
     use super::{AgentSentBack, GateWithoutResult};
-    use crate::event::Event;
+    use crate::event::{AgentNote, Event};
+    use crate::note::event::samples::sample_note;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
@@ -71,9 +76,15 @@ pub(crate) mod samples {
     }
 
     pub(crate) fn all() -> Vec<Response> {
-        let gates = vec!["fmt".to_owned(), "clippy".to_owned()];
+        let sent_back = AgentSentBack {
+            gates: vec!["fmt".to_owned(), "clippy".to_owned()],
+            note: Some(AgentNote {
+                before_sent_back: true,
+                ..sample_note()
+            }),
+        };
         vec![
-            sample_recorded(33, Event::AgentSentBack(AgentSentBack { gates })),
+            sample_recorded(33, Event::AgentSentBack(sent_back)),
             sample_recorded(34, Event::GateWithoutResult(sample_no_result())),
         ]
     }

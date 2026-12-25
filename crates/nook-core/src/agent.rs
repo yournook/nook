@@ -27,7 +27,7 @@ use tokio::task::spawn_blocking;
 use crate::Error;
 use crate::activity::Watch;
 use crate::config::{self, Failure, PROMPT};
-use crate::during::{self, During};
+use crate::during::{self, During, SentBack};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
@@ -206,7 +206,7 @@ pub async fn run(
     };
     let (id, timeout) = (run.task.id, run.agent.timeout);
     // Also counts for a new conversation, because it is the same run.
-    let mut sent_back = 0;
+    let mut sent_back = SentBack::default();
     let (ended, unheard, limit) = loop {
         let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
         let (command, asking) = match command {
@@ -250,7 +250,7 @@ pub async fn run(
         Ok(_) => read_note(&run, prompt.as_deref()),
         Err(_) => None,
     };
-    let has_note = note.is_some();
+    let has_note = note.is_some() || sent_back.has_note;
     let needs_a_look = has_note || unheard.is_some();
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;

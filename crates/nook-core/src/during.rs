@@ -11,37 +11,52 @@
 //! Nothing here keeps an agent from ending. It ends if a gate cannot run or takes too long, if the
 //! project is stopped, and if it was sent back [`MOST`] times already in the run.
 //!
+//! The agent can have changed the Git settings, and a gate runs outside of its sandbox. So they are
+//! compared before each gate as before a check, also before [the diff](diff) is made. If one
+//! changed, no gate runs. The task then ends as after every such change, see [`crate::refs`].
+//!
+//! The next last message of the agent replaces the one with which it was about to end. So a note in
+//! that one is recorded before the agent is sent back, see [`crate::note`].
+//!
 //! The run of the agent owns the gates. When the agent is over, however that came, the gate that
 //! runs is stopped before the task goes on. So its group is recorded together with that of the
 //! agent ([`ProcessGroupStarted::beside`]), and the next daemon can stop both after a crash.
 
+mod diff;
 pub(crate) mod event;
 
 use std::fmt::Write as _;
+use std::path::Path;
 use std::time::Duration;
 
 use nook_agent::Kind;
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{mpsc, watch};
+use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep_until};
 
 use crate::Error;
 use crate::agent::AgentRun;
 use crate::check;
+use crate::commit::Comparison;
 use crate::config::Gate;
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{AgentSentBack, GateWithoutResult, ProcessGroupStarted};
 use crate::exclusive::{Line, Place};
 use crate::limit;
-use crate::operation::{Answer, Asking, Refusal};
+use crate::note;
+use crate::operation::{AboutToEnd, Answer, Asking, Refusal};
 use crate::private;
 use crate::retry::output::{FailedGate, FailedGates};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task_log;
+
+use diff::Diff;
+pub(crate) use diff::Source;
 
 /// How often an agent is sent back at most in one run. It has nothing to do with `[retry]`.
 pub const MOST: usize = 3;
@@ -62,6 +77,7 @@ pub struct During<'a> {
     environment: &'a Environment,
     stores: &'a Stores,
     line: &'a Line,
+    source: Source<'a>,
     /// [`LIMIT`], but for a test.
     limit: Duration,
 }
@@ -73,6 +89,7 @@ impl<'a> During<'a> {
         environment: &'a Environment,
         stores: &'a Stores,
         line: &'a Line,
+        source: Source<'a>,
     ) -> Option<Self> {
         let gates = chosen(gates);
         (!gates.is_empty()).then_some(Self {
@@ -80,9 +97,18 @@ impl<'a> During<'a> {
             environment,
             stores,
             line,
+            source,
             limit: LIMIT,
         })
     }
+}
+
+/// How often the agent of a run was sent back so far.
+#[derive(Debug, Default)]
+pub(crate) struct SentBack {
+    times: usize,
+    /// Whether it left a note before one of them.
+    pub(crate) has_note: bool,
 }
 
 /// The directories for the logs of these gates, in that of the run: one for each time that the
@@ -121,7 +147,7 @@ pub(crate) async fn beside(
     supervisor: &Supervisor,
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
-    sent_back: &mut usize,
+    sent_back: &mut SentBack,
     work: impl Future<Output = Result<Ended, Error>>,
 ) -> Result<Ended, Error> {
     let Some((during, asking)) = run.during.zip(asking) else {
@@ -158,7 +184,7 @@ struct Beside<'a> {
     supervisor: &'a Supervisor,
     run: &'a AgentRun<'a>,
     during: &'a During<'a>,
-    sent_back: &'a mut usize,
+    sent_back: &'a mut SentBack,
     /// Closed once the agent is over.
     is_over: watch::Receiver<()>,
     /// Why a gate could not be stopped, if that is so. Its group stays the recorded one, so no
@@ -172,6 +198,8 @@ enum Found {
     Failed(FailedGate),
     /// Why it says nothing about the work.
     NoResult(String),
+    /// Why neither it nor another gate may run.
+    MayNotRun(String),
     /// Neither it nor another gate matters anymore.
     Stop,
 }
@@ -183,16 +211,21 @@ impl Beside<'_> {
         async move { while is_over.changed().await.is_ok() {} }
     }
 
-    async fn answer_all(&mut self, mut asked: mpsc::Receiver<oneshot::Sender<Answer>>) {
+    /// Whether no gate may start anymore, because the agent is over or the project is stopped.
+    fn is_stopped(&self, store: &EventStore) -> Result<bool, Error> {
+        Ok(self.is_over.has_changed().is_err() || store.stop()?.is_some())
+    }
+
+    async fn answer_all(&mut self, mut asked: mpsc::Receiver<AboutToEnd>) {
         loop {
-            let answer_to = tokio::select! {
+            let ends = tokio::select! {
                 biased;
                 () = self.over() => return,
-                Some(answer_to) = asked.recv() => answer_to,
+                Some(ends) = asked.recv() => ends,
             };
             // The task is not quiet meanwhile.
             self.run.watch.wait_for_nook(true);
-            let answer = self.answer().await;
+            let answer = self.answer(ends.last_message.as_deref()).await;
             self.run.watch.wait_for_nook(false);
             let answer = answer.unwrap_or_else(|error| {
                 let (task, error) = (self.run.task.id, describe(&error));
@@ -200,13 +233,13 @@ impl Beside<'_> {
                 Answer::Allow
             });
             // The agent can be gone.
-            let _ = answer_to.send(answer);
+            let _ = ends.answer_to.send(answer);
         }
     }
 
-    /// Runs the gates, and says whether the agent may end.
-    async fn answer(&mut self) -> Result<Answer, Error> {
-        if *self.sent_back == MOST || self.goes_on.is_some() {
+    /// Runs the gates, and says whether the agent may end with `last_message`.
+    async fn answer(&mut self, last_message: Option<&str>) -> Result<Answer, Error> {
+        if self.sent_back.times == MOST || self.goes_on.is_some() {
             return Ok(Answer::Allow);
         }
         let mut store = self.during.stores.open(self.run.project)?;
@@ -216,11 +249,16 @@ impl Beside<'_> {
         }
         let id = self.run.task.id;
         tracing::info!(task = %id, ?gates, "an agent is sent back before it ends");
-        store.record_sent_back(id, AgentSentBack { gates })?;
-        *self.sent_back += 1;
+        let note = last_message.and_then(note::before_sent_back);
+        let has_note = note.is_some();
+        store.record_sent_back(id, AgentSentBack { gates, note })?;
+        self.sent_back.times += 1;
+        if has_note {
+            self.sent_back.has_note = true;
+        }
         Ok(Answer::Refuse(refusal(
             &FailedGates(failed),
-            *self.sent_back,
+            self.sent_back.times,
         )))
     }
 
@@ -240,11 +278,12 @@ impl Beside<'_> {
             ..group
         });
         let deadline = Instant::now() + during.limit;
+        let mut diff = None;
         let mut failed = Vec::new();
-        for (number, &gate) in (1..).zip(&during.gates) {
-            let step = task_log::check_step(number);
-            let step = format!("{}/{step}", log_dir(*self.sent_back + 1));
-            let found = self.run_one(store, gate, &step, deadline, agent.as_ref());
+        for (at, &gate) in during.gates.iter().enumerate() {
+            let step = task_log::check_step(at + 1);
+            let step = format!("{}/{step}", log_dir(self.sent_back.times + 1));
+            let found = self.run_one(store, gate, &step, deadline, agent.as_ref(), &mut diff);
             let reason = match found.await {
                 Ok(Found::Passed) => continue,
                 Ok(Found::Failed(printed)) => {
@@ -252,21 +291,62 @@ impl Beside<'_> {
                     continue;
                 }
                 Ok(Found::NoResult(reason)) => reason,
+                Ok(Found::MayNotRun(reason)) => {
+                    for gate in &during.gates[at..] {
+                        self.record_no_result(store, gate, reason.clone());
+                    }
+                    return Ok(Vec::new());
+                }
                 Ok(Found::Stop) => return Ok(Vec::new()),
                 Err(error) => describe(&error),
             };
-            tracing::warn!(%task, gate = gate.name, reason, "a gate before an end has no result");
-            let gate = gate.name.clone();
             // What the others found counts all the same.
-            if let Err(error) = store.record_no_result(task, GateWithoutResult { gate, reason }) {
-                tracing::error!(%task, error = describe(&error), "could not record that");
-            }
+            self.record_no_result(store, gate, reason);
         }
         Ok(failed)
     }
 
-    /// Runs `gate` as `step`, but not longer than until `deadline`. After it, `agent` is the
-    /// recorded group again.
+    fn record_no_result(&self, store: &mut EventStore, gate: &Gate, reason: String) {
+        let (task, gate) = (self.run.task.id, gate.name.clone());
+        tracing::warn!(%task, gate, reason, "a gate before an end has no result");
+        if let Err(error) = store.record_no_result(task, GateWithoutResult { gate, reason }) {
+            tracing::error!(%task, error = describe(&error), "could not record that");
+        }
+    }
+
+    /// Fails if a Git setting changed since the agent started, as before a check. Makes `diff` if
+    /// there is none yet.
+    async fn get_ready(
+        &self,
+        store: &mut EventStore,
+        diff: &mut Option<Diff>,
+    ) -> Result<(), Error> {
+        let source = &self.during.source;
+        let (git, settings) = (source.git.clone(), source.settings.clone());
+        let missing = if diff.is_none() {
+            let id = self.run.task.id;
+            let compared = Comparison::read(store, id, source.base_commit, source.config)?;
+            Some((compared, source.dir.clone()))
+        } else {
+            None
+        };
+        let get_ready = move || {
+            settings.ensure_unchanged(&git)?;
+            let make = |(compared, dir)| {
+                Diff::make(&git, &compared, dir)
+                    .map_err(|error| Error::failed("could not make the diff for the gates", error))
+            };
+            missing.map(make).transpose()
+        };
+        let made = spawn_blocking(get_ready).await;
+        if let Some(made) = made.expect("making the diff does not panic")? {
+            *diff = Some(made);
+        }
+        Ok(())
+    }
+
+    /// Runs `gate` as `step` with the `diff`, but not longer than until `deadline`. After it,
+    /// `agent` is the recorded group again.
     async fn run_one(
         &mut self,
         store: &mut EventStore,
@@ -274,6 +354,7 @@ impl Beside<'_> {
         step: &str,
         deadline: Instant,
         agent: Option<&ProcessGroupStarted>,
+        diff: &mut Option<Diff>,
     ) -> Result<Found, Error> {
         let AgentRun { task, logs, .. } = *self.run;
         let all = limit::show(self.during.limit);
@@ -292,14 +373,24 @@ impl Beside<'_> {
         } else {
             None
         };
-        if store.stop()?.is_some() {
+        if self.is_stopped(store)? {
             return Ok(Found::Stop);
         }
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
+        if Instant::now() >= deadline {
             return Ok(Found::NoResult(no_time));
         }
-        let mut command = self.command(gate, step)?;
+        let ready = self.get_ready(store, diff).await;
+        // That can take a while in a large worktree.
+        if self.is_stopped(store)? {
+            return Ok(Found::Stop);
+        }
+        if let Err(error) = ready {
+            return Ok(Found::MayNotRun(describe(&error)));
+        }
+        let diff = diff.as_ref().expect("it was just made").path();
+        // If the diff took all of it, the gate is stopped at once.
+        let left = deadline.saturating_duration_since(Instant::now());
+        let mut command = self.command(gate, step, &diff)?;
         command.beside = agent.map(|agent| agent.pgid);
         let timeout = gate.timeout.min(left);
         let (supervisor, over) = (self.supervisor, self.over());
@@ -349,10 +440,10 @@ impl Beside<'_> {
         Some(place)
     }
 
-    fn command(&self, gate: &Gate, step: &str) -> Result<StepCommand<'static>, Error> {
+    fn command(&self, gate: &Gate, step: &str, diff: &Path) -> Result<StepCommand<'static>, Error> {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", &gate.command]);
-        let logs = self.run.logs.join(log_dir(*self.sent_back + 1));
+        let logs = self.run.logs.join(log_dir(self.sent_back.times + 1));
         private::create_dir(&logs)
             .map_err(|error| Error::failed("could not create the log directory", error))?;
         let dir = task_log::check_dir(self.run.logs, step);
@@ -362,7 +453,7 @@ impl Beside<'_> {
             environment: self.during.environment,
             logs: self.run.logs,
             check: Some(CheckVariables {
-                diff: None,
+                diff,
                 dir: &dir,
                 stopped: None,
             }),
@@ -449,11 +540,18 @@ impl GatesDuring {
                     1 => format!("sent back once by {}", times[0]),
                     many => format!("sent back {many} times by {}", times.join("; ")),
                 };
-                for (at, none) in self.no_result.iter().enumerate() {
-                    // The same can be so each time that the agent is about to end.
-                    if !self.no_result[..at].contains(none) {
-                        let _ = write!(said, ". No result of {}: {}", none.gate, none.reason);
+                // One reason can be that of several gates, and be so each time that the agent is
+                // about to end.
+                let mut reasons: Vec<(&str, Vec<&str>)> = Vec::new();
+                for GateWithoutResult { gate, reason } in &self.no_result {
+                    match reasons.iter_mut().find(|(known, _)| known == reason) {
+                        Some((_, gates)) if gates.contains(&gate.as_str()) => {}
+                        Some((_, gates)) => gates.push(gate),
+                        None => reasons.push((reason, vec![gate])),
                     }
+                }
+                for (reason, gates) in reasons {
+                    let _ = write!(said, ". No result of {}: {reason}", gates.join(", "));
                 }
                 return said;
             }
@@ -467,32 +565,41 @@ impl GatesDuring {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::path::PathBuf;
+    use std::sync::Arc;
     use std::time::{Duration, SystemTime};
 
     use nook_agent::Kind;
-    use nook_test_support::{OTHER_AGENT, TempHome, run_until_stopped, wait_until_exists};
+    use nook_test_support::{
+        OTHER_AGENT, TempHome, TestRepo, run_until_stopped, wait_until_exists,
+    };
     use tokio::sync::{mpsc, oneshot, watch};
     use tokio::time::sleep;
 
     use super::{
-        ANSWER_LIMIT, Beside, During, GatesDuring, HearsGates, LIMIT, MOST, gate_name, with_gate,
+        ANSWER_LIMIT, Beside, During, GatesDuring, HearsGates, LIMIT, MOST, SentBack, Source,
+        gate_name, with_gate,
     };
     use crate::Error;
     use crate::activity::Watch;
     use crate::agent::AgentRun;
     use crate::config::event::samples::sample_config;
-    use crate::config::{Agent, ConfigFile, Gate, OnFail};
+    use crate::config::{self, Agent, ConfigFile, Gate, OnFail};
     use crate::environment::Environment;
-    use crate::event::{Event, GateWithoutResult, ProcessGroupStarted, ProcessesLeft, TaskCreated};
+    use crate::event::{
+        AgentNote, Event, GateWithoutResult, ProcessGroupStarted, ProcessesLeft, TaskCreated,
+    };
     use crate::exclusive::Line;
-    use crate::operation::{Answer, Hooks, RefWatch};
+    use crate::operation::{AboutToEnd, Answer, Hooks, RefWatch};
+    use crate::refs::GitSettings;
     use crate::step::{End, Ended};
     use crate::stop::StoppedBy;
     use crate::store::Stores;
-    use crate::store::fixture::{Fixture, created};
+    use crate::store::fixture::{Fixture, created, note};
     use crate::supervisor::Supervisor;
     use crate::task::Task;
+    use crate::task_git::TaskGit;
 
     fn gate(name: &str, command: &str) -> Gate {
         Gate {
@@ -514,27 +621,48 @@ mod tests {
     /// A task whose agent is about to end, with the line of the exclusive checks.
     struct Ending {
         fixture: Fixture,
-        home: TempHome,
+        _home: TempHome,
+        /// The worktree.
+        repo: TestRepo,
+        base_commit: String,
+        git: Arc<TaskGit>,
+        settings: Arc<GitSettings>,
         task: Task,
         line: Line,
         watch: Watch,
+        /// The agent is over once this is gone.
+        over: RefCell<Option<watch::Sender<()>>>,
     }
 
     impl Ending {
         fn new() -> Self {
             let (fixture, home) = (Fixture::new(), TempHome::new());
+            let repo = TestRepo::init(home.path().join("repo"));
+            let base_commit = repo.write("tracked", "old\n").commit("initial commit");
+            let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
             let created = TaskCreated {
-                worktree: home.path().to_owned(),
+                worktree: repo.path().to_owned(),
                 ..created("nook/1")
             };
             let task = fixture.open().create_task(|_| created).unwrap();
             Self {
                 fixture,
-                home,
+                _home: home,
+                base_commit,
+                settings: Arc::new(GitSettings::read(&git).unwrap()),
+                git: Arc::new(git),
+                repo,
                 task,
                 line: Line::default(),
                 watch: Watch::default(),
+                over: RefCell::default(),
             }
+        }
+
+        /// Where the diff is made.
+        fn diff_dir(&self) -> PathBuf {
+            let nook = &self.fixture.nook;
+            nook.during(&self.fixture.project, self.task.id)
         }
 
         fn logs(&self) -> PathBuf {
@@ -548,7 +676,7 @@ mod tests {
             &self,
             gates: &[Gate],
             limit: Duration,
-            mut before: usize,
+            before: usize,
             is_over: bool,
             act: impl AsyncFnOnce(&mut Beside<'_>) -> T,
         ) -> T {
@@ -565,7 +693,21 @@ mod tests {
                 timeout: Duration::from_mins(1),
                 file: ConfigFile::Project,
             };
-            let during = During::new(gates, &environment, &stores, &self.line).unwrap();
+            let config = config::Worktree {
+                base: None,
+                setup: None,
+                setup_timeout: Duration::from_mins(1),
+                copy: Vec::new(),
+                shared: Vec::new(),
+            };
+            let source = Source {
+                git: &self.git,
+                settings: &self.settings,
+                base_commit: &self.base_commit,
+                config: &config,
+                dir: self.diff_dir(),
+            };
+            let during = During::new(gates, &environment, &stores, &self.line, source).unwrap();
             let during = During { limit, ..during };
             let run = AgentRun {
                 task: &self.task,
@@ -582,18 +724,19 @@ mod tests {
                 during: Some(&during),
             };
             let (over, watched) = watch::channel(());
-            let over = (!is_over).then_some(over);
+            self.over.replace((!is_over).then_some(over));
             let mut beside = Beside {
                 supervisor: &Supervisor::new(),
                 run: &run,
                 during: &during,
-                sent_back: &mut before,
+                sent_back: &mut SentBack {
+                    times: before,
+                    has_note: false,
+                },
                 is_over: watched,
                 goes_on: None,
             };
-            let done = act(&mut beside).await;
-            drop(over);
-            done
+            act(&mut beside).await
         }
 
         /// What the agent is answered then. `None` is an error.
@@ -604,13 +747,35 @@ mod tests {
             before: usize,
             is_over: bool,
         ) -> Option<Answer> {
-            let act = async |beside: &mut Beside<'_>| beside.answer().await.ok();
+            let act = async |beside: &mut Beside<'_>| beside.answer(None).await.ok();
             self.beside(gates, limit, before, is_over, act).await
         }
 
         /// Whether a gate has made the file `name`.
         fn has(&self, name: &str) -> bool {
-            self.home.path().join(name).exists()
+            self.repo.path().join(name).exists()
+        }
+
+        /// Waits until it has.
+        async fn wait_for(&self, name: &str) {
+            while !self.has(name) {
+                sleep(Duration::from_millis(5)).await;
+            }
+        }
+
+        /// What a gate has put into the file `name`.
+        fn text(&self, name: &str) -> String {
+            std::fs::read_to_string(self.repo.path().join(name)).unwrap()
+        }
+
+        /// The note that was kept each time that the agent was sent back.
+        fn kept(&self) -> Vec<Option<AgentNote>> {
+            let events = self.fixture.open().events(self.task.id).unwrap();
+            let kept = events.into_iter().filter_map(|it| match it.event {
+                Event::AgentSentBack(sent) => Some(sent.note),
+                _ => None,
+            });
+            kept.collect()
         }
 
         /// The gates that did not pass each time that the agent was sent back.
@@ -736,12 +901,121 @@ mod tests {
         let ending = Ending::new();
         let act = async |beside: &mut Beside<'_>| {
             beside.goes_on = Some(Error::other("it goes on"));
-            beside.answer().await.unwrap()
+            beside.answer(None).await.unwrap()
         };
         let fails = [gate("fmt", "touch ran; exit 1")];
         let answer = ending.beside(&fails, LIMIT, 0, false, act).await;
         assert_eq!(answer, Answer::Allow);
         assert!(!ending.has("ran"));
+    }
+
+    #[tokio::test]
+    async fn all_gates_of_one_end_get_the_same_diff_and_the_next_end_a_new_one() {
+        let ending = Ending::new();
+        let copy = |name: &str| format!("cp \"$NOOK_DIFF\" {name}; echo x > by-{name}; exit 1");
+        let gates = [gate("fmt", &copy("one")), gate("lint", &copy("two"))];
+        ending.repo.write("tracked", "new\n");
+
+        ending.answer(&gates, LIMIT, 0, false).await.unwrap();
+        let first = ending.text("one");
+        assert!(first.contains("\n-old\n+new\n"), "{first}");
+        assert_eq!(ending.text("two"), first, "it is made once");
+        assert!(!ending.diff_dir().exists());
+
+        ending.answer(&gates, LIMIT, 1, false).await.unwrap();
+        let second = ending.text("one");
+        assert!(second.contains("+++ b/by-one\n"), "{second}");
+        assert!(!ending.diff_dir().exists());
+    }
+
+    #[tokio::test]
+    async fn no_gate_runs_without_a_diff_and_the_agent_ends() {
+        let ending = Ending::new();
+        // It cannot be a directory.
+        std::fs::create_dir_all(ending.diff_dir().parent().unwrap()).unwrap();
+        std::fs::write(ending.diff_dir(), "").unwrap();
+        let gates = ["fmt", "lint"].map(|name| gate(name, "touch ran; exit 1"));
+
+        // It is not even tried if no gate has time left.
+        let answer = ending.answer(&gates, Duration::ZERO, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        let none = ending.no_result();
+        assert!(none.iter().all(|(_, why)| why.contains("0ms")), "{none:?}");
+
+        let answer = ending.answer(&gates, LIMIT, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("ran"));
+        let [(fmt, why), (lint, same)] = &ending.no_result()[none.len()..] else {
+            panic!("{:?}", ending.no_result());
+        };
+        assert_eq!((&**fmt, &**lint), ("fmt", "lint"));
+        assert_eq!(why, same);
+        assert!(
+            why.starts_with("could not make the diff for the gates: "),
+            "{why}"
+        );
+    }
+
+    #[tokio::test]
+    async fn once_a_git_setting_changed_no_gate_runs_and_the_agent_is_not_told() {
+        let ending = Ending::new();
+        let gates = [
+            gate("fmt", "git config core.pager evil; exit 1"),
+            gate("lint", "touch ran; exit 1"),
+        ];
+
+        let answer = ending.answer(&gates, LIMIT, 0, false).await;
+
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("ran"));
+        assert_eq!(ending.sent_back().len(), 0, "not for the first one either");
+        let [(gate, reason)] = &ending.no_result()[..] else {
+            panic!("{:?}", ending.no_result());
+        };
+        assert_eq!(gate, "lint");
+        let start = "Git settings changed since the agent started: ";
+        assert!(reason.starts_with(start), "{reason}");
+        assert!(reason.contains("core.pager"), "{reason}");
+    }
+
+    #[tokio::test]
+    async fn a_filter_from_a_changed_git_setting_does_not_run_for_the_diff() {
+        let ending = Ending::new();
+        ending.repo.write(".gitattributes", "* filter=evil\n");
+        let evil = "touch filtered; cat";
+        ending.repo.git(&["config", "filter.evil.clean", evil]);
+        ending.repo.write("work", "x\n");
+
+        let fails = [gate("fmt", "exit 1")];
+        let answer = ending.answer(&fails, LIMIT, 0, false).await;
+
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("filtered"));
+    }
+
+    #[tokio::test]
+    async fn a_note_is_kept_if_the_agent_is_sent_back_after_it() {
+        let ending = Ending::new();
+        let message = |text: &str| format!("Done.\n<nook-note>\n{text}\n</nook-note>");
+        let act = async |beside: &mut Beside<'_>| {
+            let mut has_note = Vec::new();
+            for said in [None, Some(message("a")), Some(message("b")), None] {
+                beside.sent_back.times = 0;
+                beside.answer(said.as_deref()).await.unwrap();
+                has_note.push(beside.sent_back.has_note);
+            }
+            has_note
+        };
+        let fails = [gate("fmt", "exit 1")];
+        let has_note = ending.beside(&fails, LIMIT, 0, false, act).await;
+        assert_eq!(has_note, [false, true, true, true]);
+        let kept = |text: &str| {
+            Some(AgentNote {
+                before_sent_back: true,
+                ..note(text)
+            })
+        };
+        assert_eq!(ending.kept(), [None, kept("a"), kept("b"), None]);
     }
 
     #[test]
@@ -844,13 +1118,47 @@ mod tests {
     #[tokio::test]
     async fn a_gate_that_is_stopped_with_the_agent_does_not_count() {
         let ending = Ending::new();
-        let gates = [gate("fmt", "exit 1"), hangs()];
+        let hangs = format!("touch runs; exec {}", run_until_stopped());
+        let gates = [gate("fmt", "exit 1"), gate("hangs", &hangs)];
+        let end = async {
+            ending.wait_for("runs").await;
+            ending.over.take();
+        };
         // If the gate went on, it would reach the limit, and the other one would count.
         let limit = Duration::from_secs(10);
-        let answer = ending.answer(&gates, limit, 0, true).await;
+        let (answer, ()) = tokio::join!(ending.answer(&gates, limit, 0, false), end);
         assert_eq!(answer, Some(Answer::Allow));
         assert_eq!(ending.sent_back().len(), 0);
         assert_eq!(ending.no_result(), []);
+    }
+
+    #[tokio::test]
+    async fn no_gate_starts_if_the_project_or_the_agent_stops_while_the_diff_is_made() {
+        for stops_project in [true, false] {
+            let mut ending = Ending::new();
+            // The user has it, so it is no change by the agent.
+            let slow = format!("touch making; {}; cat", wait_until_exists("go"));
+            ending.repo.git(&["config", "filter.slow.clean", &slow]);
+            ending.settings = Arc::new(GitSettings::read(&ending.git).unwrap());
+            ending.repo.write(".gitattributes", "work filter=slow\n");
+            ending.repo.write("work", "x\n");
+            let stop = async {
+                ending.wait_for("making").await;
+                if stops_project {
+                    let mut store = ending.fixture.open();
+                    store.stop_project(StoppedBy::User, None).unwrap();
+                } else {
+                    ending.over.take();
+                }
+                ending.repo.write("go", "");
+            };
+            let fails = [gate("fmt", "exit 1")];
+            let (answer, ()) = tokio::join!(ending.answer(&fails, LIMIT, 0, false), stop);
+            assert_eq!(answer, Some(Answer::Allow));
+            let logs = ending.logs().join("during-1");
+            assert!(!logs.exists(), "not even one that is stopped at once");
+            assert_eq!(ending.no_result(), []);
+        }
     }
 
     #[tokio::test]
@@ -866,14 +1174,16 @@ mod tests {
 
         let (asks, asked) = mpsc::channel(1);
         let (answer_to, answer) = oneshot::channel();
-        asks.send(answer_to).await.unwrap();
+        let ends = AboutToEnd {
+            last_message: None,
+            answer_to,
+        };
+        asks.send(ends).await.unwrap();
         let look = async {
-            while !ending.has("runs") {
-                sleep(Duration::from_millis(5)).await;
-            }
+            ending.wait_for("runs").await;
             let now = SystemTime::now();
             assert!(last_operation() >= Some(now), "it waits all the time");
-            std::fs::write(ending.home.path().join("go"), "").unwrap();
+            ending.repo.write("go", "");
             assert_eq!(answer.await.unwrap(), Answer::Allow);
             let over = SystemTime::now();
             assert!(last_operation() <= Some(over), "it goes on by itself");
@@ -972,12 +1282,17 @@ mod tests {
         let during = GatesDuring {
             hears: HearsGates::Yes,
             sent_back: vec![vec!["fmt".to_owned()]],
-            no_result: vec![slow(), none("lint", "no space"), slow()],
+            no_result: vec![
+                slow(),
+                none("lint", "no space"),
+                none("fmt", "no space"),
+                slow(),
+            ],
         };
         assert_eq!(
             during.describe(),
             "sent back once by fmt. No result of slow: it did not finish in 1m. \
-             No result of lint: no space"
+             No result of lint, fmt: no space"
         );
     }
 

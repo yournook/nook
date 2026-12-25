@@ -73,7 +73,7 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
     io::stdin().read_to_end(&mut input)?;
     let message = (hook.read)(&input).map_err(anyhow::Error::msg)?;
     asks.store(matches!(message.said, Said::Asks { .. }), Ordering::SeqCst);
-    let ends = message.said == Said::Ends;
+    let ends = matches!(message.said, Said::Ends { .. });
     let secret = std::env::var(SECRET).with_context(|| format!("there is no {SECRET}"))?;
     let dir = std::env::var_os(DIR).with_context(|| format!("there is no {DIR}"))?;
     let nook = NookDir::new(dir);

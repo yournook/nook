@@ -170,6 +170,7 @@ async fn recover_in(
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
             let _ = std::fs::remove_dir_all(nook.changes_objects(&project, task.id));
+            let _ = std::fs::remove_dir_all(nook.during(&project, task.id));
             match settled {
                 Ok(now) => {
                     tracing::warn!(

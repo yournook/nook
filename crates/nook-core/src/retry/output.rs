@@ -9,9 +9,10 @@ use std::path::Path;
 
 use crate::conversation::{self, how_it_ended};
 use crate::event::CheckOutcome;
-use crate::note::{end_of, last_bytes};
+use crate::note::end_of;
 use crate::resume::record;
 use crate::status::TaskDetails;
+use crate::text::last_bytes;
 
 /// How much of the end of one output is read.
 pub(super) const OUTPUT_LIMIT: usize = 4096;

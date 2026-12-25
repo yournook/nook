@@ -13,7 +13,7 @@ Each item of `agent_runs`:
 | `added` | object | What Nook [added to the start of the agent](../terminal-ui/agents.md#the-kind-of-an-agent) because of its kind: `args`, the arguments in order, and `variables`, the names of the variables without their values. Both are arrays of strings, and empty if it added nothing or the agent has not started yet. `sandbox` is null if Nook turned on no [sandbox](../terminal-ui/agents.md#the-sandbox), and otherwise an object with `hosts` and `write`, arrays of the hosts in `sandbox_hosts` and the directories in `sandbox_write`, and `localhost`, which is true if `sandbox_localhost` is. |
 | `fix` | array | What the agent was to fix, if the user let it fix something in the terminal UI, and empty otherwise. `prompt` is then the one that the user confirmed. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, `earlier_conflict` with `tasks`, a text such as `task 1` that names the earlier tasks whose last changes conflict, `changes_requested` with `by`, the people who request them, or `closed`. |
 | `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, after `nook task delete-logs`, and for a run in which the user talked to it. |
-| `note` | object or null | What the agent [left for the user](../terminal-ui/notes.md) in its last message, or null if it left nothing. It stays when the logs are deleted. |
+| `note` | object or null | What the agent [left for the user](../terminal-ui/notes.md) in its last message, or in an earlier one after which it was sent back, or null if it left nothing. It stays when the logs are deleted. |
 | `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
 | `session` | string or null | The ID of the conversation of the agent, or null if Nook does not know it. Nook chooses it for Claude Code, and other agents tell it. A run that `nook task resume` started has the ID of the run before. If the agent began another conversation in the same run, the last one. |
 | `operations` | object | What the agent [told Nook about its operations](#the-operations). |
@@ -26,6 +26,7 @@ Each item of `agent_runs`:
 | `text` | string | The text, at most 16 KiB of a last message and 4 KiB of a note. |
 | `is_cut` | boolean | Whether there was more: before a last message, or after the text of a note. |
 | `is_complete` | boolean | Only of a note: whether the agent marked its beginning and its end. If not, what is in `text` is a guess. |
+| `before_sent_back` | boolean | Only of a note: whether it is from a message after which Nook [sent the agent back](../terminal-ui/gates.md#gates-before-the-agent-ends). `last_message` does not have it then. |
 
 ## The operations
 

@@ -279,13 +279,17 @@ impl Scheduler {
     pub(crate) async fn hear_agent(
         &self,
         secret: String,
-        message: Message,
+        mut message: Message,
     ) -> Result<Answer, Error> {
-        let (ends, of_the_run) = (message.said == Said::Ends, secret.clone());
+        let of_the_run = secret.clone();
+        let ends = match &mut message.said {
+            Said::Ends { last_message } => Some(last_message.take()),
+            _ => None,
+        };
         let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
         let answer = answer.await?;
-        if ends {
-            return Ok(self.hooks().before_end(&of_the_run).await);
+        if let Some(last_message) = ends {
+            return Ok(self.hooks().before_end(&of_the_run, last_message).await);
         }
         Ok(answer)
     }

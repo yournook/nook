@@ -111,7 +111,9 @@ fn a_note_stops_a_task_whose_gates_pass_until_the_user_has_read_it() {
         details["signals"],
         json!([{ "kind": "note_left", "subject": { "type": "note", "run": 1 }, "detail": detail }])
     );
-    let left = json!({ "text": note, "is_cut": false, "is_complete": true });
+    let left = json!({
+        "text": note, "is_cut": false, "is_complete": true, "before_sent_back": false
+    });
     assert_eq!(details["agent_runs"][0]["note"], left);
     let status = fixture.printed(&["status", "1"]);
     assert!(

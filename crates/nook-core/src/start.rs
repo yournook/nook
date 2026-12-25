@@ -79,11 +79,7 @@ impl Starts<'_> {
         ids.sort_unstable();
         let earlier = ids.into_iter().map(|id| self.read(store, id));
         let earlier: Vec<Earlier> = earlier.collect::<Result<_, _>>()?;
-        let closed = { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
-            BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
-            _ => None,
-        });
-        let closed: Vec<&str> = closed.collect();
+        let closed: Vec<&str> = closed_without_a_task(task).collect();
         let (parts, from_github) = self.parts(&earlier, &closed)?;
         self.join(task.id, &parts, from_github, &earlier)
     }
@@ -103,12 +99,13 @@ impl Starts<'_> {
         };
         start.ok_or_else(|| {
             let needs = task.needs().into_iter().map(|id| format!("task {id}"));
+            let parts = needs.chain([format!("the branch {:?}", self.base)]);
             Error::other(format!(
                 "the daemon was killed before it recorded where the branch {:?} started, and Nook \
                  cannot find out which changes of {} it has, which would count as changes of this \
                  task; request a new task instead",
                 task.branch,
-                needs.collect::<Vec<_>>().join(" and ")
+                parts.collect::<Vec<_>>().join(" and ")
             ))
         })
     }
@@ -122,12 +119,16 @@ impl Starts<'_> {
         now: BuiltOn,
     ) -> Result<Option<BuiltOn>, Error> {
         let head = resolve_branch(self.repo, &task.branch)?;
-        // The base branch can have moved on, and an earlier task can have been merged.
-        let common = git(self.repo, ["merge-base", &head, &now.start]).line()?;
-        let start = match common {
-            Some(common) if self.has_needs(store, task, &common)? => Some(common),
-            _ => self.with_files_of(&now.start, &head)?,
-        };
+        let mut start = self.with_files_of(&now.start, &head)?;
+        if start.is_none() {
+            // The base branch can have moved on, or an earlier task can have been merged.
+            start = self.in_common(&now.start, &head)?;
+            if let Some(common) = &start
+                && !self.has_needs(store, task, common)?
+            {
+                start = None;
+            }
+        }
         let Some(start) = start else {
             return Ok(None);
         };
@@ -142,8 +143,23 @@ impl Starts<'_> {
         }))
     }
 
-    /// Whether `commit` has the changes of every task that `task` needs.
+    /// The commit that has everything that the branch at `head` has in common with `start` and with
+    /// the base branch. `None` if there is none: with two such commits, each lacks what the other
+    /// one has, and that would count as work of the task.
+    fn in_common(&self, start: &str, head: &str) -> Result<Option<String>, Error> {
+        let base = resolve_branch(self.repo, self.base)?;
+        let all = git(self.repo, ["merge-base", "--all", head, start, &base]).line()?;
+        Ok(all.filter(|all| !all.contains('\n')))
+    }
+
+    /// Whether `commit` has the changes of every task that `task` needs, and those of the issues
+    /// that were closed without one.
     fn has_needs(&self, store: &EventStore, task: &Task, commit: &str) -> Result<bool, Error> {
+        for closed in closed_without_a_task(task) {
+            if !is_ancestor(self.repo, closed, commit)? {
+                return Ok(false);
+            }
+        }
         for id in task.needs() {
             let earlier = self.read(store, id)?;
             let mut is_in = earlier.has.is_none();
@@ -357,6 +373,15 @@ impl Starts<'_> {
         tasks.sort_unstable_by_key(|conflicting| conflicting.task);
         Ok(StartConflict { tasks, files })
     }
+}
+
+/// The commits of the base branch on GitHub that have the changes of the issues that blocked the
+/// one of `task` and were closed without a task.
+fn closed_without_a_task(task: &Task) -> impl Iterator<Item = &str> {
+    { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
+        BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
+        _ => None,
+    })
 }
 
 /// What a merge of two commits gives.

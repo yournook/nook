@@ -163,9 +163,13 @@ impl Owner {
     ///
     /// A process can start while others are ending. It is asked too, unless so much time has
     /// passed since the first signal that this has to end. The time before does not count, because
-    /// it can take longer to find the processes than they have to end. Whatever was asked is killed before this gives up. Only if the
-    /// processes cannot be listed for all that time, it is not, because its ID can be that of
-    /// another process by then.
+    /// it can take longer to find the processes than they have to end. Whatever was asked is
+    /// killed before this gives up. Only if the processes cannot be listed for all that time, it
+    /// is not, because its ID can be that of another process by then.
+    ///
+    /// Each process can also have ended before it is asked, while new ones start, such as those
+    /// of a loop. This then gives up after pauses that are as long in all. How long the looks
+    /// take does not count here either.
     ///
     /// `running` says what runs, and `working_dirs` where the processes with some IDs work. The
     /// latter is asked about each one when it is first seen, and once more before it is killed,
@@ -179,6 +183,7 @@ impl Owner {
     ) -> io::Result<Vec<LeftProcess>> {
         let Limits { grace, kill } = limits;
         let mut first_signal: Option<Instant> = None;
+        let mut paused = Duration::ZERO;
         let mut seen = Vec::new();
         let mut told: Vec<Told> = Vec::new();
         loop {
@@ -230,6 +235,7 @@ impl Owner {
                     continue;
                 }
             };
+            let mut is_told = false;
             for (process, signal) in due {
                 let is_here = { seen.iter() }.any(|(it, is_here)| *is_here && is_same(it, process));
                 if !is_here || !now.iter().any(|now| is_same(&now.process, process)) {
@@ -247,7 +253,18 @@ impl Owner {
                     signal,
                     at,
                 });
+                is_told = true;
             }
+            if is_told {
+                continue;
+            }
+            if first_signal.is_none() && paused >= grace + kill {
+                return Err(io::Error::other(
+                    "new processes started all the time, and each ended before it could be stopped",
+                ));
+            }
+            sleep(POLL).await;
+            paused += POLL;
         }
     }
 
@@ -875,6 +892,65 @@ mod tests {
         // It was asked to end after 10 s. The second time is before it is killed.
         assert_eq!(asked.into_inner(), [0, 15]);
         assert_eq!(start.elapsed(), Duration::from_secs(20));
+    }
+
+    /// Such as those of a loop. Each is there in one look and gone in the next, so none gets a
+    /// signal. Every look takes a second here, and only the pauses count.
+    #[tokio::test(start_paused = true)]
+    async fn stopping_ends_also_if_each_process_has_ended_before_it_gets_a_signal() {
+        let owner = owner(Vec::new());
+        let environment = "NOOK_TASK_ID=7 NOOK_WORKTREE=/n/worktrees/app/login";
+        let looks = std::cell::Cell::new(0);
+        let runs = async || {
+            sleep(Duration::from_secs(1)).await;
+            looks.set(looks.get() + 1);
+            let mut one = sample(Some("noon"), environment);
+            one.process.pid = 99_000_000 + looks.get();
+            Ok(vec![one])
+        };
+        let works_there = async |ids: Vec<u32>| {
+            let dirs = ids.into_iter().map(|id| (id, owner.worktree.clone()));
+            Ok(dirs.collect())
+        };
+        let start = Instant::now();
+
+        let stopped = owner.stop(LIMITS, runs, works_there);
+        let stopped = tokio::time::timeout(60 * DEADLINE, stopped).await;
+
+        let error = stopped.expect("it gives up").unwrap_err();
+        let says = "new processes started all the time, and each ended before it could be stopped";
+        assert_eq!(error.to_string(), says);
+        let looking = Duration::from_secs(looks.get().into());
+        assert_eq!(start.elapsed(), looking + LIMITS.grace + LIMITS.kill);
+    }
+
+    /// The same for a while, and then one that goes on. Nothing has the ID of that one, so its
+    /// signals reach nobody, but it has all its time.
+    #[tokio::test(start_paused = true)]
+    async fn the_time_before_the_first_signal_does_not_count_for_a_later_process() {
+        let owner = owner(Vec::new());
+        let environment = "NOOK_TASK_ID=7 NOOK_WORKTREE=/n/worktrees/app/login";
+        let start = Instant::now();
+        let looks = std::cell::Cell::new(0);
+        let runs = async || {
+            looks.set(looks.get() + 1);
+            let goes_on = start.elapsed() >= Duration::from_secs(9);
+            let mut one = sample(Some("noon"), environment);
+            one.process.pid = 99_000_000 + if goes_on { 0 } else { looks.get() };
+            Ok(vec![one])
+        };
+        let works_there = async |ids: Vec<u32>| {
+            let dirs = ids.into_iter().map(|id| (id, owner.worktree.clone()));
+            Ok(dirs.collect())
+        };
+
+        let stopped = owner.stop(LIMITS, runs, works_there);
+        let stopped = tokio::time::timeout(DEADLINE, stopped).await;
+
+        let error = stopped.expect("it gives up").unwrap_err();
+        assert_eq!(error.to_string(), "a process did not end");
+        // SIGTERM after 9 s, SIGKILL 5 s later, and another 5 s to end.
+        assert_eq!(start.elapsed(), Duration::from_secs(19));
     }
 
     /// Such as while too many files are open.

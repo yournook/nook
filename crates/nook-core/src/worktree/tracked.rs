@@ -105,8 +105,8 @@ impl Tracked {
     }
 
     /// Adds the submodule at `path` if another commit than `commit` is checked out in there, and
-    /// its files that differ from `commit`, also those in its own submodules. One whose files
-    /// cannot be compared is no error, because the setup has to run all the same.
+    /// its files that differ from `commit`, also those in its own submodules. One that cannot
+    /// be compared is no error, because the setup has to run all the same.
     fn add_submodule(&mut self, git: &TaskGit, path: &Path, commit: &str) -> Result<(), Error> {
         let dir = git.worktree().join(path);
         // It is not filled in, and Git would look at the repository around it.
@@ -116,15 +116,18 @@ impl Tracked {
             }
             return Ok(());
         }
-        if let Some(head) = git.checked_out_in(path)?.filter(|head| head != commit) {
-            let state = self.files.entry(path.to_path_buf());
-            state.or_insert_with(|| State::of(&dir, b"")).content = Some(head);
-        }
-        let found = match git.look_into_submodule(path, commit) {
+        let found = git.checked_out_in(path).and_then(|head| {
+            if let Some(head) = head.filter(|head| head != commit) {
+                let state = self.files.entry(path.to_path_buf());
+                state.or_insert_with(|| State::of(&dir, b"")).content = Some(head);
+            }
+            git.look_into_submodule(path, commit)
+        });
+        let found = match found {
             Ok(found) => found,
             Err(error) => {
                 let error = describe(&error);
-                tracing::warn!(submodule = %dir.display(), error, "could not compare its files");
+                tracing::warn!(submodule = %dir.display(), error, "could not compare it");
                 self.unknown.insert(path.to_path_buf());
                 return Ok(());
             }
@@ -457,6 +460,41 @@ mod tests {
             let without = read();
             assert_eq!(changed(&known, &without), Vec::<String>::new());
             assert_eq!(changed(&without, &known), Vec::<String>::new());
+            fs::rename(&aside, &git).unwrap();
+        }
+    }
+
+    /// Git calls such a file an error, and for such a directory it would take the repository
+    /// around it.
+    #[test]
+    fn a_submodule_whose_git_is_no_repository_is_left_out_and_the_rest_is_compared() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        let read = || Tracked::read(&open(&repo)).unwrap();
+        for (submodule, still) in [("sub/inner", "sub/clean"), ("sub", "clean")] {
+            let git = repo.path().join(submodule).join(".git");
+            let aside = home.path().join("aside");
+            let known = read();
+            fs::rename(&git, &aside).unwrap();
+            let none = Vec::<PathBuf>::new();
+
+            fs::write(&git, "no repository\n").unwrap();
+            let with_file = read();
+            assert_eq!(known.changed_until(&with_file), none, "{submodule}");
+            assert_eq!(with_file.changed_until(&known), none, "{submodule}");
+            fs::remove_file(&git).unwrap();
+
+            fs::create_dir(&git).unwrap();
+            let with_dir = read();
+            assert_eq!(known.changed_until(&with_dir), none, "{submodule}");
+            assert_eq!(with_dir.changed_until(&known), none, "{submodule}");
+            let error = open(&repo).checked_out_in(Path::new(submodule));
+            assert!(error.is_err(), "{submodule}");
+
+            repo.write(still, "y\n");
+            assert_eq!(with_dir.changed_until(&read()), [PathBuf::from(still)]);
+            repo.write(still, "x\n");
+            fs::remove_dir(&git).unwrap();
             fs::rename(&aside, &git).unwrap();
         }
     }

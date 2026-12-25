@@ -518,9 +518,14 @@ impl TaskGit {
     /// The commit that is checked out in the submodule at `path`, which is filled in. `None` if
     /// there is none. Only the ref is read and not the commit, which Git could fetch with a
     /// program that the settings of the submodule name.
+    ///
+    /// # Errors
+    ///
+    /// Fails if its `.git` is no repository. Git would take the one around it if this did not
+    /// name it.
     pub(crate) fn checked_out_in(&self, path: &Path) -> Result<Option<String>, Error> {
-        let dir = self.worktree.join(path);
-        git(&dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).line()
+        let args = ["--git-dir=.git", "rev-parse", "--verify", "--quiet", "HEAD"];
+        git(&self.worktree.join(path), args).line()
     }
 
     /// How the files of the submodule at `path`, which is filled in, differ from its `commit`.

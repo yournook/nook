@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use common::{LONG, StopDaemon, project};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
+use nook_core::project::{Project, Registry};
+use nook_core::protocol::{ListedProject, PROTOCOL_VERSION, Request, Response};
 use nook_core::queue::Priority;
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
@@ -423,15 +424,19 @@ fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
     fixture.wait_for_states(&[TaskState::Running, TaskState::Cleaned]);
 }
 
-/// A daemon that accepts a task and its interruption but never says that the
-/// task has ended. It names each request that it received.
-fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
+/// A daemon that finds `project`, and accepts a task and its interruption but never says
+/// that the task has ended. It names each request that it received.
+fn daemon_that_never_finishes(socket: PathBuf, project: Project) -> mpsc::Receiver<Request> {
+    let found = Response::Project(ListedProject {
+        label: project.name.to_string(),
+        project,
+    });
     let listener = UnixListener::bind(socket).expect("the socket should bind");
     let (sender, requests) = mpsc::channel();
     thread::spawn(move || {
         for stream in listener.incoming() {
             let mut reader = BufReader::new(stream.expect("a client should connect"));
-            let sender = sender.clone();
+            let (sender, found) = (sender.clone(), found.clone());
             thread::spawn(move || {
                 let mut line = String::new();
                 while reader.read_line(&mut line).is_ok_and(|read| read > 0) {
@@ -443,6 +448,7 @@ fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
                             protocol: PROTOCOL_VERSION,
                             version: "test".to_owned(),
                         }),
+                        Request::FindProject { .. } => Some(found.clone()),
                         Request::Run { .. } => Some(Response::Task(TaskReport {
                             id: first_task(),
                             branch: "nook/1".to_owned(),
@@ -478,7 +484,10 @@ fn daemon_that_never_finishes(socket: PathBuf) -> mpsc::Receiver<Request> {
 #[test]
 fn a_second_sigint_stops_waiting() {
     let fixture = Fixture::new(&FakeAgent::new(), "", "true");
-    let requests = daemon_that_never_finishes(fixture.home.nook_dir().join("daemon.sock"));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let registry = Registry::load(&nook).expect("the registry should load");
+    let app = registry.find_by_name(&project()).expect("it is registered");
+    let requests = daemon_that_never_finishes(nook.socket(), app);
     let next_is = |expected: fn(&Request) -> bool| {
         while !expected(&requests.recv_timeout(LONG).expect("a request should come")) {}
     };
@@ -550,8 +559,9 @@ fn an_empty_prompt_starts_no_task() {
 }
 
 #[test]
-fn outside_a_project_it_fails_without_starting_a_daemon() {
+fn outside_a_project_it_says_how_to_add_one() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let repo = TestRepo::init(home.path().join("repo"));
 
     let output = home
@@ -567,7 +577,6 @@ fn outside_a_project_it_fails_without_starting_a_daemon() {
         "{}",
         stderr_of(&output)
     );
-    assert!(!home.nook_dir().join("daemon.lock").exists());
 }
 
 /// Two agents, of which only the first has a `prompt` of its own, with `{task}`

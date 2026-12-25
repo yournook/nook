@@ -42,6 +42,8 @@ mod follow;
 mod home_config;
 #[path = "../hook.rs"]
 mod hook;
+#[path = "../host.rs"]
+mod host;
 #[path = "../init.rs"]
 mod init;
 #[path = "../interactive.rs"]
@@ -64,6 +66,8 @@ mod mutants_script;
 mod note;
 #[path = "../notify.rs"]
 mod notify;
+#[path = "../other_machine.rs"]
+mod other_machine;
 #[path = "../output.rs"]
 mod output;
 #[path = "../presets.rs"]

@@ -5,20 +5,20 @@ pub mod fix;
 pub mod log;
 pub mod pull_request;
 
-use std::fs::File;
 use std::path::Path;
 
-use anyhow::{Context, bail};
+use anyhow::bail;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Subcommand};
-use nook_client as client;
 use nook_client::text::{lines, one_line};
+use nook_client::{self as client, Address};
 use nook_core::dependency;
 use nook_core::event::Verdict;
 use nook_core::limit::{self, GateLimit};
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
+use nook_core::task_text::TaskText;
 use nook_core::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
 
 use crate::terminal::{self, Copier};
@@ -274,12 +274,12 @@ pub enum TaskCommand {
     },
 }
 
-/// Carries out `command` on the project of the current directory.
-pub fn run(command: TaskCommand) -> anyhow::Result<()> {
+/// Has `daemon` carry out `command` on the project of the current directory.
+pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     if matches!(command, TaskCommand::Attach { .. }) {
         session::ensure_terminal()?;
     }
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let project = here.name();
     match command {
         TaskCommand::Attach { task_id } => return session::attach(here, task_id),
@@ -377,10 +377,6 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn open(path: &Path) -> anyhow::Result<File> {
-    File::open(path).with_context(|| format!("could not open {}", path.display()))
-}
-
 /// Records the decision `verdict` about the task `id`.
 fn decide(here: &mut Here, id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
     let request = Request::DecideTask {
@@ -454,9 +450,10 @@ fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
     if stat {
         return terminal::print(&status::changes(&summary));
     }
-    let file = open(&here.nook.task_diff(&here.project.name, id))?;
+    let project = here.name();
+    let patch = here.connection.read_text(project, id, TaskText::Diff)?;
     let mut copier = Copier::new();
-    if copier.copy(file)?.is_break() {
+    if copier.copy(patch)?.is_break() {
         return Ok(());
     }
     copier.finish()

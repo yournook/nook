@@ -1,10 +1,8 @@
 //! What the agent of a task did in each run, as the details show it.
 //!
 //! Each operation that Nook refused is an item of its own, from the events of the task. All
-//! operations of a run are the text of one item, which is read from their file only when it is
-//! chosen, so that a long list costs nothing before.
-
-use std::path::{Path, PathBuf};
+//! operations of a run are the text of one item, which is read only when it is chosen, so that
+//! a long list costs nothing before.
 
 use nook_client::text::one_line;
 use nook_core::operation::log::Line;
@@ -175,27 +173,25 @@ fn list(details: &TaskDetails, run: &AgentReport) -> Item {
                 ..Item::new(
                     ItemId::Operations(run.run),
                     of_run(details, "every operation", run.run),
-                    Show::Read(Source::Operations {
-                        file: log.file.clone(),
-                    }),
+                    Show::Read(Source::Operations { run: run.run }),
                 )
             }
         }
     }
 }
 
-/// The file whose operations are counted again and again, because the agent works.
-pub(super) fn growing(details: &TaskDetails) -> Option<PathBuf> {
+/// The run whose operations are counted again and again, because the agent works.
+pub(super) fn growing(details: &TaskDetails) -> Option<u32> {
     let run = details.agent_runs.last()?;
-    let log = known(run).filter(|_| is_running(details, run))?;
-    Some(log.file.clone())
+    known(run).filter(|_| is_running(details, run))?;
+    Some(run.run)
 }
 
-/// Takes in how many operations are in `file` now, and whether there were more.
-pub(super) fn count(details: &mut TaskDetails, file: &Path, (total, is_cut): (usize, bool)) {
-    let runs = details.agent_runs.iter_mut();
-    let mut logs = runs.filter_map(|run| run.operations.log.as_mut());
-    if let Some(log) = logs.find(|log| log.file == file) {
+/// Takes in how many operations the agent of `run` has done now, and whether there were more.
+pub(super) fn count(details: &mut TaskDetails, run: u32, (total, is_cut): (usize, bool)) {
+    let mut runs = details.agent_runs.iter_mut();
+    let report = runs.find(|report| report.run == run);
+    if let Some(log) = report.and_then(|report| report.operations.log.as_mut()) {
         (log.total, log.is_cut) = (total, is_cut);
     }
 }
@@ -230,14 +226,14 @@ pub(crate) fn rows(lines: &[u8]) -> Vec<u8> {
 mod tests {
     use nook_core::operation::{Answer, Operation};
     use nook_core::status::{AgentReport, LAST_REFUSED, OperationsSource};
-    use nook_core::task::TaskState;
+    use nook_core::task::{TaskId, TaskState};
     use ratatui::buffer::Buffer;
     use ratatui::style::Modifier;
     use unicode_segmentation::UnicodeSegmentation;
 
     use crate::app::App;
     use crate::fixtures::*;
-    use crate::reader::{Piece, Read, Source};
+    use crate::reader::{Counted, Piece, Read, Source};
     use crate::text::width;
     use crate::theme::Scheme;
 
@@ -442,14 +438,27 @@ mod tests {
         assert!(shown.contains("Nook cannot see what a"), "{shown}");
         let wanted = app.wanted().unwrap();
         assert!(wanted.grows);
-        assert_eq!(wanted.counts, Some(operations_file(1)));
+        assert_eq!(wanted.counts, Some(1));
+        let counted = |project: &str, task: u64, count| {
+            Read::Counted(Counted {
+                project: name(project),
+                task: TaskId::new(task).unwrap(),
+                run: 1,
+                count: (count, false),
+            })
+        };
+        let project = wanted.project.as_str();
+        for of_another in [counted("other", 11, 7), counted(project, 12, 7)] {
+            app.read(of_another);
+            let shown = screen(&mut app);
+            assert!(shown.contains("0 refused, 0 others"), "{shown}");
+        }
 
         let all = many_operations(100);
         let lines: Vec<&str> = all.split_inclusive('\n').collect();
         let mut grow = |keys: &str, from: usize, to: usize| {
             press_keys(&mut app, keys);
-            let (file, count) = (operations_file(1), (to, false));
-            app.read(Read::Counted { file, count });
+            app.read(counted(project, 11, to));
             let more = Piece {
                 restarts: false,
                 bytes: super::rows(lines[from..to].concat().as_bytes()),

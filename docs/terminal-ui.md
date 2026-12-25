@@ -42,6 +42,7 @@ Each feature has a page of its own:
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
+- [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what is not offered
 
 ## Help
 

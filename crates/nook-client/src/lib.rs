@@ -3,6 +3,11 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+mod hint;
+mod patience;
+mod refusal;
+pub mod ssh;
+mod task_text;
 pub mod text;
 pub mod trial;
 
@@ -19,19 +24,29 @@ use anyhow::{Context, anyhow, bail};
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, SessionInput};
+use nook_core::protocol::{
+    ErrorCode, ListedProject, PROTOCOL_VERSION, ProjectKey, ProjectList, Request, Response,
+    SessionInput,
+};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
+pub use patience::NotWanted;
+use patience::Patience;
+pub use refusal::{Refusal, unexpected};
+pub use ssh::Address;
+use ssh::Host;
+pub use task_text::TextReader;
+
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
 /// How long [`connect`] waits for a daemon to come up, and how long a
 /// handshake may take.
-const START_TIMEOUT: Duration = Duration::from_secs(10);
+pub const START_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
 /// and each step that ends process groups gives them several seconds.
@@ -45,6 +60,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(20);
 #[derive(Debug)]
 pub struct Connection {
     reader: BufReader<UnixStream>,
+    /// The machine of the daemon, if it is another one.
+    host: Option<Host>,
     /// The protocol version the daemon speaks.
     pub protocol: u32,
     /// The version of nook the daemon runs.
@@ -59,14 +76,34 @@ impl Connection {
     /// Returns an error if the connection fails or the daemon answers with
     /// something that is not a response.
     pub fn request(&mut self, request: &Request) -> anyhow::Result<Response> {
-        exchange(&mut self.reader, request).map_err(|error| {
+        self.request_while(request, || true)
+    }
+
+    /// Does what [`Connection::request`] does, and gives up as soon as `goes_on` says no. The
+    /// connection is of no use after that.
+    pub(crate) fn request_while(
+        &mut self,
+        request: &Request,
+        goes_on: impl FnMut() -> bool,
+    ) -> anyhow::Result<Response> {
+        let answer = Patience::for_answer(request).exchange(&mut self.reader, request, goes_on);
+        let answer = answer.map_err(|error| {
             // It is not sent again, because the daemon may have done it.
             let what = if has_hung_up(&error) {
                 "the daemon stopped before it answered; check what was done, and try again"
+            } else if is_late(&error) {
+                "the daemon does not answer; check what was done, and try again"
             } else {
                 "could not talk to the daemon"
             };
             anyhow::Error::new(error).context(what)
+        })?;
+        Ok(match (answer, &self.host) {
+            (Response::Error { code, message }, Some(host)) => {
+                let message = host.commands_in(&message);
+                Response::Error { code, message }
+            }
+            (answer, _) => answer,
         })
     }
 
@@ -96,6 +133,32 @@ impl Connection {
     ) -> anyhow::Result<TaskDetails> {
         match self.request(&Request::ShowTask { project, task: id })? {
             Response::TaskDetails(details) => Ok(*details),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns the registered project that `key` names.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn find_project(&mut self, key: ProjectKey) -> anyhow::Result<ListedProject> {
+        match self.request(&Request::FindProject { key })? {
+            Response::Project(project) => Ok(project),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns the registered projects, and what `dir` is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn projects(&mut self, dir: Option<PathBuf>) -> anyhow::Result<ProjectList> {
+        match self.request(&Request::ListProjects { dir })? {
+            Response::Projects(projects) => Ok(projects),
             other => Err(unexpected(other)),
         }
     }
@@ -163,6 +226,9 @@ impl Connection {
 
     /// Sends `request`, whose answer is every message that the daemon sends from then on.
     fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
+        // An earlier request leaves a timeout. This fails only on a connection that the
+        // daemon has closed, where nothing waits.
+        let _ = self.reader.get_ref().set_read_timeout(None);
         send(&mut self.reader, request).context("could not talk to the daemon")?;
         Ok(Subscription {
             reader: self.reader,
@@ -300,15 +366,6 @@ impl SessionWriter {
     }
 }
 
-/// The error for a response that is not the answer to the request.
-#[must_use]
-pub fn unexpected(response: Response) -> anyhow::Error {
-    match response {
-        Response::Error { message, .. } => anyhow!(message),
-        other => anyhow!("the daemon gave an unexpected answer: {other:?}"),
-    }
-}
-
 /// What one try at the socket found.
 #[derive(Debug)]
 pub enum Attempt {
@@ -343,10 +400,17 @@ fn send(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<()>
 
 fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
     let mut line = Vec::new();
-    if reader.read_until(b'\n', &mut line)? == 0 {
+    reader.read_until(b'\n', &mut line)?;
+    parse(&line)
+}
+
+/// The response in `line`, which was read up to its end or that of the connection.
+fn parse(line: &[u8]) -> io::Result<Response> {
+    // A daemon that ends while it writes leaves a part of a line, which is no answer.
+    if !line.ends_with(b"\n") {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
-    serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    serde_json::from_slice(line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 /// Whether `error` says that the daemon has closed the connection.
@@ -362,14 +426,38 @@ fn has_hung_up(error: &io::Error) -> bool {
         )
 }
 
-/// Connects to the socket and does the handshake once. It never starts a
+/// Whether `error` says that nothing came in time.
+fn is_late(error: &io::Error) -> bool {
+    // It depends on the system which of the two it is.
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    )
+}
+
+/// Connects to the daemon and does the handshake once. It never starts a
 /// daemon.
 ///
 /// # Errors
 ///
 /// Returns an error if the socket cannot be used for another reason than that
-/// nothing listens, or if the handshake fails otherwise.
-pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
+/// nothing listens, if the other machine cannot be reached, or if the handshake
+/// fails otherwise.
+pub fn attempt(daemon: impl Into<Address>) -> anyhow::Result<Attempt> {
+    attempt_within(daemon, START_TIMEOUT)
+}
+
+/// Does what [`attempt`] does, but waits only for `limit` until the daemon answers. The
+/// limit must not be zero.
+///
+/// # Errors
+///
+/// Returns the errors of [`attempt`].
+pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Result<Attempt> {
+    let nook = match daemon.into() {
+        Address::Local(nook) => nook,
+        Address::Ssh(host) => return host.attempt(limit),
+    };
     let socket = nook.socket();
     let stream = match UnixStream::connect(&socket) {
         Ok(stream) => stream,
@@ -386,13 +474,13 @@ pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
                 .with_context(|| format!("could not connect to {}", socket.display()));
         }
     };
-    handshake(stream)
+    handshake(stream, limit)
 }
 
-/// Sends the hello and returns the answer, for which it waits only so long. A
+/// Sends the hello and returns the answer, for which it waits only for `limit`. A
 /// connection that is welcome has no timeout afterwards.
-fn say_hello(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
-    reader.get_ref().set_read_timeout(Some(START_TIMEOUT))?;
+fn say_hello(reader: &mut BufReader<UnixStream>, limit: Duration) -> io::Result<Response> {
+    reader.get_ref().set_read_timeout(Some(limit))?;
     let hello = Request::Hello {
         protocol: PROTOCOL_VERSION,
     };
@@ -406,9 +494,9 @@ fn say_hello(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
 }
 
 /// Does the handshake on `stream`, which is connected to a daemon.
-fn handshake(stream: UnixStream) -> anyhow::Result<Attempt> {
+fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     let mut reader = BufReader::new(stream);
-    let response = match say_hello(&mut reader) {
+    let response = match say_hello(&mut reader, limit) {
         Ok(response) => response,
         // A daemon that stops while it accepts us closes the connection
         // without an answer, or right after it.
@@ -418,6 +506,7 @@ fn handshake(stream: UnixStream) -> anyhow::Result<Attempt> {
     match response {
         Response::Welcome { protocol, version } => Ok(Attempt::Ready(Connection {
             reader,
+            host: None,
             protocol,
             version,
         })),
@@ -480,16 +569,22 @@ fn stderr_of(child: &mut Child) -> String {
 /// after it answers, and this function starts a new one. One with active tasks
 /// is left alone, and so is one of a newer version.
 ///
+/// On another machine, the nook there starts the daemon.
+///
 /// # Errors
 ///
 /// Returns an error if a daemon of a newer protocol version runs, if one of an
 /// older version has active tasks,
 /// if the daemon cannot be started, or if none answers within ten seconds.
-pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
+pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
+    let nook = match daemon.into() {
+        Address::Local(nook) => nook,
+        Address::Ssh(host) => return host.connect(),
+    };
     let deadline = Instant::now() + START_TIMEOUT;
     let mut starter: Option<Child> = None;
     loop {
-        match attempt(nook)? {
+        match attempt(&nook)? {
             Attempt::Ready(connection) => return Ok(connection),
             Attempt::OtherVersion {
                 daemon_protocol, ..
@@ -593,12 +688,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn half_a_line_is_a_lost_connection_and_not_an_answer() {
+        for sent in ["", r#"{"type":"po"#, r#"{"type":"pong"}"#] {
+            let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
+            daemon.write_all(sent.as_bytes()).unwrap();
+            daemon.shutdown(Shutdown::Write).unwrap();
+            let mut connection = Connection {
+                reader: BufReader::new(client),
+                host: None,
+                protocol: 0,
+                version: String::new(),
+            };
+
+            let error = connection.request(&Request::Ping).unwrap_err();
+
+            let said = error.to_string();
+            assert!(said.starts_with("the daemon stopped before"), "{said}");
+            assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+        }
+    }
+
+    #[test]
     fn a_daemon_that_closed_before_the_timeout_is_set_is_stopping() {
         let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");
         drop(daemon);
 
-        let attempt = handshake(client).expect("a closed connection should be no error");
+        let attempt = handshake(client, START_TIMEOUT);
+        let attempt = attempt.expect("a closed connection should be no error");
 
         assert!(matches!(attempt, Attempt::Stopping), "{attempt:?}");
+    }
+
+    #[test]
+    fn a_handshake_waits_only_for_its_limit() {
+        let (client, _daemon) = UnixStream::pair().expect("a pair of sockets should open");
+
+        let error = handshake(client, Duration::from_millis(1)).unwrap_err();
+
+        assert_eq!(error.to_string(), "the handshake with the daemon failed");
     }
 }

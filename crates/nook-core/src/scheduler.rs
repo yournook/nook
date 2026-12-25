@@ -45,6 +45,7 @@ mod issue_report;
 mod note_issue;
 mod plan_issues;
 mod project;
+mod projects;
 mod pull_request;
 mod push;
 mod queue;
@@ -60,6 +61,7 @@ mod status;
 mod stop;
 mod subscription;
 mod task_log;
+mod task_text;
 mod trial;
 mod update;
 

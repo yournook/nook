@@ -3,14 +3,14 @@
 use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
-use nook_client as client;
 use nook_client::text::{lines, one_line};
+use nook_client::{self as client, Address, Connection};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, Registry};
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{ProjectKey, Request, Response};
 use nook_core::stop::{HOW_TO_START, StoppedBy};
 
-use crate::current_project;
+use crate::host;
 
 #[derive(Debug, Subcommand)]
 pub enum ProjectCommand {
@@ -81,62 +81,77 @@ pub enum ProjectCommand {
     },
 }
 
-pub fn run(command: ProjectCommand) -> anyhow::Result<()> {
+pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
     match command {
         ProjectCommand::Stop {
             project,
             reason,
             now,
-        } => stop(project, reason, now),
-        ProjectCommand::Start { project } => start(project),
-        ProjectCommand::Rename { name } => rename(name),
-        ProjectCommand::Remove { project } => remove(project),
+        } => stop(daemon, project, reason, now),
+        ProjectCommand::Start { project } => start(daemon, project),
+        ProjectCommand::Rename { name } => rename(daemon, name),
+        ProjectCommand::Remove { project } => remove(daemon, project),
         ProjectCommand::Relocate { project } => relocate(&project),
     }
 }
 
 /// Renames the project of the current directory and prints the old and the
 /// new name.
-fn rename(name: DisplayName) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
-    let dir = std::env::current_dir().context("could not find the current directory")?;
-    let old = Registry::load(&nook)?.resolve(&dir)?;
-    let project = project::rename(&nook, &old.name, name)?;
+fn rename(daemon: &Address, name: DisplayName) -> anyhow::Result<()> {
+    let (mut connection, old) = named_or_current(daemon, None)?;
+    let request = Request::RenameProject {
+        project: old.name,
+        name,
+    };
+    let renamed = match connection.request(&request)? {
+        Response::Project(project) => project,
+        other => return Err(client::unexpected(other)),
+    };
     // Another project may have the new name, which the label tells apart.
-    let label = Registry::load(&nook)?.label(&project);
     println!(
         "renamed the project \"{}\" to \"{}\"",
         one_line(old.display_name.as_str()),
-        one_line(&label)
+        one_line(&renamed.label)
     );
     Ok(())
 }
 
-/// The project called `name`, or the one of the current directory.
-fn named_or_current(nook: &NookDir, name: Option<String>) -> anyhow::Result<Project> {
-    let registry = Registry::load(nook)?;
-    match name {
-        Some(name) => Ok(registry.find(&name)?),
-        None => current_project(&registry),
-    }
+/// A connection to `daemon`, and the project called `name` or the one of the current
+/// directory.
+fn named_or_current(
+    daemon: &Address,
+    name: Option<String>,
+) -> anyhow::Result<(Connection, Project)> {
+    let mut connection = host::connect(daemon)?;
+    let key = match name {
+        Some(name) => ProjectKey::Name(name),
+        None => ProjectKey::Dir(host::dir_there(daemon, &mut connection)?),
+    };
+    let project = connection.find_project(key)?.project;
+    Ok((connection, project))
 }
 
 /// Stops the project called `name`, or the one of the current directory.
-fn stop(name: Option<String>, reason: Option<String>, now: bool) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
-    let project = named_or_current(&nook, name)?;
+fn stop(
+    daemon: &Address,
+    name: Option<String>,
+    reason: Option<String>,
+    now: bool,
+) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StopProject {
         project: project.name,
         reason,
         now,
     };
-    let stop = match client::connect(&nook)?.request(&request)? {
+    let stop = match connection.request(&request)? {
         Response::ProjectStop { stop: Some(stop) } => stop,
         other => return Err(client::unexpected(other)),
     };
     println!(
-        "stopped the project \"{}\", {HOW_TO_START}",
-        one_line(project.display_name.as_str())
+        "stopped the project \"{}\", {}",
+        one_line(project.display_name.as_str()),
+        host::commands_in(daemon, HOW_TO_START)
     );
     if stop.by == StoppedBy::Nook {
         println!("it was stopped already: {}", one_line(&stop.to_string()));
@@ -145,13 +160,12 @@ fn stop(name: Option<String>, reason: Option<String>, now: bool) -> anyhow::Resu
 }
 
 /// Starts the project called `name`, or the one of the current directory.
-fn start(name: Option<String>) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
-    let project = named_or_current(&nook, name)?;
+fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StartProject {
         project: project.name,
     };
-    match client::connect(&nook)?.request(&request)? {
+    match connection.request(&request)? {
         Response::ProjectStop { stop: None } => {}
         other => return Err(client::unexpected(other)),
     }
@@ -164,21 +178,21 @@ fn start(name: Option<String>) -> anyhow::Result<()> {
 
 /// Removes the project called `name`, or the one of the current directory, and
 /// says how to get it back.
-fn remove(name: Option<String>) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
-    let project = named_or_current(&nook, name)?;
+fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::RemoveProject {
         project: project.name,
     };
-    match client::connect(&nook)?.request(&request)? {
+    match connection.request(&request)? {
         Response::ProjectRemoved => {}
         other => return Err(client::unexpected(other)),
     }
     println!(
         "removed the project \"{}\"\n\
-         Its repository {} and its tasks are kept. To get it back, run `nook init` there.",
+         Its repository {} and its tasks are kept. To get it back, run {} there.",
         one_line(project.display_name.as_str()),
-        one_line(&project.git_dir.to_string_lossy())
+        one_line(&project.git_dir.to_string_lossy()),
+        host::commands_in(daemon, "`nook init`")
     );
     Ok(())
 }

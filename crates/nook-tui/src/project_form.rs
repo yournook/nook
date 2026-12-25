@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use nook_client::text::one_line;
 use nook_core::init::NookToml;
 use nook_core::project::{DisplayName, Project, ProjectName};
+pub(crate) use nook_core::protocol::{AddedProject as Added, HowAdded as How};
 use nook_core::stop::Stop;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -35,29 +36,6 @@ pub(crate) enum Change {
     Remove(ProjectName),
     Stop(ProjectName),
     Start(ProjectName),
-}
-
-/// How a repository came to be in the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum How {
-    /// It was not known.
-    New,
-    /// It was removed before, and now has its tasks again.
-    Again,
-    /// It was in the list already.
-    Already,
-}
-
-/// What registering a repository did.
-#[derive(Debug)]
-pub(crate) struct Added {
-    pub(crate) project: ProjectName,
-    pub(crate) how: How,
-    /// What happened to its `nook.toml`, or why it could not be written. The
-    /// project is in the list also then.
-    pub(crate) nook_toml: Result<NookToml, String>,
-    /// What to add to `nook.toml` for the agents whose kind is missing.
-    pub(crate) kind_hints: Vec<String>,
 }
 
 /// What the registry has after a change.
@@ -349,7 +327,6 @@ impl App {
             Change::Add => {
                 self.asks.push(Ask {
                     want: Want::Repositories {
-                        home: self.home.clone(),
                         first: self.started_in.clone(),
                     },
                     then: Then::Repositories { form: number },

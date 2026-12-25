@@ -3,12 +3,12 @@
 use std::io;
 
 use clap::Args;
-use nook_client as client;
 use nook_client::text::{everything, one_line};
+use nook_client::{self as client, Address};
 use nook_core::issue::agreement::{Agreement, AgreementPlan};
 use nook_core::protocol::{Request, Response};
 
-use crate::{Here, terminal};
+use crate::{Here, host, terminal};
 
 /// Read the text of an issue of somebody else, and agree to it.
 ///
@@ -26,9 +26,9 @@ pub struct AgreeArgs {
     number: u64,
 }
 
-pub fn agree(args: AgreeArgs) -> anyhow::Result<()> {
+pub fn agree(daemon: &Address, args: AgreeArgs) -> anyhow::Result<()> {
     let AgreeArgs { number } = args;
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let project = here.name();
     let plan = Request::PlanAgreement { project, number };
     let plan = match here.connection.request(&plan)? {
@@ -51,12 +51,17 @@ pub fn agree(args: AgreeArgs) -> anyhow::Result<()> {
         issue: plan.issue,
     };
     match here.connection.request(&agreed)? {
-        Response::AgreementRecorded => terminal::print(&format!(
-            "Agreed to this text of issue #{number}. If the issue has the label, it gets a task \
-             when Nook reads the issues next, or now with `nook issue sync`.\n"
-        )),
+        Response::AgreementRecorded => terminal::print(&agreed_to(daemon, number)),
         other => Err(client::unexpected(other)),
     }
+}
+
+fn agreed_to(daemon: &Address, number: u64) -> String {
+    let sync = host::command_for(daemon, "issue sync");
+    format!(
+        "Agreed to this text of issue #{number}. If the issue has the label, it gets a task when \
+         Nook reads the issues next, or now with `{sync}`.\n"
+    )
 }
 
 /// The text with a line at the left, so that nothing in it looks like what Nook says, and
@@ -89,4 +94,23 @@ fn question(author: &str, text: &str, before: &str) -> String {
         "{before}{author} is no member of the repository. An agent would do what this text of \
          {count} {lines} says, on your computer.\nAgree to it? [y/N] "
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_client::ssh::Host;
+    use nook_core::paths::NookDir;
+
+    use super::agreed_to;
+
+    #[test]
+    fn the_command_that_reads_the_issues_now_is_for_the_same_machine() {
+        let nook = NookDir::new("/home/me/.nook");
+        let here = agreed_to(&(&nook).into(), 53);
+        assert!(here.ends_with("or now with `nook issue sync`.\n"), "{here}");
+        let build = Host::new("build", &nook).expect("the name is valid");
+        let there = agreed_to(&build.into(), 53);
+        let expected = "or now with `nook --host build issue sync`.\n";
+        assert!(there.ends_with(expected), "{there}");
+    }
 }

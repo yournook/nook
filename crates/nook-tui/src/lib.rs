@@ -70,20 +70,19 @@ mod trial;
 mod ui;
 mod usage;
 mod view;
+mod waits;
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
-use nook_client::{Connection, TrialStopper};
+use nook_client::{Address, Connection, TrialStopper};
 use nook_core::config::{Settings, home_settings};
-use nook_core::paths::{NookDir, nook_dir};
-use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::TrialProgress;
+use nook_core::paths::NookDir;
+use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
 use nook_core::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -92,7 +91,7 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
-use crate::daemon::OtherVersion;
+use crate::daemon::Access;
 use crate::late_answer::{Events, next_event};
 use crate::notify::Notifier;
 use crate::reader::{Read, Wanted};
@@ -137,24 +136,13 @@ enum Message {
     Ended(String),
 }
 
-/// What the directory in which the user starts the UI is to nook.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Start {
-    /// It is in the repository of this project.
-    Project(ProjectName),
-    /// It is in a repository that is not registered, whose working tree has this
-    /// root.
-    Unregistered(PathBuf),
-    /// It is in no repository that nook can use.
-    Elsewhere,
-}
-
-/// Shows the tasks of every project of `registry` on the terminal until the user
-/// leaves. The tasks go on running.
+/// Shows the tasks of every project of `list` on the terminal until the user leaves. The
+/// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
+/// this machine.
 ///
-/// It begins with the board of the project of `start`, or else with the one that was
-/// open last, or else with the first one. `connection` is a connection to the daemon,
-/// which follows that project. The other projects connect on their own.
+/// It begins with the board of the project in whose repository the user is, or else with the
+/// one that was open last, or else with the first one. `connection` is a connection to the
+/// daemon, which follows that project. The other projects connect on their own.
 ///
 /// # Errors
 ///
@@ -162,10 +150,11 @@ pub enum Start {
 /// ends. The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
-    registry: &Registry,
-    start: Start,
+    address: &Address,
+    list: ProjectList,
     connection: Connection,
 ) -> anyhow::Result<()> {
+    let shown_last = last::file(nook, address);
     let theme = Theme::detect(
         std::env::var_os("NO_COLOR").as_deref(),
         std::env::var_os("TERM").as_deref(),
@@ -184,33 +173,33 @@ pub fn run(
             std::process::exit(1);
         }
     });
+    let access = Access::new(address);
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {
-        let nook = nook.clone();
-        move |sender| reader::serve(&nook, &asked, &sender)
+        let access = access.clone();
+        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
     });
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
-        let nook = nook.clone();
-        move |sender| asker::serve(&nook, &work, &sender)
+        let access = access.clone();
+        move |sender| asker::serve(&access, &work, &sender)
     });
     let mut spaces = Spaces::new();
-    for project in registry.in_order_added() {
-        let label = registry.label(&project);
+    for ListedProject { project, label } in list.projects {
         spaces.insert(&project, label);
     }
-    let (first, unregistered) = match start {
-        Start::Project(project) => (Some(project), None),
-        Start::Unregistered(folder) => (last::load(nook), Some(folder)),
-        Start::Elsewhere => (last::load(nook), None),
+    let (first, unregistered) = match list.place {
+        Place::Project(project) => (Some(project), None),
+        Place::Unregistered(folder) => (last::load(&shown_last), Some(folder)),
+        Place::Elsewhere => (last::load(&shown_last), None),
     };
     // If that project is gone, the first one stays shown.
     if let Some(project) = first {
         spaces.show(&project);
     }
     let followers = Followers {
-        nook: nook.clone(),
-        other_version: Arc::new(OtherVersion::default()),
+        last: shown_last,
+        access: access.clone(),
         sender: sender.clone(),
     };
     let mut connection = Some(connection);
@@ -221,8 +210,8 @@ pub fn run(
         followers.start(space.to_follow(), first);
     }
     spawn_to_end_for_good("usage", &sender, {
-        let (nook, other_version) = (nook.clone(), Arc::clone(&followers.other_version));
-        move |sender| daemon::watch_usage(&nook, &other_version, &sender)
+        let access = access.clone();
+        move |sender| daemon::watch_usage(&access, &sender)
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -234,12 +223,12 @@ pub fn run(
             }
         });
         let long = Long {
-            sessions: Sessions::new(nook.clone(), sender.clone()),
-            trials: Trials::new(nook.clone(), sender),
+            sessions: Sessions::new(access.clone(), sender.clone()),
+            trials: Trials::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
-        app.home = home();
+        app.home = list.home;
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
             app.started_in_unregistered(folder);
@@ -259,13 +248,6 @@ pub fn run(
     })
 }
 
-/// The home directory, found as the data directory is: `nook-core` has the one rule
-/// for it.
-fn home() -> Option<PathBuf> {
-    let dir = nook_dir().ok()?;
-    dir.parent().map(Path::to_path_buf)
-}
-
 /// The connections that stay open while the user does something.
 struct Long {
     sessions: Sessions,
@@ -275,18 +257,18 @@ struct Long {
 /// What starts the thread that follows the project of a space, at the start and for
 /// each project that is added later.
 struct Followers {
-    nook: NookDir,
-    /// What the threads of all projects share.
-    other_version: Arc<OtherVersion>,
+    /// The file with the project whose board was open last.
+    last: PathBuf,
+    access: Access,
     sender: Sender<Message>,
 }
 
 impl Followers {
     /// Follows the project of `space` on `first`, or on a connection of its own.
     fn start(&self, space: ToFollow, first: Option<Connection>) {
-        let (nook, other_version) = (self.nook.clone(), Arc::clone(&self.other_version));
+        let access = self.access.clone();
         spawn_to_end_for_good("daemon", &self.sender, move |sender| {
-            daemon::follow(&nook, &space, first, &other_version, &sender);
+            daemon::follow(&access, &space, first, &sender);
         });
     }
 }
@@ -376,6 +358,7 @@ fn event_loop(
         if !is_taken() {
             bail!("the terminal was given back because a thread panicked");
         }
+        app.waits = followers.access.waits.notable(Instant::now());
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
         app.settle_selection();
@@ -438,7 +421,7 @@ mod picture;
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
     if let Some(project) = app.newly_open() {
-        last::save(&followers.nook, &project);
+        last::save(&followers.last, &project);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);

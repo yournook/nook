@@ -138,7 +138,7 @@ impl Fixture {
     }
 
     fn connection(&self) -> Connection {
-        match nook_client::attempt(&NookDir::new(self.home.nook_dir())) {
+        match nook_client::attempt(NookDir::new(self.home.nook_dir())) {
             Ok(Attempt::Ready(connection)) => connection,
             _ => panic!("the daemon should answer"),
         }

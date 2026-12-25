@@ -920,7 +920,7 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
     let before = fixture.events(1);
 
     let decide = |run, verdict: Verdict| {
-        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&fixture.nook_dir()) else {
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(fixture.nook_dir()) else {
             panic!("the daemon should answer");
         };
         let request = Request::DecideTask {

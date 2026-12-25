@@ -354,6 +354,8 @@ pub(crate) struct App {
     /// The last press that can select, for a double and a triple click.
     pub(crate) last_press: Option<Press>,
     pub(crate) clipboard: Clipboard,
+    /// For how long the daemon has not answered, once that is worth a notice.
+    pub(crate) waits: Option<Duration>,
 }
 
 impl App {
@@ -371,6 +373,7 @@ impl App {
             project_form: None,
             new_project: None,
             to_trial: Vec::new(),
+            waits: None,
             home: None,
             started_in: None,
             told_open: None,
@@ -552,9 +555,11 @@ impl App {
                 } if project == *shown && task == details.task => {
                     details.take_results(revision, results);
                 }
-                Read::Results { .. } => {}
+                Read::Counted(new) if new.project == *shown && new.task == details.task => {
+                    details.take_count(new.run, new.count);
+                }
+                Read::Results { .. } | Read::Counted(_) => {}
                 Read::Text { reading, text } => details.take_text(reading, text),
-                Read::Counted { file, count } => details.take_count(&file, count),
             }
         }
         self.offer_more_time();

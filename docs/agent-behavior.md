@@ -7,9 +7,13 @@ was found for #309, so that #315, #318, #321, #331, #338, #339, and #300 can be
 built on it without the network.
 
 It was written on 2026-12-22, on macOS 26.7.4 (Darwin 25.6.0, Apple M2 Pro).
-Nothing was tried on Linux. Each fact carries one of these labels:
+What it says about resuming a conversation was added on 2026-12-25 for #481, so
+that #484 and #486 can be built on it. Only that part was also tried on Linux, in
+a container. Each fact carries one of these labels:
 
 - **tried**: run with the real program on this Mac. The command is given.
+- **tried on Linux**: run with the real program in the container that "Versions"
+  describes.
 - **source**: read in the source code, at the commit named below.
 - **docs**: read in the official documentation, at the URL given.
 - **not found**: looked for and not found. Nothing here is a guess.
@@ -35,6 +39,27 @@ script. So the hooks, the permissions, the sandbox, and the tools were real, and
 only the model was fake. Usage limits were tried by letting that server answer
 with HTTP 429.
 
+### Versions for resuming (#481)
+
+| | Version | How it was tried |
+| --- | --- | --- |
+| Claude Code | 2.1.358 | On macOS with the login that was there, and with a `CLAUDE_CONFIG_DIR` of its own, an invented API key, and the fake server. On Linux only with the fake server. |
+| Codex | codex-cli 0.180.0 | The binary from npm with an empty `CODEX_HOME` and the fake server. Source at tag `rust-v0.180.0`, commit `cc8ab2ea5654c15673ca3095fee461c88429a0c3`. No account. |
+| OpenCode 1 | opencode-ai 1.19.6 | The binary from npm with an empty home and the fake server. macOS only. No account. |
+| OpenCode 2 | @opencode/cli 2.6.7 | The same, on macOS and Linux. |
+
+- The fake server answered each prompt with the marked words that it found
+  anywhere in the request, such as `word-quince`. So an answer shows whether the
+  agent sent the earlier conversation again.
+- On macOS, the programs with the fake server got a proxy that refuses and logs
+  everything. They asked it for `github.com`, `api.github.com`, `chatgpt.com`,
+  `registry.npmjs.org`, `raw.githubusercontent.com`, and `downloads.claude.ai`, and
+  got none of them. A request that ignores the proxy would not be in that log.
+- Linux was a Docker container with Debian 13 on aarch64 and `--network none`, so
+  no request could leave it. It ran with `--security-opt seccomp=unconfined`,
+  because the default of Docker does not let bubblewrap start. No login was copied
+  into it.
+
 ## Can an operation be blocked before it happens?
 
 | | Claude Code | Codex | OpenCode |
@@ -48,6 +73,23 @@ with HTTP 429.
 In every case the checks after the agent exits still decide the result. A hook
 sees only what the agent reports to it. A command can start other programs, and
 a hook sees only the command line.
+
+## Can a conversation be resumed?
+
+| | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 | OpenCode 1.19.6 |
+| --- | --- | --- | --- | --- |
+| Can Nook resume it | Yes | Yes | Yes, if it checks the record first | From the same directory only |
+| The ID | Nook chooses it: `--session-id <uuid>` | Codex chooses it: `thread.started` of `--json`, or `session_id` of a hook | Nook chooses it: `-s ses_<anything>` | OpenCode chooses it: `sessionID` of `--format json` |
+| Resume | `--resume <ID>` | `codex exec <options> resume <ID> -- "<prompt>"` | `run --standalone -s <ID>` | `run -s <ID>` |
+| Started without a terminal, continued with one, and the other way round | Yes, both | Yes, both | Yes, both | Not tried |
+| Killed while a command ran | Remembers | Remembers | Remembers | Remembers |
+| The record | One file, removed 30 days after its last change | One file, never removed as far as was found | In a database, never removed as far as was found | In a database, never removed as far as was found |
+| The record is gone | Ends at once, exit code 1 | Ends at once, exit code 1 | **Starts a new conversation without a word, exit code 0** | Ends at once, exit code 1 |
+| Nook can see that before the start | Yes, from the file | Yes, from the file | Yes, with `session export <ID>` | Not tried |
+| Resumed from another directory | Works, in the new directory | Works, in the old directory | Works, in the old directory | Hangs |
+
+Sections 1.6, 2.6, 3.5, and 4.6 have the details, and what each agent must be
+given again. No agent keeps the hooks of Nook from the earlier run.
 
 ## 1. Claude Code
 
@@ -300,6 +342,164 @@ reason on stderr whenever it is not sure, and never print half a JSON object.
 - `--no-session-persistence` keeps the transcript out of `~/.claude/projects`,
   but the subagents of the run still left their `.meta.json` files there.
   **tried**.
+
+#### Resuming
+
+With Claude Code 2.1.358. "Tried" means macOS here. What was also tried on Linux
+is listed at the end.
+
+- `--resume <ID>` goes on with the conversation, under the same ID and in the same
+  file. `SessionStart` has `"source": "resume"`. **tried**, with the login:
+
+```
+claude --print ... --session-id <ID> -- "Remember the word quince. ..."
+claude --print ... --resume <ID> -- "Which word? ..."        # quince
+```
+
+- What Nook adds today can stay in front of the user's `args`, with `--resume <ID>`
+  where a first run has `--session-id <ID>`. **tried**:
+  `claude --settings <file> --resume <ID> --print --restricted --tools Read,Bash --permission-mode acceptEdits --allowedTools 'Bash(echo *)' -- "<prompt>"`.
+- **Every option has to be given again.** Without `--settings`, a resumed session
+  had no sandbox: a script that the first run could not let write in `/private/tmp`
+  wrote there. With it, the hooks ran and the sandbox refused as before. The
+  permission mode went back to `default`. The model stayed the one of the
+  conversation, until `--model` named another. **tried**. The docs list
+  `--settings`, `--tools`, `--allowedTools`, `--mcp-config`, `--add-dir`, and more.
+  **docs** (https://code.claude.com/docs/en/sessions).
+- A conversation from `--print` went on in a terminal (`claude --resume <ID> -- "<prompt>"`)
+  and one from a terminal went on with `--print`. **tried**, with the fake server.
+  In a terminal, the question about trust of section 1.5 comes first, also for a
+  resume. **tried**.
+- `--resume` needs a prompt with `--print`. Without one: exit code 1 and
+  `No deferred tool marker found in the resumed session. ... Provide a prompt to continue the conversation.`
+  **tried**.
+- `--session-id` with an ID that has a record: exit code 1 and
+  `Session ID <ID> is already in use.` So a retry needs a new ID. **tried**.
+- `--fork-session` copies the conversation into a new one and leaves the old record
+  as it is. Only with it may `--session-id` stand next to `--resume`, and it then
+  names the copy. **tried**.
+
+After an interruption. **tried**, with the fake server:
+
+- After `SIGKILL` while a command ran, the model got the old prompt and, as the
+  result of the command, `[Tool call interrupted: the session ended before this call's result was recorded, so its outcome is unknown. ...]`.
+  After `SIGTERM` (exit code 143) it got `This command was cut off: it was killed while Claude Code was shutting down ...`.
+- Killed 0.15 s and 0.3 s after the start, there was no record, and `--resume` ended
+  as for an unknown ID. After 0.6 s there was one. So a run that was stopped at its
+  very start cannot be resumed, although Nook knows its ID.
+- While the first run still worked, a second `--resume` of the same ID was not
+  refused. Afterwards the messages of the second one were missing from the
+  conversation. Nook must not resume a run that has not ended.
+
+#### The record
+
+- It is `<config>/projects/<directory>/<ID>.jsonl`, where `<config>` is `~/.claude`
+  or `CLAUDE_CONFIG_DIR`, and `<directory>` is the working directory with a `-` for
+  each character that is no letter and no digit. A hook gets the path as
+  `transcript_path`. Large results of tools are in a directory `<ID>/` next to it.
+  **tried**.
+- **It is removed 30 days after its last change.** The time of the file counts, so a
+  resume starts the 30 days again. Files of 31 and 40 days were gone, one of 29 days
+  stayed. The setting is `cleanupPeriodDays`, at least 1. **tried**, **docs**
+  (https://code.claude.com/docs/en/settings-reference#cleanupperioddays).
+- About 5 s after the start of a session, Claude Code removes the old records of
+  **all** projects. Sessions that ended earlier removed nothing. **tried**, with
+  `--debug-file`.
+- With `--restricted`, as in the template of Nook, a run removes nothing:
+  `Skipping retention cleanup: userSettings source is disabled (--setting-sources) and no enabled source provides cleanupPeriodDays.`
+  But the user's own sessions do, also in other projects. **tried**.
+- With `cleanupPeriodDays` in `--settings`, a restricted run did remove records, by
+  that number. So Nook must never add this key: it is about the records of all
+  projects. **tried**.
+- A record of 40 days that was resumed stayed, because the resume changed the file
+  before the removal. The one next to it was gone. **tried**.
+- There is none after `--no-session-persistence` (**tried**), and with
+  `CLAUDE_CODE_SKIP_PROMPT_HISTORY` in the environment (**docs**). `claude purge`
+  removes those of a project (**docs**).
+
+What a resume does when something is wrong. **tried**:
+
+| The record | Result |
+| --- | --- |
+| Missing | Exit code 1 after 0.7 s, `No conversation found with session ID: <ID>` on stderr. With `stream-json`, also a `result` with `"subtype": "error_during_execution"` and `"num_turns": 0`. No request to the model, and **no hook runs**, not even `SessionStart`. |
+| Empty, not JSON, or not readable | The same |
+| The last line is cut off | Resumed |
+| The first half is missing | Resumed with what is left, without a word |
+| No line of the type `user` or `assistant` | **Exit code 0, and the model remembers nothing** |
+| In the directory of another project | Resumed. The ID is looked for in the current project first, then in all others (**docs**). |
+| In two other projects | As if it was missing |
+| The directory in which the conversation started is gone | Resumed |
+| Resumed from another worktree or another directory | Resumed. The commands run in the new directory, and the old file is continued. |
+| Started with the login of a plan, resumed with an API key | Resumed. The docs know a refusal, `This session was started with <sign-in>, ...`, and `--allow-account-switch` against it. It did not appear here. |
+
+So **Nook can see before the start that a record is gone.** It has the path from
+the hook of the last run. A record is there if that file can be read and has a line
+of the type `user` or `assistant`. That finds every case of the table in which
+nothing is remembered. What it does not find, or finds wrongly:
+
+- A record that is removed between the check and the start. So check when the agent
+  starts and not when the task is queued, and still expect exit code 1 without a
+  `SessionStart`.
+- A record without its first half.
+- A file that was moved to another project. Claude Code would find it by its ID,
+  and Nook would say that it is gone.
+
+Waiting for the agent to end is not enough either: it does not show a record
+without messages.
+
+Older versions looked for an ID only in the current project and its worktrees
+(before 2.1.223, **docs**, https://code.claude.com/docs/en/cli-reference).
+
+**Tried on Linux**, with the same results: `--session-id` and `--resume`, the hooks,
+an ID without a record, another directory, `SIGKILL` while a command ran, a terminal
+in both directions, the sandbox on a resume (`Read-only file system`), and the
+removal after 30 days with and without `--restricted`.
+
+#### The tokens of a resumed conversation
+
+The first request of a resumed conversation has all of it again. **tried**, with
+the login, on copies of the transcripts of three finished tasks of Nook
+(`claude-opus-5-6`, 2.1.356). Each got the same small correction in the state in
+which the task had ended: simplify the one doc comment of the change that is
+hardest to understand. The new conversations got the text of the task and the
+correction, as a retry does.
+
+| | #470, OpenCode | #472, Ruby | #473, usage of Codex |
+| --- | --- | --- | --- |
+| Tokens at the end of the task | 122,211 | 237,290 | 343,952 |
+| **Resumed: tokens of the first request** | **123,666** | **230,995** | **335,943** |
+| New: tokens of the first request | 9,097 | 9,285 | 9,019 |
+| New: tokens in the conversation at the edit, two runs | 27,361 and 28,451 | 18,501 and 18,371 | 25,108 and 45,946 |
+| New, told to read every changed file in full: at the edit | 100,299 (11 files) | 90,817 (10 files) | 338,937 (33 files) |
+| Cost of the resumed run | $1.05 | $1.84 | $2.71 |
+| Cost of the new runs | $0.21 and $0.23 | $0.15 and $0.14 | $0.21 and $0.42 |
+| Cost of the new run that reads everything | $0.84 | $0.79 | $2.92 |
+
+```
+claude --print --restricted --strict-mcp-config --tools Read,Glob,Grep,Edit,Write,Bash \
+  --permission-mode acceptEdits --output-format stream-json --verbose \
+  --resume <copy of the transcript>.jsonl --fork-session -- "<correction>"
+```
+
+- Tokens are `input_tokens`, `cache_creation_input_tokens`, and
+  `cache_read_input_tokens` of a request together. The cost is what Claude Code
+  computes, not what a plan counts. All runs made one edit and ended without an
+  error. The resumed side ran once for each task, because its first request does not
+  vary by chance.
+- **For a small correction, a new conversation needed between a thirteenth and a
+  quarter of the tokens of the resumed one.** It finds the place with a few searches. Only one that reads
+  all of the change again comes near, or above. What the numbers do not show is
+  whether a new conversation decides differently, because it does not know why the
+  change is as it is.
+- The resumed conversations were hours old, so all but 8,624 tokens were written to
+  the cache again. A second resume right after that read 126,905, 231,721, and
+  336,696 tokens from the cache, wrote 229 to 351, and cost $0.03 to $0.07. The
+  cache had the kind that lasts one hour. So a resume soon after an interruption is
+  cheap, and one after a long wait for a limit of the plan is not.
+- `total_cost_usd` of a resumed run includes the cost of the conversation before it.
+- `--strict-mcp-config` leaves out the MCP servers of the user. A tiny prompt
+  without it, with two connectors of claude.ai, began with 95,454 tokens. How much
+  of that the connectors were was not measured.
 
 ### 1.7 Usage limits
 
@@ -661,7 +861,8 @@ limit runs out. With `onFailure = "block"`, a timeout blocks.
 
 - The program and `codex exec` build the same hook engine. **source**
   (`core/src/session/session.rs:1909`). The difference is the question about
-  trust at the start. Not tried, because the interactive program needs a login.
+  trust at the start. Not tried with hooks. The program itself runs without a login if
+  `config.toml` names a model provider of its own. **tried**, with codex-cli 0.180.0.
 - By default the interactive program talks to a shared app server in the
   background. `--no-daemon` runs without it. Whether hooks from `-c` reach a
   server that is already running is **not found**.
@@ -678,11 +879,76 @@ limit runs out. With `onFailure = "block"`, a timeout blocks.
  "permission_mode": "default", "source": "startup"}
 ```
 
-- `codex exec resume <SESSION_ID> "<prompt>"` goes on with the same thread, and
+- `codex exec resume <ID> "<prompt>"` goes on with the same thread, and
   `SessionStart` has `"source": "resume"`. The options of `exec` go before
   `resume`. **tried**.
 - The transcript is `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<local time>-<thread id>.jsonl`.
   **tried**.
+
+#### Resuming
+
+With codex-cli 0.180.0. "Tried" means macOS here.
+
+- **The ID cannot be chosen.** `codex exec --help` has no option for it. Nook reads
+  it from `thread.started`, which needs `--json`, or as `session_id` from the hook
+  `SessionStart`, which needs the trust of the user (section 2.2). **tried**.
+- `thread.started` comes before the record is written. Killed right after it, the ID
+  had no record. **tried**.
+- The arguments. `resume <ID>` comes after all options and before the prompt.
+  **tried**:
+
+```
+codex exec --json -c <hooks> -c <trust> --sandbox workspace-write resume <ID> -- "<prompt>"
+codex --no-daemon --sandbox workspace-write resume <ID> -- "<prompt>"     # in a terminal
+```
+
+  `--sandbox` after `resume` is an error of `codex exec` (exit code 2).
+- **The hooks have to be given again.** Without the `-c`, the resumed run ran its
+  commands and no hook was called. With them, `SessionStart` had
+  `"source": "resume"`, and `PreToolUse` ran. **tried**.
+- **The sandbox, the model, and the directory are saved with the conversation.**
+  Without `--sandbox`, a resume used the one of the last run, also when that was
+  `read-only`. A model given with `-m` and a directory given with `-C` stayed for the
+  next resume too. **tried**. So give `--sandbox` every time.
+- From another directory, the commands still ran in the directory of the
+  conversation. `-C <dir>` moves it. **tried**.
+- A conversation from `codex exec` went on in a terminal, and one from a terminal
+  went on with `codex exec resume`. **tried**, with `--no-daemon`.
+- After `SIGKILL` while a command ran, the resumed conversation still had the prompt.
+  **tried**.
+- While the first run still works, a second one is refused: exit code 1 and
+  `thread <ID> already has an active writer`. **tried**.
+
+The record is the file of the transcript above. The databases next to it, such as
+`state_5.sqlite`, are only an index: without them the resume still worked.
+**tried**.
+
+| The record | Result of `codex exec resume <ID>`, **tried** |
+| --- | --- |
+| Missing, or the ID is unknown | Exit code 1, `Error: thread/resume: thread/resume failed: no rollout found for thread id <ID> (code -32600)` on stderr, nothing on stdout. In a terminal: `No saved session found with ID <ID>.` |
+| Empty, not JSON, or without its first line | Exit code 1, `... is empty` or `... does not start with session metadata` |
+| The last line is cut off | Resumed |
+| Renamed, or moved to another day | As if it was missing |
+| Archived with `codex archive` | Exit code 1, `session <ID> is archived. Run codex unarchive <ID> ...` |
+| **The ID is not a UUID** | **A new conversation, exit code 0.** Codex takes it for a name and finds none. **source** (`exec/src/lib.rs:2496-2640`) |
+
+- Nothing that removes old records was **found** in the source (`rollout/src`,
+  `thread-store/src`), and a file with a time of almost two years ago was still there
+  after another run and could be resumed. **tried**. `codex delete` removes one. An
+  experimental feature, `local_thread_store_compression`, off by default, turns files
+  that are older than 7 days into `.jsonl.zst`. **source**
+  (`rollout/src/compression.rs:387`, `features/src/lib.rs:1757`).
+- **Nook can see before the start that a record is gone:** the file at the
+  `transcript_path` of the last run is there, and its first line has the type
+  `session_meta` and the ID. That finds every case of the table in which the resume
+  fails, also an archived one, whose file is moved to `archived_sessions/`. With the
+  compression turned on, the name ends in `.zst`. A record can still be removed between
+  the check and the start, but then Codex ends at once and says why. So the check is a
+  help and not a need, as long as Nook makes sure that the ID is a UUID.
+
+**Tried on Linux**, with the same results: the resume, an unknown ID, an ID that is no
+UUID, another directory, `SIGKILL` while a command ran, a terminal in both directions,
+and the sandbox on a resume. Not with hooks.
 
 ### 2.7 Usage limits
 
@@ -823,7 +1089,10 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
   user namespaces that anybody may create. Without them it warns that the sandbox
   "needs access to create user namespaces". WSL1 is not supported
   (`sandboxing/src/bwrap.rs:31-94`).
-- What happens to a command when the sandbox cannot start is **not found**.
+- When the sandbox cannot start, the command does not run. In a container with the
+  defaults of Docker, `codex exec --sandbox workspace-write` gave the model
+  `bwrap: No permissions to create a new namespace, ...` with exit code 1, and went on.
+  **tried on Linux**, with codex-cli 0.180.0.
 
 ### 2.9 Time of a hook
 
@@ -966,7 +1235,16 @@ go on without it. Nook also needs its own time limit inside the plugin.
   printed. **tried**, source (`run.ts:668-781`).
 - The exit code is 1 after a `session.error`, and 0 otherwise, also after a
   refusal. **tried**.
-- `-s, --session <id>` and `-c, --continue` go on with a session. **tried** (help).
+- `-s, --session <id>` and `-c, --continue` go on with a session. **tried**:
+  - `opencode run --format json -s <ID> "<prompt>"` remembered, also after `SIGKILL`
+    while a command ran.
+  - The ID cannot be chosen. An unknown one gives exit code 1 and
+    `Error: Session not found`.
+  - **From another directory, also another worktree of the same repository, the run
+    hung.** The model had answered, but nothing was printed until the run was stopped
+    after 45 s.
+  - The sessions are in `$XDG_DATA_HOME/opencode/opencode.db`. Nothing that removes
+    old ones was **found** in the source.
 - `opencode run` runs its server in its own process, with no port. There is no
   `--standalone` in 1.19.6. Only `--attach <url>` moves plugins and tools into a
   server process. **tried**, source (`run.ts:938-951`).
@@ -1188,7 +1466,7 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
 
 - `-s ses_<anything>` makes a new session with that ID if there is none. An ID
   that does not start with `ses` fails with exit code 1. **tried**. So Nook can
-  choose the ID.
+  choose the ID, and see "Resuming" below for what follows from it.
 - The plugin loads on the first request, so it did not see the `session.created`
   of the main session, only those of subagents. **tried**.
 - `run --format json` has the types `text`, `reasoning`, `tool_use`,
@@ -1198,6 +1476,44 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
 - The exit code is 1 after an `error` line, 0 after blocks and refusals, and 143
   after `SIGTERM`. **tried**.
 - `--attach`, `--port`, `--dir`, and `--pure` are gone. **tried** (help).
+
+#### Resuming
+
+- `opencode run --standalone --auto --format json -s <ID> -- "<prompt>"` starts a
+  conversation, and the same command goes on with it. The plugin of
+  `OPENCODE_CONFIG_CONTENT` was loaded and called on the resume too. **tried**,
+  without the `--`, and with and without `--auto`.
+- In a terminal: `opencode --standalone --session <ID> --prompt "<prompt>"`. It went on
+  with a conversation from `run`, and `run` went on with one from the terminal.
+  **tried**. So `--prompt` is also how the interactive program takes a first prompt.
+- **When the record is gone, the resume is a new conversation, with exit code 0 and
+  without a word.** This was so for an unknown ID, a deleted database, a deleted
+  session, and a run that was killed 0.4 s after its start. **tried**. So Nook cannot
+  find out from the end of the agent.
+- **Nook can see it before the start:** `opencode session export <ID> --standalone`
+  has exit code 1 and `Session not found: <ID>` if there is none, from every directory.
+  If there is one, it prints all of it, so throw stdout away. It took 0.36 to 0.48 s
+  in five runs. `opencode session list` shows only the sessions of the current
+  project, and without `--standalone` it started the background server. **tried**.
+  Between the check and the start, a session can still be deleted.
+- After `SIGKILL` while a command ran, the next run still had the prompt and the call.
+  **tried**.
+- **The commands of a resumed session run in the directory in which it started**, also
+  when `run` was started in another one. **tried**. So Nook must not resume a session
+  in another worktree.
+- The model can change on the way: with `ANTHROPIC_API_KEY` in the environment, the
+  interactive program switched the session from the model of the configuration to one
+  of Anthropic, and the next `run` tried to use that. **tried on Linux**, without a
+  network. `-m` names the model for a run (**tried**, help only).
+- While the first run still worked, a second one was not refused. Both went on, and no
+  message was lost. **tried**, once.
+- The sessions are in `$XDG_DATA_HOME/opencode/opencode.db`. Nothing that removes old
+  ones was **found** in the source, and one whose times were set back by 400 days was
+  still there after another run. **tried**.
+
+**Tried on Linux**, with the same results: the resume, an unknown ID, `session export`
+without a record, another directory, `SIGKILL` while a command ran, and a terminal in
+both directions. Not with a plugin.
 
 ### 4.7 The sandbox
 
@@ -1362,18 +1678,55 @@ These follow from the results above. They are not decisions of those issues.
   `"apiError": "usage_limit_reached"`, `"status": "rejected"`, and `resetsAt`.
   `"error": "rate_limit"` alone is no proof, because it can also mean a short wait.
 
+- **#484** (resuming, Claude Code). It can always be resumed while its record is
+  there.
+  - Start with `--session-id <uuid>`, resume with `--resume <ID>`, and give everything
+    else again, above all `--settings` with the hooks and the sandbox (section 1.6).
+  - Tell before the start **and** at the end that the record is gone. Read the file at
+    `transcript_path` just before the agent starts: it needs a line of the type `user`
+    or `assistant`. If the agent still ends with exit code 1 and no `SessionStart`
+    arrived, the record is gone as well, or another start error is on stderr. One of
+    the two alone misses a case: the check misses a record that is removed right after
+    it, and the end of the agent does not show a record without messages.
+  - It cannot be resumed when the last run was stopped in its first moments, when 30
+    days have passed since its last message, and with `--no-session-persistence` in the
+    `args`. A user can have `--session-id`, `--resume`, or `--continue` in the `args`
+    too, which then collides with that of Nook.
+  - A retry needs a new ID. Resume only after the last run has ended.
+  - A resume is not cheaper by itself. After more than an hour it reads the whole
+    conversation again at the full price, and a new conversation needed far fewer
+    tokens for a small correction. Its worth is what the agent remembers.
+- **#486** (resuming, Codex and OpenCode 2).
+  - Codex can be resumed. Take the ID from `session_id` of the hook if the hooks are
+    trusted, and otherwise from `thread.started`, which needs `--json` in the `args`. The
+    template of Nook does not have it. Without both, the ID is not known, and only a
+    retry is left. Put `resume <ID>` after the options and in front of the `--`. Accept
+    only a UUID as ID.
+  - OpenCode 2.6.7 can be resumed with `-s`, with an ID that Nook chooses. Nook can
+    rely on it only with `session export <ID> --standalone` before each resume, because a
+    missing record is not reported.
+
 ## 7. Not tried and not found
 
-- Linux, for every agent. What is said about it comes from the docs and the
-  source.
+- Linux, for every agent, except for resuming (sections 1.6, 2.6, and 4.6) and one
+  case of the sandbox of Codex (section 2.8). What is said about the rest comes from
+  the docs and the source.
+- Resuming, for every agent: after a real usage limit, after the conversation was
+  compacted, and with a version older than the one that wrote the record.
+- Resuming Claude Code: a terminal with the login of a plan, only with the fake server;
+  another account of a plan; on Linux, everything that needs a login, the damaged
+  records, two runs at once, and the tokens.
+- Resuming Codex and OpenCode: a real model and a real login, so also their tokens; the
+  hooks of Codex and the plugin of OpenCode on Linux; damaged records and two runs at
+  once on Linux; OpenCode 1.19.6 in a terminal and on Linux.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
-- Codex: the interactive program, hooks in subagents and for MCP tools, a real
+- Codex: hooks in the interactive program, in subagents, and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and
   which files `codex app-server` leaves behind, whether hooks
-  from `-c` reach a shared background server, a commit in a linked worktree in the
-  sandbox, and commands on Linux when the sandbox cannot start.
+  from `-c` reach a shared background server, and a commit in a linked worktree in the
+  sandbox.
 - OpenCode: real answers of Anthropic and OpenAI at a limit, MCP tools, an answer
   to `permission.asked` from a plugin or the server, the interactive program of
-  2.6.7, and the shell commands of the user in 2.6.7.
+  2.6.7 (but see section 4.6 for resuming), and the shell commands of the user in 2.6.7.

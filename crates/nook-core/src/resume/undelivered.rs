@@ -147,6 +147,7 @@ mod tests {
         Event::ProcessGroupStarted(ProcessGroupStarted {
             pgid: 7,
             boot_id: "b007".to_owned(),
+            beside: None,
         })
     }
 

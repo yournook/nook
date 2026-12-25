@@ -215,6 +215,7 @@ fn crashing_daemon_fixture() {
                 ProcessGroupStarted {
                     pgid,
                     boot_id: boot_id().expect("the boot ID should be read"),
+                    beside: None,
                 },
             )
             .expect("the group should be recorded");

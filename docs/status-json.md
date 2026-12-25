@@ -165,7 +165,8 @@ If the command fails, for example because the task does not exist, it prints not
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "gates_during": null
       }
     ],
     "start": {

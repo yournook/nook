@@ -87,8 +87,8 @@ pub struct TaskVariables<'a> {
 /// The variables that only a check gets.
 #[derive(Debug, Clone, Copy)]
 pub struct CheckVariables<'a> {
-    /// `NOOK_DIFF`, the absolute path of the task's diff.
-    pub diff: &'a Path,
+    /// `NOOK_DIFF`, the absolute path of the task's diff. Unset if there is none yet.
+    pub diff: Option<&'a Path>,
     /// `NOOK_CHECK_DIR`, the absolute path of an empty directory outside the
     /// worktree, for the files that the check writes.
     pub dir: &'a Path,
@@ -333,14 +333,17 @@ impl Environment {
             .env(worktree, task.worktree)
             .env(project, task.project.as_str())
             .env(branch, task.branch);
-        match task.check {
-            Some(check) => command.env(diff, check.diff).env(dir, check.dir),
-            None => command.env_remove(diff).env_remove(dir),
-        };
-        match task.check.and_then(|check| check.stopped) {
-            Some(path) => command.env(stopped, path),
-            None => command.env_remove(stopped),
+        for (name, path) in [
+            (diff, task.check.and_then(|check| check.diff)),
+            (dir, task.check.map(|check| check.dir)),
+            (stopped, task.check.and_then(|check| check.stopped)),
+        ] {
+            match path {
+                Some(path) => command.env(name, path),
+                None => command.env_remove(name),
+            };
         }
+        command
     }
 }
 

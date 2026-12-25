@@ -131,6 +131,7 @@ impl Fixture {
                 hooks: &self.hooks,
                 refs: &RefWatch::default(),
                 watch: &Watch::default(),
+                during: None,
             },
             cancel,
             std::future::ready(true),

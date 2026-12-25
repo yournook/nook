@@ -1,0 +1,989 @@
+//! Running fast gates when an agent is about to end, and sending it back if they do not pass.
+//!
+//! An agent that broke the formatting would otherwise find out only after it ended. Only the gates
+//! with `during = true` run, and only for an agent whose kind has a [`Hook`](crate::operation::Hook)
+//! that can [send it back](nook_agent::Hook::send_back). They run beside the agent, which waits for
+//! the answer, on the files as they are in the worktree then.
+//!
+//! The result decides nothing about the task and is not kept as one of a check: after the agent has
+//! ended, [`crate::check`] runs every gate as if there had been none before.
+//!
+//! Nothing here keeps an agent from ending. It ends if a gate cannot run or takes too long, if the
+//! project is stopped, and if it was sent back [`MOST`] times already in the run.
+//!
+//! The run of the agent owns the gates. When the agent is over, however that came, the gate that
+//! runs is stopped before the task goes on. So its group is recorded together with that of the
+//! agent ([`ProcessGroupStarted::beside`]), and the next daemon can stop both after a crash.
+
+pub(crate) mod event;
+
+use std::fmt::Write as _;
+use std::time::Duration;
+
+use nook_agent::Kind;
+use serde::{Deserialize, Serialize};
+use tokio::process::Command;
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::time::{Instant, sleep_until};
+
+use crate::Error;
+use crate::agent::AgentRun;
+use crate::check;
+use crate::config::Gate;
+use crate::environment::{CheckVariables, Environment};
+use crate::error::{describe, describe_exit};
+use crate::event::{AgentSentBack, GateWithoutResult, ProcessGroupStarted};
+use crate::exclusive::{Line, Place};
+use crate::limit;
+use crate::operation::{Answer, Asking, Refusal};
+use crate::private;
+use crate::retry::output::{FailedGate, FailedGates};
+use crate::step::{self, End, Ended, StepCommand, Surroundings};
+use crate::store::{EventStore, Stores};
+use crate::supervisor::Supervisor;
+use crate::task_log;
+
+/// How often an agent is sent back at most in one run. It has nothing to do with `[retry]`.
+pub const MOST: usize = 3;
+
+/// How long all gates may take together each time that the agent is about to end, with the wait for
+/// the turn of an exclusive one. So one that hangs does not use up the time of the agent.
+const LIMIT: Duration = Duration::from_mins(5);
+
+/// How long the agent waits for the answer: the limit, and time to stop a gate that reached it.
+pub(crate) const ANSWER_LIMIT: Duration = LIMIT.saturating_add(Duration::from_secs(30));
+
+/// The gates that run when the agent of a run is about to end, and what they need.
+#[derive(Debug)]
+pub struct During<'a> {
+    /// At least one, in the order in which the checks run.
+    gates: Vec<&'a Gate>,
+    /// That of the project, which the checks get too.
+    environment: &'a Environment,
+    stores: &'a Stores,
+    line: &'a Line,
+    /// [`LIMIT`], but for a test.
+    limit: Duration,
+}
+
+impl<'a> During<'a> {
+    /// Those of `gates` that run then, or `None` if there is none.
+    pub(crate) fn new(
+        gates: &'a [Gate],
+        environment: &'a Environment,
+        stores: &'a Stores,
+        line: &'a Line,
+    ) -> Option<Self> {
+        let gates = chosen(gates);
+        (!gates.is_empty()).then_some(Self {
+            gates,
+            environment,
+            stores,
+            line,
+            limit: LIMIT,
+        })
+    }
+}
+
+/// The directories for the logs of these gates, in that of the run: one for each time that the
+/// agent can be sent back.
+pub(crate) fn log_dirs() -> impl Iterator<Item = String> {
+    (1..=MOST).map(log_dir)
+}
+
+fn log_dir(time: usize) -> String {
+    format!("during-{time}")
+}
+
+/// Those of `gates` that run before an agent ends, in the order in which the checks run.
+fn chosen(gates: &[Gate]) -> Vec<&Gate> {
+    let mut gates = check::in_order(gates);
+    gates.retain(|gate| gate.during);
+    gates
+}
+
+/// The name of the gate among `gates` that ran as `step` before an agent ended, or `None` if it is
+/// another step.
+pub(crate) fn gate_name(gates: &[Gate], step: &str) -> Option<String> {
+    let (_, check) = step.strip_prefix("during-")?.split_once('/')?;
+    let mut steps = (1..).map(task_log::check_step).zip(chosen(gates));
+    let (_, gate) = steps.find(|(step, _)| step == check)?;
+    Some(gate.name.clone())
+}
+
+/// Lets the agent of `run` `work`, which is its step. Each time that it says through `asking` that
+/// it is about to end, the gates run, and it is sent back if one did not pass. `sent_back` counts
+/// that.
+///
+/// Once the work is over, no process of a gate is left. If one could not be stopped,
+/// [`Ended::stopped`] says so as for the agent itself, because it can still change the files.
+pub(crate) async fn beside(
+    supervisor: &Supervisor,
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    sent_back: &mut usize,
+    work: impl Future<Output = Result<Ended, Error>>,
+) -> Result<Ended, Error> {
+    let Some((during, asking)) = run.during.zip(asking) else {
+        return work.await;
+    };
+    let (over, is_over) = watch::channel(());
+    let work = async {
+        let done = work.await;
+        drop(over);
+        done
+    };
+    let mut beside = Beside {
+        supervisor,
+        run,
+        during,
+        sent_back,
+        is_over,
+        goes_on: None,
+    };
+    // In a box, because it is large and most agents need none of it.
+    let answers = Box::pin(beside.answer_all(asking.ends()));
+    let (done, ()) = tokio::join!(work, answers);
+    done.map(|ended| with_gate(ended, beside.goes_on))
+}
+
+/// How an agent `ended` beside which a gate `goes_on`, if that is so.
+fn with_gate(ended: Ended, goes_on: Option<Error>) -> Ended {
+    let stopped = ended.stopped.and(goes_on.map_or(Ok(()), Err));
+    Ended { stopped, ..ended }
+}
+
+/// What runs the gates beside an agent.
+struct Beside<'a> {
+    supervisor: &'a Supervisor,
+    run: &'a AgentRun<'a>,
+    during: &'a During<'a>,
+    sent_back: &'a mut usize,
+    /// Closed once the agent is over.
+    is_over: watch::Receiver<()>,
+    /// Why a gate could not be stopped, if that is so. Its group stays the recorded one, so no
+    /// other gate runs then.
+    goes_on: Option<Error>,
+}
+
+/// What became of a gate.
+enum Found {
+    Passed,
+    Failed(FailedGate),
+    /// Why it says nothing about the work.
+    NoResult(String),
+    /// Neither it nor another gate matters anymore.
+    Stop,
+}
+
+impl Beside<'_> {
+    /// Completes once the agent is over, also if it already was.
+    fn over(&self) -> impl Future<Output = ()> + use<> {
+        let mut is_over = self.is_over.clone();
+        async move { while is_over.changed().await.is_ok() {} }
+    }
+
+    async fn answer_all(&mut self, mut asked: mpsc::Receiver<oneshot::Sender<Answer>>) {
+        loop {
+            let answer_to = tokio::select! {
+                biased;
+                () = self.over() => return,
+                Some(answer_to) = asked.recv() => answer_to,
+            };
+            // The task is not quiet meanwhile.
+            self.run.watch.wait_for_nook(true);
+            let answer = self.answer().await;
+            self.run.watch.wait_for_nook(false);
+            let answer = answer.unwrap_or_else(|error| {
+                let (task, error) = (self.run.task.id, describe(&error));
+                tracing::warn!(%task, error, "the gates before the end of an agent did not run");
+                Answer::Allow
+            });
+            // The agent can be gone.
+            let _ = answer_to.send(answer);
+        }
+    }
+
+    /// Runs the gates, and says whether the agent may end.
+    async fn answer(&mut self) -> Result<Answer, Error> {
+        if *self.sent_back == MOST || self.goes_on.is_some() {
+            return Ok(Answer::Allow);
+        }
+        let mut store = self.during.stores.open(self.run.project)?;
+        let (gates, failed): (Vec<_>, _) = self.run_all(&mut store).await?.into_iter().unzip();
+        if gates.is_empty() {
+            return Ok(Answer::Allow);
+        }
+        let id = self.run.task.id;
+        tracing::info!(task = %id, ?gates, "an agent is sent back before it ends");
+        store.record_sent_back(id, AgentSentBack { gates })?;
+        *self.sent_back += 1;
+        Ok(Answer::Refuse(refusal(
+            &FailedGates(failed),
+            *self.sent_back,
+        )))
+    }
+
+    /// Runs every gate, and returns the names of those that did not pass and what they printed. One
+    /// without a result says nothing about the work, which is recorded.
+    async fn run_all(
+        &mut self,
+        store: &mut EventStore,
+    ) -> Result<Vec<(String, FailedGate)>, Error> {
+        let (task, during) = (self.run.task.id, self.during);
+        // The last group is that of the agent, also if a gate was the last one that could be
+        // recorded.
+        let group = store.history(task)?.process_group;
+        let agent = group.map(|group| ProcessGroupStarted {
+            pgid: group.beside.unwrap_or(group.pgid),
+            beside: None,
+            ..group
+        });
+        let deadline = Instant::now() + during.limit;
+        let mut failed = Vec::new();
+        for (number, &gate) in (1..).zip(&during.gates) {
+            let step = task_log::check_step(number);
+            let step = format!("{}/{step}", log_dir(*self.sent_back + 1));
+            let found = self.run_one(store, gate, &step, deadline, agent.as_ref());
+            let reason = match found.await {
+                Ok(Found::Passed) => continue,
+                Ok(Found::Failed(printed)) => {
+                    failed.push((gate.name.clone(), printed));
+                    continue;
+                }
+                Ok(Found::NoResult(reason)) => reason,
+                Ok(Found::Stop) => return Ok(Vec::new()),
+                Err(error) => describe(&error),
+            };
+            tracing::warn!(%task, gate = gate.name, reason, "a gate before an end has no result");
+            let gate = gate.name.clone();
+            // What the others found counts all the same.
+            if let Err(error) = store.record_no_result(task, GateWithoutResult { gate, reason }) {
+                tracing::error!(%task, error = describe(&error), "could not record that");
+            }
+        }
+        Ok(failed)
+    }
+
+    /// Runs `gate` as `step`, but not longer than until `deadline`. After it, `agent` is the
+    /// recorded group again.
+    async fn run_one(
+        &mut self,
+        store: &mut EventStore,
+        gate: &Gate,
+        step: &str,
+        deadline: Instant,
+        agent: Option<&ProcessGroupStarted>,
+    ) -> Result<Found, Error> {
+        let AgentRun { task, logs, .. } = *self.run;
+        let all = limit::show(self.during.limit);
+        let no_time = format!("it did not finish in the {all} that all gates get together");
+        // Kept until the gate is over.
+        let _turn = if gate.exclusive {
+            let Some(turn) = self.turn(deadline).await else {
+                let is_late = Instant::now() >= deadline;
+                return Ok(if is_late {
+                    Found::NoResult(no_time)
+                } else {
+                    Found::Stop
+                });
+            };
+            Some(turn)
+        } else {
+            None
+        };
+        if store.stop()?.is_some() {
+            return Ok(Found::Stop);
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Ok(Found::NoResult(no_time));
+        }
+        let mut command = self.command(gate, step)?;
+        command.beside = agent.map(|agent| agent.pgid);
+        let timeout = gate.timeout.min(left);
+        let (supervisor, over) = (self.supervisor, self.over());
+        let ended = step::run(supervisor, store, task.id, command, timeout, over).await?;
+        if ended.daemon_stopping {
+            return Ok(Found::Stop);
+        }
+        if let Err(error) = ended.stopped {
+            let gate = &gate.name;
+            let what =
+                format!("could not stop the gate {gate:?}, which ran before the agent ended");
+            self.goes_on = Some(Error::failed(what, error));
+            return Ok(Found::Stop);
+        }
+        if let Some(agent) = agent {
+            store.record_process_group(task.id, agent.clone())?;
+        }
+        Ok(match ended.end? {
+            End::Exited(status) if status.success() => Found::Passed,
+            End::Exited(status) => {
+                let log = |stream: &str| logs.join(format!("{step}.{stream}"));
+                let (stdout, stderr) = (log("stdout"), log("stderr"));
+                let files = Some([stdout.as_path(), &stderr]);
+                Found::Failed(FailedGate::read(&gate.name, &describe_exit(status), files))
+            }
+            End::TimedOut if timeout == gate.timeout => {
+                Found::NoResult(format!("it did not finish in {}", limit::show(timeout)))
+            }
+            End::TimedOut => Found::NoResult(no_time),
+            End::Interrupted | End::Finished => Found::Stop,
+        })
+    }
+
+    /// Waits until no other exclusive check runs, or returns `None` if the agent is over or
+    /// `deadline` has passed first. The gate may run until the returned place is dropped.
+    async fn turn(&self, deadline: Instant) -> Option<Place> {
+        let holder = (self.run.project.clone(), Some(self.run.task.id));
+        let place = self.during.line.join(holder);
+        while let Some(holder) = place.waits_for() {
+            tokio::select! {
+                biased;
+                () = self.over() => return None,
+                () = sleep_until(deadline) => return None,
+                () = place.ended(&holder) => {}
+            }
+        }
+        Some(place)
+    }
+
+    fn command(&self, gate: &Gate, step: &str) -> Result<StepCommand<'static>, Error> {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", &gate.command]);
+        let logs = self.run.logs.join(log_dir(*self.sent_back + 1));
+        private::create_dir(&logs)
+            .map_err(|error| Error::failed("could not create the log directory", error))?;
+        let dir = task_log::check_dir(self.run.logs, step);
+        let surroundings = Surroundings {
+            task: self.run.task,
+            project: self.run.project,
+            environment: self.during.environment,
+            logs: self.run.logs,
+            check: Some(CheckVariables {
+                diff: None,
+                dir: &dir,
+                stopped: None,
+            }),
+            is_trial: false,
+        };
+        let command = surroundings.apply(command, step, None)?;
+        task_log::create_check_dir(&dir)?;
+        Ok(command)
+    }
+}
+
+/// What the agent is told when it is sent back for the `time`th time, from 1.
+fn refusal(failed: &FailedGates, time: usize) -> Refusal {
+    let mut reason = "You are not done yet. Nook ran some of its gates on the files as they are \
+                      now in your worktree, and these did not pass:\n\n"
+        .to_owned();
+    reason.push_str(&failed.text(usize::MAX));
+    let mut instead = "Find out why, and fix the cause. Do not weaken a gate or a test to make it \
+                       pass. If you cannot fix it, say why and end."
+        .to_owned();
+    let _ = write!(
+        instead,
+        " Nook sends you back at most {MOST} times, and this is time {time}. After you have \
+         ended, it runs all gates again, and only that counts.\n\nYour next last message replaces \
+         the one that you just wrote. So repeat in it what a person has to know, also a note for \
+         them if you left one."
+    );
+    Refusal { reason, instead }
+}
+
+/// The gates that run before the agent of a run ends, as its details tell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatesDuring {
+    /// Whether the agent gets their result, and if not, why.
+    pub hears: HearsGates,
+    /// The names of the gates that did not pass each time that the agent was sent back, in order.
+    pub sent_back: Vec<Vec<String>>,
+    /// The gates that did not finish or could not run, each time in order.
+    pub no_result: Vec<GateWithoutResult>,
+}
+
+/// Whether an agent gets the result of gates before it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HearsGates {
+    Yes,
+    /// The agent has no `kind`, so Nook does not know how to tell it.
+    NoKind,
+    /// Nook cannot send agents of its kind back.
+    NoHook,
+    /// The user talks to the agent, which ends its turn after each answer.
+    Conversation,
+}
+
+impl GatesDuring {
+    /// Those of an agent of this `kind` that starts in a project with `gates`, or `None` if no gate
+    /// runs then. `talks` says whether the user talks to the agent.
+    pub(crate) fn of(gates: &[Gate], kind: Option<Kind>, talks: bool) -> Option<Self> {
+        let can_hear = kind.map(|kind| kind.hook().is_some_and(|hook| hook.send_back.is_some()));
+        let hears = match can_hear {
+            _ if talks => HearsGates::Conversation,
+            None => HearsGates::NoKind,
+            Some(false) => HearsGates::NoHook,
+            Some(true) => HearsGates::Yes,
+        };
+        let has_some = gates.iter().any(|gate| gate.during);
+        has_some.then(|| Self {
+            hears,
+            sent_back: Vec::new(),
+            no_result: Vec::new(),
+        })
+    }
+
+    /// What the user has to know about them, as a sentence without its start and its end.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let why = match self.hears {
+            HearsGates::Yes => {
+                let times: Vec<String> = { self.sent_back.iter() }
+                    .map(|gates| gates.join(", "))
+                    .collect();
+                let mut said = match times.len() {
+                    0 => "never sent back by a gate".to_owned(),
+                    1 => format!("sent back once by {}", times[0]),
+                    many => format!("sent back {many} times by {}", times.join("; ")),
+                };
+                for (at, none) in self.no_result.iter().enumerate() {
+                    // The same can be so each time that the agent is about to end.
+                    if !self.no_result[..at].contains(none) {
+                        let _ = write!(said, ". No result of {}: {}", none.gate, none.reason);
+                    }
+                }
+                return said;
+            }
+            HearsGates::NoKind => "it has no `kind`",
+            HearsGates::NoHook => "Nook cannot send agents of its kind back",
+            HearsGates::Conversation => "you talk to it",
+        };
+        format!("gets no result of a gate before it ends, because {why}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
+
+    use nook_agent::Kind;
+    use nook_test_support::{OTHER_AGENT, TempHome, run_until_stopped, wait_until_exists};
+    use tokio::sync::{mpsc, oneshot, watch};
+    use tokio::time::sleep;
+
+    use super::{
+        ANSWER_LIMIT, Beside, During, GatesDuring, HearsGates, LIMIT, MOST, gate_name, with_gate,
+    };
+    use crate::Error;
+    use crate::activity::Watch;
+    use crate::agent::AgentRun;
+    use crate::config::event::samples::sample_config;
+    use crate::config::{Agent, ConfigFile, Gate, OnFail};
+    use crate::environment::Environment;
+    use crate::event::{Event, GateWithoutResult, ProcessGroupStarted, ProcessesLeft, TaskCreated};
+    use crate::exclusive::Line;
+    use crate::operation::{Answer, Hooks, RefWatch};
+    use crate::step::{End, Ended};
+    use crate::stop::StoppedBy;
+    use crate::store::Stores;
+    use crate::store::fixture::{Fixture, created};
+    use crate::supervisor::Supervisor;
+    use crate::task::Task;
+
+    fn gate(name: &str, command: &str) -> Gate {
+        Gate {
+            name: name.to_owned(),
+            command: command.to_owned(),
+            timeout: Duration::from_mins(10),
+            on_fail: OnFail::Fail,
+            exclusive: false,
+            during: true,
+            file: ConfigFile::Project,
+        }
+    }
+
+    /// One that runs until it is stopped.
+    fn hangs() -> Gate {
+        gate("hangs", &format!("exec {}", run_until_stopped()))
+    }
+
+    /// A task whose agent is about to end, with the line of the exclusive checks.
+    struct Ending {
+        fixture: Fixture,
+        home: TempHome,
+        task: Task,
+        line: Line,
+        watch: Watch,
+    }
+
+    impl Ending {
+        fn new() -> Self {
+            let (fixture, home) = (Fixture::new(), TempHome::new());
+            let created = TaskCreated {
+                worktree: home.path().to_owned(),
+                ..created("nook/1")
+            };
+            let task = fixture.open().create_task(|_| created).unwrap();
+            Self {
+                fixture,
+                home,
+                task,
+                line: Line::default(),
+                watch: Watch::default(),
+            }
+        }
+
+        fn logs(&self) -> PathBuf {
+            let nook = &self.fixture.nook;
+            nook.task_logs(&self.fixture.project, self.task.id)
+        }
+
+        /// Lets `act` use what runs `gates`, which may take `limit` together, beside an agent that
+        /// was sent back `before` times. The agent is over already if `is_over`.
+        async fn beside<T>(
+            &self,
+            gates: &[Gate],
+            limit: Duration,
+            mut before: usize,
+            is_over: bool,
+            act: impl AsyncFnOnce(&mut Beside<'_>) -> T,
+        ) -> T {
+            let environment = Environment::from_iter([("PATH", "/usr/bin:/bin")]);
+            let stores = Stores::new(self.fixture.nook.clone());
+            let agent = Agent {
+                name: "fake".to_owned(),
+                kind: None,
+                prompt: "{task}".to_owned(),
+                command: "true".to_owned(),
+                args: Vec::new(),
+                interactive_args: None,
+                sandbox: None,
+                timeout: Duration::from_mins(1),
+                file: ConfigFile::Project,
+            };
+            let during = During::new(gates, &environment, &stores, &self.line).unwrap();
+            let during = During { limit, ..during };
+            let run = AgentRun {
+                task: &self.task,
+                project: &self.fixture.project,
+                agent: &agent,
+                prompt: None,
+                conversation: None,
+                if_gone: None,
+                environment: &environment,
+                logs: &self.logs(),
+                hooks: &Hooks::new(&self.fixture.nook, stores.clone()),
+                refs: &RefWatch::default(),
+                watch: &self.watch,
+                during: Some(&during),
+            };
+            let (over, watched) = watch::channel(());
+            let over = (!is_over).then_some(over);
+            let mut beside = Beside {
+                supervisor: &Supervisor::new(),
+                run: &run,
+                during: &during,
+                sent_back: &mut before,
+                is_over: watched,
+                goes_on: None,
+            };
+            let done = act(&mut beside).await;
+            drop(over);
+            done
+        }
+
+        /// What the agent is answered then. `None` is an error.
+        async fn answer(
+            &self,
+            gates: &[Gate],
+            limit: Duration,
+            before: usize,
+            is_over: bool,
+        ) -> Option<Answer> {
+            let act = async |beside: &mut Beside<'_>| beside.answer().await.ok();
+            self.beside(gates, limit, before, is_over, act).await
+        }
+
+        /// Whether a gate has made the file `name`.
+        fn has(&self, name: &str) -> bool {
+            self.home.path().join(name).exists()
+        }
+
+        /// The gates that did not pass each time that the agent was sent back.
+        fn sent_back(&self) -> Vec<Vec<String>> {
+            let events = self.fixture.open().events(self.task.id).unwrap();
+            let sent = events.into_iter().filter_map(|it| match it.event {
+                Event::AgentSentBack(sent) => Some(sent.gates),
+                _ => None,
+            });
+            sent.collect()
+        }
+
+        /// The gates without a result, each with the reason.
+        fn no_result(&self) -> Vec<(String, String)> {
+            let events = self.fixture.open().events(self.task.id).unwrap();
+            let without = events.into_iter().filter_map(|it| match it.event {
+                Event::GateWithoutResult(it) => Some((it.gate, it.reason)),
+                _ => None,
+            });
+            without.collect()
+        }
+
+        /// The process groups that were recorded, in order.
+        fn groups(&self) -> Vec<ProcessGroupStarted> {
+            let events = self.fixture.open().events(self.task.id).unwrap();
+            let groups = events.into_iter().filter_map(|it| match it.event {
+                Event::ProcessGroupStarted(group) => Some(group),
+                _ => None,
+            });
+            groups.collect()
+        }
+
+        /// Records the group `pgid`, which nothing here sends a signal to.
+        fn record_group(&self, pgid: u32, beside: Option<u32>) -> ProcessGroupStarted {
+            let group = ProcessGroupStarted {
+                pgid,
+                boot_id: crate::recovery::boot_id().unwrap(),
+                beside,
+            };
+            let mut store = self.fixture.open();
+            let recorded = store.record_process_group(self.task.id, group.clone());
+            recorded.unwrap();
+            group
+        }
+    }
+
+    /// What is recorded for `gate` with this `reason`.
+    fn without(gate: &str, reason: &str) -> (String, String) {
+        (gate.to_owned(), reason.to_owned())
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_was_sent_back_too_often_ends_without_another_gate() {
+        for (before, is_sent) in [(MOST - 1, true), (MOST, false)] {
+            let ending = Ending::new();
+            let fails = [gate("fmt", "touch ran; exit 1")];
+            let answer = ending.answer(&fails, LIMIT, before, false).await.unwrap();
+            assert_eq!(answer != Answer::Allow, is_sent, "{before}");
+            assert_eq!(ending.has("ran"), is_sent, "{before}");
+            assert_eq!(ending.sent_back().len(), usize::from(is_sent));
+        }
+    }
+
+    #[tokio::test]
+    async fn no_gate_starts_once_the_limit_of_all_is_used_up() {
+        let ending = Ending::new();
+        let fails = [gate("fmt", "touch ran; exit 1")];
+        let answer = ending.answer(&fails, Duration::ZERO, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        let logs = ending.logs().join("during-1");
+        assert!(!logs.exists(), "not even one that is stopped at once");
+        let reason = "it did not finish in the 0ms that all gates get together";
+        assert_eq!(ending.no_result(), [without("fmt", reason)]);
+    }
+
+    #[tokio::test]
+    async fn a_gate_that_hangs_does_not_get_more_than_the_limit_of_all() {
+        let ending = Ending::new();
+        let gates = [hangs(), gate("late", "touch late; exit 1")];
+        let limit = Duration::from_millis(200);
+        let answer = ending.answer(&gates, limit, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("late"));
+        let reason = "it did not finish in the 200ms that all gates get together";
+        let both = ["hangs", "late"].map(|gate| without(gate, reason));
+        assert_eq!(ending.no_result(), both);
+    }
+
+    #[tokio::test]
+    async fn a_gate_that_took_too_long_says_nothing_and_the_others_still_count() {
+        let ending = Ending::new();
+        let slow = Gate {
+            timeout: Duration::from_millis(200),
+            ..hangs()
+        };
+        let gates = [gate("lint", "exit 1"), slow, gate("fmt", "exit 1")];
+        let answer = ending.answer(&gates, LIMIT, 0, false).await.unwrap();
+        assert_ne!(answer, Answer::Allow);
+        assert_eq!(ending.sent_back(), [["lint", "fmt"]]);
+        let reason = "it did not finish in 200ms";
+        assert_eq!(ending.no_result(), [without("hangs", reason)]);
+    }
+
+    #[tokio::test]
+    async fn a_gate_that_cannot_run_does_not_hide_what_the_others_found() {
+        let ending = Ending::new();
+        // Its log file cannot be created.
+        let log = ending.logs().join("during-1/check-2.stdout");
+        std::fs::create_dir_all(log).unwrap();
+        let gates = ["fmt", "lint", "test"].map(|name| gate(name, "exit 1"));
+        let answer = ending.answer(&gates, LIMIT, 0, false).await.unwrap();
+        assert_ne!(answer, Answer::Allow);
+        assert_eq!(ending.sent_back(), [["fmt", "test"]]);
+        let [(gate, reason)] = &ending.no_result()[..] else {
+            panic!("{:?}", ending.no_result());
+        };
+        assert_eq!(gate, "lint");
+        assert!(reason.contains("check-2.stdout"), "{reason}");
+    }
+
+    #[tokio::test]
+    async fn an_agent_ends_without_another_gate_if_one_of_them_goes_on() {
+        let ending = Ending::new();
+        let act = async |beside: &mut Beside<'_>| {
+            beside.goes_on = Some(Error::other("it goes on"));
+            beside.answer().await.unwrap()
+        };
+        let fails = [gate("fmt", "touch ran; exit 1")];
+        let answer = ending.beside(&fails, LIMIT, 0, false, act).await;
+        assert_eq!(answer, Answer::Allow);
+        assert!(!ending.has("ran"));
+    }
+
+    #[test]
+    fn a_gate_that_goes_on_counts_like_a_rest_of_the_agent() {
+        let ended = |stopped| Ended {
+            end: Ok(End::Finished),
+            duration: Duration::ZERO,
+            daemon_stopping: false,
+            stopped,
+        };
+        for (agent, gate, expected) in [
+            (None, None, None),
+            (None, Some("gate"), Some("gate")),
+            (Some("agent"), None, Some("agent")),
+            (Some("agent"), Some("gate"), Some("agent")),
+        ] {
+            let agent = agent.map_or(Ok(()), |it| Err(Error::other(it)));
+            let both = with_gate(ended(agent), gate.map(Error::other));
+            let said = both.stopped.err().map(|error| error.to_string());
+            assert_eq!(said.as_deref(), expected);
+        }
+    }
+
+    #[test]
+    fn what_a_gate_before_the_end_left_has_the_name_of_the_gate() {
+        let build = Gate {
+            during: false,
+            ..gate("build", "true")
+        };
+        let gates = [build, gate("fmt", "true"), gate("lint", "true")];
+        for (step, name) in [
+            ("during-1/check-1", Some("fmt")),
+            ("during-2/check-2", Some("lint")),
+            ("during-1/check-3", None),
+            ("check-1", None),
+            ("agent", None),
+        ] {
+            assert_eq!(gate_name(&gates, step).as_deref(), name, "{step}");
+        }
+
+        let ending = Ending::new();
+        let (id, mut store) = (ending.task.id, ending.fixture.open());
+        let config = Event::ConfigRecorded(sample_config());
+        store.record(id, config).unwrap();
+        for step in ["during-1/check-1", "agent"] {
+            let left = ProcessesLeft {
+                step: step.to_owned(),
+                processes: Vec::new(),
+            };
+            store.record_processes_left(id, left).unwrap();
+        }
+        let left = store.history(id).unwrap().left_running;
+        let named: Vec<_> = left.iter().map(|it| (&*it.step, &*it.name)).collect();
+        assert_eq!(named, [("during-1/check-1", "test"), ("agent", "agent")]);
+    }
+
+    #[tokio::test]
+    async fn no_gate_starts_in_a_stopped_project() {
+        let ending = Ending::new();
+        let mut store = ending.fixture.open();
+        store.stop_project(StoppedBy::User, None).unwrap();
+        let fails = [gate("fmt", "touch ran; exit 1")];
+        let answer = ending.answer(&fails, LIMIT, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("ran"));
+        assert_eq!(ending.no_result(), []);
+    }
+
+    #[tokio::test]
+    async fn an_exclusive_gate_runs_only_when_no_other_one_does() {
+        let ending = Ending::new();
+        let other = || ("other".parse().unwrap(), None);
+        let has_turn = ending.line.join(other());
+        let exclusive = [Gate {
+            exclusive: true,
+            ..gate("fmt", "touch ran; exit 1")
+        }];
+        let limit = Duration::from_millis(200);
+        let answer = ending.answer(&exclusive, limit, 0, false).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        let reason = "it did not finish in the 200ms that all gates get together";
+        assert_eq!(ending.no_result(), [without("fmt", reason)]);
+        // An agent that is over waits for no turn.
+        let answer = ending.answer(&exclusive, LIMIT, 0, true).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        assert_eq!(ending.no_result().len(), 1, "that says nothing about it");
+        assert!(!ending.has("ran"), "another one has the turn");
+
+        let any = [gate("lint", "touch lint; exit 1")];
+        ending.answer(&any, LIMIT, 0, false).await.unwrap();
+        assert!(ending.has("lint"), "one that is not exclusive needs none");
+
+        drop(has_turn);
+        ending.answer(&exclusive, LIMIT, 0, false).await.unwrap();
+        assert!(ending.has("ran"));
+        let next = ending.line.join(other());
+        assert_eq!(next.waits_for(), None, "the turn is given back");
+    }
+
+    #[tokio::test]
+    async fn a_gate_that_is_stopped_with_the_agent_does_not_count() {
+        let ending = Ending::new();
+        let gates = [gate("fmt", "exit 1"), hangs()];
+        // If the gate went on, it would reach the limit, and the other one would count.
+        let limit = Duration::from_secs(10);
+        let answer = ending.answer(&gates, limit, 0, true).await;
+        assert_eq!(answer, Some(Answer::Allow));
+        assert_eq!(ending.sent_back().len(), 0);
+        assert_eq!(ending.no_result(), []);
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_waits_for_its_gates_is_not_quiet() {
+        let ending = Ending::new();
+        std::fs::create_dir_all(ending.logs()).unwrap();
+        std::fs::write(ending.logs().join("agent.stdout"), "").unwrap();
+        ending.watch.follow(ending.logs());
+        let last_operation = || ending.watch.activity().unwrap().last_operation;
+        assert_eq!(last_operation(), None);
+        let waits = format!("touch runs; {}", wait_until_exists("go"));
+        let gates = [gate("fmt", &waits)];
+
+        let (asks, asked) = mpsc::channel(1);
+        let (answer_to, answer) = oneshot::channel();
+        asks.send(answer_to).await.unwrap();
+        let look = async {
+            while !ending.has("runs") {
+                sleep(Duration::from_millis(5)).await;
+            }
+            let now = SystemTime::now();
+            assert!(last_operation() >= Some(now), "it waits all the time");
+            std::fs::write(ending.home.path().join("go"), "").unwrap();
+            assert_eq!(answer.await.unwrap(), Answer::Allow);
+            let over = SystemTime::now();
+            assert!(last_operation() <= Some(over), "it goes on by itself");
+        };
+        let act = async |beside: &mut Beside<'_>| {
+            tokio::select! {
+                () = beside.answer_all(asked) => panic!("the agent is not over"),
+                () = look => {}
+            }
+        };
+        ending.beside(&gates, LIMIT, 0, false, act).await;
+    }
+
+    #[tokio::test]
+    async fn after_a_gate_the_group_of_the_agent_is_the_recorded_one_again() {
+        let ending = Ending::new();
+        let agent = ending.record_group(1_000_000, None);
+
+        let gates = [gate("fmt", "true"), gate("lint", "true")];
+        ending.answer(&gates, LIMIT, 0, false).await.unwrap();
+
+        let groups = ending.groups();
+        assert_eq!(groups.len(), 5, "{groups:?}");
+        for at in [0, 2, 4] {
+            assert_eq!(groups[at], agent);
+        }
+        for at in [1, 3] {
+            assert_eq!(groups[at].beside, Some(agent.pgid));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_group_of_the_agent_is_known_also_if_that_of_a_gate_is_the_last_one() {
+        let ending = Ending::new();
+        ending.record_group(1_000_001, Some(1_000_000));
+
+        let gates = [gate("fmt", "true")];
+        ending.answer(&gates, LIMIT, 0, false).await.unwrap();
+
+        let groups = ending.groups();
+        assert_eq!(groups[1].beside, Some(1_000_000));
+        assert_eq!((groups[2].pgid, groups[2].beside), (1_000_000, None));
+    }
+
+    #[test]
+    fn whether_an_agent_hears_of_gates_depends_on_its_kind_and_on_who_talks_to_it() {
+        let claude = Some("claude-code".parse::<Kind>().unwrap());
+        let codex = Some("codex".parse::<Kind>().unwrap());
+        let other = Some(Kind::new(&OTHER_AGENT));
+        let gates = [gate("fmt", "true")];
+        for (kind, talks, hears, says) in [
+            (claude, false, HearsGates::Yes, "never sent back by a gate"),
+            (claude, true, HearsGates::Conversation, "you talk to it"),
+            (codex, false, HearsGates::NoHook, "Nook cannot send agents"),
+            (other, false, HearsGates::NoHook, "Nook cannot send agents"),
+            (None, false, HearsGates::NoKind, "it has no `kind`"),
+        ] {
+            let during = GatesDuring::of(&gates, kind, talks).unwrap();
+            assert_eq!(during.hears, hears);
+            let said = during.describe();
+            assert!(said.contains(says), "{said}");
+        }
+        let after = Gate {
+            during: false,
+            ..gate("test", "true")
+        };
+        assert_eq!(GatesDuring::of(&[after], claude, false), None);
+    }
+
+    #[test]
+    fn the_details_say_how_often_an_agent_was_sent_back_and_by_what() {
+        let of = |sent_back: &[&[&str]]| {
+            let names = |gates: &&[&str]| gates.iter().map(|&it| it.to_owned()).collect();
+            let during = GatesDuring {
+                hears: HearsGates::Yes,
+                sent_back: sent_back.iter().map(names).collect(),
+                no_result: Vec::new(),
+            };
+            during.describe()
+        };
+        assert_eq!(of(&[]), "never sent back by a gate");
+        assert_eq!(of(&[&["fmt", "lint"]]), "sent back once by fmt, lint");
+        assert_eq!(
+            of(&[&["fmt", "lint"], &["fmt"]]),
+            "sent back 2 times by fmt, lint; fmt"
+        );
+    }
+
+    #[test]
+    fn the_details_name_each_gate_without_a_result_once() {
+        let none = |gate: &str, reason: &str| GateWithoutResult {
+            gate: gate.to_owned(),
+            reason: reason.to_owned(),
+        };
+        let slow = || none("slow", "it did not finish in 1m");
+        let during = GatesDuring {
+            hears: HearsGates::Yes,
+            sent_back: vec![vec!["fmt".to_owned()]],
+            no_result: vec![slow(), none("lint", "no space"), slow()],
+        };
+        assert_eq!(
+            during.describe(),
+            "sent back once by fmt. No result of slow: it did not finish in 1m. \
+             No result of lint: no space"
+        );
+    }
+
+    #[test]
+    fn the_agent_waits_longer_than_the_gates_may_take() {
+        assert_eq!(ANSWER_LIMIT, Duration::from_secs(330));
+        assert_eq!(LIMIT, Duration::from_mins(5));
+    }
+}

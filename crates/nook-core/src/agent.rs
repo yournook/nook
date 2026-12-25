@@ -27,6 +27,7 @@ use tokio::task::spawn_blocking;
 use crate::Error;
 use crate::activity::Watch;
 use crate::config::{self, Failure, PROMPT};
+use crate::during::{self, During};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
@@ -89,6 +90,9 @@ pub struct AgentRun<'a> {
     pub refs: &'a RefWatch,
     /// Gets when the agent tells there of an operation.
     pub watch: &'a Watch,
+    /// The gates that run when the agent is about to end, if there are any. Only [`run`] runs
+    /// them, and only if the kind of the agent can be sent back.
+    pub during: Option<&'a During<'a>>,
 }
 
 impl<'a> AgentRun<'a> {
@@ -200,13 +204,24 @@ pub async fn run(
         Begun::Gone(task) => return Ok(*task),
     };
     let (id, timeout) = (run.task.id, run.agent.timeout);
+    // Also counts for a new conversation, because it is the same run.
+    let mut sent_back = 0;
     let (ended, unheard, limit) = loop {
         let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
         let (command, asking) = match command {
             Ok(command) => command,
             Err(error) => break (Err(error), None, None),
         };
-        let working = step::run(supervisor, store, id, command, timeout, cancel.as_mut());
+        // In a box, because each of those around it would hold a copy.
+        let working = Box::pin(step::run(
+            supervisor,
+            store,
+            id,
+            command,
+            timeout,
+            cancel.as_mut(),
+        ));
+        let working = during::beside(supervisor, &run, asking.as_ref(), &mut sent_back, working);
         let ended = printed::follow(asking.as_ref(), run.logs, working).await;
         if let Some(reason) = lost(&run, asking.as_ref(), &ended, false).await {
             if !run.start_anew(&reason) {
@@ -648,6 +663,9 @@ async fn command<'h, 'a>(
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,
                 conversation,
+                // In a conversation, the agent ends its turn after each answer.
+                before_end: (run.during.is_some() && host.is_none())
+                    .then_some(during::ANSWER_LIMIT),
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
@@ -836,6 +854,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            during: None,
         };
         let supervisor = Supervisor::new();
         let (never, left, unchanged) = (pending(), ready(left), ready(unchanged));
@@ -935,6 +954,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            during: None,
         };
         let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
         let ended = if talks {
@@ -1066,6 +1086,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            during: None,
         };
         let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
         let task = if talks {

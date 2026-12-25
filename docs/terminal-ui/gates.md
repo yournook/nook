@@ -59,3 +59,38 @@ At most one exclusive gate runs at a time, over all projects. The default is `fa
 - **Its `timeout` counts from its start,** not while it waits.
 - **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If the daemon stops, the task ends in an error, like one whose gate runs. `c` runs its gates again.
 - **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.
+
+## Gates before the agent ends
+
+An agent that broke the formatting finds out only after it ended, and a retry starts again. Give a fast gate `during = true`, and it also runs when the agent is about to end:
+
+```toml
+[[gate]]
+name = "fmt"
+command = "cargo fmt --all --check"
+timeout = "1m"
+during = true
+```
+
+If the gate does not pass, the agent is told which one it was and how its output ended, and goes on. The default is `false`. If no gate of the project has it, nothing is different for any agent.
+
+- **It does not decide about the task.** After the agent has ended, every gate runs on the commit, as if none had run before.
+- **An agent is sent back at most 3 times in one run.** After that, it ends without another check. This has nothing to do with `[retry]`, and a retry can send its agent back 3 times again.
+- **The gate sees the files as they are in the worktree,** also those that nobody has committed or that Git ignores. So it can pass here and not afterwards. A file that it writes into the worktree becomes part of the change, so take a command that only looks, such as `cargo fmt --check`. There is no `NOOK_DIFF` yet.
+- **Its time belongs to the agent.** It counts toward the `timeout` of the `[[agent]]`, so give the agent more time if these gates are not fast. All of them together get 5 minutes each time, with the wait of an [exclusive gate](#exclusive-gates) for its turn, and none gets more than its own `timeout`.
+- **It never keeps an agent from ending.** A gate that ran out of time or could not run says nothing to the agent, but the results of the others still count. The details name it with the reason, because it can use up the time of the agent each time. If the daemon does not answer or the project is stopped, the agent ends without any result.
+- **Nothing goes on after the agent.** If the agent is stopped or runs out of time, the gate that runs is stopped with it. If a gate cannot be stopped, the task ends in an error, because the gate could still change the files.
+- **It runs outside of [the sandbox](agents.md#the-sandbox) of the agent,** like every gate.
+
+The details of a task and `nook status <id>` say how often the agent was sent back and by which gates, such as `sent back 2 times by fmt, lint; fmt`. A gate without a result comes after that, such as `No result of lint: it did not finish in 1m`.
+
+Only Claude Code gets the result, and only if it works alone:
+
+| Agent | Why it does not get the result |
+|---|---|
+| Codex | It tells when it is about to end, but nobody has tried what an answer does then |
+| OpenCode | Its plugin has no known way to send it back |
+| Without a `kind` | Nook does not know how to tell it |
+| In [a conversation](talking.md) | It ends its turn after each answer to you, so the gates would run each time |
+
+The details say so for such an agent. It ends as before, and the gates run afterwards.

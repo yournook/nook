@@ -21,6 +21,10 @@ pub struct ProcessGroupStarted {
     /// The ID of the boot the group was started in, from
     /// [`crate::recovery::boot_id`].
     pub boot_id: String,
+    /// The ID of the group that goes on beside it, which was started before in the same boot: that
+    /// of the agent while a gate runs [before it ends](crate::during).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside: Option<u32>,
 }
 
 impl EventStore {
@@ -46,12 +50,16 @@ pub(crate) mod samples {
     use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn all() -> Vec<Response> {
-        vec![sample_recorded(
-            11,
+        let started = |pgid, beside| {
             Event::ProcessGroupStarted(ProcessGroupStarted {
-                pgid: 4242,
+                pgid,
                 boot_id: "b007".to_owned(),
-            }),
-        )]
+                beside,
+            })
+        };
+        vec![
+            sample_recorded(11, started(4242, None)),
+            sample_recorded(12, started(4343, Some(4242))),
+        ]
     }
 }

@@ -16,6 +16,7 @@ Each item of `agent_runs`:
 | `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
 | `session` | string or null | The ID of the conversation of the agent, or null if Nook does not know it. Nook chooses it for Claude Code, and other agents tell it. A run that `nook task resume` started has the ID of the run before. If the agent began another conversation in the same run, the last one. |
 | `operations` | object | What the agent [told Nook about its operations](#the-operations). |
+| `gates_during` | object or null | The [gates that run before the agent ends](../terminal-ui/gates.md#gates-before-the-agent-ends), or null if the project had none when the agent started, or it has not started yet. `hears` says whether the agent gets their result: `yes`, `no_kind`, it has no `kind`, `no_hook`, Nook cannot send agents of its kind back, or `conversation`, the user talks to it. `sent_back` has one array for each time that the agent was sent back, in order, with the names of the gates that did not pass then. `no_result` has one item for each time that a gate did not finish or could not run then, with the name of the `gate` and the `reason`. |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:
 

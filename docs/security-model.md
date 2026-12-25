@@ -16,7 +16,7 @@ Nook is not a sandbox. The agent and the checks run as your user. They can do wh
 
 - What the agent prints or claims. Only the exit codes of the checks decide. [A note](#what-nook-protects) that it leaves can only hold a task back.
 - Everything the agent writes: files, file names, commits, and the Git directory it shares with your repository.
-- The checks, as far as they run code that the agent wrote, such as tests. The same goes for `worktree.teardown`, which runs in the worktree when a task is dropped, merged, or cleaned, also if no person has looked at its code. Its command comes from the trusted `nook.toml`, and like a check it runs outside the sandbox of the agent.
+- The checks, as far as they run code that the agent wrote, such as tests. The same goes for `worktree.teardown`, which runs in the worktree when a task is dropped, merged, or cleaned, also if no person has looked at its code. Its command comes from the trusted `nook.toml`, and like a check it runs outside the sandbox of the agent. A gate with [`during = true`](terminal-ui/gates.md#gates-before-the-agent-ends) runs there too while the agent has not ended, on files that are not committed yet. Nothing of its result counts for the verdict.
 - Other users of the machine.
 
 ## What Nook protects

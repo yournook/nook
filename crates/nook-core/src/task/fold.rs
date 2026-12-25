@@ -208,6 +208,8 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
+            | Event::AgentSentBack(_)
+            | Event::GateWithoutResult(_)
             | Event::UpdatePrepared(_) => {}
         }
     }

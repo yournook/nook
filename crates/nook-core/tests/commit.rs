@@ -145,6 +145,7 @@ impl Fixture {
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
             refs: &RefWatch::default(),
             watch: &Watch::default(),
+            during: None,
         };
         let task = agent::run(
             &supervisor,

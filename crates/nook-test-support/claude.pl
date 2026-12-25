@@ -112,21 +112,60 @@ my @said = map { $_->{message}{content} }
     map { eval { $json->decode($_) } // () } @lines;
 spew("$dir/remembered.json", \@said);
 my @results;
-for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
-    my ($tool, $input) = @$call;
-    my %call = (
-        tool_name => $tool,
-        tool_input => $input,
-        tool_use_id => 'call-' . (@results + 1),
-    );
-    my $refusal = run_hooks('PreToolUse', %call);
-    push @results, [$tool, $refusal];
-    next if defined $refusal;
-    my $status = $tool eq 'Bash' ? system('/bin/sh', '-c', $input->{command}) : 0;
-    if ($status == 0) {
-        run_hooks('PostToolUse', %call, tool_response => 'what the tool printed');
-    } else {
-        run_hooks('PostToolUseFailure', %call, error => 'what the tool printed');
+sub make_calls {
+    for my $call (@_) {
+        my ($tool, $input) = @$call;
+        my %call = (
+            tool_name => $tool,
+            tool_input => $input,
+            tool_use_id => 'call-' . (@results + 1),
+        );
+        my $refusal = run_hooks('PreToolUse', %call);
+        push @results, [$tool, $refusal];
+        next if defined $refusal;
+        my $status = $tool eq 'Bash' ? system('/bin/sh', '-c', $input->{command}) : 0;
+        if ($status == 0) {
+            run_hooks('PostToolUse', %call, tool_response => 'what the tool printed');
+        } else {
+            run_hooks('PostToolUseFailure', %call, error => 'what the tool printed');
+        }
+    }
+}
+
+# Why a hook does not let the agent end, or nothing. It says so with code 2 and its standard
+# error, or with code 0 and JSON. Every other failure lets the agent end.
+sub reason_to_go_on {
+    my ($hook, $is_again) = @_;
+    spew("$dir/stop.json", {
+        session_id => $session,
+        hook_event_name => 'Stop',
+        cwd => getcwd(),
+        transcript_path => $transcript,
+        stop_hook_active => $is_again ? JSON::PP::true : JSON::PP::false,
+    });
+    my $status = system '/bin/sh', '-c',
+        "{ $hook->{command}\n} < \"\$0\" > \"\$1\" 2> \"\$2\"",
+        "$dir/stop.json", "$dir/stop.stdout", "$dir/stop.stderr";
+    return slurp("$dir/stop.stderr") if $status >> 8 == 2;
+    return if $status != 0;
+    my $answer = eval { $json->decode(slurp("$dir/stop.stdout")) } // {};
+    return ($answer->{decision} // '') eq 'block' ? $answer->{reason} : undef;
+}
+
+make_calls(@{ $json->decode(slurp("$dir/calls.json")) });
+# After an error, another event comes in place of this one.
+unless (-e "$dir/failure") {
+    my @goes_on = -e "$dir/goes-on.json" ? @{ $json->decode(slurp("$dir/goes-on.json")) } : ();
+    my @hooks = map { @{ $_->{hooks} } } @{ $groups->{Stop} // [] };
+    my @sent_back;
+    spew("$dir/sent-back.json", \@sent_back);
+    # The limit is only for a test that would not end.
+    while (@sent_back < 10) {
+        my ($reason) = grep { defined } map { reason_to_go_on($_, scalar @sent_back) } @hooks;
+        last unless defined $reason;
+        push @sent_back, $reason;
+        spew("$dir/sent-back.json", \@sent_back);
+        make_calls(@{ shift @goes_on // [] });
     }
 }
 spew("$dir/results.json", \@results);

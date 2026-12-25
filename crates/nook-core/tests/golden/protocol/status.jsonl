@@ -348,6 +348,21 @@
           "is_cut": true,
           "file": "/n/projects/app/logs/7/agent.operations"
         }
+      },
+      "gates_during": {
+        "hears": "yes",
+        "sent_back": [
+          [
+            "fmt",
+            "clippy"
+          ]
+        ],
+        "no_result": [
+          {
+            "gate": "test",
+            "reason": "it did not finish in 1m"
+          }
+        ]
       }
     }
   ],

@@ -21,6 +21,7 @@ use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::conversation;
+use crate::during::During;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{
@@ -170,6 +171,8 @@ impl TaskRun<'_> {
             let is_unchanged = self.is_unchanged(task, commit, left_out, &before).await;
             is_unchanged.then_some(trigger)
         };
+        let gates = &loaded.config.gates;
+        let during = During::new(gates, &self.environment, self.stores, self.line);
         let run = AgentRun {
             task,
             project: self.project,
@@ -182,6 +185,7 @@ impl TaskRun<'_> {
             hooks: self.hooks,
             refs: &before.heard,
             watch: &watch,
+            during: during.as_ref(),
         };
         let compared = Box::pin(self.compare(task, changes, &before));
         let ended = if let Some(host) = host {

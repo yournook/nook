@@ -88,7 +88,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
-use crate::operation::{Answer, Hooks, Message};
+use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
@@ -271,14 +271,20 @@ impl Scheduler {
         &self.0.supervisor
     }
 
-    /// Keeps and answers what an agent says, as [`Hooks::hear`] does.
+    /// Keeps and answers what an agent says, as [`Hooks::hear`] does. One that is about to end
+    /// can wait for the answer as long as its gates take, see [`crate::during`].
     pub(crate) async fn hear_agent(
         &self,
         secret: String,
         message: Message,
     ) -> Result<Answer, Error> {
-        self.blocking(move |this| this.hooks().hear(&secret, message))
-            .await
+        let (ends, of_the_run) = (message.said == Said::Ends, secret.clone());
+        let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
+        let answer = answer.await?;
+        if ends {
+            return Ok(self.hooks().before_end(&of_the_run).await);
+        }
+        Ok(answer)
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for

@@ -158,6 +158,7 @@ mod tests {
             files,
             nook,
             conversation: Conversation::New("new"),
+            before_end: None,
         })
     }
 

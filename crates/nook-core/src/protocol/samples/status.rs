@@ -6,6 +6,8 @@ use crate::agent::event::samples::sample_extended;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
+use crate::during::event::samples::sample_no_result;
+use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
@@ -101,6 +103,11 @@ fn sample_details() -> TaskDetails {
                     file: "/n/projects/app/logs/7/agent.operations".into(),
                 }),
             },
+            gates_during: Some(GatesDuring {
+                hears: HearsGates::Yes,
+                sent_back: vec![vec!["fmt".to_owned(), "clippy".to_owned()]],
+                no_result: vec![sample_no_result()],
+            }),
         }],
         start: Some(StartedAt {
             commit: "ba5e".to_owned(),

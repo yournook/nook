@@ -16,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::during;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, ProcessGroupStarted, RefsChanged, StateChanged};
 use crate::paths::NookDir;
@@ -182,9 +183,13 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
 }
 
 /// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
-/// checks if they ran again.
+/// checks if they ran again, and of the gates that ran before its agent ended.
 fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
-    task_log::trim_existing(&task_log::run_dir(logs, task.runs));
+    let run = task_log::run_dir(logs, task.runs);
+    task_log::trim_existing(&run);
+    for dir in during::log_dirs() {
+        task_log::trim_existing(&run.join(dir));
+    }
     match store.history(task.id) {
         Ok(history) => task_log::trim_existing(&history.check_logs(logs)),
         Err(error) => tracing::error!(task = %task.id, %error, "could not trim the task logs"),
@@ -225,7 +230,7 @@ fn record_ref_changes(
 }
 
 /// The active tasks of `project` and the process groups to stop for them: the
-/// last group started for each task, if it was started in `boot`.
+/// last group started for each task and the one beside it, if it was started in `boot`.
 fn find_orphans(
     nook: &NookDir,
     project: &Project,
@@ -236,10 +241,15 @@ fn find_orphans(
     tasks.retain(|task| task.state.is_active());
     let mut pgids = Vec::new();
     for task in &tasks {
-        if let Some(ProcessGroupStarted { pgid, boot_id }) = store.history(task.id)?.process_group
+        if let Some(ProcessGroupStarted {
+            pgid,
+            boot_id,
+            beside,
+        }) = store.history(task.id)?.process_group
             && boot == Some(boot_id.as_str())
         {
             pgids.push(pgid);
+            pgids.extend(beside);
         }
     }
     let orphans = Orphans {
@@ -309,6 +319,7 @@ mod tests {
                 ProcessGroupStarted {
                     pgid,
                     boot_id: boot,
+                    beside: None,
                 },
             )
             .unwrap();
@@ -349,6 +360,32 @@ mod tests {
             (TaskState::Error, REASON)
         );
         assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+    }
+
+    #[tokio::test]
+    async fn the_agent_is_stopped_with_the_gate_that_ran_before_it_ended() {
+        let home = TempHome::new();
+        let (agent, gate) = (group_of_one(), group_of_one());
+        let (nook, mut store) = running_task(&home, agent.0, boot_id().unwrap());
+        let id = store.tasks().unwrap()[0].id;
+        let started = ProcessGroupStarted {
+            pgid: gate.0,
+            boot_id: boot_id().unwrap(),
+            beside: Some(agent.0),
+        };
+        store.record_process_group(id, started).unwrap();
+        let log = { nook.task_logs(&"app".parse().unwrap(), id) }.join("during-3/check-1.stdout");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        // A sparse file, so it takes no space.
+        let file = std::fs::File::create(&log).unwrap();
+        file.set_len(task_log::LIMIT * 2).unwrap();
+
+        recover(&nook).await.unwrap();
+
+        for group in [agent, gate] {
+            assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+        }
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), task_log::LIMIT);
     }
 
     #[tokio::test]

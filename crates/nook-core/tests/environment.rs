@@ -267,7 +267,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
         check: None,
     };
     let check_variables = CheckVariables {
-        diff: &diff,
+        diff: Some(&diff),
         dir: &dir,
         stopped: None,
     };

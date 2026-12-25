@@ -536,7 +536,7 @@ fn command(
         environment: run.environment,
         logs: run.logs,
         check: Some(CheckVariables {
-            diff: run.diff,
+            diff: Some(run.diff),
             dir: &dir,
             stopped,
         }),

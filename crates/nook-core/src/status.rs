@@ -14,6 +14,7 @@ use crate::Error;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
+use crate::during::GatesDuring;
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
     IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
@@ -317,6 +318,9 @@ pub struct AgentReport {
     pub session: Option<String>,
     /// The operations that the agent told Nook about.
     pub operations: Operations,
+    /// What became of the gates that run before the agent ends. `None` until it starts, and if
+    /// the project has no such gate.
+    pub gates_during: Option<GatesDuring>,
 }
 
 /// The operations that the agent told Nook about in one run. They are what the agent says,
@@ -392,6 +396,7 @@ impl AgentReport {
             issue: None,
             session: None,
             operations: Operations::default(),
+            gates_during: None,
         }
     }
 

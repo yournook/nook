@@ -41,6 +41,7 @@ use crate::error::describe;
 use crate::event::{HeardOfRefs, OperationRefused, SessionReported};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
 pub(crate) use guard::Guard;
@@ -164,6 +165,7 @@ impl Hooks {
             secret,
             run,
             if_unheard: None,
+            mark: Some(Mark::default()),
         })
     }
 
@@ -180,7 +182,6 @@ impl Hooks {
         let run = run.ok_or_else(|| Error::other("no agent that runs now has this secret"))?;
         // Locked to the end, so that the operations are kept in the order of their answers.
         let mut run = lock(&run);
-        run.is_heard = true;
         run.refs.hear(false);
         let (task, number, at) = (run.task, run.number, SystemTime::now());
         if let Some(reported) = run.take_conversation(message.session, message.transcript) {
@@ -242,12 +243,14 @@ impl Hooks {
 
 impl Run {
     /// Takes in what the agent says about its conversation, and returns what to record if that
-    /// is new. The file of another conversation does not count for this one.
+    /// is new. The first time counts as new too, so that the events tell that the agent was
+    /// heard. The file of another conversation does not count for this one.
     fn take_conversation(
         &mut self,
         session: Option<String>,
         transcript: Option<PathBuf>,
     ) -> Option<SessionReported> {
+        let is_first = !std::mem::replace(&mut self.is_heard, true);
         let is_other = session.is_some() && session != self.session;
         let is_new_file = transcript.is_some() && transcript != self.transcript;
         if is_other {
@@ -256,7 +259,8 @@ impl Run {
         if is_other || is_new_file {
             self.transcript = transcript;
         }
-        let session = self.session.clone().filter(|_| is_other || is_new_file)?;
+        let is_new = is_first || is_other || is_new_file;
+        let session = self.session.clone().filter(|_| is_new)?;
         let transcript = self.transcript.clone();
         Some(SessionReported {
             session,
@@ -282,6 +286,9 @@ pub(crate) struct Asking<'a> {
     run: Arc<Mutex<Run>>,
     /// See [`Start::if_unheard`](nook_agent::Start::if_unheard).
     pub(crate) if_unheard: Option<String>,
+    /// Where the record of the conversation ended when the agent started, or `None` if nobody can
+    /// tell what the agent adds to it.
+    pub(crate) mark: Option<Mark>,
 }
 
 impl Asking<'_> {
@@ -391,6 +398,19 @@ mod tests {
         watch: &Watch,
         messages: impl IntoIterator<Item = Message>,
     ) -> (Vec<Answer>, PathBuf) {
+        let (answers, file, _) = tell_in(None, fixture, task, watch, messages);
+        (answers, file)
+    }
+
+    /// Like [`tell`], for an agent that starts in the conversation `known`. Also returns the file
+    /// in which the agent keeps its conversation at the end.
+    fn tell_in(
+        known: Option<SessionReported>,
+        fixture: &Fixture,
+        task: &Task,
+        watch: &Watch,
+        messages: impl IntoIterator<Item = Message>,
+    ) -> (Vec<Answer>, PathBuf, Option<PathBuf>) {
         let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
         let logs = fixture.nook.task_logs(&fixture.project, task.id);
         let (home, rules) = (TempHome::new(), Rules::default());
@@ -399,10 +419,13 @@ mod tests {
         let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
         let (refs, watch) = (RefWatch::default(), watch.clone());
         let asking = { hooks.begin(&fixture.project, task, &logs, guard, refs, watch) }.unwrap();
+        if let Some(known) = known {
+            asking.starts_in(known);
+        }
         let secret = &asking.variables()[SECRET];
         let answers = messages.into_iter();
         let answers = answers.map(|message| hooks.hear(secret, message).unwrap());
-        (answers.collect(), log::path(&logs))
+        (answers.collect(), log::path(&logs), asking.transcript())
     }
 
     #[test]
@@ -519,6 +542,41 @@ mod tests {
             })
         });
         assert_eq!(events, expected);
+    }
+
+    #[test]
+    fn an_agent_that_starts_in_a_known_conversation_reports_it_once_and_then_what_is_new() {
+        let reported = |session: &str, transcript: &str| SessionReported {
+            session: session.to_owned(),
+            transcript: Some(transcript.into()),
+        };
+        let known = reported("a", "/a");
+        for (says, expected) in [
+            (vec![], None),
+            (vec![known.clone(), known.clone()], Some(known.clone())),
+            (vec![reported("a", "/a2")], Some(reported("a", "/a2"))),
+            (vec![reported("b", "/b")], Some(reported("b", "/b"))),
+        ] {
+            let fixture = Fixture::new();
+            let mut store = fixture.open();
+            let task = store.create_task(|_| created("nook/1")).unwrap();
+            let messages = says.into_iter().map(|says| Message {
+                session: Some(says.session),
+                transcript: says.transcript,
+                said: Said::Started,
+            });
+
+            let watch = Watch::default();
+            let start = Some(known.clone());
+            let (_, _, transcript) = tell_in(start, &fixture, &task, &watch, messages);
+
+            let events = store.events(task.id).unwrap().into_iter().skip(1);
+            let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+            let last = expected.clone().unwrap_or_else(|| known.clone());
+            assert_eq!(transcript, last.transcript);
+            let expected: Vec<Event> = expected.into_iter().map(Event::SessionReported).collect();
+            assert_eq!(events, expected);
+        }
     }
 
     #[test]

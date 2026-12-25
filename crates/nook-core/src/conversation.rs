@@ -18,7 +18,7 @@ use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
-use crate::status::{self, CheckReport, TaskDetails};
+use crate::status::{self, AgentReport, CheckReport, TaskDetails};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
@@ -52,18 +52,27 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
 /// `None` if they end in another run. `task` is the task that they belong to, and
 /// `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
-    let (_, stopped) = at_start(task, logs, events, StateChanged::starts_conversation)?;
-    Some(describe(&stopped))
+    let before = at_start(task, logs, events, StateChanged::starts_conversation)?;
+    Some(describe(&before.details, &before.undelivered))
 }
 
-/// The change that started the run that `events` end in, and what the task was before it.
-/// `None` if `is_meant` does not hold for that change.
+/// What a task was before a run.
+pub(crate) struct BeforeRun<'a> {
+    /// The change that started the run.
+    pub(crate) start: &'a StateChanged,
+    pub(crate) details: TaskDetails,
+    /// What the user wrote before the run that no agent got, the oldest first.
+    pub(crate) undelivered: Vec<String>,
+}
+
+/// What the task was before the run that `events` end in. `None` if `is_meant` does not hold for
+/// the change that started that run.
 pub(crate) fn at_start<'a>(
     task: &Task,
     logs: &Path,
     events: &'a [RecordedEvent],
     is_meant: impl FnOnce(&StateChanged) -> bool,
-) -> Option<(&'a StateChanged, TaskDetails)> {
+) -> Option<BeforeRun<'a>> {
     let start = events.iter().rposition(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
@@ -85,11 +94,16 @@ pub(crate) fn at_start<'a>(
         ..task.clone()
     };
     let history = History::read(before.to_vec());
-    Some((start, status::describe(stopped, logs, history)))
+    Some(BeforeRun {
+        start,
+        undelivered: history.undelivered.prompts().to_vec(),
+        details: status::describe(stopped, logs, history),
+    })
 }
 
-/// Says what there is to know about the stopped task of `details`.
-fn describe(details: &TaskDetails) -> String {
+/// Says what there is to know about the stopped task of `details`. No agent got what the user
+/// wrote in `undelivered` yet.
+fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
     let task = &details.task;
     let mut text = format!(
         "The user wants to talk with you about task {}, which has stopped. An agent worked on it \
@@ -126,14 +140,14 @@ fn describe(details: &TaskDetails) -> String {
     if let Some(first) = first {
         part("What the user asked for", first);
     }
-    // Nook wrote most of what the agent of a fix got.
-    let asked = details.agent_runs.iter().rev();
-    let last = { asked }.find(|run| run.fix.is_empty());
-    if let Some(last) = last
-        .and_then(|run| run.prompt.as_deref())
-        .filter(|last| Some(*last) != first)
-    {
-        part("What the user asked for in the last run", last);
+    let mut runs = details.agent_runs.iter().rev();
+    let last = runs.find_map(AgentReport::asked);
+    let undelivered = undelivered.iter().map(String::as_str);
+    for asked in undelivered.filter(|asked| Some(*asked) != first && Some(*asked) != last) {
+        part("What the user asked for that no agent got yet", asked);
+    }
+    if let Some(last) = last.filter(|last| Some(*last) != first) {
+        part("What the user asked for last", last);
     }
     if let Some(failed) = failed_gates(details) {
         part("Gates that did not pass", &failed);

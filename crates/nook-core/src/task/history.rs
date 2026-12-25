@@ -21,6 +21,7 @@ use crate::fix::Fault;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::requests::Requests;
+use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
@@ -97,6 +98,8 @@ pub(crate) struct History {
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
     conversations: Conversations,
+    /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
+    pub(crate) undelivered: Undelivered,
 }
 
 /// What was recorded in one run of a task, apart from the agent and the checks that ended.
@@ -222,6 +225,9 @@ impl History {
             Event::TaskCreated(created) => {
                 run.talks = created.interactive;
                 self.scope = created.scope;
+                if let Some(prompt) = &created.prompt {
+                    self.undelivered.add(prompt);
+                }
                 let report = |agent| AgentReport::new(number, agent, created.prompt);
                 self.agent_runs.extend(created.agent.map(report));
             }
@@ -244,7 +250,10 @@ impl History {
             Event::UpdatePrepared(update) => self.update = Some(*update),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(*conflict),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
-            Event::ProcessGroupStarted(started) => self.process_group = Some(started),
+            Event::ProcessGroupStarted(started) => {
+                self.process_group = Some(started);
+                self.undelivered.start();
+            }
             Event::AgentPrompted(prompted) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.agent_prompt = Some(prompted.prompt);
@@ -278,6 +287,8 @@ impl History {
             Event::IssueUpdated(issue) => {
                 if let Some(first) = self.agent_runs.first_mut() {
                     first.prompt = Some(issue.text());
+                    self.undelivered = Undelivered::default();
+                    self.undelivered.add(&issue.text());
                 }
             }
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
@@ -318,6 +329,14 @@ impl History {
         if change.to == TaskState::Running {
             self.find_source();
             self.conversations.begin(self.resumes());
+            self.undelivered.begin();
+        }
+        if change.from == TaskState::Running {
+            // The conversation in which it got something does not go on.
+            let is_lost =
+                change.conversation_gone || (change.back_from.is_some() && !self.resumes());
+            let failed = change.to == TaskState::Error || change.back_from.is_some();
+            self.undelivered.end(is_lost, failed && self.has_hook());
         }
         let run = self.run();
         if change.back_from.is_some() {
@@ -415,10 +434,18 @@ impl History {
         }
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
-            self.agent_runs.push(AgentReport {
+            let report = AgentReport {
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
-            });
+            };
+            // A conversation has the last prompt again, and a retry without a text the first.
+            if !change.starts_conversation()
+                && let Some(asked) = report.asked()
+                && (change.resumes || self.first_prompt() != Some(asked))
+            {
+                self.undelivered.add(asked);
+            }
+            self.agent_runs.push(report);
         }
         self.found.run = run;
         self.found.risk = None;
@@ -449,7 +476,17 @@ impl History {
         };
     }
 
+    /// Whether the agent of the last run, if it got to start, says a word to Nook when it does.
+    fn has_hook(&self) -> bool {
+        let source = { self.agent_runs.last() }.map(|last| last.operations.source);
+        matches!(
+            source,
+            Some(OperationsSource::Hook | OperationsSource::Unheard)
+        )
+    }
+
     fn take_session(&mut self, reported: SessionReported) {
+        self.undelivered.hear();
         if let Some(last) = self.agent_runs.last_mut() {
             last.session = Some(reported.session.clone());
             let agent = agent_in(self.config.as_ref(), &last.agent);
@@ -563,18 +600,9 @@ impl History {
     }
 
     /// What the user wrote for the last run that is no fix, or before that if they resumed the
-    /// task without a word. Nook writes most of a fix.
+    /// task without a word.
     pub(crate) fn asked(&self) -> Option<&str> {
-        let by_a_person = self.agent_runs.iter().filter(|run| run.fix.is_empty());
-        { by_a_person.rev() }.find_map(|run| run.prompt.as_deref())
-    }
-
-    /// What the user wrote when they resumed the task, if no agent got it because the
-    /// conversation was gone.
-    pub(crate) fn unheard_prompt(&self) -> Option<&str> {
-        let last = self.stopped.as_ref()?;
-        let prompt = self.agent_runs.last()?.prompt.as_deref();
-        prompt.filter(|_| last.conversation_gone)
+        self.agent_runs.iter().rev().find_map(AgentReport::asked)
     }
 
     /// The agent of the last run that has one.
@@ -842,24 +870,6 @@ mod tests {
             agent(vec![Event::TaskCreated(self::created("nook/1"))]),
             None
         );
-    }
-
-    #[test]
-    fn what_the_user_wrote_for_a_conversation_that_was_gone_reached_no_agent() {
-        let created = Event::TaskCreated(created("nook/1"));
-        let unheard = |ended: Trigger, prompt| {
-            let resume = again(TaskState::Error, Trigger::Resume, prompt);
-            let ended = Event::StateChanged(changed(TaskState::Running, ended));
-            let history = history(vec![created.clone(), resume, ended]);
-            history.unheard_prompt().map(str::to_owned)
-        };
-        let prompt = Some("keep the old name");
-        assert_eq!(
-            unheard(Trigger::ConversationGone, prompt).as_deref(),
-            prompt
-        );
-        assert_eq!(unheard(Trigger::ConversationGone, None), None);
-        assert_eq!(unheard(Trigger::AgentFailed, prompt), None);
     }
 
     #[test]

@@ -17,4 +17,4 @@ Two commands run the agent of a task again. Both keep its changes, and every gat
 - **Its last conversation is not known.** For example, the agent was stopped in its first moments, or it ran before Nook kept this.
 - **The record is gone.** Claude Code keeps its conversations in files, and deletes them after 30 days unless you changed that.
 
-If the record is gone only when the agent starts, the task is Failed, and its reason asks whether to retry it. A `nook task retry` without a text then gives the agent what you wrote for the resume.
+If the record is gone only when the agent starts, the task is Failed, and its reason asks whether to retry it. What you wrote for the resume is kept until an agent gets it, also if you drop the task meanwhile: the next `nook task retry` or `nook task resume` gives it to the agent, and you need not write it again.

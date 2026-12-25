@@ -46,7 +46,7 @@ The task whose agent stopped is an Error with the reason `usage limit`. Nothing 
 
 1. Wait until the time in the last row. A run before that stops again.
 2. Choose the task and press `t`. The dialog says whether the limit has ended.
-3. Press `enter`. The field has a text that tells the agent to go on from the changes in the worktree. You can change it. Without a text, the agent gets only the first prompt again.
+3. Press `enter`. The field has a text that tells the agent to go on from the changes in the worktree. You can change it. Without a text, the agent gets only the first prompt again, or what you wrote last if no agent got it yet.
 
 With commands, `nook task resume <task-id>` lets Claude Code go on [in the same conversation](../resume.md), and `nook task retry <task-id> --prompt "..."` starts a new one. Nook does not start the task again by itself.
 

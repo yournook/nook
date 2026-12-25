@@ -29,7 +29,8 @@ use crate::Here;
 pub struct ResumeArgs {
     /// The ID of the task to resume.
     task_id: TaskId,
-    /// What to tell the agent [default: to go on].
+    /// What to tell the agent [default: to go on, or what you wrote last if no agent got it
+    /// yet].
     #[arg(value_parser = NonEmptyStringValueParser::new())]
     prompt: Option<String>,
 }

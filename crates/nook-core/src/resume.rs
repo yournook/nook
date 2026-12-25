@@ -6,23 +6,24 @@
 //! just before the agent starts, and once more if the agent ends at once. A task whose
 //! conversation is gone is no Error: the user is asked whether to retry it.
 
+pub(crate) mod record;
+pub(crate) mod undelivered;
+
 use std::fmt::Write as _;
-use std::fs::{File, OpenOptions};
-use std::io::{self, BufRead as _, BufReader, Read as _};
-use std::os::unix::fs::OpenOptionsExt as _;
+use std::io::{self, BufRead as _, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
 use nook_agent::Kind;
-use rustix::fs::OFlags;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config;
-use crate::conversation;
+use crate::conversation::{self, BeforeRun};
 use crate::error::describe;
 use crate::event::{RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
 use crate::requests::asked_now;
+use crate::resume::record::Mark;
 use crate::status::TaskDetails;
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
@@ -108,6 +109,22 @@ pub(crate) fn check(
     agent: &config::Agent,
     talks: bool,
 ) -> Result<(), String> {
+    match look_for(conversation, agent, talks) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(error)) => Err(format!(
+            "the record of its last conversation cannot be read: {error}"
+        )),
+        Err(why) => Err(why),
+    }
+}
+
+/// Like [`check`], but an error that says nothing about the record itself, such as too many open
+/// files, is the inner one.
+fn look_for(
+    conversation: Option<&Conversation>,
+    agent: &config::Agent,
+    talks: bool,
+) -> Result<io::Result<()>, String> {
     let name = &agent.name;
     let Some(kind) = agent.kind else {
         return Err(format!(
@@ -140,22 +157,20 @@ pub(crate) fn check(
         record.display()
     );
     match is_remembered(record, resume.remembers) {
-        Ok(true) => Ok(()),
+        Ok(true) => Ok(Ok(())),
         Ok(false) => Err(gone),
-        Err(error) => Err(format!("{gone}: {error}")),
+        Err(error) => match error.kind() {
+            ErrorKind::NotFound | ErrorKind::NotADirectory => Err(format!("{gone}: {error}")),
+            _ => Ok(Err(error)),
+        },
     }
 }
 
 /// Whether something was said in the conversation that is recorded at `path`.
 fn is_remembered(path: &Path, remembers: fn(&[u8]) -> bool) -> io::Result<bool> {
-    // The agent chose the path, and opening a pipe would wait for a writer.
-    let file: File = OpenOptions::new()
-        .read(true)
-        .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
-        .open(path)?;
-    if !file.metadata()?.is_file() {
+    let Some(file) = record::open(path)? else {
         return Ok(false);
-    }
+    };
     for line in BufReader::new(file.take(RECORD_LIMIT)).split(b'\n') {
         if remembers(&line?) {
             return Ok(true);
@@ -165,15 +180,20 @@ fn is_remembered(path: &Path, remembers: fn(&[u8]) -> bool) -> io::Result<bool> 
 }
 
 /// Why `agent`, which is about to start, cannot go on in `conversation` anymore, or `None` if it
-/// can. It is the reason for the state of the task then.
+/// can or if the record cannot be read now: the agent then finds out itself. It is the reason for
+/// the state of the task then.
 pub(crate) async fn is_gone(
     conversation: &Conversation,
     agent: &config::Agent,
     talks: bool,
 ) -> Option<String> {
     let (conversation, agent) = (conversation.clone(), agent.clone());
-    let checked = spawn_blocking(move || check(Some(&conversation), &agent, talks)).await;
-    { checked.expect("reading a record does not panic").err() }.map(ask)
+    let looked = spawn_blocking(move || look_for(Some(&conversation), &agent, talks)).await;
+    let looked = looked.expect("reading a record does not panic");
+    if let Ok(Err(error)) = &looked {
+        tracing::warn!(%error, "could not look for the record of a conversation");
+    }
+    looked.err().map(ask)
 }
 
 /// Like [`is_gone`] for an agent that has failed without a word to Nook, and whose log is in
@@ -204,6 +224,19 @@ pub(crate) async fn was_lost(
             "{title} does not know its last conversation anymore"
         ))
     })
+}
+
+/// Where the record of `conversation` ends, just before an agent goes on in it. `None` if it
+/// cannot be read, so that nobody can tell later what the agent added.
+pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
+    let path = conversation.transcript.clone()?;
+    let marked = spawn_blocking(move || Mark::at_end_of(&path).map_err(|error| (path, error)));
+    let marked = marked.await.expect("reading a record does not panic");
+    marked
+        .inspect_err(|(path, error)| {
+            tracing::warn!(path = %path.display(), %error, "could not look where a record ends");
+        })
+        .ok()
 }
 
 /// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
@@ -257,7 +290,11 @@ impl TaskDetails {
 ///
 /// The agent remembers what it was asked before. What happened after its last words is new to it.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
-    let (start, details) = conversation::at_start(task, logs, events, |start| start.resumes)?;
+    let BeforeRun {
+        start,
+        details,
+        mut undelivered,
+    } = conversation::at_start(task, logs, events, |start| start.resumes)?;
     let retry = start.retry.as_ref()?;
     if retry.interactive && retry.prompt.is_none() {
         return None;
@@ -278,6 +315,10 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     if let Some(Verdict::Rejected { reason }) = { details.decision }.map(|it| it.verdict) {
         parts.push(("Why the user rejected it", reason));
     }
+    // It is what they ask for now.
+    undelivered.pop_if(|last| retry.prompt.as_ref() == Some(last));
+    let undelivered = undelivered.into_iter();
+    parts.extend(undelivered.map(|asked| ("What the user asked for since you stopped", asked)));
     for (heading, body) in parts {
         let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
     }
@@ -288,18 +329,21 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::Path;
     use std::process::Command;
 
     use nook_agent::Kind;
     use nook_test_support::TempHome;
 
-    use super::{Conversation, check, check_state, refuse};
+    use super::{Conversation, check, check_state, is_gone, opening, refuse};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
-    use crate::spawn;
-    use crate::store::fixture::{Fixture, created};
+    use crate::event::{Event, ProcessGroupStarted, Retry, StateChanged};
+    use crate::store::fixture::{Fixture, created, recorded};
     use crate::task::{Task, TaskState};
+    use crate::transition::Trigger;
+    use crate::{conversation, spawn};
 
     const SAID: &str = "{\"type\":\"summary\"}\n{\"type\":\"user\"}\n";
 
@@ -357,6 +401,131 @@ mod tests {
         let made = spawn::output(Command::new("mkfifo").arg(&record)).unwrap();
         assert!(made.status.success());
         assert_eq!(checked(), Err(gone));
+    }
+
+    #[tokio::test]
+    async fn a_record_that_cannot_be_read_now_is_not_gone() {
+        let home = TempHome::new();
+        let record = home.path().join("record.jsonl");
+        let agent = agent(Some("claude-code"));
+        // A link to itself is an error for everyone, also for root.
+        symlink(&record, &record).unwrap();
+        let known = conversation(Some(&record));
+        let error = check(Some(&known), &agent, false).unwrap_err();
+        let says = "the record of its last conversation cannot be read: ";
+        assert!(error.starts_with(says), "{error}");
+        assert_eq!(is_gone(&known, &agent, false).await, None);
+
+        fs::remove_file(&record).unwrap();
+        let gone = is_gone(&known, &agent, false).await.unwrap();
+        assert!(gone.contains("conversation is gone: "), "{gone}");
+        fs::write(&record, SAID).unwrap();
+        assert_eq!(is_gone(&known, &agent, false).await, None);
+        let below = conversation(Some(&record.join("below")));
+        let gone = is_gone(&below, &agent, false).await.unwrap();
+        assert!(gone.contains("conversation is gone: "), "{gone}");
+    }
+
+    #[test]
+    fn the_user_of_an_interactive_task_can_say_it_on_the_terminal() {
+        let mut change =
+            StateChanged::new(TaskState::Failed, Trigger::Resume, "test".to_owned()).unwrap();
+        let task = Fixture::new().open().create_task(|_| created("nook/1"));
+        let (task, logs) = (task.unwrap(), TempHome::new());
+        for (interactive, prompt, is_told) in [
+            (true, None, false),
+            (true, Some("a"), true),
+            (false, None, true),
+        ] {
+            change.retry = Some(Retry {
+                prompt: prompt.map(str::to_owned),
+                agent: "plain".to_owned(),
+                interactive,
+                fix: Vec::new(),
+            });
+            let events = vec![
+                Event::TaskCreated(created("nook/1")),
+                Event::StateChanged(change.clone()),
+            ];
+            let told = opening(&task, logs.path(), &recorded(events));
+            assert_eq!(told.is_some(), is_told, "{interactive}, {prompt:?}");
+        }
+    }
+
+    /// What the agent is told in a run that starts with `trigger` and `prompt`, after the user
+    /// wrote each of `lost` for a resume whose conversation was gone, or nothing if it is empty.
+    /// The task began with "First".
+    fn told(lost: &[&str], trigger: Trigger, prompt: Option<&str>) -> String {
+        let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+        let begin = |trigger, prompt: Option<&str>| {
+            let mut change = step(TaskState::Failed, trigger);
+            change.retry = Some(Retry {
+                prompt: prompt.map(str::to_owned),
+                agent: "plain".to_owned(),
+                interactive: trigger == Trigger::Talk,
+                fix: Vec::new(),
+            });
+            Event::StateChanged(change)
+        };
+        let mut first = created("nook/1");
+        first.prompt = Some("First".to_owned());
+        let mut events = vec![
+            Event::TaskCreated(first),
+            Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
+            Event::ProcessGroupStarted(ProcessGroupStarted {
+                pgid: 7,
+                boot_id: "b007".to_owned(),
+            }),
+            Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
+        ];
+        for prompt in lost {
+            events.push(begin(
+                Trigger::Resume,
+                Some(*prompt).filter(|it| !it.is_empty()),
+            ));
+            let gone = step(TaskState::Preparing, Trigger::ConversationGone);
+            events.push(Event::StateChanged(gone));
+        }
+        events.push(begin(trigger, prompt));
+        let task = Fixture::new().open().create_task(|_| created("nook/1"));
+        let (task, logs) = (task.unwrap(), TempHome::new());
+        let opening = match trigger {
+            Trigger::Talk => conversation::opening,
+            _ => opening,
+        };
+        opening(&task, logs.path(), &recorded(events)).unwrap()
+    }
+
+    #[test]
+    fn the_next_agent_gets_everything_that_the_user_wrote_and_no_agent_got() {
+        let since = "\n## What the user asked for since you stopped\n\n";
+        let now = "\n## What the user asks for now\n\n";
+        let resumed = |lost: &[&str], prompt| told(lost, Trigger::Resume, prompt);
+        let two = format!("{since}a\n{now}b");
+        for (lost, prompt) in [(&["a"][..], "b"), (&["a", "b"], "b")] {
+            let text = resumed(lost, Some(prompt));
+            assert!(text.ends_with(&two), "{text}");
+            assert_eq!(text.matches(since).count(), 1, "{text}");
+        }
+        let one = resumed(&["a"], Some("a"));
+        assert!(one.ends_with(&format!("{now}a")), "{one}");
+        // The agent remembers what it got.
+        assert!(!one.contains(since) && !one.contains("First"), "{one}");
+
+        let talk = told(&["a", "b", "c"], Trigger::Talk, Some("c"));
+        let all = "\n## What the user asked for\n\nFirst\n\
+                   \n## What the user asked for that no agent got yet\n\na\n\
+                   \n## What the user asked for that no agent got yet\n\nb\n\
+                   \n## What the user asked for last\n\nc\n";
+        assert!(talk.contains(all), "{talk}");
+        // The last resume had no text.
+        let talk = told(&["a", ""], Trigger::Talk, Some("a"));
+        assert!(
+            talk.contains("\n## What the user asked for last\n\na\n"),
+            "{talk}"
+        );
+        let talk = told(&["First"], Trigger::Talk, Some("First"));
+        assert_eq!(talk.matches("First").count(), 1, "{talk}");
     }
 
     #[test]

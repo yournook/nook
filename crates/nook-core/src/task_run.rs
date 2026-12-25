@@ -47,6 +47,7 @@ use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::terminal::Host;
+use crate::transition::Trigger;
 use crate::worktree::{self, Preparation, Teardown};
 
 /// One run of a task, with the configuration as it was when the run started. A
@@ -126,6 +127,17 @@ impl TaskRun<'_> {
         store.record_config(task.id, (&loaded).into())?;
         let prompt = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
+        // Before a worktree is made and prepared for nothing. It is looked for again just before
+        // the agent starts.
+        if !history.is_ready()
+            && let Some(conversation) = history.goes_on_in()
+            && let Some(reason) = resume::is_gone(conversation, agent, history.talks()).await
+        {
+            let gone = Trigger::ConversationGone;
+            let gone = StateChanged::new(TaskState::Preparing, gone, reason)?;
+            store.change_state(task.id, gone)?;
+            return Ok(());
+        }
         let Some(base_commit) = self.open_worktree(task, &history).await? else {
             return Ok(());
         };

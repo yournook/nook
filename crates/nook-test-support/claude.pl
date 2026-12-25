@@ -61,6 +61,11 @@ if (!defined $resumed && defined $options{'--session-id'} && -e $transcript) {
     print STDERR "Error: Session ID $session is already in use.\n";
     exit 1;
 }
+if (-e "$dir/refuses") {
+    unlink "$dir/refuses" or die "$dir/refuses: $!";
+    print STDERR "Not logged in\n";
+    exit 1;
+}
 
 my $settings = $options{'--settings'};
 $settings = slurp($settings) unless $settings =~ /^\s*\{/;

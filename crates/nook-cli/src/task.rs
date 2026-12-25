@@ -208,8 +208,8 @@ pub enum TaskCommand {
         task_id: TaskId,
         /// What to add to what you asked for. The agent gets the first prompt, with the
         /// text of the issue if there is one, then what you added in earlier retries,
-        /// and this last [default: only the first prompt again, or what you wrote for
-        /// a resume whose conversation was gone].
+        /// and this last [default: only the first prompt again, or what you wrote
+        /// last if no agent got it yet].
         #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
         prompt: Option<String>,
         /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the

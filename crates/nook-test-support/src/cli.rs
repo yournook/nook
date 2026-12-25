@@ -152,6 +152,25 @@ impl FakeCli {
         fs::write(self.dir.join("forgets"), "").expect("the file should be written");
     }
 
+    /// Makes later runs find their conversations again, after [`FakeCli::will_forget`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was to forget.
+    pub fn will_remember(&self) {
+        fs::remove_file(self.dir.join("forgets")).expect("a run was to forget");
+    }
+
+    /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
+    /// file of its conversation. Only [`Cli::ClaudeCode`] can do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_refuse(&self) {
+        fs::write(self.dir.join("refuses"), "").expect("the file should be written");
+    }
+
     /// Everything that was said to the agent in the conversation of its last run, also in
     /// earlier runs. Only [`Cli::ClaudeCode`] remembers it.
     ///

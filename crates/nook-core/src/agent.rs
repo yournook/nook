@@ -15,9 +15,9 @@
 
 pub(crate) mod event;
 
+use std::io;
 use std::path::Path;
 use std::pin::{Pin, pin};
-use std::{fs, io};
 
 use nook_agent::{Arg, ReachedLimit, Start, StartContext};
 use nook_shell::Rules;
@@ -50,7 +50,7 @@ pub(crate) const STEP: &str = "the agent";
 
 /// The most bytes of the end of a conversation that an adapter gets. One line of it can have
 /// the whole output of a command.
-const CONVERSATION_LIMIT: usize = 1024 * 1024;
+const CONVERSATION_LIMIT: u64 = 1024 * 1024;
 
 /// One run of an agent.
 #[derive(Debug, Clone, Copy)]
@@ -386,7 +386,9 @@ fn unheard(
 }
 
 /// The limit at which the agent of `run`, which can talk through `asking`, stopped. It is
-/// `None` if that is not sure, and if the agent did not fail by itself.
+/// `None` if that is not sure, and if the agent did not fail by itself. An agent that goes on in a
+/// conversation can have the limit of an earlier run in its record, so only what this run added
+/// counts.
 async fn reached_limit(
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
@@ -399,18 +401,14 @@ async fn reached_limit(
         return None;
     }
     let (kind, transcript) = (run.agent.kind?, asking?.transcript()?);
-    let path = transcript.clone();
-    let read = move || -> io::Result<Option<ReachedLimit>> {
-        // The agent chose the path, and a pipe could keep the task waiting forever.
-        if !fs::metadata(&path)?.is_file() {
-            return Ok(None);
-        }
-        let (end, _) = note::read_end(&path, CONVERSATION_LIMIT)?;
-        Ok(kind.reached_limit(&end))
-    };
-    let read = spawn_blocking(read).await;
-    read.expect("an adapter does not panic")
-        .unwrap_or_else(|error| {
+    let (path, mark) = (transcript.clone(), asking?.mark.clone()?);
+    let read = spawn_blocking(move || {
+        let added = mark.added_to(&path, CONVERSATION_LIMIT)?;
+        Ok(added.and_then(|added| kind.reached_limit(&added)))
+    });
+    read.await
+        .expect("an adapter does not panic")
+        .unwrap_or_else(|error: io::Error| {
             tracing::warn!(path = %transcript.display(), %error, "could not look for a limit");
             None
         })
@@ -497,6 +495,9 @@ async fn command<'h, 'a>(
     if let Some(asking) = &mut asking {
         start.env.extend(asking.variables());
         asking.if_unheard = start.if_unheard.take();
+        if let Some(conversation) = run.conversation {
+            asking.mark = resume::mark(conversation).await;
+        }
     }
     if let Some(session) = start.session.take() {
         let known = SessionReported {
@@ -672,16 +673,19 @@ mod tests {
 
     const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
+    /// A record in which something was said.
+    const SAID: &str = "{\"type\":\"user\"}\n";
+
     /// The state and the reason of a task whose agent was to go on in a conversation and did
     /// these `steps` instead, without a word to Nook. They run in the directory of the record,
-    /// which is there before if `has_record` is true. The user talks to the agent if `talks`.
-    async fn goes_on(steps: &[Step], has_record: bool, talks: bool) -> (TaskState, String) {
+    /// which has the text `before` if there is one. The user talks to the agent if `talks`.
+    async fn goes_on(steps: &[Step], before: Option<&str>, talks: bool) -> (TaskState, String) {
         let (fixture, home) = (Fixture::new(), TempHome::new());
         let mut store = fixture.open();
         let repo = TestRepo::init(home.path().join("repo"));
         let record = repo.path().join("record");
-        if has_record {
-            fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        if let Some(before) = before {
+            fs::write(&record, before).unwrap();
         }
         let created = TaskCreated {
             worktree: repo.path().to_owned(),
@@ -787,12 +791,40 @@ mod tests {
             ),
         ] {
             for talks in [false, true] {
-                let (is, why) = goes_on(&steps, has_record, talks).await;
+                let (is, why) = goes_on(&steps, has_record.then_some(SAID), talks).await;
                 assert_eq!(is, state, "{steps:?}: {why}");
                 assert!(why.starts_with(reason), "{steps:?}: {why}");
                 let asks = why.ends_with("; retry the task in a new conversation?");
                 assert_eq!(asks, state == TaskState::Failed, "{why}");
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_goes_on_stopped_only_at_a_limit_that_it_added_to_the_record() {
+        let limit = include_str!("../tests/fixtures/claude-limit.jsonl");
+        let writes = |contents: String| Step::Write {
+            path: "record".to_owned(),
+            contents,
+        };
+        let (at_limit, failed) = ("usage limit", "the agent exited with code 1");
+        let earlier = format!("{SAID}{limit}");
+        for (before, now, reason) in [
+            (SAID, None, failed),
+            (&earlier, None, failed),
+            (SAID, Some(earlier.clone()), at_limit),
+            (&earlier, Some(format!("{earlier}{limit}")), at_limit),
+            (&earlier, Some(format!("{earlier}{SAID}")), failed),
+            // Another file, a shorter one, and a longer one with another start.
+            (&earlier, Some(limit.to_owned()), failed),
+            (&earlier, Some(format!("{limit}{SAID}{limit}")), failed),
+        ] {
+            let steps: Vec<Step> = { now.clone().map(writes).into_iter() }
+                .chain([Step::Exit(1)])
+                .collect();
+            let (state, why) = goes_on(&steps, Some(before), false).await;
+            assert_eq!(state, TaskState::Error, "{before} -> {now:?}");
+            assert_eq!(why, reason, "{before} -> {now:?}");
         }
     }
 }

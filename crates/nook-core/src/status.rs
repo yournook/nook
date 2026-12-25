@@ -377,6 +377,13 @@ impl AgentReport {
             operations: Operations::default(),
         }
     }
+
+    /// What a person asked for in this run. `None` for a fix, because Nook writes most of its
+    /// prompt, and if they wrote nothing, for example when they resumed the task.
+    #[must_use]
+    pub fn asked(&self) -> Option<&str> {
+        self.prompt.as_deref().filter(|_| self.fix.is_empty())
+    }
 }
 
 /// A check that has ended.

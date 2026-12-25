@@ -15,6 +15,9 @@ use nook_test_support::{
 };
 use serde_json::Value;
 
+/// What Claude Code wrote at a limit into the file of its conversation.
+const LIMIT: &str = include_str!("../../nook-core/tests/fixtures/claude-limit.jsonl");
+
 /// The registered project `app` with one slot. Its gate `test` fails as long as there is a file
 /// `bad` in the worktree. The agent `plain` is the same program without its kind.
 struct Fixture {
@@ -39,7 +42,9 @@ impl Fixture {
              [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\nprompt = \"/skill {{task}}\"\n\
              {program}\
              [[agent]]\nname = \"plain\"\n{program}\
-             [[gate]]\nname = \"test\"\ncommand = \"test ! -e bad\"\n"
+             [[gate]]\nname = \"test\"\ncommand = \"test ! -e bad\"\n\
+             [worktree]\nsetup = \"echo run >> '{}'\"\n",
+            home.path().join("setups").display()
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -279,6 +284,9 @@ fn a_task_whose_conversation_is_lost_asks_and_the_retry_gets_what_no_agent_heard
         if asks { Ok(details) } else { Err(reason) }
     });
     assert_eq!(lost["state"], "failed");
+    // The first prompt again does not hide what was written before it.
+    fixture.nook(&["task", "resume", "1", "The word is quince."], 0);
+    fixture.wait_for_state(1, "failed");
 
     fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
     fixture.nook(&["task", "retry", "1"], 0);
@@ -309,6 +317,106 @@ fn a_resumed_agent_that_fails_after_it_started_ends_in_an_error() {
 }
 
 #[test]
+fn a_resumed_agent_did_not_stop_at_the_limit_of_the_run_before() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.agent.will_call(&[]);
+    fixture.agent.will_fail("You've hit your limit", LIMIT);
+    fixture.nook(&["run", "do it"], 0);
+    let reason = || fixture.wait_for_state(1, "error")["reason"].take();
+    assert_eq!(reason(), "usage limit");
+
+    // The record still ends with the limit.
+    fixture.agent.will_refuse();
+    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+    assert_eq!(reason(), "the agent exited with code 1");
+
+    fixture.nook(&["task", "resume", "1"], 0);
+    assert_eq!(reason(), "usage limit");
+    // The agent before had not read it.
+    let said = fixture.agent.remembered().pop();
+    let said = said.expect("something was said");
+    assert!(said.contains("Keep the old name."), "{said}");
+}
+
+#[test]
+fn a_dropped_task_whose_record_goes_while_it_waits_is_not_prepared_and_can_be_retried() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let setups = || {
+        let runs = fs::read_to_string(fixture.home.path().join("setups"));
+        runs.expect("setup ran").lines().count()
+    };
+    fixture.run_one_that_fails();
+    let record = fixture.record();
+    fixture.nook(&["task", "drop", "1"], 0);
+    let go = fixture.take_the_slot();
+    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+    fs::remove_file(record).expect("there was a record");
+
+    fs::write(go, "").expect("the gate should open");
+
+    let lost = fixture.wait_for_state(1, "failed");
+    let reason = lost["reason"].as_str().expect("it has a reason");
+    assert!(reason.ends_with("in a new conversation?"), "{reason}");
+    fixture.wait_for_state(2, "passed");
+    assert_eq!(setups(), 2);
+
+    fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
+    fixture.nook(&["task", "retry", "1"], 0);
+    fixture.wait_for_state(1, "passed");
+    assert_eq!(setups(), 3);
+    let remembered = fixture.agent.remembered();
+    assert!(
+        remembered[0].contains("Keep the old name."),
+        "{remembered:?}"
+    );
+}
+
+#[test]
+fn what_no_agent_got_stays_over_a_resume_and_a_drop_until_one_gets_it() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    fixture.agent.will_forget();
+    for prompt in [&["Keep the old name."][..], &[]] {
+        fixture.nook(&[&["task", "resume", "1"], prompt].concat(), 0);
+        let reason = fixture.wait_for_state(1, "failed")["reason"].take();
+        let reason = reason.as_str().expect("it has a reason");
+        assert!(reason.ends_with("in a new conversation?"), "{reason}");
+    }
+    fixture.nook(&["task", "drop", "1"], 0);
+    fixture.agent.will_remember();
+
+    for asks in ["Keep the old name.", "Go on from where you stopped."] {
+        fixture.nook(&["task", "resume", "1"], 0);
+        fixture.wait_for_state(1, "failed");
+        let remembered = fixture.agent.remembered();
+        let said = remembered.last().expect("something was said");
+        let now = format!("\n## What the user asks for now\n\n{asks}");
+        assert!(said.contains(&now), "{said}");
+    }
+}
+
+#[test]
+fn a_resumed_task_says_what_it_waits_for() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.agent.will_call(&[bash("echo x >> added")]);
+    fixture.nook(&["run", "the first", "--wait"], 0);
+    fixture.nook(&["run", "the second", "--after", "1", "--wait"], 0);
+    for id in ["1", "2"] {
+        fixture.nook(&["task", "drop", id], 0);
+    }
+
+    let printed = fixture.nook(&["task", "resume", "2"], 0);
+
+    let says = "task 2 waits for task 1 (dropped), and then goes on\n";
+    assert_eq!(printed, says);
+    assert_eq!(fixture.details(2)["state"], "waiting");
+}
+
+#[test]
 fn a_resumed_task_that_waits_keeps_its_agent() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
@@ -321,6 +429,7 @@ fn a_resumed_task_that_waits_keeps_its_agent() {
     let error = fixture.nook(&["task", "change", "1", "--agent", "plain"], 1);
     let says = "was resumed in a conversation of the agent fake, which no other agent knows";
     assert!(error.contains(says), "{error}");
+    fixture.nook(&["task", "change", "1", "--agent", "fake"], 0);
     fixture.nook(&["task", "change", "1", "--priority", "low"], 0);
     fs::write(go, "").expect("the gate should open");
     fixture.wait_for_state(2, "passed");

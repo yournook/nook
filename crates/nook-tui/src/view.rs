@@ -920,15 +920,18 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
     if !board.is_empty() {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));
     }
+    let searches = app.search.is_some();
+    if searches {
+        // In 80 columns the actions can take the rest of the row.
+        all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+    }
     if let Some(overview) = app.spaces.shown().selected_task() {
         let actions = Action::offered(overview);
         all.extend(talk::buttons_with(talk::button(overview), &actions));
     }
-    all.push(if app.search.is_some() {
-        Button::new(KeyCode::Char('n'), "n", "next match")
-    } else {
-        Button::new(KeyCode::Char('n'), "n", "new")
-    });
+    if !searches {
+        all.push(Button::new(KeyCode::Char('n'), "n", "new"));
+    }
     if !board.is_empty() {
         all.push(Button::new(KeyCode::Char('o'), "o", "task"));
     }
@@ -1159,12 +1162,14 @@ mod tests {
         let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
         let line = bottom(&mut failed, 100);
         assert!(
-            line.contains("enter open   t fix   i talk   c recheck   D drop   n new"),
+            line.contains(
+                "enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new"
+            ),
             "{line:?}"
         );
 
         let list = bottom(&mut failed, 80);
-        assert!(list.contains("n new"), "{list:?}");
+        assert!(list.ends_with("T retry   c recheck"), "{list:?}");
         assert!(!list.contains("move"), "{list:?}");
     }
 

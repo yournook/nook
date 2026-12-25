@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Fix   i Talk to the agent                                                                                 ┃   │
+    ┃  f Fix   t Resume   T Retry   i Talk to the agent                                                            ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   c recheck   D drop   tab next   e stderr      j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -260,14 +260,24 @@
 28:14-14 reversed
 28:15-15 bold | reversed
 28:16-16 reversed
-28:17-20 bold | reversed
-28:21-21 reversed
-28:22-23 bold | reversed
-28:24-24 reversed
-28:25-27 bold | reversed
-28:28-28 reversed
-28:29-33 bold | reversed
-28:34-34 reversed
+28:17-22 bold | reversed
+28:23-23 reversed
+28:25-25 reversed
+28:26-26 bold | reversed
+28:27-27 reversed
+28:28-32 bold | reversed
+28:33-33 reversed
+28:35-35 reversed
+28:36-36 bold | reversed
+28:37-37 reversed
+28:38-41 bold | reversed
+28:42-42 reversed
+28:43-44 bold | reversed
+28:45-45 reversed
+28:46-48 bold | reversed
+28:49-49 reversed
+28:50-54 bold | reversed
+28:55-55 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -307,10 +317,14 @@
 33:36-36 dim
 33:38-41 dim
 33:45-45 dim
-33:47-53 dim
-33:57-57 dim
-33:59-62 dim
+33:47-52 dim
+33:56-56 dim
+33:58-62 dim
 33:66-66 dim
-33:68-70 dim
-33:74-74 dim
-33:76-79 dim
+33:68-74 dim
+33:78-78 dim
+33:80-83 dim
+33:87-87 dim
+33:89-91 dim
+33:95-95 dim
+33:97-100 dim

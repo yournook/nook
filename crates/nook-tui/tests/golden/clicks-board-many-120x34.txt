@@ -31,7 +31,7 @@ dddddddddddddddddddddd..........................................................
 dddddddddddddddddddddd..................................................................................................
 dddddddddddddddddddddd..................................................................................................
 CCCCCCCCCCCCCCCCCCCCCd..................................................................................................
-.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFF.GGGGGGGG.HHHHHHHHHHH.IIIIIIII.JJJJJJJ.EEEEEEEE.......................................
+.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFF.GGGGGGGG.HHHHHHHHHH.IIIIIIIII.JJJJJJJJJJJ.KKKKKKKK.LLLLLLL.EEEEEEEE..................
 
 a click: projects have keys: true
   wheel: 
@@ -99,9 +99,13 @@ F click: form Some(Act(Fix, TaskId(55))); asks for ["FixPlan"]
   wheel: 
 G click: bottom Message("Starting a conversation about task 55."); asks for ["Talk"]
   wheel: 
-H click: form Some(Act(Recheck, TaskId(55)))
+H click: form Some(Act(Resume, TaskId(55))); asks for ["Task"]
   wheel: 
-I click: form Some(Act(Drop, TaskId(55)))
+I click: form Some(Act(Retry, TaskId(55))); asks for ["Agents"]
   wheel: 
-J click: form Some(New); asks for ["Agents"]
+J click: form Some(Act(Recheck, TaskId(55)))
+  wheel: 
+K click: form Some(Act(Drop, TaskId(55)))
+  wheel: 
+L click: form Some(New); asks for ["Agents"]
   wheel: 

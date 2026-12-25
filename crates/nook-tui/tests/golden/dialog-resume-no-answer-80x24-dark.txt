@@ -1,0 +1,335 @@
+ n╭─ Resume task 21? ──────────────────────────────────────────────────── ✕ ─╮g
+ ┏│ Task number 21                                                           │┓
+ ┃│                                                                          │┃
+ ┃│ What the agent changed so far is kept.                                   │┃
+ ┃│ The branch nook/11 cannot be pushed, because the repository has no       │┃
+ ┃│ remote that git may push to; add one with `git remote add origin <url>`, │┃
+ ┃│ or choose one with `git config remote.pushDefault <name>`, log in with   │┃
+ ┃│ `gh auth login` if it is on GitHub, and then open this dialog again      │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  Keep the old name                                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│ agent   …                                                                │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter try again   esc cancel   ctrl+j new line                          │┃
+ ┗╰──────────────────────────────────────────────────────────────────────────╯┛
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
+--- styles
+0:0-0 on #1c1c2b
+0:1-1 #5b4e74 on #1c1c2b bold
+0:2-3 blue on panel
+0:4-4 on panel
+0:5-10 blue on panel bold
+0:11-11 on panel
+0:12-15 blue on panel bold
+0:16-16 on panel
+0:17-19 blue on panel bold
+0:20-20 on panel
+0:21-72 blue on panel
+0:73-73 on surface
+0:74-74 on surface bold
+0:75-75 on surface
+0:76-77 blue on panel
+0:78-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-1 red
+1:2-2 blue on panel
+1:3-3 on panel
+1:4-7 on panel bold
+1:8-8 on panel
+1:9-14 on panel bold
+1:15-15 on panel
+1:16-17 on panel bold
+1:18-76 on panel
+1:77-77 blue on panel
+1:78-78 red
+2:0-0 on #252536
+2:1-1 red
+2:2-2 blue on panel
+2:3-76 on panel
+2:77-77 blue on panel
+2:78-78 red
+2:79-79 on #252536
+3:1-1 red
+3:2-2 blue on panel
+3:3-76 on panel
+3:77-77 blue on panel
+3:78-78 red
+4:1-1 red
+4:2-2 blue on panel
+4:3-3 on panel
+4:4-6 red on panel bold
+4:7-7 on panel
+4:8-13 red on panel bold
+4:14-14 on panel
+4:15-21 red on panel bold
+4:22-22 on panel
+4:23-28 red on panel bold
+4:29-29 on panel
+4:30-31 red on panel bold
+4:32-32 on panel
+4:33-39 red on panel bold
+4:40-40 on panel
+4:41-47 red on panel bold
+4:48-48 on panel
+4:49-51 red on panel bold
+4:52-52 on panel
+4:53-62 red on panel bold
+4:63-63 on panel
+4:64-66 red on panel bold
+4:67-67 on panel
+4:68-69 red on panel bold
+4:70-76 on panel
+4:77-77 blue on panel
+4:78-78 red
+5:1-1 red
+5:2-2 blue on panel
+5:3-3 on panel
+5:4-9 red on panel bold
+5:10-10 on panel
+5:11-14 red on panel bold
+5:15-15 on panel
+5:16-18 red on panel bold
+5:19-19 on panel
+5:20-22 red on panel bold
+5:23-23 on panel
+5:24-27 red on panel bold
+5:28-28 on panel
+5:29-31 red on panel bold
+5:32-32 on panel
+5:33-35 red on panel bold
+5:36-36 on panel
+5:37-39 red on panel bold
+5:40-40 on panel
+5:41-44 red on panel bold
+5:45-45 on panel
+5:46-49 red on panel bold
+5:50-50 on panel
+5:51-56 red on panel bold
+5:57-57 on panel
+5:58-60 red on panel bold
+5:61-61 on panel
+5:62-67 red on panel bold
+5:68-68 on panel
+5:69-75 red on panel bold
+5:76-76 on panel
+5:77-77 blue on panel
+5:78-78 red
+6:1-1 red
+6:2-2 blue on panel
+6:3-3 on panel
+6:4-5 red on panel bold
+6:6-6 on panel
+6:7-12 red on panel bold
+6:13-13 on panel
+6:14-16 red on panel bold
+6:17-17 on panel
+6:18-21 red on panel bold
+6:22-22 on panel
+6:23-26 red on panel bold
+6:27-27 on panel
+6:28-33 red on panel bold
+6:34-34 on panel
+6:35-52 red on panel bold
+6:53-53 on panel
+6:54-61 red on panel bold
+6:62-62 on panel
+6:63-65 red on panel bold
+6:66-66 on panel
+6:67-68 red on panel bold
+6:69-69 on panel
+6:70-73 red on panel bold
+6:74-76 on panel
+6:77-77 blue on panel
+6:78-78 red
+7:1-1 red
+7:2-2 blue on panel
+7:3-3 on panel
+7:4-6 red on panel bold
+7:7-7 on panel
+7:8-11 red on panel bold
+7:12-12 on panel
+7:13-18 red on panel bold
+7:19-19 on panel
+7:20-21 red on panel bold
+7:22-22 on panel
+7:23-24 red on panel bold
+7:25-25 on panel
+7:26-27 red on panel bold
+7:28-28 on panel
+7:29-30 red on panel bold
+7:31-31 on panel
+7:32-38 red on panel bold
+7:39-39 on panel
+7:40-42 red on panel bold
+7:43-43 on panel
+7:44-47 red on panel bold
+7:48-48 on panel
+7:49-52 red on panel bold
+7:53-53 on panel
+7:54-57 red on panel bold
+7:58-58 on panel
+7:59-64 red on panel bold
+7:65-65 on panel
+7:66-70 red on panel bold
+7:71-76 on panel
+7:77-77 blue on panel
+7:78-78 red
+8:1-1 red
+8:2-2 blue on panel
+8:3-76 on panel
+8:77-77 blue on panel
+8:78-78 red
+9:1-1 red
+9:2-2 blue on panel
+9:3-76 on panel
+9:77-77 blue on panel
+9:78-78 red
+10:1-1 red
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-75 on surface
+10:76-76 on panel
+10:77-77 blue on panel
+10:78-78 red
+11:1-1 red
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-75 on surface
+11:76-76 on panel
+11:77-77 blue on panel
+11:78-78 red
+12:1-1 red
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-75 on surface
+12:76-76 on panel
+12:77-77 blue on panel
+12:78-78 red
+13:1-1 red
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-75 on surface
+13:76-76 on panel
+13:77-77 blue on panel
+13:78-78 red
+14:1-1 red
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
+14:77-77 blue on panel
+14:78-78 red
+15:1-1 red
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-75 on surface
+15:76-76 on panel
+15:77-77 blue on panel
+15:78-78 red
+16:1-1 red
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-75 on surface
+16:76-76 on panel
+16:77-77 blue on panel
+16:78-78 red
+17:1-1 red
+17:2-2 blue on panel
+17:3-76 on panel
+17:77-77 blue on panel
+17:78-78 red
+18:1-1 red
+18:2-2 blue on panel
+18:3-3 on panel
+18:4-8 dim on panel
+18:9-76 on panel
+18:77-77 blue on panel
+18:78-78 red
+19:1-1 red
+19:2-2 blue on panel
+19:3-76 on panel
+19:77-77 blue on panel
+19:78-78 red
+20:1-1 red
+20:2-2 blue on panel
+20:3-76 on panel
+20:77-77 blue on panel
+20:78-78 red
+21:1-1 red
+21:2-2 blue on panel
+21:3-3 on panel
+21:4-4 on blue
+21:5-9 ink on blue bold
+21:10-10 on blue
+21:11-13 ink on blue bold
+21:14-14 on blue
+21:15-19 ink on blue bold
+21:20-20 on blue
+21:21-21 on panel
+21:22-22 on surface
+21:23-25 yellow on surface bold
+21:26-33 on surface
+21:34-35 on panel
+21:36-41 dim on panel
+21:42-42 on panel
+21:43-45 dim on panel
+21:46-46 on panel
+21:47-50 dim on panel
+21:51-76 on panel
+21:77-77 blue on panel
+21:78-78 red
+22:1-1 red
+22:2-77 blue on panel
+22:78-78 red
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-32 #5b5e73 on #252536
+23:33-33 on #252536
+23:34-34 on #1c1c2b
+23:35-35 on #252536
+23:36-36 #6b635b on #252536 bold
+23:37-37 on #252536
+23:38-41 #5b5e73 on #252536
+23:42-42 on #252536
+23:43-43 on #1c1c2b
+23:44-44 on #252536
+23:45-45 #6b635b on #252536 bold
+23:46-46 on #252536
+23:47-52 #5b5e73 on #252536
+23:53-53 on #252536
+23:54-54 on #1c1c2b
+23:55-55 on #252536
+23:56-56 #6b635b on #252536 bold
+23:57-57 on #252536
+23:58-62 #5b5e73 on #252536
+23:63-63 on #252536
+23:64-64 on #1c1c2b
+23:65-65 on #252536
+23:66-66 #6b635b on #252536 bold
+23:67-67 on #252536
+23:68-74 #5b5e73 on #252536
+23:75-75 on #252536
+23:76-79 on #1c1c2b

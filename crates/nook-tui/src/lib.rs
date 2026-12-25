@@ -52,6 +52,8 @@ mod projects;
 mod projects_view;
 mod reader;
 mod relations;
+mod resume;
+mod resume_view;
 mod review;
 mod review_view;
 mod said;

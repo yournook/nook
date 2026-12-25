@@ -11,8 +11,8 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::environment::Environment;
 use nook_core::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged, TaskCreated,
-    Verdict,
+    BuiltOn, CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged,
+    TaskCreated, Verdict,
 };
 use nook_core::hold::Limits;
 use nook_core::paths::NookDir;
@@ -106,8 +106,8 @@ impl Fixture {
     }
 
     /// Task 1 for `agent`, Preparing and with a worktree, as a daemon leaves it that is
-    /// killed right after it created the worktree: the commit that its branch started at
-    /// is not recorded.
+    /// killed right after it created the worktree: only where its branch was about to start is
+    /// recorded.
     fn cut_short(&mut self, agent: &str) -> Task {
         let nook = NookDir::new(self.home.nook_dir());
         let directory = nook.worktrees(&self.project).join("nook-1");
@@ -120,6 +120,12 @@ impl Fixture {
             created
         };
         let task = self.store.create_task(created).unwrap();
+        let found = BuiltOn {
+            start: self.repo.head(),
+            of: Vec::new(),
+            from_github: None,
+        };
+        self.store.record_start_found(task.id, found).unwrap();
         let lock = nook.project_lock(&self.project);
         worktree::create(&lock, self.repo.path(), &task, "main").unwrap();
         task

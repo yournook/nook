@@ -32,7 +32,9 @@ use crate::transition::Trigger;
 
 mod agent;
 mod asked;
+mod away;
 mod branch;
+mod built_on;
 mod earlier;
 mod end;
 mod fix;
@@ -43,6 +45,7 @@ mod plan_issues;
 mod priority;
 mod start;
 mod teardown;
+mod unrecorded;
 
 const LONG: Duration = Duration::from_secs(60);
 

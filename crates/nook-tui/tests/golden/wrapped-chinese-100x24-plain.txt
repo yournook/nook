@@ -21,7 +21,7 @@
 │ 按时间倒序排列搜索结果，并添加筛选条件 按时间倒序排列搜索结果，并添加筛选条件 按时间倒序排列搜…  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -180,6 +180,7 @@
 23:28-28 bold
 23:36-36 bold
 23:45-45 bold
-23:57-57 bold
+23:56-56 bold
 23:66-66 bold
-23:74-74 bold
+23:78-78 bold
+23:87-87 bold

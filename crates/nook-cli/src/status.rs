@@ -125,6 +125,7 @@ pub fn status(
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
+                if_resumed: None,
                 gate_runs_since: None,
                 ..task
             };
@@ -392,6 +393,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         back_in_run: _,
         settled_in_run: _,
         cannot_resume: _,
+        if_resumed: _,
         gate_runs_since: _,
         checks: _,
         unfinished_checks: _,
@@ -1028,6 +1030,7 @@ mod tests {
         let left = |run, is_cut| AgentReport {
             run,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: None,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -1069,6 +1072,7 @@ mod tests {
         let run = AgentReport {
             run: 1,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
             added: AgentExtended {

@@ -68,10 +68,10 @@ A task ends in one of four states. Read the change in each of them, also if the 
 | --- | --- | --- | --- |
 | Passed | Every gate passed, and nothing else needs a person. Nook opens the pull request. | `O` opens the pull request. | `nook status 1` has its address. |
 | Needs review | No gate failed the task, but a person has to decide, for example because the `package.json` changed. The signals in the details say why. | `a` approves, and `r` rejects. | `nook task approve 1`, or `nook task reject 1 --reason "Keep the scripts"` |
-| Failed | A gate did not pass. | Read its output in the details. `t` lets the agent fix it. | `nook task log 1 test` prints the output of the gate `test`. `nook task fix 1` lets the agent fix it. |
-| Error | The setup or the agent did not get to its end, for example because the agent is not logged in. | Read the reason in the details, and repair the cause. `t` runs the task again. | `nook status 1` has the reason. `nook task retry 1` runs the task again. |
+| Failed | A gate did not pass. | Read its output in the details. `f` lets the agent fix it. | `nook task log 1 test` prints the output of the gate `test`. `nook task fix 1` lets the agent fix it. |
+| Error | The setup or the agent did not get to its end, for example because the agent is not logged in. | Read the reason in the details, and repair the cause. `T` runs the task again. | `nook status 1` has the reason. `nook task retry 1` runs the task again. |
 
-A retry keeps the changes and starts a new conversation. To let the agent go on in the same one, for example after an interruption or for a small correction, [resume the task](resume.md) instead.
+A retry keeps the changes and starts a new conversation. To let the agent go on in the same one, for example after an interruption or for a small correction, [resume the task](resume.md) instead, on the board with `t`.
 
 [What you can do with a task](terminal-ui/actions.md) lists everything else.
 

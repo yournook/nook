@@ -28,7 +28,7 @@ aaaa.cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc..ggggggggggggggggggggggggggg
 aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.................................................................aaaa
 aaaa..rrrrrrrrrrrrrrrrr.ssssssssss.ttttttttttttttttttttt............................................................aaaa
 aaaa................................................................................................................aaaa
-aaaa..uuuuuuuuuuuu.vvvvvvvv.wwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.zzzzzzzzzz..............................................aaaa
+aaaa..uuuuuuuuuuuu.vvvvvvvv.wwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.zzzzzzzzzz.AAAAAAAAAA...................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -81,7 +81,9 @@ w click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
 x click: form Some(Act(Drop, TaskId(18)))
   wheel: 
-y click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+y click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
-z click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+z click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+  wheel: 
+A click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 

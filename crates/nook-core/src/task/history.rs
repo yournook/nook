@@ -13,10 +13,9 @@ use crate::bases::Bases;
 use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
 use crate::event::{
-    AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
+    AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk,
-    SessionReported, Signal, StateChanged, TaskCreated, Update, UpdateConflict, Verdict,
-    WorktreePrepared,
+    SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -66,6 +65,8 @@ pub(crate) struct History {
     pub(crate) limits: Vec<GateLimit>,
     /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
+    /// Where Nook was about to make the task branch, each time that it was, in order.
+    pub(crate) starts: Vec<BuiltOn>,
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
@@ -76,9 +77,11 @@ pub(crate) struct History {
     /// The update with newer changes of earlier tasks that the run brings in, until the branch
     /// has it or the run has ended.
     pub(crate) update: Option<Update>,
-    /// The last update that conflicted, until the branch has newer changes. The agent of any
-    /// later run can solve it.
-    pub(crate) update_conflict: Option<UpdateConflict>,
+    /// What the branch was to be built on after each update since `base_commit` was recorded, in
+    /// order, also if the update conflicted. The branch can have any of them: the daemon can have
+    /// been killed right after it moved the branch, and an agent can solve a conflict in any
+    /// later run.
+    pub(crate) offered: Vec<BuiltOn>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// What nook and the setup put in the worktree.
@@ -238,6 +241,7 @@ impl History {
             }
             Event::StateChanged(change) => self.change_state(change),
             Event::ConfigRecorded(config) => self.take_config(config),
+            Event::StartFound(built_on) => self.starts.push(built_on),
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
@@ -246,14 +250,12 @@ impl History {
                     self.readiness = Readiness::Unprepared;
                 }
             }
-            Event::ChangesTaken(built_on) => {
-                self.base_commit = Some(built_on.start);
-                self.bases.add(built_on.from_github);
-                self.update = None;
-                self.update_conflict = None;
+            Event::ChangesTaken(built_on) => self.take_changes(built_on),
+            Event::UpdatePrepared(update) => {
+                self.offered.push(update.built_on.clone());
+                self.update = Some(*update);
             }
-            Event::UpdatePrepared(update) => self.update = Some(*update),
-            Event::UpdateConflicted(conflict) => self.update_conflict = Some(*conflict),
+            Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => {
                 self.process_group = Some(started);
@@ -326,6 +328,14 @@ impl History {
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
         }
+    }
+
+    fn take_changes(&mut self, built_on: BuiltOn) {
+        self.base_commit = Some(built_on.start);
+        self.contains = built_on.of.iter().map(|of| of.task).collect();
+        self.bases.add(built_on.from_github);
+        self.update = None;
+        self.offered.clear();
     }
 
     fn take_created(&mut self, created: TaskCreated) {
@@ -456,6 +466,7 @@ impl History {
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             let report = AgentReport {
+                resumed: change.resumes,
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
             };
@@ -546,12 +557,6 @@ impl History {
     /// The conversation in which the agent of the last run goes on, if it does.
     pub(crate) fn goes_on_in(&self) -> Option<&Conversation> {
         self.conversation().filter(|_| self.resumes())
-    }
-
-    /// The settings that the last run had of the agent with which the task would be resumed.
-    pub(crate) fn agent_to_resume(&self) -> Option<&Agent> {
-        let name = self.conversation().map(|last| last.agent.as_str());
-        agent_in(self.config.as_ref(), name.or(self.agent())?)
     }
 
     /// Whether the agent of the last run goes on in the conversation before.
@@ -694,6 +699,8 @@ mod tests {
     use super::{History, OperationsSource, Readiness};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
+    use crate::earlier::event::samples::{sample_built_on, sample_conflict};
+    use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
         AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
         SessionReported, StateChanged, WorktreeCreated, WorktreePrepared,
@@ -702,7 +709,7 @@ mod tests {
     use crate::operation::{Operation, Refusal};
     use crate::status::LAST_REFUSED;
     use crate::store::fixture::{created, recorded};
-    use crate::task::TaskState;
+    use crate::task::{TaskId, TaskState};
     use crate::transition::{Trigger, transitions};
 
     fn history(events: Vec<Event>) -> History {
@@ -731,6 +738,51 @@ mod tests {
             commit: "c0de".to_owned(),
         }));
         assert!(!history(events).replaces_closed);
+    }
+
+    /// The branch can turn out to have any of them in a later run, but only the run that
+    /// prepared an update brings it in.
+    #[test]
+    fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
+        let at = |start: &str| BuiltOn {
+            start: start.to_owned(),
+            ..sample_built_on()
+        };
+        let prepared = |start| {
+            Event::UpdatePrepared(Box::new(Update {
+                commit: "c0ffee".to_owned(),
+                merged: "c0de".to_owned(),
+                built_on: at(start),
+            }))
+        };
+        let conflicted = Event::UpdateConflicted(Box::new(UpdateConflict {
+            built_on: at("two"),
+            ..sample_conflict()
+        }));
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        let mut events = vec![prepared("one"), Event::StateChanged(failed), conflicted];
+        assert!(history(events[..1].to_vec()).update.is_some());
+        assert!(history(events.clone()).update.is_none());
+        events.push(prepared("three"));
+        let before = history(events.clone());
+        assert_eq!(before.offered, ["one", "two", "three"].map(at));
+        events.push(Event::ChangesTaken(at("three")));
+        let after = history(events);
+        assert_eq!(after.offered, []);
+        assert!(after.update.is_none());
+    }
+
+    /// The details name the tasks next to the commit.
+    #[test]
+    fn the_start_and_the_tasks_that_it_has_change_together() {
+        let created = Event::WorktreeCreated(WorktreeCreated {
+            base_commit: "ba5e".to_owned(),
+            contains: vec![TaskId::new(5).unwrap()],
+            from_github: None,
+        });
+        let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
+        assert_eq!(taken.base_commit, Some(sample_built_on().start));
+        assert_eq!(taken.contains, [TaskId::new(1).unwrap()]);
     }
 
     #[test]
@@ -776,9 +828,10 @@ mod tests {
                     fix,
                 });
                 let resumes = [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger);
-                let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
+                let history = history(vec![Event::StateChanged(change)]);
+                assert_eq!(history.agent_runs[0].resumed, resumes, "{trigger}");
                 assert_eq!(
-                    if_unchanged == Some(Trigger::NothingChanged),
+                    history.if_unchanged == Some(Trigger::NothingChanged),
                     from == TaskState::Passed && !resumes,
                     "{from} on {trigger}"
                 );
@@ -878,39 +931,6 @@ mod tests {
             assert_eq!(last, session, "{then:?}");
             assert_eq!(history.goes_on_in().is_some(), goes_on, "{then:?}");
         }
-    }
-
-    #[test]
-    fn a_task_is_resumed_with_the_agent_of_its_conversation_and_otherwise_with_the_last_one() {
-        let agent = |events| {
-            let history = history(events);
-            history.agent_to_resume().map(|agent| agent.name.clone())
-        };
-        let mut config = sample_config();
-        let other = Agent {
-            name: "other".to_owned(),
-            ..config.agents[0].clone()
-        };
-        config.agents.insert(0, other);
-        let mut created = created("nook/1");
-        created.agent = Some("plain".to_owned());
-        let mut events = vec![Event::TaskCreated(created), Event::ConfigRecorded(config)];
-        assert_eq!(agent(events.clone()).as_deref(), Some("plain"));
-        events.push(said("a"));
-        let mut retry = changed(TaskState::Failed, Trigger::RetryAtLimit);
-        retry.retry = Some(Retry {
-            prompt: None,
-            agent: "other".to_owned(),
-            interactive: false,
-            fix: Vec::new(),
-        });
-        // It was dropped before its agent had started.
-        events.push(Event::StateChanged(retry));
-        assert_eq!(agent(events).as_deref(), Some("plain"));
-        assert_eq!(
-            agent(vec![Event::TaskCreated(self::created("nook/1"))]),
-            None
-        );
     }
 
     #[test]

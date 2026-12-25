@@ -7,7 +7,7 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::branch::{BranchName, default_branch};
 use nook_core::config::{self};
-use nook_core::event::{StateChanged, TaskCreated};
+use nook_core::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -99,7 +99,14 @@ impl Fixture {
     fn task_with_worktree(&mut self, branch: &str, triggers: &[Trigger]) -> Task {
         let task = self.task(branch);
         let base = self.base();
-        worktree::create(&self.lock(), self.repo.path(), &task, &base).unwrap();
+        let created = WorktreeCreated {
+            base_commit: worktree::create(&self.lock(), self.repo.path(), &task, &base).unwrap(),
+            contains: Vec::new(),
+            from_github: None,
+        };
+        self.store
+            .record_worktree_created(task.id, created)
+            .unwrap();
         self.advance(task.id, triggers)
     }
 
@@ -866,7 +873,8 @@ fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
 
     let cleaned = fixture.tear_down(&task, "touch HOME/seen").unwrap();
 
-    let failure = "the teardown did not run, because the directory of the worktree was gone";
+    let failure =
+        "the teardown did not run this time, because the directory of the worktree was gone";
     assert_eq!(cleaned.teardown_failure.as_deref(), Some(failure));
     assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
     assert_eq!(fixture.seen(), None);

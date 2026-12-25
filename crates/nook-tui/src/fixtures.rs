@@ -57,6 +57,7 @@ mod pull_request;
 mod pulled;
 mod queue;
 mod relations;
+mod resume;
 mod retry;
 mod review;
 mod schedule;
@@ -342,6 +343,7 @@ pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
         agent: "claude".to_owned(),
+        resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
         added: AgentExtended::default(),
@@ -367,6 +369,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         back_in_run: None,
         settled_in_run: None,
         cannot_resume: None,
+        if_resumed: None,
         gate_runs_since: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
@@ -548,6 +551,7 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
                 | Asked::Issues
                 | Asked::Several(_)
                 | Asked::Fix(..)
+                | Asked::Resume(..)
                 | Asked::PullRequest(..)
                 | Asked::Merge(..)
         )

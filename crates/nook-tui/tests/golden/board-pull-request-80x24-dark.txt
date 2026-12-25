@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -259,5 +259,5 @@
 23:65-65 on panel
 23:66-66 on surface
 23:67-67 yellow on surface bold
-23:68-72 on surface
-23:73-79 on panel
+23:68-75 on surface
+23:76-79 on panel

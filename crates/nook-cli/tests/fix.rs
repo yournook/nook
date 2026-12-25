@@ -192,7 +192,7 @@ impl Fixture {
 /// Opens the dialog for a fix and waits until it says what is wrong, with `expected`.
 #[track_caller]
 fn offer(terminal: &Terminal, expected: &[&str]) {
-    terminal.send(b"t");
+    terminal.send(b"f");
     for text in expected {
         terminal.wait_for_text(LONG, text);
     }

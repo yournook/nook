@@ -223,9 +223,7 @@ impl App {
             'I' => self.offer_issue_from_chosen_note(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
-                let space = self.spaces.shown();
-                let overview = self.current().and_then(|id| space.live.task(id));
-                if let Some(action) = Action::of_key(char, overview) {
+                if let Some(action) = Action::of_key(char) {
                     self.act(action, "");
                 }
             }
@@ -382,7 +380,13 @@ impl App {
             }
             (
                 _,
-                Some(action @ (Action::Approve | Action::Reject | Action::Retry | Action::Drop)),
+                Some(
+                    action @ (Action::Approve
+                    | Action::Reject
+                    | Action::Resume
+                    | Action::Retry
+                    | Action::Drop),
+                ),
             ) => {
                 self.act(action, rest);
             }
@@ -1385,8 +1389,10 @@ mod tests {
                 "Char('?')",
                 "Char('D')",
                 "Char('O')",
+                "Char('T')",
                 "Char('c')",
                 "Char('e')",
+                "Char('f')",
                 "Char('i')",
                 "Char('n')",
                 "Char('o')",

@@ -213,6 +213,10 @@ mod tests {
         fs::write(logs.join("agent.stderr"), "warned").unwrap();
         fs::write(second.join("agent.stdout"), "said again").unwrap();
         fs::write(operation::log::path(&second), "a line").unwrap();
+        // The checks that a restarted daemon runs again have a directory of their own.
+        fs::create_dir(second.join("pass-2")).unwrap();
+        fs::write(second.join("check-1.stdout"), "interrupted").unwrap();
+        fs::write(second.join("pass-2/check-1.stdout"), "passed").unwrap();
         let diff = nook.task_diff(project, fixture.id);
         fs::create_dir_all(diff.parent().unwrap()).unwrap();
         fs::write(diff, "a diff").unwrap();
@@ -221,6 +225,7 @@ mod tests {
             (log("agent", Stream::Stdout, 0), "said"),
             (log("agent", Stream::Stderr, 2), "rned"),
             (log("run-2/agent", Stream::Stdout, 5), "again"),
+            (log("run-2/pass-2/check-1", Stream::Stdout, 0), "passed"),
             (TaskText::Operations { run: 2, from: 2 }, "line"),
             (TaskText::Diff, "a diff"),
         ] {

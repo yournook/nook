@@ -84,6 +84,27 @@ pub(crate) fn step_id(run: u32, step: &str) -> String {
     }
 }
 
+/// The directory of the logs of the checks in pass `pass`, from 1, of a run whose directory is
+/// `run`: `run` itself for the first pass, and `pass-<pass>` in it for a later one, which a
+/// daemon began because the one before had stopped during the checks.
+pub(crate) fn pass_dir(run: &Path, pass: u32) -> PathBuf {
+    if pass <= 1 {
+        run.to_path_buf()
+    } else {
+        run.join(format!("pass-{pass}"))
+    }
+}
+
+/// The name of the check `step` within its run, which says where its logs are in the directory
+/// of the run, like [`pass_dir`].
+pub(crate) fn pass_step(pass: u32, step: &str) -> String {
+    if pass <= 1 {
+        step.to_owned()
+    } else {
+        format!("pass-{pass}/{step}")
+    }
+}
+
 /// A step of a task, which has logs of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -132,23 +153,29 @@ fn log_of(logs: &Path, step: Step) -> LogFiles {
     }
 }
 
-/// The logs of the step with the ID `id`, as [`step_id`] makes it, whether they exist or not.
-/// `logs` is the log directory of the task. `None` if no step has such an ID, so what is
-/// returned never leads out of `logs`.
+/// The logs of the step with the ID `id`, as [`step_id`] and [`pass_step`] make it, whether they
+/// exist or not. `logs` is the log directory of the task. `None` if no step has such an ID, so
+/// what is returned never leads out of `logs`.
 pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
-    let (run, name) = match id.strip_prefix("run-") {
+    let (run, in_run) = match id.strip_prefix("run-") {
         Some(rest) => rest.split_once('/')?,
         None => ("1", id),
     };
-    let run = run.parse().ok()?;
+    let (pass, name) = match in_run.strip_prefix("pass-") {
+        Some(rest) => rest.split_once('/')?,
+        None => ("1", in_run),
+    };
+    let (run, pass) = (run.parse().ok()?, pass.parse().ok()?);
     let step = match name {
-        "setup" => Step::Setup,
-        "agent" => Step::Agent,
-        "teardown" => Step::Teardown,
+        // Only the checks of a run have more than one pass.
+        "setup" if pass == 1 => Step::Setup,
+        "agent" if pass == 1 => Step::Agent,
+        "teardown" if pass == 1 => Step::Teardown,
         _ => Step::Check(name.strip_prefix("check-")?.parse().ok()?),
     };
     // A number can be written in more than one way, but only one of them is the ID.
-    (step_id(run, &step.id()) == id).then(|| log_of(&run_dir(logs, run), step))
+    (step_id(run, &pass_step(pass, &step.id())) == id)
+        .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
 }
 
 /// The logs that exist in `logs`, the directory of one run, in the order the
@@ -372,6 +399,8 @@ mod tests {
             ("check-12", "/logs/check-12.stdout"),
             ("run-2/agent", "/logs/run-2/agent.stdout"),
             ("run-30/check-1", "/logs/run-30/check-1.stdout"),
+            ("pass-2/check-1", "/logs/pass-2/check-1.stdout"),
+            ("run-2/pass-3/check-1", "/logs/run-2/pass-3/check-1.stdout"),
         ] {
             assert_eq!(stdout(id).as_deref(), Some(Path::new(file)), "{id}");
         }
@@ -389,6 +418,15 @@ mod tests {
             "check-+1",
             "run-1/agent",
             "run-02/agent",
+            "pass-2",
+            "pass-1/check-1",
+            "pass-02/check-1",
+            "pass-../check-1",
+            "pass-2/../check-1",
+            "pass-2/run-2/check-1",
+            "pass-2/setup",
+            "pass-2/agent",
+            "run-2/pass-2/teardown",
         ] {
             assert_eq!(stdout(id), None, "{id}");
         }

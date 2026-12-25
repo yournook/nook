@@ -27,7 +27,8 @@ const RETRY: Duration = Duration::from_millis(500);
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
     nook: NookDir,
-    /// How long a thread waits in all, for the handshakes of others and for its own.
+    /// How long a thread waits for a daemon that says nothing, during the handshakes of others
+    /// and its own. It begins again when the daemon answers another thread.
     patience: Duration,
     handshakes: Arc<Mutex<Handshakes>>,
 }
@@ -38,12 +39,22 @@ pub(crate) struct Access {
 enum Handshakes {
     #[default]
     None,
-    /// A thread does one, and these wait for what it finds. A failure is theirs too, except
-    /// for the timeout of a thread that had only a part of its time left. Otherwise they
-    /// hear nothing and look again.
-    One(Vec<Sender<Result<Tried, String>>>),
+    /// A thread does one, and these wait for what it finds. They hear nothing after the
+    /// timeout of a thread that had only a part of its time left, and look again.
+    One(Vec<Sender<Heard>>),
     /// The daemon belongs to another version of nook.
     NoMore,
+}
+
+/// What a thread that waits hears of the handshake of another one.
+#[derive(Debug)]
+enum Heard {
+    /// The daemon answered, so this one looks again, with all of its time.
+    Answered,
+    /// The daemon is not there, or goes away.
+    Nothing,
+    /// It failed, and that is the failure of this one too.
+    Failed(String),
 }
 
 impl Access {
@@ -67,8 +78,8 @@ impl Access {
     /// Makes one try at the daemon, or shares the failure of the one that another thread
     /// makes now.
     fn attempt(&self) -> anyhow::Result<Tried> {
-        let deadline = Instant::now() + self.patience;
-        // All of it for a thread that did not wait for another one.
+        let mut deadline = Instant::now() + self.patience;
+        // All of it for a thread that did not wait for a daemon that says nothing.
         let mut left = self.patience;
         while !left.is_zero() {
             let mut handshakes = self.handshakes();
@@ -86,10 +97,15 @@ impl Access {
                 }
             };
             drop(handshakes);
-            if let Ok(found) = found.recv_timeout(left) {
-                return found.map_err(Error::msg);
+            match found.recv_timeout(left) {
+                Ok(Heard::Answered) => {
+                    deadline = Instant::now() + self.patience;
+                    left = self.patience;
+                }
+                Ok(Heard::Nothing) => return Ok(Tried::Nothing),
+                Ok(Heard::Failed(why)) => return Err(Error::msg(why)),
+                Err(_) => left = deadline.saturating_duration_since(Instant::now()),
             }
-            left = deadline.saturating_duration_since(Instant::now());
         }
         bail!("the daemon does not answer")
     }
@@ -115,10 +131,10 @@ impl Access {
             for thread in waiting {
                 // A thread that has waited long enough is gone.
                 let _ = match &tried {
-                    Ok(Tried::Nothing) => thread.send(Ok(Tried::Nothing)),
+                    Ok(Tried::Ready(_) | Tried::OtherVersion) => thread.send(Heard::Answered),
+                    Ok(Tried::Nothing) => thread.send(Heard::Nothing),
                     Err(_) if gave_up_early => Ok(()),
-                    Err(error) => thread.send(Err(format!("{error:#}"))),
-                    Ok(Tried::Ready(_) | Tried::OtherVersion) => Ok(()),
+                    Err(error) => thread.send(Heard::Failed(format!("{error:#}"))),
                 };
             }
         }
@@ -298,7 +314,7 @@ mod tests {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::{self, Receiver, TryRecvError};
+    use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -306,7 +322,7 @@ mod tests {
     use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Response};
     use nook_test_support::TempHome;
 
-    use super::{Access, Handshakes, OtherVersion, follow, is_removed};
+    use super::{Access, Handshakes, Heard, OtherVersion, follow, is_removed};
     use crate::fixtures::{FakeDaemon, greet, name, of_another_version, project, welcome};
     use crate::space::ToFollow;
 
@@ -510,9 +526,55 @@ mod tests {
             }
         };
 
-        let shared = found.recv_timeout(LONG).unwrap().unwrap_err();
         let why = "the handshake with the daemon failed";
-        assert!(shared.starts_with(why), "{shared}");
+        match found.recv_timeout(LONG).unwrap() {
+            Heard::Failed(shared) => assert!(shared.starts_with(why), "{shared}"),
+            other => panic!("the daemon did not answer: {other:?}"),
+        }
+    }
+
+    /// Whether a thread that waited for the handshake that `other` does has all its time for
+    /// its own one then. Only a timeout after all of it is shared with those that wait.
+    fn has_all_its_time_after(other: impl Fn(&Access, &UnixListener)) -> bool {
+        // On a slow machine the thread can be done before another one waits for it. Then it
+        // is tried again.
+        let (found, _daemon) = 'waits: loop {
+            let (home, listener, access) = silent_daemon();
+            let brief = Access {
+                patience: Duration::from_millis(200),
+                ..access.clone()
+            };
+            let came = wait_for_the_test(&brief);
+            other(&access, &listener);
+            while let Err(TryRecvError::Empty) = came.try_recv() {
+                if let Handshakes::One(waiting) = &mut *access.handshakes() {
+                    let (sender, found) = mpsc::channel();
+                    waiting.push(sender);
+                    break 'waits (found, (home, listener));
+                }
+            }
+        };
+        match found.recv_timeout(LONG) {
+            Ok(Heard::Failed(_)) => true,
+            Err(RecvTimeoutError::Disconnected) => false,
+            other => panic!("the handshake did not time out: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn only_a_daemon_that_says_nothing_uses_up_the_patience_of_a_thread() {
+        let answered = has_all_its_time_after(|access, listener| {
+            thread::scope(|scope| {
+                scope.spawn(|| greet(listener.accept().unwrap().0, &welcome()));
+                access.shake_hands(LONG).unwrap();
+            });
+        });
+        assert!(answered, "the daemon answered the other thread");
+
+        let silent = has_all_its_time_after(|access, _| {
+            access.shake_hands(Duration::from_millis(1)).unwrap_err();
+        });
+        assert!(!silent, "the daemon said nothing to the other thread");
     }
 
     #[test]

@@ -78,26 +78,28 @@ pub(crate) struct Space {
     /// answers.
     pub(crate) starting: BTreeSet<TaskId>,
     /// The task to choose once it is on the board, which the user has just created or
-    /// taken back.
-    pub(crate) follow: Option<TaskId>,
-    /// Whether the conversation of that task is to be opened.
-    pub(crate) follow_talks: bool,
+    /// taken back, and whether its conversation is to be opened.
+    pub(crate) follow: Option<(TaskId, bool)>,
     gone: Gone,
+}
+
+/// The folder of the repository that `project` has now.
+fn folder_of(project: &Project) -> PathBuf {
+    let git_dir = &project.git_dir;
+    match git_dir.parent() {
+        Some(parent) if git_dir.file_name() == Some(OsStr::new(".git")) => parent.to_owned(),
+        _ => git_dir.clone(),
+    }
 }
 
 impl Space {
     fn new(number: u64, project: &Project, label: String) -> Self {
-        let git_dir = &project.git_dir;
-        let folder = match git_dir.parent() {
-            Some(parent) if git_dir.file_name() == Some(OsStr::new(".git")) => parent,
-            _ => git_dir,
-        };
         Self {
             number,
             project: project.name.clone(),
             label,
             display_name: project.display_name.to_string(),
-            folder: folder.to_owned(),
+            folder: folder_of(project),
             link: Link::Connecting,
             live: LiveTasks::default(),
             known: false,
@@ -110,7 +112,6 @@ impl Space {
             decided: Decided::new(),
             starting: BTreeSet::new(),
             follow: None,
-            follow_talks: false,
             gone: Gone::default(),
         }
     }
@@ -124,10 +125,11 @@ impl Space {
         }
     }
 
-    /// Takes in the names of `project`, which may have changed.
+    /// Takes in the names and the folder of `project`, which may have changed.
     fn take_names(&mut self, project: &Project, label: &str) {
         label.clone_into(&mut self.label);
         self.display_name = project.display_name.to_string();
+        self.folder = folder_of(project);
     }
 
     pub(crate) fn board(&self) -> Board {
@@ -176,14 +178,14 @@ impl Space {
     /// Chooses the task that is followed once it is on the board. Returns it, and whether its
     /// conversation is to be opened.
     pub(crate) fn choose_followed(&mut self) -> Option<(TaskId, bool)> {
-        let is_open = |id: &TaskId| {
+        let is_open = |(id, _): &(TaskId, bool)| {
             let overview = self.live.task(*id);
             overview.is_some_and(|overview| !overview.state.is_closed())
         };
-        let id = self.follow.filter(is_open)?;
+        let (id, talks) = self.follow.filter(is_open)?;
         self.follow = None;
         self.select(id);
-        Some((id, std::mem::take(&mut self.follow_talks)))
+        Some((id, talks))
     }
 
     fn keep_a_selection(&mut self) {
@@ -392,6 +394,11 @@ impl Spaces {
     }
 
     /// The space with the subscription `number`, if the project is still there.
+    pub(crate) fn by_number(&self, number: u64) -> Option<&Space> {
+        self.all.iter().find(|space| space.number == number)
+    }
+
+    /// The same as [`Self::by_number`], to change it.
     pub(crate) fn by_number_mut(&mut self, number: u64) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.number == number)
     }
@@ -591,6 +598,20 @@ mod tests {
         );
         spaces.fit(&listed(&[("api", "shop"), ("web", "blog")]));
         assert_eq!(labels(&spaces), [("api", "shop"), ("web", "blog")]);
+    }
+
+    #[test]
+    fn fitting_takes_in_the_folder_of_a_project_that_was_relocated() {
+        let mut spaces = spaces(&["api"]);
+        for (git_dir, folder) in [
+            ("/moved/api/.git", "/moved/api"),
+            ("/bare/api.git", "/bare/api.git"),
+        ] {
+            let mut projects = listed(&[("api", "api")]);
+            projects[0].0.git_dir = git_dir.into();
+            spaces.fit(&projects);
+            assert_eq!(spaces.shown().folder, std::path::Path::new(folder));
+        }
     }
 
     #[test]

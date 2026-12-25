@@ -17,6 +17,7 @@ use crate::card::title;
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
+use crate::input::Top;
 use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
@@ -69,6 +70,8 @@ struct Says {
 /// Draws the open dialog of `app` in the middle of `screen`. Returns where the
 /// cursor belongs, if it has a field.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
+    // Another window can cover what this one says.
+    let is_on_top = app.top() == Top::Form;
     let mut form = app.form.take()?;
     let places = ui.hits.len();
     let cursor = if form.schedule.list.is_some() {
@@ -84,6 +87,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     // Without room for a dialog, nothing was shown, and it has no places.
     form.review.is_shown =
         form.way == Way::Review && !form.review.is_reading && ui.hits.len() > places;
+    let says_it = is_on_top
+        && form.schedule.list.is_none()
+        && form.way != Way::Pick
+        && ui.hits.len() > places;
+    form.said = app.said_in(&form).filter(|_| says_it);
     let task = form.task().filter(|_| ui.hits.len() > places);
     form.pull_request.plan.set_drawn(task.is_some());
     form.merge.plan.set_drawn(task.is_some());
@@ -130,7 +138,7 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     };
     let least = len(says.before.len() + says.after.len()) + more_rows + 4 + least;
     let error_rows = usize::from(screen.height.saturating_sub(least)).max(ERROR_ROWS);
-    let error = match &form.error {
+    let error = match &app.said_in(form) {
         Some(error) => wrap(error, room, error_rows),
         None => vec![String::new()],
     };

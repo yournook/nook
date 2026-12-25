@@ -258,6 +258,7 @@ fn relocate(name: &str) -> anyhow::Result<()> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let old = Registry::load(&nook)?.find(name)?;
     let relocation = project::relocate(&nook, &old.name, &dir)?;
+    client::tell_projects_changed(&nook);
     let new = relocation.project;
     let shown = one_line(new.display_name.as_str());
     let git_dir = one_line(&new.git_dir.to_string_lossy());

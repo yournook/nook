@@ -671,9 +671,14 @@ impl App {
 
     /// Opens the details of the chosen task, unless they are open.
     pub(crate) fn open_details(&mut self) {
-        let Some(id) = self.chosen() else {
-            return;
-        };
+        if let Some(id) = self.chosen() {
+            self.open_details_of(id);
+        }
+    }
+
+    /// Opens the details of task `id` of the project that what the user does is for, unless
+    /// they are open. Another task can be the chosen one.
+    pub(crate) fn open_details_of(&mut self, id: TaskId) {
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
             // Nothing that is there already is read again.
@@ -1017,7 +1022,7 @@ mod tests {
      {
         let mut app = two_projects(&[(1, TaskState::Running)], &[(1, TaskState::Queued)]);
         let hidden = app.spaces.by_number_mut(WEB).unwrap();
-        (hidden.follow, hidden.follow_talks) = (Some(id(3)), true);
+        hidden.follow = Some((id(3), true));
 
         let tasks = [(1, TaskState::Queued), (3, TaskState::Queued)];
         let tasks = tasks
@@ -1030,7 +1035,7 @@ mod tests {
 
         let hidden = app.spaces.by_number_mut(WEB).unwrap();
         assert_eq!(hidden.selected, Some(id(3)));
-        assert_eq!((hidden.follow, hidden.follow_talks), (None, false));
+        assert_eq!(hidden.follow, None);
         assert!(app.talk.is_none());
         assert!(app.details.is_none());
         assert_eq!(app.to_session, Vec::new());

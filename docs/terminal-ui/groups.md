@@ -88,7 +88,7 @@ The board has the tasks of all projects of the group, and each card names its pr
 
 - **A task is known by its project and its number.** Two projects can both have a task 3. If you type `3`, the next one from the chosen card is chosen, and a message says of which project it is. `/3` finds the others.
 - **What you do to a card goes to its project.** The title of each dialog names it.
-- **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen card. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If you marked issues of two projects, the tasks of the chosen one start first, and the dialog opens again for the other.
+- **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen card. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If the project does not have the agent that you marked, the dialog says which one is taken instead before anything starts. If you marked issues of two projects, the tasks of the chosen one start first, and the dialog opens again for the other. After that, you see the task that you started, or your conversation with it.
 - `tab`, the search, the closed tasks, and the numbers in the first row are about all projects of the group.
 - If a project of the group is stopped, or not followed, the second row names it.
 

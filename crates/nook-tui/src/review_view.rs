@@ -53,8 +53,8 @@ pub(crate) fn draw(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) {
     } else {
         ui.buttons(bottom, &all_buttons(form, &entries));
     }
-    let error = form.error.as_deref().unwrap_or_default();
-    put_from_below(&mut ui, &mut area, error, Hue::Red);
+    let error = app.said_in(form).unwrap_or_default();
+    put_from_below(&mut ui, &mut area, &error, Hue::Red);
     let mut agent = area.take_bottom(1);
     let label = agent.take_left(VALUE_AT);
     ui.put(label, "agent", ui.theme().bold(Hue::Yellow));

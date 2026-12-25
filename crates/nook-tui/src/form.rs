@@ -110,8 +110,12 @@ pub(crate) struct Form {
     pub(crate) scope: Field,
     /// The names of the agents, once they were read.
     pub(crate) agents: Option<Result<Vec<String>, String>>,
-    /// The agent that the user chose.
-    chosen: Option<String>,
+    /// The agent that the user chose. It stays if the project gets another one that does not
+    /// have it.
+    pub(crate) chosen: Option<String>,
+    /// What the dialog said below its rows when it was drawn last, which can be about that
+    /// agent.
+    pub(crate) said: Option<String>,
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
     /// The number of the pull request that the dialog closes.
@@ -248,6 +252,7 @@ impl Form {
             scope: Field::line(),
             agents: None,
             chosen: None,
+            said: None,
             pull_request: ForPullRequest::default(),
             merge: ForMerge::default(),
             closes: None,
@@ -930,6 +935,10 @@ impl App {
             self.ask_for_plan(form);
             return;
         }
+        if form.lacks_agents() {
+            self.read_agents_again(form);
+            return;
+        }
         match self.request(form) {
             Ok(request) => {
                 let (board, space) = (self.board(), self.spaces.shown().number);
@@ -964,6 +973,7 @@ impl App {
             Purpose::Act(action, task) => (action, task),
             Purpose::Issue(task) => return request_for_issue(form, project, task),
             Purpose::New if form.way == Way::Review => {
+                form.ensure_agent(&self.spaces.shown().label)?;
                 return self.request_for_review(form, project, agent().as_deref());
             }
             Purpose::New => {
@@ -973,6 +983,7 @@ impl App {
                 let scope = form.scope.text().split_whitespace();
                 let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
                 let scope = scope.map_err(|error| error.to_string())?;
+                form.ensure_agent(&self.spaces.shown().label)?;
                 // Without one, the daemon makes the same name from the title of the issue
                 // and adds a number if it is taken.
                 let branch = form.own_branch().map(str::to_owned);
@@ -1112,15 +1123,9 @@ impl App {
     pub(crate) fn answered(&mut self, Answer { then, got }: Answer) {
         match (then, got) {
             (Then::Agents { form }, Ok(Got::Agents(agents))) => {
-                if let Some(open) = self.form_numbered(form) {
-                    open.agents = Some(Ok(agents));
-                }
+                self.take_agents(form, Ok(agents));
             }
-            (Then::Agents { form }, Err(error)) => {
-                if let Some(open) = self.form_numbered(form) {
-                    open.agents = Some(Err(error));
-                }
-            }
+            (Then::Agents { form }, Err(error)) => self.take_agents(form, Err(error)),
             (Then::Plan { form }, Ok(Got::Response(plan)))
                 if self
                     .form
@@ -1224,9 +1229,7 @@ impl App {
         }
         let goes_on = self.can_be_pushed_after(project, purpose, response);
         if let Some(open) = self.form.take_if(|open| open.number == form) {
-            self.spaces.shown_mut().follow_talks = open.talks;
-            self.go_on(purpose, response, open.place, goes_on);
-            self.go_on_with_the_rest(project, open.group);
+            self.go_on(open, response, goes_on);
         }
         self.tell_about(project, said(purpose, response, goes_on));
     }
@@ -1260,7 +1263,8 @@ impl App {
     /// open, unless it was dropped or merged, because nothing comes next. On the board, the next
     /// task that needs the user is chosen in place of one that does not need them
     /// anymore, unless a pull request is offered for that.
-    fn go_on(&mut self, purpose: Purpose, response: &Response, place: usize, goes_on: bool) {
+    fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
+        let (purpose, place) = (open.purpose, open.place);
         let task = match response {
             Response::Task(task) | Response::TaskDecided { task, .. } => task,
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
@@ -1271,11 +1275,7 @@ impl App {
             _ => return,
         };
         if purpose == Purpose::New {
-            self.details = None;
-            self.close_talk();
-            self.closed = None;
-            self.spaces.shown_mut().follow = Some(task.id);
-            self.sync();
+            self.go_on_after_new(task.id, open);
             return;
         }
         match purpose {
@@ -1295,7 +1295,7 @@ impl App {
             }
             // It is no longer among the closed tasks.
             Purpose::Act(Action::Resume | Action::Retry, _) if self.closed.take().is_some() => {
-                self.spaces.shown_mut().follow = Some(task.id);
+                self.spaces.shown_mut().follow = Some((task.id, false));
                 self.sync();
                 return;
             }

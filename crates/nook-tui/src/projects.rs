@@ -96,24 +96,53 @@ impl App {
     /// Whose board is open and which groups are folded, if that is not as it was the last
     /// time. While the list has the keys, it is the board that was left for the list, so
     /// that moving past a project does not count.
+    ///
+    /// Another card of the same group does not count either, so that moving over its board
+    /// writes nothing. [`Self::open_at_the_end`] tells the last one.
     pub(crate) fn newly_open(&mut self) -> Option<Last> {
         if self.spaces.is_empty() {
             return None;
         }
         let open = { self.choosing.clone() }.unwrap_or_else(|| self.spaces.shown_entry());
+        let spaces = self.spaces.spaces_of(&open);
+        let chosen = self.spaces.project_chosen_in(&open);
+        let group = match open {
+            Entry::Group(id) => Some(id),
+            Entry::Project(_) => None,
+        };
+        // Before the tasks are there, no card is chosen, and the one from before still counts.
+        let told = self.told_open.as_ref().filter(|told| told.group == group);
+        let told = told.and_then(|told| { spaces.iter() }.find(|it| it.project == told.project));
+        let project = chosen.or(told.or(spaces.first()).copied())?;
         let last = Last {
-            project: self.spaces.spaces_of(&open).first()?.project.clone(),
-            group: match open {
-                Entry::Group(id) => Some(id),
-                Entry::Project(_) => None,
-            },
+            project: project.project.clone(),
+            group,
             folded: self.spaces.folded(),
         };
-        if self.told_open.as_ref() == Some(&last) {
+        let is_told = self.told_open.as_ref().is_some_and(|told| {
+            (&told.group, &told.folded) == (&last.group, &last.folded)
+                && spaces.iter().any(|space| space.project == told.project)
+        });
+        if is_told {
             return None;
         }
         self.told_open = Some(last);
         self.told_open.clone()
+    }
+
+    /// What [`Self::newly_open`] gave last, and the same with the project of the card that is
+    /// chosen now on the board of the group, if that is another one.
+    pub(crate) fn open_at_the_end(&self) -> Option<(&Last, Last)> {
+        let told = self.told_open.as_ref()?;
+        let group = Entry::Group(told.group.clone()?);
+        let project = self.spaces.project_chosen_in(&group)?.project.clone();
+        (project != told.project).then(|| {
+            let last = Last {
+                project,
+                ..told.clone()
+            };
+            (told, last)
+        })
     }
 
     /// Gives the keys to the list, which is opened if it was hidden.

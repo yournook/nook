@@ -2,8 +2,10 @@
 //! current directory does not choose a project, and the groups that are folded.
 //!
 //! Every terminal UI writes it when another board is opened or a group is folded, so of
-//! several that are open the last one that changed something wins. Each machine has other
-//! projects, so there is a file for each.
+//! several that are open the last one that changed something wins. On the board of a group,
+//! the project of the chosen card is written with it, and once more when the UI is left, but
+//! not at each step between the cards. Each machine has other projects, so there is a file
+//! for each.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,8 +18,8 @@ use nook_core::protocol::GroupId;
 /// What a terminal UI begins with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Last {
-    /// The project whose board was open, or one of the group whose board was, which is shown
-    /// if that group is gone.
+    /// The project whose board was open, or that of the chosen card on the board of a group,
+    /// which is shown if that group is gone.
     pub(crate) project: ProjectName,
     /// The group whose board was open, if it was not that of a project.
     pub(crate) group: Option<GroupId>,
@@ -61,13 +63,21 @@ pub(crate) fn save(file: &Path, last: &Last) {
     let _ = fs::write(file, format!("{}\n{more}", last.project));
 }
 
+/// Saves `last` in place of `before`. If another terminal UI has saved something else
+/// meanwhile, that stays, because it opened a board later.
+pub(crate) fn replace(file: &Path, before: &Last, last: &Last) {
+    if load(file).as_ref() == Some(before) {
+        save(file, last);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use nook_client::ssh::Host;
     use nook_core::paths::NookDir;
     use nook_test_support::TempHome;
 
-    use super::{Last, file, load, save};
+    use super::{Last, file, load, replace, save};
 
     fn last(project: &str, group: Option<&str>, folded: &[&str]) -> Last {
         Last {
@@ -98,6 +108,24 @@ mod tests {
             std::fs::write(&path, damaged).unwrap();
             assert_eq!(load(&path), None);
         }
+    }
+
+    #[test]
+    fn what_another_terminal_ui_saved_meanwhile_is_not_replaced() {
+        let home = TempHome::new();
+        let path = home.path().join("last");
+        let (first, then) = (
+            last("app", Some("shop"), &[]),
+            last("api", Some("shop"), &[]),
+        );
+        save(&path, &first);
+        replace(&path, &first, &then);
+        assert_eq!(load(&path), Some(then.clone()));
+
+        let of_another = last("docs", None, &[]);
+        save(&path, &of_another);
+        replace(&path, &then, &first);
+        assert_eq!(load(&path), Some(of_another));
     }
 
     #[test]

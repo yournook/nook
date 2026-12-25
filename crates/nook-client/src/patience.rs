@@ -102,6 +102,7 @@ impl Patience {
             | Request::RenameGroup { .. }
             | Request::RemoveGroup { .. }
             | Request::ListAgents { .. }
+            | Request::RefreshProjects
             | Request::RestartDaemon => Some(SHORT),
         })
     }

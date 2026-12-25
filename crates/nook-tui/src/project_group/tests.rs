@@ -388,7 +388,7 @@ fn a_new_task_is_chosen_unless_something_is_open_about_another_project() {
             ("web", tasks(&[(1, Running)])),
         ]);
         let web = card_in(&app, "web", 1).space;
-        app.spaces.by_number_mut(web).unwrap().follow = Some(id(9));
+        app.spaces.by_number_mut(web).unwrap().follow = Some((id(9), false));
         (app, web)
     };
     let now = [(1, Running), (9, Queued)];
@@ -683,6 +683,72 @@ fn what_was_open_last_is_told_with_the_group_and_what_is_folded() {
     let last = app.newly_open().unwrap();
     assert_eq!(last.folded, ["shop".parse().unwrap()]);
     assert_eq!(app.newly_open(), None);
+}
+
+#[test]
+fn the_project_of_the_chosen_card_is_told_with_the_group_and_not_at_each_step() {
+    let mut app = all_in_shop(&[
+        ("api", tasks(&[(1, NeedsReview)])),
+        ("web", tasks(&[(7, Running)])),
+        ("docs", tasks(&[(9, Running)])),
+    ]);
+    app.give_the_board_the_keys();
+    app.choose(card_in(&app, "web", 7));
+    assert_eq!(app.newly_open().unwrap().project, name("web"));
+    assert!(app.open_at_the_end().is_none(), "nothing changed");
+
+    for (project, task) in [("api", 1), ("web", 7), ("docs", 9)] {
+        app.choose(card_in(&app, project, task));
+        assert_eq!(app.newly_open(), None, "a step to {project}");
+    }
+    // While the list has the keys, the board that was left counts.
+    type_keys(&mut app, "wj");
+    let (before, last) = app.open_at_the_end().unwrap();
+    assert_eq!(before.project, name("web"));
+    assert_eq!(last.project, name("docs"));
+    assert_eq!((&last.group, &last.folded), (&before.group, &before.folded));
+
+    // A project that has left the group is not the one to go on with.
+    type_keys(&mut app, "w");
+    app.choose(card_in(&app, "api", 1));
+    tell_groups(&mut app, &[("shop", "shop", &["api", "docs"])]);
+    assert_eq!(app.newly_open().unwrap().project, name("api"));
+}
+
+#[test]
+fn without_a_chosen_card_the_first_project_of_the_group_is_told() {
+    let mut app = letters(3, &[("shop", "Shop", &["b", "c"])]);
+    app.show(&name("c"));
+    app.newly_open();
+    app.show_entry(&group("shop"));
+    assert_eq!(app.newly_open().unwrap().project, name("b"));
+    assert!(app.open_at_the_end().is_none());
+    app.show(&name("a"));
+    app.newly_open();
+    assert!(app.open_at_the_end().is_none(), "it is no group");
+}
+
+#[test]
+fn the_project_that_was_told_stays_until_a_card_is_chosen_also_if_a_folded_group_is_gone() {
+    let mut app = letters(3, &[("shop", "Shop", &["b", "c"])]);
+    app.show_entry(&group("shop"));
+    let folded = vec!["gone".parse().unwrap()];
+    let saved = |project: &str, group: &str| {
+        Some(Last {
+            project: name(project),
+            group: Some(group.parse().unwrap()),
+            folded: folded.clone(),
+        })
+    };
+    app.told_open = saved("c", "shop");
+    let last = app.newly_open().expect("the folded groups are others");
+    assert_eq!((last.project, last.folded), (name("c"), vec![]));
+
+    // One that is not in the group, or that was told with another group, is not kept.
+    app.told_open = saved("a", "shop");
+    assert_eq!(app.newly_open().unwrap().project, name("b"));
+    app.told_open = saved("c", "gone");
+    assert_eq!(app.newly_open().unwrap().project, name("b"));
 }
 
 #[test]

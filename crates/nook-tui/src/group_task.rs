@@ -1,9 +1,9 @@
 //! On the board of a group: which project a new task goes to, and dialogs that name the
 //! project they are about.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use nook_core::project::ProjectName;
+use nook_client::text::one_line;
 use nook_core::task::TaskId;
 use ratatui::layout::Rect;
 
@@ -26,31 +26,137 @@ const LABEL_WIDTH: usize = 24;
 pub(crate) struct ForGroup {
     /// Whether the user chooses the project of the task.
     pub(crate) has_projects: bool,
-    /// The issues of the projects that were chosen before, by the numbers of their spaces, with
-    /// what the user did with them.
-    aside: BTreeMap<u64, (Picker, Review)>,
+    /// What belongs to the projects that were chosen before, by the numbers of their spaces.
+    aside: BTreeMap<u64, Aside>,
     /// The task that was open behind the dialog until another project was chosen, and whether
     /// that was a conversation.
     behind: Option<(Card, bool)>,
+    /// The task that was started before the dialog opened again for the rest, and whether it
+    /// is a conversation. The user sees it once the dialog is closed.
+    started: Option<(Card, bool)>,
+}
+
+/// What the user did in the dialog for a project that is not chosen now.
+#[derive(Debug)]
+struct Aside {
+    picker: Picker,
+    review: Review,
+    /// The tasks to wait for.
+    after: BTreeSet<TaskId>,
+}
+
+impl Default for Aside {
+    fn default() -> Self {
+        Self {
+            picker: Picker::new(),
+            review: Review::default(),
+            after: BTreeSet::new(),
+        }
+    }
+}
+
+impl Aside {
+    /// Whether there is a text or an issue to start a task from.
+    fn has_work(&self) -> bool {
+        self.picker.has_text() || !self.review.marked.is_empty()
+    }
 }
 
 impl ForGroup {
     /// Whether the user wrote or marked something for a project that is not chosen now.
     pub(crate) fn has_text(&self) -> bool {
-        self.with_text().is_some()
+        let mut aside = self.aside.values();
+        aside.any(|it| it.has_work() || !it.after.is_empty())
+    }
+}
+
+impl Form {
+    /// Why a new task cannot start yet with the agent that the user marked for it: whether
+    /// the project called `label` has it is not known, or the user has not seen that it has
+    /// none. Another agent never takes its place without a word.
+    pub(crate) fn ensure_agent(&self, label: &str) -> Result<(), String> {
+        if let (Some(marked), None) = (&self.chosen, &self.agents) {
+            return Err(one_line(&format!(
+                "The agents of {label} are still being read, so it is not known whether \
+                 {marked} is one of them."
+            )));
+        }
+        match self.about_the_agent(label) {
+            Some(says) if self.said.as_ref() != Some(&says) => Err(says),
+            _ => Ok(()),
+        }
     }
 
-    /// The number of the space of the first such project.
-    fn with_text(&self) -> Option<u64> {
-        let mut aside = self.aside.iter();
-        let has_text =
-            |(picker, review): &(Picker, Review)| picker.has_text() || !review.marked.is_empty();
-        let found = aside.find(|(_, it)| has_text(it));
-        found.map(|(&number, _)| number)
+    /// Whether the user marked an agent, and those of the project could not be read.
+    pub(crate) fn lacks_agents(&self) -> bool {
+        self.chosen.is_some() && matches!(self.agents, Some(Err(_)))
+    }
+
+    /// What the user has to know about the agent that they marked for a new task, once the
+    /// agents of the project called `label` were read, or could not be.
+    pub(crate) fn about_the_agent(&self, label: &str) -> Option<String> {
+        let marked = self
+            .chosen
+            .as_ref()
+            .filter(|_| self.purpose == Purpose::New)?;
+        let says = match self.agents.as_ref()? {
+            Err(_) => format!(
+                "The agents of {label} could not be read, so it is not known whether {marked} \
+                 is one of them. enter reads them again."
+            ),
+            Ok(agents) if agents.contains(marked) => return None,
+            Ok(agents) => match agents.first() {
+                Some(first) => format!("{label} has no agent {marked}. {first} is taken instead."),
+                None => format!("{label} has no agent {marked}."),
+            },
+        };
+        Some(one_line(&says))
     }
 }
 
 impl App {
+    /// What the open dialog `form` says below its rows: what went wrong, or else what there
+    /// is to know about the marked agent.
+    pub(crate) fn said_in(&self, form: &Form) -> Option<String> {
+        let about_agent = || form.about_the_agent(&self.spaces.shown().label);
+        form.error.clone().or_else(about_agent)
+    }
+
+    /// Takes in which agents the project of the open dialog `number` has.
+    pub(crate) fn take_agents(&mut self, number: u64, agents: Result<Vec<String>, String>) {
+        let label = &self.spaces.shown().label;
+        if let Some(form) = self.form.as_mut().filter(|form| form.number == number) {
+            // That they are still being read is not true anymore.
+            if form.error == form.ensure_agent(label).err() {
+                form.error = None;
+            }
+            form.agents = Some(agents);
+        }
+    }
+
+    /// Reads the agents again if the user marked one and they could not be read. The dialog
+    /// says that meanwhile.
+    pub(crate) fn read_agents_again(&mut self, form: &mut Form) {
+        form.agents = None;
+        form.error = form.ensure_agent(&self.spaces.shown().label).err();
+        self.ask_for_agents(form);
+    }
+
+    /// Makes the project with the space `number` the one that what the user does is for, as
+    /// [`Self::turn_to`] does. If the board that is shown does not have its tasks anymore,
+    /// its own board is shown.
+    fn go_to_project(&mut self, number: u64) {
+        let there = self.spaces.on_the_board();
+        if there.iter().any(|space| space.number == number) {
+            self.turn_to(number);
+            return;
+        }
+        let project = self.spaces.by_number(number);
+        if let Some(project) = project.map(|space| space.project.clone()) {
+            self.show(&project);
+        }
+    }
+
     /// Closes the dialog that is open about a task, if there is one, as `esc` does.
     pub(crate) fn close_form(&mut self) {
         if let Some(form) = self.form.take() {
@@ -58,47 +164,85 @@ impl App {
         }
     }
 
-    /// Opens the task again that was open behind the dialog with `group`, which the user
-    /// closed, unless the task is gone.
+    /// Goes on after the user closed the dialog with `group`: to the task that was started
+    /// before, or else to the one that was open behind the dialog, unless that is gone.
     pub(crate) fn go_back_behind(&mut self, group: &ForGroup) {
+        if let Some((card, talks)) = group.started {
+            self.go_to_started(card, talks);
+            return;
+        }
         let Some((card, talks)) = group.behind else {
             return;
         };
         if self.spaces.find(card).is_none() {
             return;
         }
-        self.turn_to(card.space);
+        self.go_to_project(card.space);
         if talks {
             self.open_talk(card.task);
         } else {
-            self.open_details();
+            self.open_details_of(card.task);
         }
     }
 
-    /// Once tasks were started in the project `started`, opens the dialog again with what the
-    /// user wrote or marked for another one in `group`, if there is such a project.
-    pub(crate) fn go_on_with_the_rest(&mut self, started: &ProjectName, mut group: ForGroup) {
+    /// Chooses the new task `card`, and opens its conversation if it `talks`. Its event can
+    /// have come already, or comes later.
+    fn go_to_started(&mut self, card: Card, talks: bool) {
+        self.go_to_project(card.space);
+        // The project can be gone from nook, and another one has other tasks.
+        if let Some(space) = self.spaces.by_number_mut(card.space) {
+            space.follow = Some((card.task, talks));
+        }
+        self.sync();
+    }
+
+    /// Goes on once `task` was started from the dialog `open`: to that task, or to what the
+    /// user wrote or marked for another project.
+    pub(crate) fn go_on_after_new(&mut self, task: TaskId, open: Form) {
+        self.details = None;
+        self.close_talk();
+        self.closed = None;
+        let space = self.spaces.shown().number;
+        let new = (Card { space, task }, open.talks);
+        // Only another conversation takes the place of one that the user began.
+        let begun = open
+            .group
+            .started
+            .filter(|(_, talks)| *talks && !open.talks);
+        let started = begun.unwrap_or(new);
+        if !self.go_on_with_the_rest(started, open) {
+            self.go_to_started(started.0, started.1);
+        }
+    }
+
+    /// Opens the dialog again with what the user wrote or marked in `open` for another project
+    /// than the shown one, where tasks were started. Returns whether there is such a project.
+    fn go_on_with_the_rest(&mut self, started: (Card, bool), open: Form) -> bool {
         // A project can have left the group meanwhile.
         let there = self.spaces.on_the_board();
         let is_there = |number: u64| there.iter().any(|space| space.number == number);
-        group.aside.retain(|&number, _| is_there(number));
-        let number = group.with_text();
-        let Some((number, rest)) = number.and_then(|it| group.aside.remove_entry(&it)) else {
-            return;
+        let mut aside = open.group.aside;
+        aside.retain(|&number, _| is_there(number));
+        let number = { aside.iter() }.find_map(|(&number, it)| it.has_work().then_some(number));
+        let Some((number, rest)) = number.and_then(|it| aside.remove_entry(&it)) else {
+            return false;
         };
+        let before = self.spaces.shown().label.clone();
         self.turn_to(number);
         self.open_form(Purpose::New, "", "");
-        let started = self.spaces.by_project(started);
-        let started = started.map_or_else(String::new, |space| space.label.clone());
         let label = &self.spaces.shown().label;
-        let says = format!("Started in {started}. This is left for {label}.");
+        let says = format!("Started in {before}. This is left for {label}.");
         if let Some(form) = &mut self.form {
-            (form.picker, form.review) = rest;
-            form.group.aside = group.aside;
+            (form.picker, form.review) = (rest.picker, rest.review);
+            form.schedule.after = rest.after;
+            form.chosen = open.chosen;
+            form.group.aside = aside;
+            form.group.started = Some(started);
             form.way = Way::Pick;
             form.row = Some(Row::Find);
             form.error = Some(says);
         }
+        true
     }
 
     /// Lets the new task of `form` go to the project with the space `number`. What the user
@@ -119,18 +263,16 @@ impl App {
         form.number = self.next_number();
         form.error = None;
         form.agents = None;
-        form.schedule.after.clear();
-        let aside = &mut form.group.aside;
-        let none = || (Picker::new(), Review::default());
-        let (mut picker, mut review) = aside.remove(&number).unwrap_or_else(none);
-        std::mem::swap(&mut form.picker, &mut picker);
-        std::mem::swap(&mut form.review, &mut review);
+        let mut aside = form.group.aside.remove(&number).unwrap_or_default();
+        std::mem::swap(&mut form.picker, &mut aside.picker);
+        std::mem::swap(&mut form.review, &mut aside.review);
+        std::mem::swap(&mut form.schedule.after, &mut aside.after);
         // The text without an issue is for whichever project is chosen.
-        std::mem::swap(&mut form.picker.written, &mut picker.written);
-        if matches!(picker.listing, Some(Listing::Reading)) {
-            picker.listing = None;
+        std::mem::swap(&mut form.picker.written, &mut aside.picker.written);
+        if matches!(aside.picker.listing, Some(Listing::Reading)) {
+            aside.picker.listing = None;
         }
-        aside.insert(before, (picker, review));
+        form.group.aside.insert(before, aside);
         self.ask_for_agents(form);
         if form.way == Way::Pick && !matches!(form.picker.listing, Some(Listing::Listed { .. })) {
             self.ask_for_issues(form);

@@ -203,7 +203,8 @@ pub fn run(
         Place::Unregistered(folder) => (None, Some(folder)),
         Place::Elsewhere => (None, None),
     };
-    spaces.begin(here.as_ref(), last::load(&shown_last).as_ref());
+    let saved = last::load(&shown_last);
+    spaces.begin(here.as_ref(), saved.as_ref());
     let followers = Followers {
         last: shown_last,
         access: access.clone(),
@@ -238,6 +239,8 @@ pub fn run(
             trials: Trials::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
+        // No card is chosen yet, so writing it again would lose whose card was chosen.
+        app.told_open = saved;
         app.keyboard = keyboard;
         app.home = list.home;
         app.machine = address.into();
@@ -405,6 +408,9 @@ fn event_loop(
             if app.leave {
                 // What was typed before still reaches the agent.
                 pass_on(&mut app, &mut long, todo, followers);
+                if let Some((before, last)) = app.open_at_the_end() {
+                    last::replace(&followers.last, before, &last);
+                }
                 return Ok(());
             }
         }

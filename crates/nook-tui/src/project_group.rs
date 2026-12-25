@@ -186,6 +186,16 @@ impl Spaces {
         })
     }
 
+    /// The project of the card that is chosen on the board of `entry`, if that is a group.
+    pub(crate) fn project_chosen_in(&self, entry: &Entry) -> Option<&Space> {
+        let Entry::Group(id) = entry else {
+            return None;
+        };
+        let card = self.group(id)?.selected?;
+        let mut spaces = self.spaces_of(entry).into_iter();
+        spaces.find(|space| space.number == card.space)
+    }
+
     /// Chooses `card` on the board.
     pub(crate) fn select(&mut self, card: Card) {
         self.turn_to(card.space);

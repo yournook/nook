@@ -116,6 +116,10 @@ impl Engine {
             Request::WatchUsage => return Ok(Reply::Usage(self.meter.watch())),
             Request::WatchProjects => return Ok(Reply::Projects(s.watch_projects())),
             Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
+            Request::RefreshProjects => {
+                s.projects_changed();
+                Response::RefreshRequested
+            }
             Request::RefreshUsage => {
                 self.meter.refresh();
                 Response::RefreshRequested

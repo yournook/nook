@@ -124,6 +124,8 @@ mod subscribe;
 mod talk;
 #[path = "../task_stop.rs"]
 mod task_stop;
+#[path = "../tell.rs"]
+mod tell;
 #[path = "../transitions.rs"]
 mod transitions;
 #[path = "../trial.rs"]

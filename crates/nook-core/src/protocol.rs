@@ -8,8 +8,8 @@
 //! Every connection starts with a handshake: the client sends
 //! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
 //! the daemon answers with `welcome`. Any other command before that gets the
-//! `handshake_required` error. An error never closes the connection, except one
-//! that ends a subscription.
+//! `handshake_required` error, except for `refresh_projects`. An error never closes the
+//! connection, except one that ends a subscription.
 //!
 //! The answer to `wait` and to an accepted `stop_task` comes only when the task
 //! has ended, and the daemon reads no other line of that connection until then.
@@ -577,6 +577,11 @@ pub enum Request {
     /// Follows the projects and their groups. The daemon sends [`Response::Projects`] now and
     /// each time that a client changed them, and reads no further request.
     WatchProjects,
+    /// Says that a command has changed the registry itself, so that the clients that follow
+    /// the projects get them again. It answers [`Response::RefreshRequested`]. It is the one
+    /// request that needs no handshake, because a handshake would stop an older daemon that
+    /// is idle.
+    RefreshProjects,
     /// Lists the agents that the settings of a project have. It answers [`Response::Agents`].
     ListAgents {
         project: ProjectName,
@@ -686,6 +691,7 @@ impl Request {
                 | Self::Subscribe { .. }
                 | Self::WatchUsage
                 | Self::WatchProjects
+                | Self::RefreshProjects
                 | Self::RefreshUsage
                 | Self::HearAgent { .. }
         )
@@ -1048,7 +1054,7 @@ pub enum Reply {
 /// act on the replies.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Session {
-    /// Waiting for `hello`. Every other command is refused.
+    /// Waiting for `hello`. Every other command is refused, except for `refresh_projects`.
     #[default]
     AwaitingHello,
     /// The handshake succeeded; commands go to the [`Engine`].
@@ -1071,7 +1077,8 @@ impl Session {
             Ok(request) => request,
             Err(response) => return Reply::One(*response),
         };
-        if *self == Self::AwaitingHello && !matches!(request, Request::Hello { .. }) {
+        let needs_hello = !matches!(request, Request::Hello { .. } | Request::RefreshProjects);
+        if *self == Self::AwaitingHello && needs_hello {
             return Reply::One(handshake_required());
         }
         let reply = engine.handle(request, peer).await;
@@ -1243,6 +1250,7 @@ mod tests {
             "subscribe",
             "watch_usage",
             "watch_projects",
+            "refresh_projects",
             "refresh_usage",
             "hear_agent",
         ];
@@ -1337,6 +1345,16 @@ mod tests {
         let response = handle(&mut session, r#"{"type":"ping"}"#);
 
         assert_eq!(error_code(&response), &ErrorCode::HandshakeRequired);
+        assert_eq!(session, Session::AwaitingHello);
+    }
+
+    #[test]
+    fn that_the_projects_changed_is_heard_without_a_handshake_and_is_none() {
+        let mut session = Session::new();
+
+        let response = handle(&mut session, r#"{"type":"refresh_projects"}"#);
+
+        assert_eq!(response, Response::RefreshRequested);
         assert_eq!(session, Session::AwaitingHello);
     }
 

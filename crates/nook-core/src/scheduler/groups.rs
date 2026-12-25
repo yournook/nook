@@ -42,7 +42,7 @@ impl Scheduler {
     }
 
     /// Tells every client that follows the projects that they are others now.
-    pub(super) fn projects_changed(&self) {
+    pub(crate) fn projects_changed(&self) {
         self.0.projects_changed.send_replace(());
     }
 

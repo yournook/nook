@@ -405,7 +405,7 @@ impl App {
     pub(crate) fn open_talk(&mut self, id: TaskId) {
         let space = self.spaces.shown().number;
         self.spaces.select(Card { space, task: id });
-        self.open_details();
+        self.open_details_of(id);
         self.notifier.forget(space, id);
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }

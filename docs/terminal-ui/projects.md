@@ -40,7 +40,7 @@ Nook reads `nook.toml` only from the default branch and does not commit it, beca
 
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged, from another program, or from an older version of Nook, and never changes or deletes it. It cannot convert one from an older version. The error names the directory of the project in `~/.nook/projects` to move away or delete, after `nook daemon stop`. The directory also holds the logs of the tasks. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches, worktrees, and pull requests stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
 
-If you add, rename, or remove a project on the command line or in another terminal UI, the list changes at once. You can put projects that belong together into [a group](groups.md), and see their tasks on one board.
+If you add, rename, relocate, or remove a project on the command line or in another terminal UI, the list changes at once. You can put projects that belong together into [a group](groups.md), and see their tasks on one board.
 
 ## Stopping
 

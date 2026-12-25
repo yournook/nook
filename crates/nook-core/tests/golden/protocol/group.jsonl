@@ -58,6 +58,9 @@
   "type": "watch_projects"
 }
 {
+  "type": "refresh_projects"
+}
+{
   "type": "project_arranged",
   "name": "app-k3x9",
   "display_name": "App",

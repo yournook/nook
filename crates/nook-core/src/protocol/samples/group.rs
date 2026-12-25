@@ -43,6 +43,7 @@ pub(crate) fn all() -> Samples {
         },
         Request::RemoveGroup { group: by_name() },
         Request::WatchProjects,
+        Request::RefreshProjects,
     ];
     let listed = ListedProject {
         project: Project {

@@ -42,14 +42,16 @@ impl Found {
     fn look(self, printed: &Printed, output: &Path) -> Self {
         let session = match self {
             Self::Nothing => match first_line(output) {
-                Ok(None) => return Self::Nothing,
-                Ok(Some(line)) => match (printed.session)(&line) {
+                Ok(Line::Incomplete) => return Self::Nothing,
+                Ok(Line::NoFile) => return Self::All(None),
+                Ok(Line::Complete(line)) => match (printed.session)(&line) {
                     Some(session) => session,
                     None => return Self::All(None),
                 },
+                // Such as too many open files, which says nothing about the output.
                 Err(error) => {
                     tracing::warn!(path = %output.display(), %error, "could not look for an ID");
-                    return Self::All(None);
+                    return Self::Nothing;
                 }
             },
             Self::Session(session) => session,
@@ -101,16 +103,33 @@ fn next_pause(pause: Duration, before: &Found, now: &Found) -> Duration {
     }
 }
 
-/// The first line of the file at `path`, as soon as it is complete. One that is too long is cut.
-fn first_line(path: &Path) -> io::Result<Option<Vec<u8>>> {
+/// The first line of an output.
+enum Line {
+    /// It is not there yet, or not all of it.
+    Incomplete,
+    /// It is there. One that is too long is cut.
+    Complete(Vec<u8>),
+    /// The output is no file, and never will be.
+    NoFile,
+}
+
+/// The first line of the file at `path`.
+fn first_line(path: &Path) -> io::Result<Line> {
     let file = match record::open(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        opened => opened?.ok_or(ErrorKind::InvalidInput)?,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Line::Incomplete),
+        opened => opened?,
+    };
+    let Some(file) = file else {
+        return Ok(Line::NoFile);
     };
     let mut line = Vec::new();
     BufReader::new(file.take(LINE_LIMIT)).read_until(b'\n', &mut line)?;
     let is_complete = line.ends_with(b"\n") || line.len() as u64 == LINE_LIMIT;
-    Ok(is_complete.then_some(line))
+    Ok(if is_complete {
+        Line::Complete(line)
+    } else {
+        Line::Incomplete
+    })
 }
 
 /// Looks for the conversation of one run.
@@ -282,13 +301,16 @@ mod tests {
     }
 
     #[test]
-    fn an_output_that_cannot_be_read_says_nothing() {
+    fn an_output_that_cannot_be_read_now_is_looked_at_again_unless_it_is_no_file() {
         let home = TempHome::new();
         let file = home.path().join("output");
         symlink(&file, &file).unwrap();
-        for path in [file.as_path(), home.path()] {
+        for (path, expected) in [
+            (file.as_path(), Found::Nothing),
+            (home.path(), Found::All(None)),
+        ] {
             let found = Found::Nothing.look(&printed(home.path()), path);
-            assert_eq!(found, Found::All(None));
+            assert_eq!(found, expected);
         }
     }
 }

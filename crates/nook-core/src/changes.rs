@@ -233,10 +233,9 @@ impl Changes {
     ///
     /// # Errors
     ///
-    /// Fails if git fails or the worktree is not on the branch of the task.
+    /// Fails if git fails.
     pub(crate) fn compare(&self, branch: &str) -> Result<Compared, Error> {
-        self.git.ensure_on_branch(branch)?;
-        if self.git.head()? != self.head_at_start {
+        if !self.git.is_on_branch(branch)? || self.git.head()? != self.head_at_start {
             return Ok(Compared::Changed);
         }
         let Differing { tracked, new } = self.differing(&self.start)?;
@@ -841,11 +840,11 @@ mod tests {
         }
 
         repo.git(&["switch", "-q", "-c", "other"]);
-        let elsewhere = changes.compare("main");
-        assert_eq!(
-            elsewhere.unwrap_err().to_string(),
-            "the worktree is on refs/heads/other, not on the task's branch \"main\""
-        );
+        assert!(!is_untouched());
+        repo.git(&["switch", "-q", "main"]);
+        assert!(is_untouched());
+        repo.git(&["checkout", "-q", "--detach"]);
+        assert!(!is_untouched());
         repo.git(&["switch", "-q", "main"]);
         repo.git(&["commit", "-q", "--allow-empty", "-m", "no files"]);
         assert!(!is_untouched());

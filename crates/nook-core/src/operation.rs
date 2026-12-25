@@ -328,9 +328,13 @@ impl Asking<'_> {
         if run.is_heard {
             return true;
         }
-        (run.session, run.transcript) = (Some(found.session.clone()), found.transcript.clone());
-        let task = run.task;
-        { self.hooks }.record(&run, |store| store.record_session(task, found))
+        let (task, news) = (run.task, found.clone());
+        let is_recorded = { self.hooks }.record(&run, |store| store.record_session(task, news));
+        // What is not recorded is still news if the agent says it.
+        if is_recorded {
+            (run.session, run.transcript) = (Some(found.session), found.transcript);
+        }
+        is_recorded
     }
 
     /// Whether the agent has said anything so far.
@@ -396,7 +400,7 @@ mod tests {
 
     use super::{
         Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said,
-        log, new_uuid,
+        lock, log, new_uuid,
     };
     use crate::activity::Watch;
     use crate::environment::Environment;
@@ -484,9 +488,12 @@ mod tests {
             let asking = begin(&hooks, &fixture, &task, &Watch::default());
             let found = SessionReported {
                 session: "a".to_owned(),
-                transcript: None,
+                transcript: Some("/a.jsonl".into()),
             };
-            assert_eq!(asking.finds(found), is_recorded);
+            assert_eq!(asking.finds(found.clone()), is_recorded);
+            // It is still news if the agent says it.
+            let said = lock(&asking.run).take_conversation(Some(found.session), found.transcript);
+            assert_eq!(said.is_none(), is_recorded);
         }
     }
 

@@ -411,3 +411,30 @@
     "agent_in_doubt": true
   }
 }
+{
+  "type": "event",
+  "seq": 34,
+  "task": 7,
+  "recorded_at_ms": 1700000000034,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "error",
+    "reason": "exited with code 1",
+    "unused": "did_nothing"
+  }
+}
+{
+  "type": "event",
+  "seq": 35,
+  "task": 7,
+  "recorded_at_ms": 1700000000035,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "failed",
+    "reason": "it did not start",
+    "back_from": "verifying",
+    "unused": "not_started"
+  }
+}

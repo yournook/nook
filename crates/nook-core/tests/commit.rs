@@ -150,6 +150,7 @@ impl Fixture {
             &mut self.store,
             run,
             std::future::pending(),
+            std::future::ready(true),
             std::future::ready(None),
         )
         .await

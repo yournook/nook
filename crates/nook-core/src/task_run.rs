@@ -15,8 +15,8 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::agent::{self, AgentRun};
-use crate::changes::{self, Changes};
+use crate::agent::{self, AgentRun, Left};
+use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
@@ -154,9 +154,18 @@ impl TaskRun<'_> {
         // The preparation may just have recorded it.
         let placed = store.history(task.id)?.placed;
         let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
-        if host.is_some() {
-            self.watch_changes(task, &base_commit, &history, &left_out, changes)
-                .await?;
+        // If such an agent fails, only that nothing changed says that it did not begin.
+        let hook = agent.kind.and_then(|kind| kind.hook());
+        if host.is_some() || hook.is_some_and(|hook| hook.is_often_silent) {
+            let kept = self.watch_changes(task, &base_commit, &history, &left_out, changes);
+            match kept.await {
+                // The agent can work all the same. Nobody knows then what it changed.
+                Err(error) if host.is_none() => {
+                    let error = describe(&error);
+                    tracing::warn!(task = %task.id, error, "could not keep the files");
+                }
+                kept => kept?,
+            }
         }
         // The commit that holds everything there is, if it was checked already.
         let checked = history.if_unchanged.zip(history.before.commit.clone());
@@ -178,24 +187,14 @@ impl TaskRun<'_> {
             watch: &watch,
         };
         let cancel = self.interruption();
-        let ended = match host {
-            Some(host) => {
-                let untouched = async {
-                    let stop = history.if_untouched()?;
-                    let is_untouched = self.is_untouched(task, changes, &before).await;
-                    if !is_untouched {
-                        return None;
-                    }
-                    Some(if stop.to == TaskState::Dropped {
-                        self.drop_again(task, stop).await
-                    } else {
-                        Ok(stop)
-                    })
-                };
-                let supervisor = self.supervisor;
-                agent::converse(supervisor, store, run, host, cancel, untouched, unchanged).await?
-            }
-            None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
+        let supervisor = self.supervisor;
+        let compared = Box::pin(self.compare(task, changes, &before));
+        let ended = if let Some(host) = host {
+            let left = self.left(task, &history, compared);
+            agent::converse(supervisor, store, run, host, cancel, left, unchanged).await?
+        } else {
+            let is_changed = async { compared.await == Compared::Changed };
+            agent::run(supervisor, store, run, cancel, is_changed, unchanged).await?
         };
         if ended.state == TaskState::Dropped {
             // Its worktree is gone, and with it the settings to compare. They were compared
@@ -476,8 +475,8 @@ impl TaskRun<'_> {
         .await
     }
 
-    /// Keeps the files of the worktree as they are before a conversation, so that
-    /// `changes` can tell what its agent changes.
+    /// Keeps the files of the worktree as they are before the agent starts, so that
+    /// `changes` can tell what it changes.
     async fn watch_changes(
         &self,
         task: &Task,
@@ -501,25 +500,48 @@ impl TaskRun<'_> {
         .expect("keeping the files does not panic")
     }
 
-    /// Whether a conversation about `task` left everything as it was: the worktree is as
+    /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
+    /// whether everything is as it was. A task that was Dropped is dropped again then.
+    async fn left(
+        &self,
+        task: &Task,
+        history: &History,
+        compared: impl Future<Output = Compared>,
+    ) -> Left {
+        let compared = compared.await;
+        match history.if_untouched() {
+            _ if compared == Compared::Changed => Left::Changes,
+            Some(stop) if compared == Compared::Untouched => {
+                Left::Back(Box::new(if stop.to == TaskState::Dropped {
+                    self.drop_again(task, stop).await
+                } else {
+                    Ok(stop)
+                }))
+            }
+            _ => Left::NothingKnown,
+        }
+    }
+
+    /// Whether the agent of `task` left everything as it was: the worktree is as
     /// `changes` kept it, and no ref or setting of the repository changed since `before`.
-    /// What cannot be found out counts as a change.
-    async fn is_untouched(&self, task: &Task, changes: &changes::Shared, before: &Before) -> bool {
-        if !self.has_same_refs(task, before).await {
-            return false;
+    async fn compare(&self, task: &Task, changes: &changes::Shared, before: &Before) -> Compared {
+        // Logged there if it fails.
+        match self.changed_refs(task, before).await {
+            Ok(refs) if refs.changes.is_empty() => {}
+            Ok(_) => return Compared::Changed,
+            Err(_) => return Compared::Unknown,
         }
         let (branch, changes) = (task.branch.clone(), changes.clone());
-        let untouched = spawn_blocking(move || {
+        let compared = spawn_blocking(move || {
             let changes = changes.lock().expect("comparing files does not panic");
-            changes
-                .as_ref()
-                .map_or(Ok(false), |changes| changes.is_untouched(&branch))
+            let changes = changes.as_ref();
+            changes.map_or(Ok(Compared::Unknown), |changes| changes.compare(&branch))
         })
         .await
         .expect("comparing the worktree does not panic");
-        untouched.unwrap_or_else(|error| {
-            tracing::info!(task = %task.id, error = describe(&error), "the task changed");
-            false
+        compared.unwrap_or_else(|error| {
+            tracing::info!(task = %task.id, error = describe(&error), "could not compare the files");
+            Compared::Unknown
         })
     }
 

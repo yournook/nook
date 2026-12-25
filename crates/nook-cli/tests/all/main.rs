@@ -92,6 +92,8 @@ mod release;
 mod rename;
 #[path = "../resume.rs"]
 mod resume;
+#[path = "../resume_codex.rs"]
+mod resume_codex;
 #[path = "../retry.rs"]
 mod retry;
 #[path = "../risk.rs"]

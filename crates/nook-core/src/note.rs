@@ -18,6 +18,7 @@ use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
+use nook_agent::Kind;
 use serde::{Deserialize, Serialize};
 
 use crate::event::AgentNote;
@@ -25,6 +26,10 @@ use crate::text::plain;
 
 /// The most bytes of the end of the output that count as the last message.
 const MESSAGE_LIMIT: usize = 16 * 1024;
+
+/// In how many bytes of the end of the output a message in JSON is looked for. It is found only
+/// if its whole line is in there, and a character can take several bytes.
+const JSON_LIMIT: usize = 1 << 20;
 
 /// The most bytes of a note that are recorded.
 const NOTE_LIMIT: usize = 4 * 1024;
@@ -100,9 +105,27 @@ pub(crate) fn last_message(stdout: &Path) -> io::Result<Option<LastMessage>> {
     }))
 }
 
-/// The note in the last message in the log `stdout` of an agent that got `prompt`. If the
-/// agent printed its prompt, only what comes after that is searched.
-pub(crate) fn read(stdout: &Path, prompt: &str) -> io::Result<Option<AgentNote>> {
+/// The note in the last message in the log `stdout` of an agent of this `kind` that got `prompt`.
+/// If the agent printed its prompt, only what comes after that is searched. No line of a message
+/// begins a line of the log if the agent prints JSON, so its adapter then has to find it.
+pub(crate) fn read(
+    stdout: &Path,
+    prompt: &str,
+    kind: Option<Kind>,
+) -> io::Result<Option<AgentNote>> {
+    if let Some(note) = read_text(stdout, prompt)? {
+        return Ok(Some(note));
+    }
+    let Some(kind) = kind else {
+        return Ok(None);
+    };
+    let (printed, _) = read_end(stdout, JSON_LIMIT)?;
+    let message = kind.last_message(&printed).map(|message| clean(&message));
+    Ok(message.and_then(|message| find(last_bytes(&message, MESSAGE_LIMIT).0)))
+}
+
+/// The same for a log in which the message is as the agent wrote it.
+fn read_text(stdout: &Path, prompt: &str) -> io::Result<Option<AgentNote>> {
     let prompt = clean(prompt);
     let prompt = prompt.trim();
     let (printed, _) = end_of(stdout, MESSAGE_LIMIT + prompt.len())?;
@@ -213,7 +236,33 @@ mod tests {
 
     fn left(printed: impl AsRef<[u8]>, prompt: &str) -> Option<AgentNote> {
         let (_home, path) = log(printed);
-        read(&path, prompt).unwrap()
+        read(&path, prompt, None).unwrap()
+    }
+
+    #[test]
+    fn a_note_in_json_is_found_if_the_kind_of_the_agent_can_read_that() {
+        let said = |text: &str| {
+            let item = serde_json::json!({ "type": "agent_message", "text": text });
+            let line = serde_json::json!({ "type": "item.completed", "item": item });
+            format!("{line}\n{{\"type\":\"turn.completed\"}}\n")
+        };
+        let read_as = |printed: &str, kind: &str| {
+            let (_home, path) = log(printed);
+            read(&path, "do it", Some(kind.parse().unwrap())).unwrap()
+        };
+        let form = "Done.\n<nook-note>\na\u{1b}[1m\u{7}\n\tb\n</nook-note>";
+        let printed = said(form);
+        assert_eq!(read_as(&printed, "codex"), Some(note("a\n    b")));
+        assert_eq!(read_as(&printed, "claude-code"), None);
+        assert_eq!(left(&printed, "do it"), None);
+        assert_eq!(read_as(form, "codex"), Some(note("a\n    b")));
+        // Only the last message counts, and only as much of it as of any other.
+        assert_eq!(read_as(&(printed + &said("Done.")), "codex"), None);
+        let long = said(&format!("{form}\n{}", "\n".repeat(MESSAGE_LIMIT)));
+        assert_eq!(read_as(&long, "codex"), None);
+        // Each of these characters takes six bytes in JSON.
+        let wide = format!("{}\n{form}", "\u{1}".repeat(100_000));
+        assert_eq!(read_as(&said(&wide), "codex"), Some(note("a\n    b")));
     }
 
     #[test]

@@ -30,12 +30,13 @@ use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
-    AgentExtended, AgentNote, AgentPrompted, AgentUnheard, SessionReported, StateChanged,
+    AgentExtended, AgentNote, AgentPrompted, AgentUnheard, SessionReported, StateChanged, Unused,
 };
 use crate::note;
 use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
-use crate::resume::{self, Conversation};
+use crate::resume::undelivered::is_in_doubt;
+use crate::resume::{self, Conversation, printed};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
@@ -117,6 +118,10 @@ impl<'a> AgentRun<'a> {
 /// the task instead. A task that would be Passed again goes on to Verifying if the agent
 /// left a note or was not heard.
 ///
+/// `changed` is awaited if the agent failed without a sign of work, and its kind often cannot
+/// give one. It says whether something is known to be not as it was before the start. If not, what
+/// the agent was told counts as not delivered, so that the next one gets it.
+///
 /// If the agent never told Nook that it had started, although its kind does, that is
 /// recorded however the agent ended.
 ///
@@ -142,6 +147,7 @@ pub async fn run(
     store: &mut EventStore,
     run: AgentRun<'_>,
     cancel: impl Future<Output = ()>,
+    changed: impl Future<Output = bool>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
@@ -161,9 +167,10 @@ pub async fn run(
     let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
     let (ended, unheard, limit) = match command {
         Ok((command, asking)) => {
-            let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
+            let working = step::run(supervisor, store, id, command, timeout, cancel);
+            let ended = printed::follow(asking.as_ref(), run.logs, working).await;
             if let Some(reason) = lost(&run, asking.as_ref(), &ended, false).await {
-                return finish(store, id, Trigger::ConversationGone, reason, None);
+                return finish(store, id, Trigger::ConversationGone, reason, None, None);
             }
             let unheard = unheard(&run, asking.as_ref(), &ended);
             let limit = reached_limit(&run, asking.as_ref(), &ended).await;
@@ -175,14 +182,20 @@ pub async fn run(
         Ok(_) => read_note(&run, prompt.as_deref()),
         Err(_) => None,
     };
-    let needs_a_look = note.is_some() || unheard.is_some();
+    let has_note = note.is_some();
+    let needs_a_look = has_note || unheard.is_some();
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
     if let Some(note) = note {
         store.record_note(id, note)?;
     }
+    let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
+    if unused.is_some() && changed.await {
+        unused = None;
+    }
     if trigger == Trigger::AgentSucceeded
         && let Some(instead) = unchanged.await
         // A task that is Passed again would hide it.
@@ -190,7 +203,7 @@ pub async fn run(
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
-    finish(store, id, trigger, reason, limit)
+    finish(store, id, trigger, reason, limit, unused)
 }
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
@@ -199,9 +212,9 @@ pub async fn run(
 /// with.
 ///
 /// `untouched` and `unchanged` are awaited once the agent has ended and no process of it
-/// is left. If the user sent the agent no message, `untouched` gives the change that had
-/// ended the task, if everything is as it was before the conversation, and the task goes
-/// back to that, or to Error if `untouched` gives an error. Otherwise `unchanged` gives a
+/// is left. If the user sent the agent no message, `untouched` says whether everything is as it
+/// was before the conversation. If the task had ended before, it goes back to that, and if the
+/// agent did not start, the reason says why. Otherwise `unchanged` gives a
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
 /// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
 /// Passed again because of `unchanged` then goes on to Verifying.
@@ -222,7 +235,7 @@ pub(crate) async fn converse(
     run: AgentRun<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
-    untouched: impl Future<Output = Option<Result<StateChanged, Error>>>,
+    untouched: impl Future<Output = Left>,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
@@ -258,24 +271,36 @@ pub(crate) async fn converse(
     };
     let has_message = host.watch.end_session();
     if let Some(reason) = lost {
-        return finish(store, id, Trigger::ConversationGone, reason, None);
+        return finish(store, id, Trigger::ConversationGone, reason, None, None);
     }
     let is_unheard = unheard.is_some();
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
+    let not_started = ended.is_err();
     let waited = format!("{timeout:?} without input or output");
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
-    if is_over
-        && !has_message
-        && let Some(stop) = untouched.await
-    {
-        tracing::info!(task = %id, reason, "nothing happened in the conversation");
-        return match stop {
-            Ok(stop) => store.change_state(id, StateChanged::back_to(stop)),
-            Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error), None),
-        };
+    let mut unused = None;
+    if is_over && !has_message {
+        let left = untouched.await;
+        if !matches!(left, Left::Changes) {
+            unused = did_nothing(&run, trigger);
+        }
+        if let Left::Back(stop) = left {
+            tracing::info!(task = %id, reason, "nothing happened in the conversation");
+            return match { *stop }.map(StateChanged::back_to) {
+                Ok(back) if not_started => store.change_state(id, back.without_agent(&reason)),
+                Ok(back) => store.change_state(id, back.with_unused(unused)),
+                Err(error) => {
+                    let mut says = describe(&error);
+                    if not_started {
+                        says = format!("{says}; its agent did not start: {reason}");
+                    }
+                    finish(store, id, Trigger::AgentFailed, says, None, unused)
+                }
+            };
+        }
     }
     if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");
@@ -285,7 +310,19 @@ pub(crate) async fn converse(
             _ => instead,
         };
     }
-    finish(store, id, trigger, reason, None)
+    finish(store, id, trigger, reason, None, unused)
+}
+
+/// What a conversation in which the user wrote nothing left behind.
+#[derive(Debug)]
+pub(crate) enum Left {
+    /// Something is not as it was before.
+    Changes,
+    /// Nothing that Nook knows of, but the task does not go back to where it was.
+    NothingKnown,
+    /// Nothing, and this change had ended the task before, to which it goes back. An error if
+    /// that failed.
+    Back(Box<Result<StateChanged, Error>>),
 }
 
 /// What [`begin`] did.
@@ -389,6 +426,15 @@ fn unheard(
     })
 }
 
+/// Whether the agent of `run`, which ended with `trigger`, shows no sign of work, if everything
+/// is as it was: it failed, and told of no operation. Only for a kind that often cannot tell. If
+/// another one was not heard, that alone says that it did not begin, see [`unheard`].
+fn did_nothing(run: &AgentRun<'_>, trigger: Trigger) -> Option<Unused> {
+    let hook = run.agent.kind?.hook()?;
+    let shows_nothing = trigger != Trigger::AgentSucceeded && is_in_doubt(run.logs);
+    (hook.is_often_silent && shows_nothing).then_some(Unused::DidNothing)
+}
+
 /// The limit at which the agent of `run`, which can talk through `asking`, stopped. It is
 /// `None` if that is not sure, and if the agent did not fail by itself. An agent that goes on in a
 /// conversation can have the limit of an earlier run in its record, so only what this run added
@@ -421,7 +467,7 @@ async fn reached_limit(
 /// The note that the agent of `run` left, which got `prompt`.
 fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     let path = task_log::agent_stdout(run.logs);
-    note::read(&path, prompt.unwrap_or_default()).unwrap_or_else(|error| {
+    note::read(&path, prompt.unwrap_or_default(), run.agent.kind).unwrap_or_else(|error| {
         tracing::error!(path = %path.display(), %error, "could not look for a note");
         None
     })
@@ -440,17 +486,19 @@ fn outcome(
     }
 }
 
-/// Moves the Running task `id` on, whose agent stopped at `limit` if there is one.
+/// Moves the Running task `id` on, whose agent stopped at `limit` if there is one. `unused` says
+/// why nothing came of what the agent was told, if that is so.
 fn finish(
     store: &mut EventStore,
     id: TaskId,
     trigger: Trigger,
     reason: String,
     limit: Option<ReachedLimit>,
+    unused: Option<Unused>,
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
     let change = StateChanged::new(TaskState::Running, trigger, reason)?;
-    store.change_state(id, change.with_usage_limit(limit))
+    store.change_state(id, change.with_usage_limit(limit).with_unused(unused))
 }
 
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
@@ -503,6 +551,7 @@ async fn command<'h, 'a>(
     if let Some(asking) = &mut asking {
         start.env.extend(asking.variables());
         asking.if_unheard = start.if_unheard.take();
+        asking.printed = start.printed.take();
         if let Some(conversation) = run.conversation {
             asking.mark = resume::mark(conversation).await;
         }
@@ -607,11 +656,12 @@ mod tests {
     use nook_agent::Kind;
     use nook_test_support::{FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo};
 
-    use super::{AgentRun, converse};
+    use super::{AgentRun, Left, converse};
+    use crate::Error;
     use crate::config::{Agent, ConfigFile};
     use crate::environment::Environment;
     use crate::event::TaskCreated;
-    use crate::operation::{Hooks, RefWatch};
+    use crate::operation::{Hooks, RefWatch, log};
     use crate::resume::Conversation;
     use crate::store::Stores;
     use crate::store::fixture::{Fixture, created};
@@ -621,11 +671,13 @@ mod tests {
     use crate::transition::Trigger;
 
     /// The task after a conversation with an agent of this `kind` that runs no hook, and what no
-    /// agent got then. The task was created with `prompt`, and `unchanged` is as for [`converse`].
+    /// agent got then. The task was created with `prompt`, and `left` and `unchanged` are as for
+    /// [`converse`].
     async fn talks(
         kind: Option<Kind>,
         interactive_args: &[&str],
         prompt: Option<&str>,
+        left: Left,
         unchanged: Option<Trigger>,
     ) -> (Task, Vec<String>) {
         let (fixture, home) = (Fixture::new(), TempHome::new());
@@ -665,16 +717,8 @@ mod tests {
             watch: &host.watch.clone(),
         };
         let supervisor = Supervisor::new();
-        let (never, touched, unchanged) = (pending(), ready(None), ready(unchanged));
-        let ended = converse(
-            &supervisor,
-            &mut store,
-            run,
-            host,
-            never,
-            touched,
-            unchanged,
-        );
+        let (never, left, unchanged) = (pending(), ready(left), ready(unchanged));
+        let ended = converse(&supervisor, &mut store, run, host, never, left, unchanged);
         let ended = ended.await.unwrap();
         let history = store.history(ended.id).unwrap();
         (ended, history.undelivered.prompts().to_vec())
@@ -686,23 +730,138 @@ mod tests {
             (None, TaskState::Passed),
             (Some(Kind::new(&OTHER_AGENT)), TaskState::Verifying),
         ] {
-            let (task, _) = talks(kind, &[], None, Some(Trigger::NothingChanged)).await;
+            let unchanged = Some(Trigger::NothingChanged);
+            let (task, _) = talks(kind, &[], None, Left::Changes, unchanged).await;
             assert_eq!(task.state, state);
         }
     }
 
     #[tokio::test]
     async fn an_agent_that_would_not_get_its_prompt_does_not_start_and_the_prompt_stays() {
-        let (task, left) = talks(None, &["{prompt}"], Some("a"), None).await;
+        let (task, left) = talks(None, &["{prompt}"], Some("a"), Left::Changes, None).await;
         assert_eq!((task.state, left), (TaskState::Verifying, Vec::new()));
 
-        let (task, left) = talks(None, &["chat"], Some("a"), None).await;
+        let (task, left) = talks(None, &["chat"], Some("a"), Left::Changes, None).await;
         assert_eq!((task.state, left), (TaskState::Error, vec!["a".to_owned()]));
         assert!(
             task.reason.contains("does not get a prompt"),
             "{}",
             task.reason
         );
+    }
+
+    #[tokio::test]
+    async fn a_task_that_cannot_go_back_also_says_why_its_agent_did_not_start() {
+        for (args, starts) in [(["{prompt}"], true), (["chat"], false)] {
+            let stuck = Left::Back(Box::new(Err(Error::other("stuck"))));
+            let (task, _) = talks(None, &args, Some("a"), stuck, None).await;
+            assert_eq!(task.state, TaskState::Error);
+            assert_eq!(task.reason == "stuck", starts, "{}", task.reason);
+            let says = task.reason.starts_with("stuck; its agent did not start: ");
+            assert_eq!(says, !starts, "{}", task.reason);
+        }
+    }
+
+    /// What no agent got after one of this `kind`, which was told "a" and did these `steps`. It
+    /// left everything as it was if `untouched`. The user talks to it if `talks`.
+    async fn left_after(
+        kind: Option<Kind>,
+        steps: &[Step],
+        untouched: bool,
+        talks: bool,
+    ) -> Vec<String> {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let mut store = fixture.open();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let created = TaskCreated {
+            worktree: repo.path().to_owned(),
+            interactive: talks,
+            prompt: Some("a".to_owned()),
+            ..created("nook/1")
+        };
+        let task = store.create_task(|_| created).unwrap();
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        let tells = |step: &Step| match step {
+            Step::Write { path, contents } if path == "operations" => Step::Write {
+                path: log::path(&logs).display().to_string(),
+                contents: contents.clone(),
+            },
+            step => step.clone(),
+        };
+        let script = { steps.iter().map(tells) }.fold(FakeAgent::new(), FakeAgent::step);
+        let script = script.write_to(home.path());
+        let agent = Agent {
+            name: "fake".to_owned(),
+            kind,
+            prompt: "{task}".to_owned(),
+            command: script.path().display().to_string(),
+            args: vec!["{prompt}".to_owned()],
+            interactive_args: Some(vec!["{prompt}".to_owned()]),
+            sandbox: None,
+            timeout: Duration::from_secs(60),
+            file: ConfigFile::Project,
+        };
+        let (host, _terminal) = channel();
+        let run = AgentRun {
+            task: &task,
+            project: &fixture.project,
+            agent: &agent,
+            prompt: Some("a"),
+            conversation: None,
+            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            logs: &logs,
+            hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+            refs: &RefWatch::default(),
+            watch: &host.watch.clone(),
+        };
+        let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
+        let ended = if talks {
+            let left = if untouched {
+                Left::NothingKnown
+            } else {
+                Left::Changes
+            };
+            let left = ready(left);
+            converse(&supervisor, &mut store, run, host, never, left, unchanged).await
+        } else {
+            let left = ready(!untouched);
+            super::run(&supervisor, &mut store, run, never, left, unchanged).await
+        };
+        let history = store.history(ended.unwrap().id).unwrap();
+        history.undelivered.prompts().to_vec()
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_failed_without_a_sign_of_work_did_not_get_the_prompt() {
+        let silent = Some(Kind::new(&OTHER_AGENT));
+        let fails = || vec![Step::Exit(1)];
+        let tells = Step::Write {
+            path: "operations".to_owned(),
+            contents: "{}\n".to_owned(),
+        };
+        for (kind, steps, untouched, is_left) in [
+            (silent, fails(), true, true),
+            (silent, fails(), false, false),
+            (silent, vec![Step::Exit(0)], true, false),
+            (silent, vec![tells, Step::Exit(1)], true, false),
+            // Nobody knows more about it.
+            (None, fails(), true, false),
+        ] {
+            for talks in [false, true] {
+                let left = left_after(kind, &steps, untouched, talks).await;
+                let expected: &[&str] = if is_left { &["a"] } else { &[] };
+                assert_eq!(left, expected, "{kind:?} {steps:?} {untouched} {talks}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_left_a_note_got_the_prompt_also_if_it_failed() {
+        let note = "<nook-note>\nlook\n</nook-note>\n";
+        let steps = [Step::Stdout(note.to_owned()), Step::Exit(1)];
+        let kind = Some(Kind::new(&OTHER_AGENT));
+        let nothing: [String; 0] = [];
+        assert_eq!(left_after(kind, &steps, true, false).await, nothing);
     }
 
     const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
@@ -765,7 +924,7 @@ mod tests {
         };
         let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
         let task = if talks {
-            let touched = ready(None);
+            let touched = ready(Left::Changes);
             converse(
                 &supervisor,
                 &mut store,
@@ -777,7 +936,8 @@ mod tests {
             )
             .await
         } else {
-            super::run(&supervisor, &mut store, run, never, unchanged).await
+            let touched = ready(true);
+            super::run(&supervisor, &mut store, run, never, touched, unchanged).await
         };
         let task = task.unwrap();
         (task.state, task.reason)

@@ -3,10 +3,12 @@
 
 mod args;
 mod hook;
+mod message;
+mod resume;
 mod sandbox;
 mod usage;
 
-use crate::{Adapter, Hook, ReachedLimit, Sandbox, Start, StartContext, UsageQuery};
+use crate::{Adapter, Arg, Hook, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery};
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
 
@@ -44,14 +46,26 @@ impl Adapter for Codex {
         if let Some(wanted) = context.sandbox {
             added.extend(sandbox::turn_on(&mut user, wanted, context)?);
         }
-        let (args, home) = (args::put_in(user, added), args::home(context.environment));
-        let (file, if_unheard) = hook::trust(context, &home)?;
+        let resumed = resume::split(&mut user, context)?;
+        let mut args = args::put_in(user, added);
+        let session = resumed.map(|(session, rest)| {
+            args.extend(["resume", &session].map(|arg| Arg::Nook(arg.to_owned())));
+            args.extend(rest.into_iter().map(Arg::User));
+            session
+        });
+        let (file, if_unheard) = hook::trust(context, &args::home(context.environment))?;
         Ok(Start {
             args,
             files: vec![file],
             if_unheard: Some(if_unheard),
+            session,
+            printed: resume::printed(context),
             ..Start::default()
         })
+    }
+
+    fn resume(&self) -> Option<Resume> {
+        Some(resume::RESUME)
     }
 
     fn hook(&self) -> Option<Hook> {
@@ -68,6 +82,10 @@ impl Adapter for Codex {
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
         usage::reached_limit(transcript)
+    }
+
+    fn last_message(&self, printed: &[u8]) -> Option<String> {
+        message::last(printed)
     }
 }
 

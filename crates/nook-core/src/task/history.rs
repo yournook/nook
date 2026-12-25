@@ -347,7 +347,8 @@ impl History {
             let is_lost =
                 change.conversation_gone || (change.back_from.is_some() && !self.resumes());
             let in_doubt = change.agent_in_doubt && !self.is_often_silent();
-            if !is_lost && !in_doubt && !self.was_deaf(change.to) {
+            let is_unused = change.unused.is_some();
+            if !is_lost && !in_doubt && !is_unused && !self.was_deaf(change.to) {
                 self.undelivered.deliver();
             }
         }

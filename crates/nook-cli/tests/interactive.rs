@@ -1030,6 +1030,35 @@ fn a_retry_of_an_interactive_task_opens_another_session() {
     assert_eq!(args, "chat\n");
 }
 
+#[test]
+fn a_task_that_goes_back_because_its_agent_cannot_start_says_why_and_keeps_the_text() {
+    let script = "echo \"$@\" >> \"$records/args\"\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let nook = |args: &[&str]| {
+        let output = fixture.command(args).output().expect("nook should run");
+        assert!(output.status.success(), "{output:?}");
+    };
+    fixture.start();
+    let failed = fixture.wait_for_end(TaskState::Failed);
+    let program = fixture.home.path().join("agent.sh");
+    let away = fixture.home.path().join("away.sh");
+    fs::rename(&program, &away).expect("it is there");
+
+    nook(&["task", "retry", "1", "--prompt", "Keep the old name."]);
+    let reason = fixture.wait_for_end(TaskState::Failed);
+    let says = format!("{failed}; in the last run, its agent did not start: ");
+    assert!(reason.starts_with(&says), "{reason}");
+    assert!(reason.contains("agent.sh"), "{reason}");
+
+    fs::rename(&away, &program).expect("it is there");
+    nook(&["task", "retry", "1"]);
+    fixture.wait_until_finished();
+    let args = fs::read_to_string(fixture.record("args")).expect("it was written");
+    let last = args.split("chat\n").nth(1).expect("the agent ran twice");
+    assert!(last.contains("Keep the old name."), "{args}");
+}
+
 /// A project whose agent adds a file in the first run of a task, and runs `again` in each
 /// later one. It exits without a message. Nook copies `.env`, which is not ignored, into
 /// the worktree. `worktree` continues the `[worktree]` section.

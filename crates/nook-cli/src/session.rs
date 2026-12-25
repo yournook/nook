@@ -25,7 +25,7 @@ use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
 use signal_hook::iterator::Signals;
 use vt100::{Parser, Screen};
 
-use crate::Here;
+use crate::{Here, host};
 
 /// How long the screen may stay as it is while more output keeps arriving.
 const REDRAW: Duration = Duration::from_millis(50);
@@ -46,15 +46,16 @@ pub fn ensure_terminal() -> anyhow::Result<()> {
 /// how the task goes on.
 pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     let project = here.name();
+    let again = host::command_for(&here.daemon, &format!("task attach {id}"));
     println!(
         "the agent of task {id} gets every key but ctrl+g: ctrl+g q leaves it running, and \
          ctrl+g ctrl+g sends ctrl+g\n\
-         `nook task attach {id}` comes back to it"
+         `{again}` comes back to it"
     );
     match show(here.connection, project.clone(), id)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
-        Left::Ended => match client::attempt(&here.nook)? {
+        Left::Ended => match client::attempt(&here.daemon)? {
             Attempt::Ready(mut connection) => {
                 let task = connection.task_details(project, id)?.task;
                 println!(

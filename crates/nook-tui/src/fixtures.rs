@@ -63,6 +63,7 @@ mod stop;
 mod sync;
 mod talk;
 mod usage;
+mod waits;
 
 mod features;
 pub(crate) use features::*;

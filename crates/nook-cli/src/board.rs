@@ -3,17 +3,18 @@
 
 use std::process::ExitCode;
 
-use nook_client as client;
+use nook_client::Address;
 use nook_core::paths::NookDir;
 
-use crate::current_dir;
+use crate::host;
 
-/// Opens the board. It asks nothing and registers nothing.
-pub fn open() -> anyhow::Result<ExitCode> {
+/// Opens the board of `daemon`. It registers nothing.
+pub fn open(daemon: &Address) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
-    let mut connection = client::connect(&nook)?;
+    let mut connection = host::connect(daemon)?;
     // A directory that was deleted has no path, and the board does not need one.
-    let projects = connection.projects(current_dir().ok())?;
-    nook_tui::run(&nook, projects, connection)?;
+    let dir = host::dir_there(daemon, &mut connection).ok();
+    let projects = connection.projects(dir)?;
+    nook_tui::run(&nook, daemon, projects, connection)?;
     Ok(ExitCode::SUCCESS)
 }

@@ -42,6 +42,8 @@ mod follow;
 mod home_config;
 #[path = "../hook.rs"]
 mod hook;
+#[path = "../host.rs"]
+mod host;
 #[path = "../init.rs"]
 mod init;
 #[path = "../interactive.rs"]

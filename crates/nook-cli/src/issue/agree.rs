@@ -35,7 +35,7 @@ pub fn agree(daemon: &Address, args: AgreeArgs) -> anyhow::Result<()> {
         Response::AgreementPlan(plan) => *plan,
         other => return Err(client::unexpected(other)),
     };
-    terminal::print(&shown(&plan))?;
+    terminal::print(&shown(daemon, &plan))?;
     if plan.agreement.is_enough() {
         return Ok(());
     }
@@ -66,8 +66,12 @@ fn agreed_to(daemon: &Address, number: u64) -> String {
 
 /// The text with a line at the left, so that nothing in it looks like what Nook says, and
 /// then the question, or why there is none.
-fn shown(plan: &AgreementPlan) -> String {
+fn shown(daemon: &Address, plan: &AgreementPlan) -> String {
     let AgreementPlan { issue, author, .. } = plan;
+    let machine = match daemon {
+        Address::Local(_) => "your computer".to_owned(),
+        Address::Ssh(host) => one_line(&host.to_string()),
+    };
     let author = one_line(author);
     let text = everything(&issue.text());
     let quoted = format!("│ {}", text.replace('\n', "\n│ "));
@@ -76,8 +80,11 @@ fn shown(plan: &AgreementPlan) -> String {
             format!("{author} is a member of the repository, so nobody has to agree.\n")
         }
         Agreement::Given => "You have agreed to this text already.\n".to_owned(),
-        Agreement::Missing => question(&author, &text, ""),
-        Agreement::Outdated => question(&author, &text, "You agreed to another text before.\n"),
+        Agreement::Missing => question(&author, &text, &machine),
+        Agreement::Outdated => {
+            let question = question(&author, &text, &machine);
+            format!("You agreed to another text before.\n{question}")
+        }
     };
     format!(
         "issue #{} by {author}: {}\n\n{quoted}\n\n{end}",
@@ -87,12 +94,12 @@ fn shown(plan: &AgreementPlan) -> String {
 }
 
 /// Says how long the text is, because its beginning may have left the screen.
-fn question(author: &str, text: &str, before: &str) -> String {
+fn question(author: &str, text: &str, machine: &str) -> String {
     let count = text.split('\n').count();
     let lines = if count == 1 { "line" } else { "lines" };
     format!(
-        "{before}{author} is no member of the repository. An agent would do what this text of \
-         {count} {lines} says, on your computer.\nAgree to it? [y/N] "
+        "{author} is no member of the repository. An agent would do what this text of {count} \
+         {lines} says, on {machine}.\nAgree to it? [y/N] "
     )
 }
 
@@ -101,7 +108,39 @@ mod tests {
     use nook_client::ssh::Host;
     use nook_core::paths::NookDir;
 
-    use super::agreed_to;
+    use nook_core::issue::Issue;
+    use nook_core::issue::agreement::{Agreement, AgreementPlan};
+
+    use super::{agreed_to, shown};
+
+    #[test]
+    fn the_question_names_the_machine_on_which_the_agent_works() {
+        let nook = NookDir::new("/home/me/.nook");
+        let build = Host::new("build", &nook).expect("the name is valid");
+        let mut plan = AgreementPlan {
+            issue: Issue {
+                number: 53,
+                url: "https://github.com/octo/app/issues/53".to_owned(),
+                title: "Fix it".to_owned(),
+                body: String::new(),
+            },
+            author: "mallory".to_owned(),
+            agreement: Agreement::Missing,
+            agreed_before: None,
+        };
+        let here = shown(&(&nook).into(), &plan);
+        assert!(here.contains(" says, on your computer.\n"), "{here}");
+        let build = build.into();
+        let there = shown(&build, &plan);
+        assert!(there.contains(" says, on build.\n"), "{there}");
+        assert!(!there.contains("You agreed"), "{there}");
+
+        plan.agreement = Agreement::Outdated;
+        let again = shown(&build, &plan);
+        let expected = "You agreed to another text before.\nmallory is no member";
+        assert!(again.contains(expected), "{again}");
+        assert!(again.contains(" says, on build.\n"), "{again}");
+    }
 
     #[test]
     fn the_command_that_reads_the_issues_now_is_for_the_same_machine() {

@@ -35,7 +35,12 @@ const AGENT_IS_A_LIST: &str =
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
      keep its keys";
 
-const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+/// Said of a setting that a project cannot have, because it is for the program in front of the
+/// user. That reads it on their own machine, also if the daemon is on another one.
+pub const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+
+const IS_FOR_ALL_AGENTS: &str =
+    "is for the agents of every project, so it can only be set in ~/.nook/nook.toml";
 
 const IS_FOR_ALL_PROJECTS: &str =
     "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
@@ -385,7 +390,8 @@ impl Reader {
                 reason: self.required_text(Some(table), &path, "reason"),
             })
             .collect();
-        let table = self.personal(root, "forbid_default", &DEFAULTS.map(|(key, _)| key));
+        let known = DEFAULTS.map(|(key, _)| key);
+        let table = self.only_home(root, "forbid_default", &known, IS_FOR_ALL_AGENTS);
         let mut off = Vec::new();
         for (key, rule) in DEFAULTS {
             let is_on = self.get(table, "forbid_default", key, "a boolean", Value::as_bool);
@@ -487,9 +493,20 @@ impl Reader {
         }
     }
 
-    /// The section `name`, which only `~/.nook/nook.toml` can have. In the file of a
-    /// repository, each of its keys is reported.
+    /// The section `name` for the program in front of the user.
     fn personal<'a>(&mut self, root: &'a Table, name: &str, known: &[&str]) -> Option<&'a Table> {
+        self.only_home(root, name, known, IS_PERSONAL)
+    }
+
+    /// The section `name`, which only `~/.nook/nook.toml` can have, as `why` says. In the file
+    /// of a repository, each of its keys is reported.
+    fn only_home<'a>(
+        &mut self,
+        root: &'a Table,
+        name: &str,
+        known: &[&str],
+        why: &str,
+    ) -> Option<&'a Table> {
         if self.file == ConfigFile::Project {
             let keys = match root.get(name)? {
                 Value::Table(table) => table.keys().cloned().collect(),
@@ -500,7 +517,7 @@ impl Reader {
                 paths.push(name.to_owned());
             }
             for path in paths {
-                self.issue(path, IS_PERSONAL);
+                self.issue(path, why);
             }
             return None;
         }

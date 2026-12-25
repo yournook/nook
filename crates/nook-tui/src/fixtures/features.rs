@@ -12,6 +12,7 @@ pub(crate) use super::gate::*;
 pub(crate) use super::input::*;
 pub(crate) use super::issue::*;
 pub(crate) use super::left::*;
+pub(crate) use super::machine::*;
 pub(crate) use super::made::*;
 pub(crate) use super::new_project::*;
 pub(crate) use super::note::*;

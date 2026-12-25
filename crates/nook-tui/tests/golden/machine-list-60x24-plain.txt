@@ -1,0 +1,176 @@
+ nook on build · app      6 need you  4/4 running  1 queued
+  build              │
+  Projects           │limiting… every check passed, bu… 12m
+                     │ API cli… every check passed, bu… 50m
+▌ 1 app              │rash whe… the task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h
+                     │e custom… test: exit code 101     25m
+ ●2 api              │oads to … agent: exit code 1       1h
+    ?2  ▸1  ✓1       │
+                     │ssages i… setup                    0s
+  3 website          │tings pa… the agent works         21m
+    ✓1               │h result… the agent works          8m
+                     │nd-writt… gate 2 of 4: lint        1m
+  4 docs             │
+    no open tasks    │ngelog f… waits for a slot         1m
+                     │
+                     │gger in … every check passed       5h
+                     │sed feat… every check passed       1d
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop
+--- styles
+0:1-4 bold
+0:6-7 dim
+0:9-13 bold
+0:15-15 dim
+0:17-19 bold
+0:25-25 reversed
+0:26-26 bold | reversed
+0:27-27 reversed
+0:28-31 bold | reversed
+0:32-32 reversed
+0:33-35 bold | reversed
+0:36-36 reversed
+0:38-40 dim
+0:42-48 dim
+0:51-51 dim
+0:53-58 dim
+1:2-6 bold
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:22-30 dim
+2:32-36 dim
+2:38-42 dim
+2:44-50 dim
+2:52-54 dim
+2:56-58 dim
+3:21-21 bold
+3:23-25 dim
+3:27-30 dim
+3:32-36 dim
+3:38-42 dim
+3:44-50 dim
+3:52-54 dim
+3:56-58 dim
+4:0-0 bold
+4:2-2 dim
+4:4-6 bold
+4:21-21 bold
+4:22-25 dim
+4:27-30 dim
+4:32-34 dim
+4:36-39 dim
+4:41-47 dim
+4:49-54 dim
+4:57-58 dim
+5:0-0 bold
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-21 bold
+5:22-27 dim
+5:29-30 dim
+5:32-36 dim
+5:38-42 dim
+5:44-50 dim
+5:52-54 dim
+5:57-58 dim
+6:21-21 bold
+6:22-22 dim
+6:24-30 dim
+6:32-36 dim
+6:38-41 dim
+6:43-46 dim
+6:48-50 dim
+6:56-58 dim
+7:1-1 bold
+7:2-2 dim
+7:21-21 bold
+7:22-25 dim
+7:27-28 dim
+7:30-30 dim
+7:32-37 dim
+7:39-42 dim
+7:44-47 dim
+7:49-49 dim
+7:57-58 dim
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:21-21 bold
+9:21-21 bold
+9:22-27 dim
+9:29-30 dim
+9:32-36 dim
+9:57-58 dim
+10:2-2 dim
+10:21-21 bold
+10:22-26 dim
+10:28-30 dim
+10:32-34 dim
+10:36-40 dim
+10:42-46 dim
+10:56-58 dim
+11:21-21 bold
+11:22-22 dim
+11:24-30 dim
+11:32-34 dim
+11:36-40 dim
+11:42-46 dim
+11:57-58 dim
+12:21-21 bold
+12:22-30 dim
+12:32-35 dim
+12:37-37 dim
+12:39-40 dim
+12:42-43 dim
+12:45-48 dim
+12:57-58 dim
+13:2-2 dim
+13:21-21 bold
+14:4-5 dim
+14:7-10 dim
+14:12-16 dim
+14:21-21 bold
+14:22-27 dim
+14:29-30 dim
+14:32-36 dim
+14:38-40 dim
+14:42-42 dim
+14:44-47 dim
+14:57-58 dim
+15:21-21 bold
+16:21-21 bold
+16:22-25 dim
+16:27-28 dim
+16:30-30 dim
+16:32-36 dim
+16:38-42 dim
+16:44-49 dim
+16:57-58 dim
+17:21-21 bold
+17:22-24 dim
+17:26-30 dim
+17:32-36 dim
+17:38-42 dim
+17:44-49 dim
+17:57-58 dim
+18:21-21 bold
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold

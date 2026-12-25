@@ -22,6 +22,7 @@ use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
+use crate::machine::Machine;
 use crate::motion::Motion;
 use crate::new_project::NewProject;
 use crate::notify::Notifier;
@@ -65,6 +66,9 @@ pub(crate) enum Link {
     Live,
     /// The connection was lost, for this reason. The tasks may be out of date.
     Lost(String),
+    /// The daemon answered that it does not follow the project, for this reason. The tasks may
+    /// be out of date.
+    Refused(String),
     /// The daemon runs another version of nook.
     OtherVersion,
 }
@@ -298,6 +302,8 @@ pub(crate) struct App {
     /// The home directory, which the dialogs show as `~` and where they look for
     /// repositories.
     pub(crate) home: Option<PathBuf>,
+    /// Where the daemon is, and so everything that the screen shows.
+    pub(crate) machine: Machine,
     /// The folder of the repository in which the user started the UI, if it was not
     /// registered then. The dialog that adds a project offers it first.
     pub(crate) started_in: Option<PathBuf>,
@@ -375,6 +381,7 @@ impl App {
             to_trial: Vec::new(),
             waits: None,
             home: None,
+            machine: Machine::default(),
             started_in: None,
             told_open: None,
             to_follow: Vec::new(),
@@ -500,8 +507,11 @@ impl App {
             }
             _ => false,
         };
+        let was_lost = matches!(space.link, Link::Lost(_));
         match update {
-            Update::Message(Response::Error { message, .. }) => space.link = Link::Lost(message),
+            Update::Message(Response::Error { message, .. }) => {
+                space.link = Link::Refused(message);
+            }
             Update::Message(message) => {
                 if matches!(message, Response::Snapshot { .. }) {
                     space.link = Link::Live;
@@ -516,6 +526,11 @@ impl App {
             Update::OtherVersion => space.link = Link::OtherVersion,
         }
         if is_shown {
+            match space.link {
+                Link::Live if was_lost => self.say_it_is_back(),
+                Link::Lost(_) => self.say_it_is_not_back(),
+                _ => {}
+            }
             self.sync();
         } else {
             // A conversation is only opened where the user is.
@@ -687,6 +702,10 @@ impl App {
         }
         self.leave_the_board();
         self.spaces.show(project);
+        if matches!(self.spaces.shown().link, Link::Lost(_)) {
+            // That was about the project that is left.
+            self.say_it_is_not_back();
+        }
         self.sync();
     }
 

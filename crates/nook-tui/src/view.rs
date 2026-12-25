@@ -172,10 +172,13 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
         // Also where a small window has no room for the dialog.
         ui.hits.push((area, Does::Nothing));
     }
-    let cursor = form_view::draw(app, ui, area);
-    let cursor = cursor.or(project_form_view::draw(app, ui, area));
-    new_project_view::draw(app, ui, area);
-    menu::draw(app, ui, area);
+    // The name of another machine is seen above each dialog. The others leave its row free.
+    let mut below = area;
+    below.take_top(u16::from(app.machine.name().is_some()));
+    let cursor = form_view::draw(app, ui, below);
+    let cursor = cursor.or(project_form_view::draw(app, ui, below));
+    new_project_view::draw(app, ui, below);
+    menu::draw(app, ui, below);
     help_view::draw(app, ui, area);
     agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.
@@ -267,6 +270,10 @@ fn counts(app: &App, board: &Board) -> Vec<Count> {
     all
 }
 
+/// The most columns of the name of the project that the numbers of the first row leave to it,
+/// if the row names another machine too.
+const PROJECT_KEEPS: u16 = 12;
+
 /// The first row.
 fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
     let theme = ui.theme();
@@ -280,8 +287,26 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
     let mut rest = row.inset();
     ui.put_next(&mut rest, "nook", theme.bold(Hue::Mauve));
     rest.take_left(1);
+    let label = &app.spaces.shown().label;
+    let mut project_keeps = 2;
+    if let Some(machine) = app.machine.name_in(usize::from(row.width / 3)) {
+        // A dialog can cover the notice, but not this.
+        let (mark, hue) = match app.spaces.shown().link {
+            Link::Lost(_) => (" !", Hue::Red),
+            _ => ("", Hue::Blue),
+        };
+        for (text, style) in [
+            ("on", theme.fg(Hue::Dim)),
+            (&format!("{machine}{mark}"), theme.bold(hue)),
+            ("·", theme.fg(Hue::Dim)),
+        ] {
+            ui.put_next(&mut rest, text, style);
+            rest.take_left(1);
+        }
+        project_keeps += columns(label).min(PROJECT_KEEPS);
+    }
     // Drop the counts from the right until the name of the project has some room.
-    while !counts.is_empty() && rest.width < 2 + wanted(&counts) {
+    while !counts.is_empty() && rest.width < project_keeps + wanted(&counts) {
         counts.pop();
     }
     let mut at_the_right = rest.take_right(wanted(&counts));
@@ -296,10 +321,10 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
     }
 
     let help_width = columns(" ? help ") + 1;
-    let has_help = rest.width >= help_width + 4;
+    let has_help = rest.width >= help_width + 2 + project_keeps;
     let mut name = rest;
     name.take_right(if has_help { help_width } else { 0 });
-    let name = ui.put(name, &app.spaces.shown().label, theme.bold(Hue::Text));
+    let name = ui.put(name, label, theme.bold(Hue::Text));
     if !app.spaces.is_empty() && !app.list_has_keys() {
         ui.hits.push((name, Does::OpenProjects));
     }
@@ -313,7 +338,7 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
 /// Whether the second row says something.
 fn has_notice(app: &App) -> bool {
     let space = app.spaces.shown();
-    matches!(space.link, Link::Lost(_) | Link::OtherVersion)
+    !matches!(space.link, Link::Connecting | Link::Live)
         || app.waits.is_some()
         || space.live.stop().is_some()
         || space.live.issues().is_some()
@@ -334,15 +359,9 @@ fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
             (None, Some(stop)) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
             (None, None) => return agree_view::line(app, ui, row),
         },
-        Link::Lost(reason) => {
-            let lost = format!("Connection lost: {reason}. Tasks may be out of date.");
-            (lost, Hue::Red)
-        }
-        Link::OtherVersion => {
-            let other = "nook was updated and the daemon runs another version. \
-                         Open nook again. The tasks may be out of date.";
-            (other.to_owned(), Hue::Red)
-        }
+        Link::Lost(reason) => (app.machine.lost(reason, row.width.into()), Hue::Red),
+        Link::Refused(reason) => (app.machine.refused(reason), Hue::Red),
+        Link::OtherVersion => (app.machine.other_version_notice(), Hue::Red),
     };
     ui.fill(row, Hue::Ground);
     row.take_left(1);
@@ -365,11 +384,12 @@ fn stopped(app: &App, stop: &Stop, room: u16) -> String {
 fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
     let link = &app.spaces.shown().link;
+    let connecting = app.machine.connecting();
     let text = match link {
         _ if !has_projects => "No projects yet. n adds one.",
-        Link::Connecting => "Connecting to the nook daemon…",
+        Link::Connecting => &connecting,
         Link::Live => "No open tasks.",
-        Link::Lost(_) | Link::OtherVersion => return,
+        Link::Lost(_) | Link::Refused(_) | Link::OtherVersion => return,
     };
     let text = fit(text, usize::from(area.width).saturating_sub(2));
     let middle = area.height / 2;

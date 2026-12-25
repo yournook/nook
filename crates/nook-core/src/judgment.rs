@@ -32,6 +32,7 @@ mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
 
+pub use no_gate::NOTHING_CHECKED;
 use nook_test_reader::TestFile;
 pub use risk::risk;
 

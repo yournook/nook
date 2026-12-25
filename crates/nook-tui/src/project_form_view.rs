@@ -31,9 +31,6 @@ const TITLE_NAME: usize = 24;
 /// How many rows an error has at least.
 const ERROR_ROWS: usize = 4;
 
-/// What the dialog that adds a project says above its field.
-const NOTE: &str = "A Git repository on this computer. Find it, or write its path.";
-
 /// Draws the open dialog about a project in the middle of `screen`. Returns where
 /// the cursor belongs, if it has a field.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
@@ -83,7 +80,8 @@ fn draw_add(
             height: height - 2,
             ..frame
         });
-        canvas.put(row(1).x, row(1).y, &fit(NOTE, room), theme.fg(Hue::Text));
+        let note = fit(&app.machine.repository(room), room);
+        canvas.put(row(1).x, row(1).y, &note, theme.fg(Hue::Text));
         canvas.put(row(3).x, row(3).y, "find", theme.fg(Hue::Text));
         let find = Rect {
             x: frame.x + 7,

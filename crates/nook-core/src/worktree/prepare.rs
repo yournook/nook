@@ -13,7 +13,7 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
-use super::put_back::Before;
+use super::tracked::{Tracked, named};
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -109,12 +109,13 @@ pub async fn prepare(
 /// task would get, runs after it, unless it is the same one with no more time. The log has the
 /// output of both. If anything else goes wrong, or `cancel` completes, nothing more starts.
 ///
-/// What a setup that failed changed in tracked files is put back, see [`Before::put_back`].
+/// Nothing more starts either if tracked files changed while a setup ran that failed. They stay
+/// as they are, because Nook cannot know who changed them.
 ///
 /// # Errors
 ///
-/// Fails as [`prepare`] does, and if a tracked file cannot be put back. If both setups ran, the
-/// error names what became of each.
+/// Fails as [`prepare`] does. If both setups ran, the error names what became of each. If tracked
+/// files changed, it names them.
 pub(crate) async fn set_up_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -167,8 +168,8 @@ pub(crate) async fn set_up_again(
 }
 
 /// Runs the setup of `preparation` in a worktree that has its copies and links. With a `line`,
-/// the log keeps what the setup before this one wrote. What it changed in tracked files is put
-/// back if it fails.
+/// the log keeps what the setup before this one wrote. If it fails and tracked files changed
+/// meanwhile, this is an error that names them.
 async fn run_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -184,14 +185,18 @@ async fn run_again(
         .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
     let before = prepared::scan(repo, &task.worktree, config, &kept);
     let there = (&kept, before);
-    let tracked = Before::look(&task.worktree)?;
+    let tracked = Tracked::look(&task.worktree).await?;
     let ended = set_up(supervisor, store, &preparation, there, line, cancel).await?;
     if let SetupEnd::Failed(why) = &ended {
-        let put_back = tracked
-            .put_back(&task.worktree)
-            .map_err(|error| Error::other(format!("{why}; {}", describe(&error))))?;
-        if !put_back.is_empty() {
-            tracing::info!(task = %task.id, ?put_back, "put back what a failed setup changed");
+        let later = Tracked::look(&task.worktree).await;
+        let later = later.map_err(|error| Error::other(format!("{why}; {}", describe(&error))))?;
+        let changed = tracked.changed_until(&later);
+        if !changed.is_empty() {
+            return Err(Error::other(format!(
+                "{why}; files that Git tracks changed while it ran, so put them back by hand \
+                 before you retry the task: {}",
+                named(&changed)
+            )));
         }
     }
     Ok(ended)
@@ -248,7 +253,7 @@ async fn set_up(
     let Some(setup) = &config.setup else {
         return Ok(SetupEnd::Succeeded);
     };
-    let others = made_by_others(preparation, &before)?;
+    let others = made_by_others(preparation, &before).await?;
     let ended = run_setup(supervisor, store, preparation, (setup, line), cancel).await;
     // Setup may fill in a copied file, and that is not the agent's work.
     let mut after = prepared::scan(repo, &task.worktree, config, kept);
@@ -276,7 +281,7 @@ async fn set_up(
 /// make: what nook placed there, of which `before` is the record, and the work of an agent or
 /// a person. There is no such work if no agent has run and no setup has ended. What is there
 /// then is from a setup that was cut short together with the daemon.
-fn made_by_others(
+async fn made_by_others(
     preparation: &Preparation<'_>,
     before: &WorktreePrepared,
 ) -> Result<HashSet<PathBuf>, Error> {
@@ -285,9 +290,14 @@ fn made_by_others(
     others.extend(before.copied.iter().map(|file| file.path.clone()));
     others.extend(before.shared.iter().map(|link| link.path.clone()));
     if preparation.has_run || before.made.is_some() {
-        let ours = prepared::unchanged(before, worktree);
-        let there = made::untracked(worktree)?.into_iter().map(PathBuf::from);
-        others.extend(there.filter(|path| !made::is_below(&ours, path)));
+        let (before, worktree) = (before.clone(), worktree.clone());
+        let look = move || {
+            let ours = prepared::unchanged(&before, &worktree);
+            let there = made::untracked(&worktree)?.into_iter().map(PathBuf::from);
+            Ok::<Vec<_>, Error>(there.filter(|path| !made::is_below(&ours, path)).collect())
+        };
+        let there = spawn_blocking(look).await;
+        others.extend(there.expect("looking for files does not panic")?);
     }
     Ok(others)
 }

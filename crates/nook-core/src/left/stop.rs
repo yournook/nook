@@ -26,13 +26,19 @@ use crate::worktree::canonical;
 /// How often is looked whether the processes are gone. Looking takes some milliseconds.
 const POLL: Duration = Duration::from_millis(50);
 
+/// How often is asked where a process works if the system does not say so. Linux does not for a
+/// moment while the process starts another program with `exec`.
+const ASK_LIMIT: usize = 3;
+
 /// What stands between two variables in the environment of a [`Running`].
 const SEPARATOR: char = if cfg!(target_os = "linux") { '\0' } else { ' ' };
 
 /// A process that runs now.
 struct Running {
     process: LeftProcess,
-    /// Its environment as far as the system shows it. macOS shows none for its own programs.
+    /// Its environment as far as the system shows it, or nothing. macOS shows none for its own
+    /// programs, and no system shows that of another user. That of any process can be missing for
+    /// a moment, while it starts another program with `exec` or is ending.
     environment: String,
 }
 
@@ -129,12 +135,13 @@ impl Owner {
         working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
     ) -> io::Result<Vec<LeftProcess>> {
         let mut seen = Vec::new();
-        // The last one is for what was first seen when the others were killed.
+        // Those that were asked to end, so where they work was asked twice before they are killed.
+        let mut told: Vec<LeftProcess> = Vec::new();
+        // The last one is for what was first seen while the others were ending.
         for limit in [grace, KILL_DEADLINE, KILL_DEADLINE] {
             if !seen.is_empty() {
                 self.ask_again(&mut seen, &working_dirs).await;
             }
-            let asked_twice = seen.clone();
             let (here, _) = self.processes(&mut seen, &running, &working_dirs).await?;
             // To ask where they work can have taken long, and another process can have got the ID
             // of one that has ended meanwhile.
@@ -143,12 +150,13 @@ impl Owner {
                 if !now.iter().any(|now| is_same(&now.process, &process)) {
                     continue;
                 }
-                let is_known = asked_twice.iter().any(|(it, _)| is_same(it, &process));
-                let signal = if is_known { Signal::KILL } else { Signal::TERM };
-                let LeftProcess { pid, command, .. } = process;
+                let was_told = told.iter().any(|it| is_same(it, &process));
+                let signal = if was_told { Signal::KILL } else { Signal::TERM };
+                let LeftProcess { pid, command, .. } = &process;
                 tracing::info!(task = %self.id, pid, command, ?signal, "stopping what is left");
                 // It can have ended just now.
                 let _ = Pid::from_raw(pid.cast_signed()).map(|pid| kill_process(pid, signal));
+                told.push(process);
             }
             let deadline = Instant::now() + limit;
             loop {
@@ -167,7 +175,8 @@ impl Owner {
 
     /// The processes of the task that run now: those that work in its places, and the others,
     /// also if the system does not say where one works. `seen` has those about which
-    /// `working_dirs` was asked, and whether they work in the places.
+    /// `working_dirs` was asked, and whether they work in the places. They stay processes of the
+    /// task until they have ended, also if their environment does not say so any more.
     async fn processes(
         &self,
         seen: &mut Vec<(LeftProcess, bool)>,
@@ -175,12 +184,14 @@ impl Owner {
         working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
     ) -> io::Result<(Vec<LeftProcess>, Vec<LeftProcess>)> {
         let running = running().await?.into_iter();
-        let own = running.filter(|running| self.owns(running));
+        let was_seen =
+            |process: &LeftProcess| seen.iter().any(|(earlier, _)| is_same(earlier, process));
+        let own = running.filter(|running| was_seen(&running.process) || self.owns(running));
         // An agent can start another daemon, but this one never stops itself.
         let others = own.filter(|running| running.process.pid != std::process::id());
         let others: Vec<_> = others.map(|running| running.process).collect();
         let mut new = others.clone();
-        new.retain(|process| !seen.iter().any(|(it, _)| is_same(it, process)));
+        new.retain(|process| !was_seen(process));
         if !new.is_empty() {
             let ids = new.iter().map(|process| process.pid).collect();
             let here = self.which_are_here(ids, working_dirs).await;
@@ -213,16 +224,28 @@ impl Owner {
     }
 
     /// Whether each process in `ids` works in the places of the task, by its ID, without those
-    /// of which the system does not say where they work.
+    /// of which the system does not say where they work, also when it is asked again.
     async fn which_are_here(
         &self,
-        ids: Vec<u32>,
+        mut ids: Vec<u32>,
         working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
     ) -> HashMap<u32, bool> {
-        let dirs = working_dirs(ids).await.unwrap_or_else(|error| {
-            tracing::warn!(task = %self.id, %error, "could not find where processes work");
-            HashMap::new()
-        });
+        let mut dirs = HashMap::new();
+        for number in 1..=ASK_LIMIT {
+            match working_dirs(ids.clone()).await {
+                Ok(found) => dirs.extend(found),
+                Err(error) => {
+                    // It can have taken long, so it is not asked again.
+                    tracing::warn!(task = %self.id, %error, "could not find where processes work");
+                    break;
+                }
+            }
+            ids.retain(|id| !dirs.contains_key(id));
+            if ids.is_empty() || number == ASK_LIMIT {
+                break;
+            }
+            sleep(POLL).await;
+        }
         let is_here = |dir: &Path| self.places.iter().any(|place| dir.starts_with(place));
         let dirs = dirs.into_iter();
         dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
@@ -246,15 +269,18 @@ impl Owner {
     }
 }
 
-/// Every process that can be read, without those that have exited.
+/// Every process, without those that have exited.
 #[cfg(target_os = "linux")]
 async fn running() -> io::Result<Vec<Running>> {
     let ids = crate::supervisor::process_ids()?.into_iter();
     let running = ids.filter_map(|id| {
-        // That of a process of another user cannot be read.
-        let environment = std::fs::read(format!("/proc/{id}/environ")).ok()?;
+        // First, so that a process that gets the ID now is not taken for the one with this
+        // environment.
+        let process = super::process(id)?;
+        // A process is listed also if this cannot be read, or it would count as ended.
+        let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
         Some(Running {
-            process: super::process(id)?,
+            process,
             environment: String::from_utf8_lossy(&environment).into_owned(),
         })
     });
@@ -274,6 +300,8 @@ async fn running() -> io::Result<Vec<Running>> {
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
     let running = processes.lines().filter_map(super::process).map(|process| {
+        // It has no line, or one with another command, if it has ended or started another program
+        // since the first call. It is listed all the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
         let environment = whole.and_then(|whole| whole.trim_start().strip_prefix(&process.command));
         Running {
@@ -341,11 +369,17 @@ mod tests {
     impl Started {
         /// Runs `script` in `dir`, and returns once it has printed a line.
         fn new(script: &str, dir: &Path) -> Self {
-            use std::io::{BufRead, BufReader};
-
             let mut command = Command::new("/bin/sh");
             command.args(["-c", script]).current_dir(dir);
-            command.stdin(Stdio::null()).stdout(Stdio::piped());
+            command.stdin(Stdio::null());
+            Self::with_output(command)
+        }
+
+        /// Runs `command`, and returns once it has printed a line.
+        fn with_output(mut command: Command) -> Self {
+            use std::io::{BufRead, BufReader};
+
+            command.stdout(Stdio::piped());
             let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
             let mut output = BufReader::new(child.stdout.take().unwrap());
             output.read_line(&mut String::new()).unwrap();
@@ -355,6 +389,17 @@ mod tests {
         fn has_ended(&mut self) -> bool {
             self.0.try_wait().unwrap().is_some()
         }
+    }
+
+    /// Prints a line and runs until a signal stops it. The line comes once the last program has
+    /// started, because the system says less about a process that is just starting one.
+    fn goes_on() -> String {
+        let test = std::process::id();
+        format!("exec perl -e 'syswrite STDOUT, qq(\\n); sleep 1 while kill 0, {test}'")
+    }
+
+    fn ignores_sigterm() -> String {
+        format!("trap '' TERM; {}", goes_on())
     }
 
     fn owner(named: Vec<LeftProcess>) -> Owner {
@@ -433,11 +478,10 @@ mod tests {
     async fn what_a_step_named_is_stopped_where_the_task_worked_and_also_if_it_ignores_that() {
         let home = TempHome::new();
         let [worktree, tmp] = owner_in(&home, Vec::new()).places;
-        let runs = run_until_stopped();
-        let mut other = Started::new(&format!("echo; exec {runs}"), &worktree);
+        let mut other = Started::new(&goes_on(), &worktree);
         for (script, dir) in [
-            (format!("echo; exec {runs}"), worktree.clone()),
-            (format!("trap '' TERM; echo; exec {runs}"), tmp.join("sub")),
+            (goes_on(), worktree.clone()),
+            (ignores_sigterm(), tmp.join("sub")),
         ] {
             let mut left = Started::new(&script, &dir);
             let owner = owner_in(&home, vec![named(&left.0).await]);
@@ -459,7 +503,7 @@ mod tests {
     #[tokio::test]
     async fn what_a_step_named_goes_on_if_it_works_elsewhere_and_is_told() {
         let home = TempHome::new();
-        let script = format!("echo; exec {}", run_until_stopped());
+        let script = goes_on();
         let mut shared = Started::new(&script, home.path());
         let mut left = Started::new(&script, &owner_in(&home, Vec::new()).places[0]);
         let both = vec![named(&shared.0).await, named(&left.0).await];
@@ -481,9 +525,8 @@ mod tests {
     async fn only_the_processes_of_the_task_are_asked_about_at_first_and_before_a_kill() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
-        let runs = run_until_stopped();
-        let mut left = Started::new(&format!("trap '' TERM; echo; exec {runs}"), &worktree);
-        let _other = Started::new(&format!("echo; exec {runs}"), &worktree);
+        let mut left = Started::new(&ignores_sigterm(), &worktree);
+        let _other = Started::new(&goes_on(), &worktree);
         let owner = owner_in(&home, vec![named(&left.0).await]);
         let asked = std::cell::RefCell::new(Vec::new());
 
@@ -502,9 +545,9 @@ mod tests {
     async fn a_process_goes_on_if_it_works_elsewhere_by_the_time_it_would_be_killed() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
-        let script = format!("trap '' TERM; echo; exec {}", run_until_stopped());
+        let script = ignores_sigterm();
         let mut started = [(); 3].map(|()| Started::new(&script, &worktree));
-        let [moved, silent, stays] = started.each_ref().map(|started| started.0.id());
+        let [moved, silent, _] = started.each_ref().map(|started| started.0.id());
         let mut processes = Vec::new();
         for started in &started {
             processes.push(named(&started.0).await);
@@ -514,7 +557,6 @@ mod tests {
         let owner = owner_in(&home, processes);
         let elsewhere = owner.stop(Duration::ZERO, running, async |ids| {
             let mut dirs = working_dirs(ids).await?;
-            assert!(dirs.contains_key(&stays));
             if was_asked.replace(true) {
                 dirs.insert(moved, PathBuf::from("/"));
                 // The first answer about this one still counts.
@@ -535,7 +577,7 @@ mod tests {
     async fn another_process_that_got_the_id_meanwhile_is_not_stopped() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
-        let mut other = Started::new(&format!("echo; exec {}", run_until_stopped()), &worktree);
+        let mut other = Started::new(&goes_on(), &worktree);
         let mut earlier = named(&other.0).await;
         earlier.started = Some("earlier".to_owned());
         let owner = owner_in(&home, vec![earlier.clone()]);
@@ -566,7 +608,7 @@ mod tests {
     async fn a_process_that_is_first_seen_when_others_are_killed_is_asked_to_end_first() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
-        let ignores = format!("trap '' TERM; echo; exec {}", run_until_stopped());
+        let ignores = ignores_sigterm();
         let ends = format!(
             "trap 'echo > asked; kill $!; exit' TERM; {} & echo; wait",
             run_until_stopped()
@@ -597,11 +639,44 @@ mod tests {
         assert_eq!(ended, [true, true, true]);
     }
 
+    /// Such as a server that another one starts again when it ends.
+    #[tokio::test]
+    async fn a_process_that_starts_while_others_have_time_to_end_is_asked_to_end_first() {
+        let home = TempHome::new();
+        let [worktree, _] = owner_in(&home, Vec::new()).places;
+        let ends = format!(
+            "trap 'echo > asked; kill $!; exit' TERM; {} & echo; wait",
+            run_until_stopped()
+        );
+        let ignores = ignores_sigterm();
+        let mut started = [&ignores, &ends].map(|script| Started::new(script, &worktree));
+        let mut processes = Vec::new();
+        for started in &started {
+            processes.push(named(&started.0).await);
+        }
+        let owner = owner_in(&home, processes);
+        let first = started[0].0.id();
+        let looks = std::cell::Cell::new(0);
+
+        // The first two looks are before the first signal.
+        let runs = async || {
+            looks.set(looks.get() + 1);
+            let mut runs = running().await?;
+            runs.retain(|running| looks.get() > 2 || running.process.pid == first);
+            Ok(runs)
+        };
+        let elsewhere = owner.stop(Duration::ZERO, runs, working_dirs).await;
+
+        assert_eq!(elsewhere.unwrap(), []);
+        assert!(worktree.join("asked").exists());
+        assert_eq!(started.each_mut().map(Started::has_ended), [true, true]);
+    }
+
     #[tokio::test]
     async fn a_process_goes_on_and_is_told_if_the_system_does_not_say_where_it_works() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
-        let script = format!("echo; exec {}", run_until_stopped());
+        let script = goes_on();
         let mut silent = Started::new(&script, &worktree);
         let mut left = Started::new(&script, &worktree);
         let both = vec![named(&silent.0).await, named(&left.0).await];
@@ -627,11 +702,83 @@ mod tests {
         assert!(left.has_ended());
     }
 
+    /// `running`, but `ids` have the environment of the task the first time, and later one that
+    /// cannot be read, as while a process starts another program or is ending.
+    fn with_environment_once(
+        ids: &[u32],
+        environment: &str,
+    ) -> impl AsyncFn() -> io::Result<Vec<Running>> {
+        let was_asked = std::cell::Cell::new(false);
+        async move || {
+            let mut runs = running().await?;
+            let is_first = !was_asked.replace(true);
+            for running in &mut runs {
+                if ids.contains(&running.process.pid) {
+                    let environment = if is_first { environment } else { "" };
+                    environment.clone_into(&mut running.environment);
+                }
+            }
+            Ok(runs)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_process_is_waited_for_also_if_its_environment_cannot_be_read_any_more() {
+        let home = TempHome::new();
+        let owner = owner_in(&home, Vec::new());
+        let ignores = ignores_sigterm();
+        let mut left = Started::new(&ignores, &owner.worktree);
+        let mut shared = Started::new(&goes_on(), home.path());
+        let ids = [left.0.id(), shared.0.id()];
+        let worktree = owner.worktree.to_str().unwrap();
+        let environment = format!("NOOK_TASK_ID=7{SEPARATOR}NOOK_WORKTREE={worktree}");
+
+        let runs = with_environment_once(&ids, &environment);
+        let elsewhere = owner.stop(Duration::ZERO, runs, working_dirs).await;
+
+        assert!(left.has_ended());
+        let elsewhere = elsewhere.unwrap().into_iter();
+        let elsewhere: Vec<_> = elsewhere.map(|process| process.pid).collect();
+        assert_eq!(elsewhere, ids[1..], "the user still needs this one");
+        assert!(!shared.has_ended());
+    }
+
+    #[tokio::test]
+    async fn a_process_is_stopped_also_if_the_system_says_only_later_where_it_works() {
+        let home = TempHome::new();
+        let [worktree, _] = owner_in(&home, Vec::new()).places;
+        let mut left = Started::new(&goes_on(), &worktree);
+        let owner = owner_in(&home, vec![named(&left.0).await]);
+        let asked = std::cell::Cell::new(0);
+
+        let asks = async |ids| {
+            asked.set(asked.get() + 1);
+            if asked.get() < ASK_LIMIT {
+                return Ok(HashMap::new());
+            }
+            working_dirs(ids).await
+        };
+        let elsewhere = owner.stop(Duration::ZERO, running, asks).await.unwrap();
+
+        assert_eq!(elsewhere, []);
+        assert!(left.has_ended());
+    }
+
+    /// Nobody but the superuser can read the environment of the first process.
+    #[tokio::test]
+    async fn a_process_of_another_user_is_listed_and_never_of_the_task() {
+        let mut running = running().await.unwrap().into_iter();
+        let first = running.find(|running| running.process.pid == 1);
+        let first = first.expect("it runs as long as the system");
+        assert!(first.process.started.is_some());
+        assert!(!owner(Vec::new()).owns(&first));
+    }
+
     /// The worktree is gone before its last processes are looked for.
     #[tokio::test]
     async fn a_process_whose_directory_is_gone_still_works_there() {
         let home = TempHome::new();
-        let script = format!("echo; exec {}", run_until_stopped());
+        let script = goes_on();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
         let mut left = Started::new(&script, &worktree.join("sub"));
         let owner = owner_in(&home, vec![named(&left.0).await]);
@@ -652,8 +799,8 @@ mod tests {
         command.args(["--exact", "left::stop::tests::waits_for_its_input"]);
         command.args(["--ignored", "--skip", "ARGUMENT=1"]);
         command.env("NOOK_TEST_LEFT", "yes");
-        command.stdin(Stdio::piped()).stdout(Stdio::null());
-        let child = Started(crate::spawn::spawn_blocking(&mut command).unwrap());
+        command.stdin(Stdio::piped());
+        let child = Started::with_output(command);
 
         let mut running = running().await.unwrap().into_iter();
         let found = running.find(|running| running.process.pid == child.0.id());
@@ -677,7 +824,7 @@ mod tests {
     async fn a_process_that_works_in_the_worktree_is_found_and_goes_on() {
         let home = TempHome::new();
         let owner = owner_in(&home, Vec::new());
-        let script = format!("echo; exec {}", run_until_stopped());
+        let script = goes_on();
         let mut inside = Started::new(&script, &owner.worktree.join("sub"));
         let _outside = Started::new(&script, home.path());
 

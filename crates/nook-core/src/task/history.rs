@@ -106,6 +106,8 @@ pub(crate) struct Run {
     resumes: bool,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
+    /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
+    pub(crate) is_set_up: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
@@ -286,7 +288,10 @@ impl History {
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
-            Event::ChecksPlanned(planned) => run.planned = planned.checks,
+            Event::ChecksPlanned(planned) => {
+                run.planned = planned.checks;
+                run.is_set_up = true;
+            }
             Event::CheckStarted(started) => run.running = Some(started.name),
             Event::CheckResult(result) => {
                 run.running = None;
@@ -580,7 +585,7 @@ mod tests {
     use crate::config::event::samples::sample_config;
     use crate::event::{
         AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
-        StateChanged, WorktreePrepared,
+        StateChanged, WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -729,7 +734,27 @@ mod tests {
         let state = |from, trigger| Event::StateChanged(changed(from, trigger));
         let started = state(TaskState::Preparing, Trigger::PreparationSucceeded);
         let not_prepared = state(TaskState::Preparing, Trigger::PreparationFailed);
+        let ready_and_not_set_up_again = vec![
+            started.clone(),
+            state(TaskState::Running, Trigger::AgentFailed),
+            state(TaskState::Error, Trigger::Retry),
+            not_prepared.clone(),
+        ];
+        let dropped = vec![
+            started.clone(),
+            state(TaskState::Running, Trigger::AgentFailed),
+            state(TaskState::Error, Trigger::Drop),
+            state(TaskState::Dropped, Trigger::Retry),
+            Event::WorktreeCreated(WorktreeCreated {
+                base_commit: "ba5e".to_owned(),
+                contains: Vec::new(),
+                from_github: None,
+            }),
+            not_prepared.clone(),
+        ];
         for (ended, readiness) in [
+            (ready_and_not_set_up_again, Readiness::Ready),
+            (dropped, Readiness::Unprepared),
             (
                 vec![
                     started.clone(),

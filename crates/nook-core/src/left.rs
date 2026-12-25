@@ -103,7 +103,9 @@ async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
 #[cfg(target_os = "linux")]
 fn process(id: i32) -> Option<LeftProcess> {
     let read = |file: &str| std::fs::read(format!("/proc/{id}/{file}")).ok();
-    let command = String::from_utf8_lossy(&read("cmdline")?).replace('\0', " ");
+    // Whether the process runs is for `stat` to say, because this can be missing for a moment.
+    let command = read("cmdline").unwrap_or_default();
+    let command = String::from_utf8_lossy(&command).replace('\0', " ");
     // The ticks begin again with each start of the system.
     let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
     let ticks = ticks_in(&read("stat")?)?;
@@ -167,6 +169,8 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
         // A date has the same words for every user, and a path keeps its letters.
         .env_remove("LC_ALL")
         .env("LC_TIME", "C")
+        // The start of a process stays the same when the user travels.
+        .env("TZ", "UTC0")
         .env("LC_CTYPE", "en_US.UTF-8")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -241,6 +245,23 @@ mod tests {
         assert_eq!(ticks_in(stat.as_bytes()), Some(8_675_309));
         assert_eq!(ticks_in(stat.replace(" S ", " Z ").as_bytes()), None);
         assert_eq!(ticks_in(b"7 (a) S 1"), None);
+    }
+
+    /// It would be another one after the user has changed the time zone.
+    #[cfg(not(target_os = "linux"))]
+    #[tokio::test]
+    async fn the_start_of_a_process_is_in_utc() {
+        let own = std::process::id().to_string();
+        let listed = output_of("/bin/ps", &["-o", COLUMNS, "-p", &own]).await;
+        let started = process(&listed.unwrap()).unwrap().started.unwrap();
+
+        let mut date = std::process::Command::new("/bin/ps");
+        date.args(["-o", "lstart=", "-p", &own]);
+        date.env("LC_ALL", "C").env("TZ", "UTC0");
+        let expected = crate::spawn::output(&mut date).unwrap().stdout;
+        let expected = String::from_utf8(expected).unwrap();
+        let expected: Vec<_> = expected.split_whitespace().collect();
+        assert_eq!(started, expected.join(" "));
     }
 
     #[cfg(not(target_os = "linux"))]

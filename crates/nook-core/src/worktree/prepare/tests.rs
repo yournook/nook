@@ -171,6 +171,23 @@ async fn no_other_setup_starts_if_what_the_first_one_made_cannot_be_found_or_rec
     assert!(!fixture.second_started());
 }
 
+/// Whoever changed the file, nothing is lost.
+#[tokio::test]
+async fn no_other_setup_starts_if_a_tracked_file_changed_meanwhile_and_it_stays_as_it_is() {
+    let mut fixture = Fixture::new();
+    let error = fixture.set_up_again("echo y > tracked; exit 1", pending());
+    let reason = "setup exited with code 1; files that Git tracks changed while it ran, so put \
+                  them back by hand before you retry the task: tracked";
+    assert_eq!(error.await, Err(reason.to_owned()));
+    assert!(!fixture.second_started());
+    let tracked = fs::read_to_string(fixture.task.worktree.join("tracked"));
+    assert_eq!(tracked.unwrap(), "y\n");
+
+    // Now it differs from the commit before the first one starts, so that is no change.
+    fs::write(fixture.home.path().join("started"), "").unwrap();
+    assert_eq!(fixture.set_up_again(FAILS, pending()).await, Ok(()));
+}
+
 /// Nothing may ask the future again once it is ready, or else this one panics.
 #[tokio::test]
 async fn no_other_setup_starts_if_the_user_stops_the_task_after_the_first_one_ended() {

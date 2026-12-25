@@ -284,51 +284,35 @@ async fn the_setup_of_a_new_task_runs_if_that_of_the_worktree_fails_and_the_log_
     }
 }
 
-/// Otherwise the recheck would refuse the worktree, and the retry would commit it.
+/// Otherwise the recheck would refuse the worktree, and a retry would commit the change.
 #[tokio::test]
-async fn what_a_setup_that_failed_changed_in_tracked_files_is_put_back() {
-    let changes = "echo of the setup | tee -a src/file >> code; exit 1";
-    let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", changes));
-    let failed = app.run("case-fail").await;
-    let waits = app.run("case-review").await;
-    app.reclaim_all().await;
-    fs::write(app.beside("no-setup"), "").unwrap();
-    app.configure(&with_setup(
-        "setup = \"mkdir -p deps && echo x > deps/made\"",
-    ));
+async fn a_task_ends_if_a_setup_that_failed_changed_a_tracked_file_until_that_is_put_back() {
+    const CHANGED: &str = "setup exited with code 1; files that Git tracks changed while it ran, \
+                           so put them back by hand before you retry the task: src/file";
+    let changes = "echo y > src/file; exit 1";
+    let of_both = format!(
+        "neither setup succeeded: with the one that prepared the worktree, setup exited with code \
+         1; with the one that a new task gets now, {CHANGED}"
+    );
+    for (first, now, reason) in [(changes, "exit 9", CHANGED), (FAILS, changes, &of_both)] {
+        let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", first));
+        let waits = app.run("case-review").await;
+        app.reclaim_all().await;
+        fs::write(app.beside("no-setup"), "").unwrap();
+        app.configure(&with_setup(&format!("setup = '''\n{now}\n'''")));
 
-    let again = app.recheck(waits.id).await;
-    assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+        let again = app.recheck(waits.id).await;
 
-    // This one had a change before, so nobody touches it.
-    fs::write(failed.worktree.join("code"), "of a person\n").unwrap();
-    let again = app.retry(failed.id).await;
-    assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
-    let committed = |path: &str| {
-        let file = format!("{}:{path}", failed.branch);
-        app.repo.git(&["show", &file])
-    };
-    assert_eq!(committed("src/file"), "x");
-    assert_eq!(committed("code"), "of a person\nof the setup\nx");
-}
+        assert_eq!(again.state, TaskState::Error);
+        assert_eq!(again.reason, reason);
+        let file = waits.worktree.join("src/file");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "y\n");
 
-#[tokio::test]
-async fn no_other_setup_runs_if_a_tracked_file_cannot_be_put_back() {
-    let changes = "echo y > src/file; echo > \"$(git rev-parse --git-dir)/index.lock\"; exit 1";
-    let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", changes));
-    let waits = app.run("case-review").await;
-    app.reclaim_all().await;
-    fs::write(app.beside("no-setup"), "").unwrap();
-    let other = "echo x > \"$NOOK_WORKTREE/../other\"";
-    app.configure(&with_setup(&format!("setup = '''\n{other}\n'''")));
-
-    let again = app.recheck(waits.id).await;
-
-    assert_eq!(again.state, TaskState::Error);
-    let reason = "setup exited with code 1; the setup changed files that Git tracks, and they \
-                  could not be put back: src/file: ";
-    assert!(again.reason.starts_with(reason), "{}", again.reason);
-    assert!(!app.beside("other").exists());
+        fs::write(&file, "x\n").unwrap();
+        fs::remove_file(app.beside("no-setup")).unwrap();
+        let again = app.recheck(waits.id).await;
+        assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+    }
 }
 
 /// The setup fails only the first time, so the end of the task shows whether it ran twice.
@@ -410,6 +394,50 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
 
     assert!(!moved.exists());
     assert!(temporary.join("other").exists());
+
+    // The same after a person removed the worktree.
+    fs::create_dir_all(&moved).unwrap();
+    fs::remove_dir_all(&task.worktree).unwrap();
+    app.reclaim_at(task.state_since + AFTER_PASSED).await;
+    assert!(!moved.exists());
+    assert!(!Trash::is_left(&temporary));
+}
+
+/// The task ended because the directory was there.
+#[tokio::test]
+async fn the_output_of_a_person_stays_where_a_task_would_have_had_its_worktree() {
+    let app = App::that_builds();
+    let person = app.beside("login");
+    let make = |branch: &str| {
+        let made = ["worktree", "add", "-b", branch, person.to_str().unwrap()];
+        app.repo.git(&made);
+        fs::create_dir(person.join("out")).unwrap();
+    };
+    make("of-a-person");
+
+    let mut new = app.new_task();
+    new.branch = Some("login".to_owned());
+    let id = app.scheduler.request(new).await.unwrap().id;
+    let ended = app.end(id).await;
+    assert_eq!(ended.state, TaskState::Error);
+    assert_eq!(ended.worktree, person, "{}", ended.reason);
+    app.reclaim_all().await;
+    assert!(person.join("out").exists());
+
+    // The same once the task had a worktree that was removed.
+    let removed = app
+        .repo
+        .git(&["worktree", "remove", "--force", person.to_str().unwrap()]);
+    assert_eq!(removed, "");
+    let ran = app.retry(id).await;
+    assert_eq!(ran.state, TaskState::Passed, "{}", ran.reason);
+    let dropped = app.scheduler.drop_task(app.project.clone(), id, None);
+    dropped.await.unwrap();
+    make("of-a-person-again");
+    let ended = app.retry(id).await;
+    assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
+    app.reclaim_all().await;
+    assert!(person.join("out").exists());
 }
 
 #[tokio::test]

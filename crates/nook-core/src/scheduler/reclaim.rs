@@ -22,6 +22,7 @@ use crate::prepared;
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
+use crate::task::history::Readiness;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir;
 use crate::worktree::reclaim::{Output, Trash};
@@ -200,9 +201,14 @@ impl Scheduler {
             kept.extend(placed.copied.iter().map(|file| file.path.clone()));
             kept.extend(placed.shared.iter().map(|link| link.path.clone()));
         }
+        // Until the worktree is made, somebody else can have a directory with its path. Then the
+        // task ends before it has one. A person can also have removed it.
+        let has_worktree = history.base_commit.is_some()
+            && history.readiness != Readiness::Removed
+            && task.worktree.is_dir();
         let mut trash = Trash::new(&task_dir::create(nook, project, id)?)?;
         let mut removed = Vec::new();
-        for dir in &loaded.config.reclaim {
+        for dir in loaded.config.reclaim.iter().filter(|_| has_worktree) {
             let Some(output) = Output::find(&task.worktree, dir, &kept)? else {
                 continue;
             };

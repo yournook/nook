@@ -593,8 +593,7 @@ fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>,
         all_unfinished.extend(unfinished_checks(number, run, &ended, &files, current));
         let state = current.map(|task| task.state);
         // In a recheck and a conversation, the setup can run in the state of the next step.
-        let is_set_up =
-            !run.planned.is_empty() || files.iter().any(|files| files.step != Step::Setup);
+        let is_set_up = run.is_set_up || files.iter().any(|files| files.step != Step::Setup);
         let files = files.into_iter();
         let logs = files.map(|files| step_log(files, number, run, &ended, is_set_up, state));
         all_logs.extend(logs);
@@ -919,17 +918,25 @@ mod tests {
         assert!(!setup_ended(&fixture), "it runs in a recheck");
         fixture.plan(&[("test", Fail)]);
         assert!(setup_ended(&fixture), "the checks come next");
+        fixture.change(Trigger::ChecksRestarted);
+        assert!(setup_ended(&fixture), "only the checks begin again");
+        fixture.change(Trigger::CheckFailed);
+
+        fixture.change(Trigger::Recheck);
+        write_setup(&fixture, 3);
+        fixture.change(Trigger::ChecksRestarted);
+        assert!(!setup_ended(&fixture), "it was interrupted and runs again");
         fixture.change(Trigger::CheckFailed);
 
         fixture.retry(Trigger::Talk, TaskState::Running, true);
-        write_setup(&fixture, 3);
+        write_setup(&fixture, 4);
         assert!(!setup_ended(&fixture), "it runs before a conversation");
-        fixture.agent_says(3, "");
+        fixture.agent_says(4, "");
         assert!(setup_ended(&fixture), "the agent runs");
         fixture.change(Trigger::AgentFailed);
 
         fixture.change(Trigger::Recheck);
-        write_setup(&fixture, 4);
+        write_setup(&fixture, 5);
         fixture.change(Trigger::CheckFailed);
         assert!(setup_ended(&fixture), "it failed");
     }

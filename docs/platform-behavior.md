@@ -819,15 +819,24 @@ So #497 keeps this directory, with its mark, while a process of the task goes on
 processes cannot be listed. By default, the server of `sccache` ends after 10 minutes without
 work, and the daemon of Gradle after 3 hours. #498 removes the directory after that.
 
-#497 asks `lsof` only about the processes of the task: `lsof -w -b -a -p <pids> -d cwd -Fpn`.
-Asked about every process of the user, it can hang on a network drive that has nothing to do with
-the task. `-b` avoids the calls of the system that can block. On macOS, the working directory is
+Before it stops any, #497 asks `lsof` only about the processes of the task:
+`lsof -w -b -a -p <pids> -d cwd -Fpn`. Asked about every process of the user, it can hang on a
+network drive that has nothing to do with the task. #497 does that only afterwards, to name in the
+log who still works in the worktree, and goes on after 20 s without an answer. `-b` avoids the calls of the system that can block. On macOS, the working directory is
 still shown with it, also after it was removed. That it does not hang on a drive that does not
 answer was not tried. If `lsof` fails or says nothing about a process, that process goes on.
 
 A daemon starts in the directory of its parent and goes elsewhere a moment later. So #497 asks
 again right before `SIGKILL`, and spares a process that works elsewhere by then. The first answer
 counts only if there is no new one.
+
+The environment of a running process cannot always be read. On Linux, `/proc/<pid>/environ` gave
+nothing or `permission denied` in 402 of 120,000 reads while the process started another program
+with `exec`, and in 219 of 400 reads after a signal, before it was a zombie. On macOS, the
+arguments can change between the two calls of `ps`, and then the environment cannot be told from
+them. So #497 takes a process for ended only if it is not listed any more or is a zombie. What was
+seen once in its environment counts until then, and one that a step named needs only its ID and
+its start. If the system does not say where a process works, #497 asks up to three times.
 
 #497 also compares `NOOK_TASK_ID`. A later task can get the path of a worktree that is gone, so
 the path alone could name a process of the wrong task.

@@ -48,7 +48,8 @@ struct State {
     /// What Git says about it: its modes, and its content in the commit and in the index. Empty
     /// for a file in a submodule.
     record: Vec<u8>,
-    /// What is on the disk, of which Git says only that it differs.
+    /// What is on the disk, of which Git says only that it differs. For a submodule, the commit
+    /// that is checked out in there.
     content: Option<String>,
     link: Option<PathBuf>,
     /// The permission of its owner to run it, the only one that Git knows.
@@ -98,22 +99,26 @@ impl Tracked {
         let entries = ["ls-files", "--stage", "-z"];
         let entries = git.git_with_its_index(&entries).text()?;
         for (path, commit) in gitlinks(&entries) {
-            tracked.add_submodule(git, Path::new(path), commit);
+            tracked.add_submodule(git, Path::new(path), commit)?;
         }
         Ok(tracked)
     }
 
-    /// Adds the files of the submodule at `path` that differ from its `commit`, also those in its
-    /// own submodules. One that cannot be compared is no error, because the setup has to run all
-    /// the same.
-    fn add_submodule(&mut self, git: &TaskGit, path: &Path, commit: &str) {
+    /// Adds the submodule at `path` if another commit than `commit` is checked out in there, and
+    /// its files that differ from `commit`, also those in its own submodules. One whose files
+    /// cannot be compared is no error, because the setup has to run all the same.
+    fn add_submodule(&mut self, git: &TaskGit, path: &Path, commit: &str) -> Result<(), Error> {
         let dir = git.worktree().join(path);
         // It is not filled in, and Git would look at the repository around it.
         if fs::symlink_metadata(dir.join(".git")).is_err() {
             if fs::read_dir(&dir).is_ok_and(|mut entries| entries.next().is_some()) {
                 self.unknown.insert(path.to_path_buf());
             }
-            return;
+            return Ok(());
+        }
+        if let Some(head) = git.checked_out_in(path)?.filter(|head| head != commit) {
+            let state = self.files.entry(path.to_path_buf());
+            state.or_insert_with(|| State::of(&dir, b"")).content = Some(head);
         }
         let found = match git.look_into_submodule(path, commit) {
             Ok(found) => found,
@@ -121,7 +126,7 @@ impl Tracked {
                 let error = describe(&error);
                 tracing::warn!(submodule = %dir.display(), error, "could not compare its files");
                 self.unknown.insert(path.to_path_buf());
-                return;
+                return Ok(());
             }
         };
         for file in found.modified {
@@ -129,8 +134,9 @@ impl Tracked {
             self.files.insert(path.join(&file), state);
         }
         for (nested, commit) in gitlinks(&found.entries) {
-            self.add_submodule(git, &path.join(nested), commit);
+            self.add_submodule(git, &path.join(nested), commit)?;
         }
+        Ok(())
     }
 
     /// The paths of what is not the same in `later`, without the files of a submodule that could
@@ -304,6 +310,52 @@ mod tests {
             repo.git(&[&sub[..], &["commit", "-qam", "of the setup"]].concat());
         };
         assert_eq!(changed_by(in_submodule), ["sub"]);
+    }
+
+    /// Git says only that such a submodule differs, before and after it.
+    #[test]
+    fn another_commit_in_a_submodule_that_differed_before_is_found() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        for path in ["sub/inner", "sub"] {
+            let dir = repo.path().join(path);
+            let commits = || {
+                let commit = ["commit", "-q", "--allow-empty", "-m", "another one"];
+                repo.git(&[&["-C", dir.to_str().unwrap()][..], &commit].concat());
+                Tracked::read(&open(&repo)).unwrap()
+            };
+            let before = commits();
+            assert_eq!(before.changed_until(&commits()), [PathBuf::from(path)]);
+        }
+    }
+
+    /// Git fetches a commit that is missing in a repository that says so, with a program that
+    /// its settings name.
+    #[test]
+    fn no_program_runs_if_the_commit_that_is_checked_out_in_a_submodule_is_missing() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        let sub = repo.path().join("sub");
+        let in_sub = |args: &[&str]| repo.git(&[&["-C", sub.to_str().unwrap()][..], args].concat());
+        let ran = home.path().join("ran");
+        let program = home.path().join("upload-pack");
+        let script = format!("#!/bin/sh\ntouch '{}'\nexit 1\n", ran.display());
+        write_executable(&program, &script);
+        let git_dir = in_sub(&["rev-parse", "--absolute-git-dir"]);
+        in_sub(&["config", "core.repositoryFormatVersion", "1"]);
+        in_sub(&["config", "extensions.partialClone", "origin"]);
+        let program = program.to_str().unwrap();
+        in_sub(&["config", "remote.origin.uploadpack", program]);
+        let before = Tracked::read(&open(&repo)).unwrap();
+        let missing = "c0de".repeat(10);
+        fs::write(Path::new(&git_dir).join("HEAD"), format!("{missing}\n")).unwrap();
+
+        let later = Tracked::read(&open(&repo)).unwrap();
+
+        assert_eq!(before.changed_until(&later), [PathBuf::from("sub")]);
+        assert!(!ran.exists());
+        let _ = crate::bases::has_commit(&sub, &missing);
+        assert!(ran.exists(), "to look for the commit runs it");
     }
 
     /// The agent can write the settings of a submodule, and those of another repository that it

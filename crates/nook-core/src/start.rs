@@ -88,6 +88,97 @@ impl Starts<'_> {
         self.join(task.id, &parts, from_github, &earlier)
     }
 
+    /// Finds where the branch of `task` started, which exists although nothing about it is
+    /// recorded, because the daemon was killed right after it had made the worktree. That is
+    /// looked for with the start that the task would get now.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`find`](Self::find) does, and if it cannot be known, because the tasks that it
+    /// needs or the base branch have changed too much since.
+    pub(crate) fn find_of_branch(&self, store: &EventStore, task: &Task) -> Result<BuiltOn, Error> {
+        let start = match self.find(store, task)? {
+            Start::At(now) => self.in_branch(store, task, now)?,
+            Start::Conflict(_) => None,
+        };
+        start.ok_or_else(|| {
+            let needs = task.needs().into_iter().map(|id| format!("task {id}"));
+            Error::other(format!(
+                "the daemon was killed before it recorded where the branch {:?} started, and Nook \
+                 cannot find out which changes of {} it has, which would count as changes of this \
+                 task; request a new task instead",
+                task.branch,
+                needs.collect::<Vec<_>>().join(" and ")
+            ))
+        })
+    }
+
+    /// `now`, where `task` would start now, but with the commit that its branch started at.
+    /// `None` if no commit of the branch is known to have what `task` needs and nothing else.
+    fn in_branch(
+        &self,
+        store: &EventStore,
+        task: &Task,
+        now: BuiltOn,
+    ) -> Result<Option<BuiltOn>, Error> {
+        let head = resolve_branch(self.repo, &task.branch)?;
+        // The base branch can have moved on, and an earlier task can have been merged.
+        let common = git(self.repo, ["merge-base", &head, &now.start]).line()?;
+        let start = match common {
+            Some(common) if self.has_needs(store, task, &common)? => Some(common),
+            _ => self.with_files_of(&now.start, &head)?,
+        };
+        let Some(start) = start else {
+            return Ok(None);
+        };
+        let from_github = match now.from_github {
+            Some(named) if is_ancestor(self.repo, &named, &start)? => Some(named),
+            _ => None,
+        };
+        Ok(Some(BuiltOn {
+            start,
+            of: now.of,
+            from_github,
+        }))
+    }
+
+    /// Whether `commit` has the changes of every task that `task` needs.
+    fn has_needs(&self, store: &EventStore, task: &Task, commit: &str) -> Result<bool, Error> {
+        for id in task.needs() {
+            let earlier = self.read(store, id)?;
+            let mut is_in = earlier.has.is_none();
+            for with_changes in [earlier.has, earlier.merged].iter().flatten() {
+                is_in |= has_commit(self.repo, with_changes)?
+                    && is_ancestor(self.repo, with_changes, commit)?;
+            }
+            if !is_in {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The first commit of the branch at `head` that has the same files as `start`, but is not in
+    /// its history. If the start is a merge that Nook makes, it is another commit each time.
+    fn with_files_of(&self, start: &str, head: &str) -> Result<Option<String>, Error> {
+        let tree = format!("{start}^{{tree}}");
+        let tree = git(self.repo, ["rev-parse", "--verify", &tree]).text()?;
+        let args = [
+            "rev-list",
+            "--first-parent",
+            "--reverse",
+            "--no-commit-header",
+            "--format=%H %T",
+            head,
+            "--not",
+            start,
+        ];
+        let commits = git(self.repo, args).text()?;
+        let mut commits = commits.lines().filter_map(|line| line.split_once(' '));
+        let found = commits.find(|(_, of)| *of == tree.trim());
+        Ok(found.map(|(commit, _)| commit.to_owned()))
+    }
+
     fn read(&self, store: &EventStore, id: TaskId) -> Result<Earlier, Error> {
         let task = store.task(id)?;
         if !task.state.is_done() {

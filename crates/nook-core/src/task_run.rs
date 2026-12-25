@@ -296,7 +296,12 @@ impl TaskRun<'_> {
                 contains: Vec::new(),
                 from_github: None,
             };
-            let mut taken = None;
+            let starts = Starts {
+                repo: &git_dir,
+                base: &base,
+                environment: &environment,
+            };
+            let mut started = None;
             match found {
                 Found::Worktree { base_commit } => {
                     if history.has_recorded_worktree() {
@@ -304,38 +309,37 @@ impl TaskRun<'_> {
                     }
                     // The daemon was killed between creating the worktree and recording that.
                     // Without a record, nobody knows later that the worktree is the task's.
-                    created.base_commit = base_commit;
-                    created.contains.clone_from(&history.contains);
+                    if history.base_commit.is_some() {
+                        created.base_commit = base_commit;
+                        created.contains.clone_from(&history.contains);
+                    } else {
+                        started = Some(starts.find_of_branch(store, &task)?);
+                    }
                 }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
                     created.base_commit = base_commit;
                     created.contains.clone_from(&history.contains);
                 }
-                Found::Nothing => {
-                    let starts = Starts {
-                        repo: &git_dir,
-                        base: &base,
-                        environment: &environment,
-                    };
-                    match starts.find(store, &task)? {
-                        Start::Conflict(conflict) => {
-                            store.record_start_conflict(task.id, conflict)?;
-                            return Ok(None);
-                        }
-                        Start::At(built_on) => {
-                            worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
-                            created.base_commit.clone_from(&built_on.start);
-                            created.contains = task.needs();
-                            created.from_github.clone_from(&built_on.from_github);
-                            taken = Some(built_on).filter(|it| !it.of.is_empty());
-                        }
+                Found::Nothing => match starts.find(store, &task)? {
+                    Start::Conflict(conflict) => {
+                        store.record_start_conflict(task.id, conflict)?;
+                        return Ok(None);
                     }
-                }
+                    Start::At(built_on) => {
+                        worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
+                        started = Some(built_on);
+                    }
+                },
+            }
+            if let Some(built_on) = &started {
+                created.base_commit.clone_from(&built_on.start);
+                created.contains = task.needs();
+                created.from_github.clone_from(&built_on.from_github);
             }
             let base_commit = created.base_commit.clone();
             store.record_worktree_created(task.id, created)?;
-            if let Some(taken) = taken {
+            if let Some(taken) = started.filter(|it| !it.of.is_empty()) {
                 store.record_changes_taken(task.id, taken)?;
             }
             Ok(Some(base_commit))

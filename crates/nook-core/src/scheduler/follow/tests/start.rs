@@ -406,3 +406,152 @@ async fn a_change_that_cannot_be_fetched_ends_in_an_error_and_a_retry_gets_it() 
     let second = fixture.details_of(2).await;
     assert_eq!(start(&second), (&*on_github, vec![1]));
 }
+
+impl Fixture {
+    /// A task that needs those in `after`, as a daemon leaves it that is killed right after it
+    /// made the worktree: nothing says where its branch started. Its agent makes the file
+    /// `added` when it is retried. Returns where it started.
+    async fn cut_short_after(&self, after: &[u64]) -> String {
+        let go = self.home.path().join("go");
+        let script = format!("test -e '{}' || exit 1; echo more > added", go.display());
+        let task = self.request_after(after, &script).await;
+        let ended = self.scheduler.wait(&project(), task).await.unwrap();
+        assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
+        let details = self.details_of(task.get()).await;
+        let forget = format!(
+            "DROP TRIGGER events_are_not_deleted;
+             DELETE FROM events
+                 WHERE task_id = {task} AND kind IN ('worktree_created', 'changes_taken');"
+        );
+        self.store().conn().execute_batch(&forget).unwrap();
+        assert!(self.details_of(task.get()).await.start.is_none());
+        fs::write(go, "").unwrap();
+        start(&details).0.to_owned()
+    }
+
+    async fn retried(&self, number: u64) -> Task {
+        let retried = self.scheduler.retry(project(), id(number), None, None);
+        retried.await.unwrap();
+        self.scheduler.wait(&project(), id(number)).await.unwrap()
+    }
+
+    /// The commit from GitHub that is recorded with the worktree of task 2.
+    fn recorded_from_github(&self) -> Option<String> {
+        let events = self.store().events(id(2)).unwrap().into_iter();
+        let mut created = events.filter_map(|recorded| match recorded.event {
+            Event::WorktreeCreated(created) => Some(created.from_github),
+            _ => None,
+        });
+        created.next().expect("the worktree is recorded")
+    }
+
+    /// Brings `main` here to where it is on GitHub, and adds a commit.
+    fn go_on_here(&self) {
+        let remote = self.github.repository();
+        let pull = ["pull", "-q", "--ff-only", remote.to_str().unwrap(), "main"];
+        self.repo.git(&pull);
+        self.repo.write("local", "x\n").commit("go on");
+    }
+}
+
+/// The daemon was killed between making the worktree and recording where it started.
+#[tokio::test]
+async fn a_retry_finds_what_a_branch_has_whose_start_was_not_recorded() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    let started = fixture.cut_short_after(&[1]).await;
+    fixture.go_on_here();
+
+    let task = fixture.retried(2).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let second = fixture.details_of(2).await;
+    assert_eq!(start(&second), (&*started, vec![1]));
+    assert_eq!(changed(&second), ["added"]);
+    let waits = "it waits for the merge of task 1";
+    assert_eq!(task.too_early().as_deref(), Some(waits));
+}
+
+#[tokio::test]
+async fn a_retry_finds_the_merge_that_a_branch_started_at_and_that_was_not_recorded() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.pass_after(&[], "echo two > two").await;
+    let started = fixture.cut_short_after(&[1, 2]).await;
+    // So that Nook makes another commit of the same merge.
+    fixture.repo.git(&["config", "user.name", "Another"]);
+
+    let task = fixture.retried(3).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let third = fixture.details_of(3).await;
+    assert_eq!(start(&third), (&*started, vec![1, 2]));
+    assert_eq!(changed(&third), ["added"]);
+    let waits = "it waits for the merge of task 1 and task 2";
+    assert_eq!(task.too_early().as_deref(), Some(waits));
+}
+
+#[tokio::test]
+async fn a_retry_finds_a_start_that_was_not_recorded_also_if_the_first_was_merged_since() {
+    for how in EVERY_WAY {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        let started = fixture.cut_short_after(&[1]).await;
+        fixture.merge_and_ask(1, how).await;
+
+        let task = fixture.retried(2).await;
+
+        assert_eq!(task.state, TaskState::Passed, "{how:?}: {}", task.reason);
+        let second = fixture.details_of(2).await;
+        assert_eq!(start(&second), (&*started, vec![1]), "{how:?}");
+        assert_eq!(changed(&second), ["added"], "{how:?}");
+        assert_eq!(task.too_early(), None, "{how:?}");
+        // The branch does not have the merge.
+        assert_eq!(fixture.recorded_from_github(), None, "{how:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_retry_finds_a_merged_start_that_was_not_recorded_also_if_the_branch_here_goes_on() {
+    for (how, goes_on) in [
+        (Merge::Commit, false),
+        (Merge::Commit, true),
+        (Merge::Squash, true),
+    ] {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        let on_github = fixture.merge_and_ask(1, how).await;
+        let started = fixture.cut_short_after(&[1]).await;
+        assert_eq!(started, on_github);
+        if goes_on {
+            fixture.go_on_here();
+        }
+
+        let task = fixture.retried(2).await;
+
+        assert_eq!(task.state, TaskState::Passed, "{how:?}: {}", task.reason);
+        let second = fixture.details_of(2).await;
+        assert_eq!(start(&second), (&*started, vec![1]), "{how:?}");
+        assert_eq!(changed(&second), ["added"], "{how:?}");
+        let expected = (!goes_on).then_some(on_github);
+        assert_eq!(fixture.recorded_from_github(), expected, "{how:?}");
+    }
+}
+
+/// Or else the changes of the first would count as its own for good.
+#[tokio::test]
+async fn a_task_ends_if_nobody_can_tell_what_its_branch_started_with() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.cut_short_after(&[1]).await;
+    fixture.commit_on_github(|clone| {
+        clone.write("others", "x\n");
+    });
+    fixture.merge_and_ask(1, Merge::Squash).await;
+
+    let task = fixture.retried(2).await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "the daemon was killed before it recorded where the branch \"nook/2\" started, and \
+                Nook cannot find out which changes of task 1 it has, which would count as changes \
+                of this task; request a new task instead";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    assert!(fixture.details_of(2).await.start.is_none());
+}

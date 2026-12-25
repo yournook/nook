@@ -515,6 +515,14 @@ impl TaskGit {
         Ok(())
     }
 
+    /// The commit that is checked out in the submodule at `path`, which is filled in. `None` if
+    /// there is none. Only the ref is read and not the commit, which Git could fetch with a
+    /// program that the settings of the submodule name.
+    pub(crate) fn checked_out_in(&self, path: &Path) -> Result<Option<String>, Error> {
+        let dir = self.worktree.join(path);
+        git(&dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).line()
+    }
+
     /// How the files of the submodule at `path`, which is filled in, differ from its `commit`.
     /// Of the repository in there, only the objects are used, and never its settings, because
     /// they can name programs that Git would run.

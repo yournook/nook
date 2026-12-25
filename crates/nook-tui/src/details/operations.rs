@@ -33,8 +33,19 @@ pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
         .collect();
     let refused = runs.iter().flat_map(|run| refused(details, run));
     let lists = runs.iter().map(|run| list(details, run));
-    let items: Vec<Item> = refused.chain(lists).collect();
+    let gates = runs.iter().filter_map(|run| gates_during(details, run));
+    let items: Vec<Item> = refused.chain(lists).chain(gates).collect();
     (!items.is_empty()).then(|| section(&heading(&runs), Tone::Busy, items))
+}
+
+/// What became of the gates before the agent of `run` ended, if the project has any.
+fn gates_during(details: &TaskDetails, run: &AgentReport) -> Option<Item> {
+    let said = one_line(&run.gates_during.as_ref()?.describe());
+    let text = format!("The agent {}: {said}.\n", one_line(&run.agent));
+    Some(Item {
+        title: of_run(details, "gates before it ended", run.run),
+        ..Item::new(ItemId::GatesDuring(run.run), said, Show::Text(text))
+    })
 }
 
 /// The list of a run, if Nook heard of its operations.
@@ -224,6 +235,7 @@ pub(crate) fn rows(lines: &[u8]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use nook_core::during::{GatesDuring, HearsGates};
     use nook_core::operation::{Answer, Operation};
     use nook_core::status::{AgentReport, LAST_REFUSED, OperationsSource};
     use nook_core::task::{TaskId, TaskState};
@@ -293,6 +305,28 @@ mod tests {
         let shown = screen(&mut one);
         assert!(shown.contains("1 refused, 1 other "), "{shown}");
         assert!(!shown.contains("run 1"), "there is only one: {shown}");
+    }
+
+    #[test]
+    fn the_details_say_which_gates_sent_an_agent_back() {
+        let run = |sent_back: &[&[&str]]| AgentReport {
+            gates_during: Some(GatesDuring {
+                hears: HearsGates::Yes,
+                sent_back: { sent_back.iter() }
+                    .map(|gates| gates.iter().map(|&gate| gate.to_owned()).collect())
+                    .collect(),
+                no_result: Vec::new(),
+            }),
+            ..heard_run(1, 1, &[])
+        };
+        let mut app = stopped(vec![run(&[&["fmt", "lint"], &["fmt"]])]);
+        go_down_to(&mut app, "gates before it ended");
+        let shown = screen(&mut app);
+        let said = "The agent claude: sent back 2 times by fmt, lint; fmt.";
+        assert!(shown.contains(said), "{shown}");
+
+        let shown = screen(&mut stopped(vec![heard_run(1, 1, &[])]));
+        assert!(!shown.contains("sent back"), "{shown}");
     }
 
     #[test]

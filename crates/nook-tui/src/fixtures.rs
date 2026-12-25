@@ -353,6 +353,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         issue: None,
         session: None,
         operations: Operations::default(),
+        gates_during: None,
     };
     let details = TaskDetails {
         task: overview.clone().into(),

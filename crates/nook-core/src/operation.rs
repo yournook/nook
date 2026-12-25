@@ -35,6 +35,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
 pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
+use tokio::sync::{mpsc, oneshot};
 
 use crate::Error;
 use crate::activity::Watch;
@@ -112,6 +113,16 @@ struct Run {
     is_heard: bool,
     refs: RefWatch,
     watch: Watch,
+    /// Gets each time that the agent is about to end, if somebody decides whether it may.
+    ends: Option<mpsc::Sender<AboutToEnd>>,
+}
+
+/// An agent that is about to end and waits for the answer.
+#[derive(Debug)]
+pub(crate) struct AboutToEnd {
+    /// The message that would be its last one, if the agent says that.
+    pub(crate) last_message: Option<String>,
+    pub(crate) answer_to: oneshot::Sender<Answer>,
 }
 
 impl Hooks {
@@ -162,6 +173,7 @@ impl Hooks {
             is_heard: false,
             refs,
             watch,
+            ends: None,
         }));
         lock(&self.runs).insert(secret.clone(), run.clone());
         Ok(Asking {
@@ -175,7 +187,8 @@ impl Hooks {
     }
 
     /// Keeps what the agent whose run has `secret` says, and answers it. What asks nothing is
-    /// answered with [`Answer::Allow`]. This blocks.
+    /// answered with [`Answer::Allow`], also that the agent is about to end, which
+    /// [`before_end`](Self::before_end) answers. This blocks.
     ///
     /// What cannot be kept is only logged: it decides nothing, and the agent can go on.
     ///
@@ -193,7 +206,7 @@ impl Hooks {
             self.record(&run, |store| store.record_session(task, reported));
         }
         let (line, answer) = match message.said {
-            Said::Started => return Ok(Answer::Allow),
+            Said::Started | Said::Ends { .. } => return Ok(Answer::Allow),
             Said::Ended { call, end } => {
                 let ended = Line::Ended {
                     run: number,
@@ -235,6 +248,24 @@ impl Hooks {
             run.not_kept(&error);
         }
         Ok(answer)
+    }
+
+    /// Whether the agent whose run has `secret`, and which is about to end with `last_message`, may
+    /// do so. It may if nobody decides that or whoever does is gone.
+    pub(crate) async fn before_end(&self, secret: &str, last_message: Option<String>) -> Answer {
+        let run = lock(&self.runs).get(secret).cloned();
+        let ends = run.and_then(|run| lock(&run).ends.clone());
+        let Some(ends) = ends else {
+            return Answer::Allow;
+        };
+        let (answer_to, answer) = oneshot::channel();
+        let asks = AboutToEnd {
+            last_message,
+            answer_to,
+        };
+        // If nobody takes it, it is dropped, and so there is no answer.
+        let _ = ends.send(asks).await;
+        answer.await.unwrap_or(Answer::Allow)
     }
 
     /// Records something about `run` in the store of its project, and returns whether that worked.
@@ -335,6 +366,14 @@ impl Asking<'_> {
             (run.session, run.transcript) = (Some(found.session), found.transcript);
         }
         is_recorded
+    }
+
+    /// Lets the caller decide each time whether the agent may end when it is about to. It waits
+    /// for the answer, until what is returned is dropped.
+    pub(crate) fn ends(&self) -> mpsc::Receiver<AboutToEnd> {
+        let (sender, asked) = mpsc::channel(1);
+        lock(&self.run).ends = Some(sender);
+        asked
     }
 
     /// Whether the agent has said anything so far.

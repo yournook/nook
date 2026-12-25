@@ -230,6 +230,7 @@ mod tests {
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
                 conversation: Conversation::New("new"),
+                before_end: None,
             })?;
             let args = start.args.into_iter().map(|arg| match arg {
                 Arg::Nook(arg) | Arg::User(arg) => arg,

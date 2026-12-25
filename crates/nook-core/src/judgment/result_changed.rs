@@ -164,6 +164,7 @@ mod tests {
                 timeout: Duration::from_secs(1),
                 on_fail: OnFail::Fail,
                 exclusive: false,
+                during: false,
                 file: ConfigFile::Project,
             }];
             let checks = [EndedCheck {

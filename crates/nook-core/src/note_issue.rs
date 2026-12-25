@@ -20,7 +20,7 @@ use crate::github::{GitHub, repository_of};
 use crate::pull_request::repository_with;
 use crate::status::{AgentReport, TaskDetails};
 use crate::store::EventStore;
-use crate::task::TaskId;
+use crate::task::{TaskId, TaskState};
 
 /// Held while an issue is opened, so that a note never gets two.
 pub(crate) static OPENING: Mutex<()> = Mutex::new(());
@@ -132,7 +132,7 @@ fn no_note(id: TaskId, run: Option<u32>) -> Error {
 }
 
 /// The run with the note of `run`, or the last one with a note that has no issue yet. A
-/// note with an issue gets no second one.
+/// note with an issue gets no second one, and one that the agent can still replace gets none yet.
 fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Error> {
     let id = details.task.id;
     let mut with_note = details
@@ -151,6 +151,14 @@ fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Erro
         return Err(Error::other(format!(
             "issue #{} was opened from this note of task {id} already",
             issue.number
+        )));
+    }
+    // It was sent back after this note, and its next one would seem to have the issue.
+    let is_last = { details.agent_runs.last() }.is_some_and(|last| last.run == report.run);
+    if details.task.state == TaskState::Running && is_last {
+        return Err(Error::other(format!(
+            "the agent of task {id} still works and can replace this note; open the issue once it \
+             has ended"
         )));
     }
     Ok(report)
@@ -196,11 +204,12 @@ mod tests {
     use crate::Error;
     use crate::environment::Environment;
     use crate::error::describe;
-    use crate::event::{AgentNote, IssueOpened, NoteIssue, PullRequest, TaskCreated};
+    use crate::event::{AgentNote, IssueOpened, NoteIssue, PullRequest, StateChanged, TaskCreated};
     use crate::paths::NookDir;
-    use crate::status::{self, TaskDetails};
+    use crate::status::{self, AgentReport, TaskDetails};
     use crate::store::EventStore;
     use crate::task::{TaskId, TaskState};
+    use crate::transition::Trigger;
 
     const BODY: &str = "The retry can hang\nin the mailer.\n\n---\nFrom a note that the agent \
                         of Nook task 1 left in run 1, on the branch `nook/1`.\n";
@@ -247,6 +256,7 @@ mod tests {
                 text: "The retry can hang\nin the mailer.".to_owned(),
                 is_cut: false,
                 is_complete: true,
+                before_sent_back: false,
             };
             store.record_note(id, note).unwrap();
             let fakes = home.path().join("github/bin");
@@ -262,6 +272,11 @@ mod tests {
                 store,
                 id,
             }
+        }
+
+        fn go_on(&mut self, from: TaskState, trigger: Trigger) {
+            let change = StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+            self.store.change_state(self.id, change).unwrap();
         }
 
         fn details(&self) -> TaskDetails {
@@ -332,6 +347,31 @@ mod tests {
         assert_eq!(fixture.draft().unwrap_err().to_string(), twice);
         assert_eq!(fixture.open(&confirmed).unwrap_err().to_string(), twice);
         assert_eq!(fixture.github.opened_issues().len(), 1);
+    }
+
+    /// An agent that was sent back can leave another note in the same run.
+    #[test]
+    fn a_note_that_the_agent_can_still_replace_gets_no_issue_yet() {
+        let mut fixture = Fixture::new();
+        let drafted = fixture.draft().unwrap();
+        fixture.go_on(TaskState::Preparing, Trigger::PreparationSucceeded);
+        let still = "the agent of task 1 still works and can replace this note; open the issue \
+                     once it has ended";
+        assert_eq!(fixture.draft().unwrap_err().to_string(), still);
+        assert_eq!(fixture.open(&drafted).unwrap_err().to_string(), still);
+        assert_eq!(fixture.github.opened_issues().len(), 0);
+
+        // The note of an earlier run stays.
+        let mut details = fixture.details();
+        details.agent_runs.push(AgentReport {
+            run: 2,
+            note: None,
+            ..details.agent_runs[0].clone()
+        });
+        assert_eq!(draft(fixture.repo.path(), &details, None).unwrap(), drafted);
+
+        fixture.go_on(TaskState::Running, Trigger::AgentSucceeded);
+        assert_eq!(fixture.open(&drafted).unwrap(), opened(61));
     }
 
     #[test]

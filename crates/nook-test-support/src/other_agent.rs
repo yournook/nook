@@ -83,6 +83,7 @@ impl Adapter for OtherAgent {
                 ..Told::default()
             },
             is_often_silent: true,
+            send_back: None,
         })
     }
 

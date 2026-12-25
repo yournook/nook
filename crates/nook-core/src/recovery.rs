@@ -18,6 +18,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::during;
 use crate::error::describe;
 use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
@@ -98,7 +99,7 @@ async fn recover_in(
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let mut orphans = Vec::new();
     let mut groups = Vec::new();
-    let mut trials = Vec::new();
+    let mut projects = Vec::new();
     for project in Registry::load(nook)?.projects() {
         let trial = nook.trial(&project.name);
         if trial.database(&project.name).exists() {
@@ -113,7 +114,7 @@ async fn recover_in(
                 ),
             }
         }
-        trials.push(project.clone());
+        projects.push(project.clone());
         if !nook.database(&project.name).exists() {
             continue;
         }
@@ -138,7 +139,8 @@ async fn recover_in(
     if let Err(error) = terminate(groups, GRACE).await {
         tracing::error!(%error, "could not stop the process groups of an earlier daemon");
     }
-    for project in trials {
+    for project in projects {
+        during::remove_left(&nook.project_dir(&project.name));
         if let Err(error) = trial::discard(nook, &project) {
             tracing::error!(
                 project = project.name.as_str(),
@@ -195,19 +197,25 @@ async fn recover_in(
     Ok(to_check)
 }
 
-/// That a process of `group` may still run after it was to be stopped, if so. Without the ID of
-/// this `boot`, it was not even tried.
+/// That a process of `group`, or of the one beside it, may still run after it was to be stopped, if
+/// so. Without the ID of this `boot`, it was not even tried.
 fn still_runs(group: &ProcessGroupStarted, boot: Option<&str>) -> Option<String> {
-    let is_of_boot = boot.is_none_or(|boot| boot == group.boot_id);
-    let left = { ProcessGroup::orphan(group.pgid) }.filter(|it| is_of_boot && it.may_run())?;
-    let id = left.id();
+    if boot.is_some_and(|boot| boot != group.boot_id) {
+        return None;
+    }
+    let mut groups = group.pgids().filter_map(ProcessGroup::orphan);
+    let id = groups.find(ProcessGroup::may_run)?.id();
     Some(format!("its process group {id} may still run"))
 }
 
 /// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
-/// checks if they ran again.
+/// checks if they ran again, and of the gates that ran before its agent ended.
 fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
-    task_log::trim_existing(&task_log::run_dir(logs, task.runs));
+    let run = task_log::run_dir(logs, task.runs);
+    task_log::trim_existing(&run);
+    for dir in during::log_dirs() {
+        task_log::trim_existing(&run.join(dir));
+    }
     match store.history(task.id) {
         Ok(history) => task_log::trim_existing(&history.check_logs(logs)),
         Err(error) => tracing::error!(task = %task.id, %error, "could not trim the task logs"),
@@ -215,7 +223,7 @@ fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
 }
 
 /// The active tasks of `project` and the process groups to stop for them: the
-/// last group started for each task, if it was started in `boot`.
+/// last group started for each task and the one beside it, if it was started in `boot`.
 fn find_orphans(
     nook: &NookDir,
     project: &Project,
@@ -229,10 +237,10 @@ fn find_orphans(
             continue;
         }
         let group = store.history(task.id)?.process_group;
-        if let Some(ProcessGroupStarted { pgid, boot_id }) = &group
-            && boot == Some(boot_id.as_str())
+        if let Some(started) = &group
+            && boot == Some(started.boot_id.as_str())
         {
-            pgids.push(*pgid);
+            pgids.extend(started.pgids());
         }
         tasks.push((task, group));
     }
@@ -264,7 +272,7 @@ mod tests {
     use crate::operation::log;
     use crate::paths::NookDir;
     use crate::store::EventStore;
-    use crate::task::TaskState;
+    use crate::task::{TaskId, TaskState};
     use crate::task_log;
     use crate::transition::Trigger;
 
@@ -305,6 +313,7 @@ mod tests {
                 ProcessGroupStarted {
                     pgid,
                     boot_id: boot,
+                    beside: None,
                 },
             )
             .unwrap();
@@ -348,6 +357,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_agent_is_stopped_with_the_gate_that_ran_before_it_ended() {
+        let home = TempHome::new();
+        let (agent, gate) = (group_of_one(), group_of_one());
+        let (nook, mut store) = running_task(&home, agent.0, boot_id().unwrap());
+        let id = store.tasks().unwrap()[0].id;
+        let started = ProcessGroupStarted {
+            pgid: gate.0,
+            boot_id: boot_id().unwrap(),
+            beside: Some(agent.0),
+        };
+        store.record_process_group(id, started).unwrap();
+        let log = { nook.task_logs(&"app".parse().unwrap(), id) }.join("during-3/check-1.stdout");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        // A sparse file, so it takes no space.
+        let file = std::fs::File::create(&log).unwrap();
+        file.set_len(task_log::LIMIT * 2).unwrap();
+
+        recover(&nook).await.unwrap();
+
+        for group in [agent, gate] {
+            assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+        }
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), task_log::LIMIT);
+    }
+
+    /// Git of a run whose task has ended can have gone on until the daemon was gone.
+    #[tokio::test]
+    async fn the_diffs_of_all_runs_are_deleted_and_nothing_else() {
+        let home = TempHome::new();
+        let (nook, store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        let project = "app".parse().unwrap();
+        let ended = TaskId::new(100).unwrap();
+        let diffs = [(id, 1), (id, 2), (ended, 1)].map(|(id, run)| nook.during(&project, id, run));
+        let kept = nook.setup_again(&project, id);
+        for dir in diffs.iter().chain([&kept]) {
+            std::fs::create_dir(dir).unwrap();
+            std::fs::write(dir.join("file"), "").unwrap();
+        }
+
+        recover(&nook).await.unwrap();
+
+        assert_eq!(diffs.map(|dir| dir.exists()), [false; 3]);
+        assert!(kept.exists() && nook.database(&project).exists());
+    }
+
+    #[tokio::test]
     async fn a_group_that_may_still_run_keeps_the_task_from_being_retried() {
         let home = TempHome::new();
         let group = group_of_one();
@@ -382,6 +438,7 @@ mod tests {
         let of = |pgid, boot: &str| ProcessGroupStarted {
             pgid,
             boot_id: boot.to_owned(),
+            beside: None,
         };
         let says = format!("its process group {} may still run", group.0);
         assert_eq!(still_runs(&of(group.0, "a"), Some("a")), Some(says));
@@ -391,6 +448,13 @@ mod tests {
             still_runs(&of(i32::MAX.unsigned_abs(), "a"), Some("a")),
             None
         );
+        // The agent beside a gate counts too, also if that is gone.
+        let beside = ProcessGroupStarted {
+            beside: Some(group.0),
+            ..of(i32::MAX.unsigned_abs(), "a")
+        };
+        let says = format!("its process group {} may still run", group.0);
+        assert_eq!(still_runs(&beside, Some("a")), Some(says));
     }
 
     #[test]
@@ -405,6 +469,7 @@ mod tests {
         let group = ProcessGroupStarted {
             pgid: child.id(),
             boot_id: "a".to_owned(),
+            beside: None,
         };
         assert_eq!(still_runs(&group, Some("a")), None);
         child.wait().unwrap();

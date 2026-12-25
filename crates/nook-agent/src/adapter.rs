@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::{Hook, ReachedLimit, Report, Sandbox};
 
@@ -112,6 +113,9 @@ pub struct StartContext<'a> {
     pub nook: &'a Path,
     /// The conversation that the agent has.
     pub conversation: Conversation<'a>,
+    /// How long Nook takes at most to answer the agent when it is about to end, if Nook wants to
+    /// be asked then. Only for an agent with a [`Hook::send_back`].
+    pub before_end: Option<Duration>,
 }
 
 /// The conversation of an agent that starts.

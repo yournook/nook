@@ -25,7 +25,7 @@ use ratatui::layout::Rect;
 use vt100::{MouseProtocolMode, Parser};
 
 use crate::action::{Action, allows};
-use crate::app::{App, Bottom, Layout, waits_for_you};
+use crate::app::{App, Bottom, Layout, Link, waits_for_you};
 use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
@@ -52,6 +52,9 @@ pub(crate) const END: &str = "end talk, run gates";
 /// time at which its agent started.
 pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
 
+/// How long to wait before a lost way to the agent is tried again.
+const AGAIN_AFTER: Duration = Duration::from_secs(2);
+
 /// How far the session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
@@ -72,6 +75,9 @@ pub(crate) struct Talk {
     pub(crate) number: u64,
     pub(crate) task: TaskId,
     pub(crate) phase: Phase,
+    /// Set while the way to the agent is lost, although the session goes on. The phase stays,
+    /// so that what the user types is not taken for keys of the UI.
+    pub(crate) lost: Option<Lost>,
     pub(crate) parser: Parser<FromAgent>,
     /// The size that the agent was given last, once there was one to give.
     size: Option<TerminalSize>,
@@ -84,6 +90,13 @@ pub(crate) struct Talk {
     /// The part that the user chose with `d`. `None` is the usual one, see
     /// [`part`](Self::part).
     chosen: Option<Part>,
+}
+
+/// A way to the agent that is lost.
+#[derive(Debug)]
+pub(crate) struct Lost {
+    /// When it was lost, or `None` while it is tried again.
+    since: Option<SystemTime>,
 }
 
 /// The parts of the conversation. With few columns, only one of them is shown.
@@ -176,12 +189,12 @@ impl Part {
 
 impl Talk {
     fn new(number: u64, task: TaskId, now: SystemTime) -> Self {
-        let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
         Self {
             number,
             task,
             phase: Phase::Waiting,
-            parser: Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default()),
+            lost: None,
+            parser: empty_terminal(),
             size: None,
             turn: Turn::new(now),
             released_at: None,
@@ -276,6 +289,11 @@ impl Talk {
             (Part::Changes, None) => {}
         }
     }
+}
+
+fn empty_terminal() -> Parser<FromAgent> {
+    let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
+    Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default())
 }
 
 fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool {
@@ -433,6 +451,11 @@ impl App {
         let Some(talk) = self.talk.as_mut().filter(|_| !bytes.is_empty()) else {
             return;
         };
+        if talk.lost.is_some() {
+            let why = "There is no way to the agent now, so it did not get this.";
+            self.bottom = Bottom::Wrong(why.to_owned());
+            return;
+        }
         talk.parser.screen_mut().set_scrollback(0);
         if is_message {
             talk.turn.told(now);
@@ -508,8 +531,8 @@ impl App {
             KeyCode::Char('g') if talk.is_open() => {
                 talk.type_to_agent();
                 let bytes = encode::key(control('g'), talk.parser.screen());
-                self.type_bytes(bytes, false);
                 self.bottom = Bottom::done("ctrl+g went to the agent.");
+                self.type_bytes(bytes, false);
             }
             _ => {}
         }
@@ -593,11 +616,19 @@ impl App {
         }
         match update.what {
             What::Message(Response::SessionResized(size)) => {
+                let is_back = talk.lost.take().is_some();
+                if is_back {
+                    // All that the agent printed comes again.
+                    talk.parser = empty_terminal();
+                }
                 if talk.phase == Phase::Waiting {
                     talk.type_to_agent();
                     talk.turn.stirred(now);
                 }
                 talk.parser.screen_mut().set_size(size.rows, size.cols);
+                if is_back {
+                    self.tell(Bottom::Message("The agent is back.".to_owned()));
+                }
             }
             What::Message(Response::SessionOutput(SessionOutput { bytes })) => {
                 talk.parser.process(&bytes);
@@ -611,16 +642,19 @@ impl App {
                     talk.released_at = None;
                 }
             }
-            What::Message(_) => talk.phase = Phase::Ended,
+            What::Message(_) => (talk.phase, talk.lost) = (Phase::Ended, None),
             What::Lost(why) => {
-                talk.phase = Phase::Ended;
-                self.tell(Bottom::Wrong(format!("No way to the agent: {why}")));
+                let lost = Lost { since: Some(now) };
+                if talk.lost.replace(lost).is_none() {
+                    self.tell(Bottom::Wrong(format!("No way to the agent: {why}")));
+                }
             }
         }
     }
 
     /// Gives the agent the size of the area where its screen is drawn, and asks for its
-    /// changes from time to time, until the gates have run.
+    /// changes from time to time, until the gates have run. Tries a lost way to the agent again
+    /// once the board has its daemon back.
     pub(crate) fn settle_talk(&mut self) {
         let now = self.clock;
         let Some(screen) = self.hits.text(Place::Agent) else {
@@ -649,6 +683,22 @@ impl App {
         }
         let space = self.spaces.shown();
         let overview = space.live.task(talk.task);
+        if let (Some(lost), Link::Live) = (&mut talk.lost, &space.link) {
+            if !overview.is_some_and(is_open) {
+                (talk.phase, talk.lost) = (Phase::Ended, None);
+            } else if let Some(size) = talk.size
+                && lost.since.is_some()
+                && !is_within(lost.since, AGAIN_AFTER, now)
+            {
+                lost.since = None;
+                self.to_session.push(Command::Open {
+                    number: talk.number,
+                    project: space.project.clone(),
+                    task: talk.task,
+                    size,
+                });
+            }
+        }
         let is_active = overview.is_some_and(|overview| {
             let state = overview.state;
             matches!(state, TaskState::Running | TaskState::Verifying)
@@ -733,8 +783,8 @@ mod tests {
         Event, KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEventKind,
     };
 
-    use super::{Answered, Phase, control};
-    use crate::app::{App, Bottom};
+    use super::{AGAIN_AFTER, Answered, Phase, SessionOutput, control};
+    use crate::app::{App, Bottom, Link};
     use crate::asker::Ask;
     use crate::fixtures::*;
     use crate::select::Place;
@@ -1293,6 +1343,71 @@ mod tests {
         assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
         press(&mut app, KeyCode::Char('x'));
         assert_eq!(typed(&mut app), b"");
+    }
+
+    /// The attempts to attach to the agent since the last call.
+    fn opened(app: &mut App) -> usize {
+        app.settle_talk();
+        let commands = app.to_session.drain(..);
+        commands
+            .filter(|command| matches!(command, Command::Open { .. }))
+            .count()
+    }
+
+    #[test]
+    fn a_lost_agent_is_attached_again_and_no_key_becomes_one_of_the_ui() {
+        let mut app = talk("ready");
+        opened(&mut app);
+        app.spaces.shown_mut().link = Link::Lost("gone".to_owned());
+        tell(&mut app, What::Lost("gone".to_owned()));
+        for key in ['q', 'n', ' ', 'D'] {
+            press(&mut app, KeyCode::Char(key));
+            assert_eq!(typed(&mut app), b"");
+            assert!(is_typing(&app) && app.form.is_none() && app.menu.is_none());
+            assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("did not get this")));
+        }
+        let shown = text(&render(&mut app, SIZE.0, SIZE.1));
+        assert!(shown.contains("no way to the agent"), "{shown}");
+        assert!(!shown.contains("has ended"), "{shown}");
+
+        let lost_at = app.clock;
+        tell(&mut app, What::Lost("gone".to_owned()));
+        app.clock = lost_at + AGAIN_AFTER;
+        assert_eq!(opened(&mut app), 0, "the board has no daemon");
+        app.spaces.shown_mut().link = Link::Live;
+        app.clock = lost_at;
+        assert_eq!(opened(&mut app), 0, "it is too early");
+        app.clock = lost_at + AGAIN_AFTER;
+        assert_eq!(opened(&mut app), 1);
+        assert_eq!(opened(&mut app), 0, "one try at a time");
+        tell(&mut app, What::Lost("still gone".to_owned()));
+        app.clock += AGAIN_AFTER;
+        assert_eq!(opened(&mut app), 1);
+
+        let size = Response::SessionResized(TerminalSize::DEFAULT);
+        tell(&mut app, What::Message(size));
+        let bytes = b"hello".to_vec();
+        let output = Response::SessionOutput(SessionOutput { bytes });
+        tell(&mut app, What::Message(output));
+        let printed = app.talk.as_ref().unwrap().parser.screen().contents();
+        assert_eq!(printed.trim(), "hello", "nothing is there twice");
+        let shown = text(&render(&mut app, SIZE.0, SIZE.1));
+        assert!(!shown.contains("no way to the agent"), "{shown}");
+        app.to_session.clear();
+        press(&mut app, KeyCode::Char('q'));
+        assert_eq!(typed(&mut app), b"q");
+    }
+
+    #[test]
+    fn a_conversation_that_ended_while_the_way_was_lost_has_ended() {
+        let mut app = talk("ready");
+        opened(&mut app);
+        tell(&mut app, What::Lost("gone".to_owned()));
+        let over = task(5, TaskState::Verifying, "the agent is done", 1);
+        put(&mut app, interactive(over));
+        app.clock += AGAIN_AFTER;
+        assert_eq!(opened(&mut app), 0);
+        assert_eq!(app.talk.as_ref().unwrap().phase, Phase::Ended);
     }
 
     /// The tasks about which the daemon was asked to start a conversation.

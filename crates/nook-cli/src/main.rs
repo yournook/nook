@@ -3,6 +3,7 @@
 mod board;
 mod daemon;
 mod hook;
+mod host;
 mod init;
 mod issue;
 mod project;
@@ -20,9 +21,8 @@ use std::process::ExitCode;
 use anyhow::{Context, ensure};
 use clap::{CommandFactory, Parser, Subcommand};
 use nook_client::text::lines;
-use nook_client::{self as client, Connection, EXIT_ALREADY_RUNNING};
+use nook_client::{Address, Connection, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::paths::NookDir;
 use nook_core::project::{Project, ProjectName};
 use nook_core::protocol::{ListedProject, ProjectKey};
 use nook_core::status::TaskDetails;
@@ -36,6 +36,10 @@ That needs a terminal for both input and output. Without one, it prints this hel
 #[derive(Debug, Parser)]
 #[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]
 struct Cli {
+    /// Work with the daemon of another machine over SSH, such as `nook --host build-server`.
+    /// NAME is what you give to `ssh`. The agents, the worktrees, and the checks are there.
+    #[arg(long, value_name = "NAME")]
+    host: Option<String>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -80,7 +84,7 @@ enum Command {
 
 /// What a command about the tasks of the current project works with.
 struct Here {
-    nook: NookDir,
+    daemon: Address,
     /// The project of the current directory.
     project: Project,
     /// What a person reads for the project.
@@ -89,15 +93,14 @@ struct Here {
 }
 
 impl Here {
-    /// Connects to the daemon, which is started if none runs, and asks it for the
-    /// project of the current directory.
-    fn open() -> anyhow::Result<Self> {
-        let nook = NookDir::from_home()?;
-        let dir = current_dir()?;
-        let mut connection = client::connect(&nook)?;
+    /// Connects to `daemon`, which is started if none runs, and asks it for the project of
+    /// the current directory.
+    fn open(daemon: &Address) -> anyhow::Result<Self> {
+        let mut connection = host::connect(daemon)?;
+        let dir = host::dir_there(daemon, &mut connection)?;
         let ListedProject { project, label } = connection.find_project(ProjectKey::Dir(dir))?;
         Ok(Self {
-            nook,
+            daemon: daemon.clone(),
             project,
             label,
             connection,
@@ -115,13 +118,13 @@ impl Here {
 }
 
 fn main() -> ExitCode {
-    let command = Cli::parse().command;
+    let Cli { host, command } = Cli::parse();
     // The others run in the background, or are about the version already.
     let is_for_tasks = !matches!(
         command,
         Some(Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_))
     );
-    let code = run(command).unwrap_or_else(|error| report(&error));
+    let code = run(host.as_deref(), command).unwrap_or_else(|error| report(&error));
     if is_for_tasks {
         update::notice::show();
     }
@@ -139,28 +142,28 @@ fn report(error: &anyhow::Error) -> ExitCode {
     }
 }
 
-fn run(command: Option<Command>) -> anyhow::Result<ExitCode> {
+fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode> {
+    if command.is_none() && !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
+        return print_help();
+    }
+    let daemon = &host::address(host, command.as_ref())?;
     match command {
-        None => return open_board_or_help(),
+        None => return board::open(daemon),
         Some(Command::Init(args)) => return init::init(args),
-        Some(Command::Run(args)) => return run::run(args),
-        Some(Command::Status(args)) => status::status(args)?,
-        Some(Command::Project { action }) => project::run(action)?,
-        Some(Command::Task { action }) => task::run(action)?,
-        Some(Command::Issue { action }) => issue::run(action)?,
-        Some(Command::Daemon { action }) => daemon::run(action)?,
+        Some(Command::Run(args)) => return run::run(daemon, args),
+        Some(Command::Status(args)) => status::status(daemon, args)?,
+        Some(Command::Project { action }) => project::run(daemon, action)?,
+        Some(Command::Task { action }) => task::run(daemon, action)?,
+        Some(Command::Issue { action }) => issue::run(daemon, action)?,
+        Some(Command::Daemon { action }) => return daemon::run(action),
         Some(Command::Itself { action }) => update::run(action)?,
         Some(Command::Hook(args)) => return hook::run(&args),
     }
     Ok(ExitCode::SUCCESS)
 }
 
-/// Opens the board if input and output are a terminal, and prints the help
-/// otherwise, so a script that runs `nook` gets the commands and no screen.
-fn open_board_or_help() -> anyhow::Result<ExitCode> {
-    if io::stdin().is_terminal() && io::stdout().is_terminal() {
-        return board::open();
-    }
+/// Prints the help, so a script that runs `nook` gets the commands and no screen.
+fn print_help() -> anyhow::Result<ExitCode> {
     let help = Cli::command().render_help();
     match write!(io::stdout(), "{help}") {
         // The reader, such as `head`, has seen enough.

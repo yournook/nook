@@ -1,5 +1,6 @@
 //! `nook daemon`: manage the nook daemon.
 
+use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
 
@@ -11,6 +12,8 @@ use nook_core::logging::{self, LogSink};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
+
+use crate::host;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum DaemonCommand {
@@ -32,11 +35,23 @@ pub enum DaemonCommand {
     /// Active tasks are stopped and end in an error. Waiting and queued tasks stay
     /// so, and go on with the next daemon. Also stops a daemon of another version.
     Stop,
+    /// Join the standard input and output to the socket of the daemon.
+    ///
+    /// `nook --host` runs this on the other machine. Exits with code 4 when no daemon runs.
+    #[command(hide = true)]
+    Bridge {
+        /// How long the daemon may still answer after the end of the input.
+        #[arg(long, default_value_t = 300_000)]
+        linger_ms: u64,
+    },
 }
 
-pub fn run(command: DaemonCommand) -> anyhow::Result<()> {
+pub fn run(command: DaemonCommand) -> anyhow::Result<ExitCode> {
     match command {
-        DaemonCommand::Run { new_session } => run_daemon(new_session),
+        DaemonCommand::Run { new_session } => run_daemon(new_session)?,
+        DaemonCommand::Bridge { linger_ms } => {
+            return host::bridge(Duration::from_millis(linger_ms));
+        }
         DaemonCommand::Start => {
             let mut connection = client::connect(&NookDir::from_home()?)?;
             let response = connection.request(&Request::Ping)?;
@@ -48,7 +63,6 @@ pub fn run(command: DaemonCommand) -> anyhow::Result<()> {
                 "the nook daemon is running (version {}, protocol {})",
                 connection.version, connection.protocol
             );
-            Ok(())
         }
         DaemonCommand::Stop => {
             if client::stop_daemon(&NookDir::from_home()?)? {
@@ -56,9 +70,9 @@ pub fn run(command: DaemonCommand) -> anyhow::Result<()> {
             } else {
                 println!("no nook daemon was running");
             }
-            Ok(())
         }
     }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Names a process that the daemon does not outlive. Only tests set it, so that a

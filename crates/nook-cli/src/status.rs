@@ -27,8 +27,8 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
-use nook_client as client;
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
+use nook_client::{self as client, Address};
 
 use crate::{Here, terminal};
 
@@ -107,13 +107,14 @@ pub struct Pushed {
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
 pub fn status(
+    daemon: &Address,
     StatusArgs {
         task_id: id,
         closed,
         json,
     }: StatusArgs,
 ) -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
         let task = here.details(id)?;
         if json {

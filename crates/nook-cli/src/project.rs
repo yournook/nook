@@ -4,13 +4,13 @@ use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
-use nook_client::{self as client, Connection};
+use nook_client::{self as client, Address, Connection};
 use nook_core::paths::NookDir;
 use nook_core::project::{self, DisplayName, Project, Registry};
 use nook_core::protocol::{ProjectKey, Request, Response};
 use nook_core::stop::{HOW_TO_START, StoppedBy};
 
-use crate::current_dir;
+use crate::host;
 
 #[derive(Debug, Subcommand)]
 pub enum ProjectCommand {
@@ -81,24 +81,24 @@ pub enum ProjectCommand {
     },
 }
 
-pub fn run(command: ProjectCommand) -> anyhow::Result<()> {
+pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
     match command {
         ProjectCommand::Stop {
             project,
             reason,
             now,
-        } => stop(project, reason, now),
-        ProjectCommand::Start { project } => start(project),
-        ProjectCommand::Rename { name } => rename(name),
-        ProjectCommand::Remove { project } => remove(project),
+        } => stop(daemon, project, reason, now),
+        ProjectCommand::Start { project } => start(daemon, project),
+        ProjectCommand::Rename { name } => rename(daemon, name),
+        ProjectCommand::Remove { project } => remove(daemon, project),
         ProjectCommand::Relocate { project } => relocate(&project),
     }
 }
 
 /// Renames the project of the current directory and prints the old and the
 /// new name.
-fn rename(name: DisplayName) -> anyhow::Result<()> {
-    let (mut connection, old) = named_or_current(None)?;
+fn rename(daemon: &Address, name: DisplayName) -> anyhow::Result<()> {
+    let (mut connection, old) = named_or_current(daemon, None)?;
     let request = Request::RenameProject {
         project: old.name,
         name,
@@ -116,22 +116,29 @@ fn rename(name: DisplayName) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A connection to the daemon, and the project called `name` or the one of the current
+/// A connection to `daemon`, and the project called `name` or the one of the current
 /// directory.
-fn named_or_current(name: Option<String>) -> anyhow::Result<(Connection, Project)> {
-    let nook = NookDir::from_home()?;
+fn named_or_current(
+    daemon: &Address,
+    name: Option<String>,
+) -> anyhow::Result<(Connection, Project)> {
+    let mut connection = host::connect(daemon)?;
     let key = match name {
         Some(name) => ProjectKey::Name(name),
-        None => ProjectKey::Dir(current_dir()?),
+        None => ProjectKey::Dir(host::dir_there(daemon, &mut connection)?),
     };
-    let mut connection = client::connect(&nook)?;
     let project = connection.find_project(key)?.project;
     Ok((connection, project))
 }
 
 /// Stops the project called `name`, or the one of the current directory.
-fn stop(name: Option<String>, reason: Option<String>, now: bool) -> anyhow::Result<()> {
-    let (mut connection, project) = named_or_current(name)?;
+fn stop(
+    daemon: &Address,
+    name: Option<String>,
+    reason: Option<String>,
+    now: bool,
+) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StopProject {
         project: project.name,
         reason,
@@ -152,8 +159,8 @@ fn stop(name: Option<String>, reason: Option<String>, now: bool) -> anyhow::Resu
 }
 
 /// Starts the project called `name`, or the one of the current directory.
-fn start(name: Option<String>) -> anyhow::Result<()> {
-    let (mut connection, project) = named_or_current(name)?;
+fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StartProject {
         project: project.name,
     };
@@ -170,8 +177,8 @@ fn start(name: Option<String>) -> anyhow::Result<()> {
 
 /// Removes the project called `name`, or the one of the current directory, and
 /// says how to get it back.
-fn remove(name: Option<String>) -> anyhow::Result<()> {
-    let (mut connection, project) = named_or_current(name)?;
+fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::RemoveProject {
         project: project.name,
     };

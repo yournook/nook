@@ -3,8 +3,8 @@
 use std::io;
 
 use clap::Args;
-use nook_client as client;
 use nook_client::text::{everything, one_line};
+use nook_client::{self as client, Address};
 use nook_core::issue::agreement::{Agreement, AgreementPlan};
 use nook_core::protocol::{Request, Response};
 
@@ -26,9 +26,9 @@ pub struct AgreeArgs {
     number: u64,
 }
 
-pub fn agree(args: AgreeArgs) -> anyhow::Result<()> {
+pub fn agree(daemon: &Address, args: AgreeArgs) -> anyhow::Result<()> {
     let AgreeArgs { number } = args;
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let project = here.name();
     let plan = Request::PlanAgreement { project, number };
     let plan = match here.connection.request(&plan)? {

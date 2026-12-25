@@ -119,6 +119,7 @@ fn draw_terminal(
     let theme = ui.theme();
     let title = match talk.phase {
         Phase::Waiting => "the agent has not started",
+        _ if talk.lost.is_some() => "no way to the agent, trying again",
         Phase::Typing | Phase::Finishing => "the terminal of the agent",
         Phase::Beside => "the terminal of the agent, i to type",
         Phase::Ended => "the conversation has ended",

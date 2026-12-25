@@ -73,9 +73,10 @@ struct Files {
     root: &'static str,
     limit: &'static str,
     used: &'static str,
-    /// The line of `memory.stat` with the memory of files that are only cached, which the system
-    /// takes back when it needs it.
-    cached: &'static str,
+    /// The lines of `memory.stat` with the memory of files that are only cached, which the system
+    /// takes back when it needs it. The files that were read more than once are the active ones. It
+    /// takes those back too, only later, and a build reads most of its files again and again.
+    cached: [&'static str; 2],
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -83,7 +84,7 @@ const V2: Files = Files {
     root: "sys/fs/cgroup",
     limit: "memory.max",
     used: "memory.current",
-    cached: "inactive_file",
+    cached: ["inactive_file", "active_file"],
 };
 
 #[cfg(any(target_os = "linux", test))]
@@ -91,7 +92,7 @@ const V1: Files = Files {
     root: "sys/fs/cgroup/memory",
     limit: "memory.limit_in_bytes",
     used: "memory.usage_in_bytes",
-    cached: "total_inactive_file",
+    cached: ["total_inactive_file", "total_active_file"],
 };
 
 /// Like [`is_short`], with the files of the system below `root`.
@@ -147,11 +148,11 @@ fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
         return Ok(None);
     };
     let stat = read(&dir.join("memory.stat"))?.unwrap_or_default();
-    let cached = value_of(&stat, files.cached).unwrap_or(0);
-    let used: u64 = used;
+    let cached = files.cached.map(|name| value_of(&stat, name).unwrap_or(0));
+    let used = cached.into_iter().fold(used, u64::saturating_sub);
     Ok(Some(Memory {
         total,
-        available: total.saturating_sub(used.saturating_sub(cached)),
+        available: total.saturating_sub(used),
     }))
 }
 
@@ -271,6 +272,33 @@ mod tests {
         system.limit("a", "max\n", 3_900, 0);
         system.limit("", "4000000000\n", 3_900, 0);
         assert!(system.is_short(), "100 MB are left at the top");
+    }
+
+    #[test]
+    fn files_that_were_read_again_and_again_are_only_cached_too() {
+        // As on a machine that builds all day: almost all of it is files.
+        let system = System::new(32_000, 20_000, "0::/a\n5:memory:/a\n");
+        let (limit, used) = ("4000000000\n", "3900000000\n");
+        let check = |dir: &str, names: [&str; 3], active: &str, inactive: &str| {
+            let [max, current, stat] = names.map(|name| format!("sys/fs/cgroup/{dir}/{name}"));
+            system.write(&max, limit);
+            system.write(&current, used);
+            let line = |name: &str, mb: u64| format!("{name} {}\n", mb * MB);
+            for (many, few, short) in [(3_000, 100, false), (200, 100, false), (100, 100, true)] {
+                let text = line("anon", 500) + &line(inactive, few) + &line(active, many);
+                system.write(&stat, &text);
+                assert_eq!(system.is_short(), short, "{active} {many}");
+            }
+            system.write(&max, "max\n");
+        };
+        let v2 = ["memory.max", "memory.current", "memory.stat"];
+        check("a", v2, "active_file", "inactive_file");
+        let v1 = [
+            "memory.limit_in_bytes",
+            "memory.usage_in_bytes",
+            "memory.stat",
+        ];
+        check("memory/a", v1, "total_active_file", "total_inactive_file");
     }
 
     #[test]

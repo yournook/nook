@@ -30,6 +30,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
@@ -230,8 +231,9 @@ impl Subscription {
                     Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
-            let held = self.held.borrow_and_update().get(&self.project).cloned();
-            let no_room = held.map(|hold| hold.no_room());
+            let no_room = { self.held.borrow_and_update() }
+                .of_queued(&self.project)
+                .map(Hold::no_room);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),

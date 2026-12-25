@@ -891,6 +891,10 @@ the system and 50 times for a program, while other builds ran.
 - On macOS, `statvfs` does not count what the system would delete when space gets short. It said
   46 GB when `NSURLVolumeAvailableCapacityForImportantUsageKey` said 59 GB. So a limit on what
   `statvfs` says is reached too early rather than too late.
+- On macOS, the block counts of `statvfs` have 32 bits. With blocks of 4 KB, a disk with a little
+  more than 17.6 TB free would look full. Those of `statfs` have 64 bits, and
+  `f_bavail * f_bsize` of it is the number that `df -k` gives. No disk of that size was there to
+  try it.
 - The worktrees, the temporary directory, and the caches can be on different disks. In the
   container, `/dev/shm` had 64 MB beside a disk of 453 GB.
 
@@ -913,8 +917,10 @@ the system and 50 times for a program, while other builds ran.
   `docker run --memory 256m`, it said 5.7 GB while a process was killed because the container
   had no memory left.
 - `memory.current` counts files that are only cached. The container was at its limit with
-  0.4 MB of memory of programs and 247 MB of `inactive_file` in `memory.stat`. So available is
-  `memory.max - (memory.current - inactive_file)`.
+  0.4 MB of memory of programs and 247 MB of `inactive_file` in `memory.stat`. Files that were
+  read more than once are in `active_file`, and the system takes them back too, only later. A
+  build reads most of its files again and again. So available is
+  `memory.max - (memory.current - inactive_file - active_file)`.
 
 **What a build needs.** Clippy and the build of the tests of Nook, with changes in three crates,
 used up to 2.8 GB in 10 processes at the same time. This is the sum of `rss` in `ps`, which counts
@@ -922,8 +928,9 @@ shared memory more than once.
 
 **Decisions for #499.**
 
-- Read the disk with `rustix::fs::statvfs`, for the directory of the worktrees and for the
-  temporary directory. It costs so little that Nook can read it whenever it looks at the queue.
+- Read the disk with `rustix::fs::statvfs`, and on macOS with `rustix::fs::statfs`, for the
+  directory of the worktrees, for the temporary directory, and for the repository. It costs so
+  little that Nook can read it whenever it looks at the queue.
 - On macOS, run `/usr/sbin/sysctl` for the memory, because calling `sysctlbyname` needs
   `unsafe` code. On Linux, use the lower one of `MemAvailable` and what is left of the limit of the
   group.

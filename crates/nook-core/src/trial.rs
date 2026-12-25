@@ -277,12 +277,15 @@ impl Trial<'_> {
         }
         for (number, gate) in (1..).zip(check::in_order(gates)) {
             // Kept until the gate has ended.
-            let _turn = if gate.exclusive {
-                Some(self.wait_for_turn(gate, tell, cancel.as_mut()).await?)
-            } else {
-                None
-            };
-            if self.plan.config.wait_for_memory {
+            let _turn = loop {
+                let mut turn = if gate.exclusive {
+                    Some(self.wait_for_turn(gate, tell, cancel.as_mut()).await?)
+                } else {
+                    None
+                };
+                if !self.plan.config.wait_for_memory {
+                    break turn;
+                }
                 let step = TrialStep::Gate(gate.name.clone());
                 let waiting = TrialProgress::Waiting {
                     step: step.clone(),
@@ -293,8 +296,12 @@ impl Trial<'_> {
                     Ok(())
                 };
                 let name = || step.to_string();
-                room::wait_for_memory(self.supervisor, name, cancel.as_mut(), tell).await?;
-            }
+                let (supervisor, cancel) = (self.supervisor, cancel.as_mut());
+                let gave_back = room::wait_for_memory(supervisor, name, cancel, &mut turn, tell);
+                if !gave_back.await? {
+                    break turn;
+                }
+            };
             let gate = Step {
                 kind: TrialStep::Gate(gate.name.clone()),
                 name: check_step(number),

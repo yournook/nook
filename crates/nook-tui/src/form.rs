@@ -1647,13 +1647,13 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let is_pushed = matches!(response, Response::TaskDecided { is_pushed, .. } if *is_pushed);
     let waits = task.state.is_pending();
     let for_what = what_it_waits_for(task);
+    let why = why_it_waits(task, for_what);
     let text = match purpose {
         Purpose::Issue(_) => {
             let error = nook_client::unexpected(response.clone());
             return Bottom::Wrong(one_line(&error.to_string()));
         }
         Purpose::New if waits => {
-            let why = why_it_waits(task, for_what);
             format!("Created task {id} on {}. It waits {why}.", task.branch)
         }
         Purpose::New => {
@@ -1678,7 +1678,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
         Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
         Purpose::Act(Action::Change, _) if waits => {
-            format!("Changed task {id}. It waits for {for_what}.")
+            format!("Changed task {id}. It waits {why}.")
         }
         Purpose::Act(Action::Change, _) => format!("Changed task {id}. It starts now."),
         Purpose::Act(Action::Fix, _) if waits => {
@@ -3513,6 +3513,33 @@ mod tests {
         let says = "Created task 4 on nook/4. It waits because task 2 runs and may change the \
                     same files.";
         assert_eq!(app.bottom, Bottom::done(says));
+    }
+
+    #[test]
+    fn a_changed_task_says_what_holds_it_back_now() {
+        let said = |task: Task| {
+            let purpose = super::Purpose::Act(Action::Change, id(4));
+            super::said(purpose, &Response::Task(task.into()), false)
+        };
+        let lacked = |state, reason| task(4, state, reason, 0);
+        for (task, waits) in [
+            (
+                crate::fixtures::same_files(4, 2),
+                "because task 2 runs and may change the same files",
+            ),
+            (
+                lacked(TaskState::Queued, "waiting for memory"),
+                "for memory",
+            ),
+            // The daemon says so when there is enough memory again.
+            (
+                lacked(TaskState::Queued, "waiting for its turn"),
+                "for a slot",
+            ),
+        ] {
+            let says = format!("Changed task 4. It waits {waits}.");
+            assert_eq!(said(task), Bottom::done(says));
+        }
     }
 
     #[test]

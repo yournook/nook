@@ -25,13 +25,17 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use rustix::fs::statvfs;
+#[cfg(target_os = "macos")]
+use rustix::fs::{StatFs, statfs as stat};
+#[cfg(not(target_os = "macos"))]
+use rustix::fs::{StatVfs, statvfs as stat};
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
 use crate::Error;
 use crate::error::describe;
+use crate::exclusive;
 use crate::paths::NookDir;
 use crate::project::Project;
 use crate::supervisor::Supervisor;
@@ -61,16 +65,28 @@ pub(crate) struct Machine;
 
 impl Measure for Machine {
     fn disk(&self, path: &Path) -> io::Result<Disk> {
-        let stat = statvfs(path)?;
         Ok(Disk {
             id: fs::metadata(path)?.dev(),
-            free: stat.f_bavail.saturating_mul(stat.f_frsize),
+            free: free_of(&stat(path)?),
         })
     }
 
     fn is_memory_short(&self) -> Result<bool, Error> {
         memory::is_short()
     }
+}
+
+/// How many bytes a normal user can still write. The counts of `statvfs` have only 32 bits on
+/// macOS, so a disk with a little more than 2^32 free blocks, which are 17.6 TB, would look full.
+#[cfg(target_os = "macos")]
+fn free_of(stat: &StatFs) -> u64 {
+    stat.f_bavail.saturating_mul(stat.f_bsize.into())
+}
+
+/// How many bytes a normal user can still write.
+#[cfg(not(target_os = "macos"))]
+fn free_of(stat: &StatVfs) -> u64 {
+    stat.f_bavail.saturating_mul(stat.f_frsize)
 }
 
 /// What a file says instead of the machine, for the tests of the program: the free bytes of the
@@ -277,6 +293,10 @@ fn in_home(path: &Path, home: Option<&Path>) -> String {
 /// Waits while memory is short and something else of Nook works. `tell` is called once if so, and
 /// `step` is what starts then.
 ///
+/// An exclusive gate gives back its `turn` meanwhile. One that runs before an agent ends does not
+/// wait for memory, and the agent would lose its time while it waits for a gate that does. Returns
+/// whether it gave the turn back, so that it has to wait for one again.
+///
 /// # Errors
 ///
 /// Fails if `cancel` completes or the daemon stops meanwhile, and as `tell` does.
@@ -284,9 +304,11 @@ pub(crate) async fn wait_for_memory(
     supervisor: &Supervisor,
     step: impl Fn() -> String,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
+    turn: &mut Option<exclusive::Place>,
     tell: impl FnOnce() -> Result<(), Error>,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     let room = supervisor.room();
+    let had_turn = turn.is_some();
     let mut tell = Some(tell);
     let mut resting = None;
     let mut at_work = room.0.at_work.subscribe();
@@ -294,14 +316,13 @@ pub(crate) async fn wait_for_memory(
         let measured = room.clone();
         let is_short = spawn_blocking(move || measured.is_memory_short()).await;
         // A panic is already reported by the panic hook.
-        if !is_short.unwrap_or(false) {
-            return Ok(());
-        }
-        if resting.get_or_insert_with(|| room.rest()).goes_on_alone() {
-            return Ok(());
+        if !is_short.unwrap_or(false) || resting.get_or_insert_with(|| room.rest()).goes_on_alone()
+        {
+            return Ok(had_turn && turn.is_none());
         }
         if let Some(tell) = tell.take() {
             tell()?;
+            *turn = None;
         }
         tokio::select! {
             biased;

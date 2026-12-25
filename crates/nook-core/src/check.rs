@@ -413,13 +413,16 @@ async fn run_one(
     let went_on = left.is_some_and(|mut files| files.next().is_some());
     // The turn is kept until the result is recorded. However this ends, the drop passes it on.
     let (_turn, command) = loop {
-        let turn = if check.exclusive {
+        let mut turn = if check.exclusive {
             Some(wait_for_turn(supervisor, store, run, &position, cancel.as_mut()).await?)
         } else {
             None
         };
-        if run.config.config.wait_for_memory {
-            wait_for_memory(supervisor, store, run.task.id, &position, cancel.as_mut()).await?;
+        let (id, cancelled) = (run.task.id, cancel.as_mut());
+        if run.config.config.wait_for_memory
+            && wait_for_memory(supervisor, store, id, &position, cancelled, &mut turn).await?
+        {
+            continue;
         }
         let (git, settings) = (run.git.clone(), run.settings.clone());
         let commit = run.commit.to_owned();
@@ -526,14 +529,16 @@ async fn wait_for_turn(
 }
 
 /// Waits while memory is short and something else of Nook works, and records that the check at
-/// `position` does, see [`room::wait_for_memory`].
+/// `position` does. Returns whether it gave back its `turn` for that, see
+/// [`room::wait_for_memory`].
 async fn wait_for_memory(
     supervisor: &Supervisor,
     store: &mut EventStore,
     id: TaskId,
     position: &CheckStarted,
     cancel: Pin<&mut impl Future<Output = ()>>,
-) -> Result<(), Error> {
+    turn: &mut Option<Place>,
+) -> Result<bool, Error> {
     let tell = || {
         let waiting = CheckWaiting {
             name: position.name.clone(),
@@ -544,7 +549,8 @@ async fn wait_for_memory(
         tracing::info!(task = %id, "{waiting}");
         store.record_check_waiting(id, waiting)
     };
-    room::wait_for_memory(supervisor, || step_name(&position.name), cancel, tell).await
+    let step = || step_name(&position.name);
+    room::wait_for_memory(supervisor, step, cancel, turn, tell).await
 }
 
 fn interrupted(check: &str) -> Error {

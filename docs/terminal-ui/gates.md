@@ -61,7 +61,7 @@ At most one exclusive gate runs at a time, over all projects. The default is `fa
 - **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If you stop the daemon, the task ends in an error, like one whose gate runs, and `c` runs its gates again. If the daemon stops unexpectedly, the next one [runs them again by itself](../resume.md#after-the-daemon-stopped-unexpectedly).
 - **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.
 
-While [memory is short](../task-model.md#space-and-memory), the next gate of any task waits in the same way, also without `exclusive`: `test waits for memory`. It starts when there is enough again, or when nothing else of Nook works.
+While [memory is short](../task-model.md#space-and-memory), the next gate of any task waits in the same way, also without `exclusive`: `test waits for memory`. It starts when there is enough again, or when nothing else of Nook works. An exclusive gate lets others take their turn while it waits for memory, and then waits for a turn again.
 
 ## Gates before the agent ends
 
@@ -84,6 +84,7 @@ If the gate does not pass, the agent is told which one it was and how its output
 - **No gate runs once a Git setting changed** since the agent started, because Git could run a program from it outside of the sandbox. The agent ends without being told, and the task ends in an error, [as after every such change](../security-model.md#what-nook-protects).
 - **A note of the agent is not lost.** If the message with which it was about to end has [a note](notes.md), Nook keeps it before it sends the agent back.
 - **Its time belongs to the agent.** It counts toward the `timeout` of the `[[agent]]`, so give the agent more time if these gates are not fast. All of them together get 5 minutes each time, with the time to make the diff and the wait of an [exclusive gate](#exclusive-gates) for its turn, and none gets more than its own `timeout`. If the diff takes longer, for example because a Git filter hangs, no gate runs, the agent ends, and the details say so.
+- **It does not wait for memory.** Its agent works already and would only lose time. So it starts also while [memory is short](../task-model.md#space-and-memory).
 - **It never keeps an agent from ending.** A gate that ran out of time or could not run says nothing to the agent, but the results of the others still count. The details name it with the reason, because it can use up the time of the agent each time. If the daemon does not answer or the project is stopped, the agent ends without any result.
 - **Nothing goes on after the agent.** If the agent is stopped or runs out of time, the gate that runs is stopped with it, and so is Git with its filters while it makes the diff. If one of them cannot be stopped, the task ends in an error, because it could still change or read the files.
 - **It runs outside of [the sandbox](agents.md#the-sandbox) of the agent,** like every gate.

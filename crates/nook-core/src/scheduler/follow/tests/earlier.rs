@@ -455,6 +455,63 @@ async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
 }
 
 #[tokio::test]
+async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has_room() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    let fake = Fake::new();
+    let scheduler = fixture.scheduler.clone();
+    scheduler.supervisor().room().measure_with(fake.clone());
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    fake.says().free = 1_000_000_000;
+
+    // Also those that no branch has. What is merged on GitHub is fetched, and is none.
+    let merges = || {
+        let format = "--batch-check=%(objecttype) %(objectname)";
+        let every = fixture
+            .repo
+            .git(&["cat-file", "--batch-all-objects", format]);
+        let commits = every.lines().filter_map(|it| it.strip_prefix("commit "));
+        let mut args = vec!["rev-list", "--no-walk", "--merges"];
+        args.extend(commits);
+        fixture.repo.git(&args)
+    };
+    let before = merges();
+    // Nook has tried it once this returns.
+    let (pushing, name) = (scheduler.clone(), project());
+    let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
+    pushed.await.unwrap();
+    assert_eq!(merges(), before);
+    let task = fixture.second();
+    assert_eq!((task.push_failed, task.runs), (None, 1));
+
+    // It looks more than once, and wakes nobody. This takes the wake-ups from before away.
+    let woken = async || {
+        let woken = scheduler.0.to_push.notified();
+        timeout(Duration::ZERO, woken).await.is_ok()
+    };
+    woken().await;
+    let mut looks = JoinSet::new();
+    looks.spawn(scheduler.clone().wait_for_room(Duration::from_millis(10)));
+    let asked = fake.says().asked;
+    let look = fake.clone();
+    spawn_blocking(move || {
+        wait_until(LONG, || {
+            let more = look.says().asked - asked;
+            (more > 30).then_some(()).ok_or(more)
+        });
+    })
+    .await
+    .unwrap();
+    assert!(!woken().await);
+    assert!(fixture.is_pushed_next());
+
+    fake.says().free = 5_000_000_000;
+    let _pushes = fixture.push_unasked();
+    fixture.until(|task| task.pull_request.is_some()).await;
+    assert_eq!(fixture.shown_on_github(), "added");
+}
+
+#[tokio::test]
 async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;

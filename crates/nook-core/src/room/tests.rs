@@ -3,22 +3,28 @@ use std::future::{pending, ready};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
+use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use nook_test_support::TempHome;
+use nook_test_support::{TempHome, wait_until};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
 use super::{
-    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, Told, in_home, memory,
-    wait_for_memory,
+    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, Told, free_of, in_home, memory,
+    stat, wait_for_memory,
 };
 use crate::Error;
+use crate::exclusive::Line;
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::{DisplayName, Project, ProjectName};
+use crate::spawn;
 use crate::supervisor::Supervisor;
+
+/// Long enough for everything that ends by itself.
+const LONG: Duration = Duration::from_mins(1);
 
 /// A measure that says what the test wants. Clones share it.
 #[derive(Debug, Clone)]
@@ -232,6 +238,37 @@ fn this_machine_can_be_measured() {
 }
 
 #[test]
+fn as_much_is_free_as_df_says() {
+    let home = TempHome::new();
+    let kilobytes = || Machine.disk(home.path()).unwrap().free / 1024;
+    // Other programs write meanwhile, so what `df` says has to be between what is read before and
+    // after it, once at least.
+    wait_until(LONG, || {
+        let before = kilobytes();
+        let df = spawn::output(Command::new("df").arg("-kP").arg(home.path())).unwrap();
+        let after = kilobytes();
+        let text = String::from_utf8(df.stdout).unwrap();
+        // The columns are: the size, what is used, what is available, and the share in percent.
+        let columns: Vec<_> = text.lines().last().unwrap().split_whitespace().collect();
+        let share = columns.iter().position(|it| it.ends_with('%')).unwrap();
+        let says: u64 = columns[share - 1].parse().unwrap();
+        let read = before.min(after)..=before.max(after) + 1;
+        read.contains(&says).then_some(()).ok_or((read, text))
+    });
+}
+
+#[test]
+fn a_disk_with_more_free_blocks_than_32_bits_can_count_is_not_full() {
+    let mut huge = stat("/").unwrap();
+    huge.f_bavail = 1 << 33;
+    let mut tiny = huge;
+    tiny.f_bavail = 1;
+    let block = free_of(&tiny);
+    assert!(block >= 512, "{block}");
+    assert_eq!(free_of(&huge), block << 33);
+}
+
+#[test]
 fn a_file_can_say_how_much_room_there_is() {
     let home = TempHome::new();
     let file = home.path().join("room");
@@ -266,8 +303,34 @@ async fn wait(
         Ok(())
     };
     let step = || "the gate \"test\"".to_owned();
-    let waited = wait_for_memory(supervisor, step, pin!(cancel), tell).await;
+    let waited = wait_for_memory(supervisor, step, pin!(cancel), &mut None, tell).await;
+    let waited = waited.map(|gave_back| assert!(!gave_back, "it had no turn"));
     (told, waited)
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_exclusive_gate_gives_back_its_turn_only_while_it_waits_for_memory() {
+    let (supervisor, fake) = without_memory();
+    let _itself = supervisor.room().work();
+    let line = Line::default();
+    let join = || line.join(("app".parse().unwrap(), None));
+    let mut turn = Some(join());
+    let next = join();
+    let mut wait = async || {
+        let cancel = pin!(pending());
+        let waited = wait_for_memory(&supervisor, String::new, cancel, &mut turn, || Ok(()));
+        (waited.await.unwrap(), turn.is_some())
+    };
+    assert_eq!(wait().await, (false, true), "nothing else works");
+    assert!(next.waits_for().is_some());
+
+    let _other = supervisor.room().work();
+    let enough = async {
+        sleep(LOOK_AGAIN / 2).await;
+        assert_eq!(next.waits_for(), None, "the next one has the turn");
+        fake.says().is_memory_short = false;
+    };
+    assert_eq!(tokio::join!(wait(), enough).0, (true, false));
 }
 
 #[tokio::test(start_paused = true)]
@@ -361,6 +424,7 @@ async fn a_gate_that_cannot_say_that_it_waits_fails() {
     let (supervisor, _) = without_memory();
     let _others = [supervisor.room().work(), supervisor.room().work()];
     let tell = || Err(Error::other("the store failed"));
-    let waited = wait_for_memory(&supervisor, String::new, pin!(pending()), tell).await;
+    let cancel = pin!(pending());
+    let waited = wait_for_memory(&supervisor, String::new, cancel, &mut None, tell).await;
     assert_eq!(waited.unwrap_err().to_string(), "the store failed");
 }

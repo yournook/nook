@@ -189,7 +189,7 @@ A free slot is not always a good reason to start the next task. Five more limits
 - **Only a task that runs holds back others with the same files.** One in Needs review does not, so the two can still conflict when they are merged. `nook run --after` waits until the other one is done. A conversation with a scope holds others back too.
 - **Two patterns count as the same files if any path could match both,** also if no such file exists. `src/**` and `**/*.rs` do. So do `src/**/*.ts` and `src/**/*.css`, because a pattern also covers a directory with that name. Name directories, such as `src/api/**`, to let two tasks run side by side.
 - **The projects take turns.** At `max_parallel_total`, the free slot goes to the project whose last start is the longest ago. Conversations do not count.
-- **A recheck and an update are refused** while a limit holds the task back, instead of waiting. The task itself does not count as one in Needs review. An update that Nook makes on its own before a push is tried again later.
+- **A recheck and an update are refused** while a limit holds the task back, instead of waiting. The task itself does not count as one in Needs review. An update that Nook makes on its own before a push is tried again later. If there is no room for it, Nook makes no commit for it, and tries it again only when there is.
 
 ### Space and memory
 
@@ -197,10 +197,11 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 
 - **The disk** is short if less than `min_free_disk` is free on a disk that the task writes to: that of the worktrees, that of its temporary files, both in `~/.nook`, or that of the repository, whose Git directory grows. The reason names the disk: `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`. A size is a whole number with `MB`, `GB`, or `TB`, and 1 GB is 1000 MB.
 - **Nook makes room first.** If the disk of the worktrees or of the temporary files is short, it removes [what tasks left behind](security-model.md#what-nook-protects), and then the directories in `reclaim` of `[worktree]` of tasks that nobody uses now, without waiting for the time that they usually stay. It stops as soon as there is enough. It tries this again after a task has ended, and every 10 minutes. If the project has no `reclaim`, the reason says that this is possible.
-- **Memory** is short on macOS if the system calls its state critical. A warning is not enough, because it is normal for minutes while something builds. On Linux, it is short if less than 1 GB is available, or less than a tenth on a machine with less than 10 GB. The limit of a container or of a group (cgroup) counts too, and that of each group around it.
+- **Memory** is short on macOS if the system calls its state critical. A warning is not enough, because it is normal for minutes while something builds. On Linux, it is short if less than 1 GB is available, or less than a tenth on a machine with less than 10 GB. The limit of a container or of a group (cgroup) counts too, and that of each group around it. Files that the system only keeps in memory to read them faster do not count as used, because it gives that memory back when a program needs it.
 - **Nook never waits for memory that only others use.** If no other task and no trial of the gates works, the next task starts although memory is short, because it might wait forever. A conversation does not count, because it can go on for days, nor does a task that waits itself.
-- **A gate also waits for memory,** in the same way as [an exclusive one for its turn](terminal-ui/gates.md#exclusive-gates). It does not wait for space, because its task has begun and only its end can give some back.
+- **A gate also waits for memory,** in the same way as [an exclusive one for its turn](terminal-ui/gates.md#exclusive-gates). It does not wait for space, because its task has begun and only its end can give some back. A gate that runs [before the agent ends](terminal-ui/gates.md#gates-before-the-agent-ends) waits for neither, because it is part of an agent that works already.
 - **Nook looks again every 10 seconds,** but only while something waits for this. After a restart of the daemon, the tasks wait as before.
+- **The reason is that of now.** If there is room again and the task still waits, for a slot for example, it says that instead.
 - **A conversation starts all the same,** and Nook tells you if the disk is short.
 - **What Nook cannot measure counts as enough.** The log of the daemon says so once.
 

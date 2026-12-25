@@ -11,6 +11,9 @@
 //! Nothing here keeps an agent from ending. It ends if a gate cannot run or takes too long, if the
 //! project is stopped, and if it was sent back [`MOST`] times already in the run.
 //!
+//! The gates do not wait while memory is short, see [`crate::room`]. They are part of an agent that
+//! works already, and their time is taken from its time.
+//!
 //! The agent can have changed the Git settings, and a gate runs outside of its sandbox. So they are
 //! compared before each gate as before a check, also before [the diff](diff) is made. If one
 //! changed, no gate runs. The task then ends as after every such change, see [`crate::refs`].

@@ -142,7 +142,8 @@ struct Inner {
     to_start: Notify,
     /// Wakes the one that looks for what tasks left behind, after a task was closed.
     closed: Notify,
-    /// What the machine lacks for queued tasks. Changed only while `running` is locked.
+    /// What the machine lacks for the tasks that wait. What is said of the queued ones changes only
+    /// while `running` is locked.
     held: watch::Sender<Held>,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,

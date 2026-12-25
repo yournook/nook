@@ -98,6 +98,36 @@ fn a_task_waits_for_space_on_the_disk_says_why_and_starts_when_there_is_some() {
 }
 
 #[test]
+fn once_there_is_space_again_a_task_that_still_waits_says_what_holds_it_back_now() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.stdout(&["run", "a prompt"]);
+    fixture.home.set_room(FULL, false);
+    let says = "queued task 2 on the branch nook/2, which waits for space on the disk\n";
+    assert_eq!(fixture.stdout(&["run", "a prompt"]), says);
+
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(settings, "max_parallel_total = 1\n").expect("the settings are written");
+    fixture.home.set_room(ENOUGH, false);
+    let why = "as many tasks run over all projects as max_parallel_total allows, which is 1";
+    fixture.stdout(&["task", "change", "2", "--priority", "urgent"]);
+    for args in [
+        &["status"][..],
+        &["status", "2"],
+        &["status", "--json"],
+        &["status", "2", "--json"],
+    ] {
+        let text = fixture.stdout(args);
+        assert!(text.contains(&format!("waiting because {why}")), "{text}");
+        assert!(!text.contains("space on the disk"), "{text}");
+    }
+
+    fixture.go(1);
+    fixture.go(2);
+    fixture.wait_for("state", &[json!("passed"), json!("passed")]);
+}
+
+#[test]
 fn a_gate_waits_for_memory_and_says_so_until_nothing_else_works() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

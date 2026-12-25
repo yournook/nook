@@ -7,7 +7,8 @@
 //! user is there. In a [stopped](crate::stop) project, nothing starts at all.
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
-//! at the moment, so it is never out of date.
+//! at the moment, so it is never out of date. The reason that is recorded when a task is queued
+//! can be, so nobody is told from it that the machine lacks something, see [`without_lack`].
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -166,6 +167,21 @@ const MEMORY: &str = "memory";
 pub fn lacks(reason: &str) -> Option<&'static str> {
     let is_lacking = |what: &&str| reason.ends_with(&format!("for {what}"));
     [DISK, MEMORY].into_iter().find(is_lacking)
+}
+
+/// The recorded `reason` of a task that still waits, for one who does not know that the machine
+/// lacks anything now. What it lacked when that was recorded may be there again, so it is not
+/// repeated: `waiting for its turn`.
+#[must_use]
+pub fn without_lack(reason: &str) -> String {
+    now(reason, "for its turn")
+}
+
+/// The recorded `reason` of a task that still waits, with `why` it waits now, as [`Hold::why`]
+/// says it, in the place of what the machine lacked then. Any other reason stays as it is.
+pub(crate) fn now(reason: &str, why: &str) -> String {
+    let lacked = lacks(reason).and_then(|what| reason.strip_suffix(&format!("for {what}")));
+    lacked.map_or_else(|| reason.to_owned(), |start| format!("{start}{why}"))
 }
 
 /// What comes between why a conversation has started and what the machine lacks for it.
@@ -583,7 +599,14 @@ mod tests {
                 Hold::Memory => Some("memory"),
                 _ => None,
             };
-            assert_eq!(super::lacks(&format!("waiting {why}")), lacks);
+            let recorded = format!("a retry, which waits {why}");
+            assert_eq!(super::lacks(&recorded), lacks);
+            // Only what the machine lacked is not repeated.
+            let without = match lacks {
+                Some(_) => "a retry, which waits for its turn",
+                None => &recorded,
+            };
+            assert_eq!(super::without_lack(&recorded), without);
             assert_eq!(hold.no_room().reason, text);
         }
         let short = |hold: Hold| hold.no_room().short;

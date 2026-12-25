@@ -6,6 +6,7 @@ use std::time::SystemTime;
 pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, next_start, quiet};
 use nook_core::dependency;
+use nook_core::hold;
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
 use nook_core::queue::Turn;
@@ -227,7 +228,7 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
             .and_then(Turn::same_files_hold)
             .map(|hold| hold.to_string())
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
-            .unwrap_or_else(|| overview.reason.clone()),
+            .unwrap_or_else(|| hold::without_lack(&overview.reason)),
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
         TaskState::Passed => passed_reason(overview, now, names_pull_request),
     };
@@ -732,7 +733,9 @@ mod tests {
     fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that() {
         let no_room = Some(Box::new(full_disk()));
         let mut queued = task(2, TaskState::Queued, "waiting for space on the disk", 1);
-        assert_eq!(reason(&queued, now()), "waiting for space on the disk");
+        // There is room again, and a slot or something else is what it waits for now.
+        assert_eq!(reason(&queued, now()), "waiting for its turn");
+        assert_eq!(fit_reason(&queued, now(), 60, true), "waiting for its turn");
         queued.no_room.clone_from(&no_room);
         let said = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
         assert_eq!(reason(&queued, now()), said);

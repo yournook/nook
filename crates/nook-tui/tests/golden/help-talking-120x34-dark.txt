@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ i           Opens the conversation, or types.                           │
           │ The projects           │ ctrl+g      Stops typing, so nook has the keys. Until then the agent    │─── 1d ─╮
-          │ The line on a card     │             gets them all.                                              │eature… │
-          │ Gates                  │ d           Shows the changes, or goes back.                            │        │
-          │ Approve, reject, drop  │ a           Marks it as decided, for yourself.                          │·PR ────╯
-          │ Talking to the agent   │ f           Ends the conversation. Then the gates run, and if they      │
-          │ GitHub                 │             pass, a PR opens. If you said nothing and nothing changed,  │
-          │ Issues                 │             all is as before.                                           │
-          │ Agents                 │ q           Only leaves. The agent goes on.                             │
-          │ Keys                   │                                                                         │
-          │                        │ ⠹ working   The agent is busy.                                          │
+          │ Groups of projects     │             gets them all.                                              │eature… │
+          │ The line on a card     │ d           Shows the changes, or goes back.                            │        │
+          │ Gates                  │ a           Marks it as decided, for yourself.                          │·PR ────╯
+          │ Approve, reject, drop  │ f           Ends the conversation. Then the gates run, and if they      │
+          │ Talking to the agent   │             pass, a PR opens. If you said nothing and nothing changed,  │
+          │ GitHub                 │             all is as before.                                           │
+          │ Issues                 │ q           Only leaves. The agent goes on.                             │
+          │ Agents                 │                                                                         │
+          │ Keys                   │ ⠹ working   The agent is busy.                                          │
           │                        │ ? undecided The agent is quiet: your turn.                              │
           │                        │ ✓ decided   You pressed a.                                              │
           │                        │                                                                         │
@@ -207,23 +207,23 @@
 12:110-112 dim
 12:114-118 line
 13:10-10 blue on panel
-13:11-11 on surface
-13:12-18 blue on surface bold
-13:19-19 on surface
-13:20-21 blue on surface bold
-13:22-22 on surface
-13:23-25 blue on surface bold
-13:26-26 on surface
-13:27-31 blue on surface bold
-13:32-33 on surface
-13:34-34 on panel
+13:11-34 on panel
 13:35-35 line on panel
 13:36-36 on panel
 13:37-37 yellow on panel bold
 13:38-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
-14:11-34 on panel
+14:11-11 on surface
+14:12-18 blue on surface bold
+14:19-19 on surface
+14:20-21 blue on surface bold
+14:22-22 on surface
+14:23-25 blue on surface bold
+14:26-26 on surface
+14:27-31 blue on surface bold
+14:32-33 on surface
+14:34-34 on panel
 14:35-35 line on panel
 14:36-108 on panel
 14:109-109 blue on panel

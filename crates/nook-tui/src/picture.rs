@@ -358,7 +358,7 @@ fn write_pictures() {
                 ("asked-from-issue", after(details(scheme, size), "o")),
                 ("keys", after(board(scheme, size), " ")),
                 ("help", after(board(scheme, size), "?")),
-                ("help-card", after(board(scheme, size), "?jj")),
+                ("help-card", after(board(scheme, size), "?jjj")),
                 ("help-decisions", after(details(scheme, size), "?")),
                 ("help-keys", after(board(scheme, size), "?k")),
                 ("keys-details", after(details(scheme, size), " ")),
@@ -466,6 +466,7 @@ fn write_pictures() {
                 review_screens(scheme, size),
                 waits_screens(scheme, size),
                 machine_screens(scheme, size),
+                group_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {
                 let scheme = format!("{scheme:?}").to_lowercase();

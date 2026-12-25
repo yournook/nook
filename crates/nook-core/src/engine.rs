@@ -118,7 +118,12 @@ impl Engine {
                 s.look_again_at_accounts().await?;
                 return Ok(Reply::Usage(self.meter.watch(s.accounts())));
             }
+            Request::WatchProjects => return Ok(Reply::Projects(s.watch_projects())),
             Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
+            Request::RefreshProjects => {
+                s.projects_changed();
+                Response::RefreshRequested
+            }
             Request::RefreshUsage => {
                 self.meter.refresh();
                 s.look_again_at_accounts().await?;
@@ -334,10 +339,21 @@ impl Engine {
             Request::AddProject { dir, nook_toml } => {
                 Response::ProjectAdded(s.add_project(dir, nook_toml).await?)
             }
-            Request::RemoveProject { project } => {
-                s.remove_project(project).await?;
-                Response::ProjectRemoved
+            Request::RemoveProject { project } => Response::ProjectRemoved {
+                removed_group: s.remove_project(project).await?,
+            },
+            Request::ArrangeProject {
+                project,
+                name,
+                group,
+            } => Response::ProjectArranged(s.arrange_project(project, name, group).await?),
+            Request::AddGroup { name, projects } => {
+                Response::GroupChanged(s.add_group(name, projects).await?)
             }
+            Request::RenameGroup { group, name } => {
+                Response::GroupChanged(s.rename_group(group, name).await?)
+            }
+            Request::RemoveGroup { group } => Response::GroupChanged(s.remove_group(group).await?),
             Request::StopProject {
                 project,
                 reason,

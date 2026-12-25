@@ -5,16 +5,16 @@
 ▌ 1 app              │rash when the conf… the task changed nothing           1h
 ▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
                      │e customer list as… test: exit code 101               25m
- ●2 api              │oads to a backgrou… agent: exit code 1                 1h
-  ╭─ Project app ──────────────────────────────────────────────────────── ✕ ─╮
-  │ name     app                                                             │s
-  │                                                                          │m
-  │ folder   /code/app                                                       │m
-  │                                                                          │m
-  │  enter save   esc cancel                                                 │
-  ╰──────────────────────────────────────────────────────────────────────────╯m
-                     │
-                     │gger in the mailer  every check passed                 5h
+ ●2 api ╭─ Project app ──────────────────────────────────────────── ✕ ─╮     1h
+    ?2  │ name     app                                                 │
+        │ folder   /code/app                                           │     0s
+  3 webs│                                                              │    21m
+    ✓1  │ group    no group                                            │     8m
+        │ A project is in one group at most. Its board shows the tasks │     1m
+  4 docs│ of its projects together.                                    │
+    no o│                                                              │     1m
+        │  enter save   esc cancel   tab  group                        │
+        ╰──────────────────────────────────────────────────────────────╯     5h
                      │sed feature flags   every check passed                 1d
                      │
                      │
@@ -106,54 +106,51 @@
 6:76-78 dim
 7:1-1 bold
 7:2-2 dim
-7:21-21 bold
-7:22-25 dim
-7:27-28 dim
-7:30-30 dim
-7:32-40 dim
-7:42-47 dim
-7:49-52 dim
-7:54-57 dim
-7:59-59 dim
+7:8-9 bold
+7:11-17 bold
+7:19-21 bold
+7:23-66 bold
+7:68-68 bold
+7:70-71 bold
 7:77-78 dim
-8:2-3 bold
-8:5-11 bold
-8:13-15 bold
-8:17-72 bold
-8:74-74 bold
-8:76-77 bold
-9:2-2 bold
-9:77-77 bold
-9:78-78 dim
-10:2-2 bold
-10:77-77 bold
-10:78-78 dim
-11:2-2 bold
-11:4-9 dim
-11:77-77 bold
-11:78-78 dim
-12:2-2 bold
-12:77-77 bold
-12:78-78 dim
-13:2-2 bold
-13:4-4 reversed
-13:5-9 bold | reversed
-13:10-10 reversed
-13:11-14 bold | reversed
-13:15-15 reversed
-13:18-20 bold
-13:77-77 bold
-14:2-77 bold
-14:78-78 dim
-15:21-21 bold
-16:21-21 bold
-16:22-25 dim
-16:27-28 dim
-16:30-32 dim
-16:34-39 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
+8:3-3 reversed
+8:4-5 bold | reversed
+8:6-6 reversed
+8:8-8 bold
+8:71-71 bold
+9:8-8 bold
+9:10-15 dim
+9:71-71 bold
+9:77-78 dim
+10:2-2 dim
+10:8-8 bold
+10:71-71 bold
+10:76-78 dim
+11:8-8 bold
+11:71-71 bold
+11:77-78 dim
+12:8-8 bold
+12:71-71 bold
+12:77-78 dim
+13:2-2 dim
+13:8-8 bold
+13:71-71 bold
+14:4-5 dim
+14:7-7 dim
+14:8-8 bold
+14:71-71 bold
+14:77-78 dim
+15:8-8 bold
+15:10-10 reversed
+15:11-15 bold | reversed
+15:16-16 reversed
+15:17-20 bold | reversed
+15:21-21 reversed
+15:24-26 bold
+15:37-39 dim
+15:42-46 dim
+15:71-71 bold
+16:8-71 bold
 16:77-78 dim
 17:21-21 bold
 17:22-24 dim

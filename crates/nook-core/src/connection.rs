@@ -22,6 +22,7 @@ use crate::engine::Engine;
 use crate::error::describe;
 use crate::peer::Peer;
 use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
+use crate::scheduler::ProjectsWatcher;
 use crate::subscription::Subscription;
 use crate::task_text::Text;
 use crate::terminal::Attachment;
@@ -146,7 +147,12 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
             Reply::Subscription(subscription) => {
                 return follow(&mut reader, &mut writer, subscription).await;
             }
-            Reply::Usage(watcher) => return show_usage(&mut reader, &mut writer, watcher).await,
+            Reply::Usage(watcher) => {
+                return show_each(&mut reader, &mut writer, Changing::Usage(watcher)).await;
+            }
+            Reply::Projects(watcher) => {
+                return show_each(&mut reader, &mut writer, Changing::Projects(watcher)).await;
+            }
             Reply::Session(attachment) => {
                 let last = async { Response::SessionEnded };
                 return converse(&mut reader, &mut writer, attachment, last).await;
@@ -214,16 +220,35 @@ async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     }
 }
 
-/// Writes the usage whenever it changes, until the client closes the connection.
-async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+/// Something that a client follows as a whole, not by its events.
+enum Changing {
+    Usage(Watcher),
+    Projects(ProjectsWatcher),
+}
+
+impl Changing {
+    /// How it is now, and then each time that it has changed.
+    async fn next(&mut self) -> Response {
+        match self {
+            Self::Usage(watcher) => {
+                let (usages, accounts) = watcher.next().await;
+                Response::Usage { usages, accounts }
+            }
+            Self::Projects(watcher) => Response::Projects(watcher.next().await),
+        }
+    }
+}
+
+/// Writes `what` whenever it changes, until the client closes the connection.
+async fn show_each<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     reader: &mut R,
     writer: &mut W,
-    mut watcher: Watcher,
+    mut what: Changing,
 ) -> io::Result<Closed> {
     let sending = async {
         loop {
-            let (usages, accounts) = watcher.next().await;
-            write_all(writer, &[Response::Usage { usages, accounts }]).await?;
+            let message = what.next().await;
+            write_all(writer, &[message]).await?;
         }
     };
     let mut discard = sink();

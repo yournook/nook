@@ -205,7 +205,7 @@ fn tasks_that_waited_before_the_ui_or_the_daemon_started_are_not_told() {
     terminal.wait_for(LONG, |screen| {
         (!screen.contents().contains("Connection lost")).then_some(())
     });
-    terminal.send(b"2");
+    terminal.send(b"w2\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         (text.contains("nook other") && !text.contains("Connection lost")).then_some(())

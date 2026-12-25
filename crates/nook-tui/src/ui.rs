@@ -1,7 +1,7 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
-use nook_core::project::ProjectName;
+use nook_core::protocol::GroupId;
 use nook_core::pull_request::MergeMethod;
 use nook_core::queue::Priority;
 use nook_core::task::TaskId;
@@ -16,6 +16,7 @@ use crate::form::Row;
 use crate::help::Topic;
 use crate::number::{Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross};
+use crate::project_group::{Card, Entry};
 use crate::select::Place;
 use crate::text::{fit, fit_end, wrap};
 use crate::theme::{Hue, Theme};
@@ -36,11 +37,13 @@ pub(crate) enum Does {
     OpenProjects,
     /// The list of projects.
     Projects,
-    /// Shows a project.
-    Project(ProjectName),
+    /// Shows the board of a project or a group.
+    Show(Entry),
+    /// Hides the projects of a group in the list, or shows them.
+    Fold(GroupId),
     AddProject,
     /// Chooses a task, or opens the one that is chosen.
-    Task(TaskId),
+    Task(Card),
     /// A column of the board.
     Column(Group),
     /// The board as one list.
@@ -63,6 +66,10 @@ pub(crate) enum Does {
     Leave,
     /// Gives a row of a dialog the keys.
     Row(Row),
+    /// Gives the group of a project the keys in its dialog, or else its name.
+    GroupRow(bool),
+    /// Chooses the project of a new task by the number of its space.
+    InProject(u64),
     /// Chooses an agent in a dialog.
     Agent(String),
     /// Chooses how a pull request is merged.
@@ -89,7 +96,8 @@ impl Does {
             Self::Key(_)
                 | Self::Number(_)
                 | Self::OpenProjects
-                | Self::Project(_)
+                | Self::Show(_)
+                | Self::Fold(_)
                 | Self::AddProject
                 | Self::Task(_)
                 | Self::Item(_)
@@ -442,7 +450,7 @@ impl Hits {
 
     pub(crate) fn tasks(&self) -> Vec<(Rect, TaskId)> {
         self.seen(|does| match does {
-            Does::Task(id) => Some(*id),
+            Does::Task(card) => Some(card.task),
             _ => None,
         })
     }

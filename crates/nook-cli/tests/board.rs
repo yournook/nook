@@ -467,8 +467,8 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     assert!(screen.contains("●2 other"), "{screen}");
     assert!(!screen.contains("the task of other"), "{screen}");
 
-    // `2` shows its board and takes the mark away.
-    terminal.send(b"2");
+    // `2` in the list shows its board and takes the mark away.
+    terminal.send(b"w2\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let board = text.contains("the task of other") && text.contains("nook other");
@@ -721,7 +721,7 @@ fn other_was_open_last() -> (Fixture, TestRepo) {
     let other = fixture.add_project("other");
     let terminal = fixture.board(&size(30, 140));
     wait_for_board_of(&terminal, "app");
-    terminal.send(b"2");
+    terminal.send(b"w2\r");
     wait_for_board_of(&terminal, "other");
     leave_and_wait(terminal);
     (fixture, other)
@@ -761,6 +761,42 @@ fn outside_of_a_repository_the_last_open_board_is_first_and_after_its_removal_th
     fixture.nook(&["project", "remove", "other"]);
     let terminal = board_in(&fixture.home, outside);
     wait_for_board_of(&terminal, "app");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first() {
+    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    let _stop = fixture.daemon();
+    let other = fixture.add_project("other");
+    fixture.nook(&["run", "the task of app", "--wait"]);
+    fixture.nook_in(other.path(), &["run", "the task of other", "--wait"]);
+    fixture.nook(&["group", "add", "shop", "app", "other"]);
+    let terminal = fixture.board(&size(30, 140));
+    terminal.wait_for_text(LONG, "the task of app");
+    terminal.send(b"w1\r");
+    terminal.wait_for_text(LONG, "shop group of 2");
+    terminal.wait_for_text(LONG, "the task of other");
+    // The search chooses the card of the second project.
+    let choose_other_and_leave = |terminal: Terminal| {
+        terminal.send(b"/of other\r");
+        terminal.wait_for_text(LONG, "task 1 · other");
+        leave_and_wait(terminal);
+    };
+    choose_other_and_leave(terminal);
+
+    // The next one does not forget it before a card is chosen.
+    let terminal = board_in(&fixture.home, fixture.home.path());
+    terminal.wait_for_text(LONG, "shop group of 2");
+    terminal.wait_for_text(LONG, "the task of other");
+    let last = NookDir::new(fixture.home.nook_dir()).last_project();
+    let last = std::fs::read_to_string(last).expect("it was saved");
+    assert!(last.starts_with("other\ngroup "), "{last}");
+    choose_other_and_leave(terminal);
+
+    fixture.nook(&["group", "remove", "shop"]);
+    let terminal = board_in(&fixture.home, fixture.home.path());
+    terminal.wait_for_text(LONG, "nook other");
     leave_and_wait(terminal);
 }
 
@@ -815,7 +851,7 @@ fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
             .contains("nook other")
             .then_some(())
     });
-    terminal.send(b"1");
+    terminal.send(b"w1\r");
     wait_for_board_of(&terminal, "app");
     leave_and_wait(terminal);
 }

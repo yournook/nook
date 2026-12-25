@@ -36,9 +36,12 @@
 //! [`register`] finds the entry again, with everything stored under its name,
 //! `added_at_ms` included, so that the project returns to its place.
 //!
+//! Projects can be put together in groups, see [`group`].
+//!
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
+pub mod group;
 pub mod protocol;
 
 use std::collections::BTreeMap;
@@ -61,6 +64,7 @@ use crate::git::git;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::private;
+use crate::project::group::{GroupEntry, GroupId, GroupName};
 
 const MAX_NAME_LEN: usize = 64;
 /// The name of a project that has no usable name of its own.
@@ -246,6 +250,8 @@ pub struct Registry {
     unknown: Table,
     #[serde(default)]
     projects: BTreeMap<ProjectName, Entry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<GroupId, GroupEntry>,
 }
 
 /// One project in `projects.toml`.
@@ -260,6 +266,8 @@ struct Entry {
     /// A project that was removed. In milliseconds since the epoch: of two with the
     /// same repository, the later one is restored.
     removed_at_ms: Option<i64>,
+    /// The group that the project is in. It is in none if there is no group with this name.
+    group: Option<GroupId>,
     #[serde(flatten)]
     unknown: Table,
 }
@@ -553,6 +561,7 @@ fn register_with(
             name: display_name.or_else(|| Some(DisplayName::from_folder(folder_name))),
             added_at_ms: Some(now_ms()),
             removed_at_ms: None,
+            group: None,
             unknown: Table::new(),
         };
         let project = entry.project(&name);
@@ -605,8 +614,9 @@ pub fn rename(
     })
 }
 
-/// Makes nook forget the project `name` and returns it. Its entry stays, with a
-/// mark, so that [`register`] finds it again. Nothing else changes: the
+/// Makes nook forget the project `name` and returns it, with the name of its group if it was
+/// the last project there, so that the group is gone too. Its entry stays, with a
+/// mark, so that [`register`] finds it again, then in no group. Nothing else changes: the
 /// repository, the worktrees, and the directories under `~/.nook` stay.
 ///
 /// It does not look at the tasks. Only the
@@ -619,13 +629,21 @@ pub fn rename(
 ///
 /// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails if
 /// the registry cannot be read or written.
-pub(crate) fn unregister(nook: &NookDir, name: &ProjectName) -> Result<Project, Error> {
+pub(crate) fn unregister(
+    nook: &NookDir,
+    name: &ProjectName,
+) -> Result<(Project, Option<GroupName>), Error> {
     let removed_at_ms = Some(now_ms());
-    let project = Registry::change(nook, |registry| {
-        registry.update(name, |entry| entry.removed_at_ms = removed_at_ms)
+    let (project, groups) = Registry::change(nook, |registry| {
+        registry.regroup(|registry| {
+            registry.update(name, |entry| {
+                entry.removed_at_ms = removed_at_ms;
+                entry.group = None;
+            })
+        })
     })?;
     tracing::info!(project = %name, "removed project");
-    Ok(project)
+    Ok((project, groups.into_iter().next()))
 }
 
 /// Re-points the project `name` to the repository that contains `dir`, for
@@ -1534,13 +1552,14 @@ mod tests {
         let project = added(&nook, &repo, Some("Shop"));
         let other = added(&nook, &other, None);
 
-        assert_eq!(unregister(&nook, &project.name).unwrap(), project);
+        let (removed, _) = unregister(&nook, &project.name).unwrap();
+        assert_eq!(removed, project);
 
         let registry = Registry::load(&nook).unwrap();
         for result in [
             registry.find_by_name(&project.name),
             registry.find("Shop"),
-            unregister(&nook, &project.name),
+            unregister(&nook, &project.name).map(|(project, _)| project),
         ] {
             assert!(
                 matches!(result, Err(Error::ProjectNotFound { .. })),

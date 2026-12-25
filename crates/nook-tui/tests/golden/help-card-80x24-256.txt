@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ agent       It works on a branch of its own.    │m
   │ The projects           │ gates       Your commands judge the change.     │m
-  │ The line on a card     │ you         You decide, if something was found. │h
-  │ Gates                  │ PR          ✓ once it can be merged now.        │h
-  │ Approve, reject, drop  │                                                 │m
-  │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it  │h
- W│ GitHub                 │ ?           waits for you                       │
-  │ Issues                 │ ✓           done                                │s
-  │ Agents                 │ ✗ !         did not pass, or had an error       │m
-  │ Keys                   │ · -         not yet, or not needed              │m
-  │                        │ ·           no merge: a rule, or other commits  │m
+  │ Groups of projects     │ you         You decide, if something was found. │h
+  │ The line on a card     │ PR          ✓ once it can be merged now.        │h
+  │ Gates                  │                                                 │m
+  │ Approve, reject, drop  │ ⠹ ▸         runs now; it turns if nook runs it  │h
+ W│ Talking to the agent   │ ?           waits for you                       │
+  │ GitHub                 │ ✓           done                                │s
+  │ Issues                 │ ✗ !         did not pass, or had an error       │m
+  │ Agents                 │ · -         not yet, or not needed              │m
+  │ Keys                   │ ·           no merge: a rule, or other commits  │m
  Q│                        │                                                 │
   │                        │ ▌ ▸         In front of a row: it is chosen.    │m
  R│                        │ ↑ ↓ …       There is more than fits.            │
@@ -82,18 +82,7 @@
 3:77-77 111 on 234
 3:78-78 103
 4:2-2 111 on 234
-4:3-3 on 237
-4:4-6 111 on 237 bold
-4:7-7 on 237
-4:8-11 111 on 237 bold
-4:12-12 on 237
-4:13-14 111 on 237 bold
-4:15-15 on 237
-4:16-16 111 on 237 bold
-4:17-17 on 237
-4:18-21 111 on 237 bold
-4:22-25 on 237
-4:26-26 on 234
+4:3-26 on 234
 4:27-27 241 on 234
 4:28-28 on 234
 4:29-31 223 on 234 bold
@@ -101,7 +90,18 @@
 4:77-77 111 on 234
 4:78-78 103
 5:2-2 111 on 234
-5:3-26 on 234
+5:3-3 on 237
+5:4-6 111 on 237 bold
+5:7-7 on 237
+5:8-11 111 on 237 bold
+5:12-12 on 237
+5:13-14 111 on 237 bold
+5:15-15 on 237
+5:16-16 111 on 237 bold
+5:17-17 on 237
+5:18-21 111 on 237 bold
+5:22-25 on 237
+5:26-26 on 234
 5:27-27 241 on 234
 5:28-28 on 234
 5:29-30 223 on 234 bold

@@ -8,18 +8,18 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ space       Lists what you can do here.                                 │
           │ The projects           │ ?           Explains the words and marks.                               │─── 1d ─╮
-          │ The line on a card     │ enter       Opens what is chosen.                                       │eature… │
-          │ Gates                  │ u           How much of your plan is used.                              │        │
-          │ Approve, reject, drop  │ q esc       Goes one step back.                                         │·PR ────╯
-          │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too.                         │
-          │ GitHub                 │                                                                         │
-          │ Issues                 │ h j k l     Move, like the arrows.                                      │
-          │ Agents                 │ gg G        Go to the first, and to the last.                           │
-          │ Keys                   │ ctrl+d/u    Moves further down, or up.                                  │
+          │ Groups of projects     │ enter       Opens what is chosen.                                       │eature… │
+          │ The line on a card     │ u           How much of your plan is used.                              │        │
+          │ Gates                  │ q esc       Goes one step back.                                         │·PR ────╯
+          │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too.                         │
+          │ Talking to the agent   │                                                                         │
+          │ GitHub                 │ h j k l     Move, like the arrows.                                      │
+          │ Issues                 │ gg G        Go to the first, and to the last.                           │
+          │ Agents                 │ ctrl+d/u    Moves further down, or up.                                  │
+          │ Keys                   │ 0-9         On the board: 1 8 goes to task 18.                          │
           │                        │ / n N       Finds. Then goes on, or back.                               │
           │                        │ :           Takes a command, such as :new.                              │
-          │                        │ ✕           Closes, as a click outside does. The rest can be clicked    │
-          │                        │             too.                                                        │
+          │                        │ ✕           Closes. You can click the rest too.                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
           │                        │ #keys-outside-a-text-field                                              │
@@ -247,32 +247,32 @@
 16:41-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
-17:11-11 on surface
-17:12-15 blue on surface bold
-17:16-33 on surface
-17:34-34 on panel
+17:11-34 on panel
 17:35-35 line on panel
 17:36-36 on panel
 17:37-44 yellow on panel bold
 17:45-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
-18:11-34 on panel
+18:11-11 on surface
+18:12-15 blue on surface bold
+18:16-33 on surface
+18:34-34 on panel
 18:35-35 line on panel
 18:36-36 on panel
-18:37-37 yellow on panel bold
-18:38-38 on panel
-18:39-39 yellow on panel bold
-18:40-40 on panel
-18:41-41 yellow on panel bold
-18:42-108 on panel
+18:37-39 yellow on panel bold
+18:40-108 on panel
 18:109-109 blue on panel
 19:10-10 blue on panel
 19:11-34 on panel
 19:35-35 line on panel
 19:36-36 on panel
 19:37-37 yellow on panel bold
-19:38-108 on panel
+19:38-38 on panel
+19:39-39 yellow on panel bold
+19:40-40 on panel
+19:41-41 yellow on panel bold
+19:42-108 on panel
 19:109-109 blue on panel
 20:10-10 blue on panel
 20:11-34 on panel
@@ -284,7 +284,9 @@
 21:10-10 blue on panel
 21:11-34 on panel
 21:35-35 line on panel
-21:36-108 on panel
+21:36-36 on panel
+21:37-37 yellow on panel bold
+21:38-108 on panel
 21:109-109 blue on panel
 22:10-10 blue on panel
 22:11-34 on panel

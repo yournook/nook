@@ -28,6 +28,7 @@ impl Scheduler {
             let projects = registry.in_order_added().into_iter();
             Ok(ProjectList {
                 projects: projects.map(|it| listed(&registry, it)).collect(),
+                groups: registry.groups(),
                 place: dir.map_or(Place::Elsewhere, |dir| place(&registry, &dir)),
                 home: home(&this.0.nook).map(Path::to_owned),
             })
@@ -65,6 +66,7 @@ impl Scheduler {
     ) -> Result<ListedProject, Error> {
         self.blocking(move |this| {
             let project = project::rename(&this.0.nook, &project, name)?;
+            this.projects_changed();
             Ok(listed(&Registry::load(&this.0.nook)?, project))
         })
         .await
@@ -170,6 +172,7 @@ impl Scheduler {
                 nook_toml,
                 kind_hints,
             } = init::init(&this.0.nook, &dir, None, |_| Ok(nook_toml))?;
+            this.projects_changed();
             let (project, how) = registration.into_parts();
             Ok(AddedProject {
                 project: project.name,
@@ -187,7 +190,7 @@ fn home(nook: &NookDir) -> Option<&Path> {
     nook.root().parent()
 }
 
-fn listed(registry: &Registry, project: Project) -> ListedProject {
+pub(super) fn listed(registry: &Registry, project: Project) -> ListedProject {
     ListedProject {
         label: registry.label(&project),
         project,

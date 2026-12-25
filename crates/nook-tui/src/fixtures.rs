@@ -45,6 +45,7 @@ mod dialogs;
 mod earlier;
 mod fix;
 mod gate;
+mod groups;
 mod input;
 mod issue;
 mod left;

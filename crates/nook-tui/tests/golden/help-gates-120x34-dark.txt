@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ gate        A command in nook.toml that judges a change, such as the    │
           │ The projects           │             tests.                                                      │─── 1d ─╮
-          │ The line on a card     │ on_fail     What happens if it does not pass.                           │eature… │
-          │ Gates                  │ "fail"      The task is Failed.                                         │        │
-          │ Approve, reject, drop  │ "review"    You judge the result. It runs after the other gates passed. │·PR ────╯
-          │ Talking to the agent   │ exclusive   With true, it waits while another such gate runs, in any    │
-          │ GitHub                 │             project.                                                    │
-          │ Issues                 │ no gate     Nothing was checked: you decide.                            │
-          │ Agents                 │                                                                         │
-          │ Keys                   │ settings    ~/.nook/nook.toml is for every project. A project with      │
-          │                        │             gates of its own uses only those.                           │
+          │ Groups of projects     │ on_fail     What happens if it does not pass.                           │eature… │
+          │ The line on a card     │ "fail"      The task is Failed.                                         │        │
+          │ Gates                  │ "review"    You judge the result. It runs after the other gates passed. │·PR ────╯
+          │ Approve, reject, drop  │ exclusive   With true, it waits while another such gate runs, in any    │
+          │ Talking to the agent   │             project.                                                    │
+          │ GitHub                 │ no gate     Nothing was checked: you decide.                            │
+          │ Issues                 │                                                                         │
+          │ Agents                 │ settings    ~/.nook/nook.toml is for every project. A project with      │
+          │ Keys                   │             gates of its own uses only those.                           │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -190,10 +190,7 @@
 10:109-109 blue on panel
 10:118-118 line
 11:10-10 blue on panel
-11:11-11 on surface
-11:12-16 blue on surface bold
-11:17-33 on surface
-11:34-34 on panel
+11:11-34 on panel
 11:35-35 line on panel
 11:36-36 on panel
 11:37-42 yellow on panel bold
@@ -201,7 +198,10 @@
 11:109-109 blue on panel
 11:118-118 line
 12:10-10 blue on panel
-12:11-34 on panel
+12:11-11 on surface
+12:12-16 blue on surface bold
+12:17-33 on surface
+12:34-34 on panel
 12:35-35 line on panel
 12:36-36 on panel
 12:37-44 yellow on panel bold

@@ -4,21 +4,21 @@ aabcccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabdddddddddddddddddddddddbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabeeeeeeeeeeeeeeeeeeeeeeebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabfffffffffffffffffffffffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabgggggggggggggggggggggggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabhhhhhhhhhhhhhhhhhhhhhhhbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabiiiiiiiiiiiiiiiiiiiiiiibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabjjjjjjjjjjjjjjjjjjjjjjjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabkkkkkkkkkkkkkkkkkkkkkkkbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aablllllllllllllllllllllllbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbblllllllllllllllllllllllllllbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbblllllllllllllllllllllllllllbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-aabblllllllllllllllllbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbmmmmmmmmmmmmmmmmmbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -31,19 +31,21 @@ c click: help Some(Columns)
   wheel: help Some(Talking)
 d click: help Some(Projects)
   wheel: help Some(Talking)
-e click: help Some(Card)
+e click: help Some(Groups)
   wheel: help Some(Talking)
-f click: help Some(Gates)
+f click: help Some(Card)
   wheel: help Some(Talking)
-g click: help Some(Talking)
+g click: help Some(Gates)
   wheel: help Some(Talking)
-h click: help Some(GitHub)
+h click: help Some(Talking)
   wheel: help Some(Talking)
-i click: help Some(Issues)
+i click: help Some(GitHub)
   wheel: help Some(Talking)
-j click: help Some(Agents)
+j click: help Some(Issues)
   wheel: help Some(Talking)
-k click: help Some(Keys)
+k click: help Some(Agents)
   wheel: help Some(Talking)
-l click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
+l click: help Some(Keys)
+  wheel: help Some(Talking)
+m click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
   wheel: help Some(Talking)

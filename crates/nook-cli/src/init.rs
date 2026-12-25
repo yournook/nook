@@ -81,11 +81,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
     let mut about_the_file = String::new();
     let mut may_ask = false;
-    let Initialized {
-        registration,
-        nook_toml,
-        kind_hints,
-    } = init::init(&nook, &dir, name, |proposal| {
+    let initialized = init::init(&nook, &dir, name, |proposal| {
         let draft = if !presets.is_empty() {
             about_the_file = kinds(&presets);
             Some(without_asking(proposal, &presets, agent))
@@ -101,23 +97,15 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
             about_the_file = format!("{about_the_file}{NO_GATE}\n");
         }
         Ok(draft)
-    })?;
-    let (Registration::Added(project)
-    | Registration::Restored(project)
-    | Registration::AlreadyRegistered(project)) = &registration;
-    let git_dir = one_line(&project.git_dir.to_string_lossy());
-    let shown = one_line(project.display_name.as_str());
-    match registration {
-        Registration::Added(_) => println!("registered {git_dir} as the project \"{shown}\""),
-        Registration::Restored(_) => {
-            println!(
-                "registered {git_dir} again as the project \"{shown}\", with the tasks it had"
-            );
-        }
-        Registration::AlreadyRegistered(_) => {
-            println!("{git_dir} is already registered as the project \"{shown}\"");
-        }
-    }
+    });
+    // Before anything else is tried or can fail, because the project may be registered now.
+    nook_client::tell_projects_changed(&nook);
+    let Initialized {
+        registration,
+        nook_toml,
+        kind_hints,
+    } = initialized?;
+    say_registered(&registration);
     // What to do about the file comes after the trial, which may show that it has to change.
     let (is_declined, to_do) = match nook_toml? {
         NookToml::NotNeeded => {
@@ -171,6 +159,26 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// Says which project the repository is now.
+fn say_registered(registration: &Registration) {
+    let (Registration::Added(project)
+    | Registration::Restored(project)
+    | Registration::AlreadyRegistered(project)) = registration;
+    let git_dir = one_line(&project.git_dir.to_string_lossy());
+    let shown = one_line(project.display_name.as_str());
+    match registration {
+        Registration::Added(_) => println!("registered {git_dir} as the project \"{shown}\""),
+        Registration::Restored(_) => {
+            println!(
+                "registered {git_dir} again as the project \"{shown}\", with the tasks it had"
+            );
+        }
+        Registration::AlreadyRegistered(_) => {
+            println!("{git_dir} is already registered as the project \"{shown}\"");
+        }
+    }
 }
 
 /// The line that says which kinds of project a file is for.

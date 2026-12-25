@@ -8,6 +8,7 @@ mod patience;
 mod refusal;
 pub mod ssh;
 mod task_text;
+mod tell;
 pub mod text;
 pub mod trial;
 
@@ -42,6 +43,7 @@ pub use refusal::{Refusal, unexpected};
 pub use ssh::Address;
 use ssh::Host;
 pub use task_text::TextReader;
+pub use tell::tell_projects_changed;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 pub const EXIT_ALREADY_RUNNING: u8 = 3;
@@ -173,6 +175,15 @@ impl Connection {
     /// Returns an error if the request cannot be sent.
     pub fn watch_usage(self) -> anyhow::Result<Subscription> {
         self.follow(&Request::WatchUsage)
+    }
+
+    /// Follows the registered projects and their groups. The connection is used up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent.
+    pub fn watch_projects(self) -> anyhow::Result<Subscription> {
+        self.follow(&Request::WatchProjects)
     }
 
     /// Attaches to the session of the interactive task `id` of `project`, whose

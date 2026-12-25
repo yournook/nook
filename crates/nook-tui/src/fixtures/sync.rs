@@ -185,6 +185,93 @@ fn the_board_the_list_and_the_text_look_as_they_are_drawn_here() {
     crate::golden::golden_screens(&crate::golden::ALL, sync_screens);
 }
 
+/// Tells how far the issues of the project with the space `number` are read, of which `waiting`
+/// wait for a person.
+fn tell_waiting(app: &mut App, number: u64, waiting: Option<u64>) {
+    let waiting = waiting.map(|count| (1..=count).map(|at| left_out(52 + at, "A", true)));
+    let issues = waiting.map(|waiting| sync(waiting.collect(), &[]));
+    app.daemon(number, Update::Message(Response::IssueSync { issues }));
+}
+
+/// The board of the group with `app`, `api`, and `web`, whose issues Nook does not read, or in
+/// which so many wait.
+fn group_with(all: [Option<u64>; 3]) -> App {
+    let mut app = all_in_shop(&[("app", vec![]), ("api", vec![]), ("web", vec![])]);
+    for (number, waiting) in (1..).zip(all) {
+        tell_waiting(&mut app, number, waiting);
+    }
+    app
+}
+
+#[test]
+fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
+    for (all, api_fails, says) in [
+        (
+            [Some(0), Some(0), Some(1)],
+            true,
+            "? 1 issue waits for you in web · all read 40s ago",
+        ),
+        (
+            [Some(1), Some(0), Some(1)],
+            true,
+            "? 1 issue waits for you in app · all read 40s ago",
+        ),
+        (
+            [Some(0), Some(0), None],
+            true,
+            "! issues in api last read 40s ago: no gh",
+        ),
+        (
+            [None, Some(0), Some(0)],
+            false,
+            "issues in api read 40s ago",
+        ),
+        (
+            [None, None, Some(3)],
+            false,
+            "? 3 issues wait for you in web",
+        ),
+    ] {
+        let mut app = group_with(all);
+        if api_fails {
+            let issues = Some(IssueSync {
+                problem: Some("no gh".to_owned()),
+                ..sync(vec![], &[])
+            });
+            app.daemon(2, Update::Message(Response::IssueSync { issues }));
+        }
+        let shown = screen(&mut app, WIDE);
+        assert!(shown.contains(says), "no {says:?} in\n{shown}");
+    }
+    let shown = screen(&mut group_with([None, None, None]), WIDE);
+    assert!(!shown.contains("S read now"), "{shown}");
+}
+
+#[test]
+fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() {
+    let mut app = group_with([Some(0), None, Some(1)]);
+    type_keys(&mut app, "S");
+    let project = name("web");
+    assert_eq!(asked(&mut app).0, Request::SyncIssues { project });
+
+    type_keys(&mut app, "A");
+    let shown = screen(&mut app, WIDE);
+    assert!(shown.contains("waits for you on GitHub · web"), "{shown}");
+    // It stays with its project, also if another one has more to say meanwhile.
+    tell_waiting(&mut app, 1, Some(1));
+    tell_waiting(&mut app, 3, Some(0));
+    assert_eq!(app.space_with_issues().project, name("web"));
+    tell_waiting(&mut app, 3, Some(1));
+    type_keys(&mut app, "\n");
+    let expected = Request::PlanAgreement {
+        project: name("web"),
+        number: 53,
+    };
+    assert_eq!(asked(&mut app).0, expected);
+    let shown = screen(&mut app, WIDE);
+    assert!(shown.contains("issue #53 · web"), "{shown}");
+}
+
 /// The second row of the board of no task, where `issues` are read so far.
 fn second_row(issues: IssueSync, width: u16) -> String {
     let mut app = app(Scheme::Plain, vec![]);

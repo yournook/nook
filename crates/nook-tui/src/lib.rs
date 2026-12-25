@@ -30,6 +30,8 @@ mod encode;
 mod field;
 mod form;
 mod form_view;
+mod group_form;
+mod group_task;
 mod help;
 mod help_view;
 mod input;
@@ -49,6 +51,7 @@ mod patch;
 mod preview;
 mod project_form;
 mod project_form_view;
+mod project_group;
 mod projects;
 mod projects_view;
 mod reader;
@@ -125,6 +128,8 @@ enum Message {
     /// What the daemon knows of the usage of each account, and the accounts, or `None` if it is
     /// gone.
     Usage(Option<(Vec<Usage>, AccountList)>),
+    /// The projects and the groups that there are now.
+    Projects(ProjectList),
     /// Something that the details show was read.
     Read(Read),
     /// What the user asked for was done, or was refused.
@@ -148,8 +153,9 @@ enum Message {
 /// this machine.
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the
-/// one that was open last, or else with the first one. `connection` is a connection to the
-/// daemon, which follows that project. The other projects connect on their own.
+/// one that was open last, of a project or a group, or else with that of the first
+/// project. `connection` is a connection to the daemon, which follows that project. The other
+/// projects connect on their own.
 ///
 /// # Errors
 ///
@@ -195,15 +201,14 @@ pub fn run(
     for ListedProject { project, label } in list.projects {
         spaces.insert(&project, label);
     }
-    let (first, unregistered) = match list.place {
+    spaces.take_groups(&list.groups);
+    let (here, unregistered) = match list.place {
         Place::Project(project) => (Some(project), None),
-        Place::Unregistered(folder) => (last::load(&shown_last), Some(folder)),
-        Place::Elsewhere => (last::load(&shown_last), None),
+        Place::Unregistered(folder) => (None, Some(folder)),
+        Place::Elsewhere => (None, None),
     };
-    // If that project is gone, the first one stays shown.
-    if let Some(project) = first {
-        spaces.show(&project);
-    }
+    let saved = last::load(&shown_last);
+    spaces.begin(here.as_ref(), saved.as_ref());
     let followers = Followers {
         last: shown_last,
         access: access.clone(),
@@ -220,6 +225,10 @@ pub fn run(
         let access = access.clone();
         move |sender| daemon::watch_usage(&access, &sender)
     });
+    spawn_to_end_for_good("projects", &sender, {
+        let access = access.clone();
+        move |sender| daemon::watch_projects(&access, &sender)
+    });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             let mut events = Events::new(next_event);
@@ -235,6 +244,8 @@ pub fn run(
             trials: Trials::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
+        // No card is chosen yet, so writing it again would lose whose card was chosen.
+        app.told_open = saved;
         app.keyboard = keyboard;
         app.home = list.home;
         app.machine = address.into();
@@ -279,7 +290,7 @@ impl Long {
 /// What starts the thread that follows the project of a space, at the start and for
 /// each project that is added later.
 struct Followers {
-    /// The file with the project whose board was open last.
+    /// The file with what was open last.
     last: PathBuf,
     access: Access,
     sender: Sender<Message>,
@@ -405,6 +416,7 @@ fn event_loop(
                     app.settle_details();
                 }
                 Message::Usage(None) => app.usage = None,
+                Message::Projects(list) => app.projects_told(&list),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
                 Message::Attached(number, line) => {
@@ -424,6 +436,9 @@ fn event_loop(
             if app.leave {
                 // What was typed before still reaches the agent.
                 pass_on(&mut app, &mut long, todo, followers);
+                if let Some((before, last)) = app.open_at_the_end() {
+                    last::replace(&followers.last, before, &last);
+                }
                 return Ok(());
             }
         }
@@ -452,8 +467,8 @@ mod picture;
 
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
-    if let Some(project) = app.newly_open() {
-        last::save(&followers.last, &project);
+    if let Some(last) = app.newly_open() {
+        last::save(&followers.last, &last);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);

@@ -359,7 +359,7 @@ impl Host {
                 Attempt::Ready(connection) => return Ok(connection),
                 Attempt::OtherVersion {
                     daemon_protocol, ..
-                } if daemon_protocol > PROTOCOL_VERSION => {
+                } if daemon_protocol.cmp(&PROTOCOL_VERSION).is_gt() => {
                     let what = format!(
                         "the daemon on {self} belongs to a newer nook: it speaks protocol \
                          {daemon_protocol}, and the nook on this machine speaks protocol \

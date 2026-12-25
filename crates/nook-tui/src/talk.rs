@@ -1361,7 +1361,10 @@ mod tests {
             assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("did not get this")));
         }
         let shown = text(&render(&mut app, SIZE.0, SIZE.1));
-        assert!(shown.contains("no way to the agent"), "{shown}");
+        assert!(
+            shown.contains("no way to the agent, trying again"),
+            "{shown}"
+        );
         assert!(!shown.contains("has ended"), "{shown}");
 
         let lost_at = app.clock;

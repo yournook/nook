@@ -46,6 +46,7 @@ impl Patience {
             | Request::Attach { .. }
             | Request::Subscribe { .. }
             | Request::WatchUsage
+            | Request::AddAccount { .. }
             | Request::TryGates { .. }
             // The user sets the limit of the teardown, up to days.
             | Request::CleanTask { .. }
@@ -76,6 +77,7 @@ impl Patience {
             | Request::DraftIssue { .. }
             | Request::OpenIssue { .. }
             | Request::RefreshUsage
+            | Request::RemoveAccount { .. }
             | Request::DeleteLogs { .. }
             | Request::FindRepositories { .. }
             | Request::ProposeProject { .. }
@@ -97,6 +99,9 @@ impl Patience {
             | Request::FindProject { .. }
             | Request::RenameProject { .. }
             | Request::ListAgents { .. }
+            | Request::ListAccounts
+            | Request::UseAccount(_)
+            | Request::RenameAccount { .. }
             | Request::RestartDaemon => Some(SHORT),
         })
     }
@@ -175,7 +180,10 @@ mod tests {
     use std::io::Write as _;
     use std::os::fd::OwnedFd;
 
+    use nook_core::account::AccountName;
+    use nook_core::config::Kind;
     use nook_core::task::TaskId;
+    use nook_core::terminal::TerminalSize;
 
     use super::*;
 
@@ -206,6 +214,35 @@ mod tests {
         assert_eq!(limit(stop(true)), None);
         assert_eq!(limit(stop(false)), Some(LONG));
         assert_eq!(limit(Request::Ping), Some(SHORT));
+    }
+
+    #[test]
+    fn a_sign_in_has_no_limit_and_a_sign_out_a_longer_one_than_a_choice() {
+        let limit = |request| Patience::for_answer(&request).0;
+        let kind = "claude-code".parse::<Kind>().unwrap();
+        let name: AccountName = "work".parse().unwrap();
+        let add = Request::AddAccount {
+            kind,
+            name: name.clone(),
+            size: TerminalSize::DEFAULT,
+        };
+        let remove = Request::RemoveAccount {
+            account: kind.into(),
+            without_sign_out: false,
+        };
+        let rename = Request::RenameAccount {
+            account: kind.into(),
+            name,
+        };
+        assert_eq!(limit(add), None);
+        assert_eq!(limit(remove), Some(LONG));
+        for quick in [
+            rename,
+            Request::UseAccount(kind.into()),
+            Request::ListAccounts,
+        ] {
+            assert_eq!(limit(quick), Some(SHORT));
+        }
     }
 
     #[test]

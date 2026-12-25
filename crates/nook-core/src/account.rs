@@ -1,0 +1,733 @@
+//! The accounts with which the agents of one kind work.
+//!
+//! An agent keeps its login in a directory, its home ([`Login`]). Nook gives each further account
+//! a home below `~/.nook/accounts` and names it to the agent when it starts one. It never opens
+//! a login: only the agent signs in and out. The home that the agent finds by itself is the
+//! account `default`. Nook then names no home, because on macOS the agent looks for the login of
+//! a named home in another place, also if it is the same directory.
+//!
+//! `~/.nook/accounts.toml` has the names and which account new agents use. The daemon alone
+//! changes it, and reads it again each time. An account that is being added or removed is marked
+//! there until that is over, so that the next daemon can finish what a killed one began.
+//!
+//! Everything that starts an agent asks [`Accounts::begin`] first. What it returns also keeps the
+//! account from being removed until the agent has ended.
+
+pub(crate) mod event;
+mod file;
+mod list;
+pub(crate) mod sign_in;
+
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::fmt;
+use std::fs;
+use std::io;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use nook_agent::{Kind, Login};
+use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
+use tokio::time::sleep;
+
+use crate::Error;
+use crate::account::event::AccountUsed;
+use crate::account::file::{File, Unfinished};
+use crate::config::{Agent, load_project};
+use crate::environment::Environment;
+use crate::error::describe;
+use crate::paths::NookDir;
+use crate::private;
+use crate::project::Registry;
+use crate::resume::Conversation;
+
+pub use list::{AccountList, AccountReport, Override};
+
+/// The name of the account whose login the agent finds by itself.
+pub const DEFAULT: &str = "default";
+
+/// The most characters of a name, which is in the last row of the board.
+const NAME_LIMIT: usize = 20;
+
+/// How often is looked whether a question that was given up is over.
+const QUESTION_POLL: Duration = Duration::from_millis(10);
+
+/// Names the home of an account, and never changes. On macOS, Claude Code finds a login by the
+/// path of the home, so this is in the path and the name that the user can change is not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct AccountId(u32);
+
+impl fmt::Display for AccountId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:08x}", self.0)
+    }
+}
+
+impl From<AccountId> for String {
+    fn from(id: AccountId) -> Self {
+        id.to_string()
+    }
+}
+
+impl TryFrom<String> for AccountId {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let id = u32::from_str_radix(&text, 16).map(Self).ok();
+        // Only the form in which it is written, because it names a directory.
+        id.filter(|id| id.to_string() == text)
+            .ok_or_else(|| format!("{text:?} is not the ID of an account"))
+    }
+}
+
+/// An account, as requests name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountKey {
+    pub kind: Kind,
+    /// `None` for [`DEFAULT`].
+    #[serde(rename = "account", default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<AccountId>,
+}
+
+/// The account [`DEFAULT`] of a kind.
+impl From<Kind> for AccountKey {
+    fn from(kind: Kind) -> Self {
+        Self { kind, id: None }
+    }
+}
+
+/// The name of an account: letters, digits, spaces, and `-_.@+`, at most 20 of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct AccountName(String);
+
+impl AccountName {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for AccountName {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, String> {
+        let name = name.trim();
+        let is_known = |char: char| char.is_alphanumeric() || " -_.@+".contains(char);
+        let why = if name.is_empty() {
+            "it is blank".to_owned()
+        } else if name.chars().count() > NAME_LIMIT {
+            format!("it has more than {NAME_LIMIT} characters")
+        } else if !name.chars().all(is_known) {
+            "use only letters, digits, spaces, and -_.@+".to_owned()
+        } else if name == DEFAULT {
+            "that is the login that is there without Nook".to_owned()
+        } else {
+            return Ok(Self(name.to_owned()));
+        };
+        Err(format!("invalid account name {name:?}: {why}"))
+    }
+}
+
+impl TryFrom<String> for AccountName {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, String> {
+        name.parse()
+    }
+}
+
+impl From<AccountName> for String {
+    fn from(name: AccountName) -> Self {
+        name.0
+    }
+}
+
+/// The accounts, and who uses them now. Clones share them.
+#[derive(Debug, Clone)]
+pub struct Accounts(Arc<Inner>);
+
+#[derive(Debug)]
+struct Inner {
+    nook: NookDir,
+    /// The one that the `[env]` of a project is applied to.
+    environment: Environment,
+    /// One entry for each agent that runs, and for each question about the usage. Locked also
+    /// while the file is read and changed, so that no agent starts with an account that is just
+    /// being removed.
+    uses: Mutex<Uses>,
+    /// What clients see.
+    list: watch::Sender<AccountList>,
+}
+
+type Uses = Vec<(AccountKey, Purpose)>;
+
+/// What an account is used for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Purpose {
+    /// An agent works with it, so it cannot be removed.
+    Work,
+    /// The agent is asked something, which can be given up.
+    Question,
+    /// It is being added or removed.
+    Change,
+}
+
+/// An account that is in use until this is dropped.
+#[derive(Debug)]
+pub(crate) struct InUse {
+    accounts: Accounts,
+    own: (AccountKey, Purpose),
+    /// What to record about the run. `None` for [`DEFAULT`].
+    pub(crate) used: Option<AccountUsed>,
+    /// `None` for [`DEFAULT`].
+    pub(crate) home: Option<Home>,
+    /// What the agent gets in its environment. It is empty for [`DEFAULT`].
+    pub(crate) variables: BTreeMap<String, String>,
+}
+
+/// The home of an account that a person has added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Home {
+    /// The agent may change what is in there.
+    pub(crate) own: PathBuf,
+    /// That of the account [`DEFAULT`], which is closed to the agent apart from what is shared.
+    pub(crate) default: PathBuf,
+    /// The names of what both homes have.
+    pub(crate) shared: &'static [&'static str],
+}
+
+impl Drop for InUse {
+    fn drop(&mut self) {
+        let mut uses = self.accounts.uses();
+        forget(&mut uses, self.own);
+        self.accounts.show_uses(&uses);
+    }
+}
+
+/// An account that is being added or removed until this is dropped. Clients see it then only if
+/// it can be used, and otherwise as one that is left over.
+#[derive(Debug)]
+pub(crate) struct Changing {
+    accounts: Accounts,
+    key: AccountKey,
+}
+
+impl Drop for Changing {
+    fn drop(&mut self) {
+        let mut uses = self.accounts.uses();
+        forget(&mut uses, (self.key, Purpose::Change));
+        self.accounts.show(&uses);
+    }
+}
+
+/// Takes one entry `own` out of `uses`.
+fn forget(uses: &mut Uses, own: (AccountKey, Purpose)) {
+    if let Some(index) = uses.iter().position(|it| *it == own) {
+        uses.swap_remove(index);
+    }
+}
+
+/// Which account an agent is to use.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Wanted<'a> {
+    /// The one that the user has chosen, for a new conversation.
+    Chosen,
+    /// The one in which this conversation began.
+    Of(&'a Conversation),
+    /// This one, for a question.
+    This(Option<AccountId>),
+}
+
+impl Accounts {
+    /// The accounts in the data directory `nook`. `environment` is the one that the `[env]` of
+    /// each project is applied to.
+    #[must_use]
+    pub fn new(nook: NookDir, environment: Environment) -> Self {
+        let accounts = Self(Arc::new(Inner {
+            nook,
+            environment,
+            uses: Mutex::default(),
+            list: watch::Sender::default(),
+        }));
+        accounts.show(&accounts.uses());
+        accounts
+    }
+
+    fn uses(&self) -> MutexGuard<'_, Uses> {
+        // The list stays valid when a holder panics.
+        self.0.uses.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What clients see, each time that it changes.
+    pub(crate) fn watch(&self) -> watch::Receiver<AccountList> {
+        self.0.list.subscribe()
+    }
+
+    fn load(&self) -> Result<File, Error> {
+        File::load(&self.0.nook.accounts_file())
+    }
+
+    /// Changes the file, unless `change` fails, and tells the clients. The caller holds `uses`.
+    fn change(
+        &self,
+        uses: &Uses,
+        change: impl FnOnce(&mut File) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let mut file = self.load()?;
+        change(&mut file)?;
+        file.save(&self.0.nook.accounts_file())?;
+        self.show(uses);
+        Ok(())
+    }
+
+    /// Tells the clients what is in the file.
+    fn show(&self, uses: &Uses) {
+        let is_changing = |key| uses.contains(&(key, Purpose::Change));
+        let read = self.load();
+        let read = read.and_then(|file| AccountList::of_file(&file, is_changing));
+        self.0.list.send_modify(|list| match read {
+            Ok(accounts) => (list.accounts, list.problem) = (accounts, None),
+            Err(error) => list.problem = Some(describe(&error)),
+        });
+        self.show_uses(uses);
+    }
+
+    /// Tells the clients how many agents use each account.
+    fn show_uses(&self, uses: &Uses) {
+        self.0.list.send_if_modified(|list| {
+            let mut is_changed = false;
+            for account in &mut list.accounts {
+                let own = uses
+                    .iter()
+                    .filter(|it| **it == (account.key, Purpose::Work));
+                let running = own.count();
+                is_changed |= std::mem::replace(&mut account.running, running) != running;
+            }
+            is_changed
+        });
+    }
+
+    /// Whether looking again can tell a client something: a kind has more than one account, or it
+    /// was not known which ones there are.
+    pub(crate) fn may_have_news(&self) -> bool {
+        let list = self.0.list.borrow();
+        list.problem.is_some() || Kind::all().any(|kind| list.has_several(kind))
+    }
+
+    /// The accounts now, after looking again for the variables that decide in place of the
+    /// choice. This reads the settings of every project, so it blocks.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file of the accounts or the list of the projects cannot be read.
+    pub(crate) fn look_again(&self) -> Result<AccountList, Error> {
+        let mut overrides = Vec::new();
+        for kind in Kind::all() {
+            let mut add = |environment: &Environment, project: Option<String>| {
+                overrides.extend(decided_by(kind, environment).map(|variable| Override {
+                    kind,
+                    variable: variable.to_owned(),
+                    project,
+                }));
+            };
+            add(&self.0.environment, None);
+            // Every agent that would get the chosen account counts, also one that is not asked.
+            for program in self.first_agents(kind, |_| true)? {
+                add(&Environment::from_iter(program.own), Some(program.project));
+            }
+        }
+        self.show(&self.uses());
+        self.0.list.send_modify(|list| list.overrides = overrides);
+        let list = self.0.list.borrow().clone();
+        match list.problem {
+            Some(problem) => Err(Error::other(problem)),
+            None => Ok(list),
+        }
+    }
+
+    /// The accounts after one was changed. That was done, so it is no failure if nobody can say
+    /// now what decides in place of the choice.
+    pub(crate) fn after_change(&self) -> AccountList {
+        self.look_again().unwrap_or_else(|error| {
+            let error = describe(&error);
+            tracing::warn!(
+                error,
+                "could not look for what decides about the login of agents"
+            );
+            self.0.list.borrow().clone()
+        })
+    }
+
+    /// Gives an agent of `kind`, which is about to start in `environment`, the account that is
+    /// `wanted`. It is in use until the returned value is dropped.
+    ///
+    /// A variable of the user that decides about the login wins. A new conversation then has the
+    /// account [`DEFAULT`], whose home Nook does not name.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with a text for the user, if the account is not there or something else decides
+    /// about the login of an agent that needs this account. No other account takes its place.
+    pub(crate) fn begin(
+        &self,
+        kind: Kind,
+        wanted: Wanted<'_>,
+        environment: &Environment,
+    ) -> Result<InUse, Error> {
+        let mut in_use = self.uses();
+        let decided = decided_by(kind, environment);
+        let (used, purpose) = match wanted {
+            Wanted::Chosen if decided.is_some() => (None, Purpose::Work),
+            Wanted::Chosen => {
+                let file = self.load()?;
+                (file.chosen(kind)?.map(AccountUsed::from), Purpose::Work)
+            }
+            Wanted::Of(conversation) => {
+                let account = conversation.account.as_ref();
+                let there = account.map(|account| {
+                    let file = self.load()?;
+                    let there = file.ready(kind, account.id).map(AccountUsed::from);
+                    there.ok_or_else(|| Error::other(lost(&file, kind, account)))
+                });
+                (there.transpose()?, Purpose::Work)
+            }
+            Wanted::This(id) => {
+                let there = id.map(|id| {
+                    let file = self.load()?;
+                    file.ready(kind, id).map(AccountUsed::from).ok_or_else(gone)
+                });
+                (there.transpose()?, Purpose::Question)
+            }
+        };
+        let (mut home, mut variables) = (None, BTreeMap::new());
+        if let Some(used) = &used {
+            if let Some(variable) = decided {
+                return Err(Error::other(not_this(variable, &used.name)));
+            }
+            let id = Some(used.id);
+            let (opened, variable) = self.open_home(AccountKey { kind, id }, environment)?;
+            home = Some(opened);
+            variables.extend([variable]);
+        }
+        let id = used.as_ref().map(|used| used.id);
+        let own = (AccountKey { kind, id }, purpose);
+        in_use.push(own);
+        self.show_uses(&in_use);
+        drop(in_use);
+        Ok(InUse {
+            accounts: self.clone(),
+            own,
+            used,
+            home,
+            variables,
+        })
+    }
+
+    /// The home of the account `key` for an agent in `environment`, and the variable that names
+    /// it to the agent. The home then shares the settings that the user has by now.
+    fn open_home(
+        &self,
+        key: AccountKey,
+        environment: &Environment,
+    ) -> Result<(Home, (String, String)), Error> {
+        let (Some(login), Some(id)) = (key.kind.login(), key.id) else {
+            return Err(gone());
+        };
+        let own = self.0.nook.account_home(id);
+        let user = environment.variables().get(OsStr::new("HOME"));
+        let default = user.map_or_default(PathBuf::from).join(key.kind.settings());
+        share(login, &default, &own)?;
+        let path = own.to_str().map(str::to_owned);
+        let path = path.ok_or_else(|| Error::other(format!("{} is not UTF-8", own.display())))?;
+        let home = Home {
+            own,
+            default,
+            shared: login.shared,
+        };
+        Ok((home, (login.home.to_owned(), path)))
+    }
+
+    /// The account that an agent of `kind` needs which gets the one that is `wanted`, as far as
+    /// that is known, also if it cannot be used.
+    pub(crate) fn needed(&self, kind: Kind, wanted: Wanted<'_>) -> Option<AccountUsed> {
+        match wanted {
+            Wanted::Of(conversation) => conversation.account.clone(),
+            Wanted::Chosen => self.load().ok()?.chosen(kind).ok()?.map(AccountUsed::from),
+            Wanted::This(_) => None,
+        }
+    }
+
+    /// Why nobody can go on in `conversation` anymore, if its account was removed.
+    pub(crate) fn removed(&self, conversation: &Conversation) -> Option<String> {
+        let (account, kind) = (conversation.account.as_ref()?, conversation.kind?);
+        // An agent that starts says itself why the file cannot be read.
+        let file = self.load().ok()?;
+        file.ready(kind, account.id)
+            .is_none()
+            .then(|| lost(&file, kind, account))
+    }
+
+    /// Fails, with the reason, if an agent of a project with this `[env]` cannot go on in
+    /// `conversation` because of its account.
+    pub(crate) fn check(
+        &self,
+        conversation: Option<&Conversation>,
+        env: &BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        let account = conversation.and_then(|it| Some((it.account.as_ref()?, it.kind?)));
+        let Some((account, kind)) = account else {
+            return Ok(());
+        };
+        let file = self.load().map_err(|error| describe(&error))?;
+        let Some(there) = file.ready(kind, account.id) else {
+            return Err(lost(&file, kind, account));
+        };
+        match decided_by(kind, &self.0.environment.with_overrides(env)) {
+            Some(variable) => Err(not_this(variable, &there.name)),
+            None => Ok(()),
+        }
+    }
+
+    /// Lets every new agent of a kind use the account `key`.
+    pub(crate) fn choose(&self, key: AccountKey) -> Result<(), Error> {
+        self.change(&self.uses(), |file| file.choose(key))
+    }
+
+    pub(crate) fn rename(&self, key: AccountKey, name: AccountName) -> Result<(), Error> {
+        let id = own(key, "renamed")?;
+        self.change(&self.uses(), |file| file.rename(key.kind, id, name))
+    }
+
+    /// Makes the home of a new account, in which nobody has signed in yet.
+    fn begin_adding(&self, kind: Kind, name: AccountName) -> Result<Changing, Error> {
+        if kind.login().is_none() {
+            let title = kind.title();
+            return Err(Error::other(format!(
+                "Nook does not know how {title} keeps more than one login"
+            )));
+        }
+        let id = crate::operation::random()
+            .map_err(|error| Error::failed("could not make an ID for the account", error))?;
+        let id = AccountId(u32::from_ne_bytes(id));
+        let home = self.0.nook.account_home(id);
+        // Nothing that is there already becomes the home of an account.
+        if home.symlink_metadata().is_ok() {
+            return Err(Error::other("the ID of the account is taken; try again"));
+        }
+        let key = AccountKey { kind, id: Some(id) };
+        let changing = self.begin_change(key, |_, file| file.add(kind, id, name))?;
+        if let Err(error) = private::create_dir(&home) {
+            self.delete(key)?;
+            let what = format!("could not create {}", home.display());
+            return Err(Error::failed(what, error));
+        }
+        Ok(changing)
+    }
+
+    /// Changes the file for the account `key`, which is being added or removed from then on.
+    fn begin_change(
+        &self,
+        key: AccountKey,
+        change: impl FnOnce(&Uses, &mut File) -> Result<(), Error>,
+    ) -> Result<Changing, Error> {
+        let mut uses = self.uses();
+        if uses.contains(&(key, Purpose::Change)) {
+            return Err(Error::other("the account is being added or removed"));
+        }
+        uses.push((key, Purpose::Change));
+        let changed = self.change(&uses, |file| change(&uses, file));
+        // Dropping it locks them.
+        drop(uses);
+        let accounts = self.clone();
+        let changing = Changing { accounts, key };
+        changed.map(|()| changing)
+    }
+
+    /// Notes what is not over yet for the account `key`, or that it is there.
+    fn mark(&self, key: AccountKey, unfinished: Option<Unfinished>) -> Result<(), Error> {
+        let id = own(key, "changed")?;
+        self.change(&self.uses(), |file| {
+            file.entry(key.kind, id)?.unfinished = unfinished;
+            Ok(())
+        })
+    }
+
+    /// Keeps new agents from the account `key`, which is about to be removed. Returns also what
+    /// was not over yet for it. Nobody signs out if `without_sign_out`, also not after a restart.
+    fn begin_removal(
+        &self,
+        key: AccountKey,
+        without_sign_out: bool,
+    ) -> Result<(Changing, Option<Unfinished>), Error> {
+        let id = own(key, "removed")?;
+        let mut before = None;
+        let changing = self.begin_change(key, |uses, file| {
+            let entry = file.entry(key.kind, id)?;
+            if uses.contains(&(key, Purpose::Work)) {
+                return Err(Error::other(format!(
+                    "an agent works with the account {:?}; it can be removed when that has ended",
+                    entry.name.as_str()
+                )));
+            }
+            before = entry.unfinished;
+            entry.unfinished = Some(if without_sign_out {
+                Unfinished::Deleting
+            } else {
+                before.unwrap_or(Unfinished::Removing)
+            });
+            Ok(())
+        })?;
+        Ok((changing, before))
+    }
+
+    /// Deletes the home of `key`, where nobody is signed in, and then forgets the account.
+    fn delete(&self, key: AccountKey) -> Result<(), Error> {
+        self.mark(key, Some(Unfinished::Deleting))?;
+        let id = own(key, "removed")?;
+        let home = self.0.nook.account_home(id);
+        // It follows no link, so what the home shares stays.
+        match fs::remove_dir_all(&home) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                let what = format!("could not delete {}", home.display());
+                return Err(Error::failed(what, error));
+            }
+            _ => {}
+        }
+        self.change(&self.uses(), |file| {
+            file.forget(id);
+            Ok(())
+        })
+    }
+
+    /// Completes once no question is asked with the account `key`.
+    async fn wait_for_questions(&self, key: AccountKey) {
+        while self.uses().contains(&(key, Purpose::Question)) {
+            sleep(QUESTION_POLL).await;
+        }
+    }
+
+    /// How the first agent of `kind` of each project is started, in the order in which the
+    /// projects were added. A project whose settings cannot be read has none. Each is read only
+    /// when it is its turn.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the list of the projects cannot be read.
+    pub(crate) fn programs(&self, kind: Kind) -> Result<impl Iterator<Item = Program>, Error> {
+        self.first_agents(kind, move |agent| {
+            // Until the first release, an agent without a kind counts too, but only if it
+            // probably is of the one that was asked before there were kinds.
+            let says_so = agent.kind.is_some() || kind == Kind::of_template();
+            // A path in the worktree of a task means nothing outside of it.
+            let is_in_worktree =
+                agent.command.contains('/') && !Path::new(&agent.command).is_absolute();
+            says_so && !is_in_worktree
+        })
+    }
+
+    /// The same for the first agent of `kind` that `counts`.
+    fn first_agents(
+        &self,
+        kind: Kind,
+        counts: impl Fn(&Agent) -> bool,
+    ) -> Result<impl Iterator<Item = Program>, Error> {
+        let registry = Registry::load(&self.0.nook)?;
+        let projects = registry.in_order_added().into_iter();
+        Ok(projects.filter_map(move |project| {
+            let (_, loaded) = load_project(&self.0.nook, &project.name).ok()?;
+            let agents = loaded.config.agents.iter();
+            let mut of_kind = agents.filter(|agent| agent.probable_kind() == Some(kind));
+            let agent = of_kind.find(|agent| counts(agent))?;
+            Some(Program {
+                command: agent.command.clone(),
+                environment: self.0.environment.with_overrides(&loaded.config.env),
+                own: loaded.config.env.clone(),
+                project: registry.label(&project),
+            })
+        }))
+    }
+}
+
+/// How the first agent of a kind in a project is started.
+#[derive(Debug)]
+pub(crate) struct Program {
+    pub(crate) command: String,
+    /// The environment of the project.
+    pub(crate) environment: Environment,
+    /// The `[env]` of the project alone.
+    own: BTreeMap<String, String>,
+    /// What people call the project.
+    project: String,
+}
+
+fn gone() -> Error {
+    Error::other("the account is not there anymore")
+}
+
+/// The ID of `key`, or an error if it is that of [`DEFAULT`], which cannot be `changed`.
+fn own(key: AccountKey, changed: &str) -> Result<AccountId, Error> {
+    key.id.ok_or_else(|| {
+        Error::other(format!(
+            "the account {DEFAULT:?} cannot be {changed}, because it is the login that {} has \
+             without Nook",
+            key.kind.title()
+        ))
+    })
+}
+
+/// Why nobody can go on in a conversation of `account`, which is not ready in `file`.
+fn lost(file: &File, kind: Kind, account: &AccountUsed) -> String {
+    let is_there = file.of(kind).any(|it| it.id == account.id);
+    let why = if is_there {
+        "is being removed"
+    } else {
+        "was removed"
+    };
+    let name = account.name.as_str();
+    format!("its last conversation began in the account {name:?}, which {why}")
+}
+
+/// Why an agent cannot work with the account `name`.
+fn not_this(variable: &str, name: &AccountName) -> String {
+    format!(
+        "it needs the account {:?}, but {variable} in its environment decides about the login",
+        name.as_str()
+    )
+}
+
+/// The first variable of `environment` that says with which login an agent of `kind` works, so
+/// that Nook cannot choose one.
+pub(crate) fn decided_by(kind: Kind, environment: &Environment) -> Option<&'static str> {
+    kind.login()?.variables().find(|name| {
+        let value = environment.variables().get(OsStr::new(name));
+        value.is_some_and(|value| !value.is_empty())
+    })
+}
+
+/// Lets `home` share the settings of the user that are in `default` by now, with links. What
+/// `home` has itself stays.
+fn share(login: &Login, default: &Path, home: &Path) -> Result<(), Error> {
+    if !home.is_dir() {
+        return Err(Error::other(format!(
+            "the home of the account is gone: {}",
+            home.display()
+        )));
+    }
+    for name in login.shared {
+        let (from, to) = (default.join(name), home.join(name));
+        if from.exists() && to.symlink_metadata().is_err() {
+            let what = || format!("could not make the link {}", to.display());
+            symlink(&from, &to).map_err(|error| Error::failed(what(), error))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

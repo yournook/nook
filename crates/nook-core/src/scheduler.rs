@@ -35,6 +35,7 @@
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
 
+mod account;
 mod agreement;
 mod check_again;
 mod clean;
@@ -84,6 +85,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use crate::Error;
+use crate::account::Accounts;
 use crate::changes;
 use crate::config::LoadedConfig;
 use crate::environment::Environment;
@@ -123,6 +125,8 @@ struct Inner {
     line: Line,
     /// Where the agents ask before each operation.
     hooks: Hooks,
+    /// Says with which account an agent works.
+    accounts: Accounts,
     /// The tasks that are running, or `None` once closed. Locked while a task
     /// is started, so that no task becomes active after the close.
     running: Mutex<Option<Running>>,
@@ -248,6 +252,7 @@ impl Scheduler {
         let stores = Stores::new(nook.clone());
         Self(Arc::new(Inner {
             hooks: Hooks::new(&nook, stores.clone()),
+            accounts: Accounts::new(nook.clone(), environment.clone()),
             stores,
             nook,
             supervisor,
@@ -503,6 +508,7 @@ impl Scheduler {
                 environment,
                 line,
                 hooks,
+                accounts,
                 ..
             } = &*self.0;
             let temporary = task_dir::create(nook, project, task.id)?;
@@ -512,6 +518,7 @@ impl Scheduler {
                 supervisor,
                 line,
                 hooks,
+                accounts,
                 interrupted,
                 project,
                 git_dir: registered.git_dir,

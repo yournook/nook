@@ -11,6 +11,8 @@
 //! ├── nook.toml                        # the user's settings for every project
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
+//! ├── accounts.toml                     # the accounts of the agents, without a login
+//! ├── accounts/<account-id>/            # the home of an account, where its agent signs in
 //! ├── last-project                      # the project whose board was open last
 //! ├── last-project@<host>               # the same for the daemon of another machine
 //! ├── ssh-<hash>                        # the socket of a login to another machine
@@ -47,6 +49,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::account::AccountId;
 use crate::branch::BranchName;
 use crate::private;
 use crate::project::ProjectName;
@@ -142,6 +145,16 @@ impl NookDir {
     #[must_use]
     pub(crate) fn projects_lock(&self) -> PathBuf {
         self.root.join("projects.toml.lock")
+    }
+
+    /// The names of the accounts and which ones new agents use.
+    pub(crate) fn accounts_file(&self) -> PathBuf {
+        self.root.join("accounts.toml")
+    }
+
+    /// The home of the account `id`, which never moves.
+    pub(crate) fn account_home(&self, id: AccountId) -> PathBuf {
+        self.root.join("accounts").join(id.to_string())
     }
 
     /// The file with the internal name of the project whose board was open last in

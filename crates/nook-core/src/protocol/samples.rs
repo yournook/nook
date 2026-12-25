@@ -1,6 +1,7 @@
 //! The examples of every message. Those of the requests and responses of a feature are in a
 //! file here, and those of its events next to its code. The golden files are made of them.
 
+mod account;
 mod changes;
 mod conversation;
 mod decision;
@@ -53,6 +54,7 @@ impl Samples {
 pub(super) fn features() -> Vec<(&'static str, Samples)> {
     vec![
         // One line for each feature, sorted by name.
+        ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),

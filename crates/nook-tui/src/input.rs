@@ -58,7 +58,7 @@ impl App {
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
         }
-        if self.ends_selection(&event) || self.talk_event(&event) {
+        if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
             return;
         }
         match event {
@@ -102,8 +102,9 @@ impl App {
 
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
-        let has_field =
-            self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
+        let has_field = self.has_dialog()
+            || self.account_dialog.question.is_some()
+            || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         let types = has_field && self.number.is_none() && self.new_project.is_none();
         if !types {
             key.code = half_width(key.code);
@@ -190,7 +191,7 @@ impl App {
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
             KeyCode::Char('v') => self.open_closed(),
-            KeyCode::Char('u') => self.shows_usage = true,
+            KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char('A') => self.open_waiting_issues(),
             KeyCode::Char('S') => self.read_issues_now(),
             KeyCode::Char('w') => self.give_the_list_the_keys(),
@@ -405,7 +406,9 @@ impl App {
             // The field of the dialog behind it cannot be seen.
             return;
         }
-        if self.form.is_some() {
+        if self.shows_usage {
+            self.paste_into_question(pasted);
+        } else if self.form.is_some() {
             self.paste_into_form(pasted);
         } else if self.project_form.is_some() {
             self.paste_into_project_form(pasted);
@@ -484,6 +487,7 @@ impl App {
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),
+            Does::Pick(at) if self.top() == Top::Usage => self.pick_account(at),
             does @ (Does::Row(_)
             | Does::Agent(_)
             | Does::Method(_)
@@ -497,7 +501,7 @@ impl App {
             | Does::Projects
             | Does::Column(_)
             | Does::List
-            | Does::Text(Place::Agent) => {}
+            | Does::Text(Place::Agent | Place::SignIn) => {}
         }
     }
 
@@ -505,7 +509,7 @@ impl App {
     fn close_window(&mut self) {
         match self.top() {
             Top::Help(_) => self.help = None,
-            Top::Usage => self.shows_usage = false,
+            Top::Usage => self.leave_usage(),
             Top::Number => self.number = None,
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
@@ -541,6 +545,9 @@ impl App {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
             Top::Number => return self.scroll_number(rows),
             Top::Agree => return self.scroll_agreement(steps),
+            // The question is about the row, so that stays.
+            Top::Usage if self.account_dialog.question.is_some() => return,
+            Top::Usage => return self.step_account(steps),
             Top::Form => return self.scroll_form(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),

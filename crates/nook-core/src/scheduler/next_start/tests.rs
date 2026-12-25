@@ -426,7 +426,8 @@ fn an_agent_that_only_talked_so_far_is_not_retried_without_its_text() {
             ..created("nook/1")
         };
         let history = History::read(recorded(vec![Event::TaskCreated(first)]));
-        let retry = auto_retry(&task(TaskState::Failed), &history, &config);
+        let accounts = app.scheduler.accounts();
+        let retry = auto_retry(&task(TaskState::Failed), &history, accounts, &config);
         let why = retry.err().map(|error| error.to_string());
         assert_eq!(why.is_none(), starts, "{interactive} {arg}: {why:?}");
         if let Some(why) = why {
@@ -469,7 +470,8 @@ fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
     ]));
     assert_eq!(history.undelivered.last(), Some("left"));
 
-    let retry = auto_retry(&task(TaskState::Error), &history, &loaded.config).unwrap();
+    let (stopped, accounts) = (task(TaskState::Error), app.scheduler.accounts());
+    let retry = auto_retry(&stopped, &history, accounts, &loaded.config).unwrap();
 
     let Runs::Agent(retry, _, goes_on) = retry.runs else {
         panic!("an agent runs");

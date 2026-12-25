@@ -1,0 +1,96 @@
+{
+  "type": "list_accounts"
+}
+{
+  "type": "add_account",
+  "kind": "claude-code",
+  "name": "work",
+  "rows": 24,
+  "cols": 80
+}
+{
+  "type": "use_account",
+  "kind": "claude-code",
+  "account": "00c0ffee"
+}
+{
+  "type": "use_account",
+  "kind": "claude-code"
+}
+{
+  "type": "rename_account",
+  "kind": "claude-code",
+  "account": "00c0ffee",
+  "name": "private"
+}
+{
+  "type": "remove_account",
+  "kind": "claude-code",
+  "account": "00c0ffee",
+  "without_sign_out": false
+}
+{
+  "type": "event",
+  "seq": 60,
+  "task": 7,
+  "recorded_at_ms": 1700000000060,
+  "kind": "account_taken",
+  "data": {
+    "account": {
+      "id": "00c0ffee",
+      "name": "work"
+    }
+  }
+}
+{
+  "type": "event",
+  "seq": 61,
+  "task": 7,
+  "recorded_at_ms": 1700000000061,
+  "kind": "account_taken",
+  "data": {
+    "account": null
+  }
+}
+{
+  "type": "accounts",
+  "accounts": [
+    {
+      "kind": "claude-code",
+      "name": "default",
+      "is_chosen": false,
+      "running": 0,
+      "is_left_over": false
+    },
+    {
+      "kind": "claude-code",
+      "account": "00c0ffee",
+      "name": "work",
+      "is_chosen": true,
+      "running": 2,
+      "is_left_over": true
+    }
+  ],
+  "overrides": [
+    {
+      "kind": "claude-code",
+      "variable": "SOME_KEY",
+      "project": null
+    },
+    {
+      "kind": "claude-code",
+      "variable": "SOME_KEY",
+      "project": "app"
+    }
+  ],
+  "problem": "the file is not there"
+}
+{
+  "type": "account_added",
+  "kind": "claude-code",
+  "account": "00c0ffee",
+  "name": "work",
+  "is_chosen": true,
+  "running": 2,
+  "is_left_over": true
+}

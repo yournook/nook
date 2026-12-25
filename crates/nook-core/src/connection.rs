@@ -17,6 +17,7 @@ use tokio::io::{
 };
 use tokio::task::spawn_blocking;
 
+use crate::account::sign_in::SigningIn;
 use crate::engine::Engine;
 use crate::error::describe;
 use crate::peer::Peer;
@@ -91,7 +92,7 @@ pub(crate) enum Closed {
     /// A subscription could not read the event store. The daemon sent the
     /// error and ended the connection.
     SubscriptionFailed,
-    /// The session that the client was attached to has ended.
+    /// The session or the sign-in that the client was attached to has ended.
     SessionEnded,
     /// The trial that the client started is over, also if the client stopped it.
     TrialOver,
@@ -108,7 +109,7 @@ pub(crate) enum Closed {
 /// when the subscription cannot read the event store.
 ///
 /// A session takes over the connection too, until it ends or the client closes the
-/// connection. So does a trial, which goes on sending while it stops.
+/// connection. So does a sign-in, and a trial, which goes on sending while it stops.
 ///
 /// # Errors
 ///
@@ -147,7 +148,20 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
             }
             Reply::Usage(watcher) => return show_usage(&mut reader, &mut writer, watcher).await,
             Reply::Session(attachment) => {
-                return converse(&mut reader, &mut writer, attachment).await;
+                let last = async { Response::SessionEnded };
+                return converse(&mut reader, &mut writer, attachment, last).await;
+            }
+            Reply::SignIn(SigningIn {
+                attachment,
+                outcome,
+            }) => {
+                let last = async {
+                    let failed =
+                        |error| Response::error(ErrorCode::RequestFailed, describe(&error));
+                    let added = outcome.added().await;
+                    added.map_or_else(failed, Response::AccountAdded)
+                };
+                return converse(&mut reader, &mut writer, attachment, last).await;
             }
             Reply::Trial(trial) => return show_trial(&mut reader, &mut writer, trial).await,
         };
@@ -208,8 +222,8 @@ async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 ) -> io::Result<Closed> {
     let sending = async {
         loop {
-            let usages = watcher.next().await;
-            write_all(writer, &[Response::Usage { usages }]).await?;
+            let (usages, accounts) = watcher.next().await;
+            write_all(writer, &[Response::Usage { usages, accounts }]).await?;
         }
     };
     let mut discard = sink();
@@ -220,11 +234,12 @@ async fn show_usage<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 }
 
 /// Sends what the agent prints and passes on what the client types, until the
-/// session ends or the client closes the connection.
+/// session ends, which the message `last` says, or the client closes the connection.
 async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     reader: &mut BufReader<R>,
     writer: &mut W,
     mut attachment: Attachment,
+    last: impl Future<Output = Response>,
 ) -> io::Result<Closed> {
     let keyboard = attachment.keyboard.clone();
     let showing = async {
@@ -234,7 +249,7 @@ async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
                 pending::<()>().await;
             }
         }
-        write_all(writer, &[Response::SessionEnded]).await?;
+        write_all(writer, &[last.await]).await?;
         Ok(Closed::SessionEnded)
     };
     let typing = async {

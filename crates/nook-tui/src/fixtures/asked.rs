@@ -18,6 +18,7 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
     AgentReport {
         run,
         agent: agent.to_owned(),
+        account: None,
         resumed: false,
         prompt: Some(prompt.to_owned()),
         agent_prompt: Some(whole.to_owned()),

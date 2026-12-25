@@ -6,6 +6,8 @@ use std::time::UNIX_EPOCH;
 use nook_test_support::TempHome;
 use rusqlite::Connection;
 
+use crate::account::Accounts;
+use crate::environment::Environment;
 use crate::event::{AgentNote, Event, RecordedEvent, StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -32,6 +34,10 @@ impl Fixture {
 
     pub(crate) fn open(&self) -> EventStore {
         EventStore::open(&self.nook, &self.project).unwrap()
+    }
+
+    pub(crate) fn accounts(&self) -> Accounts {
+        Accounts::new(self.nook.clone(), Environment::default())
     }
 }
 

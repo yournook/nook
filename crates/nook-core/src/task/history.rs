@@ -14,9 +14,10 @@ use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
 use crate::event::{
-    AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
-    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk,
-    SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
+    AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision,
+    DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
+    RefsChanged, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
+    WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -279,6 +280,11 @@ impl History {
             Event::AgentExtended(added) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.added = added;
+                }
+            }
+            Event::AccountTaken(taken) => {
+                if let Some(last) = self.agent_runs.last_mut() {
+                    last.account = taken.account;
                 }
             }
             Event::NoteLeft(note) => {
@@ -601,9 +607,15 @@ impl History {
             last.session = Some(reported.session.clone());
             let agent = agent_in(self.config.as_ref(), &last.agent);
             let kind = agent.and_then(|agent| agent.kind);
+            let account = last.account.clone();
             self.conversations
-                .report(last.agent.clone(), kind, reported);
+                .report(last.agent.clone(), kind, account, reported);
         }
+    }
+
+    /// The account that the agent of the last run uses, as far as it was recorded.
+    pub(crate) fn account(&self) -> Option<&AccountUsed> {
+        self.agent_runs.last()?.account.as_ref()
     }
 
     /// The conversation in which the agent of the last run that started was, if its ID is

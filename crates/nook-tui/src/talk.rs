@@ -760,7 +760,7 @@ impl App {
     }
 }
 
-fn size_of(area: Rect) -> Option<TerminalSize> {
+pub(crate) fn size_of(area: Rect) -> Option<TerminalSize> {
     Some(TerminalSize {
         rows: NonZeroU16::new(area.height)?,
         cols: NonZeroU16::new(area.width)?,

@@ -2,6 +2,7 @@
 
 use std::time::{Duration, UNIX_EPOCH};
 
+use crate::account::event::samples::sample_account;
 use crate::agent::event::samples::sample_extended;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
@@ -82,6 +83,7 @@ fn sample_details() -> TaskDetails {
         agent_runs: vec![AgentReport {
             run: 1,
             agent: "plain".to_owned(),
+            account: Some(sample_account()),
             resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),

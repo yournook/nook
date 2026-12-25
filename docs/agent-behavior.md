@@ -684,6 +684,20 @@ On macOS the sandbox needed nothing installed.
 without hooks, and adds transcripts under `~/.claude/projects`. Those are not
 changes that Nook makes.
 
+### 1.11 More than one login
+
+With Claude Code 2.1.358, on macOS. **tried**.
+
+- `CLAUDE_CONFIG_DIR=<dir>` has a login of its own. It is the keychain entry
+  `Claude Code-credentials-<hash>`, where `<hash>` is the first 8 hex digits of the
+  SHA-256 of the path in the variable. So a directory that moves has lost its login.
+- Without the variable, the entry is `Claude Code-credentials`. A variable that names
+  `~/.claude` is therefore not the same as none.
+- A conversation cannot go on with another login. `--resume` ends with exit code 1 and
+  `Failed to resume session: This session was started with another account ...`.
+  The flag `--allow-account-switch` permits it, but sends the history of one account
+  with the other. Nook must not use it.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run

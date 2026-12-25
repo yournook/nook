@@ -127,7 +127,7 @@ impl Hits {
         let mut from_above = self.places.iter().rev();
         from_above.find_map(|&(area, ref does)| match does {
             Does::Text(place) => {
-                let beside = u16::from(*place != Place::Agent);
+                let beside = u16::from(!matches!(place, Place::Agent | Place::SignIn));
                 let with_sides = Rect {
                     x: area.x.saturating_sub(beside),
                     width: area.width + 2 * beside,

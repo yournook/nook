@@ -216,6 +216,39 @@ impl FakeCli {
         fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
+    /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign in and out.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_not_sign_out(&self) {
+        fs::write(self.dir.join("cannot-sign-out"), "").expect("the file should be written");
+    }
+
+    /// The home of each run that was to work, in order. It is `default` for a run that got none.
+    /// Only [`Cli::ClaudeCode`] notes it.
+    #[must_use]
+    pub fn homes(&self) -> Vec<String> {
+        self.noted("homes")
+    }
+
+    /// The same for each question about the usage.
+    #[must_use]
+    pub fn asked_homes(&self) -> Vec<String> {
+        self.noted("asked-homes")
+    }
+
+    /// The homes in which it was to sign out, in order.
+    #[must_use]
+    pub fn signed_out(&self) -> Vec<String> {
+        self.noted("signed-out")
+    }
+
+    fn noted(&self, name: &str) -> Vec<String> {
+        let lines = fs::read_to_string(self.dir.join(name)).unwrap_or_default();
+        lines.lines().map(str::to_owned).collect()
+    }
+
     /// Everything that was said to the agent in the conversation of its last run, also in
     /// earlier runs. [`Cli::OpenCode`] does not remember it.
     ///

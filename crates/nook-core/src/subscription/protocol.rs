@@ -30,6 +30,7 @@ pub(crate) mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::{Snapshot, TaskActivity};
+    use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
@@ -109,8 +110,10 @@ pub(crate) mod samples {
             issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
             note: Some("the docs".to_owned()),
+            account: Some(sample_account().id),
             stopped_at_limit: Some(LimitStop {
                 limit: sample_limit(),
+                account: Some(sample_account().id),
                 at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
                 is_last_end: true,
             }),

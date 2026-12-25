@@ -11,14 +11,15 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::account::DEFAULT;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::during::GatesDuring;
 use crate::event::{
-    AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
-    RefChange, Risk, Signal, UpdateConflict, unix_millis,
+    AccountUsed, AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision,
+    DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
+    PushFailed, RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -306,6 +307,9 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
+    /// The account with which the agent works, as it was called then. `None` for the one that
+    /// every agent finds by itself, and until it starts.
+    pub account: Option<AccountUsed>,
     /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
     /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -393,11 +397,22 @@ pub struct OperationsLog {
 }
 
 impl AgentReport {
+    /// What the account of the run was called when its agent started, or `None` before that.
+    #[must_use]
+    pub fn account_name(&self) -> Option<&str> {
+        let has_started = self.operations.source != OperationsSource::NotStarted;
+        match &self.account {
+            Some(account) => Some(account.name.as_str()),
+            None => has_started.then_some(DEFAULT),
+        }
+    }
+
     /// A run whose agent has not started.
     pub(crate) fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
             run,
             agent,
+            account: None,
             resumed: false,
             prompt,
             agent_prompt: None,

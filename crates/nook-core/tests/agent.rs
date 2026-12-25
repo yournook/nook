@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_core::Error;
+use nook_core::account::Accounts;
 use nook_core::activity::Watch;
 use nook_core::agent::{self, AgentRun};
 use nook_core::config::{self, Failure, Kind, Sandbox};
@@ -42,6 +43,7 @@ struct Fixture {
     agent: config::Agent,
     logs: PathBuf,
     hooks: Arc<Hooks>,
+    accounts: Accounts,
 }
 
 impl Fixture {
@@ -87,6 +89,7 @@ impl Fixture {
             },
             logs,
             hooks: Arc::new(Hooks::new(&nook, Stores::new(nook.clone()))),
+            accounts: Accounts::new(nook, Environment::default()),
         }
     }
 
@@ -131,6 +134,7 @@ impl Fixture {
                 hooks: &self.hooks,
                 refs: &RefWatch::default(),
                 watch: &Watch::default(),
+                accounts: &self.accounts,
                 during: None,
             },
             cancel,

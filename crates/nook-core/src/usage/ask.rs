@@ -14,11 +14,10 @@ use tokio::time::timeout;
 
 use super::{Finding, Report};
 use crate::Error;
-use crate::config::{Agent, load_project};
+use crate::account::{AccountKey, Accounts, InUse, Wanted, decided_by};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::paths::NookDir;
-use crate::project::Registry;
 use crate::spawn::spawn;
 use crate::supervisor::{KillOnDrop, ProcessGroup};
 use crate::text::{plain, short_line};
@@ -34,27 +33,30 @@ const GOODBYE: Duration = Duration::from_secs(10);
 /// The most bytes that are read of each output.
 const OUTPUT_LIMIT: u64 = 4 * 1024 * 1024;
 
-/// Asks the first agent of a kind that the user has.
+/// Asks the first agent of a kind that the user has, with one of its accounts.
 #[derive(Debug, Clone)]
 pub(crate) struct Asker {
     pub(crate) nook: NookDir,
-    /// The one that the `[env]` of a project is applied to.
-    pub(crate) environment: Environment,
+    pub(crate) accounts: Accounts,
 }
 
 impl Asker {
-    /// Finds out the usage of `kind`, and calls `begins` if there is an agent to ask. If this
+    /// Finds out the usage of `account`, and calls `begins` if there is an agent to ask. If this
     /// is dropped, what it started is killed.
-    pub(crate) async fn ask(&self, kind: Kind, begins: impl FnOnce()) -> Finding {
-        self.ask_within(TIMEOUT, kind, begins).await
+    pub(crate) async fn ask(
+        &self,
+        account: impl Into<AccountKey>,
+        begins: impl FnOnce(),
+    ) -> Finding {
+        self.ask_within(TIMEOUT, account.into(), begins).await
     }
 
-    async fn ask_within(&self, limit: Duration, kind: Kind, begins: impl FnOnce()) -> Finding {
-        let (nook, environment) = (self.nook.clone(), self.environment.clone());
-        let found = spawn_blocking(move || find(kind, &nook, &environment)).await;
+    async fn ask_within(&self, limit: Duration, key: AccountKey, begins: impl FnOnce()) -> Finding {
+        let (kind, accounts) = (key.kind, self.accounts.clone());
+        let found = spawn_blocking(move || find(key, &accounts)).await;
         let result = match found {
             Ok(Ok(None)) => return Finding::NotUsed,
-            Ok(Ok(Some(question))) => {
+            Ok(Ok(Some((question, _in_use)))) => {
                 begins();
                 question.ask(self.nook.root(), limit).await
             }
@@ -74,16 +76,25 @@ impl Asker {
     }
 }
 
-/// The question for the first agent of `kind` in any project. A project whose settings cannot
-/// be read has none.
-fn find(kind: Kind, nook: &NookDir, environment: &Environment) -> Result<Option<Question>, Error> {
-    let projects = Registry::load(nook)?.in_order_added();
-    Ok(projects.into_iter().find_map(|project| {
-        let (_, loaded) = load_project(nook, &project.name).ok()?;
-        let environment = environment.with_overrides(&loaded.config.env);
-        let mut agents = loaded.config.agents.iter();
-        agents.find_map(|agent| Question::to(agent, kind, &environment))
-    }))
+/// The question for the first agent with the account `key` in any project. An account of Nook is
+/// asked in a project in which nothing else decides about the login, if there is one.
+fn find(key: AccountKey, accounts: &Accounts) -> Result<Option<(Question, InUse)>, Error> {
+    let AccountKey { kind, id } = key;
+    let mut decided = None;
+    let first = accounts.programs(kind)?.find_map(|program| {
+        if id.is_none() || decided_by(kind, &program.environment).is_none() {
+            return Some(program);
+        }
+        decided.get_or_insert(program);
+        None
+    });
+    let Some(program) = first.or(decided) else {
+        return Ok(None);
+    };
+    let in_use = accounts.begin(kind, Wanted::This(id), &program.environment)?;
+    let environment = program.environment.with_overrides(&in_use.variables);
+    let question = Question::to(program.command, kind, environment);
+    Ok(question.map(|question| (question, in_use)))
 }
 
 /// What an agent is asked.
@@ -98,23 +109,12 @@ struct Question {
 }
 
 impl Question {
-    /// The question to `agent`, if it is of this `kind`, which can tell its usage. Until the
-    /// first release, an agent without a kind is asked too, but only if it probably is of the
-    /// one that was asked before there were kinds.
-    fn to(agent: &Agent, kind: Kind, environment: &Environment) -> Option<Self> {
-        let says_so = agent.kind.is_some() || kind == Kind::of_template();
-        if !says_so || agent.probable_kind() != Some(kind) {
-            return None;
-        }
-        let program = &agent.command;
-        // A path in the worktree of a task means nothing outside of it.
-        if program.contains('/') && !Path::new(program).is_absolute() {
-            return None;
-        }
+    /// The question to `program`, if agents of its `kind` can tell their usage.
+    fn to(program: String, kind: Kind, environment: Environment) -> Option<Self> {
         Some(Self {
             title: kind.title(),
-            program: program.clone(),
-            environment: environment.clone(),
+            program,
+            environment,
             query: kind.usage()?,
         })
     }
@@ -260,7 +260,7 @@ mod tests {
     use tokio::time::{advance, pause, resume};
 
     use super::{Asker, GOODBYE, Question, read_all};
-    use crate::config::{Config, ConfigFile, Settings};
+    use crate::account::Accounts;
     use crate::environment::Environment;
     use crate::paths::NookDir;
     use crate::usage::{Finding, Report};
@@ -276,6 +276,12 @@ mod tests {
         home: TempHome,
         repo: TestRepo,
         asker: Asker,
+    }
+
+    fn asker(home: &TempHome, environment: Environment) -> Asker {
+        let nook = NookDir::new(home.nook_dir());
+        let accounts = Accounts::new(nook.clone(), environment);
+        Asker { nook, accounts }
     }
 
     /// The name of the program that has a kind without saying so.
@@ -325,10 +331,7 @@ mod tests {
             repo.commit("initial commit");
             home.register_project("app", repo.path());
             let path = std::env::var("PATH").unwrap();
-            let asker = Asker {
-                nook: NookDir::new(home.nook_dir()),
-                environment: Environment::from_iter([("PATH", path)]),
-            };
+            let asker = asker(&home, Environment::from_iter([("PATH", path)]));
             Self { home, repo, asker }
         }
 
@@ -368,7 +371,7 @@ mod tests {
         }
 
         async fn reason(&self, kind: Kind) -> String {
-            match self.asker.ask_within(LONG, kind, || {}).await {
+            match self.asker.ask_within(LONG, kind.into(), || {}).await {
                 Finding::Unavailable { reason, .. } => reason,
                 other => panic!("{other:?}"),
             }
@@ -522,10 +525,7 @@ mod tests {
         }
 
         let home = TempHome::new();
-        let asker = Asker {
-            nook: NookDir::new(home.nook_dir()),
-            environment: Environment::default(),
-        };
+        let asker = asker(&home, Environment::default());
         let finding = asker.ask(Kind::of_template(), never).await;
         assert_eq!(finding, Finding::NotUsed, "there is no project");
     }
@@ -535,18 +535,10 @@ mod tests {
         let home = TempHome::new();
         let program = home.path().join("other");
         write_executable(&program, "#!/bin/sh\necho \"$1 $OTHER_QUIET 7\"\n");
-        let text = format!(
-            "[[agent]]\nname = \"a\"\ncommand = \"{}\"",
-            program.display()
-        );
-        let settings = Settings::parse(ConfigFile::Home, &text).unwrap();
-        let mut agent = Config::merge(settings, Settings::default())
-            .agents
-            .remove(0);
         let kind = Kind::new(&OTHER_AGENT);
-        agent.kind = Some(kind);
 
-        let question = Question::to(&agent, kind, &Environment::default()).unwrap();
+        let command = program.display().to_string();
+        let question = Question::to(command, kind, Environment::default()).unwrap();
         let report = question.ask(home.path(), LONG).await.unwrap();
         assert_eq!(report.limits[0].percent, 7);
 

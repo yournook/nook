@@ -319,19 +319,17 @@ impl Daemon {
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
+        // No client is served yet, so all that is unfinished is of an earlier daemon.
+        let accounts = self.scheduler.accounts().clone();
+        let unfinished = accounts.unfinished();
+        reclaiming.spawn(accounts.finish(unfinished));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {
             nook: self.nook.clone(),
-            environment: self.environment.clone(),
+            accounts: self.scheduler.accounts().clone(),
         };
-        for kind in self.engine.meter().kinds() {
-            let (meter, asker) = (Arc::clone(self.engine.meter()), asker.clone());
-            metering.spawn(async move {
-                let ask = || asker.ask(kind, || meter.set_asking(kind));
-                meter.run(kind, ask).await;
-            });
-        }
+        metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

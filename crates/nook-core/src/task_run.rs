@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::account::Accounts;
 use crate::agent::{self, AgentRun, Left};
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
@@ -63,6 +64,7 @@ pub(crate) struct TaskRun<'a> {
     /// Where the exclusive checks of every project wait for their turn.
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
+    pub(crate) accounts: &'a Accounts,
     /// Holds `true` once the user has interrupted the task.
     pub(crate) interrupted: &'a watch::Receiver<bool>,
     pub(crate) project: &'a ProjectName,
@@ -132,11 +134,11 @@ impl TaskRun<'_> {
         // the agent starts.
         if !history.is_ready()
             && let Some(conversation) = history.goes_on_in()
-            && let Some(reason) = resume::is_gone(conversation, agent, history.talks()).await
+            && let Some(reason) =
+                resume::is_gone(conversation, agent, self.accounts, history.talks()).await
         {
             let gone = StateChanged::new(TaskState::Preparing, Trigger::ConversationGone, reason)?;
-            store.change_state(task.id, gone)?;
-            return Ok(());
+            return store.change_state(task.id, gone).map(drop);
         }
         let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
@@ -181,6 +183,7 @@ impl TaskRun<'_> {
             conversation: history.goes_on_in(),
             if_gone: if_gone.as_deref(),
             environment: &self.environment_of_agent(task).await?,
+            accounts: self.accounts,
             logs: &self.logs(task),
             hooks: self.hooks,
             refs: &before.heard,

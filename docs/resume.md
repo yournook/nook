@@ -15,6 +15,7 @@ Two commands run the agent of a task again, and so do [`t` and `T` in the termin
 
 - **The agent cannot go on.** It has no [`kind`](terminal-ui/agents.md#the-kind-of-an-agent) or the one of OpenCode, or its `args` have an option that decides about the conversation, such as `--continue`. For Codex, [some other settings](terminal-ui/agents.md#resume-codex) prevent it too.
 - **Its last conversation is not known.** For example, the agent was stopped in its first moments, it ran before Nook kept this, or you do not trust the hooks of Nook in Codex. Nook never takes another conversation instead, such as the last one of the agent.
+- **Its account is gone or cannot be used.** A conversation goes on only in [the account](terminal-ui/accounts.md) in which it began. If you removed that, or a variable in your environment now decides about the login, retry the task.
 - **The record is gone.** The agents keep their conversations in files. Claude Code deletes them after 30 days unless you changed that.
 
 If the record is gone only when the agent starts, the task is Failed, and its reason asks whether to retry it. What you wrote for the resume is kept until an agent gets it, also if you drop the task meanwhile: the next `nook task retry` or `nook task resume` gives it to the agent, and you need not write it again.

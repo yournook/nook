@@ -579,6 +579,7 @@ mod tests {
                 hooks: &Hooks::new(&self.fixture.nook, stores.clone()),
                 refs: &RefWatch::default(),
                 watch: &self.watch,
+                accounts: &self.fixture.accounts(),
                 during: Some(&during),
             };
             let (over, watched) = watch::channel(());

@@ -4,6 +4,7 @@
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
+use crate::account::Accounts;
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
@@ -43,7 +44,8 @@ impl Scheduler {
             this.run_again(&project, id, |task, history, _, config| {
                 check_state(task.state).map_err(|why| refuse(task, &why))?;
                 let talks = history.was_created_to_talk();
-                let retry = go_on(task, history, config, prompt.clone(), talks)?;
+                let accounts = &this.0.accounts;
+                let retry = go_on(task, history, accounts, config, prompt.clone(), talks)?;
                 let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
                 Ok(Again {
                     reason: "the user resumed the task".to_owned(),
@@ -60,6 +62,7 @@ impl Scheduler {
 pub(super) fn go_on(
     task: &Task,
     history: &History,
+    accounts: &Accounts,
     config: &Config,
     prompt: Option<String>,
     talks: bool,
@@ -70,7 +73,10 @@ pub(super) fn go_on(
     }
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
-    check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
+    // First, because the record is in the home of the account.
+    { accounts.check(conversation, &config.env) }
+        .and_then(|()| check(conversation, agent, talks))
+        .map_err(|why| refuse(task, &why))?;
     let without = IfResumed::of(history, agent, talks);
     let prompt = prompt.or(without.prompt);
     if talks {
@@ -145,10 +151,12 @@ mod tests {
             state: TaskState::Error,
             ..task.clone()
         };
+        let accounts = &app.scheduler.0.accounts;
         prompts.map(|prompt| {
             let run = go_on(
                 &task,
                 &history,
+                accounts,
                 &loaded.config,
                 prompt.map(str::to_owned),
                 true,
@@ -161,7 +169,7 @@ mod tests {
                     prompt: run.prompt.clone(),
                 });
                 let config = || Ok(loaded.config.clone());
-                assert_eq!(if_resumed(&stopped, &history, config).ok(), does);
+                assert_eq!(if_resumed(&stopped, &history, accounts, config).ok(), does);
             }
             let run = run.map_err(|error| error.to_string())?;
             assert!(run.interactive);

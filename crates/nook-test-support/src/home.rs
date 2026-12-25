@@ -109,7 +109,8 @@ impl TempHome {
 
     /// Builds a command to run with this home as its whole environment:
     /// `HOME` and `XDG_CONFIG_HOME` point inside the home, `NOOK_LOG` and
-    /// `CODEX_HOME` are removed, and Git is isolated as by [`isolate_git`]. A
+    /// every variable that names a login of an agent are removed, and Git is
+    /// isolated as by [`isolate_git`]. A
     /// daemon that the command starts stops when this process is gone, also when
     /// it was killed (`NOOK_STOP_WITH_PID`). Nook asks nobody for a newer version
     /// (`NOOK_NO_UPDATE_CHECK`).
@@ -123,6 +124,11 @@ impl TempHome {
             .env("NOOK_NO_UPDATE_CHECK", "1")
             .env_remove("CODEX_HOME")
             .env_remove("NOOK_LOG");
+        // The login of whoever runs the tests decides nothing.
+        let logins = nook_agent::Kind::all().filter_map(|kind| kind.login());
+        for variable in logins.flat_map(nook_agent::Login::variables) {
+            command.env_remove(variable);
+        }
         command
     }
 

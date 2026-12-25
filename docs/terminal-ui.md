@@ -27,6 +27,7 @@ Each feature has a page of its own:
 
 - [The board](terminal-ui/board.md): the groups, the marks on a card, whose turn it is, the keys, and the messages
 - [The usage of your agents](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
+- [Several accounts](terminal-ui/accounts.md): add an account of Claude Code or Codex, and choose which one new agents use
 - [Resume or retry](terminal-ui/resume.md): let the agent of a stopped task go on, in the same conversation or in a new one
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked

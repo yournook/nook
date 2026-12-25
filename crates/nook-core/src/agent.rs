@@ -25,6 +25,7 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::account::{Accounts, InUse, Wanted};
 use crate::activity::Watch;
 use crate::config::{self, Failure, PROMPT};
 use crate::during::{self, During};
@@ -81,6 +82,8 @@ pub struct AgentRun<'a> {
     /// The environment of the project, with its `[env]` applied. Nook adds the options that
     /// keep Git from pushing before.
     pub environment: &'a Environment,
+    /// Says with which account the agent works.
+    pub accounts: &'a Accounts,
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: &'a Path,
@@ -468,7 +471,8 @@ async fn begin(
         loop {
             // Again after each wait, which can be long.
             if let Some(conversation) = run.conversation
-                && let Some(reason) = resume::is_gone(conversation, run.agent, talks).await
+                && let Some(reason) =
+                    resume::is_gone(conversation, run.agent, run.accounts, talks).await
                 && !run.start_anew(&reason)
             {
                 let gone = Trigger::ConversationGone;
@@ -524,7 +528,7 @@ async fn lost(
     if status.success() || asking?.is_heard() {
         return None;
     }
-    resume::was_lost(conversation, run.agent, talks, run.logs).await
+    resume::was_lost(conversation, run.agent, run.accounts, talks, run.logs).await
 }
 
 /// What to record if the agent of `run`, which can talk through `asking`, has ended without a
@@ -643,6 +647,30 @@ fn end(
     Ok(change.with_usage_limit(limit).with_failure(failure))
 }
 
+/// Takes the account with which the agent of `run` works: that of its conversation, or the one
+/// that the user has chosen for a new one. It is recorded before the agent starts. An agent
+/// without a kind gets one too if its command is known, or it would use the login that the user
+/// has just switched away from.
+fn take_account(store: &mut EventStore, run: &AgentRun<'_>) -> Result<Option<InUse>, Error> {
+    let kind = run.agent.probable_kind();
+    let Some(kind) = kind.filter(|kind| kind.login().is_some()) else {
+        return Ok(None);
+    };
+    let wanted = run.conversation.map_or(Wanted::Chosen, Wanted::Of);
+    let account = run.accounts.begin(kind, wanted, run.environment);
+    let used = match &account {
+        Ok(account) => Some(account.used.clone()),
+        // The run then says which account it needed, if that is known.
+        Err(_) => run.accounts.needed(kind, wanted).map(Some),
+    };
+    if let Some(used) = used
+        && store.history(run.task.id)?.account() != used.as_ref()
+    {
+        store.record_account(run.task.id, used)?;
+    }
+    account.map(Some)
+}
+
 /// The command of the agent with `args`, in which `prompt` replaces `{prompt}`, and with what
 /// the adapter of its kind adds, which is recorded. An agent without a kind gets nothing else.
 ///
@@ -657,6 +685,11 @@ async fn command<'h, 'a>(
 ) -> Result<(StepCommand<'h>, Option<Asking<'a>>), Error> {
     let new = operation::new_uuid()
         .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
+    let account = take_account(store, run)?;
+    let environment = match &account {
+        Some(account) => run.environment.with_overrides(&account.variables),
+        None => run.environment.clone(),
+    };
     let conversation = match run.conversation {
         Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
         None => nook_agent::Conversation::New(&new),
@@ -666,8 +699,8 @@ async fn command<'h, 'a>(
             kind.start(&StartContext {
                 args,
                 sandbox: run.agent.sandbox.as_ref(),
-                environment: run.environment.variables(),
-                temporary: run.environment.temporary().map(|dir| Temporary {
+                environment: environment.variables(),
+                temporary: environment.temporary().map(|dir| Temporary {
                     dir,
                     mark: task_dir::MARK,
                 }),
@@ -686,7 +719,10 @@ async fn command<'h, 'a>(
     let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
     let mut asking = if asks {
         let rules = store.history(run.task.id)?.forbidden();
-        let guard = guard(rules, run, host.is_some()).await?;
+        let mut guard = guard(rules, run, host.is_some()).await?;
+        if let Some(home) = account.as_ref().and_then(|account| account.home.clone()) {
+            guard.open(&home);
+        }
         let (refs, watch) = (run.refs.clone(), run.watch.clone());
         let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs, watch)?;
         Some(asking)
@@ -729,11 +765,12 @@ async fn command<'h, 'a>(
                 (Arg::User(arg), None) => (!arg.contains(PROMPT)).then_some(arg),
             }),
     );
-    let environment = run.environment.with_overrides(&start.env);
+    let environment = environment.with_overrides(&start.env);
     let mut command = run
         .surroundings(&environment)
         .apply(command, "agent", host)?;
     command.is_agent = true;
+    command.account = account;
     Ok((command, asking))
 }
 
@@ -803,11 +840,12 @@ mod tests {
     use nook_agent::Kind;
     use nook_test_support::{FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo};
 
-    use super::{AgentRun, Left, converse, failure};
+    use super::{AgentRun, Left, converse, failure, take_account};
     use crate::Error;
+    use crate::account::AccountId;
     use crate::config::{Agent, ConfigFile, Failure};
     use crate::environment::Environment;
-    use crate::event::{Event, RefsChanged, TaskCreated};
+    use crate::event::{AccountUsed, Event, RefsChanged, TaskCreated};
     use crate::note::FORM;
     use crate::operation::{Hooks, RefWatch, log};
     use crate::resume::Conversation;
@@ -866,6 +904,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            accounts: &fixture.accounts(),
             during: None,
         };
         let supervisor = Supervisor::new();
@@ -966,6 +1005,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            accounts: &fixture.accounts(),
             during: None,
         };
         let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
@@ -1028,6 +1068,139 @@ mod tests {
         assert_eq!(left_after(kind, &steps, true, false).await, nothing);
     }
 
+    #[test]
+    fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_kind() {
+        let fixture = Fixture::new();
+        let id = AccountId::try_from("0000000a".to_owned()).unwrap();
+        fs::create_dir_all(fixture.nook.account_home(id)).unwrap();
+        let accounts = "[chosen]\nclaude-code = \"0000000a\"\n\
+                        [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+        fs::write(fixture.nook.accounts_file(), accounts).unwrap();
+        let claude: Option<Kind> = Some("claude-code".parse().unwrap());
+        let mut store = fixture.open();
+        let (host, _terminal) = channel();
+        for (nr, (kind, command, takes, records)) in [
+            (None, "claude", true, true),
+            (claude, "wrapper", true, true),
+            // Nobody knows what it is.
+            (None, "wrapper", false, false),
+            // Its kind has only the login that it finds by itself.
+            (Some("codex".parse().unwrap()), "codex", true, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let created = created(&format!("nook/{nr}"));
+            let task = store.create_task(|_| created).unwrap();
+            let agent = Agent {
+                name: "fake".to_owned(),
+                kind,
+                prompt: "{task}".to_owned(),
+                command: command.to_owned(),
+                args: Vec::new(),
+                interactive_args: None,
+                sandbox: None,
+                timeout: Duration::from_secs(60),
+                file: ConfigFile::Project,
+            };
+            let run = AgentRun {
+                task: &task,
+                project: &fixture.project,
+                agent: &agent,
+                prompt: None,
+                conversation: None,
+                if_gone: None,
+                environment: &Environment::default(),
+                logs: &fixture.nook.task_logs(&fixture.project, task.id),
+                hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+                refs: &RefWatch::default(),
+                watch: &host.watch.clone(),
+                accounts: &fixture.accounts(),
+                during: None,
+            };
+            let before = store.events(task.id).unwrap().len();
+
+            // The second time, there is nothing new to record.
+            for _ in 0..2 {
+                let account = take_account(&mut store, &run).unwrap();
+                assert_eq!(account.is_some(), takes, "{kind:?} {command}");
+            }
+
+            let recorded = store.events(task.id).unwrap().len() - before;
+            assert_eq!(recorded, usize::from(records), "{kind:?} {command}");
+            let history = store.history(task.id).unwrap();
+            let name = history.account().map(|account| account.name.as_str());
+            assert_eq!(name, records.then_some("work"), "{kind:?} {command}");
+        }
+    }
+
+    #[test]
+    fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
+        let fixture = Fixture::new();
+        let claude: Kind = "claude-code".parse().unwrap();
+        let account = AccountUsed {
+            id: "0000000b".to_owned().try_into().unwrap(),
+            name: "gone".parse().unwrap(),
+        };
+        let conversation = Conversation {
+            agent: "fake".to_owned(),
+            kind: Some(claude),
+            session: SESSION.to_owned(),
+            transcript: None,
+            account: Some(account),
+        };
+        // The account has no home, and that of the conversation is not there at all.
+        let file = "[chosen]\nclaude-code = \"0000000a\"\n\
+                    [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+        let mut store = fixture.open();
+        let (host, _terminal) = channel();
+        let agent = Agent {
+            name: "fake".to_owned(),
+            kind: Some(claude),
+            prompt: "{task}".to_owned(),
+            command: "claude".to_owned(),
+            args: Vec::new(),
+            interactive_args: None,
+            sandbox: None,
+            timeout: Duration::from_secs(60),
+            file: ConfigFile::Project,
+        };
+        for (nr, (conversation, file, expected)) in [
+            (None, file, Some("work")),
+            (Some(&conversation), file, Some("gone")),
+            // Nobody knows which one was chosen.
+            (None, "account = 7", None),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            fs::write(fixture.nook.accounts_file(), file).unwrap();
+            let created = created(&format!("nook/{nr}"));
+            let task = store.create_task(|_| created).unwrap();
+            let run = AgentRun {
+                task: &task,
+                project: &fixture.project,
+                agent: &agent,
+                prompt: None,
+                conversation,
+                if_gone: None,
+                environment: &Environment::default(),
+                logs: &fixture.nook.task_logs(&fixture.project, task.id),
+                hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+                refs: &RefWatch::default(),
+                watch: &host.watch.clone(),
+                accounts: &fixture.accounts(),
+                during: None,
+            };
+
+            take_account(&mut store, &run).unwrap_err();
+
+            let history = store.history(task.id).unwrap();
+            let name = history.account().map(|account| account.name.as_str());
+            assert_eq!(name, expected);
+        }
+    }
+
     const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
     /// A record in which something was said.
@@ -1084,6 +1257,7 @@ mod tests {
             kind,
             session: SESSION.to_owned(),
             transcript: Some(record),
+            account: None,
         };
         let (host, _terminal) = channel();
         let run = AgentRun {
@@ -1098,6 +1272,7 @@ mod tests {
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
+            accounts: &fixture.accounts(),
             during: None,
         };
         let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));

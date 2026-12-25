@@ -1,5 +1,6 @@
 //! Command-line interface for nook.
 
+mod account;
 mod board;
 mod daemon;
 mod hook;
@@ -66,6 +67,11 @@ enum Command {
     Issue {
         #[command(subcommand)]
         action: issue::IssueCommand,
+    },
+    /// Manage the accounts with which Claude Code and Codex work.
+    Account {
+        #[command(subcommand)]
+        action: account::AccountCommand,
     },
     /// Manage the nook daemon.
     Daemon {
@@ -155,6 +161,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
         Some(Command::Project { action }) => project::run(daemon, action)?,
         Some(Command::Task { action }) => task::run(daemon, action)?,
         Some(Command::Issue { action }) => issue::run(daemon, action)?,
+        Some(Command::Account { action }) => account::run(daemon, action)?,
         Some(Command::Daemon { action }) => return daemon::run(action),
         Some(Command::Itself { action }) => update::run(action)?,
         Some(Command::Hook(args)) => return hook::run(&args),

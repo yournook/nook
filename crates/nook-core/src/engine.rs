@@ -113,12 +113,29 @@ impl Engine {
                 task,
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
-            Request::WatchUsage => return Ok(Reply::Usage(self.meter.watch())),
+            Request::WatchUsage => {
+                // The client says also elsewhere than in the dialog which login new agents use.
+                s.look_again_at_accounts().await?;
+                return Ok(Reply::Usage(self.meter.watch(s.accounts())));
+            }
             Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
             Request::RefreshUsage => {
                 self.meter.refresh();
+                s.look_again_at_accounts().await?;
                 Response::RefreshRequested
             }
+            Request::ListAccounts => Response::Accounts(s.list_accounts().await?),
+            Request::AddAccount { kind, name, size } => {
+                return Ok(Reply::SignIn(s.add_account(kind, name, size).await?));
+            }
+            Request::UseAccount(account) => Response::Accounts(s.use_account(account).await?),
+            Request::RenameAccount { account, name } => {
+                Response::Accounts(s.rename_account(account, name).await?)
+            }
+            Request::RemoveAccount {
+                account,
+                without_sign_out,
+            } => Response::Accounts(s.remove_account(account, without_sign_out).await?),
             Request::Run(new) => s.request(new).await?.into(),
             Request::RunAll {
                 project,

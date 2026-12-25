@@ -303,7 +303,7 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str
 
 /// Draws what the agent has on its `screen`. `marks` has the cells of each row that are
 /// selected, if any are.
-fn draw_screen(
+pub(crate) fn draw_screen(
     canvas: &mut Canvas<'_>,
     theme: Theme,
     area: Rect,

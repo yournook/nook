@@ -1,0 +1,231 @@
+ nook app  ? help                                                                               1 need you  0/4 running
+                     │
+  Projects           │ Queued 0   Working              0   Needs you                1   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │╭─ Resume task 1? ───────────────────────────────────────────────────── ✕ ─╮
+▌   ?1               ││ Task number 1                                                            │
+                     ││                                                                          │
+                     ││ The usage limit of default ends 11:00, and a resume before that stops    │
+                     ││ again. A new conversation uses work.                                     │
+                     ││ What the agent changed so far is kept.                                   │
+                     ││ The conversation goes on: the agent remembers it.                        │
+                     ││ It is told how the task stands, and what you write.                      │
+                     ││ An empty field lets it go on from where it stopped.                      │
+                     ││ esc, then T, starts a new conversation instead.                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││ agent   claude  has the conversation                                     │
+                     ││                                                                          │
+                     ││                                                                          │─────────────────────╮
+                     ││  enter resume   esc cancel   ctrl+j new line                             │                     │
+                     │╰──────────────────────────────────────────────────────────────────────────╯                     │
+                     ││                                                                                                │
+                     ││ Task number 1 with a second line                                                               │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   i talk   t resume            claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:95-95 reversed
+0:96-96 bold | reversed
+0:97-97 reversed
+0:98-101 bold | reversed
+0:102-102 reversed
+0:103-105 bold | reversed
+0:106-106 reversed
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:84-84 bold
+2:88-92 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:22-23 bold
+4:25-30 bold
+4:32-35 bold
+4:37-38 bold
+4:40-92 bold
+4:94-94 bold
+4:96-97 bold
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:21-21 dim
+5:22-22 bold
+5:24-27 bold
+5:29-34 bold
+5:36-36 bold
+5:97-97 bold
+6:21-21 dim
+6:22-22 bold
+6:97-97 bold
+7:21-21 dim
+7:22-22 bold
+7:24-26 bold
+7:28-32 bold
+7:34-38 bold
+7:40-41 bold
+7:43-49 bold
+7:51-54 bold
+7:56-61 bold
+7:63-65 bold
+7:67-67 bold
+7:69-74 bold
+7:76-81 bold
+7:83-86 bold
+7:88-92 bold
+7:97-97 bold
+8:21-21 dim
+8:22-22 bold
+8:24-29 bold
+8:31-31 bold
+8:33-35 bold
+8:37-48 bold
+8:50-53 bold
+8:55-59 bold
+8:97-97 bold
+9:21-21 dim
+9:22-22 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:24-25 dim
+12:27-31 dim
+12:33-37 dim
+12:39-42 dim
+12:44-45 dim
+12:47-48 dim
+12:50-51 dim
+12:53-56 dim
+12:58-62 dim
+12:64-65 dim
+12:67-74 dim
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:24-27 dim
+13:29-32 dim
+13:34-35 dim
+13:37-42 dim
+13:44-44 dim
+13:46-48 dim
+13:50-61 dim
+13:63-70 dim
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:24-28 dim
+24:40-42 dim
+24:44-46 dim
+24:48-59 dim
+24:97-97 bold
+25:21-21 dim
+25:22-22 bold
+25:97-97 bold
+26:21-21 dim
+26:22-22 bold
+26:97-97 bold
+27:21-21 dim
+27:22-22 bold
+27:24-24 reversed
+27:25-29 bold | reversed
+27:30-30 reversed
+27:31-36 bold | reversed
+27:37-37 reversed
+27:40-42 bold
+27:53-58 dim
+27:60-62 dim
+27:64-67 dim
+27:97-97 bold
+28:21-21 dim
+28:22-97 bold
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-34 dim
+30:36-36 dim
+30:38-41 dim
+30:43-43 dim
+30:45-50 dim
+30:52-55 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:57-62 dim
+33:64-67 dim
+33:70-71 dim
+33:73-77 dim
+33:81-83 dim
+33:85-88 dim
+33:92-96 dim
+33:99-101 dim
+33:103-107 dim
+33:111-113 dim
+33:115-118 dim

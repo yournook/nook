@@ -410,7 +410,7 @@ pub(crate) fn new_uuid() -> io::Result<String> {
 }
 
 /// Random bytes of the system.
-fn random<const N: usize>() -> io::Result<[u8; N]> {
+pub(crate) fn random<const N: usize>() -> io::Result<[u8; N]> {
     let mut bytes = [0; N];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(bytes)

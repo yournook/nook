@@ -14,8 +14,8 @@ use serde_json::Value;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
-    Adapter, Hook, Limit, LimitKind, ReachedLimit, Report, Resume, Sandbox, Start, StartContext,
-    UsageQuery,
+    Adapter, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume, Sandbox, Start,
+    StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
@@ -38,6 +38,34 @@ const CHANGED: &str = "The answer of Claude Code has a form that this version of
 const NO_PLAN: &str = "Claude Code reports no limits. That takes a login with a plan, not an API \
                        key, and a recent version of Claude Code.";
 const NOT_FOUND_OUT: &str = "Claude Code could not get the limits of the plan.";
+
+/// `.claude.json` is not shared, because it says whose account it is, although the MCP servers
+/// of the user are in it too.
+const LOGIN: Login = Login {
+    home: "CLAUDE_CONFIG_DIR",
+    sign_in: &["auth", "login"],
+    sign_out: &["auth", "logout"],
+    shared: &[
+        "settings.json",
+        "CLAUDE.md",
+        "rules",
+        "skills",
+        "commands",
+        "agents",
+        "output-styles",
+        "hooks",
+        "plugins",
+        "keybindings.json",
+    ],
+    deciding: &[
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
+    ],
+};
 
 #[derive(Debug)]
 pub(crate) struct ClaudeCode;
@@ -96,6 +124,10 @@ impl Adapter for ClaudeCode {
             dialog: None,
             read,
         })
+    }
+
+    fn login(&self) -> Option<&'static Login> {
+        Some(&LOGIN)
     }
 
     fn resume(&self) -> Option<Resume> {

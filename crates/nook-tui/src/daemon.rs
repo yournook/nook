@@ -38,8 +38,9 @@ pub(crate) struct Access {
 enum Handshakes {
     #[default]
     None,
-    /// A thread does one, and these wait for what it finds. A failure is theirs too.
-    /// Otherwise they hear nothing and look again.
+    /// A thread does one, and these wait for what it finds. A failure is theirs too, except
+    /// for the timeout of a thread that had only a part of its time left. Otherwise they
+    /// hear nothing and look again.
     One(Vec<Sender<Result<Tried, String>>>),
     /// The daemon belongs to another version of nook.
     NoMore,
@@ -67,11 +68,9 @@ impl Access {
     /// makes now.
     fn attempt(&self) -> anyhow::Result<Tried> {
         let deadline = Instant::now() + self.patience;
-        loop {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                bail!("the daemon does not answer");
-            }
+        // All of it for a thread that did not wait for another one.
+        let mut left = self.patience;
+        while !left.is_zero() {
             let mut handshakes = self.handshakes();
             let found = match &mut *handshakes {
                 Handshakes::NoMore => return Ok(Tried::OtherVersion),
@@ -90,10 +89,14 @@ impl Access {
             if let Ok(found) = found.recv_timeout(left) {
                 return found.map_err(Error::msg);
             }
+            left = deadline.saturating_duration_since(Instant::now());
         }
+        bail!("the daemon does not answer")
     }
 
-    /// Does the handshake for which this thread has made the others wait.
+    /// Does the handshake for which this thread has made the others wait. If the daemon does
+    /// not answer within `limit`, that says something to them only if this thread had not
+    /// lost a part of its time before.
     fn shake_hands(&self, limit: Duration) -> anyhow::Result<Tried> {
         #[expect(clippy::disallowed_methods, reason = "this is the only way")]
         let attempt = nook_client::attempt_within(&self.nook, limit);
@@ -106,12 +109,14 @@ impl Access {
             Ok(Tried::OtherVersion) => Handshakes::NoMore,
             _ => Handshakes::None,
         };
+        let gave_up_early = limit < self.patience && tried.as_ref().is_err_and(is_timeout);
         let before = mem::replace(&mut *self.handshakes(), next);
         if let Handshakes::One(waiting) = before {
             for thread in waiting {
                 // A thread that has waited long enough is gone.
                 let _ = match &tried {
                     Ok(Tried::Nothing) => thread.send(Ok(Tried::Nothing)),
+                    Err(_) if gave_up_early => Ok(()),
                     Err(error) => thread.send(Err(format!("{error:#}"))),
                     Ok(Tried::Ready(_) | Tried::OtherVersion) => Ok(()),
                 };
@@ -123,6 +128,13 @@ impl Access {
     fn handshakes(&self) -> MutexGuard<'_, Handshakes> {
         { self.handshakes.lock() }.unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Whether a handshake failed with `error` because the daemon did not answer in time.
+fn is_timeout(error: &Error) -> bool {
+    // It depends on the system which of the two it is.
+    let is_late = |kind| matches!(kind, io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut);
+    { error.downcast_ref::<io::Error>() }.is_some_and(|error| is_late(error.kind()))
 }
 
 /// The error of a request that finds a daemon of another version. It stays until the user
@@ -286,7 +298,7 @@ mod tests {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::{self, Receiver};
+    use std::sync::mpsc::{self, Receiver, TryRecvError};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -339,6 +351,31 @@ mod tests {
             thread::yield_now();
         }
         (stream, came)
+    }
+
+    /// Connects in a thread that waits for a handshake, which the test does then.
+    fn wait_for_the_test(access: &Access) -> Came {
+        *access.handshakes() = Handshakes::One(Vec::new());
+        let came = connect(access);
+        while !matches!(&*access.handshakes(), Handshakes::One(waiting) if !waiting.is_empty()) {
+            thread::yield_now();
+        }
+        came
+    }
+
+    /// The next connection, which the thread of `came` makes before it is done.
+    fn accept_from(listener: &UnixListener, came: &Came) -> UnixStream {
+        listener.set_nonblocking(true).unwrap();
+        loop {
+            if let Ok((stream, _)) = listener.accept() {
+                stream.set_nonblocking(false).unwrap();
+                return stream;
+            }
+            match came.try_recv() {
+                Err(TryRecvError::Empty) => thread::yield_now(),
+                done => panic!("it did not connect: {done:?}"),
+            }
+        }
     }
 
     fn assert_nobody_else_connected(listener: &UnixListener) {
@@ -419,6 +456,63 @@ mod tests {
         greet(stream, &welcome());
         assert_eq!(came[0].recv_timeout(LONG).unwrap(), Ok(()));
         assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn a_thread_tries_by_itself_after_the_timeout_of_one_that_had_less_time_left() {
+        let (_home, listener, access) = silent_daemon();
+        let came = wait_for_the_test(&access);
+
+        access.shake_hands(Duration::from_millis(1)).unwrap_err();
+
+        let _too_late = listener.accept().unwrap();
+        let stream = accept_from(&listener, &came);
+        greet(stream, &welcome());
+        assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
+        assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn a_thread_shares_an_answer_that_came_to_one_that_had_less_time_left() {
+        let (_home, listener, access) = silent_daemon();
+        let came = wait_for_the_test(&access);
+
+        let of_daemon = listener.try_clone().unwrap();
+        let daemon = thread::spawn(move || {
+            let (stream, _) = of_daemon.accept().unwrap();
+            greet(stream, &Response::Pong);
+        });
+        access.shake_hands(LONG / 2).unwrap_err();
+
+        let why = "the daemon answered the handshake with Pong";
+        assert_eq!(came.recv_timeout(LONG).unwrap(), Err(why.to_owned()));
+        daemon.join().unwrap();
+        assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn a_thread_shares_the_timeout_of_one_that_had_all_its_time() {
+        let (_home, _listener, access) = silent_daemon();
+        let brief = Access {
+            patience: Duration::from_millis(50),
+            ..access.clone()
+        };
+        // On a slow machine the handshake can be over before this one waits for it. Then it
+        // waits for that of another thread.
+        let found = 'waits: loop {
+            let first = connect(&brief);
+            while let Err(TryRecvError::Empty) = first.try_recv() {
+                if let Handshakes::One(waiting) = &mut *access.handshakes() {
+                    let (sender, found) = mpsc::channel();
+                    waiting.push(sender);
+                    break 'waits found;
+                }
+            }
+        };
+
+        let shared = found.recv_timeout(LONG).unwrap().unwrap_err();
+        let why = "the handshake with the daemon failed";
+        assert!(shared.starts_with(why), "{shared}");
     }
 
     #[test]

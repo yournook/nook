@@ -344,6 +344,10 @@ struct Reader<'a> {
     access: &'a Access,
     /// The connection of the last request, which the next one uses too.
     connection: Option<Connection>,
+    /// The details that were read last, of which project and task, and for which revision.
+    /// They stay for that revision, because a dialog takes what has the same one for what the
+    /// user has seen.
+    details: Option<(ProjectName, TaskId, u64, TaskDetails)>,
     /// The last commits that were listed, of which project, with the two ends they
     /// lie between.
     commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
@@ -354,6 +358,7 @@ impl<'a> Reader<'a> {
         Self {
             access,
             connection: None,
+            details: None,
             commits: None,
         }
     }
@@ -379,7 +384,7 @@ impl<'a> Reader<'a> {
     }
 
     fn results(&mut self, of: &Wanted) -> anyhow::Result<Results> {
-        let details = self.ask(|daemon| daemon.task_details(of.project.clone(), of.task))?;
+        let details = self.details(of)?;
         let commits = match (&details.diff, &details.commit) {
             (Some(diff), Some(commit)) => self
                 .commits(of, [diff.base_commit.clone(), commit.clone()])
@@ -391,6 +396,17 @@ impl<'a> Reader<'a> {
             details,
             commits,
         })
+    }
+
+    fn details(&mut self, of: &Wanted) -> anyhow::Result<TaskDetails> {
+        if let Some((project, task, revision, details)) = &self.details
+            && (project, *task, *revision) == (&of.project, of.task, of.revision)
+        {
+            return Ok(details.clone());
+        }
+        let details = self.ask(|daemon| daemon.task_details(of.project.clone(), of.task))?;
+        self.details = Some((of.project.clone(), of.task, of.revision, details.clone()));
+        Ok(details)
     }
 
     /// The commits of the task, which lie between `ends`.
@@ -510,18 +526,24 @@ mod tests {
 
     use nook_core::operation::Answer;
     use nook_core::protocol::{ErrorCode, Request, Response};
+    use nook_core::status::TaskDetails;
     use nook_core::task::{TaskId, TaskState};
     use nook_core::task_text::{Stream, TaskText, TextPiece};
+    use ratatui::crossterm::event::KeyCode;
 
     use super::{Counted, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve};
     use crate::Message;
     use crate::fixtures::{
-        FakeDaemon, changed, command, log, logged, many_operations, now, results, task,
+        FakeDaemon, app, changed, command, log, logged, many_operations, now, press, results,
+        screen, several_signals, task,
     };
+    use crate::theme::Scheme;
 
     /// What a daemon has of task 1, which a test changes.
     #[derive(Default)]
     struct Files {
+        /// Those of a task that has passed, if there are none.
+        details: Option<TaskDetails>,
         stdout: String,
         stderr: String,
         operations: String,
@@ -552,6 +574,10 @@ mod tests {
         matches!(request, Request::ReadText { .. })
     }
 
+    fn is_list(request: &Request) -> bool {
+        matches!(request, Request::ListCommits { .. })
+    }
+
     fn is_details(request: &Request) -> bool {
         matches!(request, Request::ShowTask { .. })
     }
@@ -579,7 +605,10 @@ mod tests {
             let overview = task(1, TaskState::Passed, "all checks passed", 60);
             let results = changed(results(&overview), &["Add a"], &[("a", Some((1, 0)))]);
             Some(match request {
-                Request::ShowTask { .. } => Response::TaskDetails(Box::new(results.details)),
+                Request::ShowTask { .. } => {
+                    let details = self.details.clone().unwrap_or(results.details);
+                    Response::TaskDetails(Box::new(details))
+                }
                 Request::ListCommits { .. } => Response::Commits {
                     commits: results.commits.unwrap(),
                 },
@@ -709,11 +738,7 @@ mod tests {
     fn the_commits_are_listed_once_for_the_same_ends_and_a_patch_is_made_readable() {
         let (daemon, files) = daemon(Files::default());
         let mut reader = Reader::new(&daemon.access);
-        let lists = || {
-            let asked = &files.lock().unwrap().asked;
-            let is_list = |it: &&Request| matches!(it, Request::ListCommits { .. });
-            asked.iter().filter(is_list).count()
-        };
+        let lists = || files.lock().unwrap().times(is_list);
 
         let commits = reader.results(&wanted()).unwrap().commits.unwrap();
         assert_eq!(commits[0].message, "Add a");
@@ -741,6 +766,97 @@ mod tests {
         );
         let error = reader.file(&wanted(), "b").unwrap_err();
         assert_eq!(error.to_string(), "there is no such text");
+    }
+
+    #[test]
+    fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
+        let overview = task(1, TaskState::NeedsReview, "why", 60);
+        let (daemon, files) = daemon(Files {
+            details: Some(results(&overview).details),
+            ..Files::default()
+        });
+        let mut reader = Reader::new(&daemon.access);
+        let mut runs = |of: &Wanted| reader.results(of).map(|results| results.details.runs);
+        let has_run = |runs| files.lock().unwrap().details.as_mut().unwrap().runs = runs;
+        let mut of = wanted();
+
+        // A failure does not stay.
+        files.lock().unwrap().refuses = Some(is_details);
+        runs(&of).unwrap_err();
+        files.lock().unwrap().refuses = None;
+        assert_eq!(runs(&of).unwrap(), 1);
+        has_run(2);
+        assert_eq!(runs(&of).unwrap(), 1);
+        of.revision = 2;
+        assert_eq!(runs(&of).unwrap(), 2);
+        // Another task can have the same revision, also in another project.
+        has_run(3);
+        of.task = TaskId::new(2).unwrap();
+        assert_eq!(runs(&of).unwrap(), 3);
+        has_run(4);
+        of.project = "web".parse().unwrap();
+        assert_eq!(runs(&of).unwrap(), 4);
+    }
+
+    /// What the approval of a task shows whose commits cannot be listed, once `change`
+    /// happened to the daemon and the reader has asked again. No event of the task has come.
+    fn approval_after(change: fn(&mut Files)) -> String {
+        let (overview, results) = several_signals();
+        let (daemon, files) = daemon(Files {
+            details: Some(results.details),
+            refuses: Some(is_list),
+            ..Files::default()
+        });
+        let (want, told, thread) = start(&daemon, Duration::ZERO);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        let size = (120, 34);
+        screen(&mut app, size);
+        press(&mut app, KeyCode::Char('a'));
+        want.send(app.wanted()).unwrap();
+        app.read(next(&told));
+        let seen = screen(&mut app, size);
+        assert!(
+            seen.contains("protected file changed  tests/login.rs"),
+            "{seen}"
+        );
+
+        change(&mut files.lock().unwrap());
+        // One request can be from before, and each new look makes one or two.
+        let times = files.lock().unwrap().asked.len();
+        wait_for(&files, |_| true, times + 5);
+        drop(want);
+        thread.join().unwrap();
+        for message in told {
+            let Message::Read(read) = message else {
+                panic!("the reader only reads");
+            };
+            app.read(read);
+        }
+        screen(&mut app, size)
+    }
+
+    #[test]
+    fn an_approval_shows_no_newer_reasons_before_the_task_has_an_event() {
+        // Another client had the task checked again.
+        let shown = approval_after(|files| {
+            files.details.as_mut().unwrap().signals.remove(0);
+        });
+
+        assert!(
+            shown.contains("protected file changed  tests/login.rs"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn an_approval_keeps_its_reasons_when_the_daemon_refuses_to_read_again() {
+        let shown = approval_after(|files| files.refuses = Some(|_| true));
+
+        assert!(
+            shown.contains("protected file changed  tests/login.rs"),
+            "{shown}"
+        );
+        assert!(!shown.contains("could not be read"), "{shown}");
     }
 
     #[test]
@@ -855,7 +971,7 @@ mod tests {
         assert_eq!(text(next(&told)), Err("it is busy".to_owned()));
 
         // Then only the commits cannot be listed.
-        files.lock().unwrap().refuses = Some(|it| matches!(it, Request::ListCommits { .. }));
+        files.lock().unwrap().refuses = Some(is_list);
         let (mut results, mut count, mut shown) = (None::<Box<Results>>, None, None);
         while results.is_none() || count.is_none() || shown.is_none() {
             match next(&told) {

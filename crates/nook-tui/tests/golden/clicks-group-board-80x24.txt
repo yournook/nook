@@ -1,0 +1,89 @@
+......aaaaaaaaaaaaaaa.bbbbbbbb.........................................cccccccc.
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeefffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+hhhhhhhhhhhhhhhiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+jjjjjjjjjjjjjjjkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+mmmmmmmmmmmmmmmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+................................................................................
+.zzzzzzzzzzzz.AAAAAAAAAAAA.BBBBBBBBBBB.CCCCCCCCCC.DDDDDDDD.EEEEEEEEEEE.FFFFFFFF.
+
+a click: projects have keys: true
+  wheel: 
+b click: help Some(Columns)
+  wheel: 
+c click: closed, chosen Some(TaskId(9))
+  wheel: 
+d click: 
+  wheel: chosen Some(TaskId(16))
+e click: details of 18; pane List; item None; text from None
+  wheel: chosen Some(TaskId(16))
+f click: number Some(Asked(TaskId(18), 52))
+  wheel: chosen Some(TaskId(16))
+g click: chosen Some(TaskId(16))
+  wheel: chosen Some(TaskId(16))
+h click: chosen Some(TaskId(14))
+  wheel: chosen Some(TaskId(16))
+i click: number Some(Asked(TaskId(14), 55))
+  wheel: chosen Some(TaskId(16))
+j click: chosen Some(TaskId(12))
+  wheel: chosen Some(TaskId(16))
+k click: number Some(Asked(TaskId(12), 47))
+  wheel: chosen Some(TaskId(16))
+l click: board of shop, in api; chosen Some(TaskId(1))
+  wheel: chosen Some(TaskId(16))
+m click: chosen Some(TaskId(17))
+  wheel: chosen Some(TaskId(16))
+n click: number Some(Asked(TaskId(17), 49))
+  wheel: chosen Some(TaskId(16))
+o click: board of shop, in api; chosen Some(TaskId(2))
+  wheel: chosen Some(TaskId(16))
+p click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(16))
+q click: chosen Some(TaskId(22))
+  wheel: chosen Some(TaskId(16))
+r click: chosen Some(TaskId(21))
+  wheel: chosen Some(TaskId(16))
+s click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(16))
+t click: chosen Some(TaskId(19))
+  wheel: chosen Some(TaskId(16))
+u click: board of shop, in api; chosen Some(TaskId(3))
+  wheel: chosen Some(TaskId(16))
+v click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(16))
+w click: chosen Some(TaskId(11))
+  wheel: chosen Some(TaskId(16))
+x click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(16))
+y click: board of shop, in api; chosen Some(TaskId(4))
+  wheel: chosen Some(TaskId(16))
+z click: menu Some(0)
+  wheel: 
+A click: details of 18; pane List; item None; text from None
+  wheel: 
+B click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+C click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+D click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+E click: form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+F click: form Some(Act(Drop, TaskId(18)))
+  wheel: 

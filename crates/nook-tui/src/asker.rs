@@ -13,7 +13,7 @@ use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
 use nook_core::init::{Draft, Preset};
 use nook_core::project::{DisplayName, ProjectName};
-use nook_core::protocol::{Request, Response};
+use nook_core::protocol::{GroupId, GroupKey, GroupName, Request, Response, ToGroup};
 use nook_core::task::TaskId;
 
 use crate::Message;
@@ -96,8 +96,12 @@ impl Ask {
 pub(crate) enum Work {
     /// Register the repository that has this folder.
     Add(PathBuf, File),
-    /// Change the name that is shown for a project.
-    Rename(ProjectName, DisplayName),
+    /// Change the name that is shown for a project, the group that it is in, or both in one
+    /// step.
+    Arrange(ProjectName, Option<DisplayName>, Option<ToGroup>),
+    RenameGroup(GroupId, GroupName),
+    /// Remove a group, and none of its projects.
+    RemoveGroup(GroupId),
     /// Make nook forget a project, if the daemon allows it.
     Remove(ProjectName),
     /// Keep everything from starting in a project, for the reason that the user wrote.
@@ -135,7 +139,9 @@ impl Work {
     pub(crate) fn change(&self) -> Change {
         match self {
             Self::Add(..) => Change::Add,
-            Self::Rename(project, _) => Change::Rename(project.clone()),
+            Self::Arrange(project, ..) => Change::Rename(project.clone()),
+            Self::RenameGroup(group, _) => Change::RenameGroup(group.clone()),
+            Self::RemoveGroup(group) => Change::RemoveGroup(group.clone()),
             Self::Remove(project) => Change::Remove(project.clone()),
             Self::Stop(project, _) => Change::Stop(project.clone()),
             Self::Start(project) => Change::Start(project.clone()),
@@ -233,7 +239,18 @@ fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
             };
             Request::AddProject { dir, nook_toml }
         }
-        Work::Rename(project, name) => Request::RenameProject { project, name },
+        Work::Arrange(project, name, group) => Request::ArrangeProject {
+            project,
+            name,
+            group,
+        },
+        Work::RenameGroup(group, name) => Request::RenameGroup {
+            group: GroupKey::Id(group),
+            name,
+        },
+        Work::RemoveGroup(group) => Request::RemoveGroup {
+            group: GroupKey::Id(group),
+        },
         Work::Remove(project) => Request::RemoveProject { project },
         Work::Stop(project, reason) => Request::StopProject {
             project,
@@ -242,22 +259,29 @@ fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
         },
         Work::Start(project) => Request::StartProject { project },
     };
-    let added = match (&request, send(&mut daemon, &request)?) {
-        (Request::AddProject { .. }, Response::ProjectAdded(added)) => Some(added),
-        (Request::RenameProject { .. }, Response::Project(_))
-        | (Request::RemoveProject { .. }, Response::ProjectRemoved)
+    let mut changed = Changed::default();
+    match (&request, send(&mut daemon, &request)?) {
+        (Request::AddProject { .. }, Response::ProjectAdded(added)) => changed.added = Some(added),
+        (Request::ArrangeProject { name, group, .. }, Response::ProjectArranged(arranged)) => {
+            changed.is_renamed = name.is_some();
+            changed.is_regrouped = group.is_some();
+            changed.removed_group = arranged.removed_group;
+        }
+        (Request::RemoveProject { .. }, Response::ProjectRemoved { removed_group }) => {
+            changed.removed_group = removed_group;
+        }
+        (Request::RenameGroup { .. } | Request::RemoveGroup { .. }, Response::GroupChanged(_))
         | (Request::StopProject { .. }, Response::ProjectStop { stop: Some(_) })
-        | (Request::StartProject { .. }, Response::ProjectStop { stop: None }) => None,
+        | (Request::StartProject { .. }, Response::ProjectStop { stop: None }) => {}
         (_, other) => return Err(unexpected(other)),
-    };
+    }
     let list = daemon.projects(None).map_err(|error| {
         anyhow!("It is done, but the list of projects could not be read: {error:#}")
     })?;
     let projects = list.projects.into_iter();
-    Ok(Got::Projects(Changed {
-        projects: projects.map(|it| (it.project, it.label)).collect(),
-        added,
-    }))
+    changed.projects = projects.map(|it| (it.project, it.label)).collect();
+    changed.groups = list.groups;
+    Ok(Got::Projects(changed))
 }
 
 /// The `nook.toml` for the repository in `folder`, or `None` if it needs none. It is for
@@ -329,8 +353,8 @@ mod tests {
     use nook_core::init::{Draft, NookToml, Preset};
     use nook_core::paths::NookDir;
     use nook_core::protocol::{
-        AddedProject, ErrorCode, HowAdded, ListedProject, Place, ProjectList, ProposedFile,
-        Request, Response,
+        AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, ListedProject, Place,
+        ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
     };
     use nook_core::stop::{Stop, StoppedBy};
     use nook_test_support::TempHome;
@@ -345,6 +369,15 @@ mod tests {
             text: "# A file\n".to_owned(),
             has_gate: false,
             copied: Vec::new(),
+        }
+    }
+
+    /// The group that the project `shop` is in.
+    fn all() -> ProjectGroup {
+        ProjectGroup {
+            id: "group-1".parse().unwrap(),
+            name: "All".parse().unwrap(),
+            projects: vec![name("shop")],
         }
     }
 
@@ -374,8 +407,21 @@ mod tests {
                 nook_toml: Ok(NookToml::NotNeeded),
                 kind_hints: Vec::new(),
             }),
-            Request::RenameProject { .. } => Response::Project(listed()),
-            Request::RemoveProject { .. } => Response::ProjectRemoved,
+            Request::ArrangeProject { .. } => Response::ProjectArranged(ArrangedProject {
+                listed: listed(),
+                group: None,
+                removed_group: Some("Old".parse().unwrap()),
+            }),
+            Request::RenameGroup { .. } | Request::RemoveGroup { .. } => {
+                Response::GroupChanged(ChangedGroup {
+                    group: all(),
+                    old_name: None,
+                    removed_groups: Vec::new(),
+                })
+            }
+            Request::RemoveProject { .. } => Response::ProjectRemoved {
+                removed_group: Some("Old".parse().unwrap()),
+            },
             Request::StopProject { reason, .. } => Response::ProjectStop {
                 stop: Some(Stop {
                     by: StoppedBy::User,
@@ -386,6 +432,7 @@ mod tests {
             Request::StartProject { .. } => Response::ProjectStop { stop: None },
             Request::ListProjects { dir: None } => Response::Projects(ProjectList {
                 projects: vec![listed()],
+                groups: vec![all()],
                 place: Place::Elsewhere,
                 home: None,
             }),
@@ -458,19 +505,29 @@ mod tests {
         for work in [
             Work::Add("/code/shop".into(), File::LeaveOut),
             Work::Add("/code/shop".into(), File::Write(draft())),
-            Work::Rename(shop(), "Shop".parse().unwrap()),
+            Work::Arrange(shop(), Some("Shop".parse().unwrap()), None),
+            Work::Arrange(shop(), None, Some(ToGroup::None)),
+            Work::RenameGroup(all().id, "All".parse().unwrap()),
+            Work::RemoveGroup(all().id),
             Work::Remove(shop()),
             Work::Stop(shop(), "why".to_owned()),
             Work::Start(shop()),
         ] {
             let adds = matches!(work, Work::Add(..));
+            let renames = matches!(work, Work::Arrange(_, Some(_), _));
+            let regroups = matches!(work, Work::Arrange(_, _, Some(_)));
+            let leaves = renames || regroups || matches!(work, Work::Remove(_));
             let writes = matches!(work, Work::Add(_, File::Write(_)));
             let (got, asked) = get(Want::Projects(work.clone()), agree);
             let Ok(Got::Projects(changed)) = got else {
                 panic!("{work:?}: {got:?}");
             };
             assert_eq!(changed.projects, [(project("shop"), "Shop".to_owned())]);
+            assert_eq!(changed.groups, [all()]);
             assert_eq!(changed.added.is_some(), adds, "{work:?}");
+            let what = (changed.is_renamed, changed.is_regrouped);
+            assert_eq!(what, (renames, regroups), "{work:?}");
+            assert_eq!(changed.removed_group.is_some(), leaves, "{work:?}");
             assert_eq!(asked.len(), 2, "{asked:?}");
             if let Request::AddProject { nook_toml, .. } = &asked[0] {
                 assert_eq!(nook_toml.is_some(), writes, "{work:?}");
@@ -544,7 +601,7 @@ mod tests {
             Want::Agents(shop()),
             adding(File::Show(None)),
             adding(File::LeaveOut),
-            Want::Projects(Work::Rename(shop(), "Shop".parse().unwrap())),
+            Want::Projects(Work::RemoveGroup(all().id)),
             Want::Projects(Work::Remove(shop())),
             Want::Daemon(Box::new(Request::ListProjects { dir: None })),
         ] {

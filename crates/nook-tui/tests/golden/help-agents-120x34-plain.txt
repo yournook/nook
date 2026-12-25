@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ agent       A command with a name in nook.toml, such as claude.         │
           │ The projects           │ first one   Is used unless you choose another.                          │─── 1d ─╮
-          │ The line on a card     │ run 2       The task went back to an agent or to the gates.             │eature… │
-          │ Gates                  │ note        The agent has to tell you something. The task goes on once  │        │
-          │ Approve, reject, drop  │             you approve it.                                             │·PR ────╯
-          │ Talking to the agent   │                                                                         │
-          │ GitHub                 │ {task}      Stands for what you write, in the prompt there.             │
-          │ Issues                 │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ Agents                 │ to talk     An agent needs interactive_args.                            │
+          │ Groups of projects     │ run 2       The task went back to an agent or to the gates.             │eature… │
+          │ The line on a card     │ note        The agent has to tell you something. The task goes on once  │        │
+          │ Gates                  │             you approve it.                                             │·PR ────╯
+          │ Approve, reject, drop  │                                                                         │
+          │ Talking to the agent   │ {task}      Stands for what you write, in the prompt there.             │
+          │ GitHub                 │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ Issues                 │ to talk     An agent needs interactive_args.                            │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -161,12 +161,12 @@
 15:37-44 bold
 15:109-109 bold
 16:10-10 bold
-16:12-17 bold
 16:35-35 dim
 16:37-38 bold
 16:40-43 bold
 16:109-109 bold
 17:10-10 bold
+17:12-17 bold
 17:35-35 dim
 17:109-109 bold
 18:10-10 bold

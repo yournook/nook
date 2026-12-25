@@ -2,6 +2,7 @@
 
 mod board;
 mod daemon;
+mod group;
 mod hook;
 mod host;
 mod init;
@@ -56,6 +57,11 @@ enum Command {
     Project {
         #[command(subcommand)]
         action: project::ProjectCommand,
+    },
+    /// Put projects together in groups.
+    Group {
+        #[command(subcommand)]
+        action: group::GroupCommand,
     },
     /// Manage the tasks of the current project.
     Task {
@@ -153,6 +159,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
         Some(Command::Run(args)) => return run::run(daemon, args),
         Some(Command::Status(args)) => status::status(daemon, args)?,
         Some(Command::Project { action }) => project::run(daemon, action)?,
+        Some(Command::Group { action }) => group::run(daemon, action)?,
         Some(Command::Task { action }) => task::run(daemon, action)?,
         Some(Command::Issue { action }) => issue::run(daemon, action)?,
         Some(Command::Daemon { action }) => return daemon::run(action),

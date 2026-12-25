@@ -19,6 +19,7 @@ use crate::doc::{Doc, LineKind, Pager};
 use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
 use crate::machine::Machine;
+use crate::space::Space;
 
 /// What is said about the keys of the sync while Nook does not read the issues.
 const IS_OFF: &str = "Nook does not read the issues of this project. \
@@ -167,21 +168,43 @@ impl App {
         sync.map_or_default(waiting)
     }
 
-    /// Whether Nook reads the issues of the shown project. Says so if it does not.
-    fn ensure_sync(&mut self) -> bool {
-        let is_on = self.spaces.shown().live.issues().is_some();
-        if !is_on {
-            self.bottom = Bottom::Message(IS_OFF.to_owned());
+    /// The project whose issues are shown and read. On the board of a group, that is one where
+    /// something waits for a person, or else one whose issues could not be read, or else one
+    /// whose issues Nook reads. That of the chosen card comes first.
+    pub(crate) fn space_with_issues(&self) -> &Space {
+        let shown = self.spaces.shown();
+        // The dialog stays with the project that it was opened for.
+        if self.spaces.shown_group().is_none() || self.agree.is_some() {
+            return shown;
         }
-        is_on
+        let mut read = vec![shown];
+        read.extend(self.spaces.on_the_board());
+        read.retain(|space| space.live.issues().is_some());
+        // The first one of those that are equal.
+        let best = read.into_iter().min_by_key(|space| {
+            let sync = space.live.issues();
+            let waits = !sync.map_or_default(waiting).is_empty();
+            let failed = sync.is_some_and(|sync| sync.problem.is_some());
+            (!waits, !failed)
+        });
+        best.unwrap_or(shown)
+    }
+
+    /// The project whose issues are shown, if Nook reads them. Says so if it does not.
+    fn ensure_sync(&mut self) -> Option<(u64, ProjectName)> {
+        let space = self.space_with_issues();
+        if space.live.issues().is_some() {
+            return Some((space.number, space.project.clone()));
+        }
+        self.bottom = Bottom::Message(IS_OFF.to_owned());
+        None
     }
 
     /// Has the daemon read the issues now.
     pub(crate) fn read_issues_now(&mut self) {
-        if !self.ensure_sync() {
+        let Some((_, project)) = self.ensure_sync() else {
             return;
-        }
-        let project = self.spaces.shown().project.clone();
+        };
         self.bottom = Bottom::Message("Reading the issues…".to_owned());
         let request = Request::SyncIssues {
             project: project.clone(),
@@ -252,7 +275,8 @@ impl App {
 
     /// Opens the list of what waits for a person.
     pub(crate) fn open_waiting_issues(&mut self) {
-        if self.ensure_sync() {
+        if let Some((number, _)) = self.ensure_sync() {
+            self.turn_to(number);
             self.agree = Some(Box::default());
         }
     }

@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ Queued      Waits for a slot or other tasks.                            │
           │ The projects           │ Working     It runs. "quiet 4m": no output.                             │─── 1d ─╮
-          │ The line on a card     │ Needs you   Waits for you to decide or answer.                          │eature… │
-          │ Gates                  │ Ready       Passed. Its pull request is left.                           │        │
-          │ Approve, reject, drop  │ closed      Merged, cleaned, or dropped.                                │·PR ────╯
-          │ Talking to the agent   │ 4/4 running Slots in use, of all slots.                                 │
-          │ GitHub                 │ before      The chosen task needs this one.                             │
-          │ Issues                 │ after       This one needs the chosen task.                             │
-          │ Agents                 │                                                                         │
-          │ Keys                   │ tab         The next task that needs you.                               │
-          │                        │ shift+tab   The one before.                                             │
+          │ Groups of projects     │ Needs you   Waits for you to decide or answer.                          │eature… │
+          │ The line on a card     │ Ready       Passed. Its pull request is left.                           │        │
+          │ Gates                  │ closed      Merged, cleaned, or dropped.                                │·PR ────╯
+          │ Approve, reject, drop  │ 4/4 running Slots in use, of all slots.                                 │
+          │ Talking to the agent   │ before      The chosen task needs this one.                             │
+          │ GitHub                 │ after       This one needs the chosen task.                             │
+          │ Issues                 │                                                                         │
+          │ Agents                 │ tab         The next task that needs you.                               │
+          │ Keys                   │ shift+tab   The one before.                                             │
           │                        │ v           Lists the closed tasks.                                     │
           │                        │ n           Starts a new task.                                          │
           │                        │ claude -    The usage of your plan is unknown.                          │

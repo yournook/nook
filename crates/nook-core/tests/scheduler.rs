@@ -655,7 +655,7 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
 
         match (requested, removed) {
             (Ok(_), Err(error)) if error.to_string().contains("because task 1 is ") => {}
-            (Err(Error::ProjectNotFound { .. }), Ok(())) => {}
+            (Err(Error::ProjectNotFound { .. }), Ok(None)) => {}
             both => panic!("{both:?}"),
         }
     }

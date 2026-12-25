@@ -10,16 +10,16 @@
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
   3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
     ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs             │╭─ Project app ──────────────────────────────────────────────────────── ✕ ─╮
-    no open tasks    ││ name     app                                                             │
-                     ││                                                                          │
-                     ││ folder   /code/app                                                       │
-                     ││                                                                          │
-                     ││  enter save   esc cancel                                                 │
-                     │╰──────────────────────────────────────────────────────────────────────────╯
-                     │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
+                     │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮agent ✓gates -you ·PR ────╯
+  4 docs             │      │ name     app                                                 │
+    no open tasks    │      │ folder   /code/app                                           │
+                     │      │                                                              │
+                     │      │ group    no group                                            │
+                     │      │ A project is in one group at most. Its board shows the tasks │
+                     │      │ of its projects together.                                    │
+                     │      │                                                              │
+                     │      │  enter save   esc cancel   tab  group                        │
+                     │      ╰──────────────────────────────────────────────────────────────╯
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │                                         ↓ 2 more
                      │
@@ -251,97 +251,80 @@
 11:103-108 #56586d
 11:118-118 #3b3d4f
 12:21-21 yellow bold
-12:41-59 #3b3d4f
-12:61-61 #3b3d4f
-12:63-68 #628168
-12:70-75 #89556b bold
-12:77-80 #8c806f bold
-12:82-84 #56586d
-12:86-87 #3b3d4f
-12:89-89 #3b3d4f
-12:91-96 #628168
+12:28-29 blue on panel
+12:30-30 on panel
+12:31-37 blue on panel bold
+12:38-38 on panel
+12:39-41 blue on panel bold
+12:42-42 on panel
+12:43-86 blue on panel
+12:87-87 on surface
+12:88-88 on surface bold
+12:89-89 on surface
+12:90-91 blue on panel
+12:92-96 #628168
 12:98-103 #628168
 12:105-108 #56586d
 12:110-112 #56586d
 12:114-118 #3b3d4f
 13:2-2 dim
 13:21-21 yellow bold
-13:22-23 blue on panel
-13:24-24 on panel
-13:25-31 blue on panel bold
-13:32-32 on panel
-13:33-35 blue on panel bold
-13:36-36 on panel
-13:37-92 blue on panel
-13:93-93 on surface
-13:94-94 on surface bold
-13:95-95 on surface
-13:96-97 blue on panel
+13:28-28 blue on panel
+13:29-37 on panel
+13:38-89 on surface
+13:90-90 on panel
+13:91-91 blue on panel
 14:4-5 dim
 14:7-10 dim
 14:12-16 dim
 14:21-21 yellow bold
-14:22-22 blue on panel
-14:23-31 on panel
-14:32-95 on surface
-14:96-96 on panel
-14:97-97 blue on panel
+14:28-28 blue on panel
+14:29-29 on panel
+14:30-35 dim on panel
+14:36-90 on panel
+14:91-91 blue on panel
 15:21-21 yellow bold
-15:22-22 blue on panel
-15:23-96 on panel
-15:97-97 blue on panel
+15:28-28 blue on panel
+15:29-90 on panel
+15:91-91 blue on panel
 16:21-21 yellow bold
-16:22-22 blue on panel
-16:23-23 on panel
-16:24-29 dim on panel
-16:30-96 on panel
-16:97-97 blue on panel
+16:28-28 blue on panel
+16:29-37 on panel
+16:38-89 on surface
+16:90-90 on panel
+16:91-91 blue on panel
 17:21-21 yellow bold
-17:22-22 blue on panel
-17:23-96 on panel
-17:97-97 blue on panel
+17:28-28 blue on panel
+17:29-90 on panel
+17:91-91 blue on panel
 18:21-21 yellow bold
-18:22-22 blue on panel
-18:23-23 on panel
-18:24-24 on blue
-18:25-29 ink on blue bold
-18:30-30 on blue
-18:31-34 ink on blue bold
-18:35-35 on blue
-18:36-36 on panel
-18:37-37 on surface
-18:38-40 yellow on surface bold
-18:41-48 on surface
-18:49-96 on panel
-18:97-97 blue on panel
+18:28-28 blue on panel
+18:29-90 on panel
+18:91-91 blue on panel
 19:21-21 yellow bold
-19:22-97 blue on panel
+19:28-28 blue on panel
+19:29-90 on panel
+19:91-91 blue on panel
 20:21-21 yellow bold
-20:41-41 #3b3d4f
-20:43-49 #767a91
-20:51-53 #767a91
-20:55-57 #767a91
-20:59-59 #3b3d4f
-20:61-61 #3b3d4f
-20:63-68 #767a91 bold
-20:70-77 #767a91 bold
-20:79-83 #767a91 bold
-20:85-85 #767a91 bold
-20:87-87 #3b3d4f
+20:28-28 blue on panel
+20:29-29 on panel
+20:30-30 on blue
+20:31-35 ink on blue bold
+20:36-36 on blue
+20:37-40 ink on blue bold
+20:41-41 on blue
+20:42-42 on panel
+20:43-43 on surface
+20:44-46 yellow on surface bold
+20:47-54 on surface
+20:55-56 on panel
+20:57-59 dim on panel
+20:60-61 on panel
+20:62-66 dim on panel
+20:67-90 on panel
+20:91-91 blue on panel
 21:21-21 yellow bold
-21:41-41 #3b3d4f
-21:43-46 #56586d
-21:48-48 #56586d
-21:50-51 #56586d
-21:53-54 #56586d
-21:56-57 #56586d
-21:59-59 #3b3d4f
-21:61-61 #3b3d4f
-21:63-67 #8c806f
-21:69-73 #8c806f
-21:75-81 #8c806f
-21:83-85 #8c806f
-21:87-87 #3b3d4f
+21:28-91 blue on panel
 22:21-21 yellow bold
 22:41-59 #3b3d4f
 22:61-61 #3b3d4f

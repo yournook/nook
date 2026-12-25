@@ -1,0 +1,95 @@
+{
+  "type": "arrange_project",
+  "project": "app-k3x9",
+  "group": {
+    "existing": {
+      "id": "group-k3x9"
+    }
+  }
+}
+{
+  "type": "arrange_project",
+  "project": "app-k3x9",
+  "group": {
+    "existing": {
+      "name": "shop"
+    }
+  }
+}
+{
+  "type": "arrange_project",
+  "project": "app-k3x9",
+  "group": {
+    "new": "Shop"
+  }
+}
+{
+  "type": "arrange_project",
+  "project": "app-k3x9",
+  "group": "none"
+}
+{
+  "type": "arrange_project",
+  "project": "app-k3x9",
+  "name": "App"
+}
+{
+  "type": "add_group",
+  "name": "Shop",
+  "projects": [
+    "app-k3x9",
+    "api-m2p7"
+  ]
+}
+{
+  "type": "rename_group",
+  "group": {
+    "id": "group-k3x9"
+  },
+  "name": "Shop"
+}
+{
+  "type": "remove_group",
+  "group": {
+    "name": "shop"
+  }
+}
+{
+  "type": "watch_projects"
+}
+{
+  "type": "refresh_projects"
+}
+{
+  "type": "project_arranged",
+  "name": "app-k3x9",
+  "display_name": "App",
+  "git_dir": "/home/me/app/.git",
+  "label": "App",
+  "group": "Shop",
+  "removed_group": null
+}
+{
+  "type": "project_arranged",
+  "name": "app-k3x9",
+  "display_name": "App",
+  "git_dir": "/home/me/app/.git",
+  "label": "App",
+  "group": null,
+  "removed_group": "Shop"
+}
+{
+  "type": "group_changed",
+  "group": {
+    "id": "group-k3x9",
+    "name": "Shop",
+    "projects": [
+      "app-k3x9",
+      "api-m2p7"
+    ]
+  },
+  "old_name": "store",
+  "removed_groups": [
+    "old"
+  ]
+}

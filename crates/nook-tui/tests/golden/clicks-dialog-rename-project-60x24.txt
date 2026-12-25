@@ -5,16 +5,16 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aa...................................................aaa..aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
+aa..........bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
 aa........................................................aa
-aa..aaaaaaaaaaaa.bbbbbbbbbbbb.............................aa
 aa........................................................aa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa........................................................aa
+aa..aaaaaaaaaaaa.cccccccccccc.............................aa
+aa........................................................aa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -25,5 +25,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: project form false
   wheel: 
-b click: project form false
-  wheel: row 13 │  enter save   esc cancel                             │ [│ enter save esccancel│]
+b click: cursor (13, 10); row 6 ╭─ Project app ──────────────────────────────────── ✕ ─╮m [╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 7 ●│ name     app                                         │h [●││]
+  wheel: 
+c click: project form false
+  wheel: row 15 │  enter save   esc cancel   tab  group                │ [│ enter save esccancel│]

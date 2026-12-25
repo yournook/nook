@@ -32,7 +32,12 @@ pub(crate) fn all() -> Samples {
             Request::StartProject { project: project() },
         ],
         responses: vec![
-            Response::ProjectRemoved,
+            Response::ProjectRemoved {
+                removed_group: None,
+            },
+            Response::ProjectRemoved {
+                removed_group: Some("Shop".parse().unwrap()),
+            },
             Response::ProjectStop {
                 stop: Some(sample_stop()),
             },

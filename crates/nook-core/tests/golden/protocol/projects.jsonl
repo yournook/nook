@@ -58,6 +58,16 @@
       "label": "App (/home/me/app)"
     }
   ],
+  "groups": [
+    {
+      "id": "group-k3x9",
+      "name": "Shop",
+      "projects": [
+        "app-k3x9",
+        "api-m2p7"
+      ]
+    }
+  ],
   "place": {
     "project": "app-k3x9"
   },
@@ -73,6 +83,16 @@
       "label": "App (/home/me/app)"
     }
   ],
+  "groups": [
+    {
+      "id": "group-k3x9",
+      "name": "Shop",
+      "projects": [
+        "app-k3x9",
+        "api-m2p7"
+      ]
+    }
+  ],
   "place": {
     "unregistered": "/home/me/app"
   },
@@ -86,6 +106,16 @@
       "display_name": "App",
       "git_dir": "/home/me/app/.git",
       "label": "App (/home/me/app)"
+    }
+  ],
+  "groups": [
+    {
+      "id": "group-k3x9",
+      "name": "Shop",
+      "projects": [
+        "app-k3x9",
+        "api-m2p7"
+      ]
     }
   ],
   "place": "elsewhere",

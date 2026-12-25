@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ PR          Nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
-          │ The line on a card     │ O           Opens the PR or issue on GitHub.                            │eature… │
-          │ Gates                  │ P           Shows it here. Or click its #40.                            │        │
-          │ Approve, reject, drop  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
-          │ Talking to the agent   │             you. f lets the agent fix it, i talks to it.                │
-          │ GitHub                 │ m           Merges it, once you confirm.                                │
-          │ Issues                 │ X           Only closes it. The task stays.                             │
-          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Groups of projects     │ O           Opens the PR or issue on GitHub.                            │eature… │
+          │ The line on a card     │ P           Shows it here. Or click its #40.                            │        │
+          │ Gates                  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
+          │ Approve, reject, drop  │             you. f lets the agent fix it, i talks to it.                │
+          │ Talking to the agent   │ m           Merges it, once you confirm.                                │
+          │ GitHub                 │ X           Only closes it. The task stays.                             │
+          │ Issues                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -214,17 +214,17 @@
 13:36-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
-14:11-11 on surface
-14:12-17 blue on surface bold
-14:18-33 on surface
-14:34-34 on panel
+14:11-34 on panel
 14:35-35 line on panel
 14:36-36 on panel
 14:37-37 yellow on panel bold
 14:38-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
-15:11-34 on panel
+15:11-11 on surface
+15:12-17 blue on surface bold
+15:18-33 on surface
+15:34-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
 15:37-37 yellow on panel bold

@@ -435,7 +435,10 @@ mod tests {
             refusal: refusal.clone(),
         });
         assert_eq!(events, [reported("a"), refused, reported("b")]);
-        let logged = log::read(&file).unwrap().operations.into_iter();
+        let logged = log::read(fs::File::open(&file).unwrap())
+            .unwrap()
+            .operations
+            .into_iter();
         let logged: Vec<_> = logged.map(|line| (line.operation, line.answer)).collect();
         let asked = asks.map(|(_, text)| command(text));
         assert_eq!(logged, asked.into_iter().zip(answers).collect::<Vec<_>>());
@@ -455,7 +458,13 @@ mod tests {
         let ((answers, file), text) = logged(|| hear(&fixture, &unknown, &[("a", "ls")]));
 
         assert_eq!(answers, [Answer::Allow]);
-        assert_eq!(log::read(&file).unwrap().operations.len(), 1);
+        assert_eq!(
+            log::read(fs::File::open(&file).unwrap())
+                .unwrap()
+                .operations
+                .len(),
+            1
+        );
         assert!(text.contains("could not keep what an agent said"), "{text}");
     }
 }

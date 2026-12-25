@@ -39,6 +39,8 @@
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
+pub mod protocol;
+
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt;
@@ -202,7 +204,7 @@ impl fmt::Display for DisplayName {
 }
 
 /// A registered project.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     /// The internal name the project is registered under. It never changes.
     pub name: ProjectName,

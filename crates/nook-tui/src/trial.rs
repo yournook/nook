@@ -9,11 +9,10 @@ use std::thread;
 
 use anyhow::Context;
 use nook_client::{TrialStopper, unexpected};
-use nook_core::paths::NookDir;
 use nook_core::protocol::{Response, TrialProgress};
 
 use crate::Message;
-use crate::daemon::connect;
+use crate::daemon::Access;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -29,7 +28,7 @@ pub(crate) enum Command {
 /// The trial that runs.
 #[derive(Debug)]
 pub(crate) struct Trials {
-    nook: NookDir,
+    access: Access,
     updates: Sender<Message>,
     /// The number of the trial that was started last, until it is stopped.
     number: u64,
@@ -37,9 +36,9 @@ pub(crate) struct Trials {
 }
 
 impl Trials {
-    pub(crate) fn new(nook: NookDir, updates: Sender<Message>) -> Self {
+    pub(crate) fn new(access: Access, updates: Sender<Message>) -> Self {
         Self {
-            nook,
+            access,
             updates,
             number: 0,
             stopper: None,
@@ -50,9 +49,9 @@ impl Trials {
         match command {
             Command::Start { number, folder } => {
                 self.number = number;
-                let (nook, updates) = (self.nook.clone(), self.updates.clone());
+                let (access, updates) = (self.access.clone(), self.updates.clone());
                 thread::spawn(move || {
-                    if let Err(error) = follow(&nook, &folder, number, &updates) {
+                    if let Err(error) = follow(&access, &folder, number, &updates) {
                         // The UI may be gone.
                         let _ = updates.send(Message::Trial(number, Err(format!("{error:#}"))));
                     }
@@ -80,12 +79,12 @@ impl Trials {
 
 /// Starts the trial and passes its messages on until it is over.
 fn follow(
-    nook: &NookDir,
+    access: &Access,
     folder: &Path,
     number: u64,
     updates: &Sender<Message>,
 ) -> anyhow::Result<()> {
-    let (mut trial, stopper) = connect(nook)?.try_gates(folder.to_owned())?;
+    let (mut trial, stopper) = access.connect()?.try_gates(folder.to_owned())?;
     if updates
         .send(Message::TrialStarted(number, stopper))
         .is_err()
@@ -111,6 +110,7 @@ mod tests {
     use std::sync::mpsc::channel;
     use std::time::Duration;
 
+    use nook_core::paths::NookDir;
     use nook_core::protocol::PROTOCOL_VERSION;
     use nook_test_support::TempHome;
 
@@ -149,7 +149,7 @@ mod tests {
         let listener = UnixListener::bind(nook.socket()).unwrap();
         let daemon = thread::spawn(move || serve(&listener));
         let (sender, updates) = channel();
-        let mut trials = Trials::new(nook, sender);
+        let mut trials = Trials::new(Access::new(nook), sender);
 
         trials.run(Command::Start {
             number: 7,

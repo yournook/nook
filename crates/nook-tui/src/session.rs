@@ -7,14 +7,13 @@ use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::thread;
 
 use nook_client::{SessionWriter, unexpected};
-use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
 use crate::Message;
-use crate::daemon::connect;
+use crate::daemon::Access;
 
 /// How many messages of a session may wait to be drawn. Then the thread stops
 /// reading, so that an agent that prints without an end does not fill the memory or
@@ -64,7 +63,7 @@ pub(crate) struct Line {
 /// The session that is open.
 #[derive(Debug)]
 pub(crate) struct Sessions {
-    nook: NookDir,
+    access: Access,
     updates: Sender<Message>,
     /// The number of the session that was opened last.
     number: u64,
@@ -72,9 +71,9 @@ pub(crate) struct Sessions {
 }
 
 impl Sessions {
-    pub(crate) fn new(nook: NookDir, updates: Sender<Message>) -> Self {
+    pub(crate) fn new(access: Access, updates: Sender<Message>) -> Self {
         Self {
-            nook,
+            access,
             updates,
             number: 0,
             line: None,
@@ -96,11 +95,11 @@ impl Sessions {
             ) => {
                 self.close();
                 self.number = number;
-                let nook = self.nook.clone();
+                let access = self.access.clone();
                 let updates = self.updates.clone();
                 thread::spawn(move || {
                     let session = (number, task, size);
-                    if let Err(error) = follow(&nook, project, session, &updates) {
+                    if let Err(error) = follow(&access, project, session, &updates) {
                         let what = What::Lost(format!("{error:#}"));
                         // The UI may be gone.
                         let _ = updates.send(Message::Session(Update { number, what }));
@@ -152,12 +151,12 @@ impl Drop for Sessions {
 
 /// Attaches to the agent and passes its messages on until the session ends.
 fn follow(
-    nook: &NookDir,
+    access: &Access,
     project: ProjectName,
     (number, task, size): (u64, TaskId, TerminalSize),
     updates: &Sender<Message>,
 ) -> anyhow::Result<()> {
-    let (mut reader, writer) = connect(nook)?.attach(project, task, size)?;
+    let (mut reader, writer) = access.connect()?.attach(project, task, size)?;
     let (note, waiting): (SyncSender<()>, _) = mpsc::sync_channel(WAITING);
     let line = Line { writer, waiting };
     if updates.send(Message::Attached(number, line)).is_err() {

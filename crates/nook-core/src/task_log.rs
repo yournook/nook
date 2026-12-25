@@ -146,14 +146,44 @@ pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
 }
 
-/// The logs that exist in `logs`, the directory of one run, in the order the
-/// steps run.
-pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
-    let log_of = |step: Step| LogFiles {
+/// The logs of `step` in `logs`, the directory of one run.
+fn log_of(logs: &Path, step: Step) -> LogFiles {
+    LogFiles {
         step,
         stdout: stream(logs, &step.id(), "stdout"),
         stderr: stream(logs, &step.id(), "stderr"),
+    }
+}
+
+/// The logs of the step with the ID `id`, as [`step_id`] and [`pass_step`] make it, whether they
+/// exist or not. `logs` is the log directory of the task. `None` if no step has such an ID, so
+/// what is returned never leads out of `logs`.
+pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
+    let (run, in_run) = match id.strip_prefix("run-") {
+        Some(rest) => rest.split_once('/')?,
+        None => ("1", id),
     };
+    let (pass, name) = match in_run.strip_prefix("pass-") {
+        Some(rest) => rest.split_once('/')?,
+        None => ("1", in_run),
+    };
+    let (run, pass) = (run.parse().ok()?, pass.parse().ok()?);
+    let step = match name {
+        // Only the checks of a run have more than one pass.
+        "setup" if pass == 1 => Step::Setup,
+        "agent" if pass == 1 => Step::Agent,
+        "teardown" if pass == 1 => Step::Teardown,
+        _ => Step::Check(name.strip_prefix("check-")?.parse().ok()?),
+    };
+    // A number can be written in more than one way, but only one of them is the ID.
+    (step_id(run, &pass_step(pass, &step.id())) == id)
+        .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
+}
+
+/// The logs that exist in `logs`, the directory of one run, in the order the
+/// steps run.
+pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
+    let log_of = |step| log_of(logs, step);
     let before_checks = [Step::Setup, Step::Agent]
         .map(log_of)
         .into_iter()
@@ -358,8 +388,51 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{check_step, create_check_dir, pass_dir, pass_step, run_dir, step_id};
+    use super::{check_step, create_check_dir, pass_dir, pass_step, run_dir, step_id, with_id};
     use crate::error::describe;
+
+    #[test]
+    fn only_the_id_of_a_step_has_logs_and_they_are_those_of_the_task() {
+        let stdout = |id| with_id(Path::new("/logs"), id).map(|files| files.stdout);
+        for (id, file) in [
+            ("setup", "/logs/setup.stdout"),
+            ("agent", "/logs/agent.stdout"),
+            ("teardown", "/logs/teardown.stdout"),
+            ("check-12", "/logs/check-12.stdout"),
+            ("run-2/agent", "/logs/run-2/agent.stdout"),
+            ("run-30/check-1", "/logs/run-30/check-1.stdout"),
+            ("pass-2/check-1", "/logs/pass-2/check-1.stdout"),
+            ("run-2/pass-3/check-1", "/logs/run-2/pass-3/check-1.stdout"),
+        ] {
+            assert_eq!(stdout(id).as_deref(), Some(Path::new(file)), "{id}");
+        }
+        for id in [
+            "",
+            "other",
+            "../8/agent",
+            "/etc/passwd",
+            "run-2/../agent",
+            "run-../agent",
+            "run-2",
+            "check-",
+            "check-1/../../x",
+            "check-01",
+            "check-+1",
+            "run-1/agent",
+            "run-02/agent",
+            "pass-2",
+            "pass-1/check-1",
+            "pass-02/check-1",
+            "pass-../check-1",
+            "pass-2/../check-1",
+            "pass-2/run-2/check-1",
+            "pass-2/setup",
+            "pass-2/agent",
+            "run-2/pass-2/teardown",
+        ] {
+            assert_eq!(stdout(id), None, "{id}");
+        }
+    }
 
     #[test]
     fn the_first_run_keeps_the_log_directory_and_a_later_one_has_its_own() {

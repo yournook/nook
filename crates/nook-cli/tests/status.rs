@@ -1048,7 +1048,7 @@ fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
 }
 
 #[test]
-fn the_list_with_what_to_add_starts_no_more_git_than_the_json_without_it() {
+fn the_list_starts_no_git_also_when_it_says_what_to_add() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     let agent = "[[agent]]\nname = \"main\"\ncommand = \"claude\"\nargs = [\"{prompt}\"]\n";
@@ -1059,27 +1059,18 @@ fn the_list_with_what_to_add_starts_no_more_git_than_the_json_without_it() {
     let bin = fixture.home.path().join("bin");
     let noted = fixture.home.path().join("noted");
     let path = std::env::var("PATH").expect("PATH is set");
-    let script = format!(
-        "#!/bin/sh\necho \"$*\" >> '{}'\nPATH='{path}' exec git \"$@\"\n",
-        noted.display()
-    );
+    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", noted.display());
     fs::create_dir(&bin).expect("the directory should be created");
     write_executable(&bin.join("git"), &script);
-    let git_of = |args: &[&str]| {
-        let mut command = fixture.command(args);
-        command.env("PATH", format!("{}:{path}", bin.display()));
-        let output = command.output().expect("nook should run");
-        assert!(output.status.success(), "{}", stderr_of(&output));
-        let git = fs::read_to_string(&noted).expect("the project is found with git");
-        fs::remove_file(&noted).expect("the notes should be removed");
-        (stdout_of(&output), git)
-    };
 
-    let (list, for_the_list) = git_of(&["status"]);
-    let (_, for_the_json) = git_of(&["status", "--json"]);
+    let mut command = fixture.command(&["status"]);
+    command.env("PATH", format!("{}:{path}", bin.display()));
+    let output = command.output().expect("nook should run");
 
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let list = stdout_of(&output);
     assert!(list.contains("has no `kind`"), "{list}");
-    assert_eq!(for_the_list, for_the_json);
+    assert!(!noted.exists(), "{:?}", fs::read_to_string(&noted));
 }
 
 /// The database that a nook from before #101 wrote, with a passed task, one that

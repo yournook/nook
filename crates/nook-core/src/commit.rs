@@ -126,11 +126,7 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
-    if let Some(taken) = taken {
-        store.record_changes_taken(task.id, taken)?;
-    }
-    store.record_commit(task.id, recorded.clone())?;
-    store.record_diff_summary(task.id, summary.clone())?;
+    store.record_result(task.id, taken, &recorded, &summary)?;
     Ok((recorded, summary))
 }
 

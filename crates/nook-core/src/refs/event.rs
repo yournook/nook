@@ -6,7 +6,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::Event;
+use crate::event::{Event, StateChanged};
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -50,6 +50,10 @@ pub struct RefsRead {
     pub(crate) refs: BTreeMap<String, String>,
     /// Each setting, by a name without logins, with a hash of its value.
     pub(crate) settings: BTreeMap<String, String>,
+    /// How the agent ended, or its checks if something stopped them, from then until that is
+    /// recorded for the task. What changed is compared meanwhile, which can take a while.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ended: Option<Box<StateChanged>>,
 }
 
 /// One branch or tag in [`RefsChanged`], or one Git setting that every task of

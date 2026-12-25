@@ -1,0 +1,229 @@
+//! What becomes of one task that an earlier daemon left active.
+//!
+//! | It was | It becomes |
+//! | --- | --- |
+//! | Preparing | Error |
+//! | Running | Error, with how its agent ended if that daemon still knew it |
+//! | Verifying | Verifying, and its checks run again on the commit that was recorded. Error if they were stopped before |
+//!
+//! `[retry]` applies to a task that was Running as it does after a failed agent. For that, the Git
+//! settings have to be compared first, because another run would hide a changed one. A Verifying
+//! task becomes an Error if its checks cannot run again as they were, and nothing is committed here.
+
+use std::path::Path;
+
+use super::REASON;
+use crate::Error;
+use crate::branch::ensure_at;
+use crate::config::Failure;
+use crate::error::describe;
+use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
+use crate::paths::NookDir;
+use crate::project::ProjectName;
+use crate::recheck;
+use crate::refs::{self, Snapshot};
+use crate::store::EventStore;
+use crate::task::{Task, TaskState};
+use crate::task_git::{TaskGit, worktree_gone};
+use crate::task_log;
+use crate::transition::Trigger;
+use crate::worktree::has_worktree;
+
+/// How often the checks of one run begin again by themselves. The checks can be what stops the
+/// daemon, for example because they need all of the memory.
+const MAX_RESTARTS: u32 = 3;
+
+/// A task that an earlier daemon left active, after its process group was stopped.
+pub(super) struct Left<'a> {
+    pub(super) nook: &'a NookDir,
+    pub(super) project: &'a ProjectName,
+    /// The Git directory of the repository.
+    pub(super) git_dir: &'a Path,
+    pub(super) task: &'a Task,
+    /// That a process of it may still run, if so. No other run may start then.
+    pub(super) still_runs: Option<String>,
+}
+
+impl Left<'_> {
+    /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
+    /// then. If it is still Verifying, its checks are to run again.
+    pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
+        let read = store.refs_read(self.task.id);
+        // A run that was cut short before it read them has nothing that could be compared.
+        let is_comparable = !matches!(read, Ok(None));
+        let ended = { read.as_ref().ok() }.and_then(|read| read.as_ref()?.ended.clone());
+        let compared = read.and_then(|read| self.record_ref_changes(store, read));
+        if let Err(error) = &compared {
+            tracing::error!(
+                project = self.project.as_str(),
+                task = %self.task.id,
+                error = describe(error),
+                "could not compare the refs and the settings of a task left active by an earlier \
+                 daemon"
+            );
+        }
+        let change = match (self.task.state, compared) {
+            (TaskState::Running, compared) => {
+                self.end_agent(ended.map(|ended| *ended), is_comparable, compared.err())?
+            }
+            (TaskState::Verifying, Ok(task)) if task.state != TaskState::Verifying => {
+                return Ok(task);
+            }
+            (TaskState::Verifying, compared) => {
+                // The end of its agent can be there too, and is recorded already.
+                match ended.filter(|ended| ended.from == TaskState::Verifying) {
+                    Some(ended) => *ended,
+                    None => self.check_again(store, compared.err())?,
+                }
+            }
+            _ => self.crash(REASON.to_owned())?,
+        };
+        store.change_state(self.task.id, change)
+    }
+
+    /// Records the refs and the settings that changed since the last run of the task `read` them,
+    /// as that run would have when its agent or its checks ended. The tasks that are still active
+    /// are expected to change their branches. Returns the task, which is an Error if it was
+    /// Verifying and a changed setting stops it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if not everything could be compared. What could be is recorded all the same.
+    fn record_ref_changes(
+        &self,
+        store: &mut EventStore,
+        read: Option<RefsRead>,
+    ) -> Result<Task, Error> {
+        let Some(read) = read else {
+            return Ok(self.task.clone());
+        };
+        let (id, project) = (self.task.id, self.project);
+        let snapshot = Snapshot::kept(store, read)?;
+        let index = self.nook.task_index(project, id);
+        // The refs can still be compared if the agent removed the worktree.
+        let git = TaskGit::reopen(id, self.git_dir, &self.task.worktree, index);
+        let lock = self.nook.project_lock(project);
+        let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
+        // The remote is not asked, because the daemon would start only after it has answered. What
+        // it said in this run before still holds.
+        let run = store.history(id)?.runs.pop().expect("there is a run");
+        let known = run.ref_changes.iter().flat_map(|changed| &changed.pulled);
+        let (pulled, changes) =
+            { changes.into_iter() }.partition(|change| known.clone().any(|it| it == change));
+        let found = RefsChanged {
+            changes,
+            pulled,
+            heard: HeardOfRefs::Nothing,
+        };
+        let task = refs::record(store, self.task.clone(), found)?;
+        git.map(|_| task)
+    }
+
+    /// The end of the Running task, whose agent `ended` so if that is known. `not_compared` is why
+    /// nobody knows whether the settings changed.
+    fn end_agent(
+        &self,
+        ended: Option<StateChanged>,
+        is_comparable: bool,
+        not_compared: Option<Error>,
+    ) -> Result<StateChanged, Error> {
+        let mut change = match ended {
+            Some(ended) if ended.to != TaskState::Verifying => ended,
+            ended => {
+                // What a successful agent left is not committed yet, and nothing is committed here.
+                let change = if ended.is_some() {
+                    let reason = format!("{REASON} after the agent had finished");
+                    StateChanged::new(self.task.state, Trigger::DaemonCrashed, reason)?
+                } else {
+                    self.crash(REASON.to_owned())?
+                };
+                // The user saw how far the agent of a conversation came.
+                let failed = is_comparable && !self.task.talks;
+                change.with_failure(failed.then_some(Failure::Agent))
+            }
+        };
+        let compared = not_compared.map(|error| why_not_compared(&error));
+        if change.failure.is_some()
+            && let Some(why) = self.still_runs.clone().or(compared)
+        {
+            change.failure = None;
+            change.reason = format!("{}; {why}", change.reason);
+        }
+        Ok(change)
+    }
+
+    /// Lets the checks of the Verifying task begin again, or ends it and says why they cannot.
+    fn check_again(
+        &self,
+        store: &EventStore,
+        not_compared: Option<Error>,
+    ) -> Result<StateChanged, Error> {
+        let not_compared = not_compared.map(|error| why_not_compared(&error));
+        let restart = match self.still_runs.clone().or(not_compared) {
+            Some(why) => Err(why),
+            None => { self.next_restart(store) }.map_err(|error| describe(&error)),
+        };
+        match restart {
+            Ok(number) => {
+                let reason = format!(
+                    "{REASON}, so the checks run again on the same commit ({number} of \
+                     {MAX_RESTARTS})"
+                );
+                StateChanged::new(self.task.state, Trigger::ChecksRestarted, reason)
+            }
+            Err(why) => self.crash(format!("{REASON}; {why}")),
+        }
+    }
+
+    /// How often the checks of the run have begun again if they do so now.
+    ///
+    /// # Errors
+    ///
+    /// Fails if they must not, because they have too often, or because the commit that was recorded
+    /// is not there to be checked.
+    fn next_restart(&self, store: &EventStore) -> Result<u32, Error> {
+        let (repo, task) = (self.git_dir, self.task);
+        let history = store.history(task.id)?;
+        let restarts = history.restarts();
+        if restarts >= MAX_RESTARTS {
+            return Err(Error::other(format!(
+                "its checks have begun again {restarts} times already"
+            )));
+        }
+        // It takes a commit that nothing has recorded for the task yet.
+        if history.update.is_some() {
+            return Err(Error::other(
+                "the new changes of the earlier tasks were not brought in yet",
+            ));
+        }
+        let (commit, _) = recheck::verified(task.id, &history)?;
+        ensure_at(repo, task.id, &task.branch, commit, "checked again").map_err(|error| {
+            match error {
+                // Its text is about a wrong name in the settings.
+                Error::BranchNotFound { branch } => Error::other(format!(
+                    "the branch {branch:?} or its commit {commit} is gone"
+                )),
+                other => other,
+            }
+        })?;
+        if !has_worktree(repo, task)? || !task.worktree.exists() {
+            return Err(worktree_gone(task.id, &task.worktree));
+        }
+        Ok(restarts + 1)
+    }
+
+    /// The end of the task because of `reason`, after which nobody knows how far it came.
+    fn crash(&self, reason: String) -> Result<StateChanged, Error> {
+        let logs = self.nook.task_logs(self.project, self.task.id);
+        let change = StateChanged::new(self.task.state, Trigger::DaemonCrashed, reason)?;
+        Ok(change.out_of_sight(&task_log::run_dir(&logs, self.task.runs)))
+    }
+}
+
+fn why_not_compared(error: &Error) -> String {
+    let why = describe(error);
+    format!("could not find out whether Git settings changed: {why}")
+}
+
+#[cfg(test)]
+mod tests;

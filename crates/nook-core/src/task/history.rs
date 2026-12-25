@@ -117,8 +117,12 @@ pub(crate) struct Run {
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in an automatic retry.
     tells_all: bool,
+    /// Why Nook began it by itself, if it did.
+    retried: Option<String>,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
+    /// Why they did the last time.
+    restarted: Option<String>,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
@@ -165,9 +169,11 @@ impl Run {
         }
     }
 
-    /// Begins the checks again, so that nothing of those that were interrupted counts.
-    fn restart_checks(&mut self) {
+    /// Begins the checks again because of `reason`, so that nothing of those that were interrupted
+    /// counts.
+    fn restart_checks(&mut self, reason: String) {
         self.restarts += 1;
+        self.restarted = Some(reason);
         self.planned.clear();
         self.running = None;
     }
@@ -343,7 +349,7 @@ impl History {
             self.start_run(&change);
         }
         if (change.from, change.to) == (TaskState::Verifying, TaskState::Verifying) {
-            self.restart_checks();
+            self.restart_checks(change.reason.clone());
         }
         if change.to == TaskState::Running {
             self.find_source();
@@ -410,16 +416,39 @@ impl History {
         decision.filter(|decision| matches!(decision.verdict, Verdict::Rejected { .. }))
     }
 
-    /// Lets the checks of the run begin again on the same commit. What the interrupted ones
-    /// found does not count, but the new ones are compared with them.
-    fn restart_checks(&mut self) {
+    /// Lets the checks of the run begin again on the same commit because of `reason`. What the
+    /// interrupted ones found does not count, but the new ones are compared with them.
+    ///
+    /// Only the last one that ended is left out if a signal killed it. What stopped the daemon,
+    /// such as the shutdown of the machine, can have sent that signal and reached the check first.
+    fn restart_checks(&mut self, reason: String) {
         let number = self.run();
-        let ended = self.checks.extract_if(.., |check| check.run == number);
+        let mut ended: Vec<_> =
+            { self.checks.extract_if(.., |check| check.run == number) }.collect();
+        let last = ended
+            .iter()
+            .rposition(|check| check.result.taken_from.is_none());
+        if let Some(last) = last.filter(|&last| ended[last].result.was_killed()) {
+            ended.remove(last);
+        }
         self.interrupted.extend(ended);
         self.found.risk = None;
         self.found.signals.clear();
         let run = self.runs.last_mut().expect("there is a run");
-        run.restart_checks();
+        run.restart_checks(reason);
+    }
+
+    /// How often the checks of the last run began again because the daemon had stopped.
+    pub(crate) fn restarts(&self) -> u32 {
+        self.runs.last().map_or(0, |run| run.restarts)
+    }
+
+    /// Why Nook began the last run, and then its checks again, by itself, as far as it did.
+    pub(crate) fn began_again(&self) -> Vec<String> {
+        let run = self.runs.last().into_iter();
+        run.flat_map(|run| run.retried.iter().chain(&run.restarted))
+            .cloned()
+            .collect()
     }
 
     /// What the next checks are compared with.
@@ -441,7 +470,11 @@ impl History {
         self.back_in_run = None;
         self.if_unchanged = if_unchanged(change);
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
+        let retried = { self.stopped.as_ref() }.filter(|_| change.auto_retry);
+        let how = if change.resumes { "resumed" } else { "retried" };
         self.runs.push(Run {
+            retried: retried
+                .map(|stop| format!("nook {how} the task by itself after: {}", stop.reason)),
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
             tells_all: change.starts_conversation() || change.auto_retry,
@@ -691,11 +724,13 @@ mod tests {
     use nook_shell::{Rule, Rules};
 
     use super::{History, OperationsSource, Readiness};
+    use crate::check::event::samples::sample_result;
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
-        SessionReported, StateChanged, WorktreeCreated, WorktreePrepared,
+        AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
+        OperationRefused, PullRequest, Retry, SessionReported, StateChanged, WorktreeCreated,
+        WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -710,6 +745,100 @@ mod tests {
 
     fn changed(from: TaskState, trigger: Trigger) -> StateChanged {
         StateChanged::new(from, trigger, "test".to_owned()).unwrap()
+    }
+
+    /// The end of the check `name`. No exit code means that a signal killed it.
+    fn ended(name: &str, outcome: CheckOutcome, exit_code: Option<i32>) -> Event {
+        Event::CheckResult(CheckResult {
+            name: name.to_owned(),
+            outcome,
+            exit_code,
+            taken_from: None,
+            ..sample_result()
+        })
+    }
+
+    #[test]
+    fn only_the_last_check_that_ended_before_a_stop_can_have_been_killed_by_it() {
+        use CheckOutcome::{Failed, Passed, TimedOut};
+        let taken = |name: &str| {
+            Event::CheckResult(CheckResult {
+                name: name.to_owned(),
+                outcome: Passed,
+                taken_from: Some(1),
+                ..sample_result()
+            })
+        };
+        let restart = || {
+            let (from, trigger) = (TaskState::Verifying, Trigger::ChecksRestarted);
+            Event::StateChanged(changed(from, trigger))
+        };
+        let compared = |events: Vec<Event>| -> Vec<String> {
+            let history = history(events);
+            let interrupted = history.earlier_checks().interrupted.iter();
+            interrupted.map(|check| check.result.name.clone()).collect()
+        };
+
+        let killed = |name| ended(name, Failed, None);
+        assert_eq!(compared(vec![killed("a"), restart()]), [""; 0]);
+        assert_eq!(compared(vec![killed("a"), killed("b"), restart()]), ["a"]);
+        let passed = ended("b", Passed, Some(0));
+        assert_eq!(compared(vec![killed("a"), passed, restart()]), ["a", "b"]);
+        // One that did not run after it says nothing about when the signal came.
+        let events = vec![killed("a"), taken("b"), restart()];
+        assert_eq!(compared(events), ["b"]);
+        // Nook or the check itself ended these.
+        for last in [ended("a", TimedOut, None), ended("a", Failed, Some(143))] {
+            assert_eq!(compared(vec![last, restart()]), ["a"]);
+        }
+        // Each stop explains only one, and nothing of the checks before it.
+        let events = vec![ended("a", Failed, Some(1)), restart(), restart()];
+        assert_eq!(compared(events), ["a"]);
+    }
+
+    #[test]
+    fn why_a_run_and_its_checks_began_by_themselves_is_known_until_the_next_run() {
+        let because = |mut change: StateChanged, reason: &str| {
+            reason.clone_into(&mut change.reason);
+            Event::StateChanged(change)
+        };
+        let restart = |reason: &str| {
+            let (from, trigger) = (TaskState::Verifying, Trigger::ChecksRestarted);
+            because(changed(from, trigger), reason)
+        };
+        let state = |events: &[Event]| {
+            let history = history(events.to_vec());
+            (history.restarts(), history.began_again())
+        };
+        let by_itself = |resumes| {
+            let mut change = changed(TaskState::Error, Trigger::Retry);
+            change.auto_retry = true;
+            change.resumes = resumes;
+            Event::StateChanged(change)
+        };
+
+        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        assert_eq!(state(&events), (0, vec![]));
+        let stopped = changed(TaskState::Running, Trigger::DaemonCrashed);
+        events.push(because(stopped, "the daemon stopped"));
+        assert_eq!(state(&events), (0, vec![]));
+        let resumed = "nook resumed the task by itself after: the daemon stopped";
+        events.push(by_itself(true));
+        assert_eq!(state(&events), (0, vec![resumed.to_owned()]));
+        events.extend([restart("first"), restart("second")]);
+        let both = vec![resumed.to_owned(), "second".to_owned()];
+        assert_eq!(state(&events), (2, both));
+
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        events.push(because(failed, "checks failed"));
+        let mut retried = events.clone();
+        retried.push(by_itself(false));
+        let why = "nook retried the task by itself after: checks failed";
+        assert_eq!(state(&retried), (0, vec![why.to_owned()]));
+        // The user asked for this one.
+        let recheck = changed(TaskState::Failed, Trigger::Recheck);
+        events.push(Event::StateChanged(recheck));
+        assert_eq!(state(&events), (0, vec![]));
     }
 
     #[test]

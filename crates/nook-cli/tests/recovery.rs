@@ -104,7 +104,7 @@ fn start_daemon(home: &TempHome) -> Cleanup {
 }
 
 #[test]
-fn only_tasks_left_preparing_running_or_verifying_become_error() {
+fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     use Trigger::{
         AgentSucceeded, CheckFailed, ChecksPassed, Clean, PreparationFailed, PreparationSucceeded,
         Run, RunAtLimit, SignalsFound,
@@ -167,9 +167,14 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
                 // The state began when the daemon recorded the error.
                 assert!(found.state_since >= task.state_since);
+                let reason = if task.state == TaskState::Verifying {
+                    format!("{REASON}; task {} has no recorded commit", task.id)
+                } else {
+                    REASON.to_owned()
+                };
                 Task {
                     state: TaskState::Error,
-                    reason: REASON.to_owned(),
+                    reason,
                     state_since: found.state_since,
                     state_event: found.state_event,
                     previous_state: Some(task.state),

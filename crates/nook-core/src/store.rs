@@ -1199,6 +1199,7 @@ mod tests {
             env_hash: "e1".to_owned(),
             timeout: Duration::from_secs(60),
             taken_from: None,
+            went_on: false,
         }
     }
 

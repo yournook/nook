@@ -362,6 +362,9 @@
   "runs": 2,
   "back_in_run": 1,
   "settled_in_run": 1,
+  "began_again": [
+    "nook resumed the task by itself after: daemon stopped unexpectedly"
+  ],
   "cannot_resume": "the ID of its last conversation is not known",
   "checks": [
     {
@@ -376,7 +379,8 @@
       "config_commit": "c0f1",
       "env_hash": "e1",
       "timeout_ms": 60000,
-      "taken_from": 1
+      "taken_from": 1,
+      "went_on": true
     },
     {
       "step": "run-2/check-1",
@@ -390,7 +394,8 @@
       "config_commit": "c0f1",
       "env_hash": "e1",
       "timeout_ms": 60000,
-      "taken_from": 1
+      "taken_from": 1,
+      "went_on": true
     }
   ],
   "unfinished_checks": [

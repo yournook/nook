@@ -603,6 +603,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         env_hash: "e1".to_owned(),
         timeout: Duration::from_secs(600),
         taken_from: None,
+        went_on: false,
     }
 }
 

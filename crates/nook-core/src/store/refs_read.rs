@@ -8,7 +8,8 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::{EventStore, InDatabase as _};
 use crate::Error;
-use crate::event::RefsRead;
+use crate::error::describe;
+use crate::event::{RefsRead, StateChanged};
 use crate::task::TaskId;
 
 /// Removes what the run of the task `id` read, if it is there.
@@ -30,6 +31,22 @@ impl EventStore {
             )
             .in_db(&self.path)?;
         Ok(())
+    }
+
+    /// Keeps that the agent or the checks of the task `id` `ended` so, next to what its run read,
+    /// until that is recorded for the task. Does nothing if the run has read nothing. An error is
+    /// only logged, because it matters only if the daemon stops before that.
+    pub(crate) fn keep_end(&mut self, id: TaskId, ended: &StateChanged) {
+        let kept = self.refs_read(id).and_then(|read| {
+            let Some(mut read) = read else {
+                return Ok(());
+            };
+            read.ended = Some(Box::new(ended.clone()));
+            self.keep_refs_read(id, &read)
+        });
+        if let Err(error) = kept {
+            tracing::warn!(task = %id, error = describe(&error), "could not keep how a step ended");
+        }
     }
 
     /// What the current run of the task `id` read, or `None` if it has read nothing yet or the
@@ -61,6 +78,7 @@ mod tests {
             as_of: 1,
             refs: [("refs/heads/main".to_owned(), commit.to_owned())].into(),
             settings: [("config core.bare".to_owned(), "sha256:0ff".to_owned())].into(),
+            ended: None,
         }
     }
 

@@ -153,6 +153,19 @@ impl ProcessGroup {
     fn is_gone(&self) -> bool {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
+
+    /// Whether a process of the group may still do something. One that has exited stays in the
+    /// group until its parent reaps it, which may never happen, for example in a container.
+    pub(crate) fn may_run(&self) -> bool {
+        if self.is_gone() {
+            return false;
+        }
+        let is_member = |id| {
+            let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
+            group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
+        };
+        process_ids().map_or(true, |ids| ids.into_iter().any(is_member))
+    }
 }
 
 /// Kills a group when it is dropped, for a group whose work can be given up at any

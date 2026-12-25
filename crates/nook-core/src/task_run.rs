@@ -281,9 +281,10 @@ impl TaskRun<'_> {
     }
 
     /// Runs the checks again on the commit that the last run verified, as the
-    /// next run of the Verifying `task`. The worktree was prepared with the
-    /// settings of the first run, so they are kept and the rest is read again.
-    /// If the user gave the checks that did not finish more time, only those run.
+    /// next run of the Verifying `task`, or as the same one if an earlier daemon stopped during
+    /// its checks. The worktree was prepared with the settings of the first run, so they are kept
+    /// and the rest is read again. If the user gave the checks that did not finish more time, only
+    /// those run.
     async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
         let mut history = store.history(task.id)?;
         let mut loaded = self.loaded.clone();
@@ -293,6 +294,9 @@ impl TaskRun<'_> {
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
         self.set_up_again(store, task, &loaded).await?;
+        // As before an agent starts. A run whose checks begin again can be in a stopped project.
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, "running the checks", cancel).await?;
         let before = self.look_before(task).await?;
         if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
             let config = &loaded.config.worktree;

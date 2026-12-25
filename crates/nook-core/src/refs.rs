@@ -145,6 +145,7 @@ impl Snapshot {
             as_of: now.seq,
             refs: refs.clone(),
             settings: settings.0.clone(),
+            ended: None,
         };
         store.keep_refs_read(id, &read)?;
         Ok(Self {

@@ -9,13 +9,14 @@
 //! reliable.
 //!
 //! If the daemon stops during the checks and the next one runs them again, the results from
-//! before count here too, although they say nothing else about the task. One that failed
-//! without an exit code does not: whatever took the daemon down can have killed the check.
+//! before count here too, although they say nothing else about the task. Only the last one that
+//! ended before does not if a signal killed it: whatever took the daemon down can have sent that.
 //!
 //! A check that did not finish within its limit and one that ran with another limit
-//! are not the same check: giving a slow check more time does not make it flaky. A
-//! result that a run took over from the run before is compared like one that ran, so
-//! that going on does not hide a change that the run before found.
+//! are not the same check: giving a slow check more time does not make it flaky. Neither are one
+//! that did not finish and one that went on from the files of such a check, because that did only
+//! the rest of the work. A result that a run took over from the run before is compared like one
+//! that ran, so that going on does not hide a change that the run before found.
 
 use super::{EndedCheck, Facts};
 use crate::event::{CheckOutcome, Signal, SignalKind, Subject};
@@ -39,13 +40,15 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
         .find(|gate| gate.name == result.name)
         .map(|gate| gate.command.as_str());
     let same_code = |earlier: &CheckReport| {
-        // A check that ran out of time says nothing about one with another limit.
+        // A check that ran out of time says nothing about one with another limit, or about one that
+        // had less to do.
         let timed_out = [earlier.result.outcome, result.outcome].contains(&CheckOutcome::TimedOut);
         let other_limit = earlier.result.timeout != result.timeout;
+        let went_on = earlier.result.went_on || result.went_on;
         earlier.command.as_deref() == command
             && earlier.result.commit == result.commit
             && earlier.result.env_hash == result.env_hash
-            && !(timed_out && other_limit)
+            && !(timed_out && (other_limit || went_on))
     };
     let changed = { facts.earlier }
         .last_result(|earlier| same_code(earlier) && earlier.result.outcome != result.outcome)?;
@@ -100,6 +103,7 @@ mod tests {
             env_hash: env_hash.to_owned(),
             timeout: Duration::from_secs(1),
             taken_from: None,
+            went_on: false,
         }
     }
 
@@ -285,31 +289,42 @@ mod tests {
     }
 
     #[test]
-    fn an_interrupted_check_that_was_killed_is_not_compared() {
-        use CheckOutcome::{Failed, Passed, TimedOut};
-        let killed = |run| {
-            let mut check = same(run, Failed);
-            check.result.exit_code = None;
-            check
-        };
-        let found = |counted: &[CheckReport], interrupted: &[CheckReport]| {
-            let earlier = EarlierChecks {
-                counted,
-                interrupted,
-            };
-            found_in_run(2, result("test", Passed, "c0ffee", "e1"), earlier)
-        };
-        let is = |words: &str| [format!("the check \"test\" {words}, on the same commit")];
+    fn a_check_that_crashed_is_compared_also_if_it_was_interrupted() {
+        let mut crashed = same(2, CheckOutcome::Failed);
+        crashed.result.exit_code = None;
+        let crashed = [crashed];
+        let passed = || result("test", CheckOutcome::Passed, "c0ffee", "e1");
 
-        assert_eq!(found(&[], &[killed(2)]), Vec::<String>::new());
-        // It hides no other one.
-        let failed = "failed before the daemon stopped and passed after it";
-        assert_eq!(found(&[], &[same(2, Failed), killed(2)]), is(failed));
-        let timed_out = "timed out before the daemon stopped and passed after it";
-        assert_eq!(found(&[], &[same(2, TimedOut), killed(2)]), is(timed_out));
-        // One that counts is compared, however it failed.
-        let in_run_1 = "failed in run 1 and passed in this run";
-        assert_eq!(found(&[killed(1)], &[]), is(in_run_1));
+        let before = EarlierChecks {
+            counted: &[],
+            interrupted: &crashed,
+        };
+        assert_eq!(
+            found_in_run(2, passed(), before),
+            [
+                "the check \"test\" failed before the daemon stopped and passed after it, on the \
+                 same commit"
+            ]
+        );
+        assert_eq!(found_with(passed(), &crashed).len(), 1);
+    }
+
+    #[test]
+    fn a_check_that_did_only_the_rest_is_not_compared_with_one_that_ran_out_of_time() {
+        use CheckOutcome::{Failed, Passed, TimedOut};
+        let went_on = |outcome| CheckResult {
+            went_on: true,
+            ..result("test", outcome, "c0ffee", "e1")
+        };
+        let none = Vec::<String>::new();
+
+        assert_eq!(found_with(went_on(Passed), &[same(1, TimedOut)]), none);
+        let mut finished = same(1, Passed);
+        finished.result = went_on(Passed);
+        assert_eq!(found(TimedOut, &[finished.clone()]), none);
+        // Any other change counts.
+        assert_eq!(found_with(went_on(Passed), &[same(1, Failed)]).len(), 1);
+        assert_eq!(found(Failed, &[finished]).len(), 1);
     }
 
     #[test]

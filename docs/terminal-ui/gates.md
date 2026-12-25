@@ -20,7 +20,8 @@ A gate that reaches its `timeout` is stopped, and what it found by then does not
 
 - The limit is for this task only, and `nook.toml` stays as it is. The details show it with the result, such as `with your limit 90m`. A gate that kept its result says `from run 1`.
 - The next run gets the files of the stopped run in `NOOK_STOPPED_CHECK_DIR`, next to `NOOK_CHECK_DIR`, if the commit, the command, and the environment are the same. A gate that can goes on from where it stopped. One that ignores it starts from the beginning.
-- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would.
+- A gate must only copy from `NOOK_STOPPED_CHECK_DIR`, and never change or move what is in it. If the gate is interrupted before it ends, the next run gets the same files again.
+- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would. Neither does one that passes with the same limit, if it had left files in its `NOOK_CHECK_DIR`: Nook takes it that the gate went on from them and only finished.
 - A gate that runs out of time again asks again. `nook task recheck --more-time` does the same as `c`, and `--limit mutants=2h` gives a limit.
 
 ## Gates that have not run
@@ -57,5 +58,5 @@ At most one exclusive gate runs at a time, over all projects. The default is `fa
 
 - **It waits for its turn.** The gates start in the order in which they began to wait. The card, the details, and `nook status` say what a gate waits for, such as `mutants waits for task 19`, or `mutants waits for task 19 of web` if that task is in another project.
 - **Its `timeout` counts from its start,** not while it waits.
-- **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If the daemon stops, the task ends in an error, like one whose gate runs. `c` runs its gates again.
+- **The task stays Verifying and keeps its slot.** `s` stops it, and its gate never starts. If you stop the daemon, the task ends in an error, like one whose gate runs, and `c` runs its gates again. If the daemon stops unexpectedly, the next one [runs them again by itself](../resume.md#after-the-daemon-stopped-unexpectedly).
 - **It does not reserve the machine.** Other programs, the agents, and the gates without `exclusive` go on at the same time.

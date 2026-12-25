@@ -9,24 +9,20 @@
 mod common;
 
 use std::fmt::Write as _;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::Shutdown;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::thread;
 
-use common::{LONG, StopDaemon, bash, repo, succeed};
-use nook_core::event::{Event, StateChanged};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::transition::Trigger;
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, repo, succeed};
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of, wait_until,
     wait_until_exists, write_executable,
 };
+use rustix::process::{Signal, kill_process};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
@@ -44,8 +40,9 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// The gate `lint` fails, which a person has to look at, and `test` passes. An agent
-    /// `talker` talks. Nothing is pushed until the user asks.
+    /// The gate `lint` fails, which a person has to look at, unless the test
+    /// [changes](Self::set_lint) what it does, and `test` passes. An agent `talker` talks. Nothing
+    /// is pushed until the user asks.
     fn new() -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -64,13 +61,13 @@ impl Fixture {
              args = [{}'--', '{{prompt}}']\n\
              [[agent]]\nname = \"talker\"\ncommand = \"{}\"\n\
              interactive_args = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"lint\"\ncommand = \"echo one warning; echo bad >&2; exit 3\"\n\
-             on_fail = \"review\"\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+             [[gate]]\nname = \"lint\"\ncommand = \"{}\"\non_fail = \"review\"\n\
+             [[gate]]\nname = \"test\"\ncommand = \"echo tested\"\n\
              [pull_request]\nauto = false\n",
             agent.path().display(),
             options.concat(),
             talker.display(),
+            home.path().join("lint.sh").display(),
         ));
         repo.commit("add nook.toml");
         github.be_origin_of(&repo);
@@ -87,14 +84,54 @@ impl Fixture {
         let shown = format!("{parent}/{}", "z".repeat(name.len()));
         assert!(!Path::new(&shown).exists());
         relay(&home, &client, &shown);
-        Self {
+        let fixture = Self {
             home,
             repo,
             agent,
             github,
             client,
             shown,
-        }
+        };
+        fixture.set_lint("echo one warning; echo bad >&2");
+        fixture
+    }
+
+    /// Lets `lint` run `script` from its next start on, and then fail.
+    fn set_lint(&self, script: &str) {
+        let script = format!("#!/bin/sh\n{script}\nexit 3\n");
+        write_executable(&self.home.path().join("lint.sh"), &script);
+    }
+
+    /// A command of the shell that waits until the test [writes](Self::write) `file`.
+    fn waits_for(&self, file: &str) -> String {
+        let path = self.home.path().join(file);
+        wait_until_exists(&format!("'{}'", path.display()))
+    }
+
+    /// Writes `file` in the home of the daemon.
+    fn write(&self, file: &str) {
+        fs::write(self.home.path().join(file), "").expect("the file is written");
+    }
+
+    /// Kills the daemon while `lint` of a recheck of task 1 runs, and starts the next one, which
+    /// runs the checks again.
+    fn interrupt_a_recheck(&self) {
+        let running = self.home.path().join("running");
+        let never = self.waits_for("never");
+        let interrupted = format!("echo interrupted; touch '{}'; {never}", running.display());
+        self.set_lint(&interrupted);
+        self.nook(&["task", "recheck", "1"]);
+        wait_until(LONG, || running.exists().then_some(()).ok_or("not there"));
+        let daemon = pid_in_lock(&self.home).expect("the daemon runs");
+        kill_process(daemon, Signal::KILL).expect("it is killed");
+        wait_until(LONG, || {
+            (!is_alive(daemon)).then_some(()).ok_or("still alive")
+        });
+        let (goes_on, ends) = (self.waits_for("goes-on"), self.waits_for("ends"));
+        self.set_lint(&format!(
+            "echo warned again; {goes_on}; echo and it goes on; {ends}"
+        ));
+        succeed(&self.local(&["daemon", "start"]));
     }
 
     /// `nook` on the machine of the daemon.
@@ -339,109 +376,29 @@ fn go_down_to(terminal: &Terminal, text: &str) {
     }
 }
 
-/// The checks of a second run of task 1, recorded by the test as if a daemon had stopped during
-/// them and the next one ran them again. Nothing in Nook causes that yet.
-struct Restarted {
-    store: EventStore,
-    id: TaskId,
-    /// What the first run recorded. The checks of the second one record the same.
-    first: Vec<Event>,
-    /// The log directory of the second run.
-    logs: PathBuf,
-}
-
-impl Restarted {
-    /// Interrupts the checks while `lint` runs, and lets it run again. Call it while the daemon
-    /// runs, because one that starts ends the active tasks.
-    fn begin(fixture: &Fixture) -> Self {
-        let nook = NookDir::new(fixture.home.nook_dir());
-        let project = "app".parse().expect("the name is valid");
-        let store = EventStore::open(&nook, &project).expect("the store should open");
-        let id = TaskId::new(1).expect("the ID is valid");
-        let events = store.events(id).expect("the events are read");
-        let mut restarted = Self {
-            store,
-            id,
-            first: events.into_iter().map(|recorded| recorded.event).collect(),
-            logs: fixture.home.nook_dir().join("projects/app/logs/1/run-2"),
-        };
-        restarted.change(TaskState::NeedsReview, Trigger::Recheck);
-        restarted.check_until_lint_runs("", "interrupted\n");
-        restarted.change(TaskState::Verifying, Trigger::ChecksRestarted);
-        restarted.check_until_lint_runs("pass-2/", "warned again\n");
-        restarted
-    }
-
-    /// Lets `test` pass, which comes first, and `lint` print `text`. Their logs are in `dir`.
-    fn check_until_lint_runs(&mut self, dir: &str, text: &str) {
-        self.repeat(|event| matches!(event, Event::ChecksPlanned(_)));
-        self.repeat(|event| matches!(event, Event::CheckStarted(it) if it.name == "test"));
-        self.write(&format!("{dir}check-1"), "tested\n");
-        self.repeat(|event| matches!(event, Event::CheckResult(it) if it.name == "test"));
-        self.repeat(|event| matches!(event, Event::CheckStarted(it) if it.name == "lint"));
-        self.write(&format!("{dir}check-2"), text);
-    }
-
-    /// Lets `lint` end as in the first run.
-    fn end(&mut self) {
-        self.repeat(|event| matches!(event, Event::CheckResult(it) if it.name == "lint"));
-        self.repeat(|event| matches!(event, Event::SignalsFound(_)));
-        self.change(TaskState::Verifying, Trigger::SignalsFound);
-    }
-
-    fn change(&mut self, from: TaskState, trigger: Trigger) {
-        let change = StateChanged::new(from, trigger, format!("moved by {trigger}"));
-        let change = change.expect("the change is allowed");
-        self.store.change_state(self.id, change).expect("recorded");
-    }
-
-    /// Records again the event of the first run that `is_it` names.
-    #[track_caller]
-    fn repeat(&mut self, is_it: impl Fn(&Event) -> bool) {
-        let event = self.first.iter().find(|event| is_it(event));
-        let (store, id) = (&mut self.store, self.id);
-        match event.expect("the first run recorded it").clone() {
-            Event::ChecksPlanned(planned) => store.record_checks_planned(id, planned),
-            Event::CheckStarted(started) => store.record_check_started(id, started),
-            Event::CheckResult(result) => store.record_check(id, result),
-            Event::SignalsFound(signals) => store.record_signals(id, signals),
-            other => panic!("no check records {other:?}"),
-        }
-        .expect("recorded");
-    }
-
-    /// Adds `text` to the standard output of `step`, and the name of the step to its standard
-    /// error.
-    fn write(&self, step: &str, text: &str) {
-        for (stream, text) in [("stdout", text), ("stderr", &format!("{step}\n"))] {
-            let path = self.logs.join(format!("{step}.{stream}"));
-            let dir = path.parent().expect("it is in a directory");
-            fs::create_dir_all(dir).expect("the directory should be created");
-            let file = OpenOptions::new().create(true).append(true).open(&path);
-            let written = file.and_then(|mut file| file.write_all(text.as_bytes()));
-            written.expect("the log is written");
-        }
-    }
-}
-
 #[test]
 fn checks_that_ran_again_after_the_daemon_stopped_are_shown_on_another_machine() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();
     fixture.run_a_task();
-    let mut restarted = Restarted::begin(&fixture);
+    fixture.interrupt_a_recheck();
 
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "do it");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "warned again");
     // The gate still runs, so the terminal UI follows its log.
-    restarted.write("pass-2/check-2", "and it goes on\n");
+    fixture.write("goes-on");
     terminal.wait_for_text(LONG, "and it goes on");
     let screen = terminal.screen_text();
     assert!(!screen.contains("interrupted"), "{screen}");
 
-    restarted.end();
+    fixture.write("ends");
+    wait_until(LONG, || {
+        let status = fixture.nook(&["status", "1"]);
+        let is_over = status.starts_with("task 1 needs_review");
+        is_over.then_some(()).ok_or(status)
+    });
     for args in [
         &["status"][..],
         &["status", "1"],

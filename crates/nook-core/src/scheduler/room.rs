@@ -24,6 +24,8 @@ use crate::config::{Config, load_project};
 use crate::hold::Hold;
 use crate::project::{Project, ProjectName};
 use crate::room::{Place, Room, ShortDisk};
+use crate::store::EventStore;
+use crate::task::TaskId;
 
 /// After this time, Nook tries again to make room although no task has ended meanwhile. A person can
 /// have closed a program that kept something in use.
@@ -119,17 +121,25 @@ impl Scheduler {
         });
     }
 
-    /// Refuses to run something of `project` again if there is no room for it. This is asked
+    /// Refuses to run the task `id` of `project` again if there is no room for it. This is asked
     /// before anything is made for the run, because that would need room too, each time that it is
-    /// tried.
-    pub(super) fn ensure_room(&self, project: &Project, config: &Config) -> Result<(), Error> {
-        let Some(hold) = self.measure(project, config).hold() else {
+    /// tried. If something else holds the task back as well, that is the reason, as for a task that
+    /// waits.
+    pub(super) fn ensure_room(
+        &self,
+        project: &Project,
+        config: &Config,
+        store: &EventStore,
+        id: TaskId,
+    ) -> Result<(), Error> {
+        let short = self.measure(project, config);
+        if short.hold().is_none() {
             return Ok(());
-        };
-        let refused = Error::HeldBack { hold };
-        let _running = self.running();
-        self.note_refused(&project.name, &refused);
-        Err(refused)
+        }
+        let running = self.running();
+        let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
+        let free = store.ensure_free(&running.limits(config, &short), id);
+        free.inspect_err(|error| self.note_refused(&project.name, error))
     }
 
     /// Remembers that Nook could not update a task of `project` before a push because of `hold`.

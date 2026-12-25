@@ -454,6 +454,37 @@ async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
     fixture.update().await;
 }
 
+/// Room would not help then, so nothing is made for it and nobody hears of it.
+#[tokio::test]
+async fn an_update_on_a_full_disk_names_what_else_holds_it_back_first() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let go = fixture.home.path().join("go");
+    let wait = wait_until_exists(&format!("'{}'", go.display()));
+    for _ in 0..10 {
+        fixture.request_after(&[], &wait).await;
+    }
+    let fake = Fake::new();
+    fake.says().free = 1_000_000_000;
+    let scheduler = &fixture.scheduler;
+    scheduler.supervisor().room().measure_with(fake);
+
+    let held = scheduler.held();
+    let refused = fixture.update_error(2).await;
+    assert!(refused.starts_with("all 10 slots"), "{refused}");
+    let stop = scheduler.stop_project(project(), None, false);
+    stop.await.unwrap();
+    let refused = scheduler.update(project(), id(2)).await.unwrap_err();
+    assert!(
+        matches!(refused, crate::Error::ProjectStopped { .. }),
+        "{refused}"
+    );
+    assert!(!held.has_changed().unwrap(), "{:?}", held.borrow());
+    fs::write(go, "").unwrap();
+}
+
 #[tokio::test]
 async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has_room() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;

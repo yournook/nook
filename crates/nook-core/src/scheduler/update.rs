@@ -46,7 +46,7 @@ impl Scheduler {
         ensure_updatable(&task, &history)?;
         let (commit, changes) = recheck::verified(id, &history)?;
         // The merge below makes commits, and Nook tries it again and again.
-        self.ensure_room(&registered, &loaded.config)?;
+        self.ensure_room(&registered, &loaded.config, &store, id)?;
         let starts = Starts {
             repo: &registered.git_dir,
             base: loaded.base_branch(),

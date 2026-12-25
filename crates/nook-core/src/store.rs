@@ -982,6 +982,24 @@ impl EventStore {
         Ok(u32::try_from(used).unwrap_or(u32::MAX))
     }
 
+    /// Refuses a run of the ended task `id` that takes a slot at once if something holds it back
+    /// now, for the reason that [`EventStore::change_state_in_slot`] would name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectStopped`], [`Error::HeldBack`], or an error of
+    /// [`EventStore::hold`].
+    pub(crate) fn ensure_free(&self, limits: &Limits, id: TaskId) -> Result<(), Error> {
+        let folded = self.folded()?;
+        if let Some(stop) = &folded.stop {
+            return Err(Error::ProjectStopped { stop: stop.clone() });
+        }
+        match folded.hold(limits, Some(id), &folded.task(id)?.scope) {
+            Some(hold) => Err(Error::HeldBack { hold }),
+            None => Ok(()),
+        }
+    }
+
     /// What keeps the queued task `id` from starting besides the tasks that it needs, if
     /// anything does.
     ///

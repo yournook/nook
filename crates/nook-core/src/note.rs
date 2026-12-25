@@ -9,6 +9,9 @@
 //! signals ([`crate::judgment`]), so it keeps a task from being Passed until a person has
 //! read it, and can do nothing else.
 //!
+//! An agent that Nook [sends back](crate::during) writes another last message, and what it printed
+//! has only that one. A note in the message before is kept, and counts if the last one has none.
+//!
 //! An agent that gets the form wrong still has something to say. What is doubtful
 //! therefore counts as a note that is not complete, and never as none.
 
@@ -22,7 +25,7 @@ use nook_agent::Kind;
 use serde::{Deserialize, Serialize};
 
 use crate::event::AgentNote;
-use crate::text::plain;
+use crate::text::{last_bytes, plain};
 
 /// The most bytes of the end of the output that count as the last message.
 const MESSAGE_LIMIT: usize = 16 * 1024;
@@ -76,15 +79,24 @@ impl AgentNote {
     /// What a reader of the note has to know about it, if it is not the whole note or may
     /// be something else.
     #[must_use]
-    pub fn caveat(&self) -> Option<&'static str> {
-        match (self.is_complete, self.is_cut) {
+    pub fn caveat(&self) -> Option<String> {
+        const GUESS: &str = "its beginning or end is not marked, so this is a guess";
+        let (before, cut) = if self.before_sent_back {
+            // The log has only the last message.
+            let before = "the agent left it before Nook sent it back to its work";
+            (Some(before), "cut here, Nook did not keep the rest")
+        } else {
+            (None, "cut here, the last message has more")
+        };
+        let form = match (self.is_complete, self.is_cut) {
             (true, false) => None,
-            (true, true) => Some("cut here, the last message has more"),
-            (false, false) => Some("its beginning or end is not marked, so this is a guess"),
-            (false, true) => Some(
-                "its beginning or end is not marked, so this is a guess, and it is cut here, the \
-                 last message has more",
-            ),
+            (true, true) => Some(cut.to_owned()),
+            (false, false) => Some(GUESS.to_owned()),
+            (false, true) => Some(format!("{GUESS}, and it is {cut}")),
+        };
+        match (before, form) {
+            (Some(before), Some(form)) => Some(format!("{before}; {form}")),
+            (before, form) => before.map(str::to_owned).or(form),
         }
     }
 }
@@ -120,8 +132,22 @@ pub(crate) fn read(
         return Ok(None);
     };
     let (printed, _) = read_end(stdout, JSON_LIMIT)?;
-    let message = kind.last_message(&printed).map(|message| clean(&message));
-    Ok(message.and_then(|message| find(last_bytes(&message, MESSAGE_LIMIT).0)))
+    let message = kind.last_message(&printed);
+    Ok(message.and_then(|message| find_in(&message)))
+}
+
+/// The note in `message`, after which Nook sends the agent back.
+pub(crate) fn before_sent_back(message: &str) -> Option<AgentNote> {
+    let note = find_in(message)?;
+    Some(AgentNote {
+        before_sent_back: true,
+        ..note
+    })
+}
+
+/// The note in the whole `message` of an agent, of which only as much counts as of any other.
+fn find_in(message: &str) -> Option<AgentNote> {
+    find(last_bytes(&clean(message), MESSAGE_LIMIT).0)
 }
 
 /// The same for a log in which the message is as the agent wrote it.
@@ -163,6 +189,7 @@ fn find(message: &str) -> Option<AgentNote> {
         text: note[..end].trim_end().to_owned(),
         is_cut: end < note.len(),
         is_complete,
+        before_sent_back: false,
     })
 }
 
@@ -187,15 +214,6 @@ pub(crate) fn read_end(path: &Path, limit: usize) -> io::Result<(Vec<u8>, bool)>
     Ok((bytes, start > 0))
 }
 
-/// The end of `text` of at most `limit` bytes, and whether it has more before that.
-pub(crate) fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
-    let mut from = text.len().saturating_sub(limit);
-    while !text.is_char_boundary(from) {
-        from += 1;
-    }
-    (&text[from..], from > 0)
-}
-
 /// `text` without escape sequences, and without control characters other than line breaks.
 fn clean(text: &str) -> String {
     plain(text).replace('\t', "    ")
@@ -208,11 +226,14 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
-    use crate::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
+    use super::{
+        FORM, LastMessage, MESSAGE_LIMIT, NOTE_LIMIT, before_sent_back, find, last_message, read,
+        with_form,
+    };
+    use crate::event::{AgentNote, AgentSentBack, Decider, Decision, Event, StateChanged, Verdict};
     use crate::store::fixture::{self, note, recorded};
-    use crate::task::TaskState;
     use crate::task::history::History;
+    use crate::task::{Task, TaskState};
 
     fn incomplete(text: &str) -> AgentNote {
         AgentNote {
@@ -356,6 +377,62 @@ mod tests {
             let said = caveat(is_cut, is_complete);
             assert_eq!(said.contains("cut here"), is_cut, "{said}");
             assert_eq!(said.contains("not marked"), !is_complete, "{said}");
+        }
+    }
+
+    #[test]
+    fn a_note_from_before_the_agent_was_sent_back_says_so() {
+        let caveat = |message: &str| before_sent_back(message).unwrap().caveat().unwrap();
+        let before = "the agent left it before Nook sent it back to its work";
+        assert_eq!(caveat("<nook-note>\na\n</nook-note>"), before);
+        let guess = caveat("<nook-note>\na");
+        assert!(guess.starts_with(&format!("{before}; ")), "{guess}");
+        assert!(guess.ends_with("this is a guess"), "{guess}");
+        // No log has the rest.
+        let cut = caveat(&format!(
+            "<nook-note>\n{}\n</nook-note>",
+            "x".repeat(NOTE_LIMIT + 1)
+        ));
+        assert_eq!(
+            cut,
+            format!("{before}; cut here, Nook did not keep the rest")
+        );
+    }
+
+    #[test]
+    fn a_note_from_before_the_agent_was_sent_back_has_the_limits_of_every_note() {
+        let form = "Done.\n<nook-note>\na\u{1b}[1m\u{7}\n\tb\n</nook-note>";
+        let expected = AgentNote {
+            before_sent_back: true,
+            ..note("a\n    b")
+        };
+        assert_eq!(before_sent_back(form), Some(expected));
+        assert_eq!(before_sent_back("Done."), None);
+        let far = format!("{form}\n{}", "x".repeat(MESSAGE_LIMIT));
+        assert_eq!(before_sent_back(&far), None);
+    }
+
+    #[test]
+    fn the_last_note_of_a_run_counts_and_one_that_was_kept_counts_without_another() {
+        let sent = |kept: Option<&str>| {
+            Event::AgentSentBack(AgentSentBack {
+                gates: vec!["fmt".to_owned()],
+                note: kept.map(note),
+            })
+        };
+        let left = |text: &str| Event::NoteLeft(note(text));
+        for (events, expected) in [
+            (vec![sent(Some("a")), sent(None)], "a"),
+            (vec![sent(Some("a")), sent(Some("b"))], "b"),
+            (vec![sent(Some("a")), left("c")], "c"),
+        ] {
+            let created = Event::TaskCreated(fixture::created("nook/1"));
+            let events = recorded([created].into_iter().chain(events));
+            // The board shows its first line.
+            let task = { events.iter() }.fold(None, Task::after);
+            assert_eq!(task.unwrap().note.as_deref(), Some(expected));
+            let history = History::read(events);
+            assert_eq!(history.unread_notes, [(1, note(expected))]);
         }
     }
 

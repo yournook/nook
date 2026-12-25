@@ -1,5 +1,6 @@
 //! Running git as a subprocess.
 
+mod group;
 mod printed;
 
 use std::ffi::OsStr;
@@ -9,8 +10,8 @@ use std::process::{Command, Output};
 
 use crate::Error;
 use crate::environment::Environment;
-use crate::spawn;
 
+pub(crate) use group::in_group;
 pub(crate) use printed::Printed;
 
 /// Settings for a patch that do not depend on those of the user or the repository.
@@ -105,6 +106,7 @@ impl Git {
         for var in GIT_LOCATION_VARS {
             command.env_remove(var);
         }
+        group::join(&mut command);
         command
             .env("LC_ALL", "C")
             // Objects are what their hash says, whatever `refs/replace` and
@@ -171,7 +173,7 @@ impl Git {
     /// Runs git and returns its output whatever its exit status. Fails only if git cannot
     /// be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
-        spawn::output(&mut self.command).map_err(|error| self.failed(error))
+        group::output(&mut self.command).map_err(|error| self.failed(error))
     }
 
     /// What git prints.

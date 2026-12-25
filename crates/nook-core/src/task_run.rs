@@ -22,7 +22,7 @@ use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::conversation;
-use crate::during::During;
+use crate::during::{During, Source};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{
@@ -173,8 +173,9 @@ impl TaskRun<'_> {
             let is_unchanged = self.is_unchanged(task, commit, left_out, &before).await;
             is_unchanged.then_some(trigger)
         };
+        let source = self.source(task, &before, &base_commit, &loaded);
         let gates = &loaded.config.gates;
-        let during = During::new(gates, &self.environment, self.stores, self.line);
+        let during = During::new(gates, &self.environment, self.stores, self.line, source);
         let run = AgentRun {
             task,
             project: self.project,
@@ -223,6 +224,23 @@ impl TaskRun<'_> {
             self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// What the gates before the end of the agent of `task` get their diff from.
+    fn source<'b>(
+        &self,
+        task: &Task,
+        before: &'b Before,
+        base_commit: &'b str,
+        loaded: &'b LoadedConfig,
+    ) -> Source<'b> {
+        Source {
+            git: &before.git,
+            settings: before.refs.settings(),
+            base_commit,
+            config: &loaded.config.worktree,
+            dir: self.nook.during(self.project, task.id, task.runs),
+        }
     }
 
     /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.

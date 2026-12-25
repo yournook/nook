@@ -24,6 +24,8 @@
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start
+//! │   ├── during-<task-id>-<n>/     # the diff for the gates that run when the
+//! │                                    # agent of the run <n> is about to end
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
 //! │   ├── trial-left.json           # what the trials of the gates left running
@@ -54,6 +56,9 @@ use crate::branch::BranchName;
 use crate::private;
 use crate::project::ProjectName;
 use crate::task::TaskId;
+
+/// How the name of each directory begins that [`NookDir::during`] returns.
+pub(crate) const DURING: &str = "during-";
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
@@ -228,6 +233,15 @@ impl NookDir {
             .join(format!("changes-{id}.objects"))
     }
 
+    /// The directory with the diff for the gates that run when the agent of task `id` is about to
+    /// end, and with what Git needs to make it. It is there only while they run. Each `run` has one
+    /// of its own, because Git of an earlier one may still use the other.
+    #[must_use]
+    pub(crate) fn during(&self, project: &ProjectName, id: TaskId, run: u32) -> PathBuf {
+        self.project_dir(project)
+            .join(format!("{DURING}{id}-{run}"))
+    }
+
     /// The directory holding the log files of task `id` of `project`.
     #[must_use]
     pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
@@ -332,6 +346,10 @@ mod tests {
         assert_eq!(
             nook.setup_again(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/setup-7")
+        );
+        assert_eq!(
+            nook.during(&project, TaskId::new(7).unwrap(), 2),
+            Path::new("/n/projects/app/during-7-2")
         );
         assert_eq!(
             nook.project_lock(&project),

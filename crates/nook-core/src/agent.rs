@@ -28,7 +28,7 @@ use crate::Error;
 use crate::account::{Accounts, InUse, Wanted};
 use crate::activity::Watch;
 use crate::config::{self, Failure, PROMPT};
-use crate::during::{self, During};
+use crate::during::{self, During, SentBack};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
@@ -209,7 +209,7 @@ pub async fn run(
     };
     let (id, timeout) = (run.task.id, run.agent.timeout);
     // Also counts for a new conversation, because it is the same run.
-    let mut sent_back = 0;
+    let mut sent_back = SentBack::default();
     let (ended, unheard, limit) = loop {
         let (args, text) = (&run.agent.args, prompt.as_deref());
         let command = command(supervisor, store, &run, args, text, None, cancel.as_mut());
@@ -257,7 +257,7 @@ pub async fn run(
         Ok(_) => read_note(&run, prompt.as_deref()),
         Err(_) => None,
     };
-    let has_note = note.is_some();
+    let has_note = note.is_some() || sent_back.has_note;
     let needs_a_look = has_note || unheard.is_some();
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;

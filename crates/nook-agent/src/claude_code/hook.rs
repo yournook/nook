@@ -11,6 +11,7 @@ use super::{ClaudeCode, resume, sandbox};
 use crate::operation::{end_hook_command, hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
+use crate::text::last_bytes;
 use crate::{
     Arg, Hook, Message, Operation, OperationEnd, Refusal, Said, Start, StartContext, Told,
 };
@@ -37,6 +38,10 @@ const TIMEOUT: u32 = 10;
 
 /// How many seconds longer it waits than `nook hook` does when it is about to end.
 const END_MARGIN: u64 = 5;
+
+/// How many bytes of its last message Nook gets. That is far more than Nook looks at, and still
+/// fits into one request if each of them has to be escaped.
+const MESSAGE_LIMIT: usize = 128 * 1024;
 
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
@@ -158,7 +163,11 @@ enum HookEvent {
         tool_use_id: String,
     },
     /// The agent itself is about to end. A subagent has another event.
-    Stop,
+    Stop {
+        /// What is no text counts as missing, so that the agent is still sent back.
+        #[serde(default)]
+        last_assistant_message: Value,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -181,7 +190,12 @@ fn read(input: &[u8]) -> Result<Message, String> {
         },
         HookEvent::PostToolUse { tool_use_id } => ended(tool_use_id, OperationEnd::Succeeded),
         HookEvent::PostToolUseFailure { tool_use_id } => ended(tool_use_id, OperationEnd::Failed),
-        HookEvent::Stop => Said::Ends,
+        HookEvent::Stop {
+            last_assistant_message: message,
+        } => Said::Ends {
+            last_message: { message.as_str() }
+                .map(|message| last_bytes(message, MESSAGE_LIMIT).0.to_owned()),
+        },
     };
     Ok(Message {
         session: input.session_id,
@@ -447,7 +461,7 @@ mod tests {
             ("PreToolUse", asks),
             ("PostToolUse", ended(OperationEnd::Succeeded)),
             ("PostToolUseFailure", ended(OperationEnd::Failed)),
-            ("Stop", Said::Ends),
+            ("Stop", Said::Ends { last_message: None }),
         ] {
             let input = json!({
                 "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
@@ -466,6 +480,33 @@ mod tests {
                 "{event}"
             );
         }
+    }
+
+    #[test]
+    fn an_agent_that_is_about_to_end_says_the_end_of_its_last_message() {
+        let said = |message: Value| {
+            let input = json!({
+                "session_id": "s", "hook_event_name": "Stop", "stop_hook_active": false,
+                "last_assistant_message": message,
+            });
+            match (HOOK.read)(input.to_string().as_bytes()).unwrap().said {
+                Said::Ends { last_message } => last_message,
+                said => panic!("it does not end: {said:?}"),
+            }
+        };
+        assert_eq!(said(json!("I am done.")).as_deref(), Some("I am done."));
+        // It is still sent back then.
+        for unknown in [json!(null), json!([{ "text": "a" }])] {
+            assert_eq!(said(unknown), None);
+        }
+        // The daemon refuses a request of more than 1 MiB.
+        let long = "\u{1}".repeat(128 * 1024);
+        let message = said(json!(format!("a{long}")));
+        assert_eq!(message.as_deref(), Some(&*long));
+        let sent = serde_json::to_string(&Said::Ends {
+            last_message: message,
+        });
+        assert!(sent.unwrap().len() < 1024 * 1024);
     }
 
     #[test]

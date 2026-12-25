@@ -1066,6 +1066,7 @@ mod tests {
                 text: "look".to_owned(),
                 is_cut,
                 is_complete: true,
+                before_sent_back: false,
             }),
             issue: None,
             session: None,

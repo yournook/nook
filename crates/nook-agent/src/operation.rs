@@ -48,7 +48,11 @@ pub enum Said {
         end: OperationEnd,
     },
     /// The agent is about to end. A refusal sends it back to its work.
-    Ends,
+    Ends {
+        /// The end of the message that would be its last one, if the agent says that.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_message: Option<String>,
+    },
 }
 
 /// How an operation ended, as the agent says.

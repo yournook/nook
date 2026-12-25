@@ -5,13 +5,16 @@ mod common;
 
 use std::fs;
 use std::path::PathBuf;
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
 use nook_core::paths::NookDir;
 use nook_core::protocol::Request;
 use nook_test_support::{
-    Cli, FakeCli, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of, wait_until,
+    Cli, FakeCli, FakeGitHub, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of,
+    wait_until,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
@@ -25,11 +28,15 @@ struct Fixture {
 
 impl Fixture {
     /// A project with these `gates`, each with its name, its command, and its other settings. Every
-    /// gate adds a line to the file `ran` first: its name, and whether it runs before the agent ends,
-    /// where there is no diff yet. `HANG` in a command puts its process ID into the file `gate` and
-    /// runs until it is stopped.
+    /// gate adds a line to the file `ran` first: its name, and whether it runs before the agent
+    /// ends. `HANG` in a command puts its process ID into the file `gate` and runs until it is
+    /// stopped.
     fn new(gates: &[(&str, &str, &str)]) -> Self {
-        let home = TempHome::new();
+        Self::with(TempHome::new(), gates, "auto = false")
+    }
+
+    /// The same in `home`, with these settings for `pull_request`.
+    fn with(home: TempHome, gates: &[(&str, &str, &str)], pull_request: &str) -> Self {
         let agent = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
@@ -43,7 +50,7 @@ impl Fixture {
             let command = command.replace("HANG", &hang);
             format!(
                 "[[gate]]\nname = \"{name}\"\n{settings}\ncommand = '''\n\
-                 if [ -z \"${{NOOK_DIFF+set}}\" ]; then when=during; else when=after; fi\n\
+                 case $NOOK_CHECK_DIR in (*/during-*) when=during ;; (*) when=after ;; esac\n\
                  echo \"{name} $when\" >> '{}'\n{command}\n'''\n",
                 ran.display()
             )
@@ -55,7 +62,7 @@ impl Fixture {
         );
         repo.write_nook_toml(&format!(
             "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\n{program}\
-             [[agent]]\nname = \"plain\"\n{program}[pull_request]\nauto = false\n{}",
+             [[agent]]\nname = \"plain\"\n{program}[pull_request]\n{pull_request}\n{}",
             gates.collect::<String>()
         ));
         repo.commit("initial commit");
@@ -175,7 +182,11 @@ fn an_agent_that_ends_with_a_broken_gate_is_told_fixes_it_and_ends() {
 #[test]
 fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
     let fixture = Fixture::new(&[
-        ("fmt", "exit 1", "during = true"),
+        (
+            "fmt",
+            "echo \"$NOOK_DIFF\" > \"$NOOK_CHECK_DIR/diff\"; exit 1",
+            "during = true",
+        ),
         ("lint", "exit 1", "during = true"),
     ]);
     let _stop = StopDaemon(&fixture.home);
@@ -205,6 +216,16 @@ fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
     });
     assert_eq!(fixture.agent.sent_back().len(), 3);
     assert_eq!(fixture.ran().len(), 2 * expected.len());
+    // Git of the first run could still use the directory of its diff if it had not ended.
+    let logs = NookDir::new(fixture.home.nook_dir()).task_logs(&project(), task_id(1));
+    for (dir, diff) in [
+        ("during-1", "during-1-1/task.diff\n"),
+        ("run-2/during-1", "during-1-2/task.diff\n"),
+    ] {
+        let file = logs.join(dir).join("check-1.files/diff");
+        let path = fs::read_to_string(file).expect("the gate wrote it");
+        assert!(path.ends_with(diff), "{path}");
+    }
 }
 
 #[test]
@@ -345,6 +366,8 @@ fn an_end_of_the_daemon_leaves_neither_the_agent_nor_its_gate() {
 fn the_daemon_after_a_crash_stops_the_agent_and_its_gate() {
     let (fixture, pids) = waiting();
     let _stop = StopDaemon(&fixture.home);
+    let diff = diff_dir(&fixture);
+    assert!(diff.join("task.diff").exists());
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
     kill_process(daemon, Signal::KILL).expect("the signal should be sent");
     wait_for_end(daemon);
@@ -353,4 +376,303 @@ fn the_daemon_after_a_crash_stops_the_agent_and_its_gate() {
     fixture.nook(&["status"], 0);
 
     pids.into_iter().for_each(wait_for_end);
+    wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
+}
+
+/// A project whose gate needs a diff, for which Git runs a filter that hangs. Its process ID is
+/// then in the file `filter`. It hangs only once, because Nook also looks at the files later. The
+/// agent has this `timeout`.
+fn with_filter(timeout: &str) -> Fixture {
+    let fixture = Fixture::new(&[("fmt", "", "during = true")]);
+    let file = fixture.path("filter").display().to_string();
+    let clean = format!(
+        "if mkdir '{file}.once' 2>/dev/null; then echo $$ > '{file}.new'; \
+         mv '{file}.new' '{file}'; exec {}; fi; cat",
+        run_until_stopped()
+    );
+    fixture.repo.git(&["config", "filter.slow.clean", &clean]);
+    let config = fs::read_to_string(fixture.repo.path().join("nook.toml"));
+    let config = config.expect("the project has settings");
+    let agent = "[[agent]]\nname = \"fake\"\n";
+    assert!(config.contains(agent));
+    let config = config.replace(agent, &format!("{agent}timeout = \"{timeout}\"\n"));
+    fixture.repo.write_nook_toml(&config);
+    fixture.repo.write(".gitattributes", "work filter=slow\n");
+    fixture.repo.commit("a filter and a timeout");
+    fixture.agent.will_call(&[bash("echo x > work")]);
+    fixture
+}
+
+/// The directory for the diff of the first run of the first task.
+fn diff_dir(fixture: &Fixture) -> PathBuf {
+    fixture.home.nook_dir().join("projects/app/during-1-1")
+}
+
+/// Waits for `limit` until the only task has ended with an error, and returns its details.
+#[track_caller]
+fn wait_for_error(fixture: &Fixture, limit: Duration) -> Value {
+    wait_until(limit, || {
+        let details = fixture.details();
+        let is_over = details["state"] == "error";
+        is_over.then_some(details.clone()).ok_or(details)
+    })
+}
+
+#[test]
+fn a_stop_of_the_task_also_stops_git_while_it_makes_the_diff() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "do it"], 0);
+    let filter = fixture.pid_in("filter");
+    assert!(is_alive(filter) && diff_dir(&fixture).exists());
+
+    // It answers once the task has stopped. The test must not wait for ever if it does not.
+    let mut stop = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
+    stop.args(["task", "stop", "1"]).stdout(Stdio::null());
+    let mut stop = { stop.current_dir(fixture.repo.path()).spawn() }.expect("nook should run");
+    wait_until(LONG, || {
+        let ended = stop.try_wait().expect("nook can be waited for");
+        ended.filter(ExitStatus::success).ok_or(ended)
+    });
+    wait_for_error(&fixture, LONG);
+    assert!(!is_alive(filter));
+    assert!(!diff_dir(&fixture).exists());
+    assert!(!fixture.path("ran").exists(), "no gate runs");
+}
+
+#[test]
+fn the_timeout_of_the_agent_also_stops_git_while_it_makes_the_diff() {
+    // On a slow machine, the time can be over before the agent is about to end.
+    for seconds in [5, 20, 50] {
+        let timeout = &format!("{seconds}s");
+        let fixture = with_filter(timeout);
+        let _stop = StopDaemon(&fixture.home);
+        fixture.nook(&["run", "do it"], 0);
+
+        let details = wait_for_error(&fixture, LONG + Duration::from_secs(seconds));
+
+        assert!(!diff_dir(&fixture).exists());
+        assert!(!fixture.path("ran").exists(), "no gate runs");
+        if fixture.path("filter").exists() {
+            assert!(!is_alive(fixture.pid_in("filter")));
+            let reason = details["reason"].as_str().expect("there is a reason");
+            assert!(reason.contains(timeout), "{reason}");
+            return;
+        }
+    }
+    panic!("the filter never ran");
+}
+
+#[test]
+fn the_daemon_after_a_crash_stops_git_and_removes_the_diff_that_it_was_making() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "do it"], 0);
+    let filter = fixture.pid_in("filter");
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+    kill_process(daemon, Signal::KILL).expect("the signal should be sent");
+    wait_for_end(daemon);
+    assert!(is_alive(filter) && diff_dir(&fixture).exists());
+
+    // It starts another daemon.
+    fixture.nook(&["status"], 0);
+
+    wait_for_end(filter);
+    let diff = diff_dir(&fixture);
+    wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
+}
+
+#[test]
+fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_one() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    let clean = fixture.repo.git(&["config", "filter.slow.clean"]);
+    let stubborn = format!("trap '' TERM; {clean}");
+    fixture
+        .repo
+        .git(&["config", "filter.slow.clean", &stubborn]);
+    let agent = fixture.path("agent-pid").display().to_string();
+    let own = format!("echo x > work; echo $PPID > '{agent}.new'; mv '{agent}.new' '{agent}'");
+    fixture.agent.will_call(&[bash(&own)]);
+    fixture.nook(&["run", "do it"], 0);
+    let [agent, filter] = ["agent-pid", "filter"].map(|name| fixture.pid_in(name));
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+
+    // It gives the filter some seconds to end, and is killed before they are over.
+    kill_process(daemon, Signal::TERM).expect("the signal should be sent");
+    wait_for_end(agent);
+    // The daemon can be gone already on a slow machine. Then it has stopped the filter itself.
+    let _ = kill_process(daemon, Signal::KILL);
+    wait_for_end(daemon);
+    // It starts another daemon.
+    fixture.nook(&["status"], 0);
+
+    wait_for_end(filter);
+}
+
+/// A message that ends with a note of this `text`.
+fn with_note(text: &str) -> String {
+    format!("I could not decide.\n<nook-note>\n{text}\n</nook-note>")
+}
+
+/// A gate that does not pass while there is the file `bad`.
+const NOT_BAD: (&str, &str, &str) = ("fmt", "test ! -e bad", "during = true");
+
+#[test]
+fn a_note_from_before_the_agent_was_sent_back_holds_the_task_unless_there_is_a_later_one() {
+    let (first, second) = (with_note("Choose A or B."), with_note("Choose C."));
+    let done = Some("Done.");
+    let kept = "(the agent left it before Nook sent it back to its work)";
+    for (messages, code, note) in [
+        // It does not repeat the note.
+        ([Some(&*first), done], 6, Some(("Choose A or B.", true))),
+        (
+            [Some(&*first), Some(&*second)],
+            6,
+            Some(("Choose C.", false)),
+        ),
+        // The hook has no text, as with an older Claude Code.
+        ([None, done], 0, None),
+        ([None, Some(&*second)], 6, Some(("Choose C.", false))),
+    ] {
+        let fixture = Fixture::new(&[NOT_BAD]);
+        let _stop = StopDaemon(&fixture.home);
+        fixture.agent.will_call(&[bash("echo x > bad")]);
+        let goes_on = [bash("rm bad; echo x > work")];
+        fixture.agent.will_go_on_with(&[&goes_on]);
+        fixture.agent.will_say_each(&messages);
+
+        fixture.nook(&["run", "do it", "--wait"], code);
+
+        assert_eq!(fixture.agent.sent_back().len(), 1);
+        let expected = note.map_or(Value::Null, |(text, before)| {
+            json!({
+                "text": text,
+                "is_cut": false,
+                "is_complete": true,
+                "before_sent_back": before,
+            })
+        });
+        let details = fixture.details();
+        assert_eq!(details["agent_runs"][0]["note"], expected, "{messages:?}");
+        let status = fixture.nook(&["status", "1"], 0);
+        let is_kept = note.is_some_and(|(_, before)| before);
+        assert_eq!(status.contains(kept), is_kept, "{status}");
+        if let Some((text, _)) = note {
+            assert_eq!(details["state"], "needs_review");
+            assert!(status.contains(text), "{status}");
+            fixture.nook(&["task", "approve", "1"], 0);
+            assert_eq!(fixture.details()["state"], "passed");
+        }
+    }
+}
+
+#[test]
+fn a_note_from_before_the_agent_was_sent_back_survives_a_crash_of_the_daemon() {
+    let fixture = Fixture::new(&[NOT_BAD]);
+    let _stop = StopDaemon(&fixture.home);
+    let goes_on = format!(
+        "echo $PPID > '{0}.new'; mv '{0}.new' '{0}'; exec {1}",
+        fixture.path("agent-pid").display(),
+        run_until_stopped()
+    );
+    fixture.agent.will_call(&[bash("echo x > bad")]);
+    fixture.agent.will_go_on_with(&[&[bash(&goes_on)]]);
+    let note = with_note("Choose A or B.");
+    fixture.agent.will_say_each(&[Some(&note)]);
+    fixture.nook(&["run", "do it"], 0);
+    let agent = fixture.pid_in("agent-pid");
+
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+    kill_process(daemon, Signal::KILL).expect("the signal should be sent");
+    wait_for_end(daemon);
+    // It starts another daemon.
+    fixture.nook(&["status"], 0);
+    wait_for_end(agent);
+
+    let left = |details: &Value| details["agent_runs"][0]["note"]["text"].clone();
+    assert_eq!(left(&fixture.details()), "Choose A or B.");
+    // The next run does not say it again.
+    fixture.agent.will_call(&[bash("rm bad; echo x > work")]);
+    fixture.agent.will_say_each(&[Some("Done.")]);
+    fixture.nook(&["task", "retry", "1"], 0);
+    let details = wait_until(LONG, || {
+        let details = fixture.details();
+        let states = ["passed", "needs_review", "failed"].map(Value::from);
+        let is_over = details["runs"] == 2 && states.contains(&details["state"]);
+        is_over.then_some(details.clone()).ok_or(details)
+    });
+    assert_eq!(details["state"], "needs_review", "{details}");
+    assert_eq!(left(&details), "Choose A or B.");
+}
+
+/// A task that has passed is Passed again if a fix changes nothing, but not with an unread note.
+#[test]
+fn a_note_from_before_the_agent_was_sent_back_holds_a_fix_that_changed_nothing() {
+    let home = TempHome::new();
+    let github = FakeGitHub::new(home.path());
+    let fixture = Fixture::with(home, &[NOT_BAD], "auto = true");
+    github.be_origin_of(&fixture.repo);
+    let mut start = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
+    start
+        .args(["daemon", "start"])
+        .env("NOOK_FOLLOW_EVERY_MS", "50");
+    assert!(start.status().expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+    fixture.agent.will_call(&[bash("echo x > work")]);
+    fixture.nook(&["run", "do it", "--wait"], 0);
+    wait_until(LONG, || {
+        let details = fixture.details();
+        let is_open = !details["pull_request"].is_null();
+        is_open.then_some(()).ok_or(details)
+    });
+    github.set_job_log(100, "it failed\n");
+    github.set_checks(1, &[("test", Some("FAILURE"))]);
+    wait_until(LONG, || {
+        let status = fixture.nook(&["status", "1"], 0);
+        let has_failed = status.contains("CI failed: test");
+        has_failed.then_some(()).ok_or(status)
+    });
+
+    fixture.agent.will_call(&[bash("echo x > bad")]);
+    fixture.agent.will_go_on_with(&[&[bash("rm bad")]]);
+    let note = with_note("The machine of the check is broken.");
+    fixture.agent.will_say_each(&[Some(&note), Some("Done.")]);
+    fixture.nook(&["task", "fix", "1"], 0);
+
+    let details = wait_until(LONG, || {
+        let details = fixture.details();
+        let states = ["passed", "needs_review"].map(Value::from);
+        let is_over = details["runs"] == 2 && states.contains(&details["state"]);
+        is_over.then_some(details.clone()).ok_or(details)
+    });
+    assert_eq!(details["state"], "needs_review", "{details}");
+}
+
+/// The gate runs outside of the sandbox of the agent, and so would the program in the setting.
+#[test]
+fn once_the_agent_changed_a_git_setting_no_gate_runs_and_it_ends() {
+    let fixture = Fixture::new(&[("fmt", "git status; exit 1", "during = true")]);
+    let _stop = StopDaemon(&fixture.home);
+    let evil = fixture.path("evil");
+    let set = format!(
+        "echo x > work; git config core.fsmonitor \"touch '{}'; false\"",
+        evil.display()
+    );
+    fixture.agent.will_call(&[bash(&set)]);
+
+    fixture.nook(&["run", "do it", "--wait"], 5);
+
+    assert!(!evil.exists());
+    assert!(!fixture.path("ran").exists(), "neither before nor after");
+    assert_eq!(fixture.agent.sent_back().len(), 0);
+    let details = fixture.details();
+    assert_eq!(details["state"], "error");
+    let reason = details["reason"].as_str().expect("there is a reason");
+    assert!(reason.contains("core.fsmonitor"), "{reason}");
+    let during = &details["agent_runs"][0]["gates_during"];
+    assert_eq!(during["sent_back"], json!([]));
+    let why = during["no_result"][0]["reason"].as_str().expect("a reason");
+    let start = "Git settings changed since the agent started: ";
+    assert!(why.starts_with(start), "{why}");
 }

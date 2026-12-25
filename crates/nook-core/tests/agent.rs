@@ -372,6 +372,7 @@ fn note() -> AgentNote {
         text: "The docs are wrong.".to_owned(),
         is_cut: false,
         is_complete: true,
+        before_sent_back: false,
     }
 }
 

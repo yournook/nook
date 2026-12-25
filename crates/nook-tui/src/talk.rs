@@ -1333,6 +1333,10 @@ mod tests {
         let purpose = app.form.as_ref().map(|form| form.purpose);
         assert_eq!(purpose, Some(Purpose::Act(Action::Fix, id(5))));
         press(&mut app, KeyCode::Esc);
+        // It no longer says that everything is decided.
+        press(&mut app, KeyCode::Char('a'));
+        let said = "Task 5 is failed, so it cannot be approved.";
+        assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(5)], "another one can follow");
         press(&mut app, KeyCode::Char('q'));

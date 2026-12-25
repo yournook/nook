@@ -172,8 +172,9 @@ sub make_calls {
 # Why a hook does not let the agent end, or nothing. It says so with code 2 and its standard
 # error, or with code 0 and JSON. Every other failure lets the agent end.
 sub reason_to_go_on {
-    my ($hook, $is_again) = @_;
+    my ($hook, $is_again, $message) = @_;
     spew("$dir/stop.json", {
+        defined $message ? (last_assistant_message => $message) : (),
         session_id => $session,
         hook_event_name => 'Stop',
         cwd => getcwd(),
@@ -193,16 +194,23 @@ make_calls(@{ $json->decode(slurp("$dir/calls.json")) });
 # After an error, another event comes in place of this one.
 unless (-e "$dir/failure") {
     my @goes_on = -e "$dir/goes-on.json" ? @{ $json->decode(slurp("$dir/goes-on.json")) } : ();
+    my @messages = -e "$dir/messages.json" ? @{ $json->decode(slurp("$dir/messages.json")) } : ();
     my @hooks = map { @{ $_->{hooks} } } @{ $groups->{Stop} // [] };
     my @sent_back;
     spew("$dir/sent-back.json", \@sent_back);
     # The limit is only for a test that would not end.
     while (@sent_back < 10) {
-        my ($reason) = grep { defined } map { reason_to_go_on($_, scalar @sent_back) } @hooks;
+        my ($reason) = grep { defined }
+            map { reason_to_go_on($_, scalar @sent_back, $messages[@sent_back]) } @hooks;
         last unless defined $reason;
         push @sent_back, $reason;
         spew("$dir/sent-back.json", \@sent_back);
         make_calls(@{ shift @goes_on // [] });
+    }
+    # As with `--print`, which prints only the message with which it ends.
+    if (defined(my $last = $messages[@sent_back])) {
+        utf8::encode($last);
+        print "$last\n";
     }
 }
 spew("$dir/results.json", \@results);

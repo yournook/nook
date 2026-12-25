@@ -116,11 +116,21 @@ impl Fixture {
 
     /// Registers a project whose agent has this `kind` and is `command`, with this `[env]`.
     fn register(&self, project: &str, kind: &str, command: &str, env: &str) {
+        self.register_all(project, &[(kind, command)], env);
+    }
+
+    /// The same with several agents, each with its kind and its command.
+    fn register_all(&self, project: &str, agents: &[(&str, &str)], env: &str) {
         let repo = TestRepo::init(self.home.path().join(project));
+        let agents = agents.iter().enumerate().map(|(nr, (kind, command))| {
+            format!(
+                "[[agent]]\nname = \"agent-{nr}\"\nkind = \"{kind}\"\ncommand = \"{command}\"\n\
+                 args = [\"{{prompt}}\"]\n"
+            )
+        });
+        let agents: String = agents.collect();
         repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"main\"\nkind = \"{kind}\"\ncommand = \"{command}\"\n\
-             args = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\n{env}\n"
+            "{agents}[[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\n{env}\n"
         ));
         repo.commit("initial commit");
         self.home.register_project(project, repo.path());
@@ -644,15 +654,19 @@ async fn a_login_that_the_user_has_set_wins_and_the_list_says_so() {
 #[test]
 fn the_login_shell_is_named_only_for_the_projects_where_it_counts() {
     let (key, token) = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN");
-    let shell = |project: Option<&str>, variable: &str| {
-        let scope = project.map_or_default(|project| format!(" in {project}"));
+    let shell = |projects: Option<&str>, variable: &str| {
+        let scope = projects.map_or_default(|projects| format!(" in {projects}"));
         format!(
             "The choice has no effect{scope}: {variable} in your login shell decides about the \
              login of Claude Code."
         )
     };
-    let own = "The choice has no effect in p0: ANTHROPIC_API_KEY in its [env] decides about the \
-               login of Claude Code.";
+    let own = |projects: &str, whose: &str| {
+        format!(
+            "The choice has no effect in {projects}: ANTHROPIC_API_KEY in {whose} [env] decides \
+             about the login of Claude Code."
+        )
+    };
     let (nothing, no_key) = (String::new(), format!("{key} = \"\""));
     let neither = format!("{no_key}\n{token} = \"\"");
     let other_key = format!("{key} = \"1\"\n{token} = \"\"");
@@ -669,7 +683,16 @@ fn the_login_shell_is_named_only_for_the_projects_where_it_counts() {
         // The value of the project takes the place of that of the login shell.
         (
             vec![&other_key, &nothing],
-            vec![shell(Some("p1"), key), own.to_owned()],
+            vec![shell(Some("p1"), key), own("p0", "its")],
+        ),
+        // One sentence has all projects for which the same is true.
+        (
+            vec![&no_key, &nothing, &other_key, &nothing, &no_key, &other_key],
+            vec![
+                shell(Some("p0, p4"), token),
+                shell(Some("p1, p3"), key),
+                own("p2, p5", "their"),
+            ],
         ),
     ] {
         let fixture = Fixture::with(&[(key, SECRET), (token, SECRET)]);
@@ -680,6 +703,75 @@ fn the_login_shell_is_named_only_for_the_projects_where_it_counts() {
         let said: Vec<_> = list.doubts(claude()).collect();
         assert_eq!(said, expected, "{projects:?}");
     }
+}
+
+#[test]
+fn a_sentence_names_at_most_three_projects_and_the_list_has_all() {
+    let projects = |count: usize| -> Vec<_> { (1..=count).map(|nr| format!("p{nr}")).collect() };
+    for (count, named) in [
+        (1, "p1"),
+        (3, "p1, p2, p3"),
+        (4, "p1, p2, p3, and 1 more"),
+        (9, "p1, p2, p3, and 6 more"),
+    ] {
+        let variable = Override {
+            kind: claude(),
+            variable: "A_KEY".to_owned(),
+            projects: Some(projects(count)),
+            is_from_shell: true,
+        };
+        let says = format!("The choice has no effect in {named}: A_KEY in your login shell");
+        assert!(variable.describe().starts_with(&says), "{variable:?}");
+        let script = Script {
+            kind: claude(),
+            command: "own".to_owned(),
+            projects: projects(count),
+        };
+        let says = format!("The choice may have no effect in {named}: Claude Code runs there");
+        assert!(script.describe().starts_with(&says), "{script:?}");
+    }
+
+    let fixture = Fixture::with(&[("ANTHROPIC_API_KEY", SECRET)]);
+    for project in projects(9) {
+        fixture.register(&project, "claude-code", "claude", "");
+    }
+    fixture.register(
+        "without",
+        "claude-code",
+        "claude",
+        "ANTHROPIC_API_KEY = \"\"",
+    );
+    let list = fixture.accounts.look_again().unwrap();
+    let [only] = &list.overrides[..] else {
+        panic!("{:?}", list.overrides);
+    };
+    assert_eq!(only.projects, Some(projects(9)));
+}
+
+#[test]
+fn every_agent_of_a_project_counts_for_the_scripts_and_each_command_once() {
+    let fixture = Fixture::new();
+    let (own, claude_code) = ("/own/agent-2", "claude-code");
+    let agents = [
+        (claude_code, "claude"),
+        (claude_code, own),
+        (claude_code, "claude-3"),
+        (claude_code, own),
+        ("codex", own),
+    ];
+    fixture.register_all("app", &agents, "");
+    fixture.register_all("web", &agents[..2], "");
+
+    let list = fixture.accounts.look_again().unwrap();
+
+    let found = list.scripts.iter();
+    let found = found.map(|it| (it.kind, it.command.as_str(), it.projects.join(" ")));
+    let expected = [
+        (claude(), own, "app web".to_owned()),
+        (claude(), "claude-3", "app".to_owned()),
+        (codex(), own, "app".to_owned()),
+    ];
+    assert_eq!(found.collect::<Vec<_>>(), expected);
 }
 
 #[test]

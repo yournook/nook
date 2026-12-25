@@ -24,8 +24,10 @@ Each item of `overrides`:
 | --- | --- | --- |
 | `kind` | string | The kind of the agents that it is about. |
 | `variable` | string | The name of the variable, never its value. |
-| `project` | string or null | The name of the project in which it counts, or null if it counts in all of them. |
-| `is_from_shell` | boolean | Whether it is set in the login shell. If not, the `[env]` of the project sets it. |
+| `projects` | array or null | The names of all projects in which it counts, or null if it counts in every project. |
+| `is_from_shell` | boolean | Whether it is set in the login shell. If not, the `[env]` of each of the projects sets it. |
+
+There is one item for each variable and place, so a variable can be there twice: once from the login shell, and once from the `[env]` of other projects.
 
 Each item of `scripts`:
 
@@ -33,4 +35,4 @@ Each item of `scripts`:
 | --- | --- | --- |
 | `kind` | string | The kind of the agents that it is about. |
 | `command` | string | The command, as it is in the settings. |
-| `projects` | array | The names of the projects whose first agent of the kind has this command. |
+| `projects` | array | The names of all projects in which an agent of the kind has this command, each once. |

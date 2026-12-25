@@ -58,7 +58,9 @@ The last row of the board then names `default`, because Nook gives the agents of
 
 A project that sets such a variable of your login shell to an empty text in its `[env]` has the choice again. The dialog and the list name the login shell only for the projects where it counts.
 
-If the command of an agent is a script of your own, that script can choose the login itself, for example by setting `CLAUDE_CONFIG_DIR`. The choice in Nook has no effect then. Nook does not look into a script, so the dialog and `nook account list` say only that such a command may choose the login itself, and in which projects. To let Nook choose, use `claude` or `codex` as the `command`.
+If the command of an agent is a script of your own, that script can choose the login itself, for example by setting `CLAUDE_CONFIG_DIR`. The choice in Nook has no effect then. Nook does not look into a script, so the dialog and `nook account list` say only that such a command may choose the login itself, and in which projects. Every agent of a project counts for that. To let Nook choose, use `claude` or `codex` as the `command`.
+
+A sentence names at most three projects and says how many more there are. The dialog has at most 6 rows for all of these sentences, so that the accounts have room. If that is not enough, the last row refers to `nook account list`, which has every sentence. `nook account list --json` also has [every project](../status-json/accounts.md).
 
 A conversation that began in another account than `default` cannot be resumed while such a variable is set. Nook does not look into the settings of the agent itself, so it does not see a login there, such as an `apiKeyHelper` in the `settings.json` of Claude Code.
 
@@ -97,6 +99,6 @@ nook account rename claude-code work company
 nook account remove claude-code company
 ```
 
-`claude` is short for `claude-code`. If a sign-in fails, `nook account add` leaves the last screen of the agent on your terminal, because only the agent says why. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
+`claude` is short for `claude-code`. If a sign-in fails, `nook account add` leaves the last screen of the agent on your terminal, because only the agent says why. If you cancel it, or only the connection to the daemon is lost, nothing of it stays, because a code on it may still be valid. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
 
 An agent can list the accounts, but [cannot change them](../security-model.md#what-nook-protects).

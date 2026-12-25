@@ -75,13 +75,16 @@
     {
       "kind": "claude-code",
       "variable": "SOME_KEY",
-      "project": null,
+      "projects": null,
       "is_from_shell": true
     },
     {
       "kind": "claude-code",
       "variable": "SOME_KEY",
-      "project": "app",
+      "projects": [
+        "app",
+        "web"
+      ],
       "is_from_shell": false
     }
   ],

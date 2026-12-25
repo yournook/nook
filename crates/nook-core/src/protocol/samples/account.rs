@@ -36,20 +36,21 @@ pub(super) fn sample_accounts() -> AccountList {
         running: 0,
         is_left_over: false,
     };
-    let of = |project: Option<&str>| Override {
+    let projects = || vec!["app".to_owned(), "web".to_owned()];
+    let of = |projects: Option<Vec<String>>| Override {
         kind,
         variable: "SOME_KEY".to_owned(),
-        project: project.map(str::to_owned),
-        is_from_shell: project.is_none(),
+        is_from_shell: projects.is_none(),
+        projects,
     };
     let script = Script {
         kind,
         command: "/bin/my-agent".to_owned(),
-        projects: vec!["app".to_owned(), "web".to_owned()],
+        projects: projects(),
     };
     AccountList {
         accounts: vec![default, sample_report()],
-        overrides: vec![of(None), of(Some("app"))],
+        overrides: vec![of(None), of(Some(projects()))],
         scripts: vec![script],
         problem: Some("the file is not there".to_owned()),
     }

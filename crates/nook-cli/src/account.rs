@@ -6,6 +6,7 @@ use std::io;
 use anyhow::{Context, anyhow};
 use clap::{Args, Subcommand};
 use nook_client::Address;
+use nook_client::text::one_line;
 use nook_core::account::{AccountKey, AccountList, AccountName, AccountReport, Override, Script};
 use nook_core::config::Kind;
 use nook_core::protocol::Request;
@@ -193,10 +194,13 @@ fn used(list: &AccountList, key: AccountKey) -> String {
     for other in others.filter(|it| it.running > 0) {
         let _ = writeln!(text, "{} \"{}\"", stays(other.running), other.name);
     }
-    for doubt in list.doubts(key.kind) {
-        text += &(doubt + "\n");
-    }
-    text
+    text + &doubted(list.doubts(key.kind))
+}
+
+/// The sentences `doubts`, each on a line of its own. A command and a name in them are from the
+/// settings of a repository.
+fn doubted(doubts: impl Iterator<Item = String>) -> String {
+    doubts.map(|doubt| one_line(&doubt) + "\n").collect()
 }
 
 fn stays(running: usize) -> String {
@@ -226,10 +230,7 @@ fn listed(list: &AccountList) -> String {
             let _ = writeln!(text, "{}", row.trim_end());
         }
     }
-    for doubt in Kind::all().flat_map(|kind| list.doubts(kind)) {
-        text += &(doubt + "\n");
-    }
-    text
+    text + &doubted(Kind::all().flat_map(|kind| list.doubts(kind)))
 }
 
 /// What `--json` prints.
@@ -321,7 +322,7 @@ mod tests {
             let overrides = [claude(), kind("codex").unwrap()].map(|kind| Override {
                 kind,
                 variable: "A_KEY".to_owned(),
-                project: Some("app".to_owned()),
+                projects: Some(vec!["app".to_owned()]),
                 is_from_shell: false,
             });
             list.overrides = overrides.to_vec();
@@ -341,6 +342,28 @@ mod tests {
         assert_eq!(with([0, 3]), format!("{uses}{no_effect}"));
         let stay = "2 agents that run keep \"default\"\n";
         assert_eq!(with([2, 0]), format!("{uses}{stay}{no_effect}"));
+    }
+
+    #[test]
+    fn a_text_of_the_settings_cannot_change_the_terminal() {
+        let mut list = list([0, 0]);
+        list.overrides.push(Override {
+            kind: claude(),
+            variable: "A\u{1b}KEY".to_owned(),
+            projects: Some(vec!["a\u{202e}pp".to_owned()]),
+            is_from_shell: true,
+        });
+        list.scripts.push(Script {
+            kind: claude(),
+            command: "/own/\u{1b}[2J\nagent".to_owned(),
+            projects: vec!["we\u{9b}b".to_owned()],
+        });
+        let says = r"The choice has no effect in a\u{202e}pp: A\u{1b}KEY in your login shell decides about the login of Claude Code.
+The choice may have no effect in we\u{9b}b: Claude Code runs there through \u{1b}[2J agent, which may choose the login itself.
+";
+        for text in [listed(&list), used(&list, list.chosen(claude()))] {
+            assert!(text.ends_with(says), "{text}");
+        }
     }
 
     #[test]

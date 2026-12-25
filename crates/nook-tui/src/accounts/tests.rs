@@ -359,7 +359,7 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
     let variable = Override {
         kind: claude_code(),
         variable: "CLAUDE_CONFIG_DIR".to_owned(),
-        project: None,
+        projects: None,
         is_from_shell: true,
     };
     let script = Script {
@@ -389,6 +389,130 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
     app.accounts.overrides.push(variable);
     app.accounts.scripts.push(script);
     assert_eq!(has(&mut app), [false, false]);
+}
+
+/// Gives the user `count` scripts, each in a project of its own. The sentence of each takes two
+/// rows at 80 columns.
+fn with_scripts(app: &mut App, count: usize) {
+    let scripts = (0..count).map(|nr| Script {
+        kind: claude_code(),
+        command: format!("/own/script-{nr}"),
+        projects: vec![format!("project-{nr}")],
+    });
+    app.accounts.scripts = scripts.collect();
+}
+
+/// How many of the rows of the dialog are about scripts, and whether the last one of them says
+/// where the rest is.
+fn rows_about_scripts(shown: &str) -> (usize, bool) {
+    let rows: Vec<_> = shown.lines().collect();
+    let is_first = |row: &&str| row.contains("The choice may have no effect");
+    let first = rows.iter().position(is_first).expect("there is a warning");
+    let inside = rows[first..].iter().filter_map(|row| row.split('│').nth(1));
+    let said: Vec<_> = inside.take_while(|row| !row.trim().is_empty()).collect();
+    let refers = said
+        .iter()
+        .filter(|row| row.contains("`nook account list`"));
+    let is_last = refers.count() == 1 && said.last().unwrap().contains("tells the rest.");
+    (said.len(), is_last)
+}
+
+#[test]
+fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
+    let small = (80, 24);
+    let buttons = " enter use   e rename   D remove   r ask again   esc close ";
+    let has_all = |shown: &str, added: usize| {
+        let adds = shown.matches("+ add an account").count();
+        assert_eq!(adds, 2, "{shown}");
+        assert_eq!(shown.matches("● default  ").count(), 2, "{shown}");
+        for name in (0..added).map(|nr| format!("  added-{nr}  ")) {
+            assert!(shown.contains(&name), "{name}\n{shown}");
+        }
+    };
+    for (added, count, expected) in [
+        (1, 3, (6, false)),
+        (1, 4, (6, true)),
+        (1, 40, (6, true)),
+        // More accounts leave less room, down to two rows. After that, the accounts scroll.
+        (4, 3, (4, true)),
+        (5, 40, (3, true)),
+        (6, 40, (2, true)),
+        (9, 40, (2, true)),
+    ] {
+        let mut app = after(default(), "uj");
+        with_scripts(&mut app, count);
+        let work = app.accounts.accounts.remove(1);
+        for nr in (0..added).rev() {
+            let mut account = work.clone();
+            account.name = format!("added-{nr}");
+            if nr > 0 {
+                account.key.id = Some(format!("0000000{nr}").try_into().unwrap());
+            }
+            app.accounts.accounts.insert(1, account);
+        }
+        let shown = screen(&mut app, small);
+        if added <= 6 {
+            has_all(&shown, added);
+        }
+        assert!(shown.contains("›  added-0  "), "{shown}");
+        assert!(shown.contains(buttons), "{shown}");
+        assert_eq!(rows_about_scripts(&shown), expected, "{shown}");
+        // More room is no reason for more rows.
+        let shown = screen(&mut app, SIZE);
+        assert!(rows_about_scripts(&shown).0 <= 6, "{shown}");
+    }
+
+    // One sentence alone can need more.
+    let mut app = after(default(), "uj");
+    with_scripts(&mut app, 1);
+    app.accounts.scripts[0].projects = vec!["a project ".repeat(50)];
+    let shown = screen(&mut app, small);
+    assert_eq!(rows_about_scripts(&shown), (6, true), "{shown}");
+
+    // The reason why there are no numbers needs room, too.
+    let mut app = after(default(), "uj");
+    with_scripts(&mut app, 40);
+    let long = "Claude Code did not answer. ".repeat(6);
+    let failed = Finding::Unavailable {
+        reason: long,
+        earlier: None,
+    };
+    let of_work = &mut app.usage.as_mut().unwrap()[1];
+    of_work.answer.as_mut().unwrap().finding = failed;
+    let shown = screen(&mut app, small);
+    assert!(shown.contains("usage unavailable"), "{shown}");
+    assert!(shown.contains("Claude Code did not answer."), "{shown}");
+    assert!(shown.contains("`nook account list` tells the rest."));
+    assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+    assert!(shown.contains(buttons), "{shown}");
+
+    for (keys, question, buttons) in [
+        ("D", "Remove work?", " enter remove   esc back "),
+        ("e", "Another name of work:", " enter rename   esc back "),
+    ] {
+        let mut app = after(default(), "uj");
+        with_scripts(&mut app, 40);
+        type_keys(&mut app, keys);
+        let shown = screen(&mut app, small);
+        assert!(shown.contains(question), "{shown}");
+        assert!(shown.contains(buttons), "{shown}");
+        assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+    }
+}
+
+#[test]
+fn a_warning_cannot_change_the_screen() {
+    let mut app = after(default(), "u");
+    app.accounts.scripts = vec![Script {
+        kind: claude_code(),
+        command: "/own/\u{1b}[2Jit".to_owned(),
+        projects: vec!["web\u{202e}".to_owned()],
+    }];
+    let shown = screen(&mut app, SIZE);
+    let escaped = r"no effect in web\u{202e}: Claude Code runs";
+    assert!(shown.contains(escaped), "{shown}");
+    assert!(shown.contains(r"\u{1b}[2Jit"), "{shown}");
+    assert!(!shown.contains(['\u{1b}', '\u{202e}']), "{shown}");
 }
 
 #[test]

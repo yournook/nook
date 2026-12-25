@@ -211,19 +211,34 @@ impl TaskRun<'_> {
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            let (recorded, changes) = self
-                .commit(store, &task, &base_commit, &loaded.config.worktree, &before)
+            self.verify(store, &task, &base_commit, &loaded, &history, &before)
                 .await?;
-            let checked = Checked {
-                commit: &recorded.commit,
-                changes: &changes,
-                loaded: &loaded,
-                earlier: history.earlier_checks(),
-                goes_on_from: None,
-            };
-            self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, and runs the
+    /// checks on that.
+    async fn verify(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        base_commit: &str,
+        loaded: &LoadedConfig,
+        history: &History,
+        before: &Before,
+    ) -> Result<(), Error> {
+        let (recorded, changes) = self
+            .commit(store, task, base_commit, &loaded.config.worktree, before)
+            .await?;
+        let checked = Checked {
+            commit: &recorded.commit,
+            changes: &changes,
+            loaded,
+            earlier: history.earlier_checks(),
+            goes_on_from: None,
+        };
+        self.run_checks(store, task, checked, before).await
     }
 
     /// What the gates before the end of the agent of `task` get their diff from.

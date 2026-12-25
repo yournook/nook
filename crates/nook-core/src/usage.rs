@@ -671,7 +671,7 @@ mod tests {
         let decided = |kind| Override {
             kind,
             variable: "A_KEY".to_owned(),
-            project: None,
+            projects: None,
             is_from_shell: true,
         };
         let other = Kind::all().find(|it| *it != kind()).unwrap();

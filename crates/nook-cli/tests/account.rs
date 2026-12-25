@@ -8,11 +8,12 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{LONG, StopDaemon, bash};
+use common::{LONG, StopDaemon, bash, pid_in_lock};
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
     wait_until_exists,
 };
+use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
 /// What Claude Code wrote at a limit into the file of its conversation. The limit is over, so a
@@ -263,6 +264,26 @@ fn a_sign_in_that_is_cancelled_or_fails_leaves_no_account() {
     fixture.nook(&["daemon", "stop"], 0);
     let none: [PathBuf; 0] = [];
     assert_eq!(files_with(&fixture.home.nook_dir(), "secret"), none);
+}
+
+#[test]
+fn a_sign_in_whose_daemon_is_lost_leaves_nothing_on_the_screen() {
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    let mut terminal = fixture.begin_adding("work");
+    let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
+
+    kill_process(daemon, Signal::KILL).expect("it is killed");
+
+    assert!(!terminal.wait_for_exit(LONG).success());
+    let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
+    // The code in it may still be valid.
+    let (_, left) = printed
+        .rsplit_once("\x1b[?1049l")
+        .expect("the screen of the user is back");
+    assert!(left.contains("lost the daemon"), "{left}");
+    assert!(!left.contains("secret"), "{left}");
+    assert!(!left.contains("Paste code here"), "{left}");
 }
 
 #[test]
@@ -529,7 +550,7 @@ fn a_variable_of_the_user_wins_and_the_list_says_so() {
     let overrides = json!([{
         "kind": "claude-code",
         "variable": "ANTHROPIC_API_KEY",
-        "project": "app",
+        "projects": ["app"],
         "is_from_shell": false,
     }]);
     assert_eq!(fixture.json()["overrides"], overrides);

@@ -98,8 +98,8 @@ enum Left {
     Detached,
 }
 
-/// Shows the session until it ends or the user leaves. If it fails and `explains`, its last screen
-/// stays on the terminal, because only the agent has said why.
+/// Shows the session until it ends or the user leaves. If the daemon says that it failed and
+/// `explains`, its last screen stays on the terminal, because only the agent has said why.
 fn show(
     (mut session, writer): (Subscription, SessionWriter),
     explains: bool,
@@ -118,28 +118,24 @@ fn show(
     follow_keys(&writer, &detached);
     let mut drawn = Instant::now();
     loop {
-        let failed = match session.next() {
+        match session.next() {
             Ok(Response::SessionResized(TerminalSize { rows, cols })) => {
                 display.parser.screen_mut().set_size(rows, cols);
-                None
             }
-            Ok(Response::SessionOutput(output)) => {
-                display.parser.process(&output.bytes);
-                None
-            }
+            Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
                 return Ok(Left::Ended(Box::new(last)));
             }
-            // Among others, the daemon says why nobody has signed in.
-            Ok(other) => Some(unexpected(other)),
-            Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
-            Err(error) => Some(anyhow::Error::from(error).context("lost the daemon")),
-        };
-        if let Some(error) = failed {
-            if explains {
-                display.leaves = text_of(display.parser.screen());
+            // Among others, the daemon says that nobody has signed in.
+            Ok(other) => {
+                if explains {
+                    display.leaves = text_of(display.parser.screen());
+                }
+                return Err(unexpected(other));
             }
-            return Err(error);
+            Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
+            // The screen can have a code that is still valid.
+            Err(error) => return Err(anyhow::Error::from(error).context("lost the daemon")),
         }
         if !session.has_more() || drawn.elapsed() >= REDRAW {
             display.draw().context("could not draw the session")?;

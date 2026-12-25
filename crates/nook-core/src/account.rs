@@ -371,28 +371,14 @@ impl Accounts {
     ///
     /// Fails if the file of the accounts or the list of the projects cannot be read.
     pub(crate) fn look_again(&self) -> Result<AccountList, Error> {
-        let (mut overrides, mut scripts) = (Vec::new(), Vec::<Script>::new());
+        let all: Vec<_> = self.settings()?.collect();
+        let (mut overrides, mut scripts) = (Vec::new(), Vec::new());
         for kind in Kind::all().filter(|kind| kind.login().is_some()) {
             // Every agent that would get the chosen account counts, also one that is not asked.
-            let programs: Vec<_> = self.first_agents(kind, |_| true)?.collect();
-            overrides.extend(self.overrides(kind, &programs));
-            for Program {
-                command, project, ..
-            } in programs
-            {
-                if is_program_of(kind, &command) {
-                    continue;
-                }
-                let is_same = |it: &&mut Script| it.kind == kind && it.command == command;
-                match scripts.iter_mut().find(is_same) {
-                    Some(script) => script.projects.push(project),
-                    None => scripts.push(Script {
-                        kind,
-                        command,
-                        projects: vec![project],
-                    }),
-                }
-            }
+            let with_kind = all.iter().filter(|it| it.agents_of(kind).next().is_some());
+            let with_kind: Vec<_> = with_kind.collect();
+            overrides.extend(self.overrides(kind, &with_kind));
+            scripts.extend(scripts_of(kind, &with_kind));
         }
         self.show(&self.uses());
         self.0.list.send_modify(|list| {
@@ -405,32 +391,34 @@ impl Accounts {
         }
     }
 
-    /// What decides in place of the choice for the agents of `kind`, whose `programs` are those of
-    /// the projects. The login shell comes first, and only once if it does so in every project.
-    fn overrides(&self, kind: Kind, programs: &[Program]) -> Vec<Override> {
-        let made = |variable: &str, project: Option<&Program>, is_from_shell| Override {
+    /// What decides in place of the choice for the agents of `kind`, which the projects with these
+    /// `settings` have. Each variable is there once for the login shell, which comes first, and
+    /// once for the `[env]` of the projects.
+    fn overrides(&self, kind: Kind, settings: &[&Settings]) -> Vec<Override> {
+        let shell = &self.0.environment;
+        let made = |variable, projects, is_from_shell| Override {
             kind,
-            variable: variable.to_owned(),
-            project: project.map(|program| program.project.clone()),
+            variable,
+            projects,
             is_from_shell,
         };
-        let from_shell: Vec<_> = programs.iter().map(|it| it.shell_decides(kind)).collect();
-        let everywhere = match from_shell.first() {
-            Some(first) => first.filter(|_| from_shell.iter().all(|it| it == first)),
-            None => decided_by(kind, &self.0.environment),
-        };
         let mut overrides = Vec::new();
-        if let Some(variable) = everywhere {
-            overrides.push(made(variable, None, true));
-        } else {
-            let decided = programs.iter().zip(from_shell);
-            overrides
-                .extend(decided.filter_map(|(it, variable)| Some(made(variable?, Some(it), true))));
+        if settings.is_empty() {
+            let decides = decided_by(kind, shell).into_iter();
+            overrides.extend(decides.map(|it| made(it.to_owned(), None, true)));
         }
-        overrides.extend(programs.iter().filter_map(|program| {
-            let own = Environment::from_iter(program.own.clone());
-            Some(made(decided_by(kind, &own)?, Some(program), false))
-        }));
+        let from_shell = by_reason(settings, |it| it.shell_decides(kind, shell).into_iter());
+        for (variable, projects) in from_shell {
+            let only = (projects.len() < settings.len()).then_some(projects);
+            overrides.push(made(variable, only, true));
+        }
+        let own = by_reason(settings, |it| {
+            let own = Environment::from_iter(it.env.clone());
+            decided_by(kind, &own).into_iter()
+        });
+        for (variable, projects) in own {
+            overrides.push(made(variable, Some(projects), false));
+        }
         overrides
     }
 
@@ -796,17 +784,25 @@ impl Accounts {
         kind: Kind,
         counts: impl Fn(&Agent) -> bool,
     ) -> Result<impl Iterator<Item = Program>, Error> {
+        Ok(self.settings()?.filter_map(move |settings| {
+            let agent = settings.agents_of(kind).find(|agent| counts(agent))?;
+            Some(Program {
+                command: agent.command.clone(),
+                environment: self.0.environment.with_overrides(&settings.env),
+            })
+        }))
+    }
+
+    /// The settings of each project that can be read, in the order in which the projects were
+    /// added.
+    fn settings(&self) -> Result<impl Iterator<Item = Settings>, Error> {
         let registry = Registry::load(&self.0.nook)?;
         let projects = registry.in_order_added().into_iter();
         Ok(projects.filter_map(move |project| {
             let (_, loaded) = load_project(&self.0.nook, &project.name).ok()?;
-            let agents = loaded.config.agents.iter();
-            let mut of_kind = agents.filter(|agent| agent.probable_kind() == Some(kind));
-            let agent = of_kind.find(|agent| counts(agent))?;
-            Some(Program {
-                command: agent.command.clone(),
-                environment: self.0.environment.with_overrides(&loaded.config.env),
-                own: loaded.config.env.clone(),
+            Some(Settings {
+                agents: loaded.config.agents,
+                env: loaded.config.env,
                 project: registry.label(&project),
             })
         }))
@@ -819,19 +815,63 @@ pub(crate) struct Program {
     pub(crate) command: String,
     /// The environment of the project.
     pub(crate) environment: Environment,
-    /// The `[env]` of the project alone.
-    own: BTreeMap<String, String>,
+}
+
+/// What the settings of a project say about its agents.
+#[derive(Debug)]
+struct Settings {
+    agents: Vec<Agent>,
+    /// The `[env]` of the project, which all of its agents get.
+    env: BTreeMap<String, String>,
     /// What people call the project.
     project: String,
 }
 
-impl Program {
-    /// The first variable of the login shell that says with which login this agent of `kind`
-    /// works. One that the `[env]` of the project sets or empties does not count.
-    fn shell_decides(&self, kind: Kind) -> Option<&'static str> {
-        let mut variables = kind.login()?.variables();
-        variables.find(|name| !self.own.contains_key(*name) && is_set(&self.environment, name))
+impl Settings {
+    fn agents_of(&self, kind: Kind) -> impl Iterator<Item = &Agent> {
+        let agents = self.agents.iter();
+        agents.filter(move |agent| agent.probable_kind() == Some(kind))
     }
+
+    /// The first variable of the login shell, whose environment is `shell`, that says with which
+    /// login the agents of `kind` work. One that the `[env]` sets or empties does not count.
+    fn shell_decides(&self, kind: Kind, shell: &Environment) -> Option<&'static str> {
+        let mut variables = kind.login()?.variables();
+        variables.find(|name| !self.env.contains_key(*name) && is_set(shell, name))
+    }
+}
+
+/// The reasons that `of` finds in `settings`, each once, with every project that has it.
+fn by_reason<'a, R: Iterator<Item = &'a str>>(
+    settings: &[&'a Settings],
+    of: impl Fn(&'a Settings) -> R,
+) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    for project in settings {
+        for reason in of(project) {
+            let name = &project.project;
+            match found.iter_mut().find(|(known, _)| known == reason) {
+                // Several agents of a project can have the same.
+                Some((_, projects)) if projects.last() == Some(name) => {}
+                Some((_, projects)) => projects.push(name.clone()),
+                None => found.push((reason.to_owned(), vec![name.clone()])),
+            }
+        }
+    }
+    found
+}
+
+/// The commands of all agents of `kind` that may choose the login themselves.
+fn scripts_of(kind: Kind, settings: &[&Settings]) -> impl Iterator<Item = Script> {
+    let commands = by_reason(settings, |it| {
+        let commands = it.agents_of(kind).map(|agent| agent.command.as_str());
+        commands.filter(move |command| !is_program_of(kind, command))
+    });
+    commands.into_iter().map(move |(command, projects)| Script {
+        kind,
+        command,
+        projects,
+    })
 }
 
 /// Whether `command` has the name of the program of `kind`. If not, nobody knows what it does.

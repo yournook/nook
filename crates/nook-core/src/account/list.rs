@@ -40,10 +40,23 @@ pub struct AccountReport {
 pub struct Override {
     pub kind: Kind,
     pub variable: String,
-    /// What people call the project in which it counts, or `None` for all of them.
-    pub project: Option<String>,
-    /// Whether it is set in the login shell, and not in the `[env]` of the project.
+    /// What people call the projects in which it counts, or `None` for all of them.
+    pub projects: Option<Vec<String>>,
+    /// Whether it is set in the login shell, and not in the `[env]` of the projects.
     pub is_from_shell: bool,
+}
+
+/// The most projects that a sentence names.
+const NAMED: usize = 3;
+
+/// `projects` as a sentence names them, which says of the rest only how many there are.
+fn named(projects: &[String]) -> String {
+    let (first, rest) = projects.split_at(projects.len().min(NAMED));
+    let named = first.join(", ");
+    match rest.len() {
+        0 => named,
+        more => format!("{named}, and {more} more"),
+    }
 }
 
 impl Override {
@@ -51,12 +64,12 @@ impl Override {
     #[must_use]
     pub fn describe(&self) -> String {
         let (variable, title) = (&self.variable, self.kind.title());
-        let project = self.project.as_ref();
-        let scope = project.map_or_default(|project| format!(" in {project}"));
-        let place = if self.is_from_shell {
-            "your login shell"
-        } else {
-            "its [env]"
+        let projects = self.projects.as_deref();
+        let scope = projects.map_or_default(|projects| format!(" in {}", named(projects)));
+        let place = match projects {
+            _ if self.is_from_shell => "your login shell",
+            Some([_, _, ..]) => "their [env]",
+            _ => "its [env]",
         };
         format!(
             "The choice has no effect{scope}: {variable} in {place} decides about the login of \
@@ -71,7 +84,7 @@ impl Override {
 pub struct Script {
     pub kind: Kind,
     pub command: String,
-    /// What people call the projects whose first agent of the kind has it. There is at least one.
+    /// What people call the projects in which an agent has it. There is at least one.
     pub projects: Vec<String>,
 }
 
@@ -79,7 +92,7 @@ impl Script {
     /// Why the choice may have no effect, in a sentence for people.
     #[must_use]
     pub fn describe(&self) -> String {
-        let (projects, title) = (self.projects.join(", "), self.kind.title());
+        let (projects, title) = (named(&self.projects), self.kind.title());
         // The directory is long and says nothing about it.
         let name = self.command.rsplit('/').next().unwrap_or_default();
         format!(

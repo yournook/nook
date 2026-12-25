@@ -9,7 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
+    CheckOutcome, Event, IssueChange, RecordedEvent, Rescheduled, StateChanged, TaskCreated,
+    Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
@@ -180,13 +181,7 @@ impl Task {
                     self.retries.note_changed_settings();
                 }
             }
-            Event::Rescheduled(rescheduled) => {
-                self.priority = rescheduled.priority;
-                if rescheduled.sets_priority {
-                    self.priority_from = PrioritySource::Person;
-                }
-                self.after.clone_from(&rescheduled.after);
-            }
+            Event::Rescheduled(rescheduled) => self.reschedule(rescheduled),
             Event::StartConflicted(conflict) => {
                 if let Some(turn) = &mut self.turn {
                     turn.conflict = Some(Box::new(conflict.clone()));
@@ -221,6 +216,14 @@ impl Task {
             | Event::GateWithoutResult(_)
             | Event::UpdatePrepared(_) => {}
         }
+    }
+
+    fn reschedule(&mut self, rescheduled: &Rescheduled) {
+        self.priority = rescheduled.priority;
+        if rescheduled.sets_priority {
+            self.priority_from = PrioritySource::Person;
+        }
+        self.after.clone_from(&rescheduled.after);
     }
 
     /// Its state is not known anymore, because the event that changed it cannot be read.

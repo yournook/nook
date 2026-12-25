@@ -54,6 +54,9 @@ const PART_WIDTH: u16 = 19;
 /// message, and the last one.
 const FREE_ROWS: u16 = 3;
 
+/// The rows of the dialog around what it says: the borders, an empty one, and the buttons.
+const AROUND: u16 = 4;
+
 /// Where the bar of a limit begins in its row, and how wide it is.
 const BAR_AT: u16 = 19;
 const BAR_WIDTH: u16 = 14;
@@ -571,13 +574,17 @@ fn details_of(usage: &Usage, now: SystemTime, look: Look, room: usize) -> Vec<Li
 }
 
 /// What is below the accounts: what the question says and the rows of its field, or what the
-/// row with the keys means. All rows get as much room, so that nothing moves with the keys.
-fn below(app: &App, look: Look, room: usize) -> (Vec<Said>, u16) {
+/// row with the keys means. All rows get as much room, so that nothing moves with the keys. The
+/// dialog has at most `most` rows, and the accounts come first.
+fn below(app: &App, look: Look, room: usize, most: u16) -> (Vec<Said>, u16) {
     if let Some(question) = &app.account_dialog.question {
         let said = app.about_question(question, look, room);
         return (said, question.field_rows());
     }
-    let about = |choice| app.about_choice(choice, look, room);
+    let accounts = lines(app, look, room, |_| false).len();
+    // An empty row is between them.
+    let rows = usize::from(most.saturating_sub(AROUND + 1)).saturating_sub(accounts);
+    let about = |choice| app.about_choice(choice, look, (room, rows));
     let mut said = app.account_choice().map_or_else(Vec::new, about);
     let all = app.account_choices().into_iter();
     let most = all.map(|choice| about(choice).len()).max();
@@ -598,13 +605,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let dim = theme.fg(Hue::Dim);
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4).max(INDENT + 1));
-    let (said, field_rows) = below(app, ui.look, room);
+    let most = screen.height.saturating_sub(FREE_ROWS);
+    let (said, field_rows) = below(app, ui.look, room, most);
     let mut below_rows = u16::try_from(said.len()).unwrap_or(0) + field_rows;
     // The one above it is empty.
     below_rows += u16::from(below_rows > 0);
-    // The borders, an empty row, and the buttons.
-    let around = below_rows + 4;
-    let most = screen.height.saturating_sub(FREE_ROWS);
+    let around = below_rows + AROUND;
     let choice = app.account_choice();
     let fits = |lines: &Vec<_>| lines.len() + usize::from(around) <= usize::from(most);
     let has_keys = |kind| choice.is_some_and(|choice| choice.kind() == kind);
@@ -950,15 +956,16 @@ mod tests {
         let mut app = board([5, 49]);
         (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
         let shown = app.spaces.shown().label.clone();
-        for (project, expected) in [
+        let other = "another one".to_owned();
+        for (projects, expected) in [
             (None, "claude default"),
-            (Some(shown), "claude default"),
-            (Some("another one".to_owned()), "claude work"),
+            (Some(vec![other.clone(), shown]), "claude default"),
+            (Some(vec![other]), "claude work"),
         ] {
             app.accounts.overrides = vec![Override {
                 kind: Kind::of_template(),
                 variable: "A_KEY".to_owned(),
-                project,
+                projects,
                 is_from_shell: true,
             }];
             let said = said_of_both(&mut app, 160);
@@ -967,7 +974,7 @@ mod tests {
         app.accounts.overrides = vec![Override {
             kind: codex(),
             variable: "A_KEY".to_owned(),
-            project: None,
+            projects: None,
             is_from_shell: true,
         }];
         assert!(said_of_both(&mut app, 160).starts_with("claude work"));

@@ -115,7 +115,7 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     overridden.overrides.push(Override {
         kind: Kind::of_template(),
         variable: "ANTHROPIC_API_KEY".to_owned(),
-        project: Some("api".to_owned()),
+        projects: Some(vec!["api".to_owned()]),
         is_from_shell: false,
     });
     overridden.scripts.push(Script {

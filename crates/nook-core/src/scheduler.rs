@@ -496,44 +496,18 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         task: &Task,
-        (registered, loaded): (Project, LoadedConfig),
+        config: (Project, LoadedConfig),
         interrupted: &watch::Receiver<bool>,
         (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
         // Left here if the agent is never started, so that the session ends for the
         // clients only after the error is recorded.
         let mut host = Some(host);
-        let steps = async {
-            let mut store = self.open_store(project)?;
-            let Inner {
-                nook,
-                stores,
-                supervisor,
-                environment,
-                line,
-                hooks,
-                accounts,
-                ..
-            } = &*self.0;
-            let temporary = task_dir::create(nook, project, task.id)?;
-            let run = TaskRun {
-                nook,
-                stores,
-                supervisor,
-                line,
-                hooks,
-                accounts,
-                interrupted,
-                project,
-                git_dir: registered.git_dir,
-                environment: { environment.with_overrides(&loaded.config.env) }
-                    .with_temporary(temporary),
-                daemon_environment: environment,
-                loaded,
-            };
-            run.run(&mut store, task, &mut host, &changes).await
-        };
-        let Err(error) = steps.await else {
+        let session = (&mut host, &changes);
+        let Err(error) = self
+            .run_steps(project, task, config, interrupted, session)
+            .await
+        else {
             return Ok(());
         };
         let (project, id, reason) = (project.clone(), task.id, describe(&error));
@@ -543,6 +517,45 @@ impl Scheduler {
             this.record_error(&project, id, reason.clone(), by_user)
         })
         .await
+    }
+
+    /// Takes `task` through its steps, with what this scheduler has for them.
+    async fn run_steps(
+        &self,
+        project: &ProjectName,
+        task: &Task,
+        (registered, loaded): (Project, LoadedConfig),
+        interrupted: &watch::Receiver<bool>,
+        (host, changes): (&mut Option<Host>, &changes::Shared),
+    ) -> Result<(), Error> {
+        let mut store = self.open_store(project)?;
+        let Inner {
+            nook,
+            stores,
+            supervisor,
+            environment,
+            line,
+            hooks,
+            accounts,
+            ..
+        } = &*self.0;
+        let temporary = task_dir::create(nook, project, task.id)?;
+        let run = TaskRun {
+            nook,
+            stores,
+            supervisor,
+            line,
+            hooks,
+            accounts,
+            interrupted,
+            project,
+            git_dir: registered.git_dir,
+            environment: { environment.with_overrides(&loaded.config.env) }
+                .with_temporary(temporary),
+            daemon_environment: environment,
+            loaded,
+        };
+        run.run(&mut store, task, host, changes).await
     }
 
     /// Reads the store of `project` where it may block.

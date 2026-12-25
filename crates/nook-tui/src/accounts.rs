@@ -26,6 +26,14 @@ use crate::usage::usage_of;
 /// The most rows of one sentence below the accounts.
 const ROWS: usize = 3;
 
+/// The most rows of all sentences together about why the choice has no effect. If the accounts
+/// need the room, there are fewer, but never less than the other number.
+const DOUBT_ROWS: usize = 6;
+const LEAST_DOUBT_ROWS: usize = 2;
+
+/// What is said in place of the sentences for which there is no room.
+const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
+
 /// For how long the numbers of the accounts that new agents do not use are recent enough, so
 /// that opening the dialog again does not start their agents again.
 const RECENT: Duration = Duration::from_mins(5);
@@ -71,7 +79,8 @@ impl App {
         let shown = &self.spaces.shown().label;
         let mut overrides = self.accounts.overrides.iter();
         overrides.find(|it| {
-            it.kind == kind && it.project.as_ref().is_none_or(|project| project == shown)
+            let projects = it.projects.as_ref();
+            it.kind == kind && projects.is_none_or(|projects| projects.contains(shown))
         })
     }
 
@@ -296,8 +305,13 @@ impl App {
     }
 
     /// What is said below the accounts while the row `choice` has the keys: what changes and
-    /// what does not.
-    pub(crate) fn about_choice(&self, choice: Choice, look: Look, room: usize) -> Vec<Said> {
+    /// what does not. The accounts leave `rows` for it.
+    pub(crate) fn about_choice(
+        &self,
+        choice: Choice,
+        look: Look,
+        (room, rows): (usize, usize),
+    ) -> Vec<Said> {
         let theme = look.theme;
         let text = |text: &str| wrapped(text, theme.fg(Hue::Text), room);
         let key = match choice {
@@ -332,16 +346,20 @@ impl App {
         if !self.accounts.has_several(key.kind) {
             return said;
         }
-        for doubt in self.accounts.doubts(key.kind) {
-            said.extend(wrapped(&doubt, theme.bold(Hue::Yellow), room));
-        }
         // The dialog says it of the one that new agents use anyway.
         let answer = usage_of(self, key).and_then(|usage| usage.answer.as_ref());
-        if let Some(Finding::Unavailable { reason, .. }) = answer.map(|it| &it.finding)
-            && !is_chosen
-        {
-            said.extend(wrapped(reason, theme.fg(Hue::Dim), room));
-        }
+        let why = match answer.map(|it| &it.finding) {
+            Some(Finding::Unavailable { reason, .. }) if !is_chosen => {
+                wrapped(reason, theme.fg(Hue::Dim), room)
+            }
+            _ => Vec::new(),
+        };
+        let left = rows.saturating_sub(said.len() + why.len());
+        let doubts: Vec<_> = self.accounts.doubts(key.kind).collect();
+        let doubts = in_rows(&doubts, room, left.clamp(LEAST_DOUBT_ROWS, DOUBT_ROWS));
+        let doubts = doubts.into_iter();
+        said.extend(doubts.map(|row| (row, theme.bold(Hue::Yellow))));
+        said.extend(why);
         said
     }
 
@@ -447,6 +465,24 @@ pub(crate) type Said = (String, Style);
 fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {
     let rows = wrap_words(text, room, ROWS).into_iter();
     rows.map(|row| (row, style)).collect()
+}
+
+/// The sentences `doubts` in at most `rows` rows. If they need more, the last row says where the
+/// rest is.
+fn in_rows(doubts: &[String], room: usize, rows: usize) -> Vec<String> {
+    let all = doubts.iter();
+    // One row more than there can be, to see that they need it.
+    let all = all.flat_map(|doubt| wrap_words(doubt, room, rows + 1));
+    let all: Vec<_> = all.collect();
+    if all.len() <= rows {
+        return all;
+    }
+    let mut said = Vec::new();
+    for doubt in doubts {
+        said.extend(wrap_words(doubt, room, rows - 1 - said.len()));
+    }
+    said.push(MORE_DOUBTS.to_owned());
+    said
 }
 
 #[cfg(test)]

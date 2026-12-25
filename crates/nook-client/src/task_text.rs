@@ -149,7 +149,14 @@ mod tests {
     use nook_core::task::TaskId;
     use nook_core::task_text::{TaskText, TextPiece};
 
+    use super::GoesOn;
     use crate::{Connection, NotWanted, Refusal};
+
+    #[test]
+    fn a_reader_can_be_printed_although_it_has_a_function() {
+        let goes_on = GoesOn(Box::new(|| true));
+        assert_eq!(format!("{goes_on:?}"), "GoesOn");
+    }
 
     /// A connection to a daemon that has sent `answers` and stopped then.
     fn connection(answers: &[Response]) -> Connection {

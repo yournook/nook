@@ -133,6 +133,7 @@ impl Fixture {
                 watch: &Watch::default(),
             },
             cancel,
+            std::future::ready(true),
             std::future::ready(unchanged),
             changed_refs,
         )

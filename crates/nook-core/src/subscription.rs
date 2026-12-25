@@ -436,6 +436,7 @@ mod tests {
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
             failure: None,
             auto_retry: false,
         };
@@ -458,6 +459,7 @@ mod tests {
             back_from: Some(TaskState::Verifying),
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
             failure: None,
             auto_retry: false,
         };
@@ -492,6 +494,7 @@ mod tests {
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
             failure: None,
             auto_retry: false,
         };

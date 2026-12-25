@@ -142,6 +142,13 @@ mod tests {
     }
 
     #[test]
+    fn only_a_kind_that_prints_messages_for_programs_finds_one_in_its_output() {
+        for kind in Kind::all().filter(|kind| kind.name() != "codex") {
+            assert_eq!(kind.last_message(b"Done.\n"), None, "{kind:?}");
+        }
+    }
+
+    #[test]
     fn only_the_installed_program_suggests_a_kind() {
         for (command, name) in [
             ("claude", "claude-code"),

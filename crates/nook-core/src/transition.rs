@@ -16,7 +16,7 @@ use strum::VariantArray as _;
 
 use crate::Error;
 use crate::config::Failure;
-use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
+use crate::event::{Decision, Retry, StateChanged, TaskCreated, Unused, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::queue::Priority;
@@ -421,6 +421,7 @@ impl StateChanged {
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
             failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
             auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
         })
@@ -446,6 +447,7 @@ impl StateChanged {
             agent_in_doubt: false,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
         }
     }
 
@@ -464,6 +466,21 @@ impl StateChanged {
             usage_limit,
             ..self
         }
+    }
+
+    /// This change with `unused` as why nothing came of what the agent was told, if that is so.
+    pub(crate) fn with_unused(self, unused: Option<Unused>) -> Self {
+        Self { unused, ..self }
+    }
+
+    /// This change, which brings a task back to where it was, for an agent that did not start.
+    /// `why` is added to the reason, or else nobody would learn it.
+    pub(crate) fn without_agent(self, why: &str) -> Self {
+        let reason = format!(
+            "{}; in the last run, its agent did not start: {why}",
+            self.reason
+        );
+        Self { reason, ..self }.with_unused(Some(Unused::NotStarted))
     }
 
     /// This change with `failure` as what the agent could fix by itself.

@@ -2,7 +2,8 @@
 //!
 //! An agent got what it was told once its process has started, unless the events say otherwise:
 //! that it was never heard, that its conversation is gone, or that Nook lost sight of it before
-//! it did anything. That it was silent says nothing about a kind that often is. A text that is
+//! it did anything. That it was silent says nothing about a kind that often is, unless it failed
+//! and also changed nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is
 //! sent once more does little harm, and one that is lost without a word does more, so what is in
 //! doubt stays.
 
@@ -89,7 +90,7 @@ mod tests {
     use crate::config::event::samples::sample_config;
     use crate::event::{
         AgentPrompted, AgentUnheard, Event, ProcessGroupStarted, Retry, SessionReported,
-        StateChanged,
+        StateChanged, Unused,
     };
     use crate::fix::Fault;
     use crate::operation::log;
@@ -291,7 +292,14 @@ mod tests {
     #[test]
     fn an_agent_whose_silence_has_a_usual_reason_got_it() {
         let failed = changed(Running, Trigger::AgentFailed);
-        assert_resumed(vec![unheard(Some("Trust its hooks"))], failed, false);
+        let silent = || vec![unheard(Some("Trust its hooks"))];
+        assert_resumed(silent(), failed.clone(), false);
+        // Unless nothing at all came of it.
+        let back = StateChanged::back_to(failed.clone());
+        for end in [failed, back] {
+            let end = end.with_unused(Some(Unused::DidNothing));
+            assert_resumed(silent(), end, true);
+        }
     }
 
     #[test]

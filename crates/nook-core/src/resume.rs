@@ -1,19 +1,21 @@
 //! Going on in the conversation that the agent of a task had last.
 //!
 //! A retry starts a new conversation, and a resumed task goes on in the last one. Only the agent
-//! keeps what was said, in a file that it names through its hook. That record can be gone, for
+//! keeps what was said, in a file that it names through its hook, or that Nook finds with the ID
+//! that the agent printed ([`printed`]). That record can be gone, for
 //! example because the agent deletes old ones. So Nook looks for it when the user asks, again
 //! just before the agent starts, and once more if the agent ends at once. A task whose
 //! conversation is gone is no Error: the user is asked whether to retry it.
 
+pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;
 
 use std::fmt::Write as _;
-use std::io::{self, BufRead as _, BufReader, ErrorKind, Read as _};
+use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
-use nook_agent::Kind;
+use nook_agent::{Kind, Resume};
 use tokio::task::spawn_blocking;
 
 use crate::Error;
@@ -148,7 +150,7 @@ fn look_for(
     } else {
         &agent.args
     };
-    (resume.check)(args, &conversation.session)?;
+    (resume.check)(args, agent.sandbox.as_ref(), &conversation.session)?;
     let Some(record) = &conversation.transcript else {
         return Err("its agent never said where it keeps its last conversation".to_owned());
     };
@@ -156,7 +158,7 @@ fn look_for(
         "the record of its last conversation is gone: {}",
         record.display()
     );
-    match is_remembered(record, resume.remembers) {
+    match is_remembered(record, &conversation.session, resume) {
         Ok(true) => Ok(Ok(())),
         Ok(false) => Err(gone),
         Err(error) => match error.kind() {
@@ -166,17 +168,12 @@ fn look_for(
     }
 }
 
-/// Whether something was said in the conversation that is recorded at `path`.
-fn is_remembered(path: &Path, remembers: fn(&[u8]) -> bool) -> io::Result<bool> {
+/// Whether the agent that `resume` is about can go on with the record of `session` at `path`.
+fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool> {
     let Some(file) = record::open(path)? else {
         return Ok(false);
     };
-    for line in BufReader::new(file.take(RECORD_LIMIT)).split(b'\n') {
-        if remembers(&line?) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    (resume.remembers)(session, &mut BufReader::new(file.take(RECORD_LIMIT)))
 }
 
 /// Why `agent`, which is about to start, cannot go on in `conversation` anymore, or `None` if it
@@ -548,8 +545,8 @@ mod tests {
             (Some(&known), None, "the agent plain has no `kind`"),
             (
                 Some(&known),
-                Some("codex"),
-                "Nook cannot resume a conversation of Codex yet",
+                Some("opencode"),
+                "Nook cannot resume a conversation of OpenCode yet",
             ),
             (None, claude, "the ID of its last conversation is not known"),
             (Some(&of_another_kind), claude, "has another `kind`"),

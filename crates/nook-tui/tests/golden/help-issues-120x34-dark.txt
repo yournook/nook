@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ issue       n, ctrl+t lists the open issues.                            │
           │ The projects           │ I           Opens an issue from a note.                                 │─── 1d ─╮
-          │ The line on a card     │                                                                         │eature… │
-          │ Gates                  │ sync #7     Nook made the task: #7 has the label.                       │        │
-          │ Approve, reject, drop  │ issue:      What changed there since the task started, such as closed.  │·PR ────╯
-          │ Talking to the agent   │ A           Lists the issues that wait for you.                         │
-          │ GitHub                 │ a           Agrees to the text that you read.                           │
-          │ Issues                 │ S           Reads the issues with the label now.                        │
+          │ Groups of projects     │                                                                         │eature… │
+          │ The line on a card     │ sync #7     Nook made the task: #7 has the label.                       │        │
+          │ Gates                  │ issue:      What changed there since the task started, such as closed.  │·PR ────╯
+          │ Approve, reject, drop  │ A           Lists the issues that wait for you.                         │
+          │ Talking to the agent   │ a           Agrees to the text that you read.                           │
+          │ GitHub                 │ S           Reads the issues with the label now.                        │
+          │ Issues                 │                                                                         │
           │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -223,17 +223,17 @@
 14:38-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
-15:11-11 on surface
-15:12-17 blue on surface bold
-15:18-33 on surface
-15:34-34 on panel
+15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
 15:37-37 yellow on panel bold
 15:38-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
-16:11-34 on panel
+16:11-11 on surface
+16:12-17 blue on surface bold
+16:18-33 on surface
+16:34-34 on panel
 16:35-35 line on panel
 16:36-108 on panel
 16:109-109 blue on panel

@@ -282,6 +282,12 @@ fn a_command_that_changes_something_works_on_another_machine() {
     nook(&["project", "start"]);
     let renamed = nook(&["project", "rename", "Shop"]);
     assert_eq!(renamed, "renamed the project \"app\" to \"Shop\"\n");
+    // The first is the project of the directory there.
+    nook(&["group", "add", "店"]);
+    nook(&["group", "rename", "店", "Two"]);
+    assert_eq!(nook(&["group", "list"]), "Two: Shop\n");
+    let left = nook(&["project", "leave"]);
+    assert!(left.contains("removed the group \"Two\""), "{left}");
     nook(&["project", "remove", "Shop"]);
 
     let output = fixture.command(&["status"]).output();

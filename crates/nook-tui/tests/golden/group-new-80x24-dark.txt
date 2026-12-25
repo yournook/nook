@@ -1,0 +1,211 @@
+ nook docs  ? help                                      0 need you  0/4 running
+                     │
+  Projects           │
+                     │
+  1  shop ▾          │
+     ?8 ╭─ Project docs ─────────────────────────────────────────── ✕ ─╮
+        │ name     docs                                                │
+    11 a│ folder   /code/docs                                          │
+       ?│                                                              │
+        │ group    sh                                                  │
+   ●12 a│            shop                                              │
+       ?│            new group “sh”                                    │
+        │          ✓ no group                                          │
+  2  web│ A project is in one group at most. Its board shows the tasks │
+     ✓1 │ of its projects together.                                    │
+        │                                                              │
+▌ 3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │
+▌    no ╰──────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-9 on panel bold
+0:10-10 on panel
+0:11-11 on surface
+0:12-12 yellow on surface bold
+0:13-18 on surface
+0:19-55 on panel
+0:56-56 dim on panel
+0:57-57 on panel
+0:58-61 dim on panel
+0:62-62 on panel
+0:63-65 dim on panel
+0:66-67 on panel
+0:68-70 dim on panel
+0:71-71 on panel
+0:72-78 dim on panel
+0:79-79 on panel
+1:0-20 on panel
+1:21-21 yellow on panel bold
+2:0-1 on panel
+2:2-9 mauve on panel bold
+2:10-20 on panel
+2:21-21 yellow on panel bold
+3:0-20 on panel
+3:21-21 yellow on panel bold
+4:0-1 on panel
+4:2-2 dim on panel
+4:3-9 on panel
+4:10-10 dim on panel
+4:11-20 on panel
+4:21-21 yellow on panel bold
+5:0-3 on panel
+5:4-4 on yellow
+5:5-6 ink on yellow bold
+5:7-7 on yellow
+5:8-9 blue on panel
+5:10-10 on panel
+5:11-17 blue on panel bold
+5:18-18 on panel
+5:19-22 blue on panel bold
+5:23-23 on panel
+5:24-66 blue on panel
+5:67-67 on surface
+5:68-68 on surface bold
+5:69-69 on surface
+5:70-71 blue on panel
+6:0-7 on panel
+6:8-8 blue on panel
+6:9-17 on panel
+6:18-69 on surface
+6:70-70 on panel
+6:71-71 blue on panel
+7:0-3 on panel
+7:4-5 dim on panel
+7:6-7 on panel
+7:8-8 blue on panel
+7:9-9 on panel
+7:10-15 dim on panel
+7:16-70 on panel
+7:71-71 blue on panel
+8:0-6 on panel
+8:7-7 ink on yellow bold
+8:8-8 blue on panel
+8:9-70 on panel
+8:71-71 blue on panel
+9:0-7 on panel
+9:8-8 blue on panel
+9:9-17 on panel
+9:18-69 on surface
+9:70-70 on panel
+9:71-71 blue on panel
+10:0-2 on panel
+10:3-3 yellow on panel bold
+10:4-5 dim on panel
+10:6-7 on panel
+10:8-8 blue on panel
+10:9-20 on surface
+10:21-24 on surface bold
+10:25-70 on surface
+10:71-71 blue on panel
+11:0-5 on panel
+11:6-6 on yellow
+11:7-7 ink on yellow bold
+11:8-8 blue on panel
+11:9-70 on panel
+11:71-71 blue on panel
+12:0-7 on panel
+12:8-8 blue on panel
+12:9-18 on panel
+12:19-19 green on panel bold
+12:20-70 on panel
+12:71-71 blue on panel
+13:0-1 on panel
+13:2-2 dim on panel
+13:3-7 on panel
+13:8-8 blue on panel
+13:9-70 on panel
+13:71-71 blue on panel
+14:0-4 on panel
+14:5-6 green on panel
+14:7-7 on panel
+14:8-8 blue on panel
+14:9-70 on panel
+14:71-71 blue on panel
+15:0-7 on panel
+15:8-8 blue on panel
+15:9-70 on panel
+15:71-71 blue on panel
+16:0-0 yellow on surface bold
+16:1-1 on surface
+16:2-2 dim on surface
+16:3-4 on surface
+16:5-7 on surface bold
+16:8-8 blue on panel
+16:9-9 on panel
+16:10-10 on blue
+16:11-15 ink on blue bold
+16:16-16 on blue
+16:17-20 ink on blue bold
+16:21-21 on blue
+16:22-22 on panel
+16:23-23 on surface
+16:24-26 yellow on surface bold
+16:27-34 on surface
+16:35-36 on panel
+16:37-37 dim on panel
+16:38-38 on panel
+16:39-39 dim on panel
+16:40-41 on panel
+16:42-47 dim on panel
+16:48-51 on panel
+16:52-54 dim on panel
+16:55-56 on panel
+16:57-60 dim on panel
+16:61-70 on panel
+16:71-71 blue on panel
+17:0-0 yellow on surface bold
+17:1-4 on surface
+17:5-6 dim on surface
+17:7-7 on surface
+17:8-71 blue on panel
+18:0-20 on panel
+18:21-21 yellow on panel bold
+19:0-20 on panel
+19:21-21 yellow on panel bold
+20:0-20 on panel
+20:21-21 yellow on panel bold
+21:0-20 on panel
+21:21-21 yellow on panel bold
+22:0-1 on panel
+22:2-2 dim on panel
+22:3-3 on panel
+22:4-6 dim on panel
+22:7-7 on panel
+22:8-8 dim on panel
+22:9-9 on panel
+22:10-16 dim on panel
+22:17-20 on panel
+22:21-21 yellow on panel bold
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-23 on surface
+23:24-24 on panel
+23:25-25 on surface
+23:26-26 yellow on surface bold
+23:27-31 on surface
+23:32-32 on panel
+23:33-33 on surface
+23:34-34 yellow on surface bold
+23:35-40 on surface
+23:41-41 on panel
+23:42-42 on surface
+23:43-43 yellow on surface bold
+23:44-49 on surface
+23:50-50 on panel
+23:51-51 on surface
+23:52-52 yellow on surface bold
+23:53-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

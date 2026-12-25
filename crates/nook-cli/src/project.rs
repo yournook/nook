@@ -6,10 +6,12 @@ use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, Address, Connection};
 use nook_core::paths::NookDir;
+use nook_core::project::group::{GroupKey, ToGroup};
 use nook_core::project::{self, DisplayName, Project, Registry};
 use nook_core::protocol::{ProjectKey, Request, Response};
 use nook_core::stop::{HOW_TO_START, StoppedBy};
 
+use crate::group::say_it_is_gone;
 use crate::host;
 
 #[derive(Debug, Subcommand)]
@@ -22,6 +24,23 @@ pub enum ProjectCommand {
         /// The new name. It may be any text without control characters, and
         /// other projects may have the same name.
         name: DisplayName,
+    },
+    /// Move a project into a group, which must exist.
+    ///
+    /// It leaves the group that it was in, because a project is in one group at most. `nook
+    /// group add` makes a group.
+    Join {
+        /// The name of the group.
+        group: String,
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+    },
+    /// Move a project out of its group.
+    Leave {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
     },
     /// Remove a project from nook, which only forgets it.
     ///
@@ -90,6 +109,11 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
         } => stop(daemon, project, reason, now),
         ProjectCommand::Start { project } => start(daemon, project),
         ProjectCommand::Rename { name } => rename(daemon, name),
+        ProjectCommand::Join { group, project } => {
+            let group = ToGroup::Existing(GroupKey::Name(group));
+            move_to(daemon, project, group)
+        }
+        ProjectCommand::Leave { project } => move_to(daemon, project, ToGroup::None),
         ProjectCommand::Remove { project } => remove(daemon, project),
         ProjectCommand::Relocate { project } => relocate(&project),
     }
@@ -183,10 +207,10 @@ fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     let request = Request::RemoveProject {
         project: project.name,
     };
-    match connection.request(&request)? {
-        Response::ProjectRemoved => {}
+    let removed_group = match connection.request(&request)? {
+        Response::ProjectRemoved { removed_group } => removed_group,
         other => return Err(client::unexpected(other)),
-    }
+    };
     println!(
         "removed the project \"{}\"\n\
          Its repository {} and its tasks are kept. To get it back, run {} there.",
@@ -194,6 +218,36 @@ fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
         one_line(&project.git_dir.to_string_lossy()),
         host::commands_in(daemon, "`nook init`")
     );
+    if let Some(group) = &removed_group {
+        say_it_is_gone(group);
+    }
+    Ok(())
+}
+
+/// Moves the project called `name`, or the one of the current directory, into a group or out
+/// of its group.
+fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
+    let request = Request::ArrangeProject {
+        project: project.name,
+        name: None,
+        group: Some(to),
+    };
+    let moved = match connection.request(&request)? {
+        Response::ProjectArranged(moved) => moved,
+        other => return Err(client::unexpected(other)),
+    };
+    let label = one_line(&moved.listed.label);
+    match &moved.group {
+        Some(group) => println!(
+            "the project \"{label}\" is in the group \"{}\"",
+            one_line(group.as_str())
+        ),
+        None => println!("the project \"{label}\" is in no group"),
+    }
+    if let Some(group) = &moved.removed_group {
+        say_it_is_gone(group);
+    }
     Ok(())
 }
 

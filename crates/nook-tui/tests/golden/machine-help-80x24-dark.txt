@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ gate        A command in nook.toml that judges  │m
   │ The projects           │             a change, such as the tests.        │m
-  │ The line on a card     │ on_fail     What happens if it does not pass.   │h
-  │ Gates                  │ "fail"      The task is Failed.                 │h
-  │ Approve, reject, drop  │ "review"    You judge the result. It runs after │m
-  │ Talking to the agent   │             the other gates passed.             │h
- W│ GitHub                 │ exclusive   With true, it waits while another   │
-  │ Issues                 │             such gate runs, in any project.     │s
-  │ Agents                 │ no gate     Nothing was checked: you decide.    │m
-  │ Keys                   │                                                 │m
-  │                        │ settings    ~/.nook/nook.toml on build is for   │m
+  │ Groups of projects     │ on_fail     What happens if it does not pass.   │h
+  │ The line on a card     │ "fail"      The task is Failed.                 │h
+  │ Gates                  │ "review"    You judge the result. It runs after │m
+  │ Approve, reject, drop  │             the other gates passed.             │h
+ W│ Talking to the agent   │ exclusive   With true, it waits while another   │
+  │ GitHub                 │             such gate runs, in any project.     │s
+  │ Issues                 │ no gate     Nothing was checked: you decide.    │m
+  │ Agents                 │                                                 │m
+  │ Keys                   │ settings    ~/.nook/nook.toml on build is for   │m
  Q│                        │             every project. A project with gates │
   │                        │             of its own uses only those.         │m
  R│                        │                                                 │
@@ -90,10 +90,7 @@
 4:77-77 blue on panel
 4:78-78 dim
 5:2-2 blue on panel
-5:3-3 on surface
-5:4-8 blue on surface bold
-5:9-25 on surface
-5:26-26 on panel
+5:3-26 on panel
 5:27-27 line on panel
 5:28-28 on panel
 5:29-34 yellow on panel bold
@@ -101,7 +98,10 @@
 5:77-77 blue on panel
 5:78-78 dim
 6:2-2 blue on panel
-6:3-26 on panel
+6:3-3 on surface
+6:4-8 blue on surface bold
+6:9-25 on surface
+6:26-26 on panel
 6:27-27 line on panel
 6:28-28 on panel
 6:29-36 yellow on panel bold

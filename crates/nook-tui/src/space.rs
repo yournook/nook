@@ -7,13 +7,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::Response;
+use nook_core::protocol::{GroupId, Response};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId};
 
 use crate::app::{Board, Group, Link};
 use crate::card::{Standing, needs_you};
 use crate::details::Looked;
+use crate::project_group::GroupSpace;
 use crate::talk::Decided;
 
 /// Tells the thread that follows a project that its space is gone. The flag is
@@ -167,18 +168,22 @@ impl Space {
     /// it leaves the board, the task at its place is chosen. Returns the task
     /// whose conversation is to be opened, if the user asked for one.
     pub(crate) fn sync(&mut self) -> Option<TaskId> {
+        let followed = self.choose_followed();
+        self.keep_a_selection();
+        followed.and_then(|(id, talks)| talks.then_some(id))
+    }
+
+    /// Chooses the task that is followed once it is on the board. Returns it, and whether its
+    /// conversation is to be opened.
+    pub(crate) fn choose_followed(&mut self) -> Option<(TaskId, bool)> {
         let is_open = |id: &TaskId| {
             let overview = self.live.task(*id);
             overview.is_some_and(|overview| !overview.state.is_closed())
         };
-        let mut talk = None;
-        if let Some(id) = self.follow.filter(is_open) {
-            self.follow = None;
-            self.select(id);
-            talk = std::mem::take(&mut self.follow_talks).then_some(id);
-        }
-        self.keep_a_selection();
-        talk
+        let id = self.follow.filter(is_open)?;
+        self.follow = None;
+        self.select(id);
+        Some((id, std::mem::take(&mut self.follow_talks)))
     }
 
     fn keep_a_selection(&mut self) {
@@ -227,6 +232,11 @@ impl Counts {
         self.0[group.column()]
     }
 
+    /// These and the `other` ones together.
+    pub(crate) fn plus(self, other: Self) -> Self {
+        Self(std::array::from_fn(|at| self.0[at] + other.0[at]))
+    }
+
     /// Whether no task is open.
     pub(crate) fn is_zero(self) -> bool {
         self.0.iter().all(|&count| count == 0)
@@ -246,8 +256,12 @@ pub(crate) struct Fitted {
 #[derive(Debug)]
 pub(crate) struct Spaces {
     all: Vec<Space>,
-    /// The place of the shown one in `all`.
-    shown: usize,
+    /// The place of the shown one in `all`. While the board of a group is shown, it is the
+    /// project of the chosen card.
+    pub(crate) shown: usize,
+    pub(crate) groups: Vec<GroupSpace>,
+    /// The group whose board is shown, if it is not that of one project.
+    pub(crate) shown_group: Option<GroupId>,
     /// The last number that was given to a space.
     last_number: u64,
     /// Stands in for the shown one while there is no project, so that nothing has
@@ -268,6 +282,8 @@ impl Spaces {
         Self {
             all: Vec::new(),
             shown: 0,
+            groups: Vec::new(),
+            shown_group: None,
             last_number: 0,
             stand_in: Box::new(Space::new(0, &stand_in, String::new())),
         }
@@ -337,11 +353,12 @@ impl Spaces {
         fitted
     }
 
-    /// Shows `project`. Returns whether there is such a project.
+    /// Shows the board of `project` alone. Returns whether there is such a project.
     pub(crate) fn show(&mut self, project: &ProjectName) -> bool {
         let at = self.all.iter().position(|space| space.project == *project);
         if let Some(at) = at {
             self.shown = at;
+            self.shown_group = None;
         }
         at.is_some()
     }
@@ -364,7 +381,8 @@ impl Spaces {
         self.all.get(place)
     }
 
-    /// The space whose board is shown.
+    /// The space whose board is shown, or on that of a group the one of the project that what
+    /// the user does is for.
     pub(crate) fn shown(&self) -> &Space {
         self.all.get(self.shown).unwrap_or(&*self.stand_in)
     }

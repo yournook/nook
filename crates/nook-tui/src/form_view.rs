@@ -146,7 +146,8 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     let frame = centered(screen, frame_width, height);
     let mut ui = ui.within(frame);
     let number = numbered(app, form);
-    ui.form(screen, frame, (&says.title, hue), number.as_ref());
+    let title = app.titled(&says.title, form.task());
+    ui.form(screen, frame, (&title, hue), number.as_ref());
     let Ui { canvas, hits, .. } = &mut ui;
 
     let row = |y: u16, height: u16| Rect {
@@ -327,6 +328,7 @@ fn named_rows(
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
             Row::Method => "how",
+            Row::Project => "project",
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
@@ -365,6 +367,10 @@ fn named_rows(
                 let text = format!("{mark} Talk with the agent instead of letting it work alone");
                 let room = usize::from(area.width);
                 canvas.put(area.x, y, &fit(&text, room), style);
+                None
+            }
+            Row::Project => {
+                app.draw_projects(canvas, look, value, hits);
                 None
             }
             Row::Method => {
@@ -497,6 +503,7 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
+        Some(Row::Project) => format!("← → another project  {next}"),
         Some(Row::Method) => "← → another way".to_owned(),
         Some(Row::Priority) => format!("← → another one  {next}"),
         Some(Row::After) => format!("space lists the tasks  {next}"),
@@ -554,10 +561,24 @@ pub(crate) fn agents(
     let last = app.last_agent(form);
     let marked = form.agent(last.as_deref());
     let at = names.iter().position(|name| Some(name.as_str()) == marked);
+    let does = |index: usize| Does::Agent(names[index].clone());
+    chips(canvas, look, area, (names, at), does, hits);
+}
+
+/// The `names` to choose from. The marked one, which is at `at`, is always in view. `does` is
+/// what a click on one does.
+pub(crate) fn chips(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    (names, at): (&[impl AsRef<str>], Option<usize>),
+    does: impl Fn(usize) -> Does,
+    hits: &mut Vec<(Rect, Does)>,
+) {
     let widest = usize::from(area.width.saturating_sub(2));
     let chips: Vec<String> = names
         .iter()
-        .map(|name| format!(" {} ", fit(name, widest)))
+        .map(|name| format!(" {} ", fit(name.as_ref(), widest)))
         .collect();
     let mut first = 0;
     let up_to_marked = |first: usize| -> usize {
@@ -578,7 +599,7 @@ pub(crate) fn agents(
             break;
         }
         draw_chip(canvas, look, chip_area, chip, Some(index) == at);
-        hits.push((chip_area, Does::Agent(names[index].clone())));
+        hits.push((chip_area, does(index)));
         x += chip_area.width + 1;
     }
 }

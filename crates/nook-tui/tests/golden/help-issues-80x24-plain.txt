@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ issue       n, ctrl+t lists the open issues.    │m
   │ The projects           │ I           Opens an issue from a note.         │m
-  │ The line on a card     │                                                 │h
-  │ Gates                  │ sync #7     Nook made the task: #7 has the      │h
-  │ Approve, reject, drop  │             label.                              │m
-  │ Talking to the agent   │ issue:      What changed there since the task   │h
- W│ GitHub                 │             started, such as closed.            │
-  │ Issues                 │ A           Lists the issues that wait for you. │s
-  │ Agents                 │ a           Agrees to the text that you read.   │m
-  │ Keys                   │ S           Reads the issues with the label     │m
-  │                        │             now.                                │m
+  │ Groups of projects     │                                                 │h
+  │ The line on a card     │ sync #7     Nook made the task: #7 has the      │h
+  │ Gates                  │             label.                              │m
+  │ Approve, reject, drop  │ issue:      What changed there since the task   │h
+ W│ Talking to the agent   │             started, such as closed.            │
+  │ GitHub                 │ A           Lists the issues that wait for you. │s
+  │ Issues                 │ a           Agrees to the text that you read.   │m
+  │ Agents                 │ S           Reads the issues with the label     │m
+  │ Keys                   │             now.                                │m
  Q│                        │                                                 │
   │                        │                                                 │m
  R│                        │                                                 │
@@ -77,12 +77,12 @@
 8:27-27 dim
 8:77-77 bold
 9:2-2 bold
-9:4-9 bold
 9:27-27 dim
 9:29-29 bold
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
+10:4-9 bold
 10:27-27 dim
 10:29-29 bold
 10:77-77 bold

@@ -6,7 +6,9 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Bottom, Group, LeaveKey, around};
 use crate::input::LETTER_HINT;
+use crate::last::Last;
 use crate::project_form::Change;
+use crate::project_group::{Digits, Entry};
 
 /// How wide the list is, with its rule at the right edge.
 pub(crate) const LIST_WIDTH: u16 = 22;
@@ -66,48 +68,51 @@ impl App {
 
     /// The tasks that need the user in the projects other than the shown one.
     pub(crate) fn elsewhere(&self) -> Elsewhere {
-        let shown = self.spaces.position();
-        let others = self
-            .spaces
-            .iter()
-            .enumerate()
-            .filter(|&(place, _)| place != shown);
+        let on_the_board = self.spaces.on_the_board();
+        let shown: Vec<u64> = on_the_board.iter().map(|space| space.number).collect();
+        let others = self.spaces.iter();
+        let others = others.filter(|space| !shown.contains(&space.number));
         let mut elsewhere = Elsewhere {
             waiting: 0,
             is_marked: false,
         };
-        for (_, space) in others {
+        for space in others {
             elsewhere.waiting += space.counts().of_group(Group::NeedsYou);
             elsewhere.is_marked |= space.is_marked;
         }
         elsewhere
     }
 
-    /// Whether the board of `project` is open: it is shown, and the keys are on the
-    /// board or on the list that was left from this project. A task that begins to
+    /// Whether the board with the tasks of `project` is open: it is shown, and the keys are
+    /// on the board or on the list that was left from this board. A task that begins to
     /// need the user there is seen at once.
     pub(crate) fn is_open(&self, project: &ProjectName) -> bool {
-        let is_shown = self.spaces.shown().project == *project;
-        is_shown
-            && self
-                .choosing
-                .as_ref()
-                .is_none_or(|before| before == project)
+        let shown = self.spaces.shown_entry();
+        let is_shown = self.choosing.as_ref().is_none_or(|before| *before == shown);
+        let mut spaces = self.spaces.spaces_of(&shown).into_iter();
+        is_shown && spaces.any(|space| space.project == *project)
     }
 
-    /// The project whose board is open, if that is another one than the last time.
-    /// While the list has the keys, it is the one that was left for the list, so that
-    /// moving past a project does not count.
-    pub(crate) fn newly_open(&mut self) -> Option<ProjectName> {
+    /// Whose board is open and which groups are folded, if that is not as it was the last
+    /// time. While the list has the keys, it is the board that was left for the list, so
+    /// that moving past a project does not count.
+    pub(crate) fn newly_open(&mut self) -> Option<Last> {
         if self.spaces.is_empty() {
             return None;
         }
-        let open = self.choosing.as_ref();
-        let open = open.unwrap_or(&self.spaces.shown().project);
-        if self.told_open.as_ref() == Some(open) {
+        let open = { self.choosing.clone() }.unwrap_or_else(|| self.spaces.shown_entry());
+        let last = Last {
+            project: self.spaces.spaces_of(&open).first()?.project.clone(),
+            group: match open {
+                Entry::Group(id) => Some(id),
+                Entry::Project(_) => None,
+            },
+            folded: self.spaces.folded(),
+        };
+        if self.told_open.as_ref() == Some(&last) {
             return None;
         }
-        self.told_open = Some(open.clone());
+        self.told_open = Some(last);
         self.told_open.clone()
     }
 
@@ -117,17 +122,23 @@ impl App {
             return;
         }
         self.projects.hidden = false;
-        self.choosing = Some(self.spaces.shown().project.clone());
+        self.choosing = Some(self.spaces.shown_entry());
         // No field can be open while the list has the keys.
         if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
             self.bottom = Bottom::Keys;
         }
     }
 
-    /// Gives the keys to the board of the shown project, which is then open.
+    /// Gives the keys to the board that is shown, which is then open.
     pub(crate) fn give_the_board_the_keys(&mut self) {
         self.choosing = None;
-        self.spaces.shown_mut().is_marked = false;
+        let on_the_board = self.spaces.on_the_board();
+        let shown: Vec<u64> = on_the_board.iter().map(|space| space.number).collect();
+        for number in shown {
+            if let Some(space) = self.spaces.by_number_mut(number) {
+                space.is_marked = false;
+            }
+        }
     }
 
     /// `b` on the board hides the list that stands beside it, or shows it. Where
@@ -140,40 +151,42 @@ impl App {
         }
     }
 
-    /// The project with the number `digit`, a character from `1` to `9`, is shown
-    /// and its board gets the keys. Says so if there is none.
-    pub(crate) fn go_to_project(&mut self, digit: char) {
-        let at = digit.to_digit(10).and_then(|number| number.checked_sub(1));
-        let space = at.and_then(|at| self.spaces.nth(usize::try_from(at).ok()?));
-        match space.map(|space| space.project.clone()) {
-            Some(project) => {
-                self.show(&project);
-                self.give_the_board_the_keys();
-            }
-            None => self.bottom = Bottom::Wrong(format!("There is no project {digit}.")),
-        }
-    }
-
-    /// Shows the project `steps` places on. It stops at the ends.
+    /// Shows what is `steps` rows on in the list. It stops at the ends.
     pub(crate) fn show_nearby(&mut self, steps: isize) {
-        let from = self.spaces.position();
+        let shown = self.spaces.shown_entry();
+        let rows = self.spaces.rows();
+        let from = rows.iter().position(|row| row.entry == shown).unwrap_or(0);
         self.show_at(from.saturating_add_signed(steps));
     }
 
-    /// Shows the project at `place`, or the last one if there are fewer.
+    /// Shows what is in the row at `place`, or in the last one if there are fewer.
     fn show_at(&mut self, place: usize) {
-        let place = place.min(self.spaces.len().saturating_sub(1));
-        if let Some(space) = self.spaces.nth(place) {
-            let project = space.project.clone();
-            self.show(&project);
+        let rows = self.spaces.rows();
+        if let Some(row) = rows.get(place).or(rows.last()) {
+            self.show_entry(&row.entry);
         }
     }
 
-    /// Goes back to the project from before the list got the keys, and gives the
-    /// keys to its board. If that project is gone, the shown one stays.
+    /// `ctrl+j` and `ctrl+k`, or the arrows with ctrl, show the next or the previous group
+    /// or project, and the keys stay where they are. Returns whether `code` is one of these.
+    pub(crate) fn go_to_a_neighbor(&mut self, code: KeyCode) -> bool {
+        let steps = match code {
+            KeyCode::Char('j') | KeyCode::Down => 1,
+            KeyCode::Char('k') | KeyCode::Up => -1,
+            _ => return false,
+        };
+        self.show_nearby(steps);
+        if self.choosing.is_none() {
+            self.give_the_board_the_keys();
+        }
+        true
+    }
+
+    /// Goes back to what was shown before the list got the keys, and gives the keys to
+    /// its board. If that is gone, what is shown stays.
     fn go_back(&mut self) {
         if let Some(before) = self.choosing.clone() {
-            self.show(&before);
+            self.show_entry(&before);
         }
         self.give_the_board_the_keys();
     }
@@ -207,8 +220,8 @@ impl App {
 
     /// Does what `key` does while the list has the keys. This is the only match
     /// that handles them: a key that is not here does nothing, so that none can act
-    /// on a task.
-    pub(crate) fn projects_key(&mut self, key: KeyEvent) {
+    /// on a task. `typed` are the digits that came just before.
+    pub(crate) fn projects_key(&mut self, key: KeyEvent, typed: Option<Digits>) {
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return;
         }
@@ -218,7 +231,9 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.show_nearby(-1),
             KeyCode::Char('g') | KeyCode::Home => self.show_at(0),
             KeyCode::Char('G') | KeyCode::End => self.show_at(usize::MAX),
-            KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
+            // No number has a zero in it, so one says so and changes nothing.
+            KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit),
+            KeyCode::Char('z') => self.fold_chosen(),
             KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => self.give_the_board_the_keys(),
             KeyCode::Esc | KeyCode::Char('w' | 'h') | KeyCode::Left => self.go_back(),
             KeyCode::Char('b') => {
@@ -233,8 +248,15 @@ impl App {
             KeyCode::Char('n') => self.open_project_form(Change::Add),
             // Without a project, no dialog opens about one.
             KeyCode::Char('e') => {
-                let project = self.spaces.shown().project.clone();
-                self.open_project_form(Change::Rename(project));
+                let change = match self.spaces.shown_entry() {
+                    Entry::Project(project) => Change::Rename(project),
+                    Entry::Group(id) => Change::RenameGroup(id),
+                };
+                self.open_project_form(change);
+            }
+            KeyCode::Char('s') if self.spaces.shown_group().is_some() => {
+                let said = "Choose one project of the group to stop or start it.";
+                self.bottom = Bottom::Message(said.to_owned());
             }
             KeyCode::Char('s') => {
                 let space = self.spaces.shown();
@@ -245,8 +267,11 @@ impl App {
                 });
             }
             KeyCode::Char('D') => {
-                let project = self.spaces.shown().project.clone();
-                self.open_project_form(Change::Remove(project));
+                let change = match self.spaces.shown_entry() {
+                    Entry::Project(project) => Change::Remove(project),
+                    Entry::Group(id) => Change::RemoveGroup(id),
+                };
+                self.open_project_form(change);
             }
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
@@ -274,6 +299,7 @@ mod tests {
     use crate::app::{App, Bottom, Group, Update};
 
     use crate::fixtures::*;
+    use crate::project_group::Entry;
     use crate::theme::Scheme;
     use crate::ui::Does;
 
@@ -299,6 +325,11 @@ mod tests {
 
     fn shown(app: &App) -> &str {
         app.spaces.shown().project.as_str()
+    }
+
+    /// What a click on the row of `project` does.
+    fn shows(project: &str) -> Does {
+        Does::Show(Entry::Project(name(project)))
     }
 
     fn is_marked(app: &App, project: &str) -> bool {
@@ -350,7 +381,7 @@ mod tests {
 
         assert!(is_marked(&app, "web"));
         assert!(row_with(&mut app, (132, 40), "web").contains('●'));
-        type_keys(&mut app, "2");
+        type_keys(&mut app, "w2\n");
         assert_eq!(shown(&app), "web");
         assert!(!is_marked(&app, "web"));
         assert!(!row_with(&mut app, (132, 40), "web").contains('●'));
@@ -383,7 +414,7 @@ mod tests {
 
     #[test]
     fn moving_over_a_marked_project_with_j_and_k_keeps_the_mark_and_the_ways_to_open_remove_it() {
-        for way in ["enter", "l", "esc back", "digit", "click", "tab", "right"] {
+        for way in ["enter", "l", "esc back", "click", "tab", "right"] {
             // `tab` needs a project that has a task for the user, and the other
             // ways must find one that does not matter.
             let api = tasks(&[(1, Running)]);
@@ -394,13 +425,12 @@ mod tests {
             becomes(&mut app, WEB, 1, NeedsReview);
             assert!(is_marked(&app, "web"), "{way}");
 
-            type_keys(&mut app, "jkj");
-            assert!(is_marked(&app, "web"), "{way}: j and k keep it");
+            type_keys(&mut app, "jkj2");
+            assert!(is_marked(&app, "web"), "{way}: j, k, and a number keep it");
             match way {
                 "enter" => press(&mut app, KeyCode::Enter),
                 "l" => type_keys(&mut app, "l"),
                 "right" => press(&mut app, KeyCode::Right),
-                "digit" => type_keys(&mut app, "2"),
                 "esc back" => {
                     // The project from before is not shown, so it is not open.
                     becomes(&mut app, API, 1, NeedsReview);
@@ -412,7 +442,7 @@ mod tests {
                 }
                 "click" => {
                     render(&mut app, 132, 40);
-                    let area = app.hits.place(&Does::Project(name("web"))).unwrap();
+                    let area = app.hits.place(&shows("web")).unwrap();
                     click(&mut app, (area.x + 5, area.y));
                 }
                 _ => {
@@ -526,7 +556,7 @@ mod tests {
         let (need, elsewhere) = (head.find("need you"), head.find("+2"));
         assert!(need < elsewhere, "{head}");
 
-        type_keys(&mut app, "2");
+        type_keys(&mut app, "w2\n");
         let head = row_with(&mut app, (80, 24), "nook");
         assert!(head.contains("2 need you"), "{head}");
         assert!(
@@ -552,8 +582,8 @@ mod tests {
         let head = row_with(&mut app, (80, 24), "nook");
         assert!(head.contains("0 need you  +1 elsewhere"), "{head}");
 
-        type_keys(&mut app, "2");
-        type_keys(&mut app, "1");
+        type_keys(&mut app, "w2\n");
+        type_keys(&mut app, "w1\n");
         becomes(&mut app, WEB, 1, Passed);
         let head = row_with(&mut app, (80, 24), "nook");
         assert!(head.contains("nothing needs you"), "{head}");
@@ -634,14 +664,15 @@ mod tests {
         let mut app = four_projects(Scheme::Plain);
         let mut open = |keys: &str| {
             press_keys(&mut app, keys);
-            app.newly_open().map(|project| project.to_string())
+            app.newly_open().map(|last| last.project.to_string())
         };
         assert_eq!(open("").as_deref(), Some("app"));
         assert_eq!(open(""), None);
 
         assert_eq!(open("wj"), None);
         assert_eq!(open("j\n").as_deref(), Some("website"));
-        assert_eq!(open("1").as_deref(), Some("app"));
+        assert_eq!(open("w1"), None);
+        assert_eq!(open("\n").as_deref(), Some("app"));
 
         assert_eq!(no_project(Scheme::Plain).newly_open(), None);
     }
@@ -675,54 +706,51 @@ mod tests {
     }
 
     #[test]
-    fn a_digit_shows_that_project_or_says_that_there_is_none() {
+    fn a_digit_in_the_list_shows_that_project_and_the_keys_stay_there() {
+        let mut app = two(Scheme::Plain);
+        type_keys(&mut app, "w");
+
+        type_keys(&mut app, "2");
+        assert_eq!((shown(&app), app.list_has_keys()), ("web", true));
+        // A project has no other numbers after its own, so the next digit is a new one.
+        type_keys(&mut app, "1");
+        assert_eq!((shown(&app), app.list_has_keys()), ("api", true));
+
+        for digit in ["3", "9", "0"] {
+            // Another key ends the number before.
+            type_keys(&mut app, "x");
+            type_keys(&mut app, digit);
+            assert_eq!((shown(&app), app.list_has_keys()), ("api", true));
+            let said = format!("Nothing has the number {digit}.");
+            assert_eq!(app.bottom, Bottom::Wrong(said));
+        }
+    }
+
+    #[test]
+    fn a_digit_on_the_board_never_shows_another_project() {
         let mut app = two(Scheme::Plain);
 
         type_keys(&mut app, "2");
-        assert_eq!(shown(&app), "web");
-        type_keys(&mut app, "1");
-        assert_eq!(shown(&app), "api");
 
-        type_keys(&mut app, "3");
         assert_eq!(shown(&app), "api");
-        assert_eq!(
-            app.bottom,
-            Bottom::Wrong("There is no project 3.".to_owned())
-        );
-        type_keys(&mut app, "9");
-        assert_eq!(
-            app.bottom,
-            Bottom::Wrong("There is no project 9.".to_owned())
-        );
-        type_keys(&mut app, "0");
+        assert_eq!(app.spaces.shown().selected, Some(id(2)));
         assert!(!app.list_has_keys());
-
-        // In the list it is the same, and the keys stay there.
-        type_keys(&mut app, "w");
-        type_keys(&mut app, "5");
-        assert!(app.list_has_keys());
-        assert_eq!(
-            app.bottom,
-            Bottom::Wrong("There is no project 5.".to_owned())
-        );
-        type_keys(&mut app, "2");
-        assert_eq!((shown(&app), app.list_has_keys()), ("web", false));
     }
 
     #[test]
     fn a_switch_to_another_project_and_back_chooses_the_same_card() {
         let mut app = two(Scheme::Plain);
         app.spaces.shown_mut().select(id(3));
-        type_keys(&mut app, "2");
+        type_keys(&mut app, "w2\n");
         app.spaces.shown_mut().select(id(1));
 
-        type_keys(&mut app, "1");
+        type_keys(&mut app, "w1\n");
         assert_eq!(app.spaces.shown().selected, Some(id(3)));
         type_keys(&mut app, "wjk");
         assert_eq!(shown(&app), "api");
         assert_eq!(app.spaces.shown().selected, Some(id(3)));
         press(&mut app, KeyCode::Enter);
-        type_keys(&mut app, "2");
+        type_keys(&mut app, "w2\n");
         assert_eq!(app.spaces.shown().selected, Some(id(1)));
     }
 
@@ -790,7 +818,7 @@ mod tests {
     fn if_the_project_from_before_is_gone_going_back_stays_on_the_shown_one() {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "wj");
-        app.choosing = Some(name("gone"));
+        app.choosing = Some(Entry::Project(name("gone")));
 
         press(&mut app, KeyCode::Esc);
 
@@ -843,7 +871,8 @@ mod tests {
     fn w_gives_the_keys_to_the_list_and_so_does_h_from_the_first_column_that_has_a_task() {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "w");
-        assert!(app.list_has_keys() && app.choosing == Some(name("api")));
+        assert!(app.list_has_keys());
+        assert_eq!(app.choosing, Some(Entry::Project(name("api"))));
 
         // api has a task for the user, and the cards are in columns of the board.
         let mut app = two(Scheme::Plain);
@@ -974,19 +1003,19 @@ mod tests {
             ("b", Some(id(2)))
         );
 
-        type_keys(&mut app, "1");
+        type_keys(&mut app, "w1\n");
         press(&mut app, KeyCode::BackTab);
         assert_eq!(shown(&app), "c", "going round");
         press(&mut app, KeyCode::BackTab);
         assert_eq!(shown(&app), "c", "its own task is the only one");
 
-        type_keys(&mut app, "1");
+        type_keys(&mut app, "w1\n");
         app.event(Input::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::SHIFT)));
         assert_eq!(
             (shown(&app), app.spaces.shown().selected),
             ("c", Some(id(5)))
         );
-        type_keys(&mut app, "1");
+        type_keys(&mut app, "w1\n");
         press(&mut app, KeyCode::Tab);
         assert_eq!(
             shown(&app),
@@ -1028,7 +1057,7 @@ mod tests {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "w");
         render(&mut app, 132, 40);
-        let web = app.hits.place(&Does::Project(name("web"))).unwrap();
+        let web = app.hits.place(&shows("web")).unwrap();
 
         click(&mut app, (web.x + 6, web.y + 1));
 
@@ -1041,7 +1070,7 @@ mod tests {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, "w");
         render(&mut app, 132, 40);
-        let area = app.hits.place(&Does::Task(id(2))).unwrap();
+        let area = app.hits.place(&Does::Task(card_of(&app, 2))).unwrap();
 
         click(&mut app, (area.x + 3, area.y + 1));
 

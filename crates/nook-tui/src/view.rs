@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
 use nook_core::stop::Stop;
-use nook_core::task::{Task, TaskId};
+use nook_core::task::Task;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -22,9 +22,11 @@ use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
 use crate::project_form::stop_sentence;
+use crate::project_group::Card;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
 use crate::relations::{Relations, with_notes};
+use crate::space::{Space, Spaces};
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
@@ -76,7 +78,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     app.set_clock(now);
     app.layout = Layout::for_width(area.width);
     app.projects.is_wide = area.width >= DOCK_WIDTH;
-    let board = app.spaces.shown().board();
+    let board = app.board();
     let theme = app.theme;
     let look = app.look();
     let is_covered = app.details.is_some() || app.closed.is_some();
@@ -189,7 +191,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
 /// How long it is until a mark on the screen turns, if one does. A dialog can be over
 /// every such mark, and a long list can have them out of view, so what counts is what
 /// was drawn.
-fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Duration> {
+fn turns_in(board: &Board<Card>, canvas: &Canvas<'_>, motion: Motion) -> Option<Duration> {
     let turns = motion.is_on
         && !board.column(Group::Working).is_empty()
         && canvas.shows(motion.symbol(Mark::Runs));
@@ -198,7 +200,7 @@ fn turns_in(board: &Board, canvas: &Canvas<'_>, motion: Motion) -> Option<Durati
 
 /// The last row: what can be done now, and at the right the usage of the agents, whose
 /// place does not depend on the buttons.
-fn foot_of(app: &App, board: &Board, ui: &mut Ui<'_>, last: Rect) {
+fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rect) {
     let all = if app.list_has_keys() {
         projects_view::buttons(app)
     } else {
@@ -221,7 +223,7 @@ struct Count {
 }
 
 /// The numbers of the first row, with the most important one first.
-fn counts(app: &App, board: &Board) -> Vec<Count> {
+fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
     let theme = app.theme;
     let count = |text: String| Count {
         text,
@@ -253,8 +255,13 @@ fn counts(app: &App, board: &Board) -> Vec<Count> {
                 ..count(format!("{mark}+{} elsewhere", elsewhere.waiting))
             });
         }
-        let slots = app.spaces.shown().live.slots();
-        let max = slots.and_then(|slots| slots.max_parallel);
+        // Each project has its own limit, so those of a group are added up.
+        let on_the_board = app.spaces.on_the_board();
+        let limits = on_the_board.iter().map(|space| {
+            let limit = space.live.slots()?.max_parallel?;
+            Some(limit.get())
+        });
+        let max: Option<usize> = limits.sum();
         let max = max.map_or(String::new(), |max| format!("/{max}"));
         all.push(count(format!("{}{max} running", board.running)));
     }
@@ -275,7 +282,7 @@ fn counts(app: &App, board: &Board) -> Vec<Count> {
 const PROJECT_KEEPS: u16 = 12;
 
 /// The first row.
-fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
+fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     let theme = ui.theme();
     let mut counts = counts(app, board);
     // Each has two empty cells before it.
@@ -287,7 +294,7 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
     let mut rest = row.inset();
     ui.put_next(&mut rest, "nook", theme.bold(Hue::Mauve));
     rest.take_left(1);
-    let label = &app.spaces.shown().label;
+    let label = &app.board_name();
     let mut project_keeps = 2;
     if let Some(machine) = app.machine.name_in(usize::from(row.width / 3)) {
         // A dialog can cover the notice, but not this.
@@ -322,9 +329,15 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
 
     let help_width = columns(" ? help ") + 1;
     let has_help = rest.width >= help_width + 2 + project_keeps;
-    let mut name = rest;
-    name.take_right(if has_help { help_width } else { 0 });
-    let name = ui.put(name, label, theme.bold(Hue::Text));
+    let mut room = rest;
+    room.take_right(if has_help { help_width } else { 0 });
+    let mut name = ui.put_next(&mut room, label, theme.bold(Hue::Text));
+    if let Some(group) = app.spaces.shown_group() {
+        let of = format!(" group of {}", group.members.len());
+        if columns(&of) <= room.width {
+            name.width += ui.put(room, &of, theme.fg(Hue::Dim)).width;
+        }
+    }
     if !app.spaces.is_empty() && !app.list_has_keys() {
         ui.hits.push((name, Does::OpenProjects));
     }
@@ -337,18 +350,34 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
 
 /// Whether the second row says something.
 fn has_notice(app: &App) -> bool {
-    let space = app.spaces.shown();
-    !matches!(space.link, Link::Connecting | Link::Live)
+    let space = noticed(app);
+    has_no_link(space)
         || app.waits.is_some()
         || space.live.stop().is_some()
-        || space.live.issues().is_some()
+        || app.space_with_issues().live.issues().is_some()
+}
+
+fn has_no_link(space: &Space) -> bool {
+    !matches!(space.link, Link::Connecting | Link::Live)
+}
+
+/// The project of the board that the second row is about: the first whose tasks may be out of
+/// date, or else the first that is stopped.
+fn noticed(app: &App) -> &Space {
+    let spaces = app.spaces.on_the_board();
+    let lost = spaces.iter().find(|space| has_no_link(space));
+    let noticed = lost.or(spaces.iter().find(|space| space.live.stop().is_some()));
+    noticed.copied().unwrap_or(app.spaces.shown())
 }
 
 /// Says in the second `row` that the tasks may be out of date, or else that the daemon has not
 /// answered yet, or else that the project is stopped, or else how far its issues are read, also
 /// behind an open task.
 fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
-    let space = app.spaces.shown();
+    let space = noticed(app);
+    // The daemon is the same for all projects of a group. What is about one names it.
+    let project = app.names(space).map(|label| format!("{label}: "));
+    let project = project.unwrap_or_default();
     let (notice, hue) = match &space.link {
         Link::Connecting | Link::Live => match (app.waits, space.live.stop()) {
             (Some(waits), _) => {
@@ -356,11 +385,14 @@ fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
                 let waits = format!("Waiting for the daemon to answer, for {waits} s now.");
                 (waits, Hue::Yellow)
             }
-            (None, Some(stop)) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
+            (None, Some(stop)) => {
+                let said = stopped(app, (&project, stop), row.width.saturating_sub(2));
+                (said, Hue::Yellow)
+            }
             (None, None) => return agree_view::line(app, ui, row),
         },
         Link::Lost(reason) => (app.machine.lost(reason, row.width.into()), Hue::Red),
-        Link::Refused(reason) => (app.machine.refused(reason), Hue::Red),
+        Link::Refused(reason) => (project + &app.machine.refused(reason), Hue::Red),
         Link::OtherVersion => (app.machine.other_version_notice(), Hue::Red),
     };
     ui.fill(row, Hue::Ground);
@@ -369,15 +401,17 @@ fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
 }
 
 /// That the project is stopped and why, cut so that the keys that start it again are seen in
-/// `room` columns.
-fn stopped(app: &App, stop: &Stop, room: u16) -> String {
-    let keys = if app.list_has_keys() {
-        "s starts it again."
-    } else {
-        "w and then s starts it again."
+/// `room` columns. On the board of a group, it begins with the name of the `project`, which
+/// has to be chosen first.
+fn stopped(app: &App, (project, stop): (&str, &Stop), room: u16) -> String {
+    let keys = match (app.spaces.shown_group(), app.list_has_keys()) {
+        (Some(_), _) => "Choose it in the list, and s starts it again.",
+        (None, true) => "s starts it again.",
+        (None, false) => "w and then s starts it again.",
     };
     let room = usize::from(room).saturating_sub(width(keys) + 4);
-    format!("■ {}. {keys}", fit(&stop_sentence(stop), room))
+    let said = format!("{project}{}", stop_sentence(stop));
+    format!("■ {}. {keys}", fit(&said, room))
 }
 
 /// One line in the middle of a board without a task.
@@ -429,7 +463,7 @@ fn column_widths(total: u16, folded: bool) -> [u16; 4] {
     [queued, working, needs_you, ready]
 }
 
-fn board_of(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
+fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let folded = board.column(Group::Queued).is_empty();
     let widths = column_widths(area.width, folded);
     let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + BELOW_BODY;
@@ -440,12 +474,13 @@ fn board_of(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
     for (group, width) in Group::COLUMNS.into_iter().zip(widths) {
         draw_column(app, board.column(group), group, ui, area.take_left(width));
     }
-    if has_box && let Some(overview) = app.spaces.shown().selected_task() {
-        box_below(app, overview, ui, below);
+    let selected = app.spaces.selected();
+    if has_box && let Some((space, overview)) = selected.and_then(|card| app.spaces.find(card)) {
+        box_below(app, (space, overview), ui, below);
     }
 }
 
-fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, column: Rect) {
+fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, column: Rect) {
     let theme = ui.theme();
     ui.hits.push((column, Does::Column(group)));
     let mut area = column;
@@ -454,7 +489,7 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
     top.take_left(1);
     top.take_right(1);
 
-    let total = ids.len();
+    let total = cards.len();
     // Each card has an empty row after it, which the last one does not need.
     let slot = usize::from(CARD_HEIGHT + 1);
     let room = usize::from(area.height);
@@ -464,11 +499,9 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
         (room / slot).max(1)
     };
     let has_keys = app.list_has_keys();
-    let space = app.spaces.shown_mut();
-    let at = space
-        .selected
-        .and_then(|id| ids.iter().position(|&other| other == id));
-    let scroll = &mut space.scroll[group.column()];
+    let selected = app.spaces.selected();
+    let at = selected.and_then(|card| cards.iter().position(|&other| other == card));
+    let scroll = &mut app.spaces.scrolls_mut().0[group.column()];
     let first = scrolled(*scroll, at.map(|at| at..=at), visible, total);
     *scroll = first;
 
@@ -495,9 +528,9 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
 
     let mut ui = ui.within(area);
     let mut y = area.y;
-    for &id in ids.iter().skip(first).take(visible) {
-        let space = app.spaces.shown();
-        let Some(overview) = space.live.task(id) else {
+    let selected = selected.filter(|_| !has_keys);
+    for &task in cards.iter().skip(first).take(visible) {
+        let Some((space, overview)) = app.spaces.find(task) else {
             continue;
         };
         let card = Rect {
@@ -505,11 +538,12 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
             height: CARD_HEIGHT,
             ..area
         };
-        ui.hits.push((card.intersection(area), Does::Task(id)));
-        let chosen = space.selected == Some(id) && !has_keys;
-        let selected = space.selected_task().filter(|_| !has_keys);
-        let relations = Relations::of(overview, selected, &space.live);
-        card::draw(&mut ui, card, overview, chosen, relations, app.clock);
+        ui.hits.push((card.intersection(area), Does::Task(task)));
+        let relations = related(space, overview, selected);
+        let project = app.names(space);
+        let named = (overview, project.as_deref());
+        let chosen = selected == Some(task);
+        card::draw(&mut ui, card, named, chosen, relations, app.clock);
         y += CARD_HEIGHT + 1;
     }
     let below = total - first - visible;
@@ -520,18 +554,30 @@ fn draw_column(app: &mut App, ids: &[TaskId], group: Group, ui: &mut Ui<'_>, col
     }
 }
 
+/// How a task of `space` belongs to the `selected` one. The tasks of two projects do not
+/// belong together.
+fn related(space: &Space, overview: &Task, selected: Option<Card>) -> Relations {
+    let selected = selected.filter(|card| card.space == space.number);
+    let selected = selected.and_then(|card| space.live.task(card.task));
+    Relations::of(overview, selected, &space.live)
+}
+
 /// The box under the board with more of the chosen task.
-fn box_below(app: &App, overview: &Task, ui: &mut Ui<'_>, area: Rect) {
+fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, area: Rect) {
     let theme = ui.theme();
     let hue = Standing::of(overview).hue;
     ui.fill(area, Hue::Panel);
     let room = usize::from(area.width).saturating_sub(6);
-    let heading = format!("task {}  {}", overview.id, title(overview));
+    let project = app.names(space).map(|label| format!(" · {label}"));
+    let project = project.unwrap_or_default();
+    let heading = format!("task {}{project}  {}", overview.id, title(overview));
     let heading = fit(&heading, room);
     let mut inner = ui.titled(area, (&THIN, theme.fg(hue)), (&heading, hue));
     inner.take_left(1);
     inner.take_right(2);
-    let results = app.glance();
+    // Behind a dialog about another project, what is read is of a task of that one.
+    let is_of_it = space.number == app.spaces.shown().number;
+    let results = app.glance().filter(|_| is_of_it);
     let top = inner.take_top(2);
     match results {
         Some(results) if !results.details.signals.is_empty() => signals(app, results, ui, top),
@@ -741,10 +787,10 @@ fn gates(overview: &Task, results: &Results, ui: &mut Ui<'_>, mut row: Rect) {
 /// A row of the list.
 enum Row {
     Heading(Group, usize),
-    Task(TaskId),
+    Task(Card),
 }
 
-fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
+fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
@@ -753,10 +799,10 @@ fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
     ui.hits.push((area, Does::List));
     let mut rows = Vec::new();
     for group in Group::LIST {
-        let ids = board.column(group);
-        if !ids.is_empty() {
-            rows.push(Row::Heading(group, ids.len()));
-            rows.extend(ids.iter().map(|&id| Row::Task(id)));
+        let cards = board.column(group);
+        if !cards.is_empty() {
+            rows.push(Row::Heading(group, cards.len()));
+            rows.extend(cards.iter().map(|&card| Row::Task(card)));
         }
     }
     let total = rows.len();
@@ -766,20 +812,24 @@ fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
     } else {
         height.saturating_sub(1)
     };
-    let space = app.spaces.shown_mut();
+    let selected = app.spaces.selected();
     let at = rows
         .iter()
-        .position(|row| matches!(row, Row::Task(id) if space.selected == Some(*id)));
+        .position(|row| matches!(row, Row::Task(card) if selected == Some(*card)));
     let kept = at.map(|at| at..=at);
-    let mut first = scrolled(space.list_scroll, kept, visible, total);
+    let (_, scroll) = app.spaces.scrolls_mut();
+    let mut first = scrolled(*scroll, kept, visible, total);
     // The heading of the group goes with its first task.
     if first > 0 && at == Some(first) && matches!(rows[first - 1], Row::Heading(..)) {
         first -= 1;
     }
-    space.list_scroll = first;
+    *scroll = first;
 
-    let space = app.spaces.shown();
-    let widths = widths(space.live.tasks(), app.clock);
+    let selected = selected.filter(|_| !has_keys);
+    let on_the_board = app.spaces.on_the_board();
+    let tasks = on_the_board.iter().flat_map(|space| space.live.tasks());
+    let widths = widths(tasks, app.clock);
+    let name_width = project_width(&app.spaces, area.width);
     let mut lines = area.rows();
     for (row, mut line) in rows.iter().skip(first).take(visible).zip(&mut lines) {
         match *row {
@@ -789,15 +839,15 @@ fn list(app: &mut App, board: &Board, ui: &mut Ui<'_>, mut area: Rect) {
                 line.take_left(1);
                 ui.put(line, &count.to_string(), dim);
             }
-            Row::Task(id) => {
-                let Some(overview) = space.live.task(id) else {
+            Row::Task(card) => {
+                let Some((space, overview)) = app.spaces.find(card) else {
                     continue;
                 };
-                ui.hits.push((line, Does::Task(id)));
-                let chosen = space.selected == Some(id) && !has_keys;
-                let selected = space.selected_task().filter(|_| !has_keys);
-                let relations = Relations::of(overview, selected, &space.live);
-                task_row(ui, line, overview, chosen, relations, widths, app.clock);
+                ui.hits.push((line, Does::Task(card)));
+                let relations = related(space, overview, selected);
+                let named = (overview, (space.label.as_str(), name_width));
+                let chosen = selected == Some(card);
+                task_row(ui, line, named, chosen, relations, widths, app.clock);
             }
         }
     }
@@ -823,6 +873,14 @@ pub(crate) fn widths<'a>(tasks: impl Iterator<Item = &'a Task>, now: SystemTime)
     })
 }
 
+/// How wide the names of the projects are in a list of tasks that is `width` columns wide, or
+/// 0 if all of them are of one project.
+pub(crate) fn project_width(spaces: &Spaces, width: u16) -> u16 {
+    let group = spaces.shown_group().map(|_| spaces.on_the_board());
+    let names = group.into_iter().flatten().map(|it| columns(&it.label));
+    names.max().unwrap_or(0).min(width / 6)
+}
+
 /// `↑ 2  ↓ 3 more`
 pub(crate) fn more(above: usize, below: usize) -> String {
     let mut parts = Vec::new();
@@ -835,11 +893,11 @@ pub(crate) fn more(above: usize, below: usize) -> String {
     format!("{} more", parts.join("  "))
 }
 
-/// A task in the list.
+/// A task in the list, with the name of its project in a column of this width, if it has one.
 fn task_row(
     ui: &mut Ui<'_>,
     area: Rect,
-    overview: &Task,
+    (overview, (project, name_width)): (&Task, (&str, u16)),
     chosen: bool,
     relations: Relations,
     (id_width, age_width): (usize, usize),
@@ -850,7 +908,8 @@ fn task_row(
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
     // Where the title begins.
-    let start = 5 + id_width.max(3);
+    let names = if name_width > 0 { 3 + name_width } else { 0 };
+    let start = 5 + id_width.max(3) + usize::from(names);
     let mut rest = area;
     ui.row_ground(area, chosen);
     // A task before or after the selected one says that in place of its age.
@@ -880,6 +939,9 @@ fn task_row(
     left.take_left(1);
     let id = format!("{:>id_width$}", overview.id);
     ui.put_next(&mut left, &id, dim);
+    if name_width > 0 {
+        ui.put(left.take_left(names), &format!(" · {project}"), dim);
+    }
     // The issue takes its room from the title of its row alone, so that the others
     // stay where they are. A line separates the two numbers, as on a card.
     let issue = overview.issue.as_ref();
@@ -915,7 +977,7 @@ fn task_row(
 }
 
 /// What can be done on the board.
-fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
+fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
     if !board.is_empty() {
         all.push(Button::new(KeyCode::Enter, "enter", "open"));

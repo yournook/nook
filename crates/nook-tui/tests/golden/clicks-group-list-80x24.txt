@@ -1,0 +1,53 @@
+aaaaaaaaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeefffeeeeeeeeecdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeecdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+iiiiiiiiiiiiiiiiiiiiicdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+iiiiiiiiiiiiiiiiiiiiicdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+jjjjjjjjjjjjjjjjjjjjjcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+jjjjjjjjjjjjjjjjjjjjjcdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+kkkkkkkkkkkkkkkkkkkkkcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaalllllllammmmmmmmannnnnnnnammmmmmmmmmaaaaaaaaaaaaaaaaaaa
+
+a click: projects have keys: false
+  wheel: 
+b click: help Some(Groups)
+  wheel: 
+c click: 
+  wheel: board app
+d click: projects have keys: false
+  wheel: chosen Some(TaskId(16))
+e click: projects have keys: false
+  wheel: board app
+f click: folded [GroupId(ProjectName("shop"))]
+  wheel: board app
+g click: board app; projects have keys: false
+  wheel: board app
+h click: board api; chosen Some(TaskId(1)); projects have keys: false
+  wheel: board app
+i click: board website; chosen Some(TaskId(1)); projects have keys: false
+  wheel: board app
+j click: board docs; chosen None; projects have keys: false
+  wheel: board app
+k click: project form true; asks for ["Repositories"]
+  wheel: board app
+l click: project form true; asks for ["Repositories"]
+  wheel: 
+m click: project form true
+  wheel: 
+n click: folded [GroupId(ProjectName("shop"))]
+  wheel: 

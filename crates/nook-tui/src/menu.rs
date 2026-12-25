@@ -90,16 +90,36 @@ impl App {
         }
         entries.push(does("n", KeyCode::Char('n'), "add a project"));
         if !self.spaces.is_empty() {
-            let stops = match self.spaces.shown().live.stop() {
-                Some(_) => "start it again",
-                None => "stop it",
-            };
+            let group = self.spaces.shown_group();
+            if group.is_some() {
+                entries.extend([
+                    does("e", KeyCode::Char('e'), "rename the group"),
+                    does("D", KeyCode::Char('D'), "remove only the group"),
+                ]);
+            } else {
+                let stops = match self.spaces.shown().live.stop() {
+                    Some(_) => "start it again",
+                    None => "stop it",
+                };
+                entries.extend([
+                    does("e", KeyCode::Char('e'), "its name and its group"),
+                    does("s", KeyCode::Char('s'), stops),
+                    does("D", KeyCode::Char('D'), "remove it from nook"),
+                ]);
+            }
+            let of_project = self.spaces.group_of(&self.spaces.shown().project);
+            if let Some(group) = group.or(of_project) {
+                let folds = if self.spaces.is_open(group) {
+                    "fold the group"
+                } else {
+                    "unfold the group"
+                };
+                entries.push(does("z", KeyCode::Char('z'), folds));
+            }
             entries.extend([
-                does("e", KeyCode::Char('e'), "change its name"),
-                does("s", KeyCode::Char('s'), stops),
-                does("D", KeyCode::Char('D'), "remove it from nook"),
-                moves("1-9", "go to a project"),
+                moves("1-9", "choose by its number"),
                 moves("j k", "choose a project"),
+                moves("ctrl+j/k", "the same, from anywhere"),
                 moves("gg G", "first, last project"),
             ]);
         }
@@ -255,6 +275,7 @@ impl App {
                     moves("j k", "card"),
                     moves("gg G", "first, last card"),
                     moves("ctrl+d/u", "3 cards down, up"),
+                    moves("0-9", "the task with that number"),
                 ]);
                 entries
             }
@@ -297,14 +318,7 @@ impl App {
             self.search.is_some()
         };
         let in_closed = self.closed.is_some() && self.details.is_none();
-        if !in_closed
-            && !self
-                .spaces
-                .shown()
-                .board()
-                .column(Group::NeedsYou)
-                .is_empty()
-        {
+        if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
             all.push(does("tab", KeyCode::Tab, "next that needs you"));
             all.push(does("shift+tab", KeyCode::BackTab, "the one before"));
         }
@@ -325,7 +339,7 @@ impl App {
         all.push(explains());
         if self.details.is_none() && self.closed.is_none() {
             all.push(does("v", KeyCode::Char('v'), "closed tasks"));
-            if self.spaces.shown().live.issues().is_some() {
+            if self.space_with_issues().live.issues().is_some() {
                 all.push(does("A", KeyCode::Char('A'), "issues waiting for you"));
                 all.push(does("S", KeyCode::Char('S'), "read the issues now"));
             }
@@ -334,7 +348,7 @@ impl App {
                 all.push(does("h", KeyCode::Char('h'), "projects too"));
             }
             all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
-            all.push(moves("1-9", "go to a project"));
+            all.push(moves("ctrl+j/k", "next, previous project"));
             all.push(shows_usage());
         }
         if self.details.is_some() || self.closed.is_some() {
@@ -511,6 +525,8 @@ pub(crate) mod tests {
         (KeyCode::Enter, "l"),
         (KeyCode::Enter, "i"),
     ];
+
+    const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
     /// Three tasks in `state`, so that there is something before and after the
     /// chosen one, and one in each other group.
@@ -704,6 +720,8 @@ pub(crate) mod tests {
         let shown: Vec<&str> = entries
             .flat_map(|entry| match entry.label {
                 "ctrl+d/u" => vec!["ctrl+d", "ctrl+u"],
+                "ctrl+j/k" => vec!["ctrl+j", "ctrl+k"],
+                "0-9" => DIGITS.to_vec(),
                 moves if entry.key.is_none() => moves.split(' ').collect(),
                 label => vec![label],
             })

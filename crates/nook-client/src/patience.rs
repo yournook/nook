@@ -46,6 +46,7 @@ impl Patience {
             | Request::Attach { .. }
             | Request::Subscribe { .. }
             | Request::WatchUsage
+            | Request::WatchProjects
             | Request::TryGates { .. }
             // The user sets the limit of the teardown, up to days.
             | Request::CleanTask { .. }
@@ -96,6 +97,10 @@ impl Patience {
             | Request::ListProjects { .. }
             | Request::FindProject { .. }
             | Request::RenameProject { .. }
+            | Request::ArrangeProject { .. }
+            | Request::AddGroup { .. }
+            | Request::RenameGroup { .. }
+            | Request::RemoveGroup { .. }
             | Request::ListAgents { .. }
             | Request::RestartDaemon => Some(SHORT),
         })

@@ -1,0 +1,207 @@
+ nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+ Needs you 8
+ ▌╭─ New task · app ───────────────────────────────────────────────────── ✕ ─╮m
+  │  Write it   From a GitHub issue                                   ctrl+t │m
+  │                                                                          │h
+  │ find  a word of the title, a label, or a number                          │h
+  │ in    app   api                                                          │m
+  │                                                                          │m
+  │ [ ] #63   CSV files show broken characters in Exc… bug                   │m
+  │ [ ] #61   Search ignores accents                   bug                   │h
+ W│ [ ] #60   Send a receipt after a payment           feature               │
+  │ [ ] #58   The sidebar jumps when a message arrives bug                   │s
+  │ [ ] #57   Support login with a passkey             feature               │m
+  │     #55   Crash when the config file is empty      bug           task 14 │m
+  │     #52   Login has no rate limit                  security      task 18 │m
+  │     #49   Export the customer list as CSV          feature       task 17 │s
+ Q│     #47   Delete accounts that were never confirm… privacy       task 12 │
+  │                                                                          │m
+ R│                                                                          │
+  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │h
+  ╰──────────────────────────────────────────────────────────────────────────╯d
+  ✓  4 · api  Task number 4               all checks passed                  1h
+
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:11-15 dim
+0:17-18 dim
+0:20-20 dim
+0:23-23 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-3 bold
+2:5-7 bold
+2:9-12 bold
+2:14-14 bold
+2:16-18 bold
+2:20-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:15-15 reversed
+3:16-19 bold | reversed
+3:20-20 reversed
+3:21-21 bold | reversed
+3:22-22 reversed
+3:23-28 bold | reversed
+3:29-29 reversed
+3:30-34 bold | reversed
+3:35-35 reversed
+3:70-75 bold
+3:77-77 bold
+3:78-78 dim
+4:2-2 bold
+4:77-77 bold
+4:78-78 dim
+5:2-2 bold
+5:4-7 dim
+5:10-10 dim
+5:12-15 dim
+5:17-18 dim
+5:20-22 dim
+5:24-29 dim
+5:31-31 dim
+5:33-38 dim
+5:40-41 dim
+5:43-43 dim
+5:45-50 dim
+5:77-77 bold
+5:78-78 dim
+6:2-2 bold
+6:4-5 dim
+6:9-9 reversed
+6:10-12 bold | reversed
+6:13-13 reversed
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:77-77 bold
+7:78-78 dim
+8:2-2 bold
+8:4-4 bold
+8:6-6 bold
+8:8-10 bold | underlined
+8:14-16 bold
+8:18-22 bold
+8:24-27 bold
+8:29-34 bold
+8:36-45 bold
+8:47-48 bold
+8:50-53 bold
+8:77-77 bold
+8:78-78 dim
+9:2-2 bold
+9:8-10 underlined
+9:77-77 bold
+9:78-78 dim
+10:1-2 bold
+10:8-10 underlined
+10:77-77 bold
+11:2-2 bold
+11:8-10 underlined
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:8-10 underlined
+12:77-77 bold
+12:78-78 dim
+13:2-2 bold
+13:8-10 underlined
+13:14-18 dim
+13:20-23 dim
+13:25-27 dim
+13:29-34 dim
+13:36-39 dim
+13:41-42 dim
+13:44-48 dim
+13:69-72 dim
+13:74-75 dim
+13:77-77 bold
+13:78-78 dim
+14:2-2 bold
+14:8-10 underlined
+14:14-18 dim
+14:20-22 dim
+14:24-25 dim
+14:27-30 dim
+14:32-36 dim
+14:69-72 dim
+14:74-75 dim
+14:77-77 bold
+14:78-78 dim
+15:2-2 bold
+15:8-10 underlined
+15:14-19 dim
+15:21-23 dim
+15:25-32 dim
+15:34-37 dim
+15:39-40 dim
+15:42-44 dim
+15:69-72 dim
+15:74-75 dim
+15:77-77 bold
+15:78-78 dim
+16:1-1 bold | dim
+16:2-2 bold
+16:8-10 underlined
+16:14-19 dim
+16:21-28 dim
+16:30-33 dim
+16:35-38 dim
+16:40-44 dim
+16:46-53 dim
+16:69-72 dim
+16:74-75 dim
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+17:78-78 dim
+18:1-2 bold
+18:77-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-14 bold | reversed
+19:15-15 reversed
+19:18-23 bold
+19:40-42 bold
+19:53-53 dim
+19:55-55 dim
+19:58-63 dim
+19:77-77 bold
+19:78-78 dim
+20:2-77 bold
+20:78-78 dim
+21:2-2 bold
+21:5-5 dim
+21:7-7 dim
+21:9-11 dim
+21:42-44 dim
+21:46-51 dim
+21:53-58 dim
+21:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:51-51 bold
+23:60-60 bold
+23:72-72 bold

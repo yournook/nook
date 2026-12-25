@@ -173,6 +173,15 @@ impl Connection {
         self.follow(&Request::WatchUsage)
     }
 
+    /// Follows the registered projects and their groups. The connection is used up.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent.
+    pub fn watch_projects(self) -> anyhow::Result<Subscription> {
+        self.follow(&Request::WatchProjects)
+    }
+
     /// Attaches to the session of the interactive task `id` of `project`, whose
     /// terminal gets `size`. The connection is used up.
     ///

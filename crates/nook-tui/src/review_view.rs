@@ -42,9 +42,8 @@ pub(crate) fn draw(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) {
     let mut ui = ui.within(frame);
     let look = ui.look;
     let dim = ui.theme().fg(Hue::Dim);
-    let mut area = ui
-        .form(screen, frame, ("New tasks", Hue::Blue), None)
-        .inset();
+    let title = app.titled("New tasks", None);
+    let mut area = ui.form(screen, frame, (&title, Hue::Blue), None).inset();
 
     let bottom = area.take_bottom(1);
     if form.sending {

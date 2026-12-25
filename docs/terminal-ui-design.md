@@ -208,6 +208,28 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
 
 ![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
 
+### Groups
+
+A group is a heading in the list, and its projects are indented under it by three cells. [Groups of projects](terminal-ui/groups.md) says how they work, and shows the board of one. In 80 columns, with the group folded:
+
+```text
+ nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+                     │
+  Projects           │ rate limiting to … every check passed, but Specs ar… 12m
+                     │te the API client … every check passed, but lint: pa… 50m
+▌ 1  shop ▸          │ the crash when th… the task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ete accounts never… every check passed, but high ris…  2h
+                     │ber 1               the task changed nothing          10m
+  2  website         │ort the customer l… test: exit code 101               25m
+     ✓1              │ber 2               test: exit code 101                5m
+```
+
+- `▾` or `▸` in `dim` follows the name of a group. The row below it has the numbers of all its projects. A group that is folded has the marks of its projects, `●`, `!`, and `■`.
+- A chosen group is lit with all its projects. On the board of one project, only its own rows are lit.
+- **The project on a card.** On the board of a group, it follows the number of the task: `18 · app`. It has 16 cells at most. It is left out where fewer than 5 cells remain and the whole name does not fit. The age keeps its place, and the rows of the list and of the closed tasks have the project in a column of its own.
+- The first row says `group of 2` in `dim` after the name of the group. The title of a dialog names the project after `·`: `Drop task 18 · app?`.
+- Without a group, the list looks as it does without this feature.
+
 ## An open task
 
 ![The details of a task in dark colors: the list at the left, a diff at the right, and the actions below](images/terminal-ui/task-details-dark.png)

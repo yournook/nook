@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ? ▸ · ✓     Need you, at work, waiting, ready.  │m
   │ The projects           │ ●           Needs you, and you have not looked. │m
-  │ The line on a card     │ +2          Tasks that need you elsewhere.      │h
-  │ Gates                  │ !           No connection. The numbers are old. │h
-  │ Approve, reject, drop  │ ■           Stopped. Nothing starts in it.      │m
-  │ Talking to the agent   │                                                 │h
- W│ GitHub                 │ w           Goes to the list, or back.          │
-  │ Issues                 │ 1-9         Goes to the project of that number. │s
-  │ Agents                 │ b           Hides the list, or shows it.        │m
-  │ Keys                   │ n +         In the list: adds a repository.     │m
-  │                        │ e           In the list: changes the name.      │m
+  │ Groups of projects     │ +2          Tasks that need you elsewhere.      │h
+  │ The line on a card     │ !           No connection. The numbers are old. │h
+  │ Gates                  │ ■           Stopped. Nothing starts in it.      │m
+  │ Approve, reject, drop  │                                                 │h
+ W│ Talking to the agent   │ w           Goes to the list, or back.          │
+  │ GitHub                 │ 1-9         In the list: goes to that number.   │s
+  │ Issues                 │ b           Hides the list, or shows it.        │m
+  │ Agents                 │ n +         In the list: adds a repository.     │m
+  │ Keys                   │ e           In the list: its name, its group.   │m
  Q│                        │ s           In the list: stops or starts it.    │
   │                        │ D           In the list: removes the project.   │m
  R│                        │             Nothing is deleted.                 │

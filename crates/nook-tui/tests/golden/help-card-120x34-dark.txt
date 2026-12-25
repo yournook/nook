@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ agent       It works on a branch of its own.                            │
           │ The projects           │ gates       Your commands judge the change.                             │─── 1d ─╮
-          │ The line on a card     │ you         You decide, if something was found.                         │eature… │
-          │ Gates                  │ PR          ✓ once it can be merged now.                                │        │
-          │ Approve, reject, drop  │                                                                         │·PR ────╯
-          │ Talking to the agent   │ ⠹ ▸         runs now; it turns if nook runs it                          │
-          │ GitHub                 │ ?           waits for you                                               │
-          │ Issues                 │ ✓           done                                                        │
-          │ Agents                 │ ✗ !         did not pass, or had an error                               │
-          │ Keys                   │ · -         not yet, or not needed                                      │
-          │                        │ ·           no merge: a rule, or other commits                          │
+          │ Groups of projects     │ you         You decide, if something was found.                         │eature… │
+          │ The line on a card     │ PR          ✓ once it can be merged now.                                │        │
+          │ Gates                  │                                                                         │·PR ────╯
+          │ Approve, reject, drop  │ ⠹ ▸         runs now; it turns if nook runs it                          │
+          │ Talking to the agent   │ ?           waits for you                                               │
+          │ GitHub                 │ ✓           done                                                        │
+          │ Issues                 │ ✗ !         did not pass, or had an error                               │
+          │ Agents                 │ · -         not yet, or not needed                                      │
+          │ Keys                   │ ·           no merge: a rule, or other commits                          │
           │                        │                                                                         │
           │                        │ ▌ ▸         In front of a row: it is chosen.                            │
           │                        │ ↑ ↓ …       There is more than fits.                                    │
@@ -184,18 +184,7 @@
 9:114-115 dim
 9:117-118 line
 10:10-10 blue on panel
-10:11-11 on surface
-10:12-14 blue on surface bold
-10:15-15 on surface
-10:16-19 blue on surface bold
-10:20-20 on surface
-10:21-22 blue on surface bold
-10:23-23 on surface
-10:24-24 blue on surface bold
-10:25-25 on surface
-10:26-29 blue on surface bold
-10:30-33 on surface
-10:34-34 on panel
+10:11-34 on panel
 10:35-35 line on panel
 10:36-36 on panel
 10:37-39 yellow on panel bold
@@ -203,7 +192,18 @@
 10:109-109 blue on panel
 10:118-118 line
 11:10-10 blue on panel
-11:11-34 on panel
+11:11-11 on surface
+11:12-14 blue on surface bold
+11:15-15 on surface
+11:16-19 blue on surface bold
+11:20-20 on surface
+11:21-22 blue on surface bold
+11:23-23 on surface
+11:24-24 blue on surface bold
+11:25-25 on surface
+11:26-29 blue on surface bold
+11:30-33 on surface
+11:34-34 on panel
 11:35-35 line on panel
 11:36-36 on panel
 11:37-38 yellow on panel bold

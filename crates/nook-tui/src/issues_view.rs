@@ -86,7 +86,10 @@ pub(crate) fn draw(
     }
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    ui.form(screen, frame, ("New task", Hue::Blue), None);
+    let title = app.titled("New task", None);
+    ui.form(screen, frame, (&title, Hue::Blue), None);
+    // The row with the projects of a group is below the field.
+    let more = u16::from(form.rows().contains(&Row::Project));
     let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {
         x: frame.x + 2,
@@ -98,7 +101,7 @@ pub(crate) fn draw(
     let (error, listed) = error_below_list(
         form.error.as_deref(),
         width - 4,
-        height.saturating_sub(OTHER_ROWS),
+        height.saturating_sub(OTHER_ROWS + more),
     );
     let errors_at = frame.y + height - 2 - u16::try_from(error.len()).unwrap_or(0);
     let mut cursor = None;
@@ -117,11 +120,27 @@ pub(crate) fn draw(
         hits.push((find, Does::Row(Row::Find)));
         if height > 5 {
             let hint = "a word of the title, a label, or a number";
-            cursor = field(&mut canvas, theme, find, &mut form.picker.find, hint);
+            let at = field(&mut canvas, theme, find, &mut form.picker.find, hint);
+            cursor = at.filter(|_| form.row == Some(Row::Find));
+        }
+        if more > 0 {
+            let has_the_keys = form.row == Some(Row::Project);
+            let style = if has_the_keys {
+                theme.bold(Hue::Yellow)
+            } else {
+                theme.fg(Hue::Dim)
+            };
+            hits.push((row(4), Does::Row(Row::Project)));
+            canvas.put(frame.x + 2, frame.y + 4, "in", style);
+            let projects = Rect {
+                y: frame.y + 4,
+                ..find
+            };
+            app.draw_projects(&mut canvas, look, projects, hits);
         }
         let area = Rect {
             height: listed,
-            ..row(5)
+            ..row(5 + more)
         };
         list(app, form, &mut canvas, look, area, hits);
         let style = theme.bold(Hue::Red);
@@ -147,6 +166,7 @@ pub(crate) fn draw(
     let all: Vec<Button> = next.into_iter().chain(mark).chain([cancel]).collect();
     let used = buttons(canvas, look, last, &all, hits);
     let hint = match marked {
+        _ if form.row == Some(Row::Project) => "← → another project".to_owned(),
         0 => "↑ ↓  choose".to_owned(),
         _ => format!("{marked} marked"),
     };

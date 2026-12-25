@@ -40,6 +40,8 @@ mod first_task;
 mod fix;
 #[path = "../follow.rs"]
 mod follow;
+#[path = "../groups.rs"]
+mod groups;
 #[path = "../home_config.rs"]
 mod home_config;
 #[path = "../hook.rs"]

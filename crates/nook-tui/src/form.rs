@@ -24,8 +24,10 @@ use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::card::needs_you;
 use crate::field::Field;
+use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
 use crate::preview::Preview;
+use crate::project_group::{Card, Entry};
 use crate::reader::Reading;
 use crate::resume::{ForResume, text_for_retry};
 use crate::review::{Review, why_none};
@@ -70,6 +72,8 @@ impl Purpose {
 pub(crate) enum Row {
     /// The prompt, the reason, or the note.
     Text,
+    /// The project that a new task goes to, on the board of a group.
+    Project,
     Agent,
     /// Whether the user talks with the agent.
     Talk,
@@ -123,6 +127,7 @@ pub(crate) struct Form {
     pub(crate) way: Way,
     pub(crate) picker: Picker,
     pub(crate) review: Review,
+    pub(crate) group: ForGroup,
     /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
     /// Whether the dialog of a recheck asks how much more time the gates get that did
@@ -254,6 +259,7 @@ impl Form {
             way: Way::Write,
             picker: Picker::new(),
             review: Review::default(),
+            group: ForGroup::default(),
             talks: false,
             more_time: false,
             scroll: 0,
@@ -272,8 +278,22 @@ impl Form {
 
     pub(crate) fn rows(&self) -> &'static [Row] {
         match self.purpose {
+            Purpose::New if self.way == Way::Pick && self.group.has_projects => {
+                &[Row::Find, Row::Project]
+            }
             Purpose::New if self.way == Way::Pick => &[Row::Find],
             Purpose::New if self.way == Way::Review => &[Row::Agent],
+            // The text of an issue is for its own project.
+            Purpose::New if self.way == Way::Write && self.group.has_projects => &[
+                Row::Text,
+                Row::Project,
+                Row::Agent,
+                Row::Talk,
+                Row::Branch,
+                Row::Scope,
+                Row::Priority,
+                Row::After,
+            ],
             Purpose::New => &[
                 Row::Text,
                 Row::Agent,
@@ -472,7 +492,13 @@ impl Form {
             Row::Scope => Some(&mut self.scope),
             Row::Find => Some(&mut self.picker.find),
             Row::Title => Some(&mut self.issue.title),
-            Row::Agent | Row::Talk | Row::Draft | Row::Method | Row::Priority | Row::After => None,
+            Row::Project
+            | Row::Agent
+            | Row::Talk
+            | Row::Draft
+            | Row::Method
+            | Row::Priority
+            | Row::After => None,
         }
     }
 
@@ -485,6 +511,7 @@ impl Form {
             || !self.scope.text().is_empty()
             || self.schedule.change().is_some()
             || !self.review.marked.is_empty()
+            || self.group.has_text()
     }
 
     /// The name of the branch, if the user typed or changed it.
@@ -629,6 +656,7 @@ impl App {
 
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
         let mut form = Form::new(self.next_number(), purpose, first, typed);
+        form.group.has_projects = self.spaces.shown_group().is_some();
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
         form.run = self.last_run(&form);
@@ -637,9 +665,9 @@ impl App {
         self.bottom = Bottom::Keys;
     }
 
-    /// Reads which agents there are, if `form` has a row for them.
+    /// Reads which agents there are, if `form` has a row for them, or will have one.
     pub(crate) fn ask_for_agents(&mut self, form: &Form) {
-        if form.rows().contains(&Row::Agent) {
+        if form.rows().contains(&Row::Agent) || form.purpose == Purpose::New {
             let project = self.spaces.shown().project.clone();
             self.asks.push(Ask {
                 want: Want::Agents(project),
@@ -792,7 +820,7 @@ impl App {
         };
         match key.code {
             _ if form.schedule.list.is_some() => self.list_key(&mut form, key),
-            KeyCode::Esc => return,
+            KeyCode::Esc => return self.go_back_behind(&form.group),
             KeyCode::Enter if key.modifiers.is_empty() && form.way == Way::Pick => {
                 if self.pick(&mut form) {
                     return;
@@ -843,6 +871,9 @@ impl App {
                     KeyCode::Left | KeyCode::Right if form.row == Some(Row::Agent) => {
                         let last = self.last_agent(&form);
                         form.turn(last.as_deref(), code == KeyCode::Right);
+                    }
+                    KeyCode::Left | KeyCode::Right if form.row == Some(Row::Project) => {
+                        self.turn_project(&mut form, code == KeyCode::Right);
                     }
                     KeyCode::Left | KeyCode::Right if form.row == Some(Row::Method) => {
                         form.merge.turn(code == KeyCode::Right);
@@ -901,9 +932,10 @@ impl App {
         }
         match self.request(form) {
             Ok(request) => {
-                let board = self.spaces.shown().board();
-                let waiting = board.column(Group::NeedsYou);
-                let at = waiting.iter().position(|&id| Some(id) == form.task());
+                let (board, space) = (self.board(), self.spaces.shown().number);
+                let card = form.task().map(|task| Card { space, task });
+                let mut waiting = board.column(Group::NeedsYou).iter();
+                let at = waiting.position(|&waits| Some(waits) == card);
                 form.place = at.unwrap_or(0);
                 form.error = None;
                 form.sending = true;
@@ -1190,16 +1222,11 @@ impl App {
         if let Response::TasksRefused { mistakes } = response {
             return self.was_refused(form, project, purpose, &why_none(mistakes));
         }
-        let closes = self.form.as_ref().is_some_and(|open| open.number == form);
         let goes_on = self.can_be_pushed_after(project, purpose, response);
-        let (place, talks) = match &self.form {
-            Some(open) if closes => (open.place, open.talks),
-            _ => (0, false),
-        };
-        if closes {
-            self.form = None;
-            self.spaces.shown_mut().follow_talks = talks;
-            self.go_on(purpose, response, place, goes_on);
+        if let Some(open) = self.form.take_if(|open| open.number == form) {
+            self.spaces.shown_mut().follow_talks = open.talks;
+            self.go_on(purpose, response, open.place, goes_on);
+            self.go_on_with_the_rest(project, open.group);
         }
         self.tell_about(project, said(purpose, response, goes_on));
     }
@@ -1281,11 +1308,15 @@ impl App {
         if self.details.is_some() || goes_on || needs_you {
             return;
         }
-        let board = self.spaces.shown().board();
+        let (board, space) = (self.board(), self.spaces.shown().number);
+        let done = Card {
+            space,
+            task: task.id,
+        };
         let waiting = board.column(Group::NeedsYou).iter().copied();
-        let others: Vec<TaskId> = waiting.filter(|&id| id != task.id).collect();
+        let others: Vec<Card> = waiting.filter(|&card| card != done).collect();
         if let Some(last) = others.len().checked_sub(1) {
-            self.spaces.shown_mut().select(others[place.min(last)]);
+            self.choose(others[place.min(last)]);
         }
     }
 
@@ -1338,10 +1369,10 @@ impl App {
     }
 
     /// Says `what` as [`Self::tell`] does. If the board of `project` is not the one
-    /// that is shown, it begins with the label of the project, so that it is clear
-    /// where it happened.
+    /// that is shown, or if that has other projects too, it begins with the label of the
+    /// project, so that it is clear where it happened.
     pub(crate) fn tell_about(&mut self, project: &ProjectName, what: Bottom) {
-        if self.spaces.shown().project == *project {
+        if self.spaces.shown_entry() == Entry::Project(project.clone()) {
             return self.tell(what);
         }
         let label = match self.spaces.by_project(project) {
@@ -1416,6 +1447,7 @@ impl App {
                     form.row = Some(Row::Priority);
                     form.schedule.priority = priority;
                 }
+                Does::InProject(number) => app.put_into(form, number),
                 Does::After(task) => app.switch_after(form, task),
                 _ => {}
             }
@@ -1436,7 +1468,7 @@ impl App {
             (None, None) => return self.leave_new_project(),
         };
         if !has_text {
-            self.form = None;
+            self.close_form();
             self.project_form = None;
         } else if !sending {
             *error = Some(KEPT.to_owned());

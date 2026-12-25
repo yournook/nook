@@ -1,6 +1,7 @@
 //! The state of the UI. It does no I/O: messages and keys go in, and a drawing
 //! reads what it needs.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -17,11 +18,12 @@ use crate::agree::AgreeDialog;
 use crate::asker::Ask;
 use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
-use crate::closed::{Closed, closed_tasks};
+use crate::closed::Closed;
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
+use crate::last::Last;
 use crate::machine::Machine;
 use crate::motion::Motion;
 use crate::new_project::NewProject;
@@ -29,6 +31,7 @@ use crate::notify::Notifier;
 use crate::number::NumberDialog;
 use crate::parts::Look;
 use crate::project_form::ProjectForm;
+use crate::project_group::{Card, Digits, Entry};
 use crate::projects::ProjectList;
 use crate::reader::{Read, Reading, Results, Wanted};
 use crate::select::{Press, Selection};
@@ -119,9 +122,9 @@ impl Group {
 }
 
 /// The tasks of the board in their groups, in the order they are shown.
-#[derive(Debug, Default)]
-pub(crate) struct Board {
-    columns: [Vec<TaskId>; 4],
+#[derive(Debug)]
+pub(crate) struct Board<K = TaskId> {
+    columns: [Vec<K>; 4],
     /// How many tasks are closed, so that they are not on the board.
     pub(crate) closed: usize,
     /// How many tasks have a slot. A conversation has none.
@@ -130,52 +133,62 @@ pub(crate) struct Board {
 
 impl Board {
     pub(crate) fn new(live: &LiveTasks) -> Self {
-        let mut board = Self::default();
-        let mut needs_you: Vec<&Task> = Vec::new();
-        for overview in live.tasks() {
-            match Standing::of(overview).group {
-                Some(Group::NeedsYou) => needs_you.push(overview),
-                Some(group) => board.columns[group.column()].push(overview.id),
-                None => board.closed += 1,
+        Self::of(live.tasks().map(|overview| (0, overview.id, overview)))
+    }
+}
+
+impl<K: Copy + PartialEq> Board<K> {
+    /// The board with `tasks`: the place of the project of each among those of the board,
+    /// what the task is known by, and the task.
+    pub(crate) fn of<'a>(tasks: impl Iterator<Item = (usize, K, &'a Task)>) -> Self {
+        let mut columns: [Vec<(usize, K, &Task)>; 4] = Default::default();
+        let (mut closed, mut running) = (0, 0);
+        for entry in tasks {
+            match Standing::of(entry.2).group {
+                Some(group) => columns[group.column()].push(entry),
+                None => closed += 1,
             }
-            if overview.takes_slot() {
-                board.running += 1;
+            if entry.2.takes_slot() {
+                running += 1;
             }
         }
-        // The tasks come by ascending ID. Those that have not started are in the order in
-        // which they will, and the ones of which nobody knows that are last.
-        board.columns[Group::Queued.column()].sort_by_key(|&id| {
-            let turn = live.task(id).and_then(|overview| overview.turn.as_ref());
-            let place = turn.and_then(|turn| turn.place);
-            (place.is_none(), place)
+        // Those that have not started are in the order in which they will, and the ones of
+        // which nobody knows that are last.
+        columns[Group::Queued.column()].sort_by_key(|(project, _, overview)| {
+            let place = overview.turn.as_ref().and_then(|turn| turn.place);
+            (place.is_none(), place, *project, overview.id)
         });
-        // Every other group shows the newest first.
+        // Every other group shows the newest of each project first.
         for group in [Group::Working, Group::Ready] {
-            board.columns[group.column()].reverse();
+            columns[group.column()]
+                .sort_by_key(|(project, _, overview)| (*project, std::cmp::Reverse(overview.id)));
         }
         // What only waits for a decision or an answer comes first, a pull request that
         // needs the user among it, then what failed a gate, and then what went wrong.
-        needs_you.sort_by_key(|overview| {
+        columns[Group::NeedsYou.column()].sort_by_key(|(project, _, overview)| {
             let waits = matches!(overview.state, TaskState::NeedsReview | TaskState::Waiting)
                 || overview.waits_for_user()
                 || waits_on_pull_request(overview);
             (
                 !waits,
                 overview.state == TaskState::Error,
+                *project,
                 std::cmp::Reverse(overview.id),
             )
         });
-        board.columns[Group::NeedsYou.column()] =
-            needs_you.into_iter().map(|overview| overview.id).collect();
-        board
+        Self {
+            columns: columns.map(|column| column.into_iter().map(|(_, key, _)| key).collect()),
+            closed,
+            running,
+        }
     }
 
-    pub(crate) fn column(&self, group: Group) -> &[TaskId] {
+    pub(crate) fn column(&self, group: Group) -> &[K] {
         &self.columns[group.column()]
     }
 
     /// The tasks in the order of the list.
-    fn in_list_order(&self) -> Vec<TaskId> {
+    pub(crate) fn in_list_order(&self) -> Vec<K> {
         Group::LIST
             .into_iter()
             .flat_map(|group| self.column(group).iter().copied())
@@ -187,7 +200,7 @@ impl Board {
     }
 
     /// The group of a task and its place in the group.
-    pub(crate) fn position(&self, id: TaskId) -> Option<(Group, usize)> {
+    pub(crate) fn position(&self, id: K) -> Option<(Group, usize)> {
         Group::COLUMNS.into_iter().find_map(|group| {
             self.column(group)
                 .iter()
@@ -198,7 +211,7 @@ impl Board {
 
     /// The task that a person sees first: the first that needs them, else the
     /// first of the list.
-    pub(crate) fn first(&self) -> Option<TaskId> {
+    pub(crate) fn first(&self) -> Option<K> {
         self.in_list_order().first().copied()
     }
 
@@ -271,14 +284,17 @@ pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
     /// shown one, or is not about a project.
     pub(crate) spaces: Spaces,
-    /// The project that was shown before the list of projects got the keys. The
-    /// list has them while this is set.
-    pub(crate) choosing: Option<ProjectName>,
+    /// What was shown before the list of projects got the keys. The list has them while
+    /// this is set.
+    pub(crate) choosing: Option<Entry>,
     /// How the list of projects is placed.
     pub(crate) projects: ProjectList,
     /// The results of the selected task, which the box under the board shows. They are
-    /// read for this one task, so nothing has to be sent for all the others.
-    glance: Option<Reading>,
+    /// read for this one task, so nothing has to be sent for all the others. Before them is
+    /// the number of the space of its project.
+    glance: Option<(u64, Reading)>,
+    /// What was just typed to choose a task or a project.
+    pub(crate) digits: Option<Digits>,
     /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
     /// The details that are open over the board, or over that list.
@@ -307,8 +323,11 @@ pub(crate) struct App {
     /// The folder of the repository in which the user started the UI, if it was not
     /// registered then. The dialog that adds a project offers it first.
     pub(crate) started_in: Option<PathBuf>,
-    /// The project that [`Self::newly_open`] gave last.
-    pub(crate) told_open: Option<ProjectName>,
+    /// What [`Self::newly_open`] gave last.
+    pub(crate) told_open: Option<Last>,
+    /// What each dialog about projects whose answer has not come was about, as the user knows
+    /// it. It can be gone from the list before the answer.
+    pub(crate) asked_about: BTreeMap<u64, String>,
     /// The spaces that have no thread yet that follows their projects, until the
     /// loop starts them.
     pub(crate) to_follow: Vec<ToFollow>,
@@ -337,7 +356,7 @@ pub(crate) struct App {
     /// What [`Self::bottom`] shows once no field is open there.
     pub(crate) later: Option<Bottom>,
     /// The task that was chosen when `:` was pressed.
-    pub(crate) command_for: Option<TaskId>,
+    pub(crate) command_for: Option<Card>,
     /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
     pub(crate) layout: Layout,
@@ -371,6 +390,7 @@ impl App {
             choosing: None,
             projects: ProjectList::default(),
             glance: None,
+            digits: None,
             closed: None,
             details: None,
             talk: None,
@@ -384,6 +404,7 @@ impl App {
             machine: Machine::default(),
             started_in: None,
             told_open: None,
+            asked_about: BTreeMap::new(),
             to_follow: Vec::new(),
             menu: None,
             help: None,
@@ -467,6 +488,8 @@ impl App {
     /// that space.
     pub(crate) fn daemon(&mut self, number: u64, update: Update) {
         let is_shown = self.spaces.shown().number == number;
+        let mut on_the_board = self.spaces.on_the_board().into_iter();
+        let is_on_the_board = on_the_board.any(|space| space.number == number);
         if let Update::Message(message) = &update
             && is_shown
             && !matches!(message, Response::Error { .. })
@@ -482,7 +505,7 @@ impl App {
             {
                 details.reading.outdated(number);
             }
-            if let Some(glance) = &mut self.glance
+            if let Some((_, glance)) = &mut self.glance
                 && is_about(glance.task)
             {
                 glance.outdated(number);
@@ -531,8 +554,10 @@ impl App {
                 Link::Lost(_) => self.say_it_is_not_back(),
                 _ => {}
             }
+        }
+        if is_on_the_board {
             self.sync();
-        } else {
+        } else if let Some(space) = self.spaces.by_number_mut(number) {
             // A conversation is only opened where the user is.
             space.sync();
         }
@@ -555,7 +580,7 @@ impl App {
             results,
         } = &read
             && project == shown
-            && let Some(glance) = &mut self.glance
+            && let Some((_, glance)) = &mut self.glance
             && glance.task == *task
         {
             glance.take(*revision, results.clone());
@@ -593,8 +618,7 @@ impl App {
             }
             return Some(wanted);
         }
-        let glance = self.glance.as_ref();
-        glance
+        self.glanced()
             .filter(|_| self.layout == Layout::Columns || self.form.is_some())
             .map(|glance| Wanted {
                 project: project.clone(),
@@ -607,10 +631,16 @@ impl App {
             })
     }
 
+    /// What is read at a glance, if it is of the project that what the user does is for: a
+    /// task of another one can have the same number.
+    fn glanced(&self) -> Option<&Reading> {
+        let (of, glance) = self.glance.as_ref()?;
+        (*of == self.spaces.shown().number).then_some(glance)
+    }
+
     /// The results of the selected task, once they were read.
     pub(crate) fn glance(&self) -> Option<&Results> {
-        self.glance
-            .as_ref()
+        self.glanced()
             .filter(|glance| self.spaces.shown().selected == Some(glance.task))
             .and_then(|glance| glance.results.as_ref())
     }
@@ -618,7 +648,7 @@ impl App {
     /// What is read of `task`, for the open details or at a glance.
     pub(crate) fn reading_of(&self, task: TaskId) -> Option<&Reading> {
         let details = self.details.as_ref().map(|details| &details.reading);
-        let mut all = details.into_iter().chain(&self.glance);
+        let mut all = details.into_iter().chain(self.glanced());
         all.find(|reading| reading.task == task)
     }
 
@@ -627,9 +657,10 @@ impl App {
     fn look_at_selected(&mut self) {
         let selected = self.spaces.shown().selected;
         let about = self.form.as_ref().and_then(Form::task).or(selected);
-        if self.glance.as_ref().map(|glance| glance.task) != about {
+        if self.glanced().map(|glance| glance.task) != about {
             let revision = self.next_number();
-            self.glance = about.map(|task| Reading::new(task, revision));
+            let space = self.spaces.shown().number;
+            self.glance = about.map(|task| (space, Reading::new(task, revision)));
         }
     }
 
@@ -646,7 +677,7 @@ impl App {
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
             // Nothing that is there already is read again.
-            let read = self.glance.as_ref().filter(|glance| glance.task == id);
+            let read = self.glanced().filter(|glance| glance.task == id);
             let read = read.filter(|glance| matches!(glance.known(), Some(Ok(_))));
             let read = read.cloned();
             let reading = read.unwrap_or_else(|| Reading::new(id, number));
@@ -656,6 +687,7 @@ impl App {
 
     /// Makes the open details fit what was read and what is chosen.
     pub(crate) fn settle_details(&mut self) {
+        self.settle_the_project();
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
@@ -681,27 +713,39 @@ impl App {
         {
             self.number = None;
         }
-        if let Some(id) = self.spaces.shown_mut().sync() {
-            if self.list_has_keys() {
-                // The conversation does not open over the list of projects.
-                self.bottom = Bottom::Message(waits_for_you(id));
-            } else {
-                self.open_talk(id);
-            }
-        }
         self.keep_a_closed_selection();
+        if self.spaces.shown_group().is_none()
+            && let Some(id) = self.spaces.shown_mut().sync()
+        {
+            self.open_followed(id);
+        }
         self.settle_details();
     }
 
-    /// Shows the board of `project`. What is open over the board that was shown is
-    /// closed, and the glance is made again. What is chosen and how far the board is
-    /// scrolled stay with each project.
+    /// Opens the conversation of a task that the user has just made.
+    pub(crate) fn open_followed(&mut self, id: TaskId) {
+        if self.list_has_keys() {
+            // The conversation does not open over the list of projects.
+            self.bottom = Bottom::Message(waits_for_you(id));
+        } else {
+            self.open_talk(id);
+        }
+    }
+
+    /// Shows the board of `project`, as [`Self::show_entry`] does.
     pub(crate) fn show(&mut self, project: &ProjectName) {
-        if self.spaces.shown().project == *project || self.spaces.by_project(project).is_none() {
+        self.show_entry(&Entry::Project(project.clone()));
+    }
+
+    /// Shows the board of `entry`. What is open over the board that was shown is
+    /// closed, and the glance is made again. What is chosen and how far the board is
+    /// scrolled stay with each project and each group.
+    pub(crate) fn show_entry(&mut self, entry: &Entry) {
+        if self.spaces.shown_entry() == *entry || !self.spaces.has(entry) {
             return;
         }
         self.leave_the_board();
-        self.spaces.show(project);
+        self.spaces.show_entry(entry);
         if matches!(self.spaces.shown().link, Link::Lost(_)) {
             // That was about the project that is left.
             self.say_it_is_not_back();
@@ -731,9 +775,8 @@ impl App {
     /// Selects the task `steps` places on in the column of the selected one,
     /// or in the list. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
-        let space = self.spaces.shown();
-        let board = space.board();
-        let Some((group, _)) = space.selected.and_then(|id| board.position(id)) else {
+        let (board, selected) = (self.board(), self.spaces.selected());
+        let Some((group, _)) = selected.and_then(|card| board.position(card)) else {
             self.sync();
             return;
         };
@@ -741,13 +784,10 @@ impl App {
             Layout::Columns => board.column(group).to_vec(),
             Layout::List => board.in_list_order(),
         };
-        if let Some(index) = space
-            .selected
-            .and_then(|id| order.iter().position(|&o| o == id))
-        {
+        if let Some(index) = selected.and_then(|card| order.iter().position(|&o| o == card)) {
             let last = order.len() - 1;
             let target = index.saturating_add_signed(steps).min(last);
-            self.spaces.shown_mut().select(order[target]);
+            self.choose(order[target]);
         }
     }
 
@@ -758,9 +798,8 @@ impl App {
         if self.layout == Layout::List {
             return false;
         }
-        let space = self.spaces.shown();
-        let board = space.board();
-        let Some((group, index)) = space.selected.and_then(|id| board.position(id)) else {
+        let (board, selected) = (self.board(), self.spaces.selected());
+        let Some((group, index)) = selected.and_then(|card| board.position(card)) else {
             self.sync();
             return false;
         };
@@ -778,9 +817,7 @@ impl App {
             return false;
         };
         let column = board.column(target);
-        self.spaces
-            .shown_mut()
-            .select(column[index.min(column.len() - 1)]);
+        self.choose(column[index.min(column.len() - 1)]);
         true
     }
 
@@ -788,11 +825,9 @@ impl App {
     /// going round. If none here does, the first of the next project that has one
     /// is chosen. Says so if there is none anywhere.
     pub(crate) fn next_that_needs_you(&mut self, forward: bool) {
-        let space = self.spaces.shown();
-        let board = space.board();
-        let needs = board.column(Group::NeedsYou);
-        if let Some(&next) = around(needs.to_vec(), space.selected, forward).first() {
-            self.spaces.shown_mut().select(next);
+        let needs = self.board().column(Group::NeedsYou).to_vec();
+        if let Some(&next) = around(needs, self.spaces.selected(), forward).first() {
+            self.choose(next);
         } else if !self.go_to_a_project_that_needs_you(forward) {
             self.bottom = Bottom::done("No task needs you.");
         }
@@ -804,23 +839,20 @@ impl App {
     /// text that [`fold`] makes the same match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
-        let order = match &self.closed {
-            Some(_) => {
-                let tasks = closed_tasks(&self.spaces.shown().live).into_iter();
-                tasks.map(|overview| overview.id).collect()
+        let (order, from) = match &self.closed {
+            Some(closed) => {
+                let tasks = self.spaces.closed().into_iter();
+                (tasks.map(|(card, _)| card).collect(), closed.selected)
             }
-            None => self.spaces.shown().board().in_list_order(),
+            None => (self.board().in_list_order(), self.spaces.selected()),
         };
-        let live = &self.spaces.shown().live;
-        let found = around(order, self.chosen(), forward)
-            .into_iter()
-            .find(|&id| {
-                let overview = live.task(id);
-                overview.is_some_and(|overview| contains(overview, &needle, self.clock))
-            });
+        let found = around(order, from, forward).into_iter().find(|&card| {
+            let found = self.spaces.find(card);
+            found.is_some_and(|(_, overview)| contains(overview, &needle, self.clock))
+        });
         match found {
-            Some(id) if self.closed.is_some() => self.select_closed(id),
-            Some(id) => self.spaces.shown_mut().select(id),
+            Some(card) if self.closed.is_some() => self.select_closed(card),
+            Some(card) => self.choose(card),
             None => {
                 self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
             }
@@ -1115,7 +1147,7 @@ mod tests {
         app.open_talk(id(2));
         app.closed = Some(crate::closed::Closed::default());
         app.menu = Some(0);
-        app.command_for = Some(id(2));
+        app.command_for = app.current_card();
         app.to_session.clear();
 
         app.show(&name("web"));

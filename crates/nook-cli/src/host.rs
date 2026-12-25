@@ -217,7 +217,7 @@ pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
 /// next bytes of the socket while it holds the lock of the pipe, so `sshd` could not read the
 /// answer that is in the pipe already until the bridge ends.
 fn pass_on(from: &mut impl Read, to: &mut impl Write) -> io::Result<()> {
-    let mut buffer = [0; 16 * 1024];
+    let mut buffer = [0; 16_384];
     loop {
         match from.read(&mut buffer) {
             Ok(0) => return Ok(()),

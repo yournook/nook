@@ -36,17 +36,18 @@ on = ["check", "agent", "timeout"]  # which failures are retried
 
 | Why the task stopped | In `on` | What the agent is told |
 | --- | --- | --- |
-| A gate failed or timed out | `check` | The name of the gate and the end of its output |
+| A gate failed or timed out | `check` | The name of each such gate and the end of its output |
 | The agent failed | `agent` | That the last run failed |
 | The agent ran out of time | `timeout` | That it ran out of time |
 
-Nothing else is retried: the setup or the commit failed, a protected Git setting changed during the run, for which [Nook can stop the project](terminal-ui/projects.md#stopping), the task needs review, the agent reached [the limit of its plan](terminal-ui/usage.md#when-a-limit-is-reached), you stopped or rejected the task, or you were talking to the agent when it ended.
+Nothing else is retried: the setup or the commit failed, a protected Git setting changed during the run, for which [Nook can stop the project](terminal-ui/projects.md#stopping), the task needs review, the agent reached [the limit of its plan](terminal-ui/usage.md#when-a-limit-is-reached), you stopped or rejected the task, or you were talking to the agent when it ended. If Nook could not find out whether a protected Git setting changed, it does not retry the task either, and the reason of the task says so.
 
 - **The agent goes on in its conversation** if the task can be resumed. Otherwise, it starts a new one and gets what you asked for before. If the conversation turns out to be gone, Nook does not ask, and starts a new one in the same run. It never waits for you, also in a task that you started with `--interactive`.
 - **The same gate twice in a row ends the retries,** even if some are left. Nook compares the names of the gates and not their output. A run in which no gate came to a result, such as one in which the agent failed, does not count in between. Neither does the result of a gate that a recheck did not run again.
 - **Nothing sets the count back.** A retry of your own gives the task no new automatic ones.
 - **A retry waits for a slot** like a new task, behind the urgent ones. In a stopped project none starts, and one that was due starts after `nook project start`.
-- **What you do goes first.** If you retry, resume, fix, or drop the task before the retry is due, the planned one is gone.
+- **The agent gets at most 32 KiB of output,** because an operating system limits how long the arguments of a program are. The gates share that, and a gate that prints little leaves its part to the others. Every gate is named with the files that hold all of its output. If what you asked for is very long, there is less room for output.
+- **What you do goes first.** If you retry, resume, fix, or drop the task before the retry is due, the planned one is gone. It is planned again if nothing happened: you only opened and closed a conversation, or the agent of a fix changed nothing. The wait then begins again.
 - **If a retry cannot start,** for example because the worktree was removed, `nook status` says why, and the task needs you. Nook tries again about once a minute, so the retry starts once the reason is gone.
 - **An agent without `{prompt}` in its `args`** cannot be told anything when it works alone. If you started its task with `--interactive`, a retry waits until you add it.
 

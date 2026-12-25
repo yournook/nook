@@ -177,13 +177,12 @@ impl TaskRun<'_> {
             refs: &before.heard,
             watch: &watch,
         };
-        let cancel = self.interruption();
         let ended = match host {
             Some(host) => {
+                let (supervisor, cancel) = (self.supervisor, self.interruption());
                 let untouched = async {
                     let stop = history.if_untouched()?;
-                    let is_untouched = self.is_untouched(task, changes, &before).await;
-                    if !is_untouched {
+                    if !self.is_untouched(task, changes, &before).await {
                         return None;
                     }
                     Some(if stop.to == TaskState::Dropped {
@@ -192,16 +191,17 @@ impl TaskRun<'_> {
                         Ok(stop)
                     })
                 };
-                let supervisor = self.supervisor;
-                agent::converse(supervisor, store, run, host, cancel, untouched, unchanged).await?
+                agent::converse(supervisor, store, run, host, cancel, untouched, unchanged)
+                    .await
+                    .map(Some)
             }
-            None => agent::run(self.supervisor, store, run, cancel, unchanged).await?,
+            None => self.run_alone(store, run, unchanged, &before).await,
         };
-        if ended.state == TaskState::Dropped {
-            // Its worktree is gone, and with it the settings to compare. They were compared
-            // before it was removed.
+        let Some(ended) = ended?.filter(|ended| ended.state != TaskState::Dropped) else {
+            // The worktree of a dropped one is gone, and with it the settings to compare. They
+            // were compared before it was removed.
             return Ok(());
-        }
+        };
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
@@ -218,6 +218,24 @@ impl TaskRun<'_> {
             self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// Runs an agent to whom nobody talks. `unchanged` is as for [`agent::run`]. Returns the task
+    /// as it is then, or `None` if a failure of the agent ended the run: what changed since
+    /// `before` was recorded before the failure, so nothing is left to do.
+    async fn run_alone(
+        &self,
+        store: &mut EventStore,
+        run: AgentRun<'_>,
+        unchanged: impl Future<Output = Option<Trigger>>,
+        before: &Before,
+    ) -> Result<Option<Task>, Error> {
+        let (cancel, refs) = (self.interruption(), self.changed_refs(run.task, before));
+        let ended = agent::run(self.supervisor, store, run, cancel, unchanged, refs).await?;
+        Ok(match (ended.state, ended.retries.failure()) {
+            (TaskState::Error, Some(_)) => None,
+            _ => Some(ended),
+        })
     }
 
     /// What the agent of `task` is told in the run that `events` end in, or `None` if the user

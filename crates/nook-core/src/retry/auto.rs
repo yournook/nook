@@ -20,17 +20,27 @@ pub struct AutoRetries {
     rule: Option<RetryRule>,
     /// How many it had. Nothing sets this back, also not a retry of the user.
     had: u32,
-    /// Why the task stopped, if its agent could fix that. Any other change of the state, such
-    /// as one by the user, takes it away, and the next retry with it.
+    /// How the task stopped.
+    stop: Stop,
+    /// How it had stopped before its last run. All of it holds again if that run brings the task
+    /// back to where it was.
+    before: Stop,
+}
+
+/// What the way in which a task stopped says about its next retry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Stop {
+    /// Why it stopped, if its agent could fix that. Any other change of the state, such as one
+    /// by the user, takes it away, and the next retry with it.
     failure: Option<Failure>,
     /// The gates that failed the task since its checks began last.
     failing: Vec<String>,
-    /// The first of them that had also failed before, and ran again since.
-    failing_again: Option<String>,
+    /// Those of them that had also failed before, and ran again since.
+    failing_again: Vec<String>,
     /// Those of the last checks that came to a verdict.
     failed_last: Vec<String>,
-    /// One that failed the last checks and also those before.
-    failed_twice: Option<String>,
+    /// Those that failed the last checks and also the ones before.
+    failed_twice: Vec<String>,
     /// Whether a protected Git setting changed in this run. The user has to look at that,
     /// whatever else went wrong.
     changed_settings: bool,
@@ -61,62 +71,65 @@ impl AutoRetries {
         if result.on_fail != OnFail::Fail || result.outcome == CheckOutcome::Passed {
             return;
         }
-        let name = &result.name;
+        let (name, stop) = (&result.name, &mut self.stop);
         // A recheck takes over the result of a gate that it does not run. That is no new failure.
         let fails_again = if result.taken_from.is_some() {
-            self.failed_twice.as_ref() == Some(name)
+            stop.failed_twice.contains(name)
         } else {
-            self.failed_last.contains(name)
+            stop.failed_last.contains(name)
         };
         if fails_again {
-            self.failing_again.get_or_insert_with(|| name.clone());
+            stop.failing_again.push(name.clone());
         }
-        self.failing.push(name.clone());
+        stop.failing.push(name.clone());
     }
 
     pub(crate) fn note_changed_settings(&mut self) {
-        self.changed_settings = true;
+        self.stop.changed_settings = true;
     }
 
     pub(crate) fn change_state(&mut self, change: &StateChanged) {
         self.had += u32::from(change.auto_retry);
-        self.failure = change.failure;
+        if change.goes_back() {
+            self.stop = std::mem::take(&mut self.before);
+            if change.conversation_gone {
+                // The user is asked whether to retry the task.
+                self.stop.failure = None;
+            }
+            return;
+        }
         if change.starts_run() {
-            self.changed_settings = false;
+            self.before = self.stop.clone();
+            self.stop.changed_settings = false;
         }
+        self.stop.failure = change.failure;
         if change.to == TaskState::Verifying {
-            self.failing.clear();
-            self.failing_again = None;
+            self.stop.failing.clear();
+            self.stop.failing_again.clear();
         } else if change.from == TaskState::Verifying {
-            self.take_verdict(change.to);
-        }
-    }
-
-    /// Takes in how the checks ended. Those that came to no verdict change nothing.
-    fn take_verdict(&mut self, state: TaskState) {
-        if matches!(
-            state,
-            TaskState::Failed | TaskState::Passed | TaskState::NeedsReview
-        ) {
-            self.failed_twice = self.failing_again.take();
-            self.failed_last = std::mem::take(&mut self.failing);
+            self.stop.take_verdict(change.to);
         }
     }
 
     /// The state of the task cannot be read, so nothing says that a retry would help.
     pub(crate) fn lose_state(&mut self) {
-        self.failure = None;
+        self.stop.failure = None;
     }
 
-    /// The gate that failed twice in a row, if the task stopped because of it.
+    /// Why the task stopped, if its agent could fix that.
+    pub(crate) fn failure(&self) -> Option<Failure> {
+        self.stop.failure
+    }
+
+    /// The first gate that failed twice in a row, if the task stopped because of it.
     fn same_gate(&self) -> Option<&String> {
-        { self.failed_twice.as_ref() }.filter(|_| self.failure == Some(Failure::Check))
+        { self.stop.failed_twice.first() }.filter(|_| self.failure() == Some(Failure::Check))
     }
 
     /// The next retry of a task that stopped at `stopped`, if one comes.
     pub(crate) fn next(&self, stopped: SystemTime) -> Option<NextStart> {
         let rule = self.rule.as_ref()?;
-        let failure = self.failure.filter(|_| !self.changed_settings)?;
+        let failure = { self.failure() }.filter(|_| !self.stop.changed_settings)?;
         if self.had >= rule.max || !rule.on.contains(&failure) || self.same_gate().is_some() {
             return None;
         }
@@ -138,6 +151,19 @@ impl AutoRetries {
     }
 }
 
+impl Stop {
+    /// Takes in how the checks ended. Those that came to no verdict change nothing.
+    fn take_verdict(&mut self, state: TaskState) {
+        if matches!(
+            state,
+            TaskState::Failed | TaskState::Passed | TaskState::NeedsReview
+        ) {
+            self.failed_twice = std::mem::take(&mut self.failing_again);
+            self.failed_last = std::mem::take(&mut self.failing);
+        }
+    }
+}
+
 impl AutoRetryReport {
     /// How many of them there were, and why no more come if a gate decided that.
     #[must_use]
@@ -154,7 +180,7 @@ impl AutoRetryReport {
 pub(crate) mod samples {
     use std::time::Duration;
 
-    use super::{AutoRetries, Failure, RetryRule};
+    use super::{AutoRetries, Failure, RetryRule, Stop};
 
     /// After a gate has failed twice.
     pub(crate) fn sample_retries() -> AutoRetries {
@@ -165,12 +191,18 @@ pub(crate) mod samples {
                 on: vec![Failure::Check, Failure::Agent],
             }),
             had: 1,
-            failure: Some(Failure::Check),
-            failing: vec!["lint".to_owned()],
-            failing_again: Some("lint".to_owned()),
-            failed_last: vec!["test".to_owned()],
-            failed_twice: Some("test".to_owned()),
-            changed_settings: true,
+            stop: Stop {
+                failure: Some(Failure::Check),
+                failing: vec!["lint".to_owned()],
+                failing_again: vec!["lint".to_owned()],
+                failed_last: vec!["test".to_owned()],
+                failed_twice: vec!["test".to_owned()],
+                changed_settings: true,
+            },
+            before: Stop {
+                failure: Some(Failure::Agent),
+                ..Stop::default()
+            },
         }
     }
 }
@@ -256,6 +288,32 @@ mod tests {
             } else {
                 Trigger::CheckFailed
             });
+        }
+
+        /// Nook finds that the ref or the setting `name` changed.
+        fn changes(&mut self, name: &str) {
+            self.0.push(Event::RefsChanged(RefsChanged {
+                changes: vec![RefChange {
+                    name: name.to_owned(),
+                    old: None,
+                    new: Some("new".to_owned()),
+                }],
+                pulled: Vec::new(),
+                heard: HeardOfRefs::NoChange,
+            }));
+        }
+
+        /// The user opens a conversation and closes it, and nothing happens in it.
+        fn talk_without_a_word(&mut self) {
+            let mut changes = self.0.iter().rev().filter_map(|event| match event {
+                Event::StateChanged(change) => Some(change),
+                _ => None,
+            });
+            let stop = changes.next().expect("the task has stopped").clone();
+            self.fire(Trigger::Talk);
+            assert_eq!(self.next(), None, "it runs");
+            let back = StateChanged::back_to(stop);
+            self.0.push(Event::StateChanged(back));
         }
 
         /// The agent runs and fails.
@@ -374,19 +432,34 @@ mod tests {
     }
 
     #[test]
+    fn a_recheck_that_solves_one_of_two_gates_that_failed_twice_leaves_the_other_one() {
+        let mut told = Told::new(9);
+        told.check(&["slow", "a"]);
+        told.fire(Trigger::AutoRetry);
+        told.check(&["slow", "a"]);
+        assert_eq!(told.report().same_gate.as_deref(), Some("slow"));
+
+        told.fire(Trigger::Recheck);
+        told.result("slow", CheckOutcome::Passed, OnFail::Fail);
+        told.0.push(Event::CheckResult(CheckResult {
+            name: "a".to_owned(),
+            outcome: CheckOutcome::Failed,
+            on_fail: OnFail::Fail,
+            taken_from: Some(2),
+            ..sample_result()
+        }));
+        told.fire(Trigger::CheckFailed);
+
+        assert_eq!(told.report().same_gate.as_deref(), Some("a"));
+        assert_eq!(told.next(), None);
+    }
+
+    #[test]
     fn a_run_that_changed_a_git_setting_is_not_retried_whatever_else_failed() {
         for (name, next) in [("core.hooksPath", None), ("refs/heads/other", Some(60))] {
             let mut told = Told::new(9);
             told.fail(Some(Failure::Agent));
-            told.0.push(Event::RefsChanged(RefsChanged {
-                changes: vec![RefChange {
-                    name: name.to_owned(),
-                    old: None,
-                    new: Some("new".to_owned()),
-                }],
-                pulled: Vec::new(),
-                heard: HeardOfRefs::NoChange,
-            }));
+            told.changes(name);
             assert_eq!(told.next(), next, "{name}");
             told.fire(Trigger::Retry);
             told.fail(Some(Failure::Agent));
@@ -462,15 +535,67 @@ mod tests {
 
         let mut told = Told::new(9);
         told.check(&["a"]);
-        let Some(Event::StateChanged(stop)) = told.0.last().cloned() else {
-            panic!("the last event is the failure");
-        };
         for _ in 0..2 {
-            told.fire(Trigger::Talk);
-            let back = StateChanged::back_to(stop.clone());
-            told.0.push(Event::StateChanged(back));
+            told.talk_without_a_word();
             assert_eq!(told.next(), Some(60));
         }
+    }
+
+    #[test]
+    fn a_changed_git_setting_still_counts_after_a_conversation_in_which_nothing_happened() {
+        let mut told = Told::new(9);
+        told.fail(Some(Failure::Agent));
+        told.changes("core.hooksPath");
+        for _ in 0..2 {
+            told.talk_without_a_word();
+            assert_eq!(told.next(), None);
+        }
+    }
+
+    #[test]
+    fn a_fix_that_changed_nothing_leaves_the_next_retry_as_it_was() {
+        let fix = |told: &mut Told| {
+            told.fire(Trigger::Fix);
+            told.fire(Trigger::PreparationSucceeded);
+            assert_eq!(told.next(), None, "it runs");
+            told.fire(Trigger::NothingFixed);
+        };
+        let mut told = Told::new(9);
+        told.check(&["a"]);
+        fix(&mut told);
+        assert_eq!(told.next(), Some(60));
+        // The user can open a conversation after that too.
+        told.talk_without_a_word();
+        assert_eq!(told.next(), Some(60));
+
+        told.fire(Trigger::AutoRetry);
+        told.check(&["a"]);
+        fix(&mut told);
+        assert_eq!(told.next(), None);
+        assert_eq!(told.report().same_gate.as_deref(), Some("a"));
+
+        // A task that had passed has nothing to retry after such a run either.
+        let mut told = Told::new(9);
+        told.check(&[]);
+        told.fire(Trigger::Talk);
+        told.fire(Trigger::NothingChanged);
+        assert_eq!(told.next(), None);
+    }
+
+    #[test]
+    fn a_task_whose_conversation_is_gone_waits_for_the_user() {
+        let mut told = Told::new(9);
+        told.check(&["a"]);
+        told.fire(Trigger::Resume);
+        told.fire(Trigger::ConversationGone);
+        assert_eq!(told.next(), None);
+        told.talk_without_a_word();
+        assert_eq!(told.next(), None);
+
+        // The next failure is still compared with the gate that failed before.
+        told.fire(Trigger::Retry);
+        told.check(&["a"]);
+        assert_eq!(told.report().same_gate.as_deref(), Some("a"));
     }
 
     #[test]

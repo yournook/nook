@@ -4,13 +4,17 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use nook_test_support::{run_until_stopped, wait_until, wait_until_exists};
+use nook_test_support::{
+    live_processes_in_group, run_until_stopped, wait_until, wait_until_exists,
+};
 use tokio::task::spawn_blocking;
 
 use super::{NextStart, Planned, auto_retry, sort_out};
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, load_project};
 use crate::event::{Event, StateChanged, TaskCreated, Verdict};
+use crate::lock::ProjectLock;
+use crate::recovery::recover;
 use crate::scheduler::fixture::App;
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Work};
 use crate::store::fixture::{created, recorded};
@@ -305,15 +309,72 @@ async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
 async fn a_changed_git_setting_keeps_a_failed_agent_from_being_retried() {
     let script = "git config --worktree core.hooksPath hooks; exit 1";
     let app = app(script, &format!("{RETRY}{PASSING}"));
-    let id = app.run_one().await.id;
-    // The settings are compared after the end of the agent is recorded.
-    app.until_over(id).await;
 
-    let failed = app.task(id);
+    let failed = app.run_one().await;
 
-    assert_eq!(app.changes(id).pop().unwrap().failure, Some(Failure::Agent));
     assert_eq!(failed.next_start(), None);
     assert_eq!(app.planned().await, []);
+    app.until_over(failed.id).await;
+    // There was no moment in which a retry was planned.
+    let events = app.open_store().events(failed.id).unwrap();
+    let [.., changed, stop] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert!(matches!(changed.event, Event::RefsChanged(_)), "{events:?}");
+    let Event::StateChanged(stop) = &stop.event else {
+        panic!("{events:?}");
+    };
+    assert_eq!(stop.failure, Some(Failure::Agent));
+}
+
+#[tokio::test]
+async fn an_agent_is_not_retried_if_nook_cannot_find_out_what_it_changed() {
+    let script = "printf '[broken' > \"$(git rev-parse --git-dir)/config.worktree\"; exit 3";
+    let app = app(script, &format!("{RETRY}{PASSING}"));
+
+    let failed = app.run_one().await;
+
+    assert_eq!(failed.state, TaskState::Error);
+    let says = "the agent exited with code 3; could not find out whether Git settings changed: ";
+    assert!(failed.reason.starts_with(says), "{}", failed.reason);
+    assert_eq!(failed.next_start(), None);
+    app.until_over(failed.id).await;
+    assert_eq!(app.task(failed.id).next_start(), None);
+    assert_eq!(app.planned().await, []);
+}
+
+#[tokio::test]
+async fn an_agent_is_not_retried_if_the_daemon_ended_before_it_knew_what_changed() {
+    let go = wait_until_exists("go");
+    let script = format!("git config --worktree core.hooksPath hooks; touch started; {go}; exit 1");
+    let app = app(&script, &format!("{RETRY}{PASSING}"));
+    let id = app.request().await;
+    let worktree = app.task(id).worktree;
+    until_there(worktree.join("started")).await;
+    // The settings are compared under it, so the run gets no further than that.
+    let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
+    fs::write(worktree.join("go"), "").unwrap();
+    let group = app.open_store().history(id).unwrap().process_group.unwrap();
+    let ends = spawn_blocking(move || {
+        wait_until(Duration::from_secs(60), || {
+            let left = live_processes_in_group(group.pgid);
+            left.is_empty().then_some(()).ok_or(left)
+        });
+    });
+    ends.await.unwrap();
+    assert_eq!(app.task(id).state, TaskState::Running);
+
+    drop(app.scheduler.close());
+    drop(lock);
+    recover(&app.nook).await.unwrap();
+
+    let failed = app.task(id);
+    assert_eq!(failed.state, TaskState::Error);
+    assert_eq!(failed.next_start(), None);
+    let run = app.open_store().history(id).unwrap().runs.pop().unwrap();
+    let changes = { run.ref_changes.iter() }.flat_map(|changed| &changed.changes);
+    let names: Vec<_> = changes.map(|change| change.name.as_str()).collect();
+    assert_eq!(names, ["worktree config core.hookspath"]);
 }
 
 #[test]

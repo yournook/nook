@@ -434,7 +434,10 @@ Each item of `logs`:
     "about_earlier": null,
     "priority": "normal",
     "turn": null,
-    "activity": null
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null
   },
   "pull_request": {
     "number": 1,

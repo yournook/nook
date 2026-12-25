@@ -111,7 +111,8 @@ pub struct StateChanged {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_limit: Option<ReachedLimit>,
     /// What went wrong, if the agent could fix that by itself. It is there whether or not
-    /// `[retry]` lets it.
+    /// `[retry]` lets it. It is only there if the Git settings were compared after the run, and a
+    /// change of them is recorded before this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
     /// Whether Nook started this run by itself, as `[retry]` says. The next change to a state

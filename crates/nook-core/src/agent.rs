@@ -30,11 +30,13 @@ use crate::config::{self, Failure, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
-    AgentExtended, AgentNote, AgentPrompted, AgentUnheard, SessionReported, StateChanged,
+    AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged, SessionReported,
+    StateChanged,
 };
 use crate::note;
 use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
+use crate::refs;
 use crate::resume::{self, Conversation};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
@@ -152,6 +154,9 @@ impl<'a> AgentRun<'a> {
 ///
 /// If the agent itself failed or timed out, that is recorded as the
 /// [`Failure`] of the task, which another run may solve. Anything else that went wrong is not.
+/// Another run would hide a changed Git setting, so `changed_refs` is awaited and recorded before
+/// that, while the task is still Running. If it fails or `cancel` completes first, no [`Failure`]
+/// is recorded, and the reason says so. So wherever there is one, the settings were compared.
 ///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
@@ -172,6 +177,7 @@ pub async fn run(
     mut run: AgentRun<'_>,
     cancel: impl Future<Output = ()>,
     unchanged: impl Future<Output = Option<Trigger>>,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
     let begun = begin(
@@ -219,8 +225,20 @@ pub async fn run(
     if let Some(note) = note {
         store.record_note(id, note)?;
     }
-    let failure = failure(&ended, limit);
+    let mut failure = failure(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    if failure.is_some()
+        && let Err(error) = note_refs(store, id, changed_refs, cancel).await
+    {
+        failure = None;
+        if matches!(error, Error::Interrupted { .. }) {
+            trigger = Trigger::Interrupted;
+            reason.push_str("; the user stopped the task");
+        } else {
+            let why = describe(&error);
+            reason = format!("{reason}; could not find out whether Git settings changed: {why}");
+        }
+    }
     if trigger == Trigger::AgentSucceeded
         && let Some(instead) = unchanged.await
         // A task that is Passed again would hide it.
@@ -229,6 +247,26 @@ pub async fn run(
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
     finish(store, id, trigger, reason, limit, failure)
+}
+
+/// Records what `changed_refs` finds for the last run of the task `id`.
+///
+/// # Errors
+///
+/// Fails if that is not known or not recorded, and with [`Error::Interrupted`] if `cancel`
+/// completes first.
+async fn note_refs(
+    store: &mut EventStore,
+    id: TaskId,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+) -> Result<(), Error> {
+    let changed = tokio::select! {
+        biased;
+        () = cancel => return Err(Error::Interrupted { step: STEP.to_owned() }),
+        changed = changed_refs => changed?,
+    };
+    refs::note(store, id, changed)
 }
 
 /// Like [`run`], but starts the agent with its `interactive_args` on a terminal.
@@ -672,7 +710,7 @@ mod tests {
     use crate::Error;
     use crate::config::{Agent, ConfigFile, Failure};
     use crate::environment::Environment;
-    use crate::event::{Event, TaskCreated};
+    use crate::event::{Event, RefsChanged, TaskCreated};
     use crate::note::FORM;
     use crate::operation::{Hooks, RefWatch};
     use crate::resume::Conversation;
@@ -856,7 +894,8 @@ mod tests {
             )
             .await
         } else {
-            super::run(&supervisor, &mut store, run, never, unchanged).await
+            let same_refs = ready(Ok(RefsChanged::default()));
+            super::run(&supervisor, &mut store, run, never, unchanged, same_refs).await
         };
         let task = task.unwrap();
         let events = store.events(task.id).unwrap().into_iter();

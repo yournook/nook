@@ -3,20 +3,21 @@
 //! Nobody wrote anything for such a run, so Nook says why the task stopped and what to do about
 //! it. That is recorded as what the agent got, and never as something that the user asked for.
 
-use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::config::Failure;
 use crate::conversation::{self, BeforeRun};
-use crate::event::{CheckOutcome, RecordedEvent};
-use crate::note::end_of;
+use crate::event::RecordedEvent;
 use crate::requests::Requests;
-use crate::resume::record;
-use crate::status::{CheckReport, TaskDetails};
 use crate::task::Task;
 
-/// How much of the end of each output of a gate the agent gets. The rest is in the log.
-const OUTPUT_LIMIT: usize = 4096;
+use super::output::FailedGates;
+
+/// How long a text is at most, unless what was asked for and the names of the gates are longer: the
+/// output of the gates gets only what they leave. The text is one argument of a program, and
+/// Linux allows 128 KiB for one. The rest is for what the settings of the agent and Nook put
+/// around it.
+const TEXT_LIMIT: usize = 96 * 1024;
 
 /// The two texts for an automatic retry.
 #[derive(Debug, PartialEq, Eq)]
@@ -37,13 +38,9 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         undelivered,
     } = conversation::at_start(task, logs, events, |start| start.auto_retry)?;
     let state = start.from.as_str().replace('_', " ");
-    let mut stands = vec![(
-        "Where the task stands",
-        format!("{state}: {}", details.task.reason),
-    )];
-    if let Some(failed) = failed_gates(&details) {
-        stands.push(("Gates that did not pass", failed));
-    }
+    let reason = &details.task.reason;
+    let stands = ("Where the task stands", format!("{state}: {reason}"));
+    let gates = FailedGates::read(&details);
     let undelivered = undelivered.into_iter();
     let since = undelivered.map(|asked| ("What the user asked for since you stopped", asked));
 
@@ -68,22 +65,31 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
          agent worked on it before you, in this worktree and on the branch {branch}. What it \
          changed is still here.\n"
     );
-    let now = what_to_do(failure);
+    let now = format!("\n## What to do now\n\n{}", what_to_do(failure));
+    let whole = |before: String, after: String| {
+        let after = after + &now;
+        let gates = gates.as_ref().map_or_default(|gates| {
+            let around = part("Gates that did not pass", "").len();
+            let rest = before.len() + around + after.len();
+            let failed = gates.text(TEXT_LIMIT.saturating_sub(rest));
+            part("Gates that did not pass", &failed)
+        });
+        before + &gates + &after
+    };
+    asked.push(stands.clone());
     Some(Opening {
-        goes_on: with_parts(goes_on, stands.iter().cloned().chain(since), now),
-        starts_anew: with_parts(starts_anew, asked.into_iter().chain(stands), now),
+        goes_on: whole(goes_on + &parts_of([stands]), parts_of(since)),
+        starts_anew: whole(starts_anew + &parts_of(asked), String::new()),
     })
 }
 
-fn with_parts(
-    mut text: String,
-    parts: impl Iterator<Item = (&'static str, String)>,
-    now: &str,
-) -> String {
-    for (heading, body) in parts {
-        let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
-    }
-    text + "\n## What to do now\n\n" + now
+fn parts_of(parts: impl IntoIterator<Item = (&'static str, String)>) -> String {
+    let parts = parts.into_iter();
+    parts.map(|(heading, body)| part(heading, &body)).collect()
+}
+
+fn part(heading: &str, body: &str) -> String {
+    format!("\n## {heading}\n\n{}\n", body.trim_end())
 }
 
 fn what_to_do(failure: Option<Failure>) -> &'static str {
@@ -102,39 +108,6 @@ fn what_to_do(failure: Option<Failure>) -> &'static str {
     }
 }
 
-/// Each gate that did not pass, with the end of its output, or `None` if there is none.
-fn failed_gates(details: &TaskDetails) -> Option<String> {
-    let run = details.checked_run();
-    let checks = details.checks.iter().filter(|check| check.run == run);
-    let failed: Vec<String> = checks
-        .filter(|check| check.result.outcome != CheckOutcome::Passed)
-        .map(|check| conversation::gate(details, check) + &output(details, check))
-        .collect();
-    (!failed.is_empty()).then(|| failed.join("\n\n"))
-}
-
-/// The end of what `check` printed, as a quote. Nothing for a log that cannot be read: the agent
-/// is told where it is.
-fn output(details: &TaskDetails, check: &CheckReport) -> String {
-    let mut text = String::new();
-    let Some(log) = details.logs.iter().find(|log| log.step == check.step) else {
-        return text;
-    };
-    for (name, path) in [("output", &log.stdout), ("error output", &log.stderr)] {
-        // Reading a pipe that somebody has put in its place would not end.
-        if !record::open(path).is_ok_and(|file| file.is_some()) {
-            continue;
-        }
-        let (end, is_cut) = end_of(path, OUTPUT_LIMIT).unwrap_or_default();
-        if !end.trim().is_empty() {
-            let which = if is_cut { "The end of its" } else { "Its" };
-            let end = conversation::quote(end.trim_end());
-            let _ = write!(text, "\n\n{which} {name}:\n\n{end}");
-        }
-    }
-    text
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -143,7 +116,8 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{OUTPUT_LIMIT, opening};
+    use super::super::output::OUTPUT_LIMIT;
+    use super::{TEXT_LIMIT, opening};
     use crate::check::event::samples::sample_result;
     use crate::config::{Failure, OnFail};
     use crate::event::{
@@ -265,6 +239,78 @@ mod tests {
         assert!(texts[1].contains(asked), "{}", texts[1]);
     }
 
+    /// Many gates failed, and each printed much in short lines, which the quoting makes longer.
+    /// The user had asked for `first`.
+    fn told_about_many_gates(first: String) -> [String; 2] {
+        const GATES: usize = 20;
+        let mut events = begun();
+        if let Event::TaskCreated(created) = &mut events[0] {
+            created.prompt = Some(first);
+        }
+        let done = step(TaskState::Running, Trigger::AgentSucceeded);
+        events.push(Event::StateChanged(done));
+        for gate in 1..=GATES {
+            events.push(Event::CheckResult(CheckResult {
+                name: format!("gate-{gate}"),
+                outcome: CheckOutcome::Failed,
+                on_fail: OnFail::Fail,
+                taken_from: None,
+                ..sample_result()
+            }));
+        }
+        let stop = step(TaskState::Verifying, Trigger::CheckFailed);
+        events.push(Event::StateChanged(stop));
+        let texts = told(events, |[stdout, _]| {
+            let logs = stdout.parent().unwrap();
+            for gate in 1..=GATES {
+                for kind in ["stdout", "stderr"] {
+                    let printed = format!("{}end of {gate} {kind}\n", "x\n".repeat(OUTPUT_LIMIT));
+                    fs::write(logs.join(format!("check-{gate}.{kind}")), printed).unwrap();
+                }
+            }
+        });
+        for text in &texts {
+            for gate in 1..=GATES {
+                assert!(
+                    text.contains(&format!("\n- gate-{gate} ")),
+                    "{gate}: {text}"
+                );
+                for kind in ["stdout", "stderr"] {
+                    assert!(text.contains(&format!("/check-{gate}.{kind}")), "{text}");
+                }
+            }
+            assert!(text.contains("There was no room for more of the output."));
+        }
+        texts
+    }
+
+    #[test]
+    fn many_gates_with_long_output_share_the_room_that_a_program_can_be_given() {
+        for text in told_about_many_gates("First".to_owned()) {
+            assert!(text.len() < TEXT_LIMIT, "{}", text.len());
+            for gate in 1..=20 {
+                for kind in ["stdout", "stderr"] {
+                    let end = format!("\n> end of {gate} {kind}\n");
+                    assert!(text.contains(&end), "{end}: {text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_the_user_asked_for_goes_before_the_output_of_the_gates() {
+        let long = "y".repeat(TEXT_LIMIT - 16 * 1024);
+        let [_, text] = told_about_many_gates(long.clone());
+        assert!(text.contains(&long));
+        assert!(text.contains("\n> end of 20 stderr\n"), "{text}");
+        assert!(text.len() <= TEXT_LIMIT, "{}", text.len());
+        assert!(text.len() > TEXT_LIMIT - 100, "{}", text.len());
+
+        let longer = "y".repeat(TEXT_LIMIT);
+        let [_, text] = told_about_many_gates(longer.clone());
+        assert!(text.contains(&longer) && !text.contains("\n> "));
+    }
+
     #[test]
     fn output_that_is_empty_or_no_file_is_left_out() {
         let [text, _] = told(failed_check(), |[stdout, stderr]| {
@@ -315,6 +361,21 @@ mod tests {
         let [_, starts_anew] = told(events, |_| {});
         let fix = "\n## What the agent was asked to fix last\n\nSolve it\n";
         assert!(starts_anew.contains(fix), "{starts_anew}");
+    }
+
+    #[test]
+    fn a_fix_that_changed_nothing_does_not_hide_that_a_gate_failed() {
+        let mut events = failed_check();
+        let fix = step(TaskState::Failed, Trigger::Fix);
+        let fix = fix.with_retry(retry(Some("Solve it"), vec![Fault::Closed]));
+        events.push(Event::StateChanged(fix));
+        events.extend(started());
+        let nothing = step(TaskState::Running, Trigger::NothingFixed);
+        events.push(Event::StateChanged(nothing));
+        for text in told(events, |_| {}) {
+            assert!(text.contains("- unit exited with code 3"), "{text}");
+            assert!(text.contains("fix the cause"), "{text}");
+        }
     }
 
     #[test]

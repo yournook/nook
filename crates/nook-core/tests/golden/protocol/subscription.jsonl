@@ -279,16 +279,30 @@
           ]
         },
         "had": 1,
-        "failure": "check",
-        "failing": [
-          "lint"
-        ],
-        "failing_again": "lint",
-        "failed_last": [
-          "test"
-        ],
-        "failed_twice": "test",
-        "changed_settings": true
+        "stop": {
+          "failure": "check",
+          "failing": [
+            "lint"
+          ],
+          "failing_again": [
+            "lint"
+          ],
+          "failed_last": [
+            "test"
+          ],
+          "failed_twice": [
+            "test"
+          ],
+          "changed_settings": true
+        },
+        "before": {
+          "failure": "agent",
+          "failing": [],
+          "failing_again": [],
+          "failed_last": [],
+          "failed_twice": [],
+          "changed_settings": false
+        }
       },
       "start_failed": {
         "why": "auto_retry",
@@ -566,16 +580,30 @@
           ]
         },
         "had": 1,
-        "failure": "check",
-        "failing": [
-          "lint"
-        ],
-        "failing_again": "lint",
-        "failed_last": [
-          "test"
-        ],
-        "failed_twice": "test",
-        "changed_settings": true
+        "stop": {
+          "failure": "check",
+          "failing": [
+            "lint"
+          ],
+          "failing_again": [
+            "lint"
+          ],
+          "failed_last": [
+            "test"
+          ],
+          "failed_twice": [
+            "test"
+          ],
+          "changed_settings": true
+        },
+        "before": {
+          "failure": "agent",
+          "failing": [],
+          "failing_again": [],
+          "failed_last": [],
+          "failed_twice": [],
+          "changed_settings": false
+        }
       },
       "start_failed": {
         "why": "auto_retry",

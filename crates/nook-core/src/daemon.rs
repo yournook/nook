@@ -273,13 +273,13 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows the pull requests on GitHub, finds out
-    /// how much of a plan is used while a client shows it, and serves clients until
-    /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
-    /// daemon with no active task. Then it removes the socket, starts no more queued tasks,
-    /// shuts the supervisor down, lets the tasks it stopped record how they ended, and
-    /// returns. Open connections end when it returns. The lock is released when the daemon is
-    /// dropped on return.
+    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass,
+    /// follows the pull requests on GitHub, finds out how much of a plan is used while a
+    /// client shows it, and serves clients until `SIGTERM` or `SIGINT`, or until a client of
+    /// a newer protocol version meets a daemon with no active task. Then it removes the
+    /// socket, starts no more queued tasks, shuts the supervisor down, lets the tasks it
+    /// stopped record how they ended, and returns. Open connections end when it returns. The
+    /// lock is released when the daemon is dropped on return.
     ///
     /// It also ends once no task is active after a client has asked for
     /// [a restart](crate::protocol::Request::RestartDaemon). Clients that wait for an answer,

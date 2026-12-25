@@ -8,15 +8,21 @@ use super::*;
 /// up to twice, one minute after the first failure, and has done so `had` times. `twice` is the
 /// gate that also failed the time before.
 pub(crate) fn failed_with_retries(had: u32, twice: Option<&str>) -> Task {
+    let stop = |failure: Option<&str>, failed_twice: Option<&str>| {
+        serde_json::json!({
+            "failure": failure,
+            "failing": [],
+            "failing_again": [],
+            "failed_last": ["test"],
+            "failed_twice": Vec::from_iter(failed_twice),
+            "changed_settings": false,
+        })
+    };
     let retries = serde_json::json!({
         "rule": { "max": 2, "wait_ms": 60_000, "on": ["check"] },
         "had": had,
-        "failure": "check",
-        "failing": [],
-        "failing_again": null,
-        "failed_last": ["test"],
-        "failed_twice": twice,
-        "changed_settings": false,
+        "stop": stop(Some("check"), twice),
+        "before": stop(None, None),
     });
     Task {
         retries: serde_json::from_value(retries).unwrap(),

@@ -96,10 +96,12 @@ pub(crate) fn at_start<'a>(
         reason: stop.map_or_else(String::new, |stop| stop.reason.clone()),
         ..task.clone()
     };
+    // The end of a run that changed nothing names no failure. The one from before it still holds.
+    let as_it_was = before.iter().fold(None, Task::after);
     let history = History::read(before.to_vec());
     Some(BeforeRun {
         start,
-        failure: stop.and_then(|stop| stop.failure),
+        failure: as_it_was.and_then(|task| task.retries.failure()),
         undelivered: history.undelivered.prompts().to_vec(),
         details: status::describe(stopped, logs, history),
     })

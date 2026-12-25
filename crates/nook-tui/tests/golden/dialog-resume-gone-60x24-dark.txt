@@ -1,0 +1,260 @@
+ n╭─ Retry task 21? ───────────────────────────────── ✕ ─╮g
+ ┏│ Task number 21                                       │┓
+ ┃│                                                      │┃
+ ┃│ It cannot be resumed: the record of its last         │┃
+ ┃│ conversation is gone:                                │┃
+ ┃│ /Users/mika/.claude/projects/-Users-mika-shop/0a218… │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ A new conversation starts, so it remembers nothing.  │┃
+ ┃│ It gets what you asked before, then what you write.  │┃
+ ┃│ An empty field gives it the first prompt, or what no │┃
+ ┃│ agent got yet.                                       │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ agent    claude   codex   tests                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛
+  ╰──────────────────────────────────────────────────────╯
+--- styles
+0:0-0 on #1c1c2b
+0:1-1 #5b4e74 on #1c1c2b bold
+0:2-3 blue on panel
+0:4-4 on panel
+0:5-9 blue on panel bold
+0:10-10 on panel
+0:11-14 blue on panel bold
+0:15-15 on panel
+0:16-18 blue on panel bold
+0:19-19 on panel
+0:20-52 blue on panel
+0:53-53 on surface
+0:54-54 on surface bold
+0:55-55 on surface
+0:56-57 blue on panel
+0:58-58 hover on #1c1c2b
+0:59-59 on #1c1c2b
+1:1-1 red
+1:2-2 blue on panel
+1:3-3 on panel
+1:4-7 on panel bold
+1:8-8 on panel
+1:9-14 on panel bold
+1:15-15 on panel
+1:16-17 on panel bold
+1:18-56 on panel
+1:57-57 blue on panel
+1:58-58 red
+2:0-0 on #252536
+2:1-1 red
+2:2-2 blue on panel
+2:3-56 on panel
+2:57-57 blue on panel
+2:58-58 red
+2:59-59 on #252536
+3:1-1 red
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-5 yellow on panel bold
+3:6-6 on panel
+3:7-12 yellow on panel bold
+3:13-13 on panel
+3:14-15 yellow on panel bold
+3:16-16 on panel
+3:17-24 yellow on panel bold
+3:25-25 on panel
+3:26-28 yellow on panel bold
+3:29-29 on panel
+3:30-35 yellow on panel bold
+3:36-36 on panel
+3:37-38 yellow on panel bold
+3:39-39 on panel
+3:40-42 yellow on panel bold
+3:43-43 on panel
+3:44-47 yellow on panel bold
+3:48-56 on panel
+3:57-57 blue on panel
+3:58-58 red
+4:1-1 red
+4:2-2 blue on panel
+4:3-3 on panel
+4:4-15 yellow on panel bold
+4:16-16 on panel
+4:17-18 yellow on panel bold
+4:19-19 on panel
+4:20-24 yellow on panel bold
+4:25-56 on panel
+4:57-57 blue on panel
+4:58-58 red
+5:1-1 red
+5:2-2 blue on panel
+5:3-3 on panel
+5:4-55 yellow on panel bold
+5:56-56 on panel
+5:57-57 blue on panel
+5:58-58 red
+6:1-1 red
+6:2-2 blue on panel
+6:3-56 on panel
+6:57-57 blue on panel
+6:58-58 red
+7:1-1 red
+7:2-2 blue on panel
+7:3-56 on panel
+7:57-57 blue on panel
+7:58-58 red
+8:1-1 red
+8:2-2 blue on panel
+8:3-56 on panel
+8:57-57 blue on panel
+8:58-58 red
+9:1-1 red
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-5 dim on panel
+9:6-6 on panel
+9:7-11 dim on panel
+9:12-12 on panel
+9:13-17 dim on panel
+9:18-18 on panel
+9:19-23 dim on panel
+9:24-24 on panel
+9:25-26 dim on panel
+9:27-27 on panel
+9:28-30 dim on panel
+9:31-31 on panel
+9:32-36 dim on panel
+9:37-37 on panel
+9:38-44 dim on panel
+9:45-45 on panel
+9:46-47 dim on panel
+9:48-48 on panel
+9:49-52 dim on panel
+9:53-53 on panel
+9:54-55 dim on panel
+9:56-56 on panel
+9:57-57 blue on panel
+9:58-58 red
+10:1-1 red
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-8 dim on panel
+10:9-9 on panel
+10:10-12 dim on panel
+10:13-13 on panel
+10:14-17 dim on panel
+10:18-56 on panel
+10:57-57 blue on panel
+10:58-58 red
+11:1-1 red
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-55 on surface
+11:56-56 on panel
+11:57-57 blue on panel
+11:58-58 red
+12:1-1 red
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-55 on surface
+12:56-56 on panel
+12:57-57 blue on panel
+12:58-58 red
+13:1-1 red
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-55 on surface
+13:56-56 on panel
+13:57-57 blue on panel
+13:58-58 red
+14:1-1 red
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-55 on surface
+14:56-56 on panel
+14:57-57 blue on panel
+14:58-58 red
+15:1-1 red
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-55 on surface
+15:56-56 on panel
+15:57-57 blue on panel
+15:58-58 red
+16:1-1 red
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-55 on surface
+16:56-56 on panel
+16:57-57 blue on panel
+16:58-58 red
+17:1-1 red
+17:2-2 blue on panel
+17:3-3 on panel
+17:4-55 on surface
+17:56-56 on panel
+17:57-57 blue on panel
+17:58-58 red
+18:1-1 red
+18:2-2 blue on panel
+18:3-56 on panel
+18:57-57 blue on panel
+18:58-58 red
+19:1-1 red
+19:2-2 blue on panel
+19:3-11 on panel
+19:12-12 on blue
+19:13-18 ink on blue bold
+19:19-19 on blue
+19:20-20 on panel
+19:21-27 on surface
+19:28-28 on panel
+19:29-35 on surface
+19:36-56 on panel
+19:57-57 blue on panel
+19:58-58 red
+20:1-1 red
+20:2-2 blue on panel
+20:3-56 on panel
+20:57-57 blue on panel
+20:58-58 red
+21:1-1 red
+21:2-2 blue on panel
+21:3-56 on panel
+21:57-57 blue on panel
+21:58-58 red
+22:1-1 red
+22:2-2 blue on panel
+22:3-3 on panel
+22:4-4 on blue
+22:5-9 ink on blue bold
+22:10-10 on blue
+22:11-15 ink on blue bold
+22:16-16 on blue
+22:17-17 on panel
+22:18-18 on surface
+22:19-21 yellow on surface bold
+22:22-29 on surface
+22:30-31 on panel
+22:32-37 dim on panel
+22:38-38 on panel
+22:39-41 dim on panel
+22:42-42 on panel
+22:43-46 dim on panel
+22:47-48 on panel
+22:49-51 dim on panel
+22:52-52 on panel
+22:53-55 dim on panel
+22:56-56 on panel
+22:57-57 blue on panel
+22:58-58 red
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-57 blue on panel
+23:58-59 on #1c1c2b

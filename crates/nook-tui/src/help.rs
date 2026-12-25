@@ -156,27 +156,23 @@ const DECISIONS: Page = Page {
     address: "terminal-ui/actions.md",
     groups: &[
         &[
-            says(
-                "● ○",
-                "A reason to look at, and one that you have looked at.",
-            ),
+            says("● ○", "A reason not seen yet, a seen one."),
             colored(
                 "a approve",
                 "Accepts every reason. Its branch is then pushed, never merged.",
                 Hue::Green,
             ),
             colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
-            colored("t fix", "The agent fixes it, or runs again.", Hue::Blue),
+            colored("f fix", "The agent fixes what is wrong.", Hue::Blue),
+            colored("t resume", "The agent goes on and remembers.", Hue::Blue),
+            colored("T retry", "It starts over, on the same files.", Hue::Blue),
             colored("c recheck", "Only the gates run again.", Hue::Blue),
             colored("C change", "Its priority and earlier tasks.", Hue::Blue),
             colored("s stop", "Stops the agent or the gates.", Hue::Red),
             colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
         ],
         &[
-            says(
-                "o",
-                "Shows what was asked in every run, and what nook added.",
-            ),
+            says("o", "What every run was asked and told."),
             says("e", "Shows the other output of a log."),
         ],
     ],
@@ -222,7 +218,7 @@ const GITHUB: Page = Page {
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \
-                 t lets the agent fix it, i talks to it.",
+                 f lets the agent fix it, i talks to it.",
         ),
         says("m", "Merges it, once you confirm."),
         says("X", "Only closes it. The task stays."),

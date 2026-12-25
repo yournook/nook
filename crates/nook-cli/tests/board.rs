@@ -164,12 +164,13 @@ fn size(rows: u16, cols: u16) -> TerminalOptions {
 
 /// Waits until a board with a task is drawn to its end. The
 /// screen arrives from top to bottom, so only its last line says that all of it
-/// is there.
+/// is there. In a narrow one, the last keys have no room beside those of a task that failed.
 fn wait_for_tasks(terminal: &Terminal) {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let last = text.trim_end().lines().next_back()?;
-        (last.contains("enter open") && last.contains("n new")).then_some(())
+        let is_whole = last.contains("n new") || last.contains("c recheck");
+        (last.contains("enter open") && is_whole).then_some(())
     });
 }
 

@@ -70,11 +70,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
     let has_room = body.height >= ROWS_FOR_ACTIONS;
-    let is_small = |action| {
+    let is_small = |action: Action| {
         matches!(
             action,
             Action::Change | Action::Recheck | Action::Close | Action::Drop
-        )
+        ) || action.is_beside_a_decision(overview)
     };
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
         .into_iter()
@@ -113,7 +113,8 @@ fn small_buttons(overview: &Task, actions: &[Action], others_are_large: bool) ->
     };
     let ends = |action: &&Action| matches!(action, Action::Close | Action::Drop);
     let mut all = talk::buttons_with(talk, actions);
-    let at = all.len() - actions.iter().filter(ends).count();
+    let before = actions.iter().take_while(|action| !ends(action)).count();
+    let at = all.len() - (actions.len() - before);
     all.splice(at..at, merge_waits);
     all
 }
@@ -174,7 +175,8 @@ fn large_buttons(
         Action::Stop => "Stop".to_owned(),
         Action::Change => "Change".to_owned(),
         Action::Fix => "Fix".to_owned(),
-        Action::Retry => "Run again".to_owned(),
+        Action::Resume => "Resume".to_owned(),
+        Action::Retry => "Retry".to_owned(),
         Action::Update => "Update".to_owned(),
         Action::Recheck => "Check again".to_owned(),
         Action::Merge => "Merge".to_owned(),

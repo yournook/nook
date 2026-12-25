@@ -28,10 +28,10 @@
     ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  a Approve all 5   r Reject   i Talk to the agent                                                            ┃…  │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q back   c recheck   D drop   tab next   O GitHub          j k scroll  g G first, last  / find ┃…  │
+    ┃  space keys   q back   c recheck   D drop   t resume   tab next   O GitHub       j k scroll  g G first, last ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -353,16 +353,15 @@
 30:20-20 bold
 30:29-29 bold
 30:41-41 bold
-30:50-52 bold
-30:61-61 bold
-30:79-79 dim
-30:81-81 dim
-30:83-88 dim
-30:91-91 dim
-30:93-93 dim
-30:95-100 dim
-30:102-105 dim
-30:108-108 dim
+30:50-50 bold
+30:61-63 bold
+30:72-72 bold
+30:87-87 dim
+30:89-89 dim
+30:91-96 dim
+30:99-99 dim
+30:101-101 dim
+30:103-108 dim
 30:110-113 dim
 30:115-115 bold
 30:116-116 dim
@@ -389,6 +388,8 @@
 33:72-72 dim
 33:74-77 dim
 33:81-81 dim
-33:83-85 dim
-33:89-89 dim
-33:91-94 dim
+33:83-88 dim
+33:92-92 dim
+33:94-96 dim
+33:100-100 dim
+33:102-105 dim

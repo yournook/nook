@@ -27,6 +27,7 @@ Each feature has a page of its own:
 
 - [The board](terminal-ui/board.md): the groups, the marks on a card, whose turn it is, the keys, and the messages
 - [The usage of your agents](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
+- [Resume or retry](terminal-ui/resume.md): let the agent of a stopped task go on, in the same conversation or in a new one
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
@@ -58,9 +59,9 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `fix`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `fix`, `resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
-- Text after `new`, `approve`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
+- Text after `new`, `approve`, `resume`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.
 - `:q` or `:quit` leaves.
 

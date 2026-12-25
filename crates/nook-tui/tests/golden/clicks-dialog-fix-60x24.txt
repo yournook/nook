@@ -28,10 +28,10 @@ a click: form None
 b click: asks for ["Do"]; row 15 ┃│ Asking the daemon…                                   │┃ [┃│Asking the daemon…│┃]
   wheel: 
 c click: asks for ["Agents"]; cursor (5, 10); row 3 ┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃ [┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃]; row 4 ┃│ Gate did not pass: test                              │┃ [┃│Gate did not pass: test│┃]
-  wheel: row 15 ┃│  enter fix   e edit   i talk   t run as asked        │┃ [┃│ enter fix eeditit│┃]
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eeditif│┃]
 d click: bottom Message("Starting a conversation about task 21."); form None; asks for ["Talk"]; selects Some(Text)
-  wheel: row 15 ┃│  enter fix   e edit   i talk   t run as asked        │┃ [┃│ enter fix eitalkt│┃]
-e click: form Some(Act(Retry, TaskId(21))); asks for ["Agents"]; cursor (5, 8); row 2 ┃╭─ Run task 21 again ────────────────────────────── ✕ ─╮┃ [┃╭─ Run task 21 again ────────────────────────────── ✕ ─╮┃]; row 3 ┃│ Task number 21                                       │┃ [┃│Task number 21│┃]
-  wheel: row 15 ┃│  enter fix   e edit   i talk   t run as asked        │┃ [┃│ enter fix eitrun as asked│┃]
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eitalkf│┃]
+e click: form Some(Act(Retry, TaskId(21))); asks for ["Agents"]; cursor (5, 9); row 1 ┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓ [┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓]; row 2 ┃│ Task number 21                                       │┃ [┃│Task number 21│┃]
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eifrun as asked│┃]
 f click: form None; selects Some(Text)
   wheel: 

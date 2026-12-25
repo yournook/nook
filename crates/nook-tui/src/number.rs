@@ -863,7 +863,7 @@ mod tests {
         for (key, status, place) in [
             ('m', github(), "pull request #40"),
             ('X', github(), "pull request #40"),
-            ('t', mika_asks_for_changes(), "PR #40"),
+            ('f', mika_asks_for_changes(), "PR #40"),
         ] {
             let mut app = review_details(Scheme::Dark, WIDE, status);
             press_keys(&mut app, &key.to_string());

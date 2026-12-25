@@ -1,6 +1,6 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR                run again and talk go back ┃
+ ┃ ! agent ─ · gates ─ ? you ─ · PR           resume, retry, and talk go back ┃
  ┃ ! stopped  agent: exit code 1                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t retry   c recheck   D drop     j k move ┃
+ ┃  space keys   q close   i talk   t resume   T retry   c recheck   D drop   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new
+  space keys   enter open   i talk   t resume   T retry   c recheck   D drop
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -80,8 +80,8 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:51-53 dim
-2:55-59 dim
+2:46-52 dim
+2:54-59 dim
 2:61-63 dim
 2:65-68 dim
 2:70-71 dim
@@ -209,22 +209,20 @@
 21:34-34 on panel
 21:35-35 on surface
 21:36-36 yellow on surface bold
-21:37-43 on surface
-21:44-44 on panel
-21:45-45 on surface
-21:46-46 yellow on surface bold
-21:47-55 on surface
-21:56-56 on panel
-21:57-57 on surface
-21:58-58 yellow on surface bold
-21:59-64 on surface
-21:65-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:37-44 on surface
+21:45-45 on panel
+21:46-46 on surface
+21:47-47 yellow on surface bold
+21:48-54 on surface
+21:55-55 on panel
+21:56-56 on surface
+21:57-57 yellow on surface bold
+21:58-66 on surface
+21:67-67 on panel
+21:68-68 on surface
+21:69-69 yellow on surface bold
+21:70-75 on surface
+21:76-77 on panel
 21:78-78 red
 22:1-78 red
 23:0-0 on #1c1c2b
@@ -249,24 +247,24 @@
 23:36-36 on #252536
 23:37-37 #6b635b on #252536 bold
 23:38-38 on #252536
-23:39-43 #5b5e73 on #252536
-23:44-44 on #252536
-23:45-45 on #1c1c2b
-23:46-46 on #252536
-23:47-47 #6b635b on #252536 bold
-23:48-48 on #252536
-23:49-55 #5b5e73 on #252536
-23:56-56 on #252536
-23:57-57 on #1c1c2b
-23:58-58 on #252536
-23:59-59 #6b635b on #252536 bold
-23:60-60 on #252536
-23:61-64 #5b5e73 on #252536
-23:65-65 on #252536
-23:66-66 on #1c1c2b
+23:39-44 #5b5e73 on #252536
+23:45-45 on #252536
+23:46-46 on #1c1c2b
+23:47-47 on #252536
+23:48-48 #6b635b on #252536 bold
+23:49-49 on #252536
+23:50-54 #5b5e73 on #252536
+23:55-55 on #252536
+23:56-56 on #1c1c2b
+23:57-57 on #252536
+23:58-58 #6b635b on #252536 bold
+23:59-59 on #252536
+23:60-66 #5b5e73 on #252536
 23:67-67 on #252536
-23:68-68 #6b635b on #252536 bold
+23:68-68 on #1c1c2b
 23:69-69 on #252536
-23:70-72 #5b5e73 on #252536
-23:73-73 on #252536
-23:74-79 on #1c1c2b
+23:70-70 #6b635b on #252536 bold
+23:71-71 on #252536
+23:72-75 #5b5e73 on #252536
+23:76-76 on #252536
+23:77-79 on #1c1c2b

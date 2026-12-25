@@ -160,7 +160,8 @@ impl App {
                     },
                     Action::Change => "priority, earlier tasks".to_owned(),
                     Action::Fix => "let the agent fix it".to_owned(),
-                    Action::Retry => "run again".to_owned(),
+                    Action::Resume => "resume the conversation".to_owned(),
+                    Action::Retry => "retry in a new one".to_owned(),
                     Action::Update => "bring in the new changes".to_owned(),
                     Action::Recheck => "run the gates again".to_owned(),
                     Action::PullRequest => match &overview.pull_request {

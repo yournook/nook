@@ -1,7 +1,7 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 0
-    ┃ ! agent ─ · gates ─ ? you ─ · PR                                                  run again and talk go back ┃──
+    ┃ ! agent ─ · gates ─ ? you ─ · PR                                             resume, retry, and talk go back ┃──
 ▌ 1 ┃ ! stopped  agent: exit code 1                                                                                ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ refused by Nook  run 2 ────────────────────────────────────╮┃
     ┃│ asked                                      │ │ command  git push origin HEAD                               │┃
@@ -26,12 +26,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Run again   i Talk to the agent                                                                           ┃   │
+    ┃  t Resume   T Retry   i Talk to the agent                                                                    ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   c recheck   D drop                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t retry   c recheck   D drop   n new   o task
+  space keys   enter open   i talk   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -92,8 +92,8 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:88-90 dim
-3:92-96 dim
+3:83-89 dim
+3:91-96 dim
 3:98-100 dim
 3:102-105 dim
 3:107-108 dim
@@ -309,21 +309,24 @@
 28:6-6 on blue
 28:7-7 ink on blue bold
 28:8-8 on blue
-28:9-11 ink on blue bold
-28:12-12 on blue
-28:13-17 ink on blue bold
-28:18-18 on blue
-28:20-20 on mauve
-28:21-21 ink on mauve bold
-28:22-22 on mauve
-28:23-26 ink on mauve bold
+28:9-14 ink on blue bold
+28:15-15 on blue
+28:17-17 on blue
+28:18-18 ink on blue bold
+28:19-19 on blue
+28:20-24 ink on blue bold
+28:25-25 on blue
 28:27-27 on mauve
-28:28-29 ink on mauve bold
-28:30-30 on mauve
-28:31-33 ink on mauve bold
+28:28-28 ink on mauve bold
+28:29-29 on mauve
+28:30-33 ink on mauve bold
 28:34-34 on mauve
-28:35-39 ink on mauve bold
-28:40-40 on mauve
+28:35-36 ink on mauve bold
+28:37-37 on mauve
+28:38-40 ink on mauve bold
+28:41-41 on mauve
+28:42-46 ink on mauve bold
+28:47-47 on mauve
 28:115-115 red
 28:116-118 on #1c1c2b
 28:119-119 #694459 on #1c1c2b
@@ -398,30 +401,36 @@
 33:36-36 on #252536
 33:37-37 #6b635b on #252536 bold
 33:38-38 on #252536
-33:39-43 #5b5e73 on #252536
-33:44-44 on #252536
-33:45-45 on #1c1c2b
-33:46-46 on #252536
-33:47-47 #6b635b on #252536 bold
-33:48-48 on #252536
-33:49-55 #5b5e73 on #252536
-33:56-56 on #252536
-33:57-57 on #1c1c2b
-33:58-58 on #252536
-33:59-59 #6b635b on #252536 bold
-33:60-60 on #252536
-33:61-64 #5b5e73 on #252536
-33:65-65 on #252536
-33:66-66 on #1c1c2b
+33:39-44 #5b5e73 on #252536
+33:45-45 on #252536
+33:46-46 on #1c1c2b
+33:47-47 on #252536
+33:48-48 #6b635b on #252536 bold
+33:49-49 on #252536
+33:50-54 #5b5e73 on #252536
+33:55-55 on #252536
+33:56-56 on #1c1c2b
+33:57-57 on #252536
+33:58-58 #6b635b on #252536 bold
+33:59-59 on #252536
+33:60-66 #5b5e73 on #252536
 33:67-67 on #252536
-33:68-68 #6b635b on #252536 bold
+33:68-68 on #1c1c2b
 33:69-69 on #252536
-33:70-72 #5b5e73 on #252536
-33:73-73 on #252536
-33:74-74 on #1c1c2b
-33:75-75 on #252536
-33:76-76 #6b635b on #252536 bold
-33:77-77 on #252536
-33:78-81 #5b5e73 on #252536
-33:82-82 on #252536
-33:83-119 on #1c1c2b
+33:70-70 #6b635b on #252536 bold
+33:71-71 on #252536
+33:72-75 #5b5e73 on #252536
+33:76-76 on #252536
+33:77-77 on #1c1c2b
+33:78-78 on #252536
+33:79-79 #6b635b on #252536 bold
+33:80-80 on #252536
+33:81-83 #5b5e73 on #252536
+33:84-84 on #252536
+33:85-85 on #1c1c2b
+33:86-86 on #252536
+33:87-87 #6b635b on #252536 bold
+33:88-88 on #252536
+33:89-92 #5b5e73 on #252536
+33:93-93 on #252536
+33:94-119 on #1c1c2b

@@ -35,6 +35,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Plan { .. }, Want::Daemon(request)) => match **request {
             Request::PlanMerge { .. } => "MergePlan",
             Request::PlanFix { .. } => "FixPlan",
+            Request::ShowTask { .. } => "Task",
             Request::DraftIssue { .. } => "IssueDraft",
             _ => "Plan",
         },
@@ -428,6 +429,10 @@ fn a_click_in_a_dialog_is_for_the_row_the_choice_or_the_link_that_is_drawn_there
     // The others have nothing else that can be clicked.
     let have_places = [
         "reject-text",
+        "resume",
+        "resume-asking",
+        "resume-gone",
+        "resume-refused",
         "retry",
         "fix",
         "fix-text",

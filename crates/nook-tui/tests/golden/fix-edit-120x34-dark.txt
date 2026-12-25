@@ -26,12 +26,12 @@
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                                           ┃   │
+    ┃  f Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                                           ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   X close PR   D drop   tab next                j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   X close PR   D drop   t resume   tab next     j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new   o task
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -435,9 +435,13 @@
 30:44-49 on surface
 30:50-50 on panel
 30:51-51 on surface
-30:52-54 yellow on surface bold
-30:55-60 on surface
-30:61-75 on panel
+30:52-52 yellow on surface bold
+30:53-60 on surface
+30:61-61 on panel
+30:62-62 on surface
+30:63-65 yellow on surface bold
+30:66-71 on surface
+30:72-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -506,12 +510,18 @@
 33:66-66 on #252536
 33:67-67 #6b635b on #252536 bold
 33:68-68 on #252536
-33:69-71 #5b5e73 on #252536
-33:72-72 on #252536
-33:73-73 on #1c1c2b
-33:74-74 on #252536
-33:75-75 #6b635b on #252536 bold
-33:76-76 on #252536
-33:77-80 #5b5e73 on #252536
-33:81-81 on #252536
-33:82-119 on #1c1c2b
+33:69-74 #5b5e73 on #252536
+33:75-75 on #252536
+33:76-76 on #1c1c2b
+33:77-77 on #252536
+33:78-78 #6b635b on #252536 bold
+33:79-79 on #252536
+33:80-82 #5b5e73 on #252536
+33:83-83 on #252536
+33:84-84 on #1c1c2b
+33:85-85 on #252536
+33:86-86 #6b635b on #252536 bold
+33:87-87 on #252536
+33:88-91 #5b5e73 on #252536
+33:92-92 on #252536
+33:93-119 on #1c1c2b

@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -343,9 +343,13 @@
 30:31-36 on surface
 30:37-37 on panel
 30:38-38 on surface
-30:39-41 yellow on surface bold
-30:42-47 on surface
-30:48-75 on panel
+30:39-39 yellow on surface bold
+30:40-47 on surface
+30:48-48 on panel
+30:49-49 on surface
+30:50-52 yellow on surface bold
+30:53-58 on surface
+30:59-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -408,12 +412,18 @@
 33:62-62 on #252536
 33:63-63 #6b635b on #252536 bold
 33:64-64 on #252536
-33:65-67 #5b5e73 on #252536
-33:68-68 on #252536
-33:69-69 on #1c1c2b
-33:70-70 on #252536
-33:71-71 #6b635b on #252536 bold
-33:72-72 on #252536
-33:73-76 #5b5e73 on #252536
-33:77-77 on #252536
-33:78-119 on #1c1c2b
+33:65-70 #5b5e73 on #252536
+33:71-71 on #252536
+33:72-72 on #1c1c2b
+33:73-73 on #252536
+33:74-74 #6b635b on #252536 bold
+33:75-75 on #252536
+33:76-78 #5b5e73 on #252536
+33:79-79 on #252536
+33:80-80 on #1c1c2b
+33:81-81 on #252536
+33:82-82 #6b635b on #252536 bold
+33:83-83 on #252536
+33:84-87 #5b5e73 on #252536
+33:88-88 on #252536
+33:89-119 on #1c1c2b

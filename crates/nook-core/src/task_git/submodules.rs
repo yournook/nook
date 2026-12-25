@@ -52,9 +52,12 @@ impl TaskGit {
         Ok(hidden)
     }
 
-    /// Gives those of the `hidden` submodules their commit back that `git add` left as they were,
-    /// because they are outside the sparse checkout, or that it took for deleted, because no commit
-    /// is checked out in them.
+    /// Makes those of the `hidden` submodules submodules again that `git add` did not stage:
+    ///
+    /// - One outside the sparse checkout, or in which no commit is checked out, gets its commit
+    ///   back. Git takes the second for deleted.
+    /// - One that Git left out because a setting such as `submodule.<name>.ignore` says so gets the
+    ///   commit that is checked out. The checks compare it too, whatever the settings say.
     pub(super) fn show_submodules(&self, hidden: &[Hidden]) -> Result<(), Error> {
         if hidden.is_empty() {
             return Ok(());
@@ -69,11 +72,33 @@ impl TaskGit {
                 (Some(at) == path).then_some(fields)
             });
             let as_hidden = format!("{FILE} {} ", submodule.commit);
-            if staged.is_none_or(|fields| fields.starts_with(&as_hidden)) {
-                left.push(submodule.entry(GITLINK));
-            }
+            let is_left_out = match staged {
+                Some(fields) if fields.starts_with(&as_hidden) => {
+                    self.is_in_sparse_checkout(&submodule.path)?
+                }
+                Some(_) => continue,
+                None => false,
+            };
+            let checked_out = if is_left_out {
+                // If its repository is broken, the comparison with the commit says so.
+                self.checked_out_in(&submodule.path).ok().flatten()
+            } else {
+                None
+            };
+            let commit = checked_out.unwrap_or_else(|| submodule.commit.clone());
+            let path = submodule.path.clone();
+            left.push(Hidden { path, commit }.entry(GITLINK));
         }
         self.set_entries(left)
+    }
+
+    /// Whether `git add` would stage a change of the file at `path` in the index, because it is not
+    /// outside a sparse checkout. `git rm` goes by the same rule, and changes nothing here.
+    fn is_in_sparse_checkout(&self, path: &Path) -> Result<bool, Error> {
+        let remove = ["--literal-pathspecs", "rm", "--dry-run", "--cached"];
+        let remove = self.git(remove).args(["--force", "--quiet", "--"]);
+        // It ends with 1 if everything that it should remove is outside.
+        remove.args([path]).succeeds()
     }
 
     fn set_entries(&self, entries: impl IntoIterator<Item = String>) -> Result<(), Error> {
@@ -227,6 +252,71 @@ mod tests {
         assert_eq!(fixture.committed("sub"), "");
         let after = ["libs/one", "libs/two"].map(|path| fixture.committed(path));
         assert_eq!(after, before);
+    }
+
+    /// These settings are for what a person sees. Git itself leaves such a submodule out of
+    /// `git add` too.
+    #[test]
+    fn a_commit_in_a_submodule_that_git_ignores_is_committed() {
+        let settings: [&[&str]; 3] = [
+            &["--file", ".gitmodules", "submodule.sub.ignore", "all"],
+            &["submodule.sub.ignore", "all"],
+            &["diff.ignoreSubmodules", "all"],
+        ];
+        for setting in settings {
+            for is_staged in [false, true] {
+                let fixture = Fixture::new();
+                let repo = &fixture.repo;
+                repo.git(&[&["config"], setting].concat());
+                fixture.commit();
+                let commit = fixture.commit_in("sub");
+                if is_staged {
+                    repo.git(&["update-index", "sub"]);
+                }
+                fixture.has_run();
+
+                fixture.commit();
+
+                let case = format!("{setting:?}, staged: {is_staged}");
+                assert!(!fixture.has_run(), "{case}");
+                let committed = fixture.committed("sub");
+                assert_eq!(committed, format!("160000 {commit}"), "{case}");
+                let left_out = LeftOut::default();
+                let mut git = fixture.git();
+                git.remember_submodules().unwrap();
+                git.ensure_matches(&repo.head(), &left_out).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_submodule_that_git_ignores_stays_outside_a_sparse_checkout_or_without_a_commit() {
+        let fixture = Fixture::new();
+        let repo = &fixture.repo;
+        // The first characters mean something in a pathspec.
+        let outside = "libs/[a] lib";
+        add(&fixture, outside);
+        repo.git(&["config", "diff.ignoreSubmodules", "all"]);
+        repo.write("app/code", "x\n").commit("more code");
+        let before = fixture.committed(outside);
+        repo.git(&["sparse-checkout", "set", "--skip-checks", "app", "sub"]);
+        fixture.commit_in(outside);
+        let moved = fixture.commit_in("sub");
+        fixture.has_run();
+
+        fixture.commit();
+
+        assert!(!fixture.has_run());
+        assert_eq!(fixture.committed("sub"), format!("160000 {moved}"));
+        assert_eq!(fixture.committed(outside), before);
+
+        let head = fixture.git_dir_of("sub").join("HEAD");
+        for broken in ["ref: refs/heads/none\n", "broken\n"] {
+            fs::write(&head, broken).unwrap();
+            fixture.commit();
+            let committed = fixture.committed("sub");
+            assert_eq!(committed, format!("160000 {moved}"), "{broken}");
+        }
     }
 
     #[test]

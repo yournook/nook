@@ -9,48 +9,59 @@ use tokio::task::JoinSet;
 use tokio::time::timeout;
 
 use super::Scheduler;
+use crate::Error;
 use crate::error::describe;
-use crate::project::Registry;
+use crate::project::{ProjectName, Registry};
 use crate::recovery::kept::StopOf;
 use crate::supervisor::GRACE;
 
 impl Scheduler {
-    /// Like [`close`](Self::close), and keeps that the daemon stops the tasks that are active, for
-    /// the [recovery](crate::recovery) of those that do not end in time. Has to come before anything
-    /// of them is stopped.
-    pub(crate) async fn close_in_order(&self) -> JoinSet<()> {
-        // First, so that no task becomes active after the others were looked for.
-        let running = self.close();
-        let kept = self.blocking(Self::keep_stop_of_all);
+    /// Keeps that the daemon stops the tasks that are active, for the
+    /// [recovery](crate::recovery) of those that do not end in time. Has to come after
+    /// [`close`](Self::close), so that no other task becomes active, and before anything of them is
+    /// stopped.
+    ///
+    /// All projects are done at the same time, because another program can hold the lock of one
+    /// database for longer than there is time.
+    pub(crate) async fn keep_that_the_daemon_stops(&self) {
+        let kept = async {
+            let registry = self.blocking(|this| Registry::load(&this.0.nook)).await;
+            let registry = match registry {
+                Ok(registry) => registry,
+                Err(error) => {
+                    let error = describe(&error);
+                    tracing::warn!(error, "could not keep that the daemon stops the tasks");
+                    return;
+                }
+            };
+            let mut projects = JoinSet::new();
+            for project in registry.projects() {
+                let this = self.clone();
+                projects.spawn_blocking(move || {
+                    if let Err(error) = this.keep_stop_of_all(&project.name) {
+                        let (project, error) = (project.name.as_str(), describe(&error));
+                        tracing::warn!(
+                            project,
+                            error,
+                            "could not keep that the daemon stops the tasks"
+                        );
+                    }
+                });
+            }
+            projects.join_all().await;
+        };
         if timeout(GRACE, kept).await.is_err() {
             tracing::warn!("could not keep in time that the daemon stops the tasks");
         }
-        running
     }
 
-    /// The tasks are those that the stores say are active, and not only those that run: one whose
-    /// end could not be recorded is there too.
-    fn keep_stop_of_all(&self) {
-        let registry = match Registry::load(&self.0.nook) {
-            Ok(registry) => registry,
-            Err(error) => {
-                let error = describe(&error);
-                tracing::warn!(error, "could not keep that the daemon stops the tasks");
-                return;
-            }
-        };
-        for project in registry.projects() {
-            if !self.0.nook.database(&project.name).exists() {
-                continue;
-            }
-            match self.open_store(&project.name) {
-                Ok(mut store) => store.keep_stop(StopOf::Daemon, |_| true),
-                Err(error) => tracing::warn!(
-                    project = project.name.as_str(),
-                    error = describe(&error),
-                    "could not keep that the daemon stops the tasks"
-                ),
-            }
+    /// The tasks are those that the store of `project` says are active, and not only those that
+    /// run: one whose end could not be recorded is there too.
+    fn keep_stop_of_all(&self, project: &ProjectName) -> Result<(), Error> {
+        if self.0.nook.database(project).exists() {
+            self.open_store(project)?
+                .keep_stop(StopOf::Daemon, |_| true);
         }
+        Ok(())
     }
 }

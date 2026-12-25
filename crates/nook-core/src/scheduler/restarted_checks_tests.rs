@@ -66,6 +66,13 @@ pub(super) async fn kill(app: &App) {
     app.scheduler.supervisor().shutdown().await.unwrap();
 }
 
+/// Closes the daemon in order. Its tasks get no time at all, so none of them records how it ended.
+pub(super) async fn stop_at_once(app: &App) {
+    let mut running = app.scheduler.close();
+    app.scheduler.keep_that_the_daemon_stops().await;
+    running.shutdown().await;
+}
+
 /// Starts another daemon.
 pub(super) async fn restart(app: &mut App) {
     let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
@@ -226,7 +233,7 @@ async fn checks_do_not_run_again_after_the_daemon_was_stopped_on_purpose() {
     let is_slow =
         |event: &Event| matches!(event, Event::CheckResult(result) if result.name == "slow");
     until("the last check ended", || count(&app, id, is_slow) == 1).await;
-    app.scheduler.close_in_order().await.shutdown().await;
+    stop_at_once(&app).await;
     drop(lock);
 
     restart(&mut app).await;

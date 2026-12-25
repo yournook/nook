@@ -4,10 +4,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use nook_test_support::{TempHome, wait_until_exists};
+use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 
 use super::fixture::{App, until};
-use super::restarted_checks_tests::{app_in, kill, restart};
+use super::restarted_checks_tests::{app_in, kill, restart, stop_at_once};
 use crate::lock::ProjectLock;
 use crate::recovery::kept::StopOf;
 use crate::store::fixture::created;
@@ -70,8 +70,7 @@ async fn nothing_goes_on_by_itself_after_the_daemon_was_stopped_in_order() {
     for step in STEPS {
         let (mut app, id) = app_at(step).await;
 
-        // The tasks get no time at all, so none of them can record how it ended.
-        app.scheduler.close_in_order().await.shutdown().await;
+        stop_at_once(&app).await;
         app.scheduler.supervisor().shutdown().await.unwrap();
 
         nothing_goes_on(&mut app, id, "the daemon was stopped").await;
@@ -83,9 +82,35 @@ async fn a_daemon_that_stops_in_order_keeps_that_also_for_a_task_that_only_the_s
     let app = App::new("");
     // Such as one whose end could not be recorded.
     let task = app.open_store().create_task(|_| created("nook/1")).unwrap();
-    app.scheduler.close_in_order().await.shutdown().await;
+    stop_at_once(&app).await;
     let kept = app.open_store().kept(task.id).unwrap();
     assert_eq!(kept.stopped, Some(StopOf::Daemon));
+}
+
+/// Another program can hold the lock of a database, such as one that makes a backup.
+#[tokio::test]
+async fn a_locked_database_does_not_keep_the_daemon_from_the_other_projects() {
+    let app = App::new("");
+    let other = TestRepo::init(app.home.path().join("other"));
+    app.home.register_project("other", other.path());
+    let stores = [app.project.clone(), "other".parse().unwrap()].map(|project| {
+        let mut store = app.scheduler.open_store(&project).unwrap();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        (store, id)
+    });
+    for [locked, free] in [[0, 1], [1, 0]] {
+        let (free, id) = &stores[free];
+        let conn = stores[locked].0.conn();
+        conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let is_kept = || free.kept(*id).unwrap().stopped == Some(StopOf::Daemon);
+        let kept = async {
+            until("the stop is kept for the other project", is_kept).await;
+            conn.execute_batch("ROLLBACK").unwrap();
+        };
+        tokio::join!(app.scheduler.keep_that_the_daemon_stops(), kept);
+
+        free.conn().execute_batch("DELETE FROM refs_read").unwrap();
+    }
 }
 
 #[tokio::test]

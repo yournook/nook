@@ -63,7 +63,7 @@ impl GitHub<'_> {
         read_statuses(&mut self.ask(&[statuses(numbers)])?, numbers)
     }
 
-    /// The log of the job `job` on GitHub Actions.
+    /// The log of the job `job` on GitHub Actions, as the job wrote it.
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
         self.read(&format!("actions/jobs/{job}/logs"))
     }

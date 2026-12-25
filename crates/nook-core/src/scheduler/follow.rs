@@ -21,9 +21,9 @@ mod label;
 mod priority;
 
 use std::collections::{BTreeMap, HashMap};
-use std::io;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
+use std::{fs, io};
 
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
@@ -46,6 +46,7 @@ use crate::pull_request::{
 use crate::start::merge;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
+use crate::text::plain;
 use crate::worktree;
 
 /// How often GitHub is asked about the pull requests and the issues of a project.
@@ -541,7 +542,22 @@ impl Round<'_> {
                 .log_tries
                 .entry((self.project.clone(), job))
                 .or_default();
-            if check.log.is_some() || *tries >= LOG_TRIES {
+            if let Some(log) = &check.log {
+                // This daemon has not kept it, and an older Nook kept what the job wrote.
+                if *tries == 0 {
+                    *tries = 1;
+                    if let Err(error) = fs::read(log).and_then(|text| keep_log(log, &text)) {
+                        tracing::warn!(
+                            task = %id,
+                            job,
+                            error = %error,
+                            "could not make the log of a job plain text"
+                        );
+                    }
+                }
+                continue;
+            }
+            if *tries >= LOG_TRIES {
                 continue;
             }
             *tries += 1;
@@ -598,10 +614,13 @@ fn detail_of(error: Error) -> String {
     }
 }
 
-/// Writes the end of `log` to `path`.
+/// Writes the end of `log` to `path`, as plain text: people and agents are told the path and
+/// print the file, and anyone whose code the job ran can write to its log.
 fn keep_log(path: &Path, log: &[u8]) -> io::Result<()> {
+    let text = plain(&String::from_utf8_lossy(log));
+    let from = text.ceil_char_boundary(text.len().saturating_sub(LOG_LIMIT));
     private::create_parent(path)?;
-    private::replace(path, &log[log.len().saturating_sub(LOG_LIMIT)..])
+    private::replace(path, &text.as_bytes()[from..])
 }
 
 #[cfg(test)]

@@ -663,41 +663,35 @@ impl App {
         let Some(talk) = &mut self.talk else {
             return;
         };
-        let size = size_of(screen).or(talk.size);
-        if let Some(size) = size.filter(|_| talk.size != size) {
-            match talk.size {
-                None => self.to_session.push(Command::Open {
-                    number: talk.number,
-                    project: self.spaces.shown().project.clone(),
-                    task: talk.task,
-                    size,
-                }),
-                // The way to the agent may not be open before.
-                Some(_) if !talk.is_open() => return,
-                Some(_) => {
-                    talk.turn.stirred(now);
-                    self.to_session.push(Command::Resize(size));
-                }
-            }
-            talk.size = Some(size);
-        }
+        let Some(size) = size_of(screen).or(talk.size) else {
+            return;
+        };
         let space = self.spaces.shown();
         let overview = space.live.task(talk.task);
-        if let (Some(lost), Link::Live) = (&mut talk.lost, &space.link) {
-            if !overview.is_some_and(is_open) {
+        let opens = match (&mut talk.lost, &space.link) {
+            (None, _) => talk.size.is_none(),
+            (Some(_), Link::Live) if !overview.is_some_and(is_open) => {
                 (talk.phase, talk.lost) = (Phase::Ended, None);
-            } else if let Some(size) = talk.size
-                && lost.since.is_some()
-                && !is_within(lost.since, AGAIN_AFTER, now)
-            {
-                lost.since = None;
-                self.to_session.push(Command::Open {
-                    number: talk.number,
-                    project: space.project.clone(),
-                    task: talk.task,
-                    size,
-                });
+                false
             }
+            (Some(lost), Link::Live) if !is_within(lost.since, AGAIN_AFTER, now) => {
+                lost.since.take().is_some()
+            }
+            (Some(_), _) => false,
+        };
+        if opens {
+            self.to_session.push(Command::Open {
+                number: talk.number,
+                project: space.project.clone(),
+                task: talk.task,
+                size,
+            });
+            talk.size = Some(size);
+        } else if talk.is_open() && talk.lost.is_none() && talk.size != Some(size) {
+            // Before there is a way to the agent, it would not get the size. So this waits.
+            talk.turn.stirred(now);
+            self.to_session.push(Command::Resize(size));
+            talk.size = Some(size);
         }
         let is_active = overview.is_some_and(|overview| {
             let state = overview.state;
@@ -1396,6 +1390,69 @@ mod tests {
         app.to_session.clear();
         press(&mut app, KeyCode::Char('q'));
         assert_eq!(typed(&mut app), b"q");
+    }
+
+    /// Draws the conversation on a screen of `size`. Returns the size of the area where the
+    /// agent is drawn, and what was sent to the session.
+    fn resize(app: &mut App, size: (u16, u16)) -> (TerminalSize, Vec<Command>) {
+        app.to_session.clear();
+        render(app, size.0, size.1);
+        let area = app.hits.text(Place::Agent).unwrap();
+        let area = super::size_of(area).unwrap();
+        (area, std::mem::take(&mut app.to_session))
+    }
+
+    /// The size with which `commands` open the session, which is all that they do.
+    fn opened_with(commands: &[Command]) -> TerminalSize {
+        let [Command::Open { size, .. }] = commands else {
+            panic!("{commands:?}");
+        };
+        *size
+    }
+
+    #[test]
+    fn a_lost_agent_is_attached_again_after_a_resize_that_it_could_not_get() {
+        for finishes in [false, true] {
+            let mut app = board();
+            app.spaces.shown_mut().select(id(5));
+            app.talk_to_current();
+            let (first, commands) = resize(&mut app, SIZE);
+            assert_eq!(opened_with(&commands), first);
+            if finishes {
+                tell(&mut app, What::Message(Response::SessionResized(first)));
+                press(&mut app, control('g'));
+                press(&mut app, KeyCode::Char('f'));
+            }
+            // The agent has not started, or its session ends.
+            let (second, commands) = resize(&mut app, (200, 60));
+            assert_eq!(commands, [], "finishes: {finishes}");
+
+            tell(&mut app, What::Lost("gone".to_owned()));
+            app.clock += AGAIN_AFTER;
+            app.settle_talk();
+
+            assert_eq!(opened_with(&app.to_session), second, "finishes: {finishes}");
+        }
+    }
+
+    #[test]
+    fn a_resize_while_a_lost_agent_is_attached_again_reaches_it_afterwards() {
+        let mut app = talk("ready");
+        tell(&mut app, What::Lost("gone".to_owned()));
+        let (_, commands) = resize(&mut app, (200, 60));
+        assert_eq!(commands, [], "nobody would get it");
+        app.clock += AGAIN_AFTER;
+        app.settle_talk();
+        let given = opened_with(&app.to_session);
+
+        let (wanted, commands) = resize(&mut app, (100, 30));
+        assert_ne!(wanted, given);
+        assert_eq!(commands, [], "nobody would get it");
+        tell(&mut app, What::Message(Response::SessionResized(given)));
+        app.settle_talk();
+        app.settle_talk();
+
+        assert_eq!(app.to_session, [Command::Resize(wanted)], "once is enough");
     }
 
     #[test]

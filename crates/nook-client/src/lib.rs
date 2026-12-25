@@ -3,6 +3,7 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+mod hint;
 mod patience;
 mod refusal;
 pub mod ssh;
@@ -37,6 +38,7 @@ pub use patience::NotWanted;
 use patience::Patience;
 pub use refusal::{Refusal, unexpected};
 pub use ssh::Address;
+use ssh::Host;
 pub use task_text::TextReader;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
@@ -58,6 +60,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(20);
 #[derive(Debug)]
 pub struct Connection {
     reader: BufReader<UnixStream>,
+    /// The machine of the daemon, if it is another one.
+    host: Option<Host>,
     /// The protocol version the daemon speaks.
     pub protocol: u32,
     /// The version of nook the daemon runs.
@@ -83,7 +87,7 @@ impl Connection {
         goes_on: impl FnMut() -> bool,
     ) -> anyhow::Result<Response> {
         let answer = Patience::for_answer(request).exchange(&mut self.reader, request, goes_on);
-        answer.map_err(|error| {
+        let answer = answer.map_err(|error| {
             // It is not sent again, because the daemon may have done it.
             let what = if has_hung_up(&error) {
                 "the daemon stopped before it answered; check what was done, and try again"
@@ -93,6 +97,13 @@ impl Connection {
                 "could not talk to the daemon"
             };
             anyhow::Error::new(error).context(what)
+        })?;
+        Ok(match (answer, &self.host) {
+            (Response::Error { code, message }, Some(host)) => {
+                let message = host.commands_in(&message);
+                Response::Error { code, message }
+            }
+            (answer, _) => answer,
         })
     }
 
@@ -495,6 +506,7 @@ fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     match response {
         Response::Welcome { protocol, version } => Ok(Attempt::Ready(Connection {
             reader,
+            host: None,
             protocol,
             version,
         })),
@@ -683,6 +695,7 @@ mod tests {
             daemon.shutdown(Shutdown::Write).unwrap();
             let mut connection = Connection {
                 reader: BufReader::new(client),
+                host: None,
                 protocol: 0,
                 version: String::new(),
             };

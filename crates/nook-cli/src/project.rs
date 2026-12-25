@@ -149,8 +149,9 @@ fn stop(
         other => return Err(client::unexpected(other)),
     };
     println!(
-        "stopped the project \"{}\", {HOW_TO_START}",
-        one_line(project.display_name.as_str())
+        "stopped the project \"{}\", {}",
+        one_line(project.display_name.as_str()),
+        host::commands_in(daemon, HOW_TO_START)
     );
     if stop.by == StoppedBy::Nook {
         println!("it was stopped already: {}", one_line(&stop.to_string()));
@@ -188,9 +189,10 @@ fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     }
     println!(
         "removed the project \"{}\"\n\
-         Its repository {} and its tasks are kept. To get it back, run `nook init` there.",
+         Its repository {} and its tasks are kept. To get it back, run {} there.",
         one_line(project.display_name.as_str()),
-        one_line(&project.git_dir.to_string_lossy())
+        one_line(&project.git_dir.to_string_lossy()),
+        host::commands_in(daemon, "`nook init`")
     );
     Ok(())
 }

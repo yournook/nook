@@ -1,7 +1,7 @@
 //! `nook --host`: work with the daemon of another machine, over SSH.
 
 use std::fs::File;
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
@@ -118,31 +118,40 @@ pub fn wait(
                 Ok(Attempt::Ready(connection)) => break connection,
                 // The network may come back. If it is something else, such as a key that has to
                 // be unlocked, only the user can help.
-                Err(error) => {
-                    let why = format!("{error:#}");
-                    if why != said {
-                        eprintln!("{why}; trying again");
-                        said = why;
-                    }
-                    thread::sleep(RETRY);
-                }
+                Err(error) => rest(format!("{error:#}"), &mut said),
                 Ok(_) => return Err(lost),
             }
         };
     }
 }
 
+/// Waits before the next try, and says `why` there has to be one, unless that is what was
+/// `said` last.
+fn rest(why: String, said: &mut String) {
+    if why != *said {
+        eprintln!("{why}; trying again");
+        *said = why;
+    }
+    thread::sleep(RETRY);
+}
+
 /// Sends `interrupt`, which stops the agent of a task. If another machine cannot be reached
-/// now, this goes on trying, and [`wait`] says why it cannot.
+/// now, this says why and goes on trying, also while the connection of [`wait`] is fine.
 pub fn interrupt(daemon: &Address, interrupt: &Request) -> anyhow::Result<()> {
+    let mut said = String::new();
     loop {
         let answer = client::connect(daemon).and_then(|mut it| it.request(interrupt));
-        match (answer, daemon) {
-            (Ok(Response::InterruptRequested), _) => return Ok(()),
-            (Ok(other), _) => return Err(client::unexpected(other)),
-            (Err(_), Address::Ssh(_)) => thread::sleep(RETRY),
-            (Err(error), Address::Local(_)) => return Err(error),
+        let error = match answer {
+            Ok(Response::InterruptRequested) => return Ok(()),
+            Ok(other) => return Err(client::unexpected(other)),
+            Err(error) => error,
+        };
+        let stays = Failure::stays(&error) || Refusal::is_reason_of(&error);
+        if stays || matches!(daemon, Address::Local(_)) {
+            return Err(error);
         }
+        // `wait` can say the same about its own connection.
+        rest(format!("could not interrupt yet: {error:#}"), &mut said);
     }
 }
 
@@ -150,7 +159,16 @@ pub fn interrupt(daemon: &Address, interrupt: &Request) -> anyhow::Result<()> {
 pub fn command_for(daemon: &Address, arguments: &str) -> String {
     match daemon {
         Address::Local(_) => format!("nook {arguments}"),
-        Address::Ssh(host) => format!("nook --host {host} {arguments}"),
+        Address::Ssh(host) => host.command(arguments),
+    }
+}
+
+/// `text`, which Nook wrote, with each command that it names in backticks as [`command_for`]
+/// gives it.
+pub fn commands_in(daemon: &Address, text: &str) -> String {
+    match daemon {
+        Address::Local(_) => text.to_owned(),
+        Address::Ssh(host) => host.commands_in(text),
     }
 }
 
@@ -184,18 +202,35 @@ pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
     let mut to_daemon = daemon.try_clone()?;
     thread::spawn(move || {
         // The end of either side ends the bridge. The daemon may still have an answer.
-        let _ = io::copy(&mut input, &mut to_daemon);
+        let _ = pass_on(&mut input, &mut to_daemon);
         let _ = to_daemon.shutdown(Shutdown::Write);
         thread::sleep(linger);
         std::process::exit(0);
     });
-    let _ = io::copy(&mut &daemon, &mut output);
+    let _ = pass_on(&mut &daemon, &mut output);
     Ok(ExitCode::SUCCESS)
+}
+
+/// Writes each piece that comes from `from` to `to` at once, until the end of either.
+///
+/// Not `io::copy`, which uses `splice` on Linux between a socket and a pipe. That waits for the
+/// next bytes of the socket while it holds the lock of the pipe, so `sshd` could not read the
+/// answer that is in the pipe already until the bridge ends.
+fn pass_on(from: &mut impl Read, to: &mut impl Write) -> io::Result<()> {
+    let mut buffer = [0; 16 * 1024];
+    loop {
+        match from.read(&mut buffer) {
+            Ok(0) => return Ok(()),
+            Ok(read) => to.write_all(&buffer[..read])?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::io::{self, BufRead as _, BufReader, Read, Write as _};
     use std::os::unix::net::UnixListener;
     use std::path::Path;
     use std::thread;
@@ -207,7 +242,7 @@ mod tests {
     use nook_core::task::TaskId;
     use nook_test_support::TempHome;
 
-    use super::{command_for, in_home, wait};
+    use super::{command_for, commands_in, in_home, pass_on, wait};
 
     #[test]
     fn a_command_that_nook_names_is_for_the_same_machine() {
@@ -215,6 +250,41 @@ mod tests {
         let there = Host::new("build", &nook).unwrap().into();
         assert_eq!(command_for(&(&nook).into(), "status"), "nook status");
         assert_eq!(command_for(&there, "status"), "nook --host build status");
+        let text = "see `nook status`";
+        assert_eq!(commands_in(&(&nook).into(), text), text);
+        assert_eq!(commands_in(&there, text), "see `nook --host build status`");
+    }
+
+    /// Gives a byte and then the next error, again and again.
+    struct Failing {
+        errors: Vec<io::ErrorKind>,
+        fails: bool,
+    }
+
+    impl Read for Failing {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            let fails = self.fails;
+            self.fails = !fails;
+            if fails {
+                return Err(self.errors.remove(0).into());
+            }
+            buffer[0] = b'x';
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn an_interrupted_read_does_not_end_the_bridge_and_another_error_does() {
+        let mut from = Failing {
+            errors: vec![io::ErrorKind::Interrupted, io::ErrorKind::ConnectionReset],
+            fails: false,
+        };
+        let mut passed = Vec::new();
+
+        let error = pass_on(&mut from, &mut passed).unwrap_err();
+
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
+        assert_eq!(passed, b"xx");
     }
 
     #[test]

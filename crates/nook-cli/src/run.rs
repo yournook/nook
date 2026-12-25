@@ -325,6 +325,7 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
     let (daemon, connection) = (here.daemon.clone(), here.connection);
     let mut ended = spawn_blocking(move || host::wait(&daemon, connection, &wait));
     let mut interrupted = false;
+    let mut has_failed = false;
     // Until the daemon knows of the interrupt.
     let mut interrupting: Option<JoinHandle<anyhow::Result<()>>> = None;
     loop {
@@ -343,6 +344,7 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 // The task may have ended before. What is waited for says that.
                 if let Err(error) = told? {
                     eprintln!("could not interrupt task {id}: {error:#}");
+                    has_failed = true;
                 }
             }
             _ = interrupts.recv() => {
@@ -350,6 +352,13 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                     bail!(
                         "stopped waiting for task {id}, which may go on, because the daemon has \
                          not answered the interrupt"
+                    );
+                }
+                if has_failed {
+                    let stop = host::command_for(&here.daemon, &format!("task stop {id}"));
+                    bail!(
+                        "stopped waiting for task {id}, which may go on, because it could not be \
+                         interrupted; `{stop}` stops it"
                     );
                 }
                 if interrupted {

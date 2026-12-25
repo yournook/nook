@@ -94,6 +94,8 @@ pub enum Failure {
     NotInstalled(Host),
     /// The nook there does not know the bridge.
     TooOld(Host),
+    /// The nook here and the one there do not fit, with what to update.
+    Versions(String),
     /// Something else, with what `ssh` or the nook there said.
     Other(Host, String),
 }
@@ -107,12 +109,23 @@ impl fmt::Display for Failure {
                 "the nook on {host} is too old to be used from another machine; run \
                  `nook self update` there"
             ),
+            Self::Versions(what) => f.write_str(what),
             Self::Other(host, why) => write!(f, "could not reach nook on {host}: {why}"),
         }
     }
 }
 
 impl std::error::Error for Failure {}
+
+impl Failure {
+    /// Whether `error` is a failure that stays however often it is tried again, until a person
+    /// has done something about it. A network can come back by itself.
+    #[must_use]
+    pub fn stays(error: &anyhow::Error) -> bool {
+        let failure = error.downcast_ref();
+        failure.is_some_and(|failure| !matches!(failure, Self::Other(..)))
+    }
+}
 
 impl fmt::Display for Host {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -189,7 +202,7 @@ impl Host {
     }
 
     /// Runs the `install.sh` of the releases there, for the version of this nook. It says on
-    /// the terminal what it does.
+    /// the standard error what it does.
     ///
     /// # Errors
     ///
@@ -204,6 +217,8 @@ impl Host {
             // The login from before can be over if the user took long to agree.
             .args(["-o", "ControlMaster=auto", &self.name, &script(&install)])
             .stdin(Stdio::null())
+            // The standard output is for what the command prints, such as JSON.
+            .stdout(io::stderr())
             .status()
             .context("could not start ssh")?;
         ensure!(status.success(), "could not install nook on {self}");
@@ -221,7 +236,7 @@ impl Host {
             .output()
             .context("could not start ssh")?;
         if !output.status.success() {
-            let said = String::from_utf8_lossy(&output.stderr);
+            let said = self.commands_in(&String::from_utf8_lossy(&output.stderr));
             let status = output.status.to_string();
             let why = Some(said.trim()).filter(|said| !said.is_empty());
             bail!(
@@ -273,7 +288,14 @@ impl Host {
         }
         // Not zero, which is no timeout.
         let left = deadline.saturating_duration_since(Instant::now());
-        handshake(reader.into_inner(), left.max(Duration::from_millis(1)))
+        let attempt = handshake(reader.into_inner(), left.max(Duration::from_millis(1)))?;
+        Ok(match attempt {
+            Attempt::Ready(connection) => Attempt::Ready(Connection {
+                host: Some(self.clone()),
+                ..connection
+            }),
+            other => other,
+        })
     }
 
     /// What the end of `ssh` before the first answer means.
@@ -337,28 +359,37 @@ impl Host {
                 Attempt::Ready(connection) => return Ok(connection),
                 Attempt::OtherVersion {
                     daemon_protocol, ..
-                } if daemon_protocol > PROTOCOL_VERSION => bail!(
-                    "the daemon on {self} belongs to a newer nook: it speaks protocol \
-                     {daemon_protocol}, and the nook on this machine speaks protocol \
-                     {PROTOCOL_VERSION}. Update nook on this machine: run `nook self update`."
-                ),
+                } if daemon_protocol > PROTOCOL_VERSION => {
+                    let what = format!(
+                        "the daemon on {self} belongs to a newer nook: it speaks protocol \
+                         {daemon_protocol}, and the nook on this machine speaks protocol \
+                         {PROTOCOL_VERSION}. Update nook on this machine: run `nook self update`."
+                    );
+                    return Err(Failure::Versions(what).into());
+                }
                 Attempt::OtherVersion {
                     daemon_protocol,
                     active_tasks,
-                } if active_tasks > 0 => bail!(
-                    "the daemon on {self} belongs to an older nook: it speaks protocol \
-                     {daemon_protocol}, and the nook on this machine speaks protocol \
-                     {PROTOCOL_VERSION}. It has {active_tasks} active task(s) and goes on. \
-                     Update nook on {self}: run `nook self update` there. The new version \
-                     takes over when no task is active."
-                ),
+                } if active_tasks > 0 => {
+                    let what = format!(
+                        "the daemon on {self} belongs to an older nook: it speaks protocol \
+                         {daemon_protocol}, and the nook on this machine speaks protocol \
+                         {PROTOCOL_VERSION}. It has {active_tasks} active task(s) and goes on. \
+                         Update nook on {self}: run `nook self update` there. The new version \
+                         takes over when no task is active."
+                    );
+                    return Err(Failure::Versions(what).into());
+                }
                 Attempt::OtherVersion {
                     daemon_protocol, ..
-                } if has_started => bail!(
-                    "the nook on {self} is older: it speaks protocol {daemon_protocol}, and the \
-                     nook on this machine speaks protocol {PROTOCOL_VERSION}. Update nook on \
-                     {self}: run `nook self update` there."
-                ),
+                } if has_started => {
+                    let what = format!(
+                        "the nook on {self} is older: it speaks protocol {daemon_protocol}, and \
+                         the nook on this machine speaks protocol {PROTOCOL_VERSION}. Update nook \
+                         on {self}: run `nook self update` there."
+                    );
+                    return Err(Failure::Versions(what).into());
+                }
                 Attempt::NotRunning | Attempt::Stopping if has_started => {
                     bail!("the daemon on {self} started, but stopped again")
                 }
@@ -404,6 +435,21 @@ fn control_path(nook: &NookDir) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_ssh_says_can_be_over_when_it_is_tried_again() {
+        let host = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+        for (failure, stays) in [
+            (Failure::NotInstalled(host.clone()), true),
+            (Failure::TooOld(host.clone()), true),
+            (Failure::Versions("update nook".to_owned()), true),
+            (Failure::Other(host, "no route".to_owned()), false),
+        ] {
+            let error = anyhow::Error::new(failure);
+            assert_eq!(Failure::stays(&error), stays, "{error:#}");
+        }
+        assert!(!Failure::stays(&anyhow::anyhow!("the disk is full")));
+    }
 
     #[test]
     fn a_name_that_ssh_would_take_for_an_option_is_refused() {

@@ -9,13 +9,14 @@ mod common;
 use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs::{self, DirBuilder, File};
-use std::io::{BufRead as _, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, Read, Write as _};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::{DirBuilderExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -174,6 +175,56 @@ impl Fixture {
         succeed(&self.run(args))
     }
 
+    /// `nook --host there` with `args` as a shell in a terminal reads them, so that they can
+    /// redirect something.
+    fn in_a_shell(&self, args: &str) -> Terminal {
+        let nook = self.command(&[]);
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", &format!("{NOOK} --host there {args}")]);
+        for (name, value) in nook.get_envs() {
+            match value {
+                Some(value) => shell.env(name, value),
+                None => shell.env_remove(name),
+            };
+        }
+        shell.current_dir(nook.get_current_dir().expect("it has one"));
+        Terminal::spawn(shell, &TerminalOptions::default())
+    }
+
+    /// `nook run --wait`, whose task runs.
+    fn wait_for_a_task(&self) -> Waiting {
+        let mut nook = self
+            .command(&["run", "--wait", "do it"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("nook should run");
+        let said = lines_of(nook.stderr.take().expect("it is a pipe"));
+        let waiting = Waiting { nook, said };
+        wait_until(LONG, || {
+            // There may be no task yet.
+            let status = self.run(&["status", "1"]);
+            let said = String::from_utf8_lossy(&status.stdout).into_owned();
+            said.starts_with("task 1 running").then_some(()).ok_or(said)
+        });
+        waiting
+    }
+
+    /// Puts `script` in the place of the nook on the other machine, which is there all the
+    /// time.
+    fn replace_nook(&self, script: &str) {
+        let next = self.there.path().join("next-nook");
+        write_executable(&next, &format!("#!/bin/sh\n{script}\n"));
+        // The script looks for its body beside the name with which it is called.
+        let nook = self.nook_there();
+        for (from, to) in [
+            (next.with_extension("body"), nook.with_extension("body")),
+            (next, nook),
+        ] {
+            fs::rename(from, to).expect("it should be replaced");
+        }
+    }
+
     fn with_a_project() -> Self {
         let fixture = Self::new();
         fixture.add_project();
@@ -212,6 +263,61 @@ impl Fixture {
             let is_there = status.starts_with(&format!("task 1 {state}"));
             is_there.then_some(()).ok_or(status)
         });
+    }
+}
+
+/// The lines that come from `output`, so that a test can wait for one with a limit.
+fn lines_of(output: impl Read + Send + 'static) -> Receiver<String> {
+    let (sender, lines) = mpsc::channel();
+    thread::spawn(move || {
+        for line in BufReader::new(output).lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                return;
+            }
+        }
+    });
+    lines
+}
+
+/// A `nook run --wait`, which does not outlive its test.
+struct Waiting {
+    nook: Child,
+    /// What it says on the standard error.
+    said: Receiver<String>,
+}
+
+impl Waiting {
+    #[track_caller]
+    fn next_line(&self) -> String {
+        self.said.recv_timeout(LONG).expect("it says something")
+    }
+
+    #[track_caller]
+    fn press_ctrl_c(&self) {
+        kill_process(Pid::from_child(&self.nook), Signal::INT).expect("nook should run");
+    }
+
+    #[track_caller]
+    fn interrupt(&self) {
+        self.press_ctrl_c();
+        // It may have said before that the connection was lost.
+        while !self.next_line().starts_with("interrupting task 1") {}
+    }
+
+    #[track_caller]
+    fn end(&mut self) -> ExitStatus {
+        wait_until(LONG, || {
+            let status = self.nook.try_wait().expect("it is a child");
+            status.ok_or("nook still runs")
+        })
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        // Both fail only if it has ended.
+        let _ = self.nook.kill();
+        let _ = self.nook.wait();
     }
 }
 
@@ -376,31 +482,168 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
 fn an_interrupt_without_a_network_arrives_once_there_is_one() {
     let fixture = Fixture::with_a_project();
     let _stop = StopDaemon(&fixture.there);
-    let mut wait = fixture
-        .command(&["run", "--wait", "do it"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("nook should run");
-    wait_until(LONG, || {
-        // There may be no task yet.
-        let status = fixture.run(&["status", "1"]);
-        let said = String::from_utf8_lossy(&status.stdout).into_owned();
-        said.starts_with("task 1 running").then_some(()).ok_or(said)
-    });
+    let mut wait = fixture.wait_for_a_task();
     fixture.cut();
-    let stderr = BufReader::new(wait.stderr.take().expect("it is a pipe"));
-    let mut said = stderr.lines().map(|line| line.expect("it is text"));
-    assert!(said.any(|line| line.ends_with("trying again")));
+    while !wait.next_line().ends_with("trying again") {}
 
-    kill_process(Pid::from_child(&wait), Signal::INT).expect("nook should run");
-    assert!(said.any(|line| line.starts_with("interrupting task 1")));
+    wait.interrupt();
     fixture.join();
 
     // The agent would work without an end.
-    let status = wait.wait().expect("nook should end");
-    assert!(!status.success());
+    assert!(!wait.end().success());
     fixture.wait_for_status("error");
+}
+
+#[test]
+fn an_interrupt_says_why_it_does_not_arrive_while_the_connection_of_the_wait_is_fine() {
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    let mut wait = fixture.wait_for_a_task();
+    let tries = fixture.there.path().join("tries");
+    let fail_with = |why: &str| {
+        let tries = tries.display();
+        fixture.replace_nook(&format!("echo >> {tries}\necho {why} >&2\nexit 1"));
+    };
+    let expected = |why: &str| {
+        format!("could not interrupt yet: could not reach nook on there: {why}; trying again")
+    };
+
+    fail_with("the disk is full");
+    wait.interrupt();
+    assert_eq!(wait.next_line(), expected("the disk is full"));
+    wait_until(LONG, || {
+        let tries = fs::read_to_string(&tries).unwrap_or_default();
+        (tries.lines().count() > 1).then_some(()).ok_or(tries)
+    });
+    // It did not say the same again.
+    fail_with("the disk is broken");
+    assert_eq!(wait.next_line(), expected("the disk is broken"));
+
+    fixture.replace_nook(&format!("exec {NOOK} \"$@\""));
+    assert!(!wait.end().success());
+    fixture.wait_for_status("error");
+}
+
+#[test]
+fn an_interrupt_that_another_try_cannot_help_ends_with_the_reason() {
+    for (script, why) in [
+        ("exit 127", "nook is not installed on there"),
+        (
+            "echo Welcome",
+            "something else than nook answered on there; the startup files",
+        ),
+    ] {
+        let fixture = Fixture::with_a_project();
+        let _stop = StopDaemon(&fixture.there);
+        let mut wait = fixture.wait_for_a_task();
+        fixture.replace_nook(script);
+
+        wait.interrupt();
+
+        let said = wait.next_line();
+        let expected = format!("could not interrupt task 1: {why}");
+        assert!(said.starts_with(&expected), "{said}");
+        // The task goes on, and so does the wait for it.
+        fixture.finish();
+        assert_eq!(wait.end().code(), Some(6));
+    }
+}
+
+#[test]
+fn who_stops_waiting_after_a_failed_interrupt_learns_that_the_task_may_go_on() {
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    let mut wait = fixture.wait_for_a_task();
+    fixture.replace_nook("exit 127");
+    wait.interrupt();
+    let said = wait.next_line();
+    assert!(said.starts_with("could not interrupt task 1"), "{said}");
+
+    wait.press_ctrl_c();
+
+    assert_eq!(
+        wait.next_line(),
+        "Error: stopped waiting for task 1, which may go on, because it could not be interrupted; \
+         `nook --host there task stop 1` stops it"
+    );
+    assert!(!wait.end().success());
+}
+
+#[test]
+fn each_command_that_a_command_names_is_for_the_other_machine() {
+    #[track_caller]
+    fn assert_names(said: &str, commands: &[&str]) {
+        for command in commands {
+            let named = format!("`nook --host there {command}`");
+            assert!(said.contains(&named), "{named}: {said}");
+        }
+        assert!(!said.contains("`nook task"), "{said}");
+        assert!(!said.contains("`nook project"), "{said}");
+        assert!(!said.contains("`nook status"), "{said}");
+    }
+
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    fixture.nook(&["run", "one"]);
+    fixture.nook(&["run", "--after", "1", "two"]);
+
+    let refusal = fail(&fixture.run(&["task", "stop", "2"]));
+    assert_names(&refusal, &["task drop 2"]);
+    let refusal = fail(&fixture.run(&["project", "remove"]));
+    assert_names(&refusal, &["task stop <task-id>", "task drop <task-id>"]);
+
+    fixture.wait_for_status("running");
+    fixture.nook(&["task", "stop", "1"]);
+    fixture.nook(&["task", "drop", "1"]);
+    let details = fixture.nook(&["status", "2"]);
+    assert_names(&details, &["task change 2 --not-after 1", "task drop 2"]);
+
+    let stopped = fixture.nook(&["project", "stop"]);
+    assert_names(&stopped, &["project start"]);
+    let list = fixture.nook(&["status"]);
+    assert_names(&list, &["project start", "status --closed"]);
+
+    // What works only there is not for this machine either.
+    fixture.nook(&["task", "drop", "2"]);
+    let removed = fixture.nook(&["project", "remove"]);
+    assert!(removed.contains("run `nook init` on there"), "{removed}");
+    let unknown = fail(&fixture.run(&["status"]));
+    assert!(unknown.contains("run `nook init` on there"), "{unknown}");
+}
+
+#[test]
+fn a_bridge_passes_on_each_answer_while_the_connection_stays_open() {
+    let home = TempHome::new();
+    fs::create_dir(home.nook_dir()).expect("the directory should be created");
+    let listener = UnixListener::bind(home.nook_dir().join("daemon.sock")).expect("it should bind");
+    let mut bridge = home.command(NOOK);
+    let mut bridge = bridge
+        .args(["daemon", "bridge"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("nook should run");
+    let mut input = bridge.stdin.take().expect("it is a pipe");
+    let answers = lines_of(bridge.stdout.take().expect("it is a pipe"));
+    let (daemon, _) = listener.accept().expect("the bridge should connect");
+    let set = daemon.set_read_timeout(Some(LONG));
+    set.expect("the limit should be set");
+    let mut requests = BufReader::new(&daemon);
+
+    for round in ["first", "second"] {
+        writeln!(input, "ask for the {round}").expect("the bridge should read");
+        let mut request = String::new();
+        let read = requests.read_line(&mut request);
+        read.expect("the request should come");
+        assert_eq!(request, format!("ask for the {round}\n"));
+        writeln!(&daemon, "the {round}").expect("the bridge should read");
+        // If this fails, the end of the connection ends the bridge.
+        let answer = answers.recv_timeout(LONG);
+        assert_eq!(answer, Ok(format!("the {round}")));
+    }
+
+    drop(daemon);
+    assert!(bridge.wait().expect("it is a child").success());
 }
 
 #[test]
@@ -570,10 +813,31 @@ fn installable() -> Fixture {
     let fixture = Fixture::without_nook();
     let curl = format!(
         "#!/bin/sh\necho \"$@\" > ~/asked\n\
-         echo 'mkdir -p ~/.local/bin; ln -s {NOOK} ~/.local/bin/nook; echo $NOOK_VERSION > ~/version'\n"
+         echo 'mkdir -p ~/.local/bin; ln -s {NOOK} ~/.local/bin/nook; echo $NOOK_VERSION > ~/version; \
+         echo installed nook'\n"
     );
     write_executable(&fixture.there.path().join("bin/curl"), &curl);
     fixture
+}
+
+#[test]
+fn what_the_installation_prints_is_no_part_of_the_output_of_the_command() {
+    let fixture = installable();
+    fixture.add_project();
+    let _stop = StopDaemon(&fixture.there);
+
+    let mut terminal = fixture.in_a_shell("status --json > out.json");
+    terminal.wait_for_text(LONG, "[y/N]");
+    terminal.send(b"y\r");
+
+    let status = terminal.wait_for_exit(LONG);
+    let screen = terminal.screen_text();
+    assert_eq!(status.code(), Some(0), "{screen}");
+    assert!(screen.contains("installed nook"), "{screen}");
+    let printed = fs::read_to_string(fixture.here.path().join("repo/out.json"));
+    let printed = printed.expect("the shell created it");
+    let json: serde_json::Value = serde_json::from_str(&printed).expect(&printed);
+    assert_eq!(json["project"], "app");
 }
 
 #[test]
@@ -588,17 +852,7 @@ fn nook_is_installed_on_the_other_machine_only_after_a_yes() {
     assert!(!said.contains("[y/N]"), "{said}");
     // The question would not be seen, or nobody would answer it.
     for redirected in ["2> said", "2> said < /dev/null", "< /dev/null"] {
-        let nook = fixture.command(&["status"]);
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", &format!("{NOOK} --host there status {redirected}")]);
-        for (name, value) in nook.get_envs() {
-            match value {
-                Some(value) => shell.env(name, value),
-                None => shell.env_remove(name),
-            };
-        }
-        shell.current_dir(nook.get_current_dir().expect("it has one"));
-        let mut terminal = Terminal::spawn(shell, &TerminalOptions::default());
+        let mut terminal = fixture.in_a_shell(&format!("status {redirected}"));
         assert_eq!(terminal.wait_for_exit(LONG).code(), Some(1));
         let file = fs::read_to_string(fixture.here.path().join("repo/said"));
         let said = terminal.screen_text() + &file.unwrap_or_default();

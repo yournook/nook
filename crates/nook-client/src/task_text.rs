@@ -163,6 +163,7 @@ mod tests {
         std::mem::forget(daemon);
         Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         }
@@ -240,6 +241,7 @@ mod tests {
             .unwrap();
         let mut connection = Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         };
@@ -271,6 +273,7 @@ mod tests {
         daemon.write_all(answers.as_bytes()).unwrap();
         let mut connection = Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         };

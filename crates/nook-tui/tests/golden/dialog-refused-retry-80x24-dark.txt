@@ -4,7 +4,7 @@
  ┃│                                                                          │┃
  ┃│ The agent goes on from what is there.                                    │┃
  ┃│ It gets what you asked for before, and then what you write here.         │┃
- ┃│ An empty field gives it only the first prompt again.                     │┃
+ ┃│ An empty field gives it the first prompt, or what no agent got yet.      │┃
  ┃│  Try again                                                               │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
@@ -104,16 +104,24 @@
 6:24-24 on panel
 6:25-26 dim on panel
 6:27-27 on panel
-6:28-31 dim on panel
-6:32-32 on panel
-6:33-35 dim on panel
-6:36-36 on panel
-6:37-41 dim on panel
-6:42-42 on panel
-6:43-48 dim on panel
-6:49-49 on panel
-6:50-55 dim on panel
-6:56-76 on panel
+6:28-30 dim on panel
+6:31-31 on panel
+6:32-36 dim on panel
+6:37-37 on panel
+6:38-44 dim on panel
+6:45-45 on panel
+6:46-47 dim on panel
+6:48-48 on panel
+6:49-52 dim on panel
+6:53-53 on panel
+6:54-55 dim on panel
+6:56-56 on panel
+6:57-61 dim on panel
+6:62-62 on panel
+6:63-65 dim on panel
+6:66-66 on panel
+6:67-70 dim on panel
+6:71-76 on panel
 6:77-77 blue on panel
 6:78-78 red
 7:1-1 red

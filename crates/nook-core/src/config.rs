@@ -218,6 +218,11 @@ impl Agent {
         ))
     }
 
+    /// Whether the agent can get a prompt. `talks` says whether the user talks to it.
+    pub(crate) fn takes_prompt(&self, talks: bool) -> bool {
+        !talks || self.check_interactive(true).is_ok()
+    }
+
     /// Checks that the agent can run interactively, and that it gets the prompt if
     /// there is one.
     ///

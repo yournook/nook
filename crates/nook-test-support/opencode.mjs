@@ -87,4 +87,8 @@ async function run() {
   const file = join(dir, "results.json");
   writeFileSync(`${file}.${process.pid}`, JSON.stringify(results));
   renameSync(`${file}.${process.pid}`, file);
+  if (existsSync(join(dir, "failure"))) {
+    console.log(readFileSync(join(dir, "failure"), "utf8"));
+    process.exitCode = 1;
+  }
 }

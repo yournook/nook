@@ -6,7 +6,7 @@
   │ The usage limit ends 11:00. A run before that stops again.               │
   │ The agent goes on from what is there.                                    │
   │ It gets what you asked for before, and then what you write here.         │
-  │ An empty field gives it only the first prompt again.                     │
+  │ An empty field gives it the first prompt, or what no agent got yet.      │
   │  The last run stopped at a usage limit. What it changed is still in      │
   │  the worktree. Look at that first, and go on from there.                 │
   │                                                                          │
@@ -77,11 +77,15 @@
 8:13-17 dim
 8:19-23 dim
 8:25-26 dim
-8:28-31 dim
-8:33-35 dim
-8:37-41 dim
-8:43-48 dim
-8:50-55 dim
+8:28-30 dim
+8:32-36 dim
+8:38-44 dim
+8:46-47 dim
+8:49-52 dim
+8:54-55 dim
+8:57-61 dim
+8:63-65 dim
+8:67-70 dim
 8:77-77 bold
 9:2-2 bold
 9:77-77 bold

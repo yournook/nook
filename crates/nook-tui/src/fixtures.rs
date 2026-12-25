@@ -363,6 +363,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         runs: 1,
         back_in_run: None,
         settled_in_run: None,
+        cannot_resume: None,
         gate_runs_since: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),

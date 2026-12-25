@@ -150,6 +150,9 @@ pub struct Hook {
     /// How the agent is told the answer. It must never give the agent a permission that it
     /// does not have.
     pub tell: fn(&Answer) -> Told,
+    /// Whether an agent that works can still never run it, for a usual reason such as something
+    /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
+    pub is_often_silent: bool,
 }
 
 /// How `nook hook` ends.

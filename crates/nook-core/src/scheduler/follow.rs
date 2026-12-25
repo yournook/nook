@@ -543,16 +543,17 @@ impl Round<'_> {
                 .entry((self.project.clone(), job))
                 .or_default();
             if let Some(log) = &check.log {
-                // This daemon has not kept it, and an older Nook kept what the job wrote.
-                if *tries == 0 {
-                    *tries = 1;
-                    if let Err(error) = fs::read(log).and_then(|text| keep_log(log, &text)) {
-                        tracing::warn!(
+                // An older Nook kept what the job wrote.
+                if *tries < LOG_TRIES {
+                    *tries += 1;
+                    match fs::read(log).and_then(|text| keep_log(log, &text)) {
+                        Ok(()) => *tries = LOG_TRIES,
+                        Err(error) => tracing::warn!(
                             task = %id,
                             job,
                             error = %error,
                             "could not make the log of a job plain text"
-                        );
+                        ),
                     }
                 }
                 continue;

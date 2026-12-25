@@ -75,8 +75,12 @@ async fn a_log_that_an_older_nook_kept_with_colors_is_made_plain_once() {
     let colored = "\u{1b}[31mit broke\u{1b}[0m\n";
     fs::write(&log, colored).unwrap();
 
-    // Another daemon finds it.
+    // Another daemon finds it, and tries again if it cannot be read for a moment.
     fixture.memory = Some(Memory::default());
+    let away = log.with_extension("away");
+    fs::rename(&log, &away).unwrap();
+    fixture.round().await;
+    fs::rename(&away, &log).unwrap();
     fixture.round().await;
     assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
 

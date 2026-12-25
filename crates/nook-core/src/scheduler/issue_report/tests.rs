@@ -9,7 +9,7 @@ use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until};
 use tokio::sync::watch;
 use tokio::task::{JoinSet, spawn_blocking};
 
-use super::{Memory, Names};
+use super::{Memory, Names, without_reasons};
 use crate::activity::Session;
 use crate::changes;
 use crate::event::{
@@ -676,6 +676,52 @@ async fn a_project_without_readable_settings_shares_an_issue_also_by_a_newer_nam
         fixture.round().await;
         assert_eq!(fixture.github.issue_labels(7), RUNNING);
     }
+}
+
+/// The task of the unreadable project has not heard of the newer name.
+#[tokio::test]
+async fn a_project_without_readable_settings_keeps_the_label_of_an_issue_that_was_renamed() {
+    let mut fixture = Fixture::new(LABELS);
+    let (clone, mut store) = fixture.clone_project();
+    create_in(&mut store, 7);
+    fixture.round().await;
+    fixture.github.rename("yournook/renamed");
+    let new = create_renamed(&mut fixture.store());
+    fixture.round().await;
+
+    clone.write_nook_toml("[").commit("break it");
+    fixture.go(new, &[Running, Verifying, Passed]);
+    for _ in 0..2 {
+        fixture.round().await;
+        assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    }
+}
+
+#[tokio::test]
+async fn a_change_that_removes_no_label_asks_github_only_once() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    fixture.round().await;
+    let before = fixture.requests();
+
+    fixture.go(id, &[Running, Verifying]);
+    fixture.round().await;
+
+    let checked = says(1, "the changes are being checked");
+    assert_eq!(fixture.comments(7), [checked]);
+    assert_eq!(fixture.requests() - before, 1);
+}
+
+#[test]
+fn only_an_event_that_cannot_be_read_leaves_a_task_without_its_reasons() {
+    let id = TaskId::new(1).unwrap();
+    let unreadable = crate::Error::other("an unknown event");
+    assert!(without_reasons(id, unreadable).unwrap().is_empty());
+    let busy = crate::Error::EventStore {
+        what: "could not read".to_owned(),
+        source: "the database is locked".into(),
+    };
+    assert!(without_reasons(id, busy).is_err());
 }
 
 #[tokio::test]

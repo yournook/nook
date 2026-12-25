@@ -175,8 +175,10 @@ impl Scheduler {
         let mut found = Vec::new();
         let mut all = Sharers::default();
         let mut knows_all = true;
-        // The issues that have a task of which it is not known whether it needs a label.
-        let mut unsure = Vec::new();
+        // The numbers of the issues that have a task of which it is not known whether it needs a
+        // label. The repository can have been renamed since such a task heard of it, so it is
+        // not compared.
+        let mut unsure = HashSet::new();
         for project in registry.projects() {
             let earlier = all.tasks.len();
             let jobs = { self.tasks_with_issue(&project.name, &mut all) }
@@ -188,7 +190,7 @@ impl Scheduler {
             match jobs {
                 Ok(of_project) => found.extend(of_project),
                 Err(error) => {
-                    unsure.extend(all.tasks[earlier..].iter().map(|(issue, _)| issue.clone()));
+                    unsure.extend(all.tasks[earlier..].iter().map(|((_, number), _)| *number));
                     memory.keep(&before, &project.name);
                     tracing::error!(
                         project = project.name.as_str(),
@@ -200,9 +202,6 @@ impl Scheduler {
         }
         // Two projects can be clones of one repository, so an issue can have tasks of both.
         let Sharers { tasks, names } = all;
-        let unsure: HashSet<IssueKey> = { unsure.into_iter() }
-            .map(|(repository, number)| (names.of(&repository), number))
-            .collect();
         let mut sharers: HashMap<IssueKey, Vec<Key>> = HashMap::new();
         for ((repository, number), key) in tasks {
             let issue = (names.of(&repository), number);
@@ -222,7 +221,7 @@ impl Scheduler {
                 return false;
             }
             let pace = before.paces.get(&job.key).copied();
-            if !knows_all || unsure.contains(&job.issue) {
+            if !knows_all || unsure.contains(&job.number) {
                 job.change.keep_labels();
                 if job.report.has(&job.change) {
                     // Only a label is left to remove, which has to wait for the next round.
@@ -316,16 +315,7 @@ impl Scheduler {
             task.tell(activities.get(&task.id).copied());
             let key = (project.clone(), task.id);
             let signals = signals_of(&store, &task, &key, before, memory);
-            // An event that cannot be read is about this task alone, and that it needs a review
-            // is still known.
-            let signals = signals.unwrap_or_else(|error| {
-                tracing::error!(
-                    task = %task.id,
-                    error = describe(&error),
-                    "could not read why a task needs a review"
-                );
-                Vec::new()
-            });
+            let signals = signals.or_else(|error| without_reasons(task.id, error))?;
             let mut change = Change::of(&task, &signals);
             if writing != IssueWriting::CommentAndLabels {
                 change.label = None;
@@ -447,6 +437,21 @@ fn signals_of(
     let kinds = signals.kinds.clone();
     memory.signals.insert(key.clone(), signals);
     Ok(kinds)
+}
+
+/// What is known of the signals of the task `id` after this `error`. An event that cannot be read
+/// is about this task alone, and that it needs a review is still known. Any other error can be
+/// over in the next round, and until then the issue keeps the reasons that it has.
+fn without_reasons(id: TaskId, error: Error) -> Result<Vec<SignalKind>, Error> {
+    if matches!(error, Error::EventStore { .. }) {
+        return Err(error);
+    }
+    tracing::error!(
+        task = %id,
+        error = describe(&error),
+        "could not read why a task needs a review"
+    );
+    Ok(Vec::new())
 }
 
 #[cfg(test)]

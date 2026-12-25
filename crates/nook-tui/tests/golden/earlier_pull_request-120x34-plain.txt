@@ -28,10 +28,10 @@
     ┃╰────────────────│  enter push and open   esc cancel   tab next                             │────────────────╯┃   │
     ┃  U Update   p Op╰──────────────────────────────────────────────────────────────────────────╯                 ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   D drop                                        j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   U update   p pull request   D drop   n new   o task
+  space keys   enter open   i talk   U update   p pull request   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -302,6 +302,7 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
+30:39-39 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim
@@ -333,6 +334,8 @@
 33:65-65 dim
 33:67-70 dim
 33:74-74 dim
-33:76-78 dim
-33:82-82 dim
-33:84-87 dim
+33:76-81 dim
+33:85-85 dim
+33:87-89 dim
+33:93-93 dim
+33:95-98 dim

@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -264,9 +264,5 @@
 23:61-61 on panel
 23:62-62 on surface
 23:63-63 yellow on surface bold
-23:64-68 on surface
-23:69-69 on panel
-23:70-70 on surface
-23:71-71 yellow on surface bold
-23:72-77 on surface
-23:78-79 on panel
+23:64-71 on surface
+23:72-79 on panel

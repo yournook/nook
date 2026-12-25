@@ -6,7 +6,7 @@
   │ Gates                  │ O           Opens the PR or issue on GitHub.    │h
   │ Approve, reject, drop  │ P           Shows it here. Or click its #40.    │m
   │ Talking to the agent   │ review      If it asks for changes, or a check  │h
- W│ GitHub                 │             fails, the task needs you. t lets   │
+ W│ GitHub                 │             fails, the task needs you. f lets   │
   │ Issues                 │             the agent fix it, i talks to it.    │s
   │ Agents                 │ m           Merges it, once you confirm.        │m
   │ Keys                   │ X           Only closes it. The task stays.     │m

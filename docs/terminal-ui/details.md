@@ -13,7 +13,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md): goes on with the conversation, or starts one about a task that has stopped |
-| `a`, `r`, `s`, `C`, `t`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
+| `a`, `r`, `s`, `C`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `P` | Shows [the pull request or the issue](pull-requests.md#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |
@@ -72,6 +72,7 @@ The heading says how many operations Nook refused and how many others there were
 - **A long text before the prompt.** In the last run only its beginning is there, after `Nook added before the prompt, see the whole text:`, so that the start of your prompt stays in view. The next item in the list has the rest. The earlier runs have no such item, so nothing is cut there.
 - **The whole text.** If the agent of the last run got more than the prompt, `the whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
 - **A retry with a text.** The agent also got what you asked for before: the first prompt, with the text of the issue if there is one, and then what you added in earlier retries. Each part is under a heading that says what it is, and what you wrote last is at the end. This counts as text that Nook added before the prompt, so the whole text has all of it.
+- **A [resumed](resume.md) run** has the word `resumed` beside its agent. Before your text, Nook tells the agent how the task stands. For the last run, a line says so and the whole text has it. For an earlier run, it is there in full. If you wrote nothing, it says `It was resumed without a text from you.`, and what the agent got is below.
 - **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the first line says that the agent got another text, and the whole text is below the prompt.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
 - **A fix.** The line above the prompt says what was to be fixed, such as `Nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started.

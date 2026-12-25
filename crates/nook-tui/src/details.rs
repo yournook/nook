@@ -106,6 +106,8 @@ enum ItemId {
     RefusedEarlier(u32),
     /// Every operation of the agent of a run.
     Operations(u32),
+    /// What became of the gates before the agent of a run ended.
+    GatesDuring(u32),
     /// Another task that this one depends on, or that needs it.
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
@@ -736,8 +738,10 @@ impl Status {
         // It can have changed after the results were read, and is said here for every state.
         let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
         let more = Some(more).filter(|more| !more.is_empty());
-        let said = more.into_iter().chain(about).chain(retries(overview));
-        let said: Vec<String> = said.collect();
+        let results = details.reading.results.iter();
+        let by_itself = results.flat_map(|results| results.details.began_again.clone());
+        let said = { more.into_iter().chain(about) }.chain(retries(overview));
+        let said: Vec<String> = said.chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -763,7 +767,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
     let again = if is_planned {
         "next: the agent, by itself"
     } else if can_start(overview) {
-        "run again and talk go back"
+        "resume, retry, and talk go back"
     } else {
         "retry runs the agent"
     };
@@ -798,7 +802,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         TaskState::Failed => ("failed", again),
         TaskState::Error => ("stopped", again),
         TaskState::Cleaned => ("cleaned", ""),
-        TaskState::Dropped => ("dropped", "retry goes on from its branch"),
+        TaskState::Dropped => ("dropped", "resume and retry use its branch"),
         TaskState::Merged => ("merged", ""),
     };
     (name, next.to_owned())
@@ -2916,6 +2920,16 @@ mod tests {
             ..failed_with_retries(2, None)
         });
         assert_eq!(more, failed);
+    }
+
+    #[test]
+    fn the_details_say_why_nook_began_a_run_or_its_checks_by_itself() {
+        let overview = failed_with_retries(0, None);
+        let mut results = changed(results(&overview), &[], &[]);
+        results.details.began_again = vec!["resumed".to_owned(), "checked again".to_owned()];
+        let mut app = opened(overview, results, &named);
+        let [_, state] = header(&mut app);
+        assert!(state.contains(" · resumed · checked again"), "{state}");
     }
 
     #[test]

@@ -286,6 +286,20 @@ clean environment (`env -i HOME=... USER=... PATH=...`), with
   Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
   **source**. Nook must not register for `PermissionRequest` with an answer.
 
+A `Stop` hook that exits with code 0 and prints `{"decision": "block", "reason": "..."}`
+keeps the agent from ending, and the agent gets the reason and goes on. **docs** (hooks),
+**tried** with 2.1.358 and Nook in a home of its own: a gate that did not pass sent the
+agent back, it corrected the file, and the task passed in the same run. A reason of about
+34 KB, from eight gates, arrived complete. The gates with `during = true` rest on this
+([Gates before the agent ends](terminal-ui/gates.md#gates-before-the-agent-ends)). If a
+version ignores the answer, the agent ends as it would have.
+
+`last_assistant_message` in the input of `Stop` is the message with which the agent is about
+to end. **tried** with 2.1.358:
+`{"hook_event_name": "Stop", "stop_hook_active": false, "last_assistant_message": "I could not decide. ...", ...}`.
+After the agent was sent back, `--print` prints only its next one. So Nook keeps a note that it
+finds there. If a version does not have the field, only the last message counts.
+
 `--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
 working directory run even when `--allowedTools` does not name them. **tried**:
 `touch ran.txt` ran with only `Bash(echo *)` allowed. This matters for tests of
@@ -1722,7 +1736,8 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
-- Codex: hooks in the interactive program, in subagents, and for MCP tools, a real
+- Codex: what an answer to `Stop` does, so Nook does not send Codex back before it ends;
+  hooks in the interactive program, in subagents, and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and
   which files `codex app-server` leaves behind, whether hooks
   from `-c` reach a shared background server, and a commit in a linked worktree in the

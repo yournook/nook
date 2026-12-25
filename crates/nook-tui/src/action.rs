@@ -22,7 +22,9 @@ pub(crate) enum Action {
     Change,
     /// Let the agent fix what is wrong with the task or its pull request.
     Fix,
-    /// Run the agent again with the prompt of the task.
+    /// Let the agent go on in its last conversation, or retry if it cannot.
+    Resume,
+    /// Run the agent again in a new conversation.
     Retry,
     /// Bring in what the tasks that it needs have now, and run the gates again.
     Update,
@@ -38,12 +40,13 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
         Self::Change,
         Self::Fix,
+        Self::Resume,
         Self::Retry,
         Self::Update,
         Self::Recheck,
@@ -60,6 +63,7 @@ impl Action {
             Self::Reject => &[Trigger::Reject],
             Self::Stop => &[Trigger::Interrupted],
             Self::Fix => &[Trigger::Fix],
+            Self::Resume => &[Trigger::Resume],
             Self::Retry => &[Trigger::Retry],
             Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
@@ -90,25 +94,27 @@ impl Action {
         }
     }
 
-    /// The actions that are shown for a task. The dialog of a fix leads to another run
-    /// with the prompt of the task, which has the same key.
+    /// The actions that are shown for a task.
     pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
-        if all.contains(&Self::Fix) {
-            all.retain(|action| *action != Self::Retry);
+        if Self::Resume.is_beside_a_decision(overview) {
+            // In 80 columns the last ones have no room, and what decides about the result needs it.
+            all.retain(|action| *action != Self::Resume);
+            all.push(Self::Resume);
         }
         all
     }
 
+    /// Whether this is a resume of a task that has a result to decide about, such as one that
+    /// passed. It is one of the things that are done less often then.
+    pub(crate) fn is_beside_a_decision(self, overview: &Task) -> bool {
+        self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
+    }
+
     /// What `key` does to a task, or would do if the task allowed it.
-    pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
-        let mut of_key = Self::ALL.to_vec();
-        of_key.retain(|action| action.key() == key);
-        let mut possible = of_key.iter().copied();
-        possible
-            .find(|action| overview.is_some_and(|overview| action.is_possible(overview)))
-            .or(of_key.last().copied())
+    pub(crate) fn of_key(key: char) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.key() == key)
     }
 
     /// The key, as it is shown.
@@ -118,7 +124,9 @@ impl Action {
             Self::Reject => "r",
             Self::Stop => "s",
             Self::Change => "C",
-            Self::Fix | Self::Retry => "t",
+            Self::Fix => "f",
+            Self::Resume => "t",
+            Self::Retry => "T",
             Self::Update => "U",
             Self::Recheck => "c",
             Self::PullRequest => "p",
@@ -140,6 +148,7 @@ impl Action {
             Self::Stop => "stop",
             Self::Change => "change",
             Self::Fix => "fix",
+            Self::Resume => "resume",
             Self::Retry => "retry",
             Self::Update => "update",
             Self::Recheck => "recheck",
@@ -185,6 +194,7 @@ impl Action {
             Self::Stop => "stopped",
             Self::Change => "changed",
             Self::Fix => "fixed",
+            Self::Resume => "resumed",
             Self::Retry => "run again",
             Self::Update => "updated",
             Self::Recheck => "checked again",
@@ -200,7 +210,12 @@ impl Action {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
             Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
-            Self::Change | Self::Fix | Self::Retry | Self::Update | Self::Recheck => Hue::Blue,
+            Self::Change
+            | Self::Fix
+            | Self::Resume
+            | Self::Retry
+            | Self::Update
+            | Self::Recheck => Hue::Blue,
         }
     }
 }
@@ -226,19 +241,20 @@ mod tests {
     use crate::theme::Scheme;
 
     /// The key of what a person can do, and what it is in the transition table.
-    const TRIGGERS: [(char, &[Trigger]); 6] = [
+    const TRIGGERS: [(char, &[Trigger]); 7] = [
         ('a', &[Trigger::Approve]),
         ('r', &[Trigger::Reject]),
         ('s', &[Trigger::Interrupted]),
-        ('t', &[Trigger::Retry]),
+        ('t', &[Trigger::Resume]),
+        ('T', &[Trigger::Retry]),
         ('c', &[Trigger::Recheck]),
         ('D', &[Trigger::Drop]),
     ];
 
     /// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
     /// something to push, and the others where one is open. `C` is for a task that has not
-    /// started.
-    const KEYS: [char; 10] = ['a', 'r', 's', 'C', 't', 'c', 'p', 'm', 'X', 'D'];
+    /// started, and `f` for one that failed.
+    const KEYS: [char; 12] = ['a', 'r', 's', 'C', 'f', 't', 'T', 'c', 'p', 'm', 'X', 'D'];
 
     /// The details of a task in `state`, also of one that is not on the board.
     fn details_in(state: TaskState) -> App {
@@ -252,6 +268,7 @@ mod tests {
 
     #[test]
     fn every_state_offers_what_the_transition_table_allows_and_nothing_else() {
+        let place = |key: &char| KEYS.iter().position(|known| known == key);
         for state in states() {
             let in_the_table = |key| {
                 let triggers = TRIGGERS.into_iter().find(|(known, _)| *known == key);
@@ -265,6 +282,7 @@ mod tests {
             allowed.retain(|&key| match key {
                 'p' => state == TaskState::Passed,
                 'C' => matches!(state, TaskState::Waiting | TaskState::Queued),
+                'f' => state == TaskState::Failed,
                 _ => in_the_table(key),
             });
             let mut by_key = Vec::new();
@@ -282,14 +300,22 @@ mod tests {
             let mut app = details_in(state);
             let overview = app.spaces.shown().live.tasks().next().unwrap();
             let offered = Action::offered(overview).into_iter().map(Action::key);
-            assert_eq!(offered.collect::<Vec<_>>(), allowed, "{state}");
+            let mut offered: Vec<char> = offered.collect();
+            if matches!(state, TaskState::NeedsReview | TaskState::Passed) {
+                // Only here is `t` among what is done less often.
+                assert!(offered.ends_with(&['D', 't']), "{state}: {offered:?}");
+            } else {
+                assert!(offered.is_sorted_by_key(place), "{state}: {offered:?}");
+            }
+            offered.sort_by_key(place);
+            assert_eq!(offered, allowed, "{state}");
             render(&mut app, 120, 34);
             let buttons = app.hits.buttons().into_iter();
             let mut buttons: Vec<char> = buttons
                 .filter_map(|(_, key)| key.code.as_char())
                 .filter(|key| KEYS.contains(key))
                 .collect();
-            buttons.sort_by_key(|key| KEYS.iter().position(|known| known == key));
+            buttons.sort_by_key(place);
             assert_eq!(buttons, allowed, "the buttons in {state}");
         }
     }
@@ -300,10 +326,10 @@ mod tests {
         let failed = with_check(github(), "lint", PullRequestCheckOutcome::Failed);
         let closed = in_state(github(), PullRequestState::Closed);
         for (status, keys) in [
-            (github(), "mXD"),
-            (running, "XD"),
-            (failed, "tXD"),
-            (closed, "tpD"),
+            (github(), "mXDt"),
+            (running, "XDt"),
+            (failed, "fXDt"),
+            (closed, "fpDt"),
         ] {
             let shown = format!("{status:?}");
             let offered = Action::offered(&with_status(1, status, 1)).into_iter();
@@ -326,7 +352,7 @@ mod tests {
             Bottom::Wrong("You rejected task 1, so it cannot be checked again.".to_owned())
         );
 
-        app.event(Event::Key(KeyCode::Char('t').into()));
+        app.event(Event::Key(KeyCode::Char('T').into()));
         let form = app.form.as_ref().unwrap();
         assert!(matches!(form.purpose, Purpose::Act(Action::Retry, _)));
         assert_eq!(
@@ -362,7 +388,7 @@ mod tests {
             app.bottom,
             Bottom::Wrong("You rejected task 1, so it cannot be checked again.".to_owned())
         );
-        app.event(Event::Key(KeyCode::Char('t').into()));
+        app.event(Event::Key(KeyCode::Char('T').into()));
         let form = app.form.as_ref().unwrap();
         assert!(matches!(form.purpose, Purpose::Act(Action::Retry, _)));
         assert_eq!(

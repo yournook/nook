@@ -127,7 +127,13 @@ impl ProcessGroup {
 
     /// The group `pgid` that an earlier daemon started, or `None` for an ID
     /// that names no process group. It may have been that of an interactive agent.
+    ///
+    /// No group of Nook has the ID 1. To signal it would reach every process of the user,
+    /// because `kill` takes -1 for all of them, so a record that is wrong must not lead there.
     pub(crate) fn orphan(pgid: u32) -> Option<Self> {
+        if pgid <= 1 {
+            return None;
+        }
         let pgid = Pid::from_raw(i32::try_from(pgid).ok()?)?;
         Some(Self {
             pgid,
@@ -152,6 +158,19 @@ impl ProcessGroup {
     /// Whether no process is left in the group.
     fn is_gone(&self) -> bool {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
+    }
+
+    /// Whether a process of the group may still do something. One that has exited stays in the
+    /// group until its parent reaps it, which may never happen, for example in a container.
+    pub(crate) fn may_run(&self) -> bool {
+        if self.is_gone() {
+            return false;
+        }
+        let is_member = |id| {
+            let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
+            group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
+        };
+        process_ids().map_or(true, |ids| ids.into_iter().any(is_member))
     }
 }
 
@@ -491,7 +510,19 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Whether [`Supervisor::shutdown`] has begun. It is set before the first
+    /// Waits until no process of the group `pgid` can do anything anymore, which a shutdown has
+    /// taken over from [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
+    pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
+        let Some(group) = ProcessGroup::orphan(pgid) else {
+            return;
+        };
+        while self.is_stopping() && group.may_run() {
+            // Longer than for the other waits, because this lists all processes.
+            sleep(10 * POLL_INTERVAL).await;
+        }
+    }
+
+    /// Whether the shutdown has begun. It is set before the first
     /// process is signaled, so a process that the shutdown ended is always seen
     /// as such.
     pub(crate) fn is_stopping(&self) -> bool {
@@ -512,11 +543,27 @@ impl Supervisor {
     ///
     /// Fails if a group still has a process after `SIGKILL`.
     pub async fn shutdown(&self) -> Result<(), Error> {
-        let groups = match std::mem::replace(&mut *self.lock(), State::Stopping) {
+        self.shutdown_after(async {}).await
+    }
+
+    /// Like [`shutdown`](Self::shutdown), and waits for `first` between the two: nothing starts
+    /// anymore, and no process has got a signal from it yet. One that ends meanwhile counts as ended
+    /// by the shutdown, because the system can be stopping everything of the user at the same time.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`shutdown`](Self::shutdown) does.
+    pub(crate) async fn shutdown_after(
+        &self,
+        first: impl Future<Output = ()>,
+    ) -> Result<(), Error> {
+        let mut groups = match std::mem::replace(&mut *self.lock(), State::Stopping) {
             State::Accepting(groups) => groups,
             State::Stopping => Vec::new(),
         };
         self.stopping.send_replace(true);
+        first.await;
+        groups.retain(|group| !group.is_gone());
         tracing::info!(groups = groups.len(), "shutting down");
         terminate(groups, GRACE).await?;
         tracing::info!("shutdown complete");
@@ -550,6 +597,15 @@ mod tests {
         let mut command = Command::new("sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command
+    }
+
+    /// No signal is sent here: with these IDs, it would reach far more than one group.
+    #[test]
+    fn a_recorded_id_that_stands_for_more_than_a_group_is_none() {
+        for id in [0, 1, u32::MAX] {
+            assert!(ProcessGroup::orphan(id).is_none(), "{id}");
+        }
+        assert_eq!(ProcessGroup::orphan(2).unwrap().id(), 2);
     }
 
     #[test]
@@ -614,6 +670,40 @@ mod tests {
                 .to_string(),
             "the daemon is stopping and accepts no new processes"
         );
+    }
+
+    #[tokio::test]
+    async fn a_process_that_nobody_reaps_does_not_hold_up_what_is_left_to_the_shutdown() {
+        let supervisor = Supervisor::new();
+        supervisor.shutdown().await.unwrap();
+        let mut command = std::process::Command::new("true");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut exited = crate::spawn::spawn_blocking(&mut command).unwrap();
+
+        let wait = supervisor.left_to_shutdown(exited.id());
+        let waited = tokio::time::timeout(Duration::from_secs(30), wait).await;
+
+        assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
+        exited.wait().unwrap();
+        waited.expect("it does nothing anymore");
+    }
+
+    /// The computer can shut down and end the processes itself, before the supervisor does.
+    #[tokio::test]
+    async fn what_ends_before_the_shutdown_signals_it_was_ended_by_the_shutdown_too() {
+        let supervisor = Supervisor::new();
+        let pgid = supervisor.spawn(endless_command(), None).unwrap().pgid;
+        let _cleanup = KillGroup(pgid);
+        assert!(!supervisor.is_stopping());
+
+        let first = async {
+            assert!(supervisor.is_stopping());
+            assert!(supervisor.spawn(endless_command(), None).is_err());
+            assert_eq!(live_processes_in_group(pgid), [pgid]);
+        };
+        supervisor.shutdown_after(first).await.unwrap();
+
+        assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
     }
 
     #[tokio::test]

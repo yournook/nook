@@ -148,6 +148,7 @@ If the command fails, for example because the task does not exist, it prints not
       {
         "run": 1,
         "agent": "pstack",
+        "resumed": false,
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",
         "added": {
@@ -165,7 +166,8 @@ If the command fails, for example because the task does not exist, it prints not
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "gates_during": null
       }
     ],
     "start": {
@@ -175,7 +177,8 @@ If the command fails, for example because the task does not exist, it prints not
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "began_again": [],
+    "cannot_resume": "the ID of its last conversation is not known",
     "checks": [
       {
         "step": "check-1",
@@ -355,7 +358,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
-| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation each time, so this can change without a change of the task. |
+| `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
+| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. |
 | `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |

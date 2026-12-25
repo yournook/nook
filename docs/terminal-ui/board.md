@@ -146,7 +146,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
-| `a`, `r`, `s`, `C`, `t`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
+| `a`, `r`, `s`, `C`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |
@@ -165,4 +165,4 @@ A click chooses a card, and a click on the chosen card opens its details. A clic
 The row above the last one says what came of your last action.
 
 - **A message that only confirms something**, such as `The project is now called api.`, is at the right, and goes away after 4 seconds, or at the next key. The 4 seconds begin when the message is on the screen. A message that comes while a dialog or a field is open waits until you close it.
-- **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t runs the agent again.`, the commit that has the changes of a dropped task, and the question whether to leave.
+- **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t resumes it, T retries it.`, the commit that has the changes of a dropped task, and the question whether to leave.

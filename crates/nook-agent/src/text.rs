@@ -55,6 +55,16 @@ pub fn cut(text: &mut String, most: usize) {
     }
 }
 
+/// The end of `text` of at most `limit` bytes, and whether it has more before that.
+#[must_use]
+pub fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
+    let mut from = text.len().saturating_sub(limit);
+    while !text.is_char_boundary(from) {
+        from += 1;
+    }
+    (&text[from..], from > 0)
+}
+
 /// `text` as one word of a shell.
 pub(crate) fn shell_word(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
@@ -98,7 +108,15 @@ fn after_control_string(rest: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{cut, plain, plain_line, short_line};
+    use super::{cut, last_bytes, plain, plain_line, short_line};
+
+    #[test]
+    fn the_end_of_a_text_starts_with_a_whole_character() {
+        assert_eq!(last_bytes("aéb", 4), ("aéb", false));
+        assert_eq!(last_bytes("aéb", 3), ("éb", true));
+        assert_eq!(last_bytes("aéb", 2), ("b", true));
+        assert_eq!(last_bytes("aéb", 0), ("", true));
+    }
 
     #[test]
     fn only_what_a_text_has_after_the_most_characters_is_cut_off() {

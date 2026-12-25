@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold

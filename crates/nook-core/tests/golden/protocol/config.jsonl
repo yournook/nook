@@ -35,6 +35,7 @@
         "timeout_ms": 30000,
         "on_fail": "review",
         "exclusive": true,
+        "during": true,
         "file": "project"
       }
     ],

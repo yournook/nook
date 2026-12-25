@@ -125,6 +125,7 @@ pub fn status(
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
+                if_resumed: None,
                 gate_runs_since: None,
                 ..task
             };
@@ -391,7 +392,9 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         runs: _,
         back_in_run: _,
         settled_in_run: _,
+        began_again: _,
         cannot_resume: _,
+        if_resumed: _,
         gate_runs_since: _,
         checks: _,
         unfinished_checks: _,
@@ -417,10 +420,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs);
     text += &check_sections(details);
-    if !left_running.is_empty() {
-        let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
-        text += &section("still ran after its step had ended", &rows);
-    }
+    text += &left_section(left_running);
     text += &made_section(made_by_setup);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
@@ -490,6 +490,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         commit,
         runs,
         back_in_run,
+        began_again,
         pull_request,
         pull_request_status,
         pull_request_unreachable,
@@ -520,6 +521,10 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
+        (
+            "began again",
+            (!began_again.is_empty()).then(|| began_again.join("; ")),
+        ),
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
         ("earlier tasks", task.about_earlier.clone()),
@@ -644,6 +649,10 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         if !rows.is_empty() {
             text += &section(&format!("told by the agent{of_run}"), &rows);
         }
+        if let Some(gates) = &run.gates_during {
+            let title = format!("gates before the agent{of_run} ended");
+            text += &section(&title, &[[one_line(&gates.describe())]]);
+        }
     }
     for run in runs {
         let Some(note) = &run.note else { continue };
@@ -732,6 +741,15 @@ fn step_name(name: &str, run: u32) -> String {
     } else {
         name
     }
+}
+
+/// The processes that went on after their step had ended, if there are any.
+fn left_section(left: &[LeftRunning]) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = left.iter().flat_map(left_rows).collect();
+    section("still ran after its step had ended", &rows)
 }
 
 /// The step, the process ID, and the command of each process that a step left.
@@ -862,6 +880,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
+    use nook_core::during::{GatesDuring, HearsGates};
     use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
@@ -1028,6 +1047,7 @@ mod tests {
         let left = |run, is_cut| AgentReport {
             run,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: None,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -1037,10 +1057,12 @@ mod tests {
                 text: "look".to_owned(),
                 is_cut,
                 is_complete: true,
+                before_sent_back: false,
             }),
             issue: None,
             session: None,
             operations: Operations::default(),
+            gates_during: None,
         };
 
         let only = agent_sections(&[left(1, false)]);
@@ -1069,6 +1091,7 @@ mod tests {
         let run = AgentReport {
             run: 1,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
             added: AgentExtended {
@@ -1082,11 +1105,40 @@ mod tests {
             issue: None,
             session: None,
             operations: Operations::default(),
+            gates_during: None,
         };
         assert_eq!(
             agent_sections(&[run]),
             "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
              the variable AGENT_CONFIG\n"
+        );
+    }
+
+    #[test]
+    fn the_gates_that_sent_an_agent_back_are_shown_without_control_characters() {
+        let gates = GatesDuring {
+            hears: HearsGates::Yes,
+            sent_back: vec![vec!["a\u{1b}[2J".to_owned()], vec!["fmt".to_owned()]],
+            no_result: Vec::new(),
+        };
+        let run = AgentReport {
+            run: 1,
+            agent: "claude".to_owned(),
+            prompt: None,
+            agent_prompt: None,
+            resumed: false,
+            added: AgentExtended::default(),
+            fix: Vec::new(),
+            last_message: None,
+            note: None,
+            issue: None,
+            session: None,
+            operations: Operations::default(),
+            gates_during: Some(gates),
+        };
+        assert_eq!(
+            agent_sections(&[run]),
+            "\ngates before the agent ended\n  sent back 2 times by a\\u{1b}[2J; fmt\n"
         );
     }
 

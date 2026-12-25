@@ -19,7 +19,7 @@ use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
-use crate::status::{self, AgentReport, CheckReport, TaskDetails};
+use crate::status::{self, AgentReport, TaskDetails};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
@@ -316,16 +316,21 @@ pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
         .iter()
         .filter(|check| check.run == details.checked_run())
         .filter(|check| check.result.outcome != CheckOutcome::Passed)
-        .map(|check| gate(details, check))
+        .map(|check| {
+            let log = details.logs.iter().find(|log| log.step == check.step);
+            let files = log.map(|log| [log.stdout.as_path(), &log.stderr]);
+            gate(&check.result.name, &how_it_ended(&check.result), files)
+        })
         .collect();
     (!failed.is_empty()).then(|| failed.join("\n"))
 }
 
-/// How a gate that did not pass ended, and where its output is.
-pub(crate) fn gate(details: &TaskDetails, check: &CheckReport) -> String {
-    let mut line = format!("- {} {}", check.result.name, how_it_ended(&check.result));
-    if let Some(log) = details.logs.iter().find(|log| log.step == check.step) {
-        let (stdout, stderr) = (log.stdout.display(), log.stderr.display());
+/// How the gate `name`, which did not pass, `ended`, and where its output is: in `files`, those of
+/// its standard output and error, if they are there.
+pub(crate) fn gate(name: &str, ended: &str, files: Option<[&Path; 2]>) -> String {
+    let mut line = format!("- {name} {ended}");
+    if let Some([stdout, stderr]) = files {
+        let (stdout, stderr) = (stdout.display(), stderr.display());
         let _ = write!(line, ". Its output is in {stdout} and {stderr}");
     }
     line

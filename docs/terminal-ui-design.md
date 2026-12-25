@@ -226,7 +226,7 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `Nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `Nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Run again`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`:
 
@@ -278,7 +278,15 @@ Fix what is wrong. Each fault is in bold `text`, with up to three lines about it
 
 `e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
-Run a task again: like a new task, in `blue`, with a field for what to add and the agents. Above the field, it says in `text` what the agent gets, and in `dim` what an empty field does. Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
+Resume or retry a task: like a new task, in `blue`, with a field for what to add. Above the field, it says in `text` that the changes are kept, whether the conversation goes on, and what the agent is told, and in `dim` what an empty field does. A retry has the agents below the field, and a resume the name of the one that has the conversation:
+
+![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](images/terminal-ui/resume.png)
+
+The dialog of a resume opens before Nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`:
+
+![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](images/terminal-ui/resume-gone.png)
+
+Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 
 The usage of the agents, at most 56 cells wide, in `blue`. Each kind that is used has a section with its name in bold, and an empty row is between them. It only shows something, so its last row has `r refresh` and `esc close`. Each limit has its name in `text`, a bar of 14 cells with `▓` in `text` and `░` in `line`, its share, and the time of its reset in `dim`. From 80% on, the bar is `yellow`, and the share is bold `yellow` with `!` in front. A limit whose reset has passed has no bar and no share. `usage unavailable` is bold `red`, with the reason below:
 

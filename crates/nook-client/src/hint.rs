@@ -111,6 +111,7 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             let signals = details.signals.iter_mut();
             let no_gate = signals.filter(|signal| signal.kind == SignalKind::NoGate);
             let texts = failed.into_iter().chain(unreachable);
+            let texts = texts.chain(details.cannot_resume.as_mut());
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
         }
         Response::TasksRefused { mistakes } => {
@@ -179,7 +180,7 @@ mod tests {
     ];
 
     /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-    const SAID: [(&str, usize); 11] = [
+    const SAID: [(&str, usize); 12] = [
         ("/message", 7),
         ("/mistakes/0/message", 1),
         ("/data/detail", 2),
@@ -187,6 +188,7 @@ mod tests {
         ("/issues/left_out/0/reason", 3),
         ("/hints/0", 1),
         ("/kind_hints/0", 5),
+        ("/cannot_resume", 1),
         ("/push_failed/detail", 1),
         ("/pull_request_unreachable/detail", 1),
         ("/tasks/0/push_failed/detail", 1),

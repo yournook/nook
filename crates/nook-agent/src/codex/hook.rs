@@ -19,6 +19,8 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
+    // It has a hook at the end of a turn, but what an answer to that does was never tried.
+    send_back: None,
 };
 
 /// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts
@@ -267,6 +269,7 @@ mod tests {
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
             conversation: Conversation::New("new"),
+            before_end: None,
         })
     }
 

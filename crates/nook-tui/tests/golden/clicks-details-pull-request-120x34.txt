@@ -28,7 +28,7 @@ aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhh
 aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.aaaa
 aaaa..ttttttttt.uuuuuuuuuuuuuuuuuuuuu...............................................................................aaaa
 aaaa................................................................................................................aaaa
-aaaa..vvvvvvvvvvvv.aaaaaaaaa.wwwwwwwwwwww.xxxxxxxx.dddddddddd.yyyyyyyyyy............................................aaaa
+aaaa..vvvvvvvvvvvv.aaaaaaaaa.wwwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.dddddddddd.zzzzzzzzzz.................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -81,5 +81,7 @@ w click: form Some(Act(Close, TaskId(12)))
   wheel: 
 x click: form Some(Act(Drop, TaskId(12)))
   wheel: 
-y click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
+y click: form Some(Act(Resume, TaskId(12))); asks for ["Task"]
+  wheel: 
+z click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
   wheel: 

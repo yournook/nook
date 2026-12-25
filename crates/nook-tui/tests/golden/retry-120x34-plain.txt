@@ -5,12 +5,13 @@
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Regenerate the API cli… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
-                     │╭─ Run task 17 again ────────────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
+                     │╭─ Retry task 17? ───────────────────────────────────────────────────── ✕ ─╮✓gates -you ·PR ────╯
                      ││ Export the customer list as CSV                                          │
                      ││                                                                          │─────────────── 1d ─╮
-                     ││ The agent goes on from what is there.                                    │the unused feature… │
-                     ││ It gets what you asked for before, and then what you write here.         │heck passed         │
-                     ││ An empty field gives it the first prompt, or what no agent got yet.      │✓gates -you ·PR ────╯
+                     ││ What the agent changed so far is kept.                                   │the unused feature… │
+                     ││ A new conversation starts, so it remembers nothing.                      │heck passed         │
+                     ││ It gets what you asked before, then what you write.                      │✓gates -you ·PR ────╯
+                     ││ An empty field gives it the first prompt, or what no agent got yet.      │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
@@ -22,16 +23,15 @@
                      ││ agent    claude   codex   tests                                          │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter run   esc cancel   ctrl+j new line  tab next                      │
-                     │╰──────────────────────────────────────────────────────────────────────────╯
-                     │╭─ task 17  Export the customer list as CSV ─────────────────────────────────────────────────────╮
+                     ││  enter retry   esc cancel   ctrl+j new line  tab next                    │
+                     │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
                      ││ test: exit code 101                                                                            │
                      ││                                                                                                │
                      ││                                                                                                │
                      ││ issue #49  Export the customer list as CSV                                                     │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -126,11 +126,10 @@
 6:118-118 dim
 7:21-21 dim
 7:22-23 bold
-7:25-27 bold
-7:29-32 bold
-7:34-35 bold
-7:37-41 bold
-7:43-92 bold
+7:25-29 bold
+7:31-34 bold
+7:36-38 bold
+7:40-92 bold
 7:94-94 bold
 7:96-97 bold
 7:105-108 dim
@@ -163,26 +162,26 @@
 11:118-118 dim
 12:21-21 dim
 12:22-22 bold
-12:24-25 dim
-12:27-31 dim
-12:33-37 dim
-12:39-43 dim
-12:45-46 dim
-12:48-50 dim
-12:52-56 dim
-12:58-64 dim
-12:66-67 dim
-12:69-72 dim
-12:74-75 dim
-12:77-81 dim
-12:83-85 dim
-12:87-90 dim
 12:97-97 bold
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
 13:21-21 dim
 13:22-22 bold
+13:24-25 dim
+13:27-31 dim
+13:33-37 dim
+13:39-43 dim
+13:45-46 dim
+13:48-50 dim
+13:52-56 dim
+13:58-64 dim
+13:66-67 dim
+13:69-72 dim
+13:74-75 dim
+13:77-81 dim
+13:83-85 dim
+13:87-90 dim
 13:97-97 bold
 14:21-21 dim
 14:22-22 bold
@@ -216,29 +215,23 @@
 23:97-97 bold
 24:21-21 dim
 24:22-22 bold
-24:24-24 reversed
-24:25-29 bold | reversed
-24:30-30 reversed
-24:31-33 bold | reversed
-24:34-34 reversed
-24:37-39 bold
-24:50-55 dim
-24:57-59 dim
-24:61-64 dim
-24:67-69 dim
-24:71-74 dim
 24:97-97 bold
 25:21-21 dim
-25:22-97 bold
+25:22-22 bold
+25:24-24 reversed
+25:25-29 bold | reversed
+25:30-30 reversed
+25:31-35 bold | reversed
+25:36-36 reversed
+25:39-41 bold
+25:52-57 dim
+25:59-61 dim
+25:63-66 dim
+25:69-71 dim
+25:73-76 dim
+25:97-97 bold
 26:21-21 dim
-26:25-28 bold
-26:30-31 bold
-26:34-39 bold
-26:41-43 bold
-26:45-52 bold
-26:54-57 bold
-26:59-60 bold
-26:62-64 bold
+26:22-97 bold
 27:21-21 dim
 28:21-21 dim
 29:21-21 dim
@@ -262,6 +255,8 @@
 33:28-28 bold
 33:36-36 bold
 33:45-45 bold
-33:57-57 bold
+33:56-56 bold
 33:66-66 bold
-33:74-74 bold
+33:78-78 bold
+33:87-87 bold
+33:95-95 bold

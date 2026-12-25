@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   t retry   c recheck         claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -134,7 +134,7 @@
 33:15-19 bold
 33:28-28 bold
 33:37-37 bold
-33:47-47 bold
+33:48-48 bold
 33:65-70 dim
 33:73-73 bold
 33:75-79 bold

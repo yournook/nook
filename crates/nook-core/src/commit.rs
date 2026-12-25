@@ -21,7 +21,7 @@
 
 pub(crate) mod event;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::Arc;
@@ -32,11 +32,12 @@ use crate::Error;
 use crate::config;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, Event, FileChange, StateChanged};
+use crate::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
-use crate::task::{Task, TaskState};
+use crate::task::history::History;
+use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
@@ -92,31 +93,15 @@ async fn commit_and_record(
     git: &Arc<TaskGit>,
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let history = store.history(task.id)?;
-    // The earlier tasks can have changed since the run began.
-    let now = store.task(task.id)?;
-    let commits = { store.tasks()?.into_iter() }.map(|it| (it.id, it.commit));
-    let commits = commits.collect();
+    let comparison = Comparison::read(store, task.id, base_commit, config)?;
     let (recorded, summary, taken) = {
-        let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
-        let diff = diff.to_path_buf();
-        let left_out = LeftOut::new(config, history.placed.as_ref());
+        let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
         spawn_blocking(move || {
             // Before anything else, because another branch can be one without a commit.
             git.ensure_on_branch(&task.branch)?;
-            let taken = taken_since(&git, &now, &commits, &history, &base_commit)?;
-            let mut bases = history.bases;
-            bases.add(taken.as_ref().and_then(|taken| taken.from_github.clone()));
-            let start = taken.as_ref().map_or(&base_commit, |taken| &taken.start);
-            let base_commit = bases.merged(&git, start)?;
-            let recorded = commit(&git, &task, &base_commit, &left_out)?;
-            let patch = git.diff(&base_commit, &recorded.commit)?;
-            write_private(&diff, &patch).map_err(|source| {
-                Error::failed(
-                    format!("could not write the diff {}", diff.display()),
-                    source,
-                )
-            })?;
+            let (taken, base_commit) = comparison.start(&git)?;
+            let recorded = commit(&git, &task, &base_commit, &comparison.left_out)?;
+            write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary, taken))
         })
@@ -130,12 +115,68 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
-    // Together, because each of them is wrong about the task without the others.
-    let mut events: Vec<Event> = taken.map(Event::ChangesTaken).into_iter().collect();
-    events.push(Event::CommitRecorded(recorded.clone()));
-    events.push(Event::DiffSummaryRecorded(summary.clone()));
-    store.record_if(task.id, events, |_| true)?;
+    store.record_result(task.id, taken, &recorded, &summary)?;
     Ok((recorded, summary))
+}
+
+/// What says with which commit the changes of a task are compared, as it is recorded now.
+pub(crate) struct Comparison {
+    task: Task,
+    /// The commit of every task. The earlier ones can have changed since the run began.
+    commits: BTreeMap<TaskId, Option<String>>,
+    history: History,
+    base_commit: String,
+    /// What is no part of the changes.
+    pub(crate) left_out: LeftOut,
+}
+
+impl Comparison {
+    /// Reads it for the task `id`. `base_commit` and `config` are as for [`run`].
+    pub(crate) fn read(
+        store: &EventStore,
+        id: TaskId,
+        base_commit: &str,
+        config: &config::Worktree,
+    ) -> Result<Self, Error> {
+        let history = store.history(id)?;
+        let commits = store.tasks()?.into_iter().map(|it| (it.id, it.commit));
+        Ok(Self {
+            task: store.task(id)?,
+            commits: commits.collect(),
+            left_out: LeftOut::new(config, history.placed.as_ref()),
+            history,
+            base_commit: base_commit.to_owned(),
+        })
+    }
+
+    /// The commit to compare the worktree of `git` with, and before it what the branch is built
+    /// on by now, if that is not recorded yet.
+    pub(crate) fn start(&self, git: &TaskGit) -> Result<(Option<BuiltOn>, String), Error> {
+        let (history, base_commit) = (&self.history, &self.base_commit);
+        let taken = taken_since(git, &self.task, &self.commits, history, base_commit)?;
+        let mut bases = history.bases.clone();
+        bases.add(taken.as_ref().and_then(|taken| taken.from_github.clone()));
+        let start = taken.as_ref().map_or(base_commit, |taken| &taken.start);
+        let start = bases.merged(git, start)?;
+        Ok((taken, start))
+    }
+}
+
+/// Writes what changed between `base_commit` and `now`, a commit or a tree, to the file `diff`,
+/// which only its owner can read.
+pub(crate) fn write_diff(
+    git: &TaskGit,
+    base_commit: &str,
+    now: &str,
+    diff: &Path,
+) -> Result<(), Error> {
+    let patch = git.diff(base_commit, now)?;
+    write_private(diff, &patch).map_err(|source| {
+        Error::failed(
+            format!("could not write the diff {}", diff.display()),
+            source,
+        )
+    })
 }
 
 /// Commits what is left in the worktree after the last run of `task`, except what is `left_out`.

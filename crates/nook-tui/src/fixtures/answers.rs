@@ -9,6 +9,7 @@ use nook_core::note_issue::IssueDraft;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergePlan, Plan};
+use nook_core::status::TaskDetails;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::app::App;
@@ -55,6 +56,13 @@ pub(crate) fn fix_plan(form: u64, plan: Answered<Box<FixPlan>>) -> Answer {
     answer(
         Then::Plan { form },
         plan.map(|plan| Got::Response(Response::FixPlan(plan))),
+    )
+}
+
+pub(crate) fn resume(form: u64, details: Answered<Box<TaskDetails>>) -> Answer {
+    answer(
+        Then::Plan { form },
+        details.map(|details| Got::Response(Response::TaskDetails(details))),
     )
 }
 
@@ -118,6 +126,8 @@ pub(crate) enum Asked {
     PullRequest(ProjectName, TaskId),
     Merge(ProjectName, TaskId),
     Fix(ProjectName, TaskId),
+    /// Whether the task can be resumed.
+    Resume(ProjectName, TaskId),
     /// What an issue from the note of a run would say.
     Issue(ProjectName, TaskId, Option<u32>),
     /// The open issues.
@@ -152,6 +162,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
             Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
             Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
             Request::PlanFix { project, task } => (form, Asked::Fix(project, task)),
+            Request::ShowTask { project, task } => (form, Asked::Resume(project, task)),
             Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
             Request::PlanIssues { numbers, .. } => (form, Asked::Several(numbers)),
             other => panic!("no plan is asked for with {other:?}"),
@@ -181,6 +192,7 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::PullRequest(..) => plan(form, Err(why)),
         Asked::Merge(..) => merge_plan(form, Err(why)),
         Asked::Fix(..) => fix_plan(form, Err(why)),
+        Asked::Resume(..) => resume(form, Err(why)),
         Asked::Issue(..) => issue_draft(form, Err(why)),
         Asked::Issues => issues(form, Err(why)),
         Asked::Several(_) => issues_planned(form, Err(why)),
@@ -199,6 +211,10 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         Asked::PullRequest(_, task) => plan(form, Ok(super::plan(task.get(), None))),
         Asked::Merge(..) => merge_plan(form, Ok(super::merge_plan())),
         Asked::Fix(..) => fix_plan(form, Ok(Box::new(super::fix_plan(app)))),
+        Asked::Resume(_, task) => {
+            let overview = app.spaces.shown().live.task(task).expect("it is known");
+            resume(form, Ok(Box::new(super::about_resume(overview, None))))
+        }
         Asked::Issue(..) => {
             let draft = super::note_draft(&super::with_a_note().1);
             issue_draft(form, Ok(Box::new(draft)))

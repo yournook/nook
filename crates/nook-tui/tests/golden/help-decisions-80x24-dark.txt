@@ -1,18 +1,18 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ ● ○         A reason to look at, and one that   │m
-  │ The projects           │             you have looked at.                 │m
-  │ The line on a card     │ a approve   Accepts every reason. Its branch is │h
-  │ Gates                  │             then pushed, never merged.          │h
-  │ Approve, reject, drop  │ r reject    Says what is wrong. The task stays. │m
-  │ Talking to the agent   │ t fix       The agent fixes it, or runs again.  │h
- W│ GitHub                 │ c recheck   Only the gates run again.           │
-  │ Issues                 │ C change    Its priority and earlier tasks.     │s
-  │ Agents                 │ s stop      Stops the agent or the gates.       │m
-  │ Keys                   │ D drop      Ends it. Keeps its branch and logs. │m
-  │                        │                                                 │m
- Q│                        │ o           Shows what was asked in every run,  │
-  │                        │             and what nook added.                │m
+ ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
+  │ The projects           │ a approve   Accepts every reason. Its branch is │m
+  │ The line on a card     │             then pushed, never merged.          │h
+  │ Gates                  │ r reject    Says what is wrong. The task stays. │h
+  │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.      │m
+  │ Talking to the agent   │ t resume    The agent goes on and remembers.    │h
+ W│ GitHub                 │ T retry     It starts over, on the same files.  │
+  │ Issues                 │ c recheck   Only the gates run again.           │s
+  │ Agents                 │ C change    Its priority and earlier tasks.     │m
+  │ Keys                   │ s stop      Stops the agent or the gates.       │m
+  │                        │ D drop      Ends it. Keeps its branch and logs. │m
+ Q│                        │                                                 │
+  │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -78,23 +78,27 @@
 3:2-2 blue on panel
 3:3-26 on panel
 3:27-27 line on panel
-3:28-76 on panel
+3:28-28 on panel
+3:29-29 green on panel bold
+3:30-30 on panel
+3:31-37 green on panel bold
+3:38-76 on panel
 3:77-77 blue on panel
 3:78-78 dim
 4:2-2 blue on panel
 4:3-26 on panel
 4:27-27 line on panel
-4:28-28 on panel
-4:29-29 green on panel bold
-4:30-30 on panel
-4:31-37 green on panel bold
-4:38-76 on panel
+4:28-76 on panel
 4:77-77 blue on panel
 4:78-78 dim
 5:2-2 blue on panel
 5:3-26 on panel
 5:27-27 line on panel
-5:28-76 on panel
+5:28-28 on panel
+5:29-29 red on panel bold
+5:30-30 on panel
+5:31-36 red on panel bold
+5:37-76 on panel
 5:77-77 blue on panel
 5:78-78 dim
 6:2-2 blue on panel
@@ -108,10 +112,10 @@
 6:26-26 on panel
 6:27-27 line on panel
 6:28-28 on panel
-6:29-29 red on panel bold
+6:29-29 blue on panel bold
 6:30-30 on panel
-6:31-36 red on panel bold
-6:37-76 on panel
+6:31-33 blue on panel bold
+6:34-76 on panel
 6:77-77 blue on panel
 6:78-78 dim
 7:2-2 blue on panel
@@ -120,8 +124,8 @@
 7:28-28 on panel
 7:29-29 blue on panel bold
 7:30-30 on panel
-7:31-33 blue on panel bold
-7:34-76 on panel
+7:31-36 blue on panel bold
+7:37-76 on panel
 7:77-77 blue on panel
 7:78-78 dim
 8:1-1 blue bold
@@ -131,8 +135,8 @@
 8:28-28 on panel
 8:29-29 blue on panel bold
 8:30-30 on panel
-8:31-37 blue on panel bold
-8:38-76 on panel
+8:31-35 blue on panel bold
+8:36-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-26 on panel
@@ -140,18 +144,18 @@
 9:28-28 on panel
 9:29-29 blue on panel bold
 9:30-30 on panel
-9:31-36 blue on panel bold
-9:37-76 on panel
+9:31-37 blue on panel bold
+9:38-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
 10:3-26 on panel
 10:27-27 line on panel
 10:28-28 on panel
-10:29-29 red on panel bold
+10:29-29 blue on panel bold
 10:30-30 on panel
-10:31-34 red on panel bold
-10:35-76 on panel
+10:31-36 blue on panel bold
+10:37-76 on panel
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
@@ -167,21 +171,25 @@
 12:2-2 blue on panel
 12:3-26 on panel
 12:27-27 line on panel
-12:28-76 on panel
+12:28-28 on panel
+12:29-29 red on panel bold
+12:30-30 on panel
+12:31-34 red on panel bold
+12:35-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
 13:2-2 blue on panel
 13:3-26 on panel
 13:27-27 line on panel
-13:28-28 on panel
-13:29-29 yellow on panel bold
-13:30-76 on panel
+13:28-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
 14:3-26 on panel
 14:27-27 line on panel
-14:28-76 on panel
+14:28-28 on panel
+14:29-29 yellow on panel bold
+14:30-76 on panel
 14:77-77 blue on panel
 14:78-78 dim
 15:1-1 green bold

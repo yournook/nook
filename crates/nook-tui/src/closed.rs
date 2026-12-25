@@ -373,33 +373,42 @@ mod tests {
     }
 
     #[test]
-    fn a_retry_from_the_list_goes_back_to_the_board_with_the_task_chosen() {
-        let mut app = board(SIZES[0]);
-        press_keys(&mut app, "vt");
-        render(&mut app, 120, 34);
-        let (form, purpose, request) = confirm(&mut app);
-        assert!(matches!(request, Request::RetryTask { task, .. } if task == id(3)));
-        let running = task(3, TaskState::Preparing, "a slot became free", 0);
-        let report = running.clone().into();
-        let result = Ok(Box::new(Response::Task(report)));
-        app.answered(answers::done(
-            form,
-            app.spaces.shown().project.clone(),
-            purpose,
-            result,
-        ));
-        put(&mut app, running);
-        assert!(app.closed.is_none());
-        assert_eq!(app.spaces.shown().selected, Some(id(3)));
+    fn a_run_from_the_list_goes_back_to_the_board_with_the_task_chosen() {
+        for (keys, resumes) in [("vT", false), ("vt", true)] {
+            let mut app = board(SIZES[0]);
+            press_keys(&mut app, keys);
+            render(&mut app, 120, 34);
+            let (form, purpose, request) = confirm(&mut app);
+            let is_resume = match request {
+                Request::RetryTask { task, .. } if task == id(3) => false,
+                Request::ResumeTask { task, .. } if task == id(3) => true,
+                other => panic!("{other:?}"),
+            };
+            assert_eq!(is_resume, resumes);
+            let running = task(3, TaskState::Preparing, "a slot became free", 0);
+            let report = running.clone().into();
+            let result = Ok(Box::new(Response::Task(report)));
+            app.answered(answers::done(
+                form,
+                app.spaces.shown().project.clone(),
+                purpose,
+                result,
+            ));
+            put(&mut app, running);
+            assert!(app.closed.is_none(), "{keys}");
+            assert_eq!(app.spaces.shown().selected, Some(id(3)), "{keys}");
+        }
     }
 
     #[test]
     fn a_cleaned_task_cannot_run_again() {
-        let mut app = board(SIZES[0]);
-        press_keys(&mut app, "vGt");
-        assert_eq!(app.chosen(), Some(id(4)));
-        assert!(app.form.is_none());
-        assert!(matches!(app.bottom, Bottom::Wrong(_)));
+        for keys in ["vGt", "vGT"] {
+            let mut app = board(SIZES[0]);
+            press_keys(&mut app, keys);
+            assert_eq!(app.chosen(), Some(id(4)));
+            assert!(app.form.is_none(), "{keys}");
+            assert!(matches!(app.bottom, Bottom::Wrong(_)), "{keys}");
+        }
     }
 
     #[test]

@@ -472,6 +472,7 @@ mod tests {
             text: "look\nhere".to_owned(),
             is_cut: false,
             is_complete: true,
+            before_sent_back: false,
         };
         store.record_note(id, note).unwrap();
     }
@@ -539,6 +540,7 @@ mod tests {
             env_hash: "e1".to_owned(),
             timeout: Duration::from_secs(60),
             taken_from: None,
+            went_on: false,
         };
         store.record_check(id, result).unwrap();
     }

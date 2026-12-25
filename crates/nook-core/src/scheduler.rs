@@ -24,7 +24,8 @@
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
 //!
-//! A task that failed can start again by itself, see `next_start.rs`.
+//! A task that failed can start again by itself, see `next_start.rs`. The checks that an earlier
+//! daemon left run again, see `check_again.rs`.
 //!
 //! A task that has passed is pushed and gets its pull request, see `push.rs`. The pull
 //! requests of the tasks are followed on GitHub, see `follow.rs`, and merged or closed there
@@ -35,7 +36,9 @@
 //! works, and a waiting client keeps waiting.
 
 mod agreement;
+mod check_again;
 mod clean;
+mod close;
 mod conversation;
 mod decision;
 mod end;
@@ -88,7 +91,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
-use crate::operation::{Answer, Hooks, Message};
+use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
@@ -201,8 +204,8 @@ impl Drop for QueuePause<'_> {
 }
 
 impl Running {
-    /// Runs `task`, which is Preparing, Running for a conversation, or Verifying for a
-    /// recheck, on `scheduler` with `loaded`, the project and its configuration as they
+    /// Runs `task`, which is Preparing, Running for a conversation, or Verifying for its checks
+    /// alone, on `scheduler` with `loaded`, the project and its configuration as they
     /// were just read.
     fn start(
         &mut self,
@@ -271,14 +274,24 @@ impl Scheduler {
         &self.0.supervisor
     }
 
-    /// Keeps and answers what an agent says, as [`Hooks::hear`] does.
+    /// Keeps and answers what an agent says, as [`Hooks::hear`] does. One that is about to end
+    /// can wait for the answer as long as its gates take, see [`crate::during`].
     pub(crate) async fn hear_agent(
         &self,
         secret: String,
-        message: Message,
+        mut message: Message,
     ) -> Result<Answer, Error> {
-        self.blocking(move |this| this.hooks().hear(&secret, message))
-            .await
+        let of_the_run = secret.clone();
+        let ends = match &mut message.said {
+            Said::Ends { last_message } => Some(last_message.take()),
+            _ => None,
+        };
+        let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
+        let answer = answer.await?;
+        if let Some(last_message) = ends {
+            return Ok(self.hooks().before_end(&of_the_run, last_message).await);
+        }
+        Ok(answer)
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
@@ -648,6 +661,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod stopped_on_purpose_tests;
 
 #[cfg(test)]
 mod rules;

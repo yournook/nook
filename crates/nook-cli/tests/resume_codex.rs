@@ -292,3 +292,31 @@ fn what_codex_did_not_get_because_it_failed_at_once_is_for_the_next_one() {
         );
     }
 }
+
+#[test]
+fn codex_that_failed_without_a_word_but_changed_something_got_its_text() {
+    for change in ["echo x > left", "git tag left"] {
+        for talks in [false, true] {
+            let fixture = Fixture::new(true, false);
+            let _stop = StopDaemon(&fixture.home);
+            if talks {
+                fixture.talk_until_it_fails();
+            } else {
+                fixture.run_one_that_fails();
+            }
+            fixture.agent.will_refuse_after(change);
+            fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+            let failed = fixture.wait_for(2, "error");
+            assert_eq!(failed["reason"], "the agent exited with code 1");
+
+            fixture.nook(&["task", "resume", "1"], 0);
+
+            fixture.wait_for(3, "failed");
+            let remembered = fixture.agent.remembered();
+            // A conversation without a text begins in silence.
+            assert_eq!(remembered.len(), if talks { 1 } else { 2 }, "{change}");
+            let last = remembered.last().expect("something was said");
+            assert!(!last.contains("Keep the old name."), "{change}: {last}");
+        }
+    }
+}

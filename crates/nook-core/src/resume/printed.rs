@@ -5,7 +5,7 @@
 //! conversation is found by it. Nook looks while the agent runs, so that the ID is known also if
 //! the daemon is killed then.
 
-use std::io::{self, BufRead as _, BufReader, ErrorKind, Read as _};
+use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::time::Duration;
@@ -48,9 +48,10 @@ impl Found {
                     Some(session) => session,
                     None => return Self::All(None),
                 },
-                // Such as too many open files, which says nothing about the output.
+                // It is not there yet, or there are too many open files, which says nothing about
+                // the output.
                 Err(error) => {
-                    tracing::warn!(path = %output.display(), %error, "could not look for an ID");
+                    tracing::debug!(path = %output.display(), %error, "could not look for an ID");
                     return Self::Nothing;
                 }
             },
@@ -115,11 +116,7 @@ enum Line {
 
 /// The first line of the file at `path`.
 fn first_line(path: &Path) -> io::Result<Line> {
-    let file = match record::open(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Line::Incomplete),
-        opened => opened?,
-    };
-    let Some(file) = file else {
+    let Some(file) = record::open(path)? else {
         return Ok(Line::NoFile);
     };
     let mut line = Vec::new();

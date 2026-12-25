@@ -1115,6 +1115,22 @@ fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
 }
 
 #[test]
+fn a_retry_does_not_go_back_if_nobody_knows_whether_something_changed() {
+    let fixture = exits_without_a_message("true", "");
+    // Nook does not look into a repository inside of the worktree.
+    let nested = TestRepo::init(fixture.repo.path().join("nested"));
+    nested.set_user();
+    nested.write("file", "one\n").commit("nested");
+    fixture.repo.commit("add a submodule");
+    let _stop = StopDaemon(&fixture.home);
+
+    let (_, retried) = drop_and_retry(&fixture);
+
+    assert_eq!(retried.state, TaskState::Passed, "{}", retried.reason);
+    assert!(fixture.worktree().exists());
+}
+
+#[test]
 fn what_the_setup_of_such_a_retry_changed_is_in_a_commit_on_the_branch() {
     // The branch has `added` when the setup of the retry runs.
     let setup = "setup = \"echo run >> ../../../../setups; cp ../../../../setups added; \

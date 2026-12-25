@@ -22,7 +22,7 @@
 //! │   ├── changes-<task-id>.objects/ # the files from its start
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
-//! │   ├── trial-left.json           # what the last trial of the gates left running
+//! │   ├── trial-left.json           # what the trials of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
@@ -31,7 +31,7 @@
 //! ├── tmp/<project>/
 //! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
 //! │   │                                # no process that the task started needs it
-//! │   └── trial/                    # the same while the gates are tried
+//! │   └── trial/<number>/           # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -239,8 +239,8 @@ impl NookDir {
         Self::new(self.root.join("trials").join(project.as_str()))
     }
 
-    /// The directory for the temporary files of the trial of `project`. It can have to stay after
-    /// the trial, as that of a task does.
+    /// The directory that has one for the temporary files of each trial of `project`. It can have
+    /// to stay after a trial, as that of a task does.
     pub(crate) fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
         self.tmp().join(project.as_str()).join("trial")
     }

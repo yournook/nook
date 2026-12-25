@@ -4,8 +4,8 @@
 //! share one directory, and nothing there says which task made what. Nook removes only a
 //! directory with the file that names the task.
 //!
-//! The [trial](crate::trial) of a project has such a directory too. It is not in that of the
-//! trial, because it can have to stay longer.
+//! The [trials](crate::trial) of a project share such a directory, in which each has one of its
+//! own. It is not in that of the trial, because it can have to stay longer.
 
 use std::ffi::CStr;
 use std::fmt;
@@ -41,7 +41,7 @@ struct Mark {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Whose {
     Task(TaskId),
-    /// That of the trial of the project, of which there is one at a time.
+    /// That of the trials of the project, of which one runs at a time.
     Trial,
 }
 

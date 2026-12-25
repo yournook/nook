@@ -6,12 +6,15 @@ use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::sync::watch;
 
 use super::super::Controls;
-use super::super::fixture::{App, DO_NOTHING, that_leaves, until, until_ended};
+use super::super::fixture::{App, DO_NOTHING, that_leaves, until, until_ended, was_woken};
 use super::*;
 use crate::changes;
-use crate::event::{Retry, StateChanged};
+use crate::config::load_project;
+use crate::event::{ProcessesLeft, Retry, StateChanged};
 use crate::logging::logged;
 use crate::paths::NookDir;
+use crate::recovery::boot_id;
+use crate::store::EventStore;
 use crate::store::fixture::created;
 use crate::task_dir::{self, MARK, Whose};
 use crate::terminal;
@@ -424,6 +427,137 @@ async fn the_files_of_a_trial_go_only_while_none_runs() {
     let log = look(&app).await;
     assert!(!tmp.exists());
     assert!(log.contains("whose=the trial"), "{log}");
+    assert!(
+        !app.nook.trial(&app.project).root().exists(),
+        "a look makes none"
+    );
+}
+
+/// As a daemon leaves it that could not remove the trial of an earlier one, for example because
+/// Git failed. Only the records of the trial name the server.
+#[tokio::test]
+async fn the_files_of_a_trial_that_could_not_be_removed_stay_while_its_server_goes_on() {
+    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let (nook, project) = (&app.nook, &app.project);
+    let mut of_tasks = app.open_store().processes_left().unwrap();
+    let left = ProcessesLeft {
+        step: "check-1".to_owned(),
+        processes: of_tasks.remove(&task.id).unwrap(),
+    };
+    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
+    let trial = nook.trial(project);
+    let mut store = EventStore::open(&trial, project).unwrap();
+    let of_trial = store.create_task(|_| created("HEAD")).unwrap();
+    store.record_processes_left(of_trial.id, left).unwrap();
+    drop(store);
+    // The names cannot be kept here.
+    let names = nook.trial_left(project);
+    fs::create_dir(&names).unwrap();
+    let log = look(&app).await;
+    assert!(tmp.join(MARK).exists());
+    assert!(log.contains("could not look for what was left"), "{log}");
+    fs::remove_dir(&names).unwrap();
+
+    look(&app).await;
+    assert!(tmp.join(MARK).exists() && runs(server));
+    // The names outlive the records.
+    fs::remove_dir_all(trial.root()).unwrap();
+    look(&app).await;
+    assert!(tmp.join(MARK).exists() && runs(server));
+
+    kill_process(server, Signal::KILL).unwrap();
+    until_ended(server).await;
+    look(&app).await;
+    assert!(!tmp.exists() && !names.exists());
+}
+
+/// Nothing says then what still needs the files, until the computer starts again.
+#[tokio::test]
+async fn the_files_of_a_trial_stay_if_nobody_knows_what_it_left() {
+    let app = App::new(DO_NOTHING);
+    let (nook, project) = (&app.nook, &app.project);
+    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
+    let names = nook.trial_left(project);
+    fs::create_dir_all(&names).unwrap();
+    look(&app).await;
+    assert!(tmp.exists(), "the names cannot be read");
+    fs::remove_dir(&names).unwrap();
+
+    let trial = nook.trial(project);
+    drop(EventStore::open(&trial, project).unwrap());
+    fs::write(trial.database(project), "x".repeat(8192)).unwrap();
+    let log = look(&app).await;
+    assert!(tmp.exists());
+    assert!(log.contains("could not look for what was left"), "{log}");
+    assert!(!names.exists(), "the next look may be able to read it");
+
+    // A broken database does not keep the next trial from starting.
+    let (registered, _) = load_project(nook, project).unwrap();
+    trial::discard(nook, &registered).unwrap();
+    assert!(!trial.root().exists());
+    for _ in 0..2 {
+        let log = look(&app).await;
+        assert!(tmp.exists());
+        assert!(log.contains("until the computer starts again"), "{log}");
+    }
+
+    let kept = fs::read_to_string(&names).unwrap();
+    let earlier = kept.replace(&boot_id().unwrap(), "an earlier start");
+    fs::write(&names, earlier).unwrap();
+    look(&app).await;
+    assert!(!tmp.exists() && !names.exists());
+}
+
+/// Each trial has a directory of its own, and any of them can have a process of an earlier one.
+#[tokio::test]
+async fn what_works_in_the_directory_of_any_trial_ends_and_all_of_them_go() {
+    let app = App::new(DO_NOTHING);
+    let (nook, project) = (&app.nook, &app.project);
+    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
+    let worktree = nook.trial(project).worktrees(project).join("trial");
+    let environment = [
+        ("NOOK_TASK_ID", "0"),
+        ("NOOK_WORKTREE", worktree.to_str().unwrap()),
+    ];
+    let mut started = ["1", "2"].map(|number| {
+        let dir = tmp.join(number);
+        fs::create_dir(&dir).unwrap();
+        Started::new(&dir, &environment)
+    });
+
+    look(&app).await;
+
+    assert!(started.iter_mut().all(|process| !process.goes_on()));
+    assert!(!tmp.exists());
+}
+
+/// The look lists every process, and would say the same again each time.
+#[tokio::test]
+async fn only_a_task_that_was_really_closed_wakes_the_look() {
+    let app = App::new(DO_NOTHING);
+    let (scheduler, project) = (&app.scheduler, &app.project);
+    for is_dropped in [true, false] {
+        let task = app.run("anything").await;
+        until("the run is over", || scheduler.active_tasks() == 0).await;
+        assert!(!was_woken(scheduler).await, "it can go on");
+        let close = async || {
+            if is_dropped {
+                let dropped = scheduler.drop_task(project.clone(), task.id, None);
+                dropped.await.map(|_| ())
+            } else {
+                scheduler.clean(project.clone(), task.id).await.map(|_| ())
+            }
+        };
+        let worktree = task.worktree.to_str().unwrap();
+        app.repo.git(&["worktree", "lock", worktree]);
+        let refused = close().await.unwrap_err().to_string();
+        assert!(refused.contains("it is locked"), "{refused}");
+        assert!(!was_woken(scheduler).await);
+
+        app.repo.git(&["worktree", "unlock", worktree]);
+        close().await.unwrap();
+        assert!(was_woken(scheduler).await);
+    }
 }
 
 #[tokio::test]

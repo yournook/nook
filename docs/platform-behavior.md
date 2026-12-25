@@ -826,7 +826,11 @@ under the lock of its project. It asks `lsof` about every process, with the same
 to name in the log who still works in a worktree that is gone. When the daemon stops, nothing
 waits for this, and the next one looks at its start. A trial of the gates has the same rules, with
 `NOOK_TASK_ID=0`. Its records go with it, so the names of the processes that its steps left are
-kept in `~/.nook/projects/<project>/trial-left.json` while one goes on.
+kept in `~/.nook/projects/<project>/trial-left.json` while one goes on. If the records cannot be
+read, this file says so with the ID of the boot, and the temporary files stay until the computer
+starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
+because a server of an earlier one can still use the files there. All of them go together once
+nothing of the trials runs.
 
 A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
 moved. `git worktree remove` fails then, and has forgotten the worktree all the same. So the rest

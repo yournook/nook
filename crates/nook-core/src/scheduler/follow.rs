@@ -218,7 +218,7 @@ impl Scheduler {
             self.wait_until_over(project, id)?;
             worktree::close_merged(&mut store, &place, id, pull_request, merged)
         };
-        self.after_closing(project);
+        self.after_closing(project, matches!(closed, Ok(Some(_))));
         closed
     }
 }

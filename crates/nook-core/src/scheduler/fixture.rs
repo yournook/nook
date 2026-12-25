@@ -126,6 +126,15 @@ pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
     (app, task, pid)
 }
 
+/// Whether the one that looks for what was left behind was woken since this was asked last.
+pub(super) async fn was_woken(scheduler: &Scheduler) -> bool {
+    tokio::select! {
+        biased;
+        () = scheduler.0.closed.notified() => true,
+        () = std::future::ready(()) => false,
+    }
+}
+
 /// Waits until `pid` is gone. The system can have to clear up after a process that was stopped.
 pub(super) async fn until_ended(pid: Pid) {
     until("the process ends", || test_kill_process(pid).is_err()).await;

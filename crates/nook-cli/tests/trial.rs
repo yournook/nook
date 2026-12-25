@@ -162,7 +162,7 @@ fn gates_that_pass_run_as_those_of_a_task_without_the_number_of_one() {
     let [id, database, project, tmp] = seen.split_whitespace().collect::<Vec<_>>()[..] else {
         panic!("{seen}");
     };
-    assert!(tmp.ends_with(&format!("/tmp/{project}/trial")), "{seen}");
+    assert!(tmp.ends_with(&format!("/tmp/{project}/trial/1")), "{seen}");
     assert!(!fs::exists(tmp).expect("it can be looked up"), "{tmp}");
     assert_eq!(id, "0");
     assert!(project.starts_with("repo-"), "{seen}");
@@ -195,11 +195,11 @@ fn read_only_directories_do_not_stop_this_trial_or_the_next_one() {
 }
 
 impl Fixture {
-    /// Whose gate starts a server in `dir` that hides its environment, unless one was started
-    /// before.
+    /// Whose gate needs an empty `TMPDIR`, and starts a server in `dir` that hides its
+    /// environment, unless one was started before.
     fn that_serves(dir: &str) -> Self {
         let fixture = Self::new(
-            "[[gate]]\nname = \"test\"\ncommand = \"GROUP; echo x > $TMPDIR/file; HOME/serve\"\n",
+            "[[gate]]\nname = \"test\"\ncommand = \"GROUP; mkdir $TMPDIR/build && HOME/serve\"\n",
         );
         let server = fixture.home.path().join("server");
         let script = format!(
@@ -230,7 +230,7 @@ impl Fixture {
         stdout
     }
 
-    /// The directory for the temporary files of the trial, if it is there.
+    /// The directory that has those for the temporary files of the trials, if it is there.
     fn temporary(&self) -> Option<PathBuf> {
         let projects = fs::read_dir(self.home.nook_dir().join("tmp"));
         let projects = projects.into_iter().flatten().flatten();
@@ -266,7 +266,9 @@ fn the_tmpdir_of_a_server_that_a_trial_started_stays_until_it_has_ended() {
         assert!(stdout.contains(&says), "{stdout}");
         assert!(is_alive(server));
         let temporary = fixture.temporary().expect("it stays");
-        assert!(temporary.join("file").exists());
+        for trial in 1..=trials {
+            assert!(temporary.join(format!("{trial}/build")).exists());
+        }
         assert!(temporary.join(".nook-task").exists());
         fixture.assert_nothing_left(trials);
     }

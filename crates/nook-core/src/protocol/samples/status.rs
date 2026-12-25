@@ -29,8 +29,8 @@ use crate::pull_request::event::samples::{
 };
 use crate::queue::{Next, Priority};
 use crate::status::{
-    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, OperationsSource, StartedAt,
-    StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, IfResumed, LeftRunning, Operations, OperationsLog, OperationsSource,
+    StartedAt, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -65,6 +65,7 @@ fn sample_details() -> TaskDetails {
         agent_runs: vec![AgentReport {
             run: 1,
             agent: "plain".to_owned(),
+            resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             added: sample_extended(),
@@ -96,6 +97,11 @@ fn sample_details() -> TaskDetails {
         back_in_run: Some(1),
         settled_in_run: Some(1),
         cannot_resume: Some("the ID of its last conversation is not known".to_owned()),
+        if_resumed: Some(IfResumed {
+            agent: "plain".to_owned(),
+            talks: true,
+            prompt: Some("fix it".to_owned()),
+        }),
         checks: vec![
             CheckReport {
                 step: "check-1".to_owned(),

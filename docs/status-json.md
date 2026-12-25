@@ -136,6 +136,7 @@ If the command fails, for example because the task does not exist, it prints not
       {
         "run": 1,
         "agent": "pstack",
+        "resumed": false,
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",
         "added": {

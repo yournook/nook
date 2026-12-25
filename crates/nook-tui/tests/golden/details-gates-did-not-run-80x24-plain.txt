@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t fix   i talk   c recheck   D drop   tab next     ┃
+ ┃  space keys   q close   f fix   i talk   t resume   T retry   c recheck    ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -153,8 +153,8 @@
 21:27-27 bold
 21:35-35 bold
 21:44-44 bold
-21:56-56 bold
-21:65-67 bold
+21:55-55 bold
+21:65-65 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -166,8 +166,8 @@
 23:36-36 dim
 23:38-41 dim
 23:45-45 dim
-23:47-53 dim
-23:57-57 dim
-23:59-62 dim
+23:47-52 dim
+23:56-56 dim
+23:58-62 dim
 23:66-66 dim
-23:68-70 dim
+23:68-74 dim

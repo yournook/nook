@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   i talk   m no merge   X close PR   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   X close PR   D drop   n new   o task
+  space keys   enter open   i talk   X close PR   D drop   t resume   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -170,6 +170,6 @@
 23:50-50 dim
 23:52-55 dim
 23:59-59 dim
-23:61-63 dim
-23:67-67 dim
-23:69-72 dim
+23:61-66 dim
+23:70-70 dim
+23:72-74 dim

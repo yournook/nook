@@ -7,7 +7,7 @@ use crate::Error;
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
-use crate::resume::{check, check_state, refuse};
+use crate::resume::{IfResumed, check, check_state, refuse};
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -69,15 +69,15 @@ fn go_on(
     let name = conversation.map(|it| it.agent.as_str());
     let agent = config.agent(name.or(history.agent()))?;
     check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
-    let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
-    let prompt = prompt.or_else(|| left.map(str::to_owned));
+    let without = IfResumed::of(history, agent, talks);
+    let prompt = prompt.or(without.prompt);
     if talks {
         agent.check_interactive(prompt.is_some())?;
     }
     Ok(Retry {
         prompt,
-        agent: agent.name.clone(),
-        interactive: talks,
+        agent: without.agent,
+        interactive: without.talks,
         fix: Vec::new(),
     })
 }
@@ -89,10 +89,11 @@ mod tests {
     use super::go_on;
     use crate::config::load_project;
     use crate::event::{Event, Retry, SessionReported, StateChanged};
+    use crate::resume::{IfResumed, if_resumed};
     use crate::scheduler::fixture::App;
     use crate::store::fixture::{created, recorded};
-    use crate::task::TaskState;
     use crate::task::history::History;
+    use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
 
     /// Resumes a task that was created interactive with each of `prompts`, with
@@ -138,8 +139,21 @@ mod tests {
             events.push(step(TaskState::Preparing, Trigger::ConversationGone));
         }
         let history = History::read(recorded(events));
+        let stopped = Task {
+            state: TaskState::Error,
+            ..task.clone()
+        };
         prompts.map(|prompt| {
             let run = go_on(&task, &history, &loaded.config, prompt.map(str::to_owned));
+            if prompt.is_none() {
+                // Before the user resumes the task, they are told the same.
+                let does = run.as_ref().ok().map(|run| IfResumed {
+                    agent: run.agent.clone(),
+                    talks: run.interactive,
+                    prompt: run.prompt.clone(),
+                });
+                assert_eq!(if_resumed(&stopped, &history).ok(), does);
+            }
             let run = run.map_err(|error| error.to_string())?;
             assert!(run.interactive);
             Ok(run.prompt)

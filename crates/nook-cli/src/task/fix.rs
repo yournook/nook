@@ -1,4 +1,4 @@
-//! `nook task fix`: what `t` does in the terminal UI, without its dialog.
+//! `nook task fix`: what `f` does in the terminal UI, without its dialog.
 
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
@@ -13,7 +13,7 @@ use crate::Here;
 
 /// Let the agent of a task fix what is wrong with it or with its pull request.
 ///
-/// This is what `t` does in the terminal UI. The agent gets the end of the log of each
+/// This is what `f` does in the terminal UI. The agent gets the end of the log of each
 /// gate that did not pass. Of the pull request, it gets the log of each check that
 /// failed, the comments if a review requests changes or if it was closed, and the commit
 /// to merge if it conflicts with its base branch. It gets one too if the task conflicts

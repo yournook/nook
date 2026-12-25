@@ -25,9 +25,9 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ..nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................................ooooooooooooooooooooooooooooooooooo.....aaaaaa
 ..ppppppppppppppppppppppppppppppppppp.....................................qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.....aaaaaa
 ..rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.....................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.....aaaaaa
-..................................................................................................................aaaaaa
-..........................................................................sssssssssssssssssssssssssssssssssss.....aaaaaa
+..sssssssssssssssssssssssssssssssssss.............................................................................aaaaaa
 ..........................................................................ttttttttttttttttttttttttttttttttttt.....aaaaaa
+..........................................................................uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.....aaaaaa
 ..................................................................................................................aaaaaa
 ..................................................................................................................aaaaaa
 ..................................................................................................................aaaaaa
@@ -59,17 +59,19 @@ l click: menu None; form Some(Act(Drop, TaskId(18)))
   wheel: 
 m click: menu None; help Some(Columns)
   wheel: 
-n click: menu None; details of 18; pane List; item Some(0); text from Some((0, 0))
+n click: menu None; form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
 o click: menu None; closed, chosen Some(TaskId(9))
   wheel: 
-p click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
+p click: menu None; details of 18; pane List; item Some(0); text from Some((0, 0))
   wheel: 
 q click: projects have keys: true; menu None
   wheel: 
-r click: menu None; number Some(Asked(TaskId(18), 52))
+r click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
   wheel: 
-s click: menu None; usage true
+s click: menu None; number Some(Asked(TaskId(18), 52))
   wheel: 
-t click: bottom Leave(Q); menu None
+t click: menu None; usage true
+  wheel: 
+u click: bottom Leave(Q); menu None
   wheel: 

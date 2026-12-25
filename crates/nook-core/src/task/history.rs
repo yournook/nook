@@ -447,6 +447,7 @@ impl History {
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             let report = AgentReport {
+                resumed: change.resumes,
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
             };
@@ -768,9 +769,10 @@ mod tests {
                     fix,
                 });
                 let resumes = [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger);
-                let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
+                let history = history(vec![Event::StateChanged(change)]);
+                assert_eq!(history.agent_runs[0].resumed, resumes, "{trigger}");
                 assert_eq!(
-                    if_unchanged == Some(Trigger::NothingChanged),
+                    history.if_unchanged == Some(Trigger::NothingChanged),
                     from == TaskState::Passed && !resumes,
                     "{from} on {trigger}"
                 );

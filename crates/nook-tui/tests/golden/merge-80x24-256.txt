@@ -19,9 +19,9 @@
  ┃│  enter merge   esc cancel   ← → another way                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   m merge   i talk   X close PR   D drop   tab next  ┃
+ ┃  space keys   q close   m merge   i talk   X close PR   D drop   t resume  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk   X close PR   D drop   n new
+  space keys   enter open   m merge   i talk   X close PR   D drop   t resume
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -264,8 +264,8 @@
 21:60-65 on 237
 21:66-66 on 234
 21:67-67 on 237
-21:68-70 223 on 237 bold
-21:71-76 on 237
+21:68-68 223 on 237 bold
+21:69-76 on 237
 21:77-77 on 234
 21:78-78 151
 22:1-78 151
@@ -290,5 +290,5 @@
 23:62-65 241
 23:67-67 on 234
 23:69-69 241 bold
-23:71-73 241
-23:75-79 on 234
+23:71-76 241
+23:78-79 on 234

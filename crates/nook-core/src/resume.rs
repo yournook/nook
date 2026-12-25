@@ -14,6 +14,7 @@ use std::io::{self, BufRead as _, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
 use nook_agent::Kind;
+use serde::{Deserialize, Serialize};
 use tokio::task::spawn_blocking;
 
 use crate::Error;
@@ -26,7 +27,7 @@ use crate::requests::asked_now;
 use crate::resume::record::Mark;
 use crate::status::TaskDetails;
 use crate::task::history::History;
-use crate::task::{Task, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
 
 /// How much of a record Nook reads until something was said in it. The first message can have
@@ -247,8 +248,13 @@ fn ask(why: String) -> String {
 /// The error for a user who wanted to resume `task`, with `why` that is not possible and what
 /// they can do instead.
 pub(crate) fn refuse(task: &Task, why: &str) -> Error {
-    let (id, retry) = (task.id, "in a new conversation");
-    let instead = match task.state {
+    Error::other(refusal(task.id, task.state, why))
+}
+
+/// What the user is told who wanted to resume the task `id` in `state`, see [`refuse`].
+fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
+    let retry = "in a new conversation";
+    let instead = match state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => {
             format!("; `nook task retry {id}` runs its agent {retry}")
         }
@@ -260,17 +266,44 @@ pub(crate) fn refuse(task: &Task, why: &str) -> Error {
         }
         _ => String::new(),
     };
-    Error::other(format!("task {id} cannot be resumed: {why}{instead}"))
+    format!("task {id} cannot be resumed: {why}{instead}")
 }
 
-/// Why `task` cannot be resumed now, or `None` if it can, with the settings of its last run.
-pub(crate) fn why_not(task: &Task, history: &History) -> Option<String> {
-    let checked = check_state(task.state).and_then(|()| {
-        let agent =
-            { history.agent_to_resume() }.ok_or("the settings of its agent are not known")?;
-        check(history.conversation(), agent, history.was_created_to_talk())
-    });
-    checked.err()
+/// What a resume of a task does if the user writes nothing for it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IfResumed {
+    /// The name of the agent that has the conversation, which is not always that of the last run.
+    pub agent: String,
+    /// Whether the user talks to it on a terminal.
+    pub talks: bool,
+    /// What the user wrote last, if no agent got it yet. The agent gets it then.
+    pub prompt: Option<String>,
+}
+
+impl IfResumed {
+    /// What it does for the task with `history`, if `agent` goes on. `talks` says whether the user
+    /// talks to it.
+    pub(crate) fn of(history: &History, agent: &config::Agent, talks: bool) -> Self {
+        let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
+        Self {
+            agent: agent.name.clone(),
+            talks,
+            prompt: left.map(str::to_owned),
+        }
+    }
+}
+
+/// What a resume of `task` does now, with the settings of its last run.
+///
+/// # Errors
+///
+/// Fails, with the reason, if it cannot be resumed.
+pub(crate) fn if_resumed(task: &Task, history: &History) -> Result<IfResumed, String> {
+    check_state(task.state)?;
+    let agent = { history.agent_to_resume() }.ok_or("the settings of its agent are not known")?;
+    let talks = history.was_created_to_talk();
+    check(history.conversation(), agent, talks)?;
+    Ok(IfResumed::of(history, agent, talks))
 }
 
 impl TaskDetails {
@@ -281,6 +314,14 @@ impl TaskDetails {
         check_state(self.task.state).ok()?;
         let why_not = self.cannot_resume.as_ref();
         Some(why_not.map_or_else(|| "yes".to_owned(), |why| format!("no, {why}")))
+    }
+
+    /// Why the task cannot be resumed now, and what the user can do instead, in the words with
+    /// which the daemon refuses it. `None` if it can.
+    #[must_use]
+    pub fn refusal_to_resume(&self) -> Option<String> {
+        let why = self.cannot_resume.as_ref()?;
+        Some(refusal(self.task.id, self.task.state, why))
     }
 }
 
@@ -340,7 +381,9 @@ mod tests {
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged};
+    use crate::status::describe;
     use crate::store::fixture::{Fixture, created, recorded};
+    use crate::task::history::History;
     use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
     use crate::{conversation, spawn};
@@ -610,6 +653,12 @@ mod tests {
                 Some(offer) => assert!(error.contains(offer), "{error}"),
                 None => assert!(error.ends_with("why"), "{error}"),
             }
+
+            // The terminal UI says the same before the user tries.
+            let mut details = describe(task, Path::new("/logs"), History::default());
+            assert_eq!(details.refusal_to_resume(), None);
+            details.cannot_resume = Some("why".to_owned());
+            assert_eq!(details.refusal_to_resume(), Some(error));
         }
     }
 }

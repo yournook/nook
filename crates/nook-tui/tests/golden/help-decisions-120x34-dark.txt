@@ -6,20 +6,20 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ ● ○         A reason to look at, and one that you have looked at.       │
+          │ The columns            │ ● ○         A reason not seen yet, a seen one.                          │
           │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
           │ The line on a card     │             merged.                                                     │eature… │
           │ Gates                  │ r reject    Says what is wrong. The task stays.                         │        │
-          │ Approve, reject, drop  │ t fix       The agent fixes it, or runs again.                          │·PR ────╯
-          │ Talking to the agent   │ c recheck   Only the gates run again.                                   │
-          │ GitHub                 │ C change    Its priority and earlier tasks.                             │
-          │ Issues                 │ s stop      Stops the agent or the gates.                               │
-          │ Agents                 │ D drop      Ends it. Keeps its branch and logs.                         │
-          │ Keys                   │                                                                         │
-          │                        │ o           Shows what was asked in every run, and what nook added.     │
+          │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.                              │·PR ────╯
+          │ Talking to the agent   │ t resume    The agent goes on and remembers.                            │
+          │ GitHub                 │ T retry     It starts over, on the same files.                          │
+          │ Issues                 │ c recheck   Only the gates run again.                                   │
+          │ Agents                 │ C change    Its priority and earlier tasks.                             │
+          │ Keys                   │ s stop      Stops the agent or the gates.                               │
+          │                        │ D drop      Ends it. Keeps its branch and logs.                         │
+          │                        │                                                                         │
+          │                        │ o           What every run was asked and told.                          │
           │                        │ e           Shows the other output of a log.                            │
-          │                        │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/actions.md  │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -227,8 +227,8 @@
 13:36-36 on panel
 13:37-37 blue on panel bold
 13:38-38 on panel
-13:39-45 blue on panel bold
-13:46-108 on panel
+13:39-44 blue on panel bold
+13:45-108 on panel
 13:109-109 blue on panel
 14:10-10 blue on panel
 14:11-34 on panel
@@ -236,55 +236,63 @@
 14:36-36 on panel
 14:37-37 blue on panel bold
 14:38-38 on panel
-14:39-44 blue on panel bold
-14:45-108 on panel
+14:39-43 blue on panel bold
+14:44-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
 15:35-35 line on panel
 15:36-36 on panel
-15:37-37 red on panel bold
+15:37-37 blue on panel bold
 15:38-38 on panel
-15:39-42 red on panel bold
-15:43-108 on panel
+15:39-45 blue on panel bold
+15:46-108 on panel
 15:109-109 blue on panel
 16:10-10 blue on panel
 16:11-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
-16:37-37 red on panel bold
+16:37-37 blue on panel bold
 16:38-38 on panel
-16:39-42 red on panel bold
-16:43-108 on panel
+16:39-44 blue on panel bold
+16:45-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-108 on panel
+17:36-36 on panel
+17:37-37 red on panel bold
+17:38-38 on panel
+17:39-42 red on panel bold
+17:43-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel
 18:35-35 line on panel
 18:36-36 on panel
-18:37-37 yellow on panel bold
-18:38-108 on panel
+18:37-37 red on panel bold
+18:38-38 on panel
+18:39-42 red on panel bold
+18:43-108 on panel
 18:109-109 blue on panel
 19:10-10 blue on panel
 19:11-34 on panel
 19:35-35 line on panel
-19:36-36 on panel
-19:37-37 yellow on panel bold
-19:38-108 on panel
+19:36-108 on panel
 19:109-109 blue on panel
 20:10-10 blue on panel
 20:11-34 on panel
 20:35-35 line on panel
-20:36-108 on panel
+20:36-36 on panel
+20:37-37 yellow on panel bold
+20:38-108 on panel
 20:109-109 blue on panel
 21:10-10 blue on panel
 21:11-34 on panel
 21:35-35 line on panel
-21:36-108 on panel
+21:36-36 on panel
+21:37-37 yellow on panel bold
+21:38-108 on panel
 21:109-109 blue on panel
 22:10-10 blue on panel
 22:11-34 on panel
@@ -463,9 +471,13 @@
 33:79-79 on panel
 33:80-80 on surface
 33:81-81 yellow on surface bold
-33:82-86 on surface
-33:87-87 on panel
-33:88-88 on surface
-33:89-89 yellow on surface bold
-33:90-95 on surface
-33:96-119 on panel
+33:82-89 on surface
+33:90-90 on panel
+33:91-91 on surface
+33:92-92 yellow on surface bold
+33:93-97 on surface
+33:98-98 on panel
+33:99-99 on surface
+33:100-100 yellow on surface bold
+33:101-106 on surface
+33:107-119 on panel

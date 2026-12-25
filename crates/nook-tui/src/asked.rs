@@ -52,15 +52,19 @@ impl<'a> Added<'a> {
     }
 
     /// What is said in the first row, so that the user knows without scrolling. The text
-    /// before the prompt needs no words there if it `is_in_view` anyway.
-    fn summary(&self, is_in_view: bool) -> Option<&'static str> {
+    /// before the prompt needs no words there if it `is_in_view` anyway. In a run that `resumes`,
+    /// all that Nook adds is what the agent did not know yet.
+    fn summary(&self, is_in_view: bool, resumes: bool) -> Option<&'static str> {
+        const MORE: Option<&str> = Some("Nook told it more");
         let (before, after) = match *self {
             Self::Nothing => return None,
+            Self::Unclear(_) if resumes => return MORE,
             Self::Unclear(_) => return Some("The agent got another text than the prompt"),
             Self::Around { before, after } => (before, after),
         };
         match (!before.is_empty() && !is_in_view, !after.is_empty()) {
             (false, false) => None,
+            _ if resumes => MORE,
             (true, false) => Some("Nook added text before the prompt"),
             (false, true) => Some("Nook added text after the prompt"),
             (true, true) => Some("Nook added text before and after the prompt"),
@@ -69,10 +73,13 @@ impl<'a> Added<'a> {
 
     /// What belongs above the prompt. For the last run it is one row, so that the start of
     /// the prompt stays in view.
-    fn above(&self, is_last: bool) -> Vec<Line> {
+    fn above(&self, is_last: bool, resumes: bool) -> Vec<Line> {
         let Self::Around { before, .. } = *self else {
             return Vec::new();
         };
+        if is_last && resumes && !before.is_empty() {
+            return vec![quiet("Before this, Nook told it how the task stands.")];
+        }
         let lines = added_lines("before", before);
         if !is_last || lines.len() < 2 {
             return lines;
@@ -157,11 +164,11 @@ pub(crate) fn whole(details: &TaskDetails) -> Option<&str> {
 /// row and what Nook added before the prompt.
 fn top_row(runs: &[AgentReport], has_issue: bool) -> Option<String> {
     let last = runs.last();
-    let added = last.and_then(|run| Added::to(run).summary(!has_issue));
+    let added = last.and_then(|run| Added::to(run).summary(!has_issue, run.resumed));
     match (runs.len(), added) {
         (0 | 1, added) => added.map(|added| format!("{added}. See below.")),
         (count, None) => Some(format!(
-            "Asked in {count} runs, the last one first. The rest is below."
+            "Asked in {count} runs, the last one first. More below."
         )),
         (count, Some(added)) => Some(format!("{count} runs, last one first · {added}")),
     }
@@ -176,7 +183,8 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
     let mut lines: Vec<Line> = top.map(quiet).into_iter().collect();
     // The heading of a run and what Nook added before the prompt need no empty row above
     // them, which the prompt can use.
-    let goes_on = |run| several || !Added::to(run).above(true).is_empty();
+    let goes_on =
+        |run: &AgentReport| several || !Added::to(run).above(true, run.resumed).is_empty();
     if !lines.is_empty() && (issue.is_some() || !runs.last().is_some_and(goes_on)) {
         lines.push(blank());
     }
@@ -191,13 +199,14 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
         }
         if several {
             let last = if is_last { ", the last one" } else { "" };
-            let heading = format!("run {}{last}  {}", run.run, run.agent);
+            let resumed = if run.resumed { "  resumed" } else { "" };
+            let heading = format!("run {}{last}  {}{resumed}", run.run, run.agent);
             lines.push((LineKind::File, heading));
         } else if issue.is_some() {
             lines.push((LineKind::File, "the prompt".to_owned()));
         }
         let added = Added::to(run);
-        let above = added.above(is_last);
+        let above = added.above(is_last, run.resumed);
         let fix = fix_of(run).map(|faults| format!("Nook wrote this prompt to {faults}"));
         // The row about a fix is enough between the prompt and the one row above that.
         let is_apart = above.is_empty() || (is_last && fix.is_some());
@@ -237,7 +246,11 @@ fn issue_lines(issue: &Issue) -> Vec<Line> {
 fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>) -> Vec<Line> {
     let prompt = run.prompt.as_deref().map(str::trim_end);
     let Some(prompt) = prompt.filter(|prompt| !prompt.is_empty()) else {
-        return vec![quiet("No prompt was recorded.")];
+        return vec![quiet(if run.resumed {
+            "You resumed it without writing anything."
+        } else {
+            "No prompt was recorded."
+        })];
     };
     if issue.is_some_and(|issue| issue.text() == prompt) {
         return vec![quiet("The text of the issue, as above.")];
@@ -430,7 +443,7 @@ mod tests {
         let details = details(runs);
 
         let expected = [
-            "Asked in 3 runs, the last one first. The rest is below.",
+            "Asked in 3 runs, the last one first. More below.",
             "run 4, the last one  claude",
             "Fix b",
             "",
@@ -460,7 +473,7 @@ mod tests {
         other.run = 2;
         let again = details(vec![first, other]);
         let expected = [
-            "Asked in 2 runs, the last one first. The rest is below.",
+            "Asked in 2 runs, the last one first. More below.",
             "run 2, the last one  claude",
             "No prompt was recorded.",
             "",
@@ -469,6 +482,117 @@ mod tests {
         ];
         assert_eq!(shown(&again), expected);
         assert_eq!(name(&details(Vec::new())), "not recorded");
+    }
+
+    /// The details of a task that ran once and was resumed with `prompt`.
+    fn resumed_with(prompt: Option<&str>) -> Vec<AgentReport> {
+        vec![
+            agent_run(1, "claude", "Fix a", "Fix a"),
+            resumed_run(2, prompt),
+        ]
+    }
+
+    #[test]
+    fn a_resumed_run_says_so_and_what_nook_told_the_agent_besides_the_text() {
+        let runs = resumed_with(Some("Also fix b"));
+        let whole_text = runs[1].agent_prompt.clone().unwrap();
+        let resumed = details(runs.clone());
+        let expected = [
+            "Asked in 2 runs, the last one first. More below.",
+            "run 2, the last one  claude  resumed",
+            "Before this, Nook told it how the task stands.",
+            "",
+            "Also fix b",
+            "",
+            "run 1  claude",
+            "Fix a",
+        ];
+        assert_eq!(shown(&resumed), expected);
+        assert_eq!(whole(&resumed), Some(whole_text.as_str()));
+
+        // The row about the text before the prompt is not in view below an issue.
+        let mut from_issue = resumed;
+        from_issue.issue = Some(issue(52));
+        let top = &shown(&from_issue)[0];
+        assert_eq!(top, "2 runs, last one first · Nook told it more");
+
+        // Once another run came after it, no item of the list has all of the text.
+        let last = agent_run(3, "claude", "Fix c", "Fix c");
+        let earlier = shown(&details([runs, vec![last]].concat()));
+        let at = earlier
+            .iter()
+            .position(|line| line == "run 2  claude  resumed");
+        assert_eq!(
+            earlier[at.unwrap() + 1..][..2],
+            [
+                "Nook added before the prompt:",
+                "You go on with task 11, which had stopped. What you changed is still here, in \
+                 this worktree and on the branch nook/11."
+            ]
+        );
+    }
+
+    #[test]
+    fn a_run_that_was_resumed_without_a_text_says_that_and_what_the_agent_got() {
+        let runs = resumed_with(None);
+        let whole_text = runs[1].agent_prompt.clone().unwrap();
+        let shown = shown(&details(runs));
+        let expected = [
+            "2 runs, last one first · Nook told it more",
+            "run 2, the last one  claude  resumed",
+            "You resumed it without writing anything.",
+            "",
+            "The whole text that the agent got:",
+        ];
+        assert_eq!(shown[..5], expected);
+        assert!(shown.join("\n").contains(&whole_text), "{shown:?}");
+
+        // On the terminal, the agent was told nothing.
+        let mut runs = resumed_with(None);
+        runs[1].agent_prompt = None;
+        let expected = [
+            "Asked in 2 runs, the last one first. More below.",
+            "run 2, the last one  claude  resumed",
+            "You resumed it without writing anything.",
+        ];
+        assert_eq!(super::tests::shown(&details(runs))[..3], expected);
+    }
+
+    #[test]
+    fn a_resumed_run_that_got_nothing_from_nook_says_no_more_than_that() {
+        let mut runs = resumed_with(Some("Also fix b"));
+        runs[1].agent_prompt = Some("Also fix b".to_owned());
+        let expected = [
+            "Asked in 2 runs, the last one first. More below.",
+            "run 2, the last one  claude  resumed",
+            "Also fix b",
+        ];
+        assert_eq!(shown(&details(runs.clone()))[..3], expected);
+
+        runs[1].agent_prompt = Some("Also fix b\n\nBe brief.".to_owned());
+        let expected = [
+            "2 runs, last one first · Nook told it more",
+            "run 2, the last one  claude  resumed",
+            "Also fix b",
+        ];
+        assert_eq!(shown(&details(runs))[..3], expected);
+    }
+
+    #[test]
+    fn nothing_about_a_resumed_run_is_cut_in_60x24() {
+        for prompt in [Some("Also fix b"), None] {
+            let mut app = opened(resumed_with(prompt));
+            let shown = text(&render(&mut app, 60, 24));
+            let whole = shown_of(&mut app);
+            for line in &whole[..3] {
+                assert!(shown.contains(line.as_str()), "{line}: {shown}");
+            }
+        }
+    }
+
+    /// The lines of the text in the open details.
+    fn shown_of(app: &mut App) -> Vec<String> {
+        whole_text(app).lines().map(str::to_owned).collect()
     }
 
     #[test]
@@ -671,7 +795,7 @@ mod tests {
         ]);
 
         let expected = [
-            "Asked in 2 runs, the last one first. The rest is below.",
+            "Asked in 2 runs, the last one first. More below.",
             "run 2, the last one  claude",
             "Nook added before the prompt: /skill",
             "",
@@ -739,7 +863,7 @@ mod tests {
 
         let faults = "CI failed: test, conflict with main";
         let expected = [
-            "Asked in 2 runs, the last one first. The rest is below.",
+            "Asked in 2 runs, the last one first. More below.",
             "run 2, the last one  claude",
             "Fix b",
             "",

@@ -1,6 +1,6 @@
 # Fix what is wrong
 
-If it is clear what is wrong with a task, `t` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook never starts a fix on its own.
+If it is clear what is wrong with a task, `f` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook never starts a fix on its own.
 
 | What is wrong | What the agent gets |
 |---|---|
@@ -18,7 +18,7 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 | `enter` | Starts the fix |
 | `e` | Shows the whole prompt, to change it or to choose another agent first |
 | `i` | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) instead |
-| `t` | Runs a Failed task again with what you asked for, and with what you add to it |
+| `f` | [Retries](resume.md) a Failed task with what you asked for, and with what you add to it |
 | `D` | Drops the task, if its pull request was closed |
 | `esc` | Does nothing |
 
@@ -31,7 +31,7 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 
 ## From the command line
 
-`nook task fix <task-id>` does what `t` and then `enter` do: it finds the same faults, gives the agent the same prompt, and is refused for the same reasons. It does not ask. It prints what the agent is to fix, and returns before the agent is done:
+`nook task fix <task-id>` does what `f` and then `enter` do: it finds the same faults, gives the agent the same prompt, and is refused for the same reasons. It does not ask. It prints what the agent is to fix, and returns before the agent is done:
 
 ```
 $ nook task fix 12

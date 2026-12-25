@@ -241,6 +241,7 @@
     {
       "run": 1,
       "agent": "plain",
+      "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",
       "added": {
@@ -337,6 +338,11 @@
   "back_in_run": 1,
   "settled_in_run": 1,
   "cannot_resume": "the ID of its last conversation is not known",
+  "if_resumed": {
+    "agent": "plain",
+    "talks": true,
+    "prompt": "fix it"
+  },
   "checks": [
     {
       "step": "check-1",

@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   i talk   m no merge   X close PR   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   X close PR   D drop   n new   o task
+  space keys   enter open   i talk   X close PR   D drop   t resume   n new
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -262,12 +262,12 @@
 23:58-58 on #252536
 23:59-59 #6b635b on #252536 bold
 23:60-60 on #252536
-23:61-63 #5b5e73 on #252536
-23:64-64 on #252536
-23:65-65 on #1c1c2b
-23:66-66 on #252536
-23:67-67 #6b635b on #252536 bold
-23:68-68 on #252536
-23:69-72 #5b5e73 on #252536
-23:73-73 on #252536
-23:74-79 on #1c1c2b
+23:61-66 #5b5e73 on #252536
+23:67-67 on #252536
+23:68-68 on #1c1c2b
+23:69-69 on #252536
+23:70-70 #6b635b on #252536 bold
+23:71-71 on #252536
+23:72-74 #5b5e73 on #252536
+23:75-75 on #252536
+23:76-79 on #1c1c2b

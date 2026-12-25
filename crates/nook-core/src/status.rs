@@ -28,6 +28,7 @@ use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
 use crate::resume;
+pub use crate::resume::IfResumed;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
@@ -127,6 +128,10 @@ pub struct TaskDetails {
     /// Why the task cannot be resumed now, or `None` if it can. Nook looks for the record of the
     /// conversation each time.
     pub cannot_resume: Option<String>,
+    /// What a resume without a text does now, if one is possible. `nook status --json` does not
+    /// have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_resumed: Option<IfResumed>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -292,6 +297,9 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
+    /// Whether the user resumed the task with this run, so that the agent was to go on in the
+    /// conversation that it had.
+    pub resumed: bool,
     /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
@@ -378,6 +386,7 @@ impl AgentReport {
         Self {
             run,
             agent,
+            resumed: false,
             prompt,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -510,10 +519,14 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     let task = store.task(id)?;
     let history = store.history(id)?;
     let report = store.issue_report(id)?;
-    let cannot_resume = resume::why_not(&task, &history);
+    let (if_resumed, cannot_resume) = match resume::if_resumed(&task, &history) {
+        Ok(does) => (Some(does), None),
+        Err(why) => (None, Some(why)),
+    };
     Ok(TaskDetails {
         issue_write_failed: report.and_then(|report| report.problem),
         cannot_resume,
+        if_resumed,
         ..describe(task, logs, history)
     })
 }
@@ -558,6 +571,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         back_in_run: history.back_in_run,
         settled_in_run: (found.run != runs).then_some(found.run),
         cannot_resume: None,
+        if_resumed: None,
         task: task.into(),
         agent,
         interactive,

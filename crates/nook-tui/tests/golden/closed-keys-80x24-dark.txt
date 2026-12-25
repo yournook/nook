@@ -8,15 +8,15 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃                                                                            ┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
 │ task 9                              go                                   │  ┃
 │  enter     open                      q         back to the board         │  ┃
-│  t         run again                 n         new task                  │  ┃
-│  o         what was asked            /         find a task               │  ┃
-│ move                                 :         type a command            │  ┃
-│  j k       task                      ?         what it all means         │  ┃
-│  gg G      first, last task          ctrl+c x2 leave nook                │  ┃
+│  t         resume the conversation   n         new task                  │  ┃
+│  T         retry in a new one        /         find a task               │  ┃
+│  o         what was asked            :         type a command            │  ┃
+│ move                                 ?         what it all means         │  ┃
+│  j k       task                      ctrl+c x2 leave nook                │  ┃
+│  gg G      first, last task                                              │  ┃
 │  ctrl+d/u  by half of the list                                           │  ┃
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
@@ -140,40 +140,46 @@
 8:78-78 blue
 9:1-1 blue
 9:78-78 blue
-10:1-1 blue
+10:0-1 yellow on panel
+10:2-2 on panel
+10:3-6 yellow on panel bold
+10:7-7 on panel
+10:8-10 yellow on panel bold
+10:11-11 on panel
+10:12-14 yellow on panel bold
+10:15-15 on panel
+10:16-17 yellow on panel bold
+10:18-18 on panel
+10:19-22 yellow on panel bold
+10:23-23 on panel
+10:24-75 yellow on panel
 10:78-78 blue
-11:0-1 yellow on panel
-11:2-2 on panel
-11:3-6 yellow on panel bold
-11:7-7 on panel
-11:8-10 yellow on panel bold
-11:11-11 on panel
-11:12-14 yellow on panel bold
-11:15-15 on panel
-11:16-17 yellow on panel bold
-11:18-18 on panel
-11:19-22 yellow on panel bold
-11:23-23 on panel
-11:24-75 yellow on panel
+11:0-0 yellow on panel
+11:1-1 on panel
+11:2-5 blue on panel bold
+11:6-6 on panel
+11:7-7 blue on panel bold
+11:8-37 on panel
+11:38-39 blue on panel bold
+11:40-74 on panel
+11:75-75 yellow on panel
 11:78-78 blue
 12:0-0 yellow on panel
 12:1-1 on panel
-12:2-5 blue on panel bold
-12:6-6 on panel
-12:7-7 blue on panel bold
-12:8-37 on panel
-12:38-39 blue on panel bold
+12:2-2 on surface
+12:3-7 yellow on surface bold
+12:8-12 on surface
+12:13-16 on surface bold
+12:17-36 on surface
+12:37-38 on panel
+12:39-39 yellow on panel bold
 12:40-74 on panel
 12:75-75 yellow on panel
 12:78-78 blue
 13:0-0 yellow on panel
-13:1-1 on panel
-13:2-2 on surface
-13:3-7 yellow on surface bold
-13:8-12 on surface
-13:13-16 on surface bold
-13:17-36 on surface
-13:37-38 on panel
+13:1-2 on panel
+13:3-3 yellow on panel bold
+13:4-38 on panel
 13:39-39 yellow on panel bold
 13:40-74 on panel
 13:75-75 yellow on panel
@@ -210,8 +216,10 @@
 17:6-12 on panel
 17:13-16 dim on panel
 17:17-38 on panel
-17:39-39 yellow on panel bold
-17:40-74 on panel
+17:39-44 yellow on panel bold
+17:45-45 on panel
+17:46-47 yellow on panel bold
+17:48-74 on panel
 17:75-75 yellow on panel
 17:78-78 blue
 18:0-0 yellow on panel
@@ -225,11 +233,7 @@
 18:20-23 dim on panel
 18:24-24 on panel
 18:25-28 dim on panel
-18:29-38 on panel
-18:39-44 yellow on panel bold
-18:45-45 on panel
-18:46-47 yellow on panel bold
-18:48-74 on panel
+18:29-74 on panel
 18:75-75 yellow on panel
 18:78-78 blue
 19:0-0 yellow on panel

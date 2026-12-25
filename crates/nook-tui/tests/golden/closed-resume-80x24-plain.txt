@@ -1,0 +1,127 @@
+ n╭─ Resume task 9? ───────────────────────────────────────────────────── ✕ ─╮d
+ ┏│ Try another HTML sanitizer                                               │┓
+ ┃│                                                                          │┃
+ ┃│ What the agent changed is kept on the branch nook/9.                     │┃
+ ┃│ The conversation goes on: the agent remembers it.                        │┃
+ ┃│ It is told how the task stands, and what you write.                      │┃
+ ┃│ An empty field lets it go on from where it stopped.                      │┃
+ ┃│ esc, then T, starts a new conversation instead.                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│ agent   claude  has the conversation                                     │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter resume   esc cancel   ctrl+j new line                             │┃
+ ┗╰──────────────────────────────────────────────────────────────────────────╯┛
+  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+--- styles
+0:1-1 dim
+0:2-3 bold
+0:5-10 bold
+0:12-15 bold
+0:17-18 bold
+0:20-72 bold
+0:74-74 bold
+0:76-77 bold
+0:78-78 dim
+1:1-2 bold
+1:4-6 bold
+1:8-14 bold
+1:16-19 bold
+1:21-29 bold
+1:77-78 bold
+2:1-2 bold
+2:77-78 bold
+3:1-2 bold
+3:77-78 bold
+4:1-2 bold
+4:77-78 bold
+5:1-2 bold
+5:77-78 bold
+6:1-2 bold
+6:4-5 dim
+6:7-11 dim
+6:13-17 dim
+6:19-22 dim
+6:24-25 dim
+6:27-28 dim
+6:30-31 dim
+6:33-36 dim
+6:38-42 dim
+6:44-45 dim
+6:47-54 dim
+6:77-78 bold
+7:1-2 bold
+7:4-7 dim
+7:9-12 dim
+7:14-15 dim
+7:17-22 dim
+7:24-24 dim
+7:26-28 dim
+7:30-41 dim
+7:43-50 dim
+7:77-78 bold
+8:1-2 bold
+8:77-78 bold
+9:1-2 bold
+9:77-78 bold
+10:1-2 bold
+10:77-78 bold
+11:1-2 bold
+11:77-78 bold
+12:1-2 bold
+12:77-78 bold
+13:1-2 bold
+13:77-78 bold
+14:1-2 bold
+14:77-78 bold
+15:1-2 bold
+15:77-78 bold
+16:1-2 bold
+16:77-78 bold
+17:1-2 bold
+17:77-78 bold
+18:1-2 bold
+18:4-8 dim
+18:20-22 dim
+18:24-26 dim
+18:28-39 dim
+18:77-78 bold
+19:1-2 bold
+19:77-78 bold
+20:1-2 bold
+20:77-78 bold
+21:1-2 bold
+21:4-4 reversed
+21:5-9 bold | reversed
+21:10-10 reversed
+21:11-16 bold | reversed
+21:17-17 reversed
+21:20-22 bold
+21:33-38 dim
+21:40-42 dim
+21:44-47 dim
+21:77-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-36 dim
+23:40-40 dim
+23:42-47 dim
+23:51-51 dim
+23:53-56 dim
+23:60-60 dim
+23:62-68 dim
+23:72-72 dim
+23:74-77 dim

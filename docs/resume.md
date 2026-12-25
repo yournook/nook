@@ -1,6 +1,6 @@
 # Resume or retry a task
 
-Two commands run the agent of a task again. Both keep its changes, and every gate runs again after both. They differ in what the agent remembers:
+Two commands run the agent of a task again, and so do [`t` and `T` in the terminal UI](terminal-ui/resume.md). Both keep its changes, and every gate runs again after both. They differ in what the agent remembers:
 
 | Command | The conversation | When |
 | --- | --- | --- |

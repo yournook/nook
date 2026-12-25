@@ -16,9 +16,9 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
   - Files that Git ignores and those that Nook copied into the worktree, such as `.env`, do not count, and neither does [what the setup made](made-by-setup.md) and nobody changed, because the gates would not commit them either.
   - If the daemon was killed or crashed during the conversation, the task is Error, as for every task that runs. `c` runs its gates again.
 - **You wrote something, but nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
-- `t` lets the agent work alone again, if the task was started so.
+- [`t` and `T`](resume.md) let the agent work alone again, if the task was started so.
 
-A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `t`.
+A task whose worktree was never ready, for example because the setup failed, has nothing to talk about. Run it again with `T`.
 
 ## The keys
 

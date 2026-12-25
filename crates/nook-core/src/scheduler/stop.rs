@@ -3,7 +3,9 @@
 use super::Scheduler;
 use crate::Error;
 use crate::project::{ProjectName, Registry};
+use crate::recovery::kept::StopOf;
 use crate::stop::{Stop, StoppedBy};
+use crate::store::EventStore;
 
 impl Scheduler {
     /// Keeps every agent and gate of `project` from starting until a person
@@ -27,7 +29,7 @@ impl Scheduler {
             let mut store = this.open_store(&project)?;
             let stop = store.stop_project(StoppedBy::User, reason.as_deref().and_then(one_line))?;
             if now {
-                this.interrupt_all_of(&project)?;
+                this.interrupt_all_of(&project, &mut store)?;
             }
             Ok(stop)
         })
@@ -53,13 +55,19 @@ impl Scheduler {
         .await
     }
 
-    /// Interrupts the tasks of the stopped `project` that run, and waits until all are over.
-    fn interrupt_all_of(&self, project: &ProjectName) -> Result<(), Error> {
+    /// Interrupts the tasks of the stopped `project` that run, and waits until all are over. `store`
+    /// is that of the project.
+    fn interrupt_all_of(&self, project: &ProjectName, store: &mut EventStore) -> Result<(), Error> {
         let mut interrupted = Vec::new();
         {
             // A task that started before the stop has its controls once this is locked.
             let running = self.running();
             let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
+            // Before the first one is told, because the steps can take a while to end, and the
+            // daemon can be killed then.
+            store.keep_stop(StopOf::User, |id| {
+                running.controls.contains_key(&(project.clone(), id))
+            });
             for ((name, id), controls) in &running.controls {
                 if name == project {
                     controls.interrupt.send_replace(true);

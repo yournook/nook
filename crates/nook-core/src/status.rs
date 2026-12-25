@@ -129,6 +129,10 @@ pub struct TaskDetails {
     /// had a conversation or was to fix something. `nook status --json` does not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settled_in_run: Option<u32>,
+    /// Why Nook began the last run by itself, and why it then began the checks of that run again,
+    /// as far as it did.
+    #[serde(default)]
+    pub began_again: Vec<String>,
     /// Why the task cannot be resumed now, or `None` if it can. Nook looks for the record of the
     /// conversation each time.
     pub cannot_resume: Option<String>,
@@ -551,6 +555,7 @@ pub(crate) fn details_and<T>(
 /// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
+    let began_again = history.began_again();
     let dir = logs;
     let (unfinished_checks, logs) = by_run(&history, dir, &task);
     let mut agent_runs = history.agent_runs;
@@ -573,6 +578,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let pulled = compared.flat_map(|last| last.pulled.clone()).collect();
     let found = history.found;
     TaskDetails {
+        began_again,
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),
@@ -894,6 +900,7 @@ mod tests {
                 env_hash: "e1".to_owned(),
                 timeout: Duration::from_secs(60),
                 taken_from: None,
+                went_on: false,
             };
             self.store.record_check(self.task.id, result).unwrap();
         }

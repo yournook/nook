@@ -111,6 +111,9 @@ fn sample_details() -> TaskDetails {
         runs: 2,
         back_in_run: Some(1),
         settled_in_run: Some(1),
+        began_again: vec![
+            "nook resumed the task by itself after: daemon stopped unexpectedly".to_owned(),
+        ],
         cannot_resume: Some("the ID of its last conversation is not known".to_owned()),
         if_resumed: Some(IfResumed {
             agent: "plain".to_owned(),

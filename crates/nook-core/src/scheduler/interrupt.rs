@@ -4,6 +4,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::event::StateChanged;
 use crate::project::{ProjectName, Registry};
+use crate::recovery::kept::StopOf;
 #[cfg(doc)]
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -33,6 +34,8 @@ impl Scheduler {
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         let task = store.task(id)?;
         if let Some(controls) = running.controls.get(&(project, id)) {
+            // First, because the step can take a while to end, and the daemon can be killed then.
+            store.keep_stop(StopOf::User, |of| of == id);
             controls.interrupt.send_replace(true);
         } else if task.state.is_pending() {
             if task.runs > 1 {
@@ -66,7 +69,7 @@ impl Scheduler {
 
     pub(super) fn interrupt_active(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
-        let store = self.open_store(&project)?;
+        let mut store = self.open_store(&project)?;
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
@@ -74,6 +77,8 @@ impl Scheduler {
         match running.controls.get(&(project, id)) {
             // A task that has just ended can still have its controls.
             Some(controls) if !state.is_finished() => {
+                // First, as in `interrupt_now`.
+                store.keep_stop(StopOf::User, |of| of == id);
                 controls.interrupt.send_replace(true);
                 Ok(())
             }

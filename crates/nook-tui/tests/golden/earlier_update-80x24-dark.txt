@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t fix   i talk   U update   c recheck   D drop     ┃
+ ┃  space keys   q close   f fix   i talk   t resume   T retry   U update     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   U update   c recheck   D drop
+  space keys   enter open   f fix   i talk   t resume   T retry   U update
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -232,11 +232,11 @@
 21:53-53 on panel
 21:54-54 on surface
 21:55-55 yellow on surface bold
-21:56-64 on surface
-21:65-65 on panel
-21:66-66 on surface
-21:67-67 yellow on surface bold
-21:68-73 on surface
+21:56-62 on surface
+21:63-63 on panel
+21:64-64 on surface
+21:65-65 yellow on surface bold
+21:66-73 on surface
 21:74-77 on panel
 21:78-78 red
 22:1-78 red
@@ -274,12 +274,12 @@
 23:55-55 on #252536
 23:56-56 #6b635b on #252536 bold
 23:57-57 on #252536
-23:58-64 #5b5e73 on #252536
+23:58-62 #5b5e73 on #252536
+23:63-63 on #252536
+23:64-64 on #1c1c2b
 23:65-65 on #252536
-23:66-66 on #1c1c2b
+23:66-66 #6b635b on #252536 bold
 23:67-67 on #252536
-23:68-68 #6b635b on #252536 bold
-23:69-69 on #252536
-23:70-73 #5b5e73 on #252536
+23:68-73 #5b5e73 on #252536
 23:74-74 on #252536
 23:75-79 on #1c1c2b

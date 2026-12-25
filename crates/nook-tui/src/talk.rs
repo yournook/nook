@@ -327,12 +327,14 @@ impl App {
         } else {
             self.bottom = Bottom::Wrong(match state {
                 TaskState::Error => {
-                    format!("The worktree of task {id} was never ready. t runs it again.")
+                    format!("The worktree of task {id} was never ready. T runs it again.")
                 }
                 TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
                 TaskState::Merged => format!("Task {id} was merged, so its worktree is gone."),
                 TaskState::Dropped => {
-                    format!("Task {id} is {state}, so its worktree is gone. t runs it again.")
+                    format!(
+                        "Task {id} is {state}, so its worktree is gone. t resumes it, T retries it."
+                    )
                 }
                 _ if overview.interactive => {
                     format!("Task {id} is {state}, so its conversation has ended.")
@@ -556,8 +558,6 @@ impl App {
                 talk.chosen = Some(part.other());
             }
             KeyCode::Char('i') | KeyCode::Enter if runs => talk.type_to_agent(),
-            // It opens by itself.
-            KeyCode::Char('i') if talk.phase != Phase::Ended => {}
             KeyCode::Char('a') if runs => {
                 let id = talk.task;
                 let overview = self.spaces.shown().live.task(id);
@@ -565,6 +565,9 @@ impl App {
                 self.set_decided(id, !decided);
             }
             KeyCode::Char('f') if runs => self.finish_talk(),
+            // The conversation opens by itself, or ends already. Only after the end is `f` the
+            // key of a fix.
+            KeyCode::Char('i' | 'f') if talk.phase != Phase::Ended => {}
             // There is no text to look through.
             KeyCode::Char('/') => {}
             code => self.common_key(code),
@@ -778,9 +781,11 @@ mod tests {
     };
 
     use super::{AGAIN_AFTER, Answered, Phase, SessionOutput, control};
+    use crate::action::Action;
     use crate::app::{App, Bottom, Link};
     use crate::asker::Ask;
     use crate::fixtures::*;
+    use crate::form::Purpose;
     use crate::select::Place;
     use crate::session::{Command, Update, What};
     use crate::theme::Scheme;
@@ -1266,6 +1271,8 @@ mod tests {
         press(&mut app, control('g'));
         press(&mut app, KeyCode::Char('f'));
         press(&mut app, KeyCode::Char('f'));
+        // The second one is not the key of a fix, which would be refused.
+        assert_eq!(app.bottom, Bottom::Keys);
 
         let number = app.talk.as_ref().unwrap().number;
         let asks = std::mem::take(&mut app.asks);
@@ -1322,6 +1329,10 @@ mod tests {
         give_results(&mut app, results(&failed));
         let shown = text(&render(&mut app, SIZE.0, SIZE.1));
         assert!(shown.contains("✗ failed  lint: exit code 1"), "{shown}");
+        press(&mut app, KeyCode::Char('f'));
+        let purpose = app.form.as_ref().map(|form| form.purpose);
+        assert_eq!(purpose, Some(Purpose::Act(Action::Fix, id(5))));
+        press(&mut app, KeyCode::Esc);
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(5)], "another one can follow");
         press(&mut app, KeyCode::Char('q'));
@@ -1621,21 +1632,35 @@ mod tests {
     }
 
     #[test]
-    fn a_merged_task_has_nothing_to_talk_about() {
-        let merged = Task {
-            previous_state: Some(TaskState::Passed),
-            ..task(6, TaskState::Merged, "PR #38", 60)
-        };
-        let mut app = app(Scheme::Plain, vec![merged]);
-        render(&mut app, SIZE.0, SIZE.1);
-        press(&mut app, KeyCode::Char('v'));
-        press(&mut app, KeyCode::Enter);
+    fn a_task_without_a_worktree_has_nothing_to_talk_about() {
+        for (state, said) in [
+            (
+                TaskState::Merged,
+                "Task 6 was merged, so its worktree is gone.",
+            ),
+            (
+                TaskState::Cleaned,
+                "Task 6 is cleaned, so its worktree is gone.",
+            ),
+            (
+                TaskState::Dropped,
+                "Task 6 is dropped, so its worktree is gone. t resumes it, T retries it.",
+            ),
+        ] {
+            let closed = Task {
+                previous_state: Some(TaskState::Passed),
+                ..task(6, state, "PR #38", 60)
+            };
+            let mut app = app(Scheme::Plain, vec![closed]);
+            render(&mut app, SIZE.0, SIZE.1);
+            press(&mut app, KeyCode::Char('v'));
+            press(&mut app, KeyCode::Enter);
 
-        press(&mut app, KeyCode::Char('i'));
+            press(&mut app, KeyCode::Char('i'));
 
-        assert_eq!(started(&mut app), []);
-        let said = Bottom::Wrong("Task 6 was merged, so its worktree is gone.".to_owned());
-        assert_eq!(app.bottom, said);
+            assert_eq!(started(&mut app), []);
+            assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+        }
     }
 
     #[test]

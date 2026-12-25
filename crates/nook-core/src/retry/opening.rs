@@ -155,6 +155,7 @@ mod tests {
             Event::ProcessGroupStarted(ProcessGroupStarted {
                 pgid: 7,
                 boot_id: "b007".to_owned(),
+                beside: None,
             }),
         ]
     }
@@ -188,6 +189,7 @@ mod tests {
                 exit_code: Some(3),
                 on_fail: OnFail::Fail,
                 taken_from: None,
+                went_on: false,
                 ..sample_result()
             }));
         }
@@ -255,6 +257,7 @@ mod tests {
                 outcome: CheckOutcome::Failed,
                 on_fail: OnFail::Fail,
                 taken_from: None,
+                went_on: false,
                 ..sample_result()
             }));
         }

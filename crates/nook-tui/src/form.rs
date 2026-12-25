@@ -27,6 +27,7 @@ use crate::field::Field;
 use crate::issues::{Picker, Way};
 use crate::preview::Preview;
 use crate::reader::Reading;
+use crate::resume::{ForResume, text_for_retry};
 use crate::review::{Review, why_none};
 use crate::schedule::Schedule;
 use crate::ui::Does;
@@ -115,6 +116,7 @@ pub(crate) struct Form {
     /// what it asks for.
     run: Option<u32>,
     pub(crate) fix: ForFix,
+    pub(crate) resume: ForResume,
     pub(crate) issue: ForIssue,
     pub(crate) schedule: Schedule,
     /// Where the text of a new task comes from.
@@ -246,6 +248,7 @@ impl Form {
             closes: None,
             run: None,
             fix: ForFix::default(),
+            resume: ForResume::default(),
             issue: ForIssue::default(),
             schedule: Schedule::default(),
             way: Way::Write,
@@ -286,6 +289,7 @@ impl Form {
             Purpose::Act(Action::Approve | Action::Reject | Action::Close | Action::Drop, _) => {
                 &[Row::Text]
             }
+            Purpose::Act(Action::Resume, _) if self.resume.has_field() => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
             Purpose::Act(Action::Merge, _) if self.merge.methods().len() > 1 => &[Row::Method],
@@ -293,6 +297,7 @@ impl Form {
             Purpose::Act(
                 Action::Stop
                 | Action::Fix
+                | Action::Resume
                 | Action::Update
                 | Action::Recheck
                 | Action::PullRequest
@@ -309,9 +314,13 @@ impl Form {
         plan.is_some_and(|plan| plan.target.pull_request.is_none())
     }
 
-    /// Whether the dialog cannot say yet what would be done.
-    fn waits_for_plan(&self) -> bool {
+    /// Whether there is nothing to confirm: the dialog cannot say yet what would be done, or
+    /// nothing can be.
+    pub(crate) fn waits_for_plan(&self) -> bool {
         match self.purpose {
+            Purpose::Act(Action::Resume, _) => {
+                self.resume.possible.said.is_none() || self.resume.has_no_way()
+            }
             Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.said.is_none(),
             Purpose::Act(Action::Merge, _) => self.merge.plan.said.is_none(),
             Purpose::Act(Action::Fix, _) => self.fix.plan.said.is_none(),
@@ -326,6 +335,7 @@ impl Form {
         self.pull_request.plan.is_refused()
             || self.merge.plan.is_refused()
             || self.fix.plan.is_refused()
+            || self.resume.possible.is_refused()
             || self.issue.draft.is_refused()
             || self.way == Way::Review && self.review.failure.is_some()
     }
@@ -339,6 +349,7 @@ impl Form {
                 Response::PullRequestPlan(_)
             ) | (Purpose::Act(Action::Merge, _), Response::MergePlan(_))
                 | (Purpose::Act(Action::Fix, _), Response::FixPlan(_))
+                | (Purpose::Act(Action::Resume, _), Response::TaskDetails(_))
                 | (Purpose::Issue(_), Response::IssueDraft(_))
                 | (Purpose::New, Response::IssuesPlanned { .. })
         )
@@ -350,6 +361,7 @@ impl Form {
             (_, Ok(Response::PullRequestPlan(plan))) => self.take_pull_request_plan(Ok(plan)),
             (_, Ok(Response::MergePlan(plan))) => self.take_merge_plan(Ok(plan)),
             (_, Ok(Response::FixPlan(plan))) => self.take_fix_plan(Ok(plan)),
+            (_, Ok(Response::TaskDetails(details))) => self.take_possible(Ok(&details)),
             (_, Ok(Response::IssueDraft(draft))) => self.take_issue_draft(Ok(draft)),
             (_, Ok(Response::IssuesPlanned { issues })) => self.review.take(Ok(issues)),
             // Only a plan comes here.
@@ -357,13 +369,14 @@ impl Form {
             (Purpose::New, Err(error)) => self.review.take(Err(error)),
             (Purpose::Act(Action::Merge, _), Err(error)) => self.take_merge_plan(Err(error)),
             (Purpose::Act(Action::Fix, _), Err(error)) => self.take_fix_plan(Err(error)),
+            (Purpose::Act(Action::Resume, _), Err(error)) => self.take_possible(Err(error)),
             (Purpose::Issue(_), Err(error)) => self.take_issue_draft(Err(error)),
             (_, Err(error)) => self.take_pull_request_plan(Err(error)),
         }
     }
 
     /// Goes to the first row if the dialog does not have the one with the keys anymore.
-    fn keep_a_row(&mut self) {
+    pub(crate) fn keep_a_row(&mut self) {
         if self.row.is_none_or(|row| !self.rows().contains(&row)) {
             self.row = self.rows().first().copied();
         }
@@ -526,11 +539,6 @@ impl Form {
     }
 }
 
-/// What the dialog proposes for an agent that goes on after a usage limit. Without it, the
-/// agent gets only the first prompt, as if nothing had happened.
-const AFTER_LIMIT: &str = "The last run stopped at a usage limit. What it changed is still in \
-                           the worktree. Look at that first, and go on from there.";
-
 /// What is known about the results of a task.
 pub(crate) enum Known<'a> {
     Reading,
@@ -584,13 +592,8 @@ impl App {
             self.bottom = Bottom::Wrong(why);
             return;
         }
-        let first = match (&overview.prompt, overview.rejection()) {
-            (Some(_), Some(reason)) if action == Action::Retry => {
-                format!("The last attempt was rejected: {reason}")
-            }
-            (Some(_), _) if action == Action::Retry && overview.stopped_at_limit.is_some() => {
-                AFTER_LIMIT.to_owned()
-            }
+        let first = match action {
+            Action::Retry => text_for_retry(overview),
             _ => String::new(),
         };
         let number = overview.pull_request.as_ref().map(|open| open.number);
@@ -635,7 +638,7 @@ impl App {
     }
 
     /// Reads which agents there are, if `form` has a row for them.
-    fn ask_for_agents(&mut self, form: &Form) {
+    pub(crate) fn ask_for_agents(&mut self, form: &Form) {
         if form.rows().contains(&Row::Agent) {
             let project = self.spaces.shown().project.clone();
             self.asks.push(Ask {
@@ -686,7 +689,7 @@ impl App {
     }
 
     /// Finds out what a pull request, a merge, a fix, an issue, or the tasks of several
-    /// issues would be, if `form` is for one.
+    /// issues would be, or whether a task can be resumed, if `form` is for one.
     fn ask_for_plan(&mut self, form: &mut Form) {
         if form.way == Way::Review {
             self.ask_for_review(form);
@@ -704,6 +707,11 @@ impl App {
             Purpose::Act(Action::Fix, task) => {
                 form.fix.plan.said = error.map(Err);
                 Request::PlanFix { project, task }
+            }
+            // The record of the conversation can be gone since the details were read.
+            Purpose::Act(Action::Resume, task) => {
+                form.resume.possible.said = error.map(Err);
+                Request::ShowTask { project, task }
             }
             Purpose::Act(Action::PullRequest, task) => {
                 form.pull_request.plan.said = error.map(Err);
@@ -732,7 +740,7 @@ impl App {
                 return false;
             }
             'i' => self.talk_to_current(),
-            't' if self.can_run_as_asked(form) => self.act(Action::Retry, ""),
+            'f' if self.can_run_as_asked(form) => self.act(Action::Retry, ""),
             'D' if form.is_about_closed() => self.act(Action::Drop, ""),
             _ => return false,
         }
@@ -1003,12 +1011,23 @@ impl App {
                     more_time,
                 }
             }
-            Action::Retry => Request::RetryTask {
-                project,
-                task,
-                prompt: (!is_empty).then(|| text.to_owned()),
-                agent: agent(),
-            },
+            Action::Resume => {
+                form.resume.ensure_seen()?;
+                Request::ResumeTask {
+                    project,
+                    task,
+                    prompt: (!is_empty).then(|| text.to_owned()),
+                }
+            }
+            Action::Retry => {
+                form.resume.ensure_seen()?;
+                Request::RetryTask {
+                    project,
+                    task,
+                    prompt: (!is_empty).then(|| text.to_owned()),
+                    agent: agent(),
+                }
+            }
             Action::Fix => return request_for_fix(form, project, task, agent()),
             Action::PullRequest => return request_for_pull_request(form, project, task),
             Action::Merge => return request_for_merge(form, project, task),
@@ -1079,6 +1098,7 @@ impl App {
                 if let Some(open) = self.form_numbered(form) {
                     open.take_plan(Ok(plan));
                 }
+                self.retry_instead();
             }
             (Then::Plan { form }, Err(error)) => {
                 if let Some(open) = self.form_numbered(form) {
@@ -1247,7 +1267,7 @@ impl App {
                 return;
             }
             // It is no longer among the closed tasks.
-            Purpose::Act(Action::Retry, _) if self.closed.take().is_some() => {
+            Purpose::Act(Action::Resume | Action::Retry, _) if self.closed.take().is_some() => {
                 self.spaces.shown_mut().follow = Some(task.id);
                 self.sync();
                 return;
@@ -1634,7 +1654,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Approved task {id}. Nothing is merged. Merging stays with you.")
         }
         Purpose::Act(Action::Reject, _) => {
-            format!("Rejected task {id}. t runs the agent again.")
+            format!("Rejected task {id}. t resumes it, T retries it.")
         }
         // It ended by itself, or it is as before a conversation in which nothing happened.
         Purpose::Act(Action::Stop, _) if task.state != TaskState::Error => {
@@ -1649,6 +1669,10 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Task {id} waits for {for_what} and is then fixed.")
         }
         Purpose::Act(Action::Fix, _) => format!("The agent fixes task {id}."),
+        Purpose::Act(Action::Resume, _) if waits => {
+            format!("Task {id} waits for {for_what} and then goes on.")
+        }
+        Purpose::Act(Action::Resume, _) => format!("The agent of task {id} goes on."),
         Purpose::Act(Action::Retry, _) if waits => {
             format!("Task {id} waits for {for_what} and then runs again.")
         }
@@ -1662,7 +1686,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Merged the pull request of task {id}. The task is still open.")
         }
         Purpose::Act(Action::Close, _) if task.state == TaskState::Passed => {
-            format!("Closed the pull request of task {id}. t does it again, D drops it.")
+            format!("Closed the pull request of task {id}. f does it again, D drops it.")
         }
         Purpose::Act(Action::Close, _) => format!("Closed the pull request of task {id}."),
         Purpose::Act(Action::Update | Action::Recheck, _) => {
@@ -1822,7 +1846,7 @@ mod tests {
         let mut app = app(Scheme::Plain, vec![with_status(1, status, 60)]);
         render(&mut app, 120, 34);
         let plan = fix_plan(&app);
-        type_keys(&mut app, "t");
+        type_keys(&mut app, "f");
         (app, plan)
     }
 
@@ -2409,7 +2433,7 @@ mod tests {
 
         done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
         assert!(app.details.is_some());
-        let said = "Closed the pull request of task 1. t does it again, D drops it.";
+        let said = "Closed the pull request of task 1. f does it again, D drops it.";
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 
         // One that failed goes on with its own problem.
@@ -3193,12 +3217,14 @@ mod tests {
     }
 
     /// The key of each dialog, with a state that allows it.
-    const DIALOGS: [(char, TaskState); 9] = [
+    const DIALOGS: [(char, TaskState); 11] = [
         ('n', TaskState::Passed),
         ('a', TaskState::NeedsReview),
         ('r', TaskState::NeedsReview),
         ('s', TaskState::Running),
+        ('f', TaskState::Failed),
         ('t', TaskState::Failed),
+        ('T', TaskState::Failed),
         ('c', TaskState::Failed),
         ('p', TaskState::Passed),
         ('D', TaskState::Passed),
@@ -3600,7 +3626,7 @@ mod tests {
             let mut results = results(&overview);
             results.details.agent = Some("codex".to_owned());
             give_results(&mut app, results);
-            type_keys(&mut app, "tt");
+            type_keys(&mut app, "T");
             give_agents(&mut app, &["claude", "codex"]);
             app.asks.clear();
             type_keys(&mut app, keys);
@@ -3826,6 +3852,7 @@ mod tests {
             (super::Purpose::New, ended, "Created task 1 on nook/1."),
             (act(Action::Stop), ended, "Stopped task 1."),
             (act(Action::Fix), ended, "The agent fixes task 1."),
+            (act(Action::Resume), ended, "The agent of task 1 goes on."),
             (act(Action::Retry), ended, "Task 1 runs again."),
             (act(Action::PullRequest), ended, "Pushed task 1."),
             (
@@ -3841,7 +3868,10 @@ mod tests {
                 Action::Approve,
                 "Approved task 1. Nothing is merged. Merging stays with you.",
             ),
-            (Action::Reject, "Rejected task 1. t runs the agent again."),
+            (
+                Action::Reject,
+                "Rejected task 1. t resumes it, T retries it.",
+            ),
             (Action::Drop, "Dropped task 1. v shows the closed tasks."),
         ] {
             let stays = Bottom::Message(said.to_owned());
@@ -3861,6 +3891,7 @@ mod tests {
             let response = Response::Task(task(1, state, "why", 1).into());
             for (action, then) in [
                 (Action::Fix, "is then fixed"),
+                (Action::Resume, "then goes on"),
                 (Action::Retry, "then runs again"),
             ] {
                 let purpose = super::Purpose::Act(action, id(1));
@@ -3944,7 +3975,7 @@ mod tests {
                 previous_state: Some(TaskState::Failed),
                 ..task(2, TaskState::Queued, "waits", 0)
             };
-            decide(&mut app, "t", &queued, event_first);
+            decide(&mut app, "T", &queued, event_first);
             assert_eq!(app.details.as_ref().unwrap().task, id(2));
             assert!(screen(&mut app, (120, 34)).contains("· queued"));
         }
@@ -4000,7 +4031,7 @@ mod tests {
 
     #[test]
     fn text_that_came_with_a_command_is_kept_after_a_click_outside() {
-        for command in [":new", ":approve", ":retry"] {
+        for command in [":new", ":approve", ":resume", ":retry"] {
             let state = if command == ":retry" {
                 TaskState::Failed
             } else {
@@ -4110,11 +4141,7 @@ mod tests {
             overview.previous_state = previous_state;
             let mut app = app(Scheme::Plain, vec![overview]);
             render(&mut app, 120, 34);
-            // What the user rejected has nothing to fix.
-            let keys = if previous_state.is_some() { "t" } else { "tt" };
-            type_keys(&mut app, keys);
-            app.asks
-                .retain(|ask| !matches!(answers::of(ask), (_, Asked::Fix(..))));
+            type_keys(&mut app, "T");
             press(&mut app, KeyCode::Enter);
             let request = only_request(&mut app).2;
             assert!(matches!(request, Request::RetryTask { prompt: None, .. }));
@@ -4127,7 +4154,7 @@ mod tests {
         overview.previous_state = Some(TaskState::NeedsReview);
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, 120, 34);
-        type_keys(&mut app, "t!");
+        type_keys(&mut app, "T!");
         press(&mut app, KeyCode::Enter);
         match only_request(&mut app).2 {
             Request::RetryTask { prompt, .. } => {
@@ -4165,7 +4192,7 @@ mod tests {
             let stopped = at_limit(1, LimitKind::FiveHours, hours(3));
             let mut app = app(Scheme::Plain, vec![stopped]);
             render(&mut app, 80, 24);
-            type_keys(&mut app, "t");
+            type_keys(&mut app, "T");
             let terminal = render_at(&mut app, now() + after, (80, 24));
             let shown = text(terminal.backend().buffer());
             assert!(shown.contains(says) && !shown.contains(not), "{shown}");
@@ -4173,7 +4200,7 @@ mod tests {
             press(&mut app, KeyCode::Enter);
             match only_request(&mut app).2 {
                 Request::RetryTask { prompt, .. } => {
-                    assert_eq!(prompt.as_deref(), Some(super::AFTER_LIMIT));
+                    assert_eq!(prompt.as_deref(), Some(crate::resume::AFTER_LIMIT));
                 }
                 other => panic!("{other:?}"),
             }
@@ -4184,7 +4211,7 @@ mod tests {
     fn only_a_retry_after_a_usage_limit_says_something_about_it() {
         let failed = task(1, TaskState::Error, "the agent exited with code 1", 1);
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
-        for (overview, key) in [(failed, "t"), (stopped, "D")] {
+        for (overview, key) in [(failed, "T"), (stopped, "D")] {
             let mut app = app(Scheme::Plain, vec![overview]);
             render(&mut app, 120, 34);
             type_keys(&mut app, key);
@@ -4199,21 +4226,19 @@ mod tests {
     #[test]
     fn the_dialog_for_a_retry_says_what_the_agent_gets_with_and_without_a_text() {
         for (prompt, without) in [
-            (
-                Some("Fix it"),
-                "An empty field gives it the first prompt, or what no agent got yet.",
-            ),
-            (None, "An empty field gives it no prompt."),
+            (Some("Fix it"), "An empty field gives it the first prompt"),
+            (None, "With an empty field, you talk on the terminal."),
         ] {
             let mut overview = task(1, TaskState::Failed, "no", 1);
             overview.prompt = prompt.map(str::to_owned);
             let mut app = app(Scheme::Plain, vec![overview]);
             render(&mut app, 80, 24);
-            type_keys(&mut app, "tt");
+            type_keys(&mut app, "T");
             let shown = screen(&mut app, (80, 24));
             for says in [
-                "The agent goes on from what is there.",
-                "It gets what you asked for before, and then what you write here.",
+                "What the agent changed so far is kept.",
+                "A new conversation starts, so it remembers nothing.",
+                "It gets what you asked before, then what you write.",
                 without,
             ] {
                 assert!(shown.contains(says), "{says}\n{shown}");
@@ -4328,7 +4353,7 @@ mod tests {
     #[test]
     fn what_came_again_from_github_or_the_daemon_is_not_sent_before_it_was_drawn() {
         let size = (120, 34);
-        for name in ["pull-request", "merge", "fix", "issue"] {
+        for name in ["pull-request", "merge", "fix", "issue", "resume"] {
             let mut app = dialog(name, size);
             press(&mut app, KeyCode::Enter);
             answers::refuse_last(&mut app, "it is not done");
@@ -4400,7 +4425,8 @@ mod tests {
             ("new-task-asking", "n"),
             ("pull-request-asking", "p"),
             ("merge-asking", "m"),
-            ("fix-asking", "t"),
+            ("fix-asking", "f"),
+            ("resume-asking", "t"),
             ("issue-asking", "I"),
             ("new-task-issues", "n\u{14}"),
             ("add-project-asking", "n"),

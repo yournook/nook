@@ -64,14 +64,14 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 
 | The card says | What you can do |
 |---|---|
-| `PR #40 conflicts with main` | `t`: the agent merges the base branch into the branch of the task and solves the conflict |
-| `PR #40 changes requested` | `t`: the agent does what the comments that are not resolved ask for |
-| `PR #40 CI failed: test` | `t`: the agent gets the log of the failed check and fixes it. Or run the check again on GitHub |
+| `PR #40 conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
+| `PR #40 changes requested` | `f`: the agent does what the comments that are not resolved ask for |
+| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. Or run the check again on GitHub |
 | `PR #40 CI cancelled: test` | Nothing is wrong with the code. Run the check again on GitHub: `O` opens the pull request there |
-| `PR #40 was closed without a merge` | `t`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task |
+| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
-- **`t` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.
+- **`f` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.
 - **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
 - **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
 - **Every check counts,** also one that GitHub does not require. One that timed out or could not start has failed, and one that was skipped has passed. One that was cancelled or went stale has to run again, and no agent gets it. If another check failed, the card says only that, because the fix runs all checks again. Only people who can write to the repository can request changes.

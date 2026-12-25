@@ -42,9 +42,19 @@ pub struct CheckResult {
     /// did not finish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_from: Option<u32>,
+    /// Whether the check could go on from files that it had left when it was stopped at its
+    /// limit. It did not have to do all of its work then, so that it finished does not show that
+    /// the limit is enough for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub went_on: bool,
 }
 
 impl CheckResult {
+    /// Whether a signal ended the check, and not Nook at its limit.
+    pub(crate) fn was_killed(&self) -> bool {
+        self.outcome == CheckOutcome::Failed && self.exit_code.is_none()
+    }
+
     /// How a person reads that the check did not finish: `did not finish in 45m`.
     /// `None` if it did.
     #[must_use]
@@ -234,6 +244,7 @@ pub(crate) mod samples {
             env_hash: "e1".to_owned(),
             timeout: Duration::from_secs(60),
             taken_from: Some(1),
+            went_on: true,
         }
     }
 

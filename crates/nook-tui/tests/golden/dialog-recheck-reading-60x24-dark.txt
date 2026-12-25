@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   c recheck
+  space keys   enter open   f fix   i talk   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -234,5 +234,5 @@
 23:43-43 on panel
 23:44-44 on surface
 23:45-45 yellow on surface bold
-23:46-54 on surface
-23:55-59 on panel
+23:46-53 on surface
+23:54-59 on panel

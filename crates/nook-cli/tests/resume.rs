@@ -6,8 +6,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use common::{LONG, StopDaemon, bash, project, task_id};
+use nook_client::Attempt;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
+use nook_core::status::IfResumed;
 use nook_core::store::EventStore;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of, wait_until,
@@ -67,6 +69,16 @@ impl Fixture {
         let printed = self.nook(&["status", &id.to_string(), "--json"], 0);
         let mut json: Value = serde_json::from_str(&printed).expect("the output is JSON");
         json["task"].take()
+    }
+
+    /// What the daemon says that a resume of task 1 without a text does.
+    fn if_resumed(&self) -> Option<IfResumed> {
+        let nook = NookDir::new(self.home.nook_dir());
+        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(nook) else {
+            panic!("the daemon should answer");
+        };
+        let details = connection.task_details(project(), task_id(1));
+        details.expect("the daemon should answer").if_resumed
     }
 
     fn wait_for_state(&self, id: u64, state: &str) -> Value {
@@ -252,6 +264,36 @@ fn a_task_whose_record_is_gone_is_not_resumed_and_the_error_offers_a_retry() {
 }
 
 #[test]
+fn whether_a_task_can_be_resumed_is_said_with_the_present_settings() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    let path = fixture.repo.path().join("nook.toml");
+    let good = fs::read_to_string(&path).expect("there are settings");
+    let is_refused = |settings: &str, why: &str| {
+        fs::write(&path, settings).expect("they can be written");
+        fixture.repo.commit("change the settings");
+        let cannot = fixture.details(1)["cannot_resume"].take();
+        let cannot = cannot.as_str().expect("it says why");
+        assert!(cannot.contains(why), "{cannot}");
+        assert_eq!(fixture.if_resumed(), None);
+        let error = fixture.nook(&["task", "resume", "1"], 1);
+        assert!(error.contains(why), "{error}");
+    };
+
+    let renamed = good.replacen("name = \"fake\"", "name = \"other\"", 1);
+    is_refused(&renamed, "no agent named \"fake\"");
+    let goes_on = good.replacen("[\"--print\"", "[\"--continue\", \"--print\"", 1);
+    is_refused(&goes_on, "--continue");
+    is_refused("max_parallel = 0", "max_parallel");
+
+    fs::write(&path, &good).expect("they can be written");
+    fixture.repo.commit("correct the settings");
+    assert_eq!(fixture.details(1)["cannot_resume"], Value::Null);
+    fixture.nook(&["task", "resume", "1"], 0);
+}
+
+#[test]
 fn an_agent_without_a_kind_cannot_be_resumed() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
@@ -396,6 +438,38 @@ fn what_no_agent_got_stays_over_a_resume_and_a_drop_until_one_gets_it() {
         let now = format!("\n## What the user asks for now\n\n{asks}");
         assert!(said.contains(&now), "{said}");
     }
+}
+
+#[test]
+fn the_daemon_says_who_goes_on_and_with_what_after_a_retry_that_never_began() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    let does = |prompt: Option<&str>| IfResumed {
+        agent: "fake".to_owned(),
+        talks: false,
+        prompt: prompt.map(str::to_owned),
+    };
+    assert_eq!(fixture.if_resumed(), Some(does(None)));
+
+    let go = fixture.take_the_slot();
+    let retry = ["task", "retry", "1", "--agent", "plain", "--prompt"];
+    fixture.nook(&[&retry[..], &["Keep the old name."]].concat(), 0);
+    assert_eq!(fixture.if_resumed(), None);
+    fixture.nook(&["task", "drop", "1"], 0);
+
+    // The last run was one of the agent `plain`, which does not know the conversation.
+    let details = fixture.details(1);
+    assert_eq!(details["agent"], "plain");
+    assert_eq!(details.get("if_resumed"), None);
+    assert_eq!(fixture.if_resumed(), Some(does(Some("Keep the old name."))));
+    fs::write(go, "").expect("the gate should open");
+    fixture.wait_for_state(2, "passed");
+
+    fixture.nook(&["task", "resume", "1"], 0);
+    let resumed = fixture.wait_for_state(1, "failed");
+    assert_eq!(resumed["agent"], "fake");
+    assert_eq!(resumed["prompt"], "Keep the old name.");
 }
 
 #[test]

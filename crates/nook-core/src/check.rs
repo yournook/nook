@@ -231,10 +231,14 @@ pub async fn run(
     let checks = match run_all(supervisor, store, &run, &gates, pin!(cancel)).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
+            let ends = end(trigger, reason)?;
+            // What follows can take longer than the daemon has if it stops. The next one would run
+            // the checks again although somebody stopped them.
+            store.keep_end(id, &ends);
             // Before the task ends, so that nobody sees it ended and its project not yet stopped.
             let noted = changed_refs.await;
             let noted = noted.and_then(|changed| refs::note(store, id, changed));
-            let task = store.change_state(id, end(trigger, reason)?)?;
+            let task = store.change_state(id, ends)?;
             return noted.map(|()| task);
         }
     };
@@ -400,6 +404,9 @@ async fn run_one(
         number: u32::try_from(number).unwrap_or(u32::MAX),
         total: u32::try_from(run.config.config.gates.len()).unwrap_or(u32::MAX),
     };
+    // A check that left no files has to do all of its work again.
+    let left = stopped.as_ref().and_then(|dir| dir.read_dir().ok());
+    let went_on = left.is_some_and(|mut files| files.next().is_some());
     // The turn is kept until the result is recorded. However this ends, the drop passes it on.
     let (_turn, command) = loop {
         let turn = if check.exclusive {
@@ -469,6 +476,7 @@ async fn run_one(
         env_hash: run.environment.hash().to_string(),
         timeout: check.timeout,
         taken_from: None,
+        went_on,
     };
     store.record_check(run.task.id, result.clone())?;
     Ok(EndedCheck { result, failure })
@@ -536,7 +544,7 @@ fn command(
         environment: run.environment,
         logs: run.logs,
         check: Some(CheckVariables {
-            diff: run.diff,
+            diff: Some(run.diff),
             dir: &dir,
             stopped,
         }),

@@ -154,6 +154,7 @@ mod tests {
             env_hash: "e1".to_owned(),
             timeout: Duration::from_mins(1),
             taken_from: None,
+            went_on: false,
         })
     }
 
@@ -178,6 +179,7 @@ mod tests {
                 timeout: Duration::ZERO,
                 on_fail: OnFail::Fail,
                 exclusive: false,
+                during: false,
                 file: ConfigFile::Project,
             }],
             protect: Vec::new(),

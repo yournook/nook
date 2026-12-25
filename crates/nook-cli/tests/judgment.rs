@@ -851,14 +851,17 @@ fn the_events_of_a_run_do_not_name_the_branches_of_other_tasks() {
 }
 
 #[test]
-fn a_crash_during_a_recheck_ends_in_an_error() {
+fn a_crash_during_a_recheck_leaves_it_to_the_next_daemon_and_hides_no_changed_result() {
     let fixture = failed();
     let _stop = StopDaemon(&fixture.home);
     fixture.hold("must");
     fixture.nook(&["task", "recheck", "1"], 0);
     fixture.wait_until_at("must");
 
-    assert_after_crash(&fixture, TaskState::Verifying, TaskState::Error);
+    assert_after_crash(&fixture, TaskState::Verifying, TaskState::NeedsReview);
+    let details = fixture.details(1);
+    assert_eq!(details["runs"], 2);
+    assert_eq!(kinds(&details), ["result_changed"]);
 }
 
 /// Makes the event store refuse every change from a state until it is dropped.
@@ -888,7 +891,7 @@ impl Drop for Refusal {
 /// Every check passed and no signal was found, but the daemon is killed before it
 /// has recorded that the task passed.
 #[test]
-fn a_crash_between_the_judgment_and_its_result_ends_in_an_error() {
+fn a_crash_between_the_judgment_and_its_result_lets_the_next_daemon_judge_again() {
     let fixture = failed();
     let _stop = StopDaemon(&fixture.home);
     let refusal = Refusal::of_changes_from(&fixture, TaskState::Verifying);
@@ -904,7 +907,14 @@ fn a_crash_between_the_judgment_and_its_result_ends_in_an_error() {
     drop(refusal);
     fixture.nook(&["daemon", "start"], 0);
 
-    assert_eq!(fixture.state(1), TaskState::Error);
+    assert_eq!(fixture.wait_until_ended(1), TaskState::Passed);
+    let events = fixture.events(1);
+    assert_trusted(&events);
+    let commits = |events: &[Event]| {
+        let is_commit = |event: &&Event| matches!(event, Event::CommitRecorded(_));
+        events.iter().filter(is_commit).count()
+    };
+    assert_eq!(commits(last_run(&events)), 1);
 }
 
 #[test]

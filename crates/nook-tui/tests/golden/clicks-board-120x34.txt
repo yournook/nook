@@ -31,7 +31,7 @@ dddddddddddddddddddddd..........................................................
 dddddddddddddddddddddd..wwwwwwwww.......................................................................................
 dddddddddddddddddddddd..................................................................................................
 xxxxxxxxxxxxxxxxxxxxxd..................................................................................................
-.yyyyyyyyyyyy.zzzzzzzzzzzz.AAAAAAAAAAA.BBBBBBBBBB.CCCCCCCC.DDDDDDDDDDD.EEEEEEEE.FFFFFFF...GGGGGGGGGGGGGGGGGGGGGGGGGGGGG.
+.yyyyyyyyyyyy.zzzzzzzzzzzz.AAAAAAAAAAA.BBBBBBBBBB.CCCCCCCC.DDDDDDDDDDD.EEEEEEEE...........FFFFFFFFFFFFFFFFFFFFFFFFFFFFF.
 
 a click: projects have keys: true
   wheel: 
@@ -95,7 +95,5 @@ D click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
 E click: form Some(Act(Drop, TaskId(18)))
   wheel: 
-F click: form Some(New); asks for ["Agents"]
-  wheel: 
-G click: usage true
+F click: usage true
   wheel: 

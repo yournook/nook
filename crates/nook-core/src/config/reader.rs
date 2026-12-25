@@ -291,7 +291,14 @@ impl Reader {
     }
 
     fn gates(&mut self, root: &Table) -> Vec<Gate> {
-        let known = ["name", "command", "timeout", "on_fail", "exclusive"];
+        let known = [
+            "name",
+            "command",
+            "timeout",
+            "on_fail",
+            "exclusive",
+            "during",
+        ];
         self.named_list(root, "gate", GATE_IS_A_LIST, &known)
             .into_iter()
             .map(|entry| {
@@ -308,6 +315,7 @@ impl Reader {
                     }
                 };
                 let exclusive = self.get(table, path, "exclusive", "a boolean", Value::as_bool);
+                let during = self.get(table, path, "during", "a boolean", Value::as_bool);
                 Gate {
                     name: entry.name,
                     command: self.required_text(table, path, "command"),
@@ -316,6 +324,7 @@ impl Reader {
                         .unwrap_or(DEFAULT_CHECK_TIMEOUT),
                     on_fail,
                     exclusive: exclusive.unwrap_or(false),
+                    during: during.unwrap_or(false),
                     file: self.file,
                 }
             })

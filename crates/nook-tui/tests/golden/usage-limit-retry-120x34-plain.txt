@@ -4,13 +4,13 @@
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ! 1 ━━━━━━━━━━━━━━━ 1m ━┓
 ▌   ?1               │                                    ┃ Task number 1            ┃
-                     │                                    ┃ usage limit              ┃
-                     │╭─ Run task 1 again ─────────────────────────────────────────────────── ✕ ─╮
+                     │╭─ Retry task 1? ────────────────────────────────────────────────────── ✕ ─╮
                      ││ Task number 1                                                            │
                      ││                                                                          │
                      ││ The usage limit ends 11:00. A run before that stops again.               │
-                     ││ The agent goes on from what is there.                                    │
-                     ││ It gets what you asked for before, and then what you write here.         │
+                     ││ What the agent changed so far is kept.                                   │
+                     ││ A new conversation starts, so it remembers nothing.                      │
+                     ││ It gets what you asked before, then what you write.                      │
                      ││ An empty field gives it the first prompt, or what no agent got yet.      │
                      ││  The last run stopped at a usage limit. What it changed is still in      │
                      ││  the worktree. Look at that first, and go on from there.                 │
@@ -23,7 +23,7 @@
                      ││ agent    claude   codex   tests                                          │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter run   esc cancel   ctrl+j new line  tab next                      │
+                     ││  enter retry   esc cancel   ctrl+j new line  tab next                    │
                      │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
                      ││ usage limit                                                                                    │
                      ││                                                                                                │
@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   t retry   c recheck         claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -80,39 +80,38 @@
 5:72-72 bold
 5:85-85 bold
 6:21-21 dim
-6:58-58 bold
-6:85-85 bold
+6:22-23 bold
+6:25-29 bold
+6:31-34 bold
+6:36-37 bold
+6:39-92 bold
+6:94-94 bold
+6:96-97 bold
 7:21-21 dim
-7:22-23 bold
-7:25-27 bold
-7:29-32 bold
-7:34-34 bold
-7:36-40 bold
-7:42-92 bold
-7:94-94 bold
-7:96-97 bold
+7:22-22 bold
+7:24-27 bold
+7:29-34 bold
+7:36-36 bold
+7:97-97 bold
 8:21-21 dim
 8:22-22 bold
-8:24-27 bold
-8:29-34 bold
-8:36-36 bold
 8:97-97 bold
 9:21-21 dim
 9:22-22 bold
+9:24-26 bold
+9:28-32 bold
+9:34-38 bold
+9:40-43 bold
+9:45-50 bold
+9:52-52 bold
+9:54-56 bold
+9:58-63 bold
+9:65-68 bold
+9:70-74 bold
+9:76-81 bold
 9:97-97 bold
 10:21-21 dim
 10:22-22 bold
-10:24-26 bold
-10:28-32 bold
-10:34-38 bold
-10:40-43 bold
-10:45-50 bold
-10:52-52 bold
-10:54-56 bold
-10:58-63 bold
-10:65-68 bold
-10:70-74 bold
-10:76-81 bold
 10:97-97 bold
 11:21-21 dim
 11:22-22 bold
@@ -175,14 +174,14 @@
 25:24-24 reversed
 25:25-29 bold | reversed
 25:30-30 reversed
-25:31-33 bold | reversed
-25:34-34 reversed
-25:37-39 bold
-25:50-55 dim
-25:57-59 dim
-25:61-64 dim
-25:67-69 dim
-25:71-74 dim
+25:31-35 bold | reversed
+25:36-36 reversed
+25:39-41 bold
+25:52-57 dim
+25:59-61 dim
+25:63-66 dim
+25:69-71 dim
+25:73-76 dim
 25:97-97 bold
 26:21-21 dim
 26:22-97 bold
@@ -207,7 +206,7 @@
 33:15-19 bold
 33:28-28 bold
 33:37-37 bold
-33:47-47 bold
+33:48-48 bold
 33:65-70 dim
 33:73-73 bold
 33:75-79 bold

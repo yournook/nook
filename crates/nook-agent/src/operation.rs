@@ -2,6 +2,7 @@
 //! it.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -28,7 +29,7 @@ pub struct Message {
     pub said: Said,
 }
 
-/// What a [`Message`] says. Only [`Said::Asks`] waits for an [`Answer`].
+/// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "said", rename_all = "snake_case")]
 pub enum Said {
@@ -46,6 +47,8 @@ pub enum Said {
         call: String,
         end: OperationEnd,
     },
+    /// The agent is about to end. A refusal sends it back to its work.
+    Ends,
 }
 
 /// How an operation ended, as the agent says.
@@ -153,6 +156,11 @@ pub struct Hook {
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
     pub is_often_silent: bool,
+    /// How the agent is told that it has to go on when it is about to end. `None` if it cannot
+    /// ask then, or if nobody has tried what an answer does. If there is one,
+    /// [`Adapter::start`] makes the agent ask for a
+    /// [`StartContext::before_end`](crate::StartContext::before_end).
+    pub send_back: Option<fn(&Refusal) -> Told>,
 }
 
 /// How `nook hook` ends.
@@ -168,6 +176,18 @@ pub struct Told {
 pub(crate) fn hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
     let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
     Ok(format!("{} hook {}", shell_word(nook), adapter.name()))
+}
+
+/// The same for an agent that is about to end, to which Nook answers within `limit`. Nothing that
+/// goes wrong may keep it from ending. An agent can take code 2 for that, and a `nook` that does
+/// not know these options ends with it, so every failure has code 1.
+pub(crate) fn end_hook_command(
+    nook: &Path,
+    adapter: &dyn Adapter,
+    limit: Duration,
+) -> Result<String, String> {
+    let (hook, limit) = (hook_command(nook, adapter)?, limit.as_millis());
+    Ok(format!("{hook} --at-end --limit-ms {limit} || exit 1"))
 }
 
 /// The text `field` of the `input` that the agent of `adapter` gave its `tool`.

@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space keys   q close   enter open   t retry              j k move  / find ┃
+ ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t fix   i talk   X close PR   D drop   n new
+  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -184,8 +184,12 @@
 21:38-38 on panel
 21:39-39 on surface
 21:40-40 yellow on surface bold
-21:41-47 on surface
-21:48-60 on panel
+21:41-48 on surface
+21:49-49 on panel
+21:50-50 on surface
+21:51-51 yellow on surface bold
+21:52-58 on surface
+21:59-60 on panel
 21:61-61 dim on panel
 21:62-62 on panel
 21:63-63 dim on panel
@@ -240,6 +244,6 @@
 23:66-66 on #252536
 23:67-67 #6b635b on #252536 bold
 23:68-68 on #252536
-23:69-71 #5b5e73 on #252536
-23:72-72 on #252536
-23:73-79 on #1c1c2b
+23:69-74 #5b5e73 on #252536
+23:75-75 on #252536
+23:76-79 on #1c1c2b

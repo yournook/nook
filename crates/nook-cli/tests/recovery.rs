@@ -18,6 +18,7 @@ use std::sync::mpsc;
 use common::{LONG, project};
 use nook_core::daemon::Daemon;
 use nook_core::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
+use nook_core::lock::ProjectLock;
 use nook_core::paths::NookDir;
 use nook_core::protocol::PROTOCOL_VERSION;
 use nook_core::recovery::{REASON, boot_id};
@@ -25,8 +26,8 @@ use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, kill_process_group,
-    live_processes_in_group, wait_until,
+    FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, git, kill_process_group,
+    live_processes_in_group, wait_until, wait_until_exists,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -104,7 +105,7 @@ fn start_daemon(home: &TempHome) -> Cleanup {
 }
 
 #[test]
-fn only_tasks_left_preparing_running_or_verifying_become_error() {
+fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     use Trigger::{
         AgentSucceeded, CheckFailed, ChecksPassed, Clean, PreparationFailed, PreparationSucceeded,
         Run, RunAtLimit, SignalsFound,
@@ -167,9 +168,14 @@ fn only_tasks_left_preparing_running_or_verifying_become_error() {
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
                 // The state began when the daemon recorded the error.
                 assert!(found.state_since >= task.state_since);
+                let reason = if task.state == TaskState::Verifying {
+                    format!("{REASON}; task {} has no recorded commit", task.id)
+                } else {
+                    REASON.to_owned()
+                };
                 Task {
                     state: TaskState::Error,
-                    reason: REASON.to_owned(),
+                    reason,
                     state_since: found.state_since,
                     state_event: found.state_event,
                     previous_state: Some(task.state),
@@ -215,6 +221,7 @@ fn crashing_daemon_fixture() {
                 ProcessGroupStarted {
                     pgid,
                     boot_id: boot_id().expect("the boot ID should be read"),
+                    beside: None,
                 },
             )
             .expect("the group should be recorded");
@@ -397,13 +404,58 @@ fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
         .expect("the daemon should answer");
     assert!(answer.contains(r#""active_tasks":1"#), "{answer}");
 
+    stop_in_order(&mut daemon);
+
+    wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
+}
+
+/// Stops the daemon like `nook daemon stop`, and waits until it has ended.
+fn stop_in_order(daemon: &mut Cleanup) {
     let pid = Pid::from_raw(daemon.process.id().cast_signed()).expect("the pid is valid");
     kill_process(pid, Signal::TERM).expect("SIGTERM should be sent");
     let status = wait_until(LONG, || {
         let status = daemon.process.try_wait().expect("the daemon is a child");
         status.ok_or("the daemon is still running")
     });
-
     assert!(status.success(), "{status}");
-    wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
+}
+
+#[test]
+fn gates_that_a_stopping_daemon_had_no_time_to_judge_do_not_run_again() {
+    let home = TempHome::new();
+    let store = queue_tasks(&home, &FakeAgent::new().write("ran", ""), 1);
+    let id = store.tasks().expect("the tasks should be read")[0].id;
+    let (started, go) = (home.path().join("started"), home.path().join("go"));
+    let waits = wait_until_exists(&format!("'{}'", go.display()));
+    let repo = home.path().join("repo");
+    let settings = repo.join("nook.toml");
+    let gate = format!("command = '''echo >> '{}'; {waits}'''", started.display());
+    let passes = std::fs::read_to_string(&settings).expect("the settings are there");
+    let waits = passes.replace("command = \"true\"", &gate);
+    std::fs::write(&settings, waits).expect("the settings should be written");
+    git(&repo, &["commit", "-q", "-a", "-m", "a gate that waits"]);
+    let mut daemon = start_daemon(&home);
+    wait_until(LONG, || started.exists().then_some(()).ok_or("no gate"));
+
+    // What the gates changed is compared under it, so the daemon cannot judge them.
+    let nook = NookDir::new(home.nook_dir());
+    let lock = ProjectLock::acquire(&nook.project_lock(&project())).expect("it should be free");
+    std::fs::write(&go, "").expect("the file should be written");
+    wait_until(LONG, || {
+        let events = store.events(id).expect("the events should be read");
+        let mut events = events.iter().map(|recorded| &recorded.event);
+        let ended = events.any(|event| matches!(event, Event::CheckResult(_)));
+        ended.then_some(()).ok_or("the gate runs")
+    });
+    stop_in_order(&mut daemon);
+    wait_for_states(&store, &[TaskState::Verifying]);
+    drop(lock);
+
+    let _daemon = start_daemon(&home);
+
+    let task = store.task(id).expect("the task should be read");
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert_eq!(task.reason, "the daemon was stopped");
+    let started = std::fs::read_to_string(started).expect("the gate has run");
+    assert_eq!(started.lines().count(), 1);
 }

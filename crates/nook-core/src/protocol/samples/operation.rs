@@ -39,6 +39,7 @@ pub(crate) fn all() -> Samples {
         end,
     });
     let said = [Said::Started].into_iter().chain(asks).chain(ends);
+    let said = said.chain([Said::Ends]);
     let requests = said.map(|said| Request::HearAgent {
         secret: text("5ec7e7"),
         message: Message {

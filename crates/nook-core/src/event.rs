@@ -30,6 +30,7 @@ pub use crate::check::event::*;
 pub use crate::commit::event::*;
 pub use crate::config::event::*;
 pub use crate::decision::event::*;
+pub use crate::during::event::*;
 pub use crate::earlier::event::*;
 use crate::issue::Issue;
 pub use crate::issue::event::*;
@@ -98,6 +99,8 @@ pub enum Event {
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
     StartFailed(StartFailed),
+    AgentSentBack(AgentSentBack),
+    GateWithoutResult(GateWithoutResult),
 }
 
 /// An event as stored.

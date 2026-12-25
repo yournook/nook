@@ -6,6 +6,8 @@ use crate::agent::event::samples::sample_extended;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
+use crate::during::event::samples::sample_no_result;
+use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
@@ -32,8 +34,8 @@ use crate::pull_request::event::samples::{
 use crate::queue::{Next, Priority};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
-    AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, OperationsSource, StartedAt,
-    StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
+    AgentReport, CheckReport, IfResumed, LeftRunning, Operations, OperationsLog, OperationsSource,
+    StartedAt, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
 
@@ -80,6 +82,7 @@ fn sample_details() -> TaskDetails {
         agent_runs: vec![AgentReport {
             run: 1,
             agent: "plain".to_owned(),
+            resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
             added: sample_extended(),
@@ -101,6 +104,11 @@ fn sample_details() -> TaskDetails {
                     file: "/n/projects/app/logs/7/agent.operations".into(),
                 }),
             },
+            gates_during: Some(GatesDuring {
+                hears: HearsGates::Yes,
+                sent_back: vec![vec!["fmt".to_owned(), "clippy".to_owned()]],
+                no_result: vec![sample_no_result()],
+            }),
         }],
         start: Some(StartedAt {
             commit: "ba5e".to_owned(),
@@ -110,7 +118,15 @@ fn sample_details() -> TaskDetails {
         runs: 2,
         back_in_run: Some(1),
         settled_in_run: Some(1),
+        began_again: vec![
+            "nook resumed the task by itself after: daemon stopped unexpectedly".to_owned(),
+        ],
         cannot_resume: Some("the ID of its last conversation is not known".to_owned()),
+        if_resumed: Some(IfResumed {
+            agent: "plain".to_owned(),
+            talks: true,
+            prompt: Some("fix it".to_owned()),
+        }),
         checks: vec![
             CheckReport {
                 step: "check-1".to_owned(),

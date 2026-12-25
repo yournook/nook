@@ -346,7 +346,7 @@ impl Trial<'_> {
             environment: &self.environment,
             logs: &logs,
             check: is_gate.then_some(CheckVariables {
-                diff: &diff,
+                diff: Some(&diff),
                 dir: &dir,
                 stopped: None,
             }),

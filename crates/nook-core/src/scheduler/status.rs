@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use super::Scheduler;
 use crate::Error;
 use crate::activity::Activity;
-use crate::config::Config;
+use crate::config::{Config, load_project};
 use crate::project::{ProjectName, Registry};
+use crate::resume;
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -79,9 +80,19 @@ impl Scheduler {
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let logs = self.0.nook.task_logs(project, id);
-        let mut details = self
-            .with_store(project, move |store| status::details(store, &logs, id))
-            .await?;
+        let (nook, name) = (self.0.nook.clone(), project.clone());
+        let read = self.with_store(project, move |store| {
+            status::details_and(store, &logs, id, |task, history| {
+                resume::if_resumed(task, history, || {
+                    load_project(&nook, &name).map(|(_, loaded)| loaded.config)
+                })
+            })
+        });
+        let (mut details, if_resumed) = read.await?;
+        match if_resumed {
+            Ok(does) => details.if_resumed = Some(does),
+            Err(why) => details.cannot_resume = Some(why),
+        }
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);

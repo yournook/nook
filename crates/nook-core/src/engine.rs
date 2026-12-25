@@ -200,6 +200,11 @@ impl Engine {
                 prompt,
                 agent,
             } => s.retry(project, task, prompt, agent).await?.into(),
+            Request::ResumeTask {
+                project,
+                task,
+                prompt,
+            } => s.resume(project, task, prompt).await?.into(),
             Request::PlanFix { project, task } => {
                 Response::FixPlan(Box::new(s.plan_fix(project, task).await?))
             }

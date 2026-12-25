@@ -29,10 +29,13 @@ use crate::activity::Watch;
 use crate::config::{self, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{AgentExtended, AgentNote, AgentPrompted, AgentUnheard, StateChanged};
+use crate::event::{
+    AgentExtended, AgentNote, AgentPrompted, AgentUnheard, SessionReported, StateChanged,
+};
 use crate::note;
-use crate::operation::{Asking, Guard, Hooks, RefWatch};
+use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
+use crate::resume::{self, Conversation};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
@@ -61,9 +64,12 @@ pub struct AgentRun<'a> {
     pub agent: &'a config::Agent,
     /// What the user wrote. The agent gets it inside its own
     /// [`prompt`](config::Agent::prompt). For a task that is already Running, it is
-    /// what Nook says about the task, and the agent gets it as it is. Without it, the
-    /// arguments that contain `{prompt}` are left out.
+    /// what Nook says about the task, and the agent gets it as it is, and so for a
+    /// `conversation`. Without it, the arguments that contain `{prompt}` are left out.
     pub prompt: Option<&'a str>,
+    /// The earlier conversation in which the agent goes on. If it is gone, the task is Failed,
+    /// and its reason asks whether to retry it.
+    pub conversation: Option<&'a Conversation>,
     /// The environment of the project, with its `[env]` applied. Nook adds the options that
     /// keep Git from pushing before.
     pub environment: &'a Environment,
@@ -113,6 +119,10 @@ impl<'a> AgentRun<'a> {
 /// If the agent never told Nook that it had started, although its kind does, that is
 /// recorded however the agent ended.
 ///
+/// If the agent was to go on in a conversation that is gone, the task is Failed instead, and
+/// the reason asks whether to retry it. Nook looks for the record just before the start, and
+/// again if the agent fails before it was heard.
+///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
 ///
@@ -134,12 +144,26 @@ pub async fn run(
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
-    let prompt = begin(supervisor, store, &run, note::with_form, cancel.as_mut()).await?;
+    let begun = begin(
+        supervisor,
+        store,
+        &run,
+        false,
+        note::with_form,
+        cancel.as_mut(),
+    );
+    let prompt = match begun.await? {
+        Begun::Running { prompt } => prompt,
+        Begun::Gone(task) => return Ok(*task),
+    };
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let command = command(store, &run, &run.agent.args, prompt.as_deref(), None).await;
     let (ended, unheard, limit) = match command {
         Ok((command, asking)) => {
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
+            if let Some(reason) = lost(&run, asking.as_ref(), &ended, false).await {
+                return finish(store, id, Trigger::ConversationGone, reason, None);
+            }
             let unheard = unheard(&run, asking.as_ref(), &ended);
             let limit = reached_limit(&run, asking.as_ref(), &ended).await;
             (ended, unheard, limit)
@@ -201,22 +225,37 @@ pub(crate) async fn converse(
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
-    let prompt = begin(supervisor, store, &run, str::to_owned, cancel.as_mut()).await?;
+    let begun = begin(
+        supervisor,
+        store,
+        &run,
+        true,
+        str::to_owned,
+        cancel.as_mut(),
+    );
+    let prompt = match begun.await? {
+        Begun::Running { prompt } => prompt,
+        Begun::Gone(task) => return Ok(*task),
+    };
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(prompt.is_some());
     let command = match run.agent.interactive_args() {
         Ok(args) => command(store, &run, args, prompt.as_deref(), Some(&mut host)).await,
         Err(error) => Err(error),
     };
-    let (ended, unheard) = match command {
+    let (ended, unheard, lost) = match command {
         Ok((command, asking)) => {
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
             let unheard = unheard(&run, asking.as_ref(), &ended);
-            (ended, unheard)
+            let lost = lost(&run, asking.as_ref(), &ended, true).await;
+            (ended, unheard, lost)
         }
-        Err(error) => (Err(error), None),
+        Err(error) => (Err(error), None, None),
     };
     let has_message = host.watch.end_session();
+    if let Some(reason) = lost {
+        return finish(store, id, Trigger::ConversationGone, reason, None);
+    }
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let waited = format!("{timeout:?} without input or output");
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
@@ -245,16 +284,25 @@ pub(crate) async fn converse(
     finish(store, id, trigger, reason, None)
 }
 
-/// Moves the task to Running, unless it already is, and returns the whole text for
-/// the agent, which is recorded, if it gets one. `complete` adds what Nook tells the agent
-/// whatever the task is. Waits before that while the project is stopped.
+/// What [`begin`] did.
+enum Begun {
+    /// The task is Running, and its agent gets this whole text, if it gets one.
+    Running { prompt: Option<String> },
+    /// The conversation is gone, so the task is this one, and its agent does not start.
+    Gone(Box<Task>),
+}
+
+/// Moves the task to Running, unless it already is, and records the whole text for the agent.
+/// `complete` adds what Nook tells the agent whatever the task is. `talks` says whether the
+/// user talks to it. Waits before that while the project is stopped.
 async fn begin(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
+    talks: bool,
     complete: impl FnOnce(&str) -> String,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
-) -> Result<Option<String>, Error> {
+) -> Result<Begun, Error> {
     let id = run.task.id;
     let prompt = if run.task.state == TaskState::Running {
         stop::wait_until_started(supervisor, store, STEP, cancel).await?;
@@ -265,13 +313,28 @@ async fn begin(
             Trigger::PreparationSucceeded,
             "the worktree is ready".to_owned(),
         )?;
-        while let Err(error) = store.change_state(id, change.clone()) {
-            let Error::ProjectStopped { .. } = error else {
-                return Err(error);
-            };
-            stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
+        loop {
+            // Again after each wait, which can be long.
+            if let Some(conversation) = run.conversation
+                && let Some(reason) = resume::is_gone(conversation, run.agent, talks).await
+            {
+                let gone = Trigger::ConversationGone;
+                let gone = StateChanged::new(TaskState::Preparing, gone, reason)?;
+                let task = store.change_state(id, gone)?;
+                return Ok(Begun::Gone(Box::new(task)));
+            }
+            match store.change_state(id, change.clone()) {
+                Ok(_) => break,
+                Err(Error::ProjectStopped { .. }) => {
+                    stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
+                }
+                Err(error) => return Err(error),
+            }
         }
-        run.prompt.map(|prompt| run.agent.prompt_for(prompt))
+        run.prompt.map(|prompt| match run.conversation {
+            Some(_) => prompt.to_owned(),
+            None => run.agent.prompt_for(prompt),
+        })
     };
     let prompt = prompt.as_deref().map(complete);
     if let Some(prompt) = &prompt {
@@ -281,7 +344,31 @@ async fn begin(
         };
         store.record_agent_prompt(id, prompted)?;
     }
-    Ok(prompt)
+    Ok(Begun::Running { prompt })
+}
+
+/// Why the conversation in which the agent of `run` was to go on is gone, if the agent ended
+/// because of that: it failed by itself, before it said anything through `asking`.
+async fn lost(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+    talks: bool,
+) -> Option<String> {
+    let conversation = run.conversation?;
+    let Ok(Ended {
+        end: Ok(End::Exited(status)),
+        // A process that is left matters more.
+        stopped: Ok(()),
+        ..
+    }) = ended
+    else {
+        return None;
+    };
+    if status.success() || asking?.is_heard() {
+        return None;
+    }
+    resume::was_lost(conversation, run.agent, talks, run.logs).await
 }
 
 /// What to record if the agent of `run`, which can talk through `asking`, has ended without a
@@ -376,6 +463,12 @@ async fn command<'h, 'a>(
     prompt: Option<&str>,
     host: Option<&'h mut Host>,
 ) -> Result<(StepCommand<'h>, Option<Asking<'a>>), Error> {
+    let new = operation::new_uuid()
+        .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
+    let conversation = match run.conversation {
+        Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
+        None => nook_agent::Conversation::New(&new),
+    };
     let mut start = match run.agent.kind {
         Some(kind) => {
             kind.start(&StartContext {
@@ -385,6 +478,7 @@ async fn command<'h, 'a>(
                 worktree: &run.task.worktree,
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,
+                conversation,
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
@@ -403,6 +497,16 @@ async fn command<'h, 'a>(
     if let Some(asking) = &mut asking {
         start.env.extend(asking.variables());
         asking.if_unheard = start.if_unheard.take();
+    }
+    if let Some(session) = start.session.take() {
+        let known = SessionReported {
+            session,
+            transcript: { run.conversation }.and_then(|it| it.transcript.clone()),
+        };
+        store.record_session(run.task.id, known.clone())?;
+        if let Some(asking) = &asking {
+            asking.starts_in(known);
+        }
     }
     let added = AgentExtended::of(&start, run.agent.sandbox.clone());
     if !added.is_empty() {
@@ -487,17 +591,19 @@ fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, S
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::future::{pending, ready};
     use std::time::Duration;
 
     use nook_agent::Kind;
-    use nook_test_support::{FakeAgent, OTHER_AGENT, TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo};
 
     use super::{AgentRun, converse};
     use crate::config::{Agent, ConfigFile};
     use crate::environment::Environment;
     use crate::event::TaskCreated;
     use crate::operation::{Hooks, RefWatch};
+    use crate::resume::Conversation;
     use crate::store::Stores;
     use crate::store::fixture::{Fixture, created};
     use crate::supervisor::Supervisor;
@@ -539,6 +645,7 @@ mod tests {
                 project: &fixture.project,
                 agent: &agent,
                 prompt: None,
+                conversation: None,
                 environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
                 logs: &fixture.nook.task_logs(&fixture.project, task.id),
                 hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
@@ -560,6 +667,132 @@ mod tests {
             );
 
             assert_eq!(task.await.unwrap().state, state);
+        }
+    }
+
+    const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+
+    /// The state and the reason of a task whose agent was to go on in a conversation and did
+    /// these `steps` instead, without a word to Nook. They run in the directory of the record,
+    /// which is there before if `has_record` is true. The user talks to the agent if `talks`.
+    async fn goes_on(steps: &[Step], has_record: bool, talks: bool) -> (TaskState, String) {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let mut store = fixture.open();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let record = repo.path().join("record");
+        if has_record {
+            fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        }
+        let created = TaskCreated {
+            worktree: repo.path().to_owned(),
+            interactive: talks,
+            ..created("nook/1")
+        };
+        let task = store.create_task(|_| created).unwrap();
+        let script = steps
+            .iter()
+            .cloned()
+            .fold(FakeAgent::new(), FakeAgent::step);
+        let script = script.write_to(home.path());
+        let kind = Some("claude-code".parse().unwrap());
+        let agent = Agent {
+            name: "fake".to_owned(),
+            kind,
+            prompt: "{task}".to_owned(),
+            command: script.path().display().to_string(),
+            args: Vec::new(),
+            interactive_args: Some(Vec::new()),
+            sandbox: None,
+            timeout: Duration::from_secs(60),
+            file: ConfigFile::Project,
+        };
+        let conversation = Conversation {
+            agent: agent.name.clone(),
+            kind,
+            session: SESSION.to_owned(),
+            transcript: Some(record),
+        };
+        let (host, _terminal) = channel();
+        let run = AgentRun {
+            task: &task,
+            project: &fixture.project,
+            agent: &agent,
+            prompt: None,
+            conversation: Some(&conversation),
+            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            logs: &fixture.nook.task_logs(&fixture.project, task.id),
+            hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+            refs: &RefWatch::default(),
+            watch: &host.watch.clone(),
+        };
+        let (supervisor, never, unchanged) = (Supervisor::new(), pending(), ready(None));
+        let task = if talks {
+            let touched = ready(None);
+            converse(
+                &supervisor,
+                &mut store,
+                run,
+                host,
+                never,
+                touched,
+                unchanged,
+            )
+            .await
+        } else {
+            super::run(&supervisor, &mut store, run, never, unchanged).await
+        };
+        let task = task.unwrap();
+        (task.state, task.reason)
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_ends_at_once_because_its_conversation_is_gone_is_no_error() {
+        let unknown = format!("No conversation found with session ID: {SESSION}\n");
+        let removes = || Step::delete("record");
+        let lost = "Claude Code does not know its last conversation anymore; retry the task in a \
+                    new conversation?";
+        let gone = "the record of its last conversation is gone: ";
+        for (steps, has_record, state, reason) in [
+            (
+                vec![Step::Stderr(unknown.clone()), Step::Exit(1)],
+                true,
+                TaskState::Failed,
+                lost,
+            ),
+            (
+                vec![Step::Stdout(unknown.clone()), Step::Exit(1)],
+                true,
+                TaskState::Failed,
+                lost,
+            ),
+            (
+                vec![removes(), Step::Exit(1)],
+                true,
+                TaskState::Failed,
+                gone,
+            ),
+            (vec![Step::Exit(0)], false, TaskState::Failed, gone),
+            (
+                vec![Step::Exit(1)],
+                true,
+                TaskState::Error,
+                "the agent exited with code 1",
+            ),
+            // It did its work.
+            (
+                vec![Step::Stdout(unknown.clone()), removes(), Step::Exit(0)],
+                true,
+                TaskState::Verifying,
+                "the agent exited with code 0",
+            ),
+        ] {
+            for talks in [false, true] {
+                let (is, why) = goes_on(&steps, has_record, talks).await;
+                assert_eq!(is, state, "{steps:?}: {why}");
+                assert!(why.starts_with(reason), "{steps:?}: {why}");
+                let asks = why.ends_with("; retry the task in a new conversation?");
+                assert_eq!(asks, state == TaskState::Failed, "{why}");
+            }
         }
     }
 }

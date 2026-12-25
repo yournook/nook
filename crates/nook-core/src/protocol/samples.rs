@@ -14,6 +14,7 @@ mod pull_request;
 pub(crate) mod queue;
 mod recheck;
 mod restart;
+mod resume;
 mod retry;
 mod run_all;
 pub(crate) mod status;
@@ -75,6 +76,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
         ("refs", Samples::of_events(crate::refs::event::samples::all())),
         ("restart", restart::all()),
+        ("resume", resume::all()),
         ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
         ("run_all", run_all::all()),

@@ -556,7 +556,9 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
 
     let run = fixture.last_run();
 
-    assert_eq!(run["session"], "fake");
+    // Nook chooses the ID for Claude Code.
+    let session = run["session"].as_str().expect("the ID is known").to_owned();
+    assert_eq!(session == "fake", cli != Cli::ClaudeCode, "{session}");
     let log = &run["operations"]["log"];
     let file = log["file"].as_str().expect("the file is a path");
     let refusal = json!({
@@ -618,8 +620,9 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
         ]
     );
     let status = fixture.nook(&["status", "1"], 0);
-    let told = "\ntold by the agent\n  operations    6, 1 refused\n  conversation  fake\n";
-    assert!(status.contains(told), "{status}");
+    let told =
+        format!("\ntold by the agent\n  operations    6, 1 refused\n  conversation  {session}\n");
+    assert!(status.contains(&told), "{status}");
 
     fixture.nook(&["task", "drop", "1"], 0);
     assert!(Path::new(file).exists());
@@ -632,13 +635,10 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     assert_eq!(fixture.last_run()["operations"], kept);
     let error = fixture.nook(&["task", "log", "1", "--operations"], 1);
     assert!(error.contains("or its logs were deleted"), "{error}");
-    assert_eq!(
-        fixture.told_events(),
-        [
-            json!({ "session": "fake" }),
-            json!({ "operation": command("mkdir forbidden"), "refusal": refusal }),
-        ]
-    );
+    let mut told = fixture.told_events();
+    let refused = json!({ "operation": command("mkdir forbidden"), "refusal": refusal });
+    assert_eq!(told.pop(), Some(refused));
+    assert!(told.iter().all(|it| it["session"] == session.as_str()));
 }
 
 fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so(cli: Cli) {

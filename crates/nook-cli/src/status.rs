@@ -368,6 +368,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         runs: _,
         back_in_run: _,
         settled_in_run: _,
+        cannot_resume: _,
         checks: _,
         unfinished_checks: _,
         limits: _,
@@ -501,6 +502,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
             has_worktree.then(|| worktree.to_string_lossy().into_owned()),
         ),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
+        ("resume", details.about_resume()),
         (
             "issue",
             issue

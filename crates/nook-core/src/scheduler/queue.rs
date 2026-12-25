@@ -19,7 +19,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project, if the settings have no agent with the new name, if
-    /// the task is a conversation that this agent cannot have, and as
+    /// the task is a conversation that this agent cannot have, if it was resumed, and as
     /// [`EventStore::reschedule`] does.
     pub async fn change_task(
         &self,
@@ -34,6 +34,13 @@ impl Scheduler {
                 let (_, loaded) = load_project(&this.0.nook, &project)?;
                 let agent = loaded.config.agent(Some(name))?;
                 let history = store.history(id)?;
+                if let Some(conversation) = history.goes_on_in() {
+                    return Err(Error::other(format!(
+                        "task {id} was resumed in a conversation of the agent {}, which no other \
+                         agent knows; drop it, and then retry it with another agent",
+                        conversation.agent
+                    )));
+                }
                 if history.talks() {
                     agent.check_interactive(history.prompt().is_some())?;
                 }

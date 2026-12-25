@@ -40,7 +40,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. Nook gives none of them yet.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |

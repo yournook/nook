@@ -48,7 +48,7 @@ The task whose agent stopped is an Error with the reason `usage limit`. Nothing 
 2. Choose the task and press `t`. The dialog says whether the limit has ended.
 3. Press `enter`. The field has a text that tells the agent to go on from the changes in the worktree. You can change it. Without a text, the agent gets only the first prompt again.
 
-With commands, it is `nook task retry <task-id> --prompt "..."`. Nook does not start the task again by itself.
+With commands, `nook task resume <task-id>` lets Claude Code go on [in the same conversation](../resume.md), and `nook task retry <task-id> --prompt "..."` starts a new one. Nook does not start the task again by itself.
 
 Nook says `usage limit` only if the agent itself recorded that it stopped there. That needs [a `kind`](agents.md#the-kind-of-an-agent) for the agent, and for Codex that [you trust the hooks of Nook](agents.md#codex). Without that, and if Nook is not sure, the reason is what it is for any failure, such as `the agent exited with code 1`. A limit of only one model is the reason of the task too, but the last row does not say it, because agents with another model can work. In a conversation, the agent tells you about the limit itself.
 

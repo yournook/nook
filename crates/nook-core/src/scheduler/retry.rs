@@ -18,9 +18,11 @@ impl Scheduler {
     ///
     /// The agent gets `prompt` after everything that the user asked for before
     /// ([`crate::requests`]), and without it only what they wrote when they created the
-    /// task. `agent` defaults to the agent of the last run. Both `nook.toml` files are
-    /// read again when the run starts. The worktree is not prepared again, and keeps the
-    /// settings that it was prepared with, unless no run has finished preparing it.
+    /// task. If they resumed the task before and its conversation was gone, no agent got what
+    /// they wrote then, so that is the default for `prompt`. `agent` defaults to the agent
+    /// of the last run. Both `nook.toml` files are read again when the run starts. The
+    /// worktree is not prepared again, and keeps the settings that it was prepared with,
+    /// unless no run has finished preparing it.
     /// A dropped task gets a new worktree from its branch.
     /// If the task was created interactive, the user talks to the agent again, and
     /// there may be no prompt. Otherwise the agent works alone, also after a
@@ -52,6 +54,7 @@ impl Scheduler {
                 if is_blank && !history.was_created_to_talk() {
                     return Err(Error::other("the prompt is empty"));
                 }
+                let prompt = prompt.or(history.unheard_prompt());
                 let prompt = prompt.or(history.first_prompt()).map(str::to_owned);
                 let agent = config.agent(agent.as_deref().or(history.agent()))?;
                 if history.was_created_to_talk() {

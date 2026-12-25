@@ -23,7 +23,9 @@ use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, RefsChanged, StateChanged, WorktreeCreated};
+use crate::event::{
+    CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
+};
 use crate::exclusive::Line;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
@@ -34,6 +36,7 @@ use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
+use crate::resume;
 use crate::retry::Found;
 use crate::start::{Start, Starts};
 use crate::stop;
@@ -121,13 +124,7 @@ impl TaskRun<'_> {
         let mut loaded = history.settings(&self.loaded);
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        let prompt = history.prompt();
-        if prompt.is_none() && !history.talks() {
-            return Err(Error::other(format!(
-                "task {} has no recorded prompt",
-                task.id
-            )));
-        }
+        let prompt = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
         let Some(base_commit) = self.open_worktree(task, &history).await? else {
             return Ok(());
@@ -148,8 +145,6 @@ impl TaskRun<'_> {
             self.watch_changes(task, &base_commit, &history, &left_out, changes)
                 .await?;
         }
-        let opening =
-            conversation::opening(task, &self.nook.task_logs(self.project, task.id), &events);
         // The commit that holds everything there is, if it was checked already.
         let checked = history.if_unchanged.zip(history.before.commit.clone());
         let unchanged = async {
@@ -161,7 +156,8 @@ impl TaskRun<'_> {
             task,
             project: self.project,
             agent,
-            prompt: opening.as_deref().or(prompt.as_deref()),
+            prompt: prompt.as_deref(),
+            conversation: history.goes_on_in(),
             environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
@@ -209,6 +205,27 @@ impl TaskRun<'_> {
             self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
+    /// says it on the terminal.
+    fn prompt(
+        &self,
+        task: &Task,
+        history: &History,
+        events: &[RecordedEvent],
+    ) -> Result<Option<String>, Error> {
+        let logs = self.nook.task_logs(self.project, task.id);
+        let prompt = if history.goes_on_in().is_some() {
+            resume::opening(task, &logs, events)
+        } else {
+            conversation::opening(task, &logs, events).or_else(|| history.prompt())
+        };
+        if prompt.is_none() && !history.talks() {
+            let id = task.id;
+            return Err(Error::other(format!("task {id} has no recorded prompt")));
+        }
+        Ok(prompt)
     }
 
     /// Runs the checks again on the commit that the last run verified, as the

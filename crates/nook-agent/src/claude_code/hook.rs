@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{ClaudeCode, sandbox};
+use super::{ClaudeCode, resume, sandbox};
 use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
@@ -56,12 +56,14 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     let file = file
         .to_str()
         .ok_or("the path of its settings is not UTF-8")?;
-    let added = [SETTINGS.long, file].map(|arg| Arg::Nook(arg.to_owned()));
+    let (conversation, session) = resume::arguments(context.conversation, &user)?;
+    let added = [SETTINGS.long, file].map(str::to_owned);
     Ok(Start {
-        args: { added.into_iter() }
+        args: { added.into_iter().chain(conversation).map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))
             .collect(),
         files: vec![(FILE.to_owned(), Value::Object(settings).to_string())],
+        session,
         ..Start::default()
     })
 }
@@ -206,8 +208,11 @@ mod tests {
 
     use super::{HOOK, start};
     use crate::{
-        Answer, Arg, Message, Operation, OperationEnd, Refusal, Said, Start, StartContext, Told,
+        Answer, Arg, Conversation, Message, Operation, OperationEnd, Refusal, Said, Start,
+        StartContext, Told,
     };
+
+    const NEW: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
     fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
@@ -218,6 +223,7 @@ mod tests {
             worktree,
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
+            conversation: Conversation::New(NEW),
         })
     }
 
@@ -225,9 +231,11 @@ mod tests {
     #[track_caller]
     fn settings(args: &[&str], worktree: &Path) -> (Vec<String>, Value) {
         let start = started(args, worktree).unwrap();
-        let (added, others) = start.args.split_at(2);
+        let (added, others) = start.args.split_at(4);
         let nook = |arg: &str| Arg::Nook(arg.to_owned());
-        assert_eq!(added, [nook("--settings"), nook("/n/files/settings.json")]);
+        let expected = ["--settings", "/n/files/settings.json", "--session-id", NEW];
+        assert_eq!(added, expected.map(nook));
+        assert_eq!(start.session.as_deref(), Some(NEW));
         assert!(start.env.is_empty());
         let others = others.iter().map(|arg| match arg {
             Arg::User(arg) => arg.clone(),

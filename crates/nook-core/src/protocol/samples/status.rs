@@ -95,6 +95,7 @@ fn sample_details() -> TaskDetails {
         runs: 2,
         back_in_run: Some(1),
         settled_in_run: Some(1),
+        cannot_resume: Some("the ID of its last conversation is not known".to_owned()),
         checks: vec![
             CheckReport {
                 step: "check-1".to_owned(),

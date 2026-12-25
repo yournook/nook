@@ -26,7 +26,7 @@ pub mod log;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs::File;
-use std::io::Read as _;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
@@ -182,15 +182,8 @@ impl Hooks {
         let mut run = lock(&run);
         run.is_heard = true;
         run.refs.hear(false);
-        if message.transcript.is_some() {
-            run.transcript = message.transcript;
-        }
         let (task, number, at) = (run.task, run.number, SystemTime::now());
-        if let Some(session) = message.session
-            && run.session.as_ref() != Some(&session)
-        {
-            run.session = Some(session.clone());
-            let reported = SessionReported { session };
+        if let Some(reported) = run.take_conversation(message.session, message.transcript) {
             self.record(&run, |store| store.record_session(task, reported));
         }
         let (line, answer) = match message.said {
@@ -248,6 +241,29 @@ impl Hooks {
 }
 
 impl Run {
+    /// Takes in what the agent says about its conversation, and returns what to record if that
+    /// is new. The file of another conversation does not count for this one.
+    fn take_conversation(
+        &mut self,
+        session: Option<String>,
+        transcript: Option<PathBuf>,
+    ) -> Option<SessionReported> {
+        let is_other = session.is_some() && session != self.session;
+        let is_new_file = transcript.is_some() && transcript != self.transcript;
+        if is_other {
+            self.session = session;
+        }
+        if is_other || is_new_file {
+            self.transcript = transcript;
+        }
+        let session = self.session.clone().filter(|_| is_other || is_new_file)?;
+        let transcript = self.transcript.clone();
+        Some(SessionReported {
+            session,
+            transcript,
+        })
+    }
+
     fn not_kept(&self, error: &dyn fmt::Display) {
         tracing::error!(
             project = self.project.as_str(),
@@ -278,6 +294,12 @@ impl Asking<'_> {
         ])
     }
 
+    /// The agent starts in the conversation `known`, which is recorded already.
+    pub(crate) fn starts_in(&self, known: SessionReported) {
+        let mut run = lock(&self.run);
+        (run.session, run.transcript) = (Some(known.session), known.transcript);
+    }
+
     /// Whether the agent has said anything so far.
     pub(crate) fn is_heard(&self) -> bool {
         lock(&self.run).is_heard
@@ -301,10 +323,24 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// 32 random bytes of the system as text.
-fn new_secret() -> std::io::Result<String> {
-    let mut bytes = [0; 32];
+fn new_secret() -> io::Result<String> {
+    Ok(STANDARD.encode(random::<32>()?))
+}
+
+/// A random UUID, of version 4.
+pub(crate) fn new_uuid() -> io::Result<String> {
+    let hex = format!("{:032x}", u128::from_ne_bytes(random()?));
+    let (start, node) = (&hex[..8], &hex[20..]);
+    // The digits left out are those of the version and the variant.
+    let (a, b, c) = (&hex[8..12], &hex[13..16], &hex[17..20]);
+    Ok(format!("{start}-{a}-4{b}-8{c}-{node}"))
+}
+
+/// Random bytes of the system.
+fn random<const N: usize>() -> io::Result<[u8; N]> {
+    let mut bytes = [0; N];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    Ok(STANDARD.encode(bytes))
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -318,6 +354,7 @@ mod tests {
 
     use super::{
         Answer, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, log,
+        new_uuid,
     };
     use crate::activity::Watch;
     use crate::environment::Environment;
@@ -428,6 +465,7 @@ mod tests {
         let reported = |session: &str| {
             Event::SessionReported(SessionReported {
                 session: session.to_owned(),
+                transcript: None,
             })
         };
         let refused = Event::OperationRefused(OperationRefused {
@@ -439,6 +477,62 @@ mod tests {
         let logged: Vec<_> = logged.map(|line| (line.operation, line.answer)).collect();
         let asked = asks.map(|(_, text)| command(text));
         assert_eq!(logged, asked.into_iter().zip(answers).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn each_new_file_of_a_conversation_is_an_event_and_does_not_count_for_another_one() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        let says = [
+            (None, Some("/x")),
+            (Some("a"), None),
+            (Some("a"), Some("/a")),
+            (Some("a"), Some("/a")),
+            (Some("a"), None),
+            (None, None),
+            (None, Some("/a2")),
+            (Some("b"), None),
+            (Some("c"), Some("/c")),
+        ];
+
+        let messages = says.map(|(session, transcript)| Message {
+            session: session.map(str::to_owned),
+            transcript: transcript.map(PathBuf::from),
+            said: Said::Started,
+        });
+        tell(&fixture, &task, &Watch::default(), messages);
+
+        let events = store.events(task.id).unwrap().into_iter().skip(1);
+        let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+        let expected = [
+            ("a", None),
+            ("a", Some("/a")),
+            ("a", Some("/a2")),
+            ("b", None),
+            ("c", Some("/c")),
+        ];
+        let expected = expected.map(|(session, transcript)| {
+            Event::SessionReported(SessionReported {
+                session: session.to_owned(),
+                transcript: transcript.map(PathBuf::from),
+            })
+        });
+        assert_eq!(events, expected);
+    }
+
+    #[test]
+    fn a_new_id_of_a_conversation_is_a_random_uuid() {
+        let ids = [new_uuid().unwrap(), new_uuid().unwrap()];
+        for id in &ids {
+            let groups: Vec<&str> = id.split('-').collect();
+            let lengths: Vec<usize> = groups.iter().map(|group| group.len()).collect();
+            assert_eq!(lengths, [8, 4, 4, 4, 12], "{id}");
+            let digits = groups.concat();
+            assert!(digits.bytes().all(|it| it.is_ascii_hexdigit()), "{id}");
+            assert!(groups[2].starts_with('4') && groups[3].starts_with('8'));
+        }
+        assert_ne!(ids[0], ids[1]);
     }
 
     #[test]

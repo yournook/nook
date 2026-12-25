@@ -4,6 +4,7 @@ pub mod change;
 pub mod fix;
 pub mod log;
 pub mod pull_request;
+pub mod resume;
 
 use std::fs::File;
 use std::path::Path;
@@ -176,7 +177,11 @@ pub enum TaskCommand {
         /// The ID of the task to update.
         task_id: TaskId,
     },
+    Resume(resume::ResumeArgs),
     /// Run the agent of a task again, on top of what it already did.
+    ///
+    /// The agent starts a new conversation, so it remembers nothing of the earlier
+    /// ones: `nook task resume` lets it go on in the last one.
     ///
     /// The agent runs in the same worktree and on the same branch. Earlier
     /// commits stay, and so do changes that the agent or you left there: what is
@@ -203,7 +208,8 @@ pub enum TaskCommand {
         task_id: TaskId,
         /// What to add to what you asked for. The agent gets the first prompt, with the
         /// text of the issue if there is one, then what you added in earlier retries,
-        /// and this last [default: only the first prompt again].
+        /// and this last [default: only the first prompt again, or what you wrote for
+        /// a resume whose conversation was gone].
         #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
         prompt: Option<String>,
         /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the
@@ -321,6 +327,7 @@ pub fn run(command: TaskCommand) -> anyhow::Result<()> {
                 _ => println!("retrying task {id}"),
             }
         }
+        TaskCommand::Resume(args) => return resume::resume(&mut here, args),
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),

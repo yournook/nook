@@ -1,5 +1,5 @@
 # Stands in for Claude Code, see `Cli::ClaudeCode` in src/cli.rs. What it does with hooks is
-# what docs/agent-behavior.md describes in 1.1 to 1.4.
+# what docs/agent-behavior.md describes in 1.1 to 1.4, and with its conversations in 1.6.
 use strict;
 use warnings;
 use Cwd qw(getcwd);
@@ -27,13 +27,42 @@ sub spew {
     rename "$path.$$", $path or die "$path: $!";
 }
 
-# Only the last --settings counts.
-my $settings = '{}';
+# Only the last --settings counts, and what is no option is the prompt.
+my %options = ('--settings' => '{}');
+my $said;
 while (@args) {
     my $arg = shift @args;
-    last if $arg eq '--';
-    $settings = shift @args if $arg eq '--settings';
+    if ($arg eq '--') {
+        $said = $args[-1] if @args;
+        last;
+    }
+    if ($arg =~ /^--(?:settings|session-id|resume)$/) {
+        $options{$arg} = shift @args;
+    } elsif ($arg !~ /^-/) {
+        $said = $arg;
+    }
 }
+
+# It remembers a conversation by its ID, as 1.6 describes.
+my $resumed = $options{'--resume'};
+my $session = $resumed // $options{'--session-id'} // 'fake';
+my $transcript = "$dir/conversation-$session.jsonl";
+sub record {
+    my ($text) = @_;
+    open my $file, '>>', $transcript or die "$transcript: $!";
+    print $file $text;
+    close $file or die "$transcript: $!";
+}
+if (defined $resumed && (!-s $transcript || -e "$dir/forgets")) {
+    print STDERR "No conversation found with session ID: $resumed\n";
+    exit 1;
+}
+if (!defined $resumed && defined $options{'--session-id'} && -e $transcript) {
+    print STDERR "Error: Session ID $session is already in use.\n";
+    exit 1;
+}
+
+my $settings = $options{'--settings'};
 $settings = slurp($settings) unless $settings =~ /^\s*\{/;
 $settings = $json->decode($settings);
 my $groups = $settings->{disableAllHooks} ? {} : $settings->{hooks} // {};
@@ -55,10 +84,10 @@ sub refusal {
 sub run_hooks {
     my ($event, %input) = @_;
     spew("$dir/input.json", {
-        session_id => 'fake',
+        session_id => $session,
         hook_event_name => $event,
         cwd => getcwd(),
-        transcript_path => "$dir/transcript.jsonl",
+        transcript_path => $transcript,
         %input,
     });
     my $tool = $input{tool_name} // '';
@@ -69,7 +98,14 @@ sub run_hooks {
     return $refusal;
 }
 
-run_hooks('SessionStart', source => 'startup');
+run_hooks('SessionStart', source => defined $resumed ? 'resume' : 'startup');
+record($json->encode({ type => 'user', message => { content => $said } }) . "\n")
+    if defined $said;
+my @lines = -e $transcript ? split /\n/, slurp($transcript) : ();
+my @said = map { $_->{message}{content} }
+    grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'user' }
+    map { eval { $json->decode($_) } // () } @lines;
+spew("$dir/remembered.json", \@said);
 my @results;
 for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     my ($tool, $input) = @$call;
@@ -90,6 +126,7 @@ for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
 }
 spew("$dir/results.json", \@results);
 if (-e "$dir/failure") {
+    record(slurp("$dir/transcript.jsonl"));
     print slurp("$dir/failure");
     exit 1;
 }

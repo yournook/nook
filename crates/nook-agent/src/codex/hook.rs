@@ -248,7 +248,7 @@ mod tests {
 
     use super::HOOK;
     use crate::codex::Codex;
-    use crate::{Adapter as _, Arg, Message, Operation, Said, Start, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Message, Operation, Said, Start, StartContext};
 
     fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
@@ -260,6 +260,7 @@ mod tests {
             worktree: Path::new("/w"),
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
+            conversation: Conversation::New("new"),
         })
     }
 

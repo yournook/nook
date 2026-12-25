@@ -138,6 +138,7 @@ impl Fixture {
             project: &self.project,
             agent: &agent,
             prompt: Some("a prompt"),
+            conversation: None,
             environment: &environment,
             logs: &logs,
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),

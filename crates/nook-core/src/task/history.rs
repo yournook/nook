@@ -11,16 +11,17 @@ use nook_shell::Rules;
 use crate::Error;
 use crate::bases::Bases;
 use crate::check::EarlierChecks;
-use crate::config::Worktree;
+use crate::config::{Agent, Worktree};
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
-    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk, Signal,
-    StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
+    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk,
+    SessionReported, Signal, StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::requests::Requests;
+use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
@@ -95,6 +96,7 @@ pub(crate) struct History {
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
+    conversations: Conversations,
 }
 
 /// What was recorded in one run of a task, apart from the agent and the checks that ended.
@@ -264,11 +266,7 @@ impl History {
                     last.operations.add_refused(refused);
                 }
             }
-            Event::SessionReported(reported) => {
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.session = Some(reported.session);
-                }
-            }
+            Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::IssueOpened(opened) => {
                 let mut reports = self.agent_runs.iter_mut();
@@ -319,10 +317,12 @@ impl History {
         }
         if change.to == TaskState::Running {
             self.find_source();
+            self.conversations.begin(self.resumes());
         }
         let run = self.run();
         if change.back_from.is_some() {
             self.back_in_run = Some(self.stopped_in);
+            self.conversations.go_back();
         }
         if change.goes_back() {
             self.found = std::mem::take(&mut self.before);
@@ -441,14 +441,44 @@ impl History {
         let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
             return;
         };
-        let mut agents = self.config.iter().flat_map(|config| &config.agents);
-        let agent = agents.find(|agent| agent.name == last.agent);
-        let kind = agent.and_then(|agent| agent.kind);
+        let kind = agent_in(self.config.as_ref(), &last.agent).and_then(|agent| agent.kind);
         last.operations.source = match kind.map(|kind| kind.hook().is_some()) {
             None => OperationsSource::NoKind,
             Some(false) => OperationsSource::NoHook,
             Some(true) => OperationsSource::Hook,
         };
+    }
+
+    fn take_session(&mut self, reported: SessionReported) {
+        if let Some(last) = self.agent_runs.last_mut() {
+            last.session = Some(reported.session.clone());
+            let agent = agent_in(self.config.as_ref(), &last.agent);
+            let kind = agent.and_then(|agent| agent.kind);
+            self.conversations
+                .report(last.agent.clone(), kind, reported);
+        }
+    }
+
+    /// The conversation in which the agent of the last run that started was, if its ID is
+    /// known. It is an earlier one if nothing happened in the last.
+    pub(crate) fn conversation(&self) -> Option<&Conversation> {
+        self.conversations.last()
+    }
+
+    /// The conversation in which the agent of the last run goes on, if it does.
+    pub(crate) fn goes_on_in(&self) -> Option<&Conversation> {
+        self.conversation().filter(|_| self.resumes())
+    }
+
+    /// The settings that the last run had of the agent with which the task would be resumed.
+    pub(crate) fn agent_to_resume(&self) -> Option<&Agent> {
+        let name = self.conversation().map(|last| last.agent.as_str());
+        agent_in(self.config.as_ref(), name.or(self.agent())?)
+    }
+
+    /// Whether the user resumed the task with the last run.
+    fn resumes(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.resumes)
     }
 
     /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
@@ -505,9 +535,8 @@ impl History {
     /// run. `None` in the first run, and if the user resumed a Passed task: that one is Passed
     /// again only after its gates or by a person.
     pub(crate) fn if_untouched(&self) -> Option<StateChanged> {
-        let resumes = self.runs.last().is_some_and(|run| run.resumes);
         let stopped = self.stopped.clone()?;
-        (!resumes || stopped.to != TaskState::Passed).then_some(stopped)
+        (!self.resumes() || stopped.to != TaskState::Passed).then_some(stopped)
     }
 
     /// Whether the task was created for that. A retry runs as the task was created,
@@ -533,10 +562,19 @@ impl History {
         })
     }
 
-    /// What the user wrote for the last run that is no fix. Nook writes most of a fix.
+    /// What the user wrote for the last run that is no fix, or before that if they resumed the
+    /// task without a word. Nook writes most of a fix.
     pub(crate) fn asked(&self) -> Option<&str> {
-        let mut by_a_person = self.agent_runs.iter().filter(|run| run.fix.is_empty());
-        by_a_person.next_back()?.prompt.as_deref()
+        let by_a_person = self.agent_runs.iter().filter(|run| run.fix.is_empty());
+        { by_a_person.rev() }.find_map(|run| run.prompt.as_deref())
+    }
+
+    /// What the user wrote when they resumed the task, if no agent got it because the
+    /// conversation was gone.
+    pub(crate) fn unheard_prompt(&self) -> Option<&str> {
+        let last = self.stopped.as_ref()?;
+        let prompt = self.agent_runs.last()?.prompt.as_deref();
+        prompt.filter(|_| last.conversation_gone)
     }
 
     /// The agent of the last run that has one.
@@ -559,6 +597,11 @@ impl History {
     pub(crate) fn ran_with_auto(&self) -> bool {
         { self.config.as_ref() }.is_some_and(|config| config.auto_pull_request)
     }
+}
+
+/// The agent `name` in the settings `config`.
+fn agent_in<'a>(config: Option<&'a ConfigRecorded>, name: &str) -> Option<&'a Agent> {
+    config?.agents.iter().find(|agent| agent.name == name)
 }
 
 /// What happens to the task if the run that starts with `change` changes nothing. A resumed task
@@ -584,7 +627,7 @@ mod tests {
     use crate::config::event::samples::sample_config;
     use crate::event::{
         AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
-        StateChanged, WorktreePrepared,
+        SessionReported, StateChanged, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -699,6 +742,131 @@ mod tests {
         }
         let first = vec![Event::TaskCreated(created("nook/1"))];
         assert_eq!(history(first).if_untouched(), None);
+    }
+
+    fn said(session: &str) -> Event {
+        Event::SessionReported(SessionReported {
+            session: session.to_owned(),
+            transcript: Some(format!("/{session}").into()),
+        })
+    }
+
+    /// A run that begins with `trigger`, in which the user writes `prompt`.
+    fn again(from: TaskState, trigger: Trigger, prompt: Option<&str>) -> Event {
+        let mut change = changed(from, trigger);
+        change.retry = Some(Retry {
+            prompt: prompt.map(str::to_owned),
+            agent: "plain".to_owned(),
+            interactive: trigger == Trigger::Talk,
+            fix: Vec::new(),
+        });
+        Event::StateChanged(change)
+    }
+
+    #[test]
+    fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
+        let step = |from, trigger| Event::StateChanged(changed(from, trigger));
+        let ready = || step(TaskState::Preparing, Trigger::PreparationSucceeded);
+        let fails = || step(TaskState::Running, Trigger::AgentFailed);
+        let gone = |from| step(from, Trigger::ConversationGone);
+        let failed = changed(TaskState::Running, Trigger::AgentFailed);
+        let nothing_happened = Event::StateChanged(StateChanged::back_to(failed));
+        let first = vec![
+            Event::TaskCreated(created("nook/1")),
+            Event::ConfigRecorded(sample_config()),
+            ready(),
+            said("a"),
+            said("b"),
+            fails(),
+        ];
+        let error = TaskState::Error;
+        let retry = || again(error, Trigger::Retry, Some("x"));
+        let resume = || again(error, Trigger::Resume, Some("x"));
+        let talk = || again(error, Trigger::Talk, None);
+        for (then, session, goes_on) in [
+            (vec![], Some("b"), false),
+            // The agent of the retry has not started, so the one before is still the last.
+            (vec![retry()], Some("b"), false),
+            (vec![retry(), ready()], None, false),
+            (vec![retry(), ready(), said("c"), fails()], Some("c"), false),
+            (vec![resume()], Some("b"), true),
+            (vec![resume(), ready()], Some("b"), true),
+            (vec![resume(), ready(), said("c")], Some("c"), true),
+            (vec![resume(), gone(TaskState::Preparing)], Some("b"), true),
+            (
+                vec![resume(), ready(), gone(TaskState::Running)],
+                Some("b"),
+                true,
+            ),
+            (vec![talk()], None, false),
+            (vec![talk(), said("c"), fails()], Some("c"), false),
+            (vec![talk(), said("c"), nothing_happened], Some("b"), false),
+            (vec![step(error, Trigger::Recheck)], Some("b"), false),
+            (vec![step(error, Trigger::Drop)], Some("b"), false),
+        ] {
+            let history = history([first.clone(), then.clone()].concat());
+            let last = history.conversation().map(|it| it.session.as_str());
+            assert_eq!(last, session, "{then:?}");
+            assert_eq!(history.goes_on_in().is_some(), goes_on, "{then:?}");
+        }
+    }
+
+    #[test]
+    fn a_task_is_resumed_with_the_agent_of_its_conversation_and_otherwise_with_the_last_one() {
+        let agent = |events| {
+            let history = history(events);
+            history.agent_to_resume().map(|agent| agent.name.clone())
+        };
+        let mut config = sample_config();
+        let other = Agent {
+            name: "other".to_owned(),
+            ..config.agents[0].clone()
+        };
+        config.agents.insert(0, other);
+        let mut created = created("nook/1");
+        created.agent = Some("plain".to_owned());
+        let mut events = vec![Event::TaskCreated(created), Event::ConfigRecorded(config)];
+        assert_eq!(agent(events.clone()).as_deref(), Some("plain"));
+        events.push(said("a"));
+        let mut retry = changed(TaskState::Failed, Trigger::RetryAtLimit);
+        retry.retry = Some(Retry {
+            prompt: None,
+            agent: "other".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        });
+        // It was dropped before its agent had started.
+        events.push(Event::StateChanged(retry));
+        assert_eq!(agent(events).as_deref(), Some("plain"));
+        assert_eq!(
+            agent(vec![Event::TaskCreated(self::created("nook/1"))]),
+            None
+        );
+    }
+
+    #[test]
+    fn what_the_user_wrote_for_a_conversation_that_was_gone_reached_no_agent() {
+        let created = Event::TaskCreated(created("nook/1"));
+        let unheard = |ended: Trigger, prompt| {
+            let resume = again(TaskState::Error, Trigger::Resume, prompt);
+            let ended = Event::StateChanged(changed(TaskState::Running, ended));
+            let history = history(vec![created.clone(), resume, ended]);
+            history.unheard_prompt().map(str::to_owned)
+        };
+        let prompt = Some("keep the old name");
+        assert_eq!(
+            unheard(Trigger::ConversationGone, prompt).as_deref(),
+            prompt
+        );
+        assert_eq!(unheard(Trigger::ConversationGone, None), None);
+        assert_eq!(unheard(Trigger::AgentFailed, prompt), None);
+    }
+
+    #[test]
+    fn a_task_that_was_resumed_without_a_word_still_has_what_was_asked_before() {
+        let first = again(TaskState::Error, Trigger::Retry, Some("first"));
+        let resume = again(TaskState::Error, Trigger::Resume, None);
+        assert_eq!(history(vec![first, resume]).asked(), Some("first"));
     }
 
     #[test]

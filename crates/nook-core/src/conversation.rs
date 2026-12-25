@@ -14,7 +14,9 @@ use std::path::Path;
 
 use crate::Error;
 use crate::error::describe_exit_code;
-use crate::event::{CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, Verdict};
+use crate::event::{
+    CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
+};
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
 use crate::status::{self, CheckReport, TaskDetails};
 use crate::task::history::History;
@@ -50,12 +52,24 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
 /// `None` if they end in another run. `task` is the task that they belong to, and
 /// `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
+    let (_, stopped) = at_start(task, logs, events, StateChanged::starts_conversation)?;
+    Some(describe(&stopped))
+}
+
+/// The change that started the run that `events` end in, and what the task was before it.
+/// `None` if `is_meant` does not hold for that change.
+pub(crate) fn at_start<'a>(
+    task: &Task,
+    logs: &Path,
+    events: &'a [RecordedEvent],
+    is_meant: impl FnOnce(&StateChanged) -> bool,
+) -> Option<(&'a StateChanged, TaskDetails)> {
     let start = events.iter().rposition(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
     let (before, rest) = events.split_at(start);
-    let from = match &rest[0].event {
-        Event::StateChanged(change) if change.starts_conversation() => change.from,
+    let start = match &rest[0].event {
+        Event::StateChanged(change) if is_meant(change) => change,
         _ => return None,
     };
     let reason = before
@@ -66,15 +80,12 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
             _ => None,
         });
     let stopped = Task {
-        state: from,
+        state: start.from,
         reason: reason.unwrap_or_default(),
         ..task.clone()
     };
-    Some(describe(&status::describe(
-        stopped,
-        logs,
-        History::read(before.to_vec()),
-    )))
+    let history = History::read(before.to_vec());
+    Some((start, status::describe(stopped, logs, history)))
 }
 
 /// Says what there is to know about the stopped task of `details`.
@@ -124,15 +135,8 @@ fn describe(details: &TaskDetails) -> String {
     {
         part("What the user asked for in the last run", last);
     }
-    let failed: Vec<String> = details
-        .checks
-        .iter()
-        .filter(|check| check.run == details.checked_run())
-        .filter(|check| check.result.outcome != CheckOutcome::Passed)
-        .map(|check| gate(details, check))
-        .collect();
-    if !failed.is_empty() {
-        part("Gates that did not pass", &failed.join("\n"));
+    if let Some(failed) = failed_gates(details) {
+        part("Gates that did not pass", &failed);
     }
     if !details.signals.is_empty() {
         let signals = details.signals.iter().take(MAX_SIGNALS);
@@ -283,6 +287,18 @@ pub(crate) fn how_it_ended(result: &CheckResult) -> String {
         CheckOutcome::TimedOut => "timed out".to_owned(),
         CheckOutcome::Passed | CheckOutcome::Failed => describe_exit_code(result.exit_code),
     }
+}
+
+/// A line for each gate that did not pass, or `None` if there is none.
+pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
+    let failed: Vec<String> = details
+        .checks
+        .iter()
+        .filter(|check| check.run == details.checked_run())
+        .filter(|check| check.result.outcome != CheckOutcome::Passed)
+        .map(|check| gate(details, check))
+        .collect();
+    (!failed.is_empty()).then(|| failed.join("\n"))
 }
 
 /// How a gate that did not pass ended, and where its output is.

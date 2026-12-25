@@ -146,6 +146,11 @@ pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
 }
 
+/// The file with its standard error, which stays empty if it runs on a terminal.
+pub(crate) fn agent_stderr(logs: &Path) -> PathBuf {
+    stream(logs, &Step::Agent.id(), "stderr")
+}
+
 /// The logs that exist in `logs`, the directory of one run, in the order the
 /// steps run.
 pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {

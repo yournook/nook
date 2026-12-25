@@ -72,7 +72,7 @@ impl Fixture {
         // Each takes no notice of the arguments that Nook adds for its kind.
         // OpenCode does not start without an argument of the user.
         let deaf = [
-            ("claude-code", 2, ""),
+            ("claude-code", 4, ""),
             ("codex", 5, ""),
             ("opencode", 1, "\"--standalone\", "),
         ];

@@ -50,6 +50,7 @@ mod queue;
 mod recheck;
 mod request;
 mod restart;
+mod resume;
 mod retry;
 mod run_again;
 mod run_all;

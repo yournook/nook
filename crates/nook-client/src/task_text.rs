@@ -263,6 +263,30 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_in_a_text_that_cannot_be_understood_is_not_taken_for_a_lost_connection() {
+        let (client, mut daemon) = UnixStream::pair().unwrap();
+        let first = serde_json::to_string(&piece("a", false)).unwrap();
+        // What a daemon of another version may say.
+        let answers = first + "\n{\"type\":\"from_the_future\"}\n";
+        daemon.write_all(answers.as_bytes()).unwrap();
+        let mut connection = Connection {
+            reader: BufReader::new(client),
+            protocol: 0,
+            version: String::new(),
+        };
+
+        let id = TaskId::new(1).unwrap();
+        let text = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff, || true);
+
+        let error = text.unwrap_err();
+        assert!(Refusal::is_reason_of(&error), "{error:#}");
+        assert!(
+            format!("{error:#}").contains("from_the_future"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
     fn the_rest_of_a_text_is_not_taken_for_the_next_answer() {
         let mut connection = connection(&[piece("a", false), piece("b", true), Response::Pong]);
         let id = TaskId::new(1).unwrap();

@@ -13,8 +13,8 @@ use crate::Error;
 use crate::git::{PATCH_OPTIONS, PATCH_SETTINGS, Printed, git};
 
 /// The most bytes that are read of a patch, or of the messages of all commits of a task. A
-/// longer patch ends with [`CUT`].
-const LIMIT: usize = 64 * 1024 * 1024;
+/// longer patch ends with [`CUT`]. It is 64 MiB.
+const LIMIT: usize = 67_108_864;
 
 /// The end of a patch that is over [`LIMIT`].
 const CUT: &str = "\n[nook: the rest of this patch is not shown]\n";

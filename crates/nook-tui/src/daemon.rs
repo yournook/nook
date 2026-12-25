@@ -86,10 +86,16 @@ impl Access {
     /// Makes one try at the daemon, or shares the failure of the one that another thread
     /// makes now.
     fn attempt(&self) -> anyhow::Result<Tried> {
-        let mut deadline = Instant::now() + self.patience;
-        // All of it for a thread that did not wait for a daemon that says nothing.
-        let mut left = self.patience;
-        while !left.is_zero() {
+        // Since when this thread waits for a daemon that says nothing. That uses up its
+        // patience.
+        let mut silent_since = None::<Instant>;
+        loop {
+            let left = silent_since.map_or(self.patience, |since| {
+                self.patience.saturating_sub(since.elapsed())
+            });
+            if left.is_zero() {
+                bail!("the daemon does not answer");
+            }
             let mut handshakes = self.handshakes();
             let found = match &mut *handshakes {
                 Handshakes::NoMore => return Ok(Tried::OtherVersion),
@@ -108,17 +114,14 @@ impl Access {
                 }
             };
             drop(handshakes);
+            silent_since.get_or_insert_with(Instant::now);
             match found.recv_timeout(left) {
-                Ok(Heard::Answered) => {
-                    deadline = Instant::now() + self.patience;
-                    left = self.patience;
-                }
+                Ok(Heard::Answered) => silent_since = None,
                 Ok(Heard::Nothing) => return Ok(Tried::Nothing),
                 Ok(Heard::Failed(why)) => return Err(Error::msg(why)),
-                Err(_) => left = deadline.saturating_duration_since(Instant::now()),
+                Err(_) => {}
             }
         }
-        bail!("the daemon does not answer")
     }
 
     /// Does the handshake for which this thread has made the others wait. If the daemon does
@@ -337,13 +340,13 @@ mod tests {
     use std::io::ErrorKind;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
     use std::thread;
     use std::time::{Duration, Instant};
 
     use nook_core::paths::NookDir;
-    use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Response};
+    use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Request, Response};
     use nook_test_support::TempHome;
 
     use super::{Access, Handshakes, Heard, OtherVersion, follow, is_removed};
@@ -633,19 +636,21 @@ mod tests {
         assert!(!silent, "the daemon said nothing to the other thread");
     }
 
+    /// What a daemon that has the projects `names` answers to a request for them.
+    fn list(names: &[&str]) -> Response {
+        let listed = names.iter().map(|&name| ListedProject {
+            project: project(name),
+            label: name.to_owned(),
+        });
+        Response::Projects(ProjectList {
+            projects: listed.collect(),
+            place: Place::Elsewhere,
+            home: None,
+        })
+    }
+
     #[test]
     fn a_project_is_removed_only_if_the_daemon_does_not_have_it() {
-        let list = |names: &[&str]| {
-            let listed = names.iter().map(|&name| ListedProject {
-                project: project(name),
-                label: name.to_owned(),
-            });
-            Response::Projects(ProjectList {
-                projects: listed.collect(),
-                place: Place::Elsewhere,
-                home: None,
-            })
-        };
         let no_answer = Response::error(ErrorCode::RequestFailed, "the list is broken");
         for (answer, expected) in [
             (list(&[]), true),
@@ -661,6 +666,44 @@ mod tests {
         let home = TempHome::new();
         let access = Access::new(NookDir::new(home.nook_dir()));
         assert!(!is_removed(&access, &name("app")));
+    }
+
+    /// How often a thread follows the project `app` of a daemon that has the `projects` and
+    /// ends each subscription at once. The space is gone with the second one, so that the
+    /// thread ends in any case.
+    fn times_followed(projects: &'static [&'static str], somebody_listens: bool) -> usize {
+        let gone = Arc::new(AtomicBool::new(false));
+        let times = Arc::new(AtomicUsize::new(0));
+        let (no_space, counter) = (Arc::clone(&gone), Arc::clone(&times));
+        let daemon = FakeDaemon::start(move |request| match request {
+            Request::Subscribe { .. } => {
+                if counter.fetch_add(1, Ordering::SeqCst) == 1 {
+                    no_space.store(true, Ordering::Release);
+                }
+                None
+            }
+            Request::ListProjects { .. } => Some(list(projects)),
+            other => panic!("nobody asks for that: {other:?}"),
+        });
+        let space = ToFollow {
+            number: 7,
+            project: name("app"),
+            gone,
+        };
+        let (sender, receiver) = mpsc::channel();
+        let _listener = somebody_listens.then_some(receiver);
+        let first = daemon.access.connect().unwrap();
+
+        follow(&daemon.access, &space, Some(first), &sender);
+
+        times.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn a_lost_project_is_followed_again_only_if_it_is_there_and_somebody_listens() {
+        assert_eq!(times_followed(&["app"], true), 2);
+        assert_eq!(times_followed(&["app"], false), 1, "nobody listens");
+        assert_eq!(times_followed(&["web"], true), 1, "it is removed");
     }
 
     #[test]

@@ -276,7 +276,8 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
+    /// free, pushes the tasks that pass, follows the pull requests on GitHub, writes the
+    /// states of the tasks to their issues, finds out
     /// how much of a plan is used while a client shows it, and serves clients until
     /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
     /// daemon with no active task. Then it removes the socket, starts no more queued tasks,
@@ -298,6 +299,8 @@ impl Daemon {
         on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
+        let scheduler = self.scheduler.clone();
+        on_github.spawn(scheduler.report_to_issues(self.follow_interval));
         let mut reclaiming = JoinSet::new();
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));

@@ -614,6 +614,7 @@
     "detail": "the repository has no remote",
     "in_update": false
   },
+  "issue_write_failed": "the issue is locked (HTTP 403)",
   "left_running": [
     {
       "step": "run-2/check-1",

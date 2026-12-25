@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -115,7 +115,95 @@ named() {
         fi
     done
 }
+# The comments of an issue that has a page of its own, two at once. A cursor is the ID that
+# they come after.
+commented() {
+    number=$(printf '%s' "$request" | sed 's/.*issue(number: \([0-9]*\)).*/\1/')
+    name=$(cat "$dir/renamed" 2> /dev/null || printf yournook/app)
+    printf '"report":{"nameWithOwner":"%s",' "$name"
+    issue="$dir/issues/issue-$number.json"
+    if [ ! -e "$issue" ]; then
+        printf '"issue":null}'
+        errors='{"type":"NOT_FOUND","path":["report","issue"]}'
+        return
+    fi
+    case "$request" in
+    *'after: null'*) after=0 ;;
+    *) after=$(printf '%s' "$request" | sed 's/.*after: \\"\([0-9]*\)\\".*/\1/') ;;
+    esac
+    page=$(sed 's/.*"html_url":"\([^"]*\)".*/\1/' "$issue")
+    now=${page##*/}
+    place=${page#https://github.com/}
+    place=${place%/issues/*}
+    [ "$place" != yournook/app ] || place=$name
+    printf '"issue":{"number":%s,"repository":{"nameWithOwner":"%s"},"comments":{"nodes":[' \
+        "$now" "$place"
+    given=0 more=false
+    for comment in "$dir/commented/$number"/*.body; do
+        [ -e "$comment" ] || continue
+        id=${comment##*/}
+        id=${id%.body}
+        [ "$id" -gt "$after" ] || continue
+        if [ "$given" = 2 ]; then
+            more=true
+            break
+        fi
+        [ "$given" = 0 ] || printf ','
+        given=$((given + 1)) last=$id ours=true
+        [ ! -e "${comment%.body}.foreign" ] || ours=false
+        changes=$ours
+        [ ! -e "$dir/changes-all" ] || changes=true
+        printf '{"url":"%s#issuecomment-%s","viewerDidAuthor":%s,"viewerCanUpdate":%s,"body":%s}' \
+            "$page" "$id" "$ours" "$changes" "$(cat "$comment")"
+    done
+    printf '],"pageInfo":{"hasNextPage":%s,"endCursor":"%s"}}}}' "$more" "${last:-}"
+}
+# Ends as for something that is not there, or that the login must not see.
+missing() {
+    echo 'gh: Not Found (HTTP 404)' >&2
+    exit 1
+}
+# Goes on only if there is an issue $1.
+needs_issue() {
+    if [ -e "$dir/issues/deleted-$1" ]; then
+        echo 'gh: This issue was deleted (HTTP 410)' >&2
+        exit 1
+    fi
+    [ -e "$dir/issues/issue-$1.json" ] || missing
+}
+# The label $1 as the repository has it. GitHub ignores the case.
+label_named() {
+    grep -ixF -- "$1" "$dir/repository-label" 2> /dev/null || printf '%s' "$1"
+}
+lose_answer() {
+    if [ -e "$dir/loses-answers" ]; then
+        echo 'gh: connection reset by peer' >&2
+        exit 1
+    fi
+}
+# Ends with what the file $1 says, if there is one.
+unless_refused() {
+    if [ -e "$dir/$1" ]; then
+        echo "gh: $(cat "$dir/$1") (HTTP 403)" >&2
+        exit 1
+    fi
+}
 [ "$1 $2 $3" = 'api --hostname github.com' ]
+if [ -e "$dir/renamed" ]; then
+    name=$(cat "$dir/renamed")
+    case "$4 $*" in
+    "repos/$name/"*)
+        path="repos/yournook/app/${4#"repos/$name/"}"
+        shift 4
+        set -- api --hostname github.com "$path" "$@"
+        ;;
+    # `gh` follows GitHub to the new name only if it has nothing to send again.
+    'repos/yournook/app/'*'--input -')
+        echo 'gh: Temporary Redirect (HTTP 307)' >&2
+        exit 1
+        ;;
+    esac
+fi
 case "$4" in
 graphql)
     [ "$5 $6" = '--input -' ]
@@ -183,6 +271,7 @@ graphql)
         pulls
         printf '}'
         ;;
+    *'report: repository('*) commented ;;
     esac
     if [ -z "$errors" ]; then
         printf '}}'
@@ -233,7 +322,20 @@ graphql)
         exit 1
     fi
     pull=${4%/comments}
-    pull="$dir/pulls/${pull##*/}"
+    number=${pull##*/}
+    [ ! -e "$dir/issues/deleted-$number" ] || needs_issue "$number"
+    if [ -e "$dir/issues/issue-$number.json" ]; then
+        mkdir -p "$dir/commented/$number"
+        # Larger than what fits into 32 bits, as on GitHub.
+        id=$(($(cat "$dir/last-comment" 2> /dev/null || echo 5000000000) + 1))
+        write_whole "$dir/last-comment" "$id"
+        body=${request#'{"body":'}
+        write_whole "$dir/commented/$number/$id.body" "${body%\}}"
+        lose_answer
+        printf '{"id":%s}' "$id"
+        exit
+    fi
+    pull="$dir/pulls/$number"
     if [ ! -e "$pull.json" ] || [ -e "$pull.state" ]; then
         echo 'gh: Not Found (HTTP 404)' >&2
         exit 1
@@ -241,13 +343,70 @@ graphql)
     printf '%s\n' "$request" >> "$pull.written"
     printf '%s' "$request"
     ;;
-'repos/yournook/app/issues/'*)
-    issue="$dir/issues/issue-${4##*/}.json"
-    if [ ! -e "$issue" ]; then
-        echo 'gh: Not Found (HTTP 404)' >&2
+'repos/yournook/app/issues/comments/'*)
+    [ "$5 $6 $7 $8" = '--method PATCH --input -' ]
+    request=$(cat)
+    unless_refused refuses-comments
+    if [ -e "$dir/breaks-changes" ]; then
+        echo 'gh: Bad Gateway (HTTP 502)' >&2
         exit 1
     fi
-    cat "$issue"
+    for comment in "$dir"/commented/*/"${4##*/}.body"; do
+        [ -e "$comment" ] || missing
+        number=${comment%/*}
+        needs_issue "${number##*/}"
+        if [ -e "${comment%.body}.foreign" ] && [ ! -e "$dir/changes-all" ]; then
+            echo 'gh: Must have admin rights to Repository. (HTTP 403)' >&2
+            exit 1
+        fi
+        body=${request#'{"body":'}
+        write_whole "$comment" "${body%\}}"
+    done
+    lose_answer
+    echo '{}'
+    ;;
+'repos/yournook/app/issues/'*'/labels')
+    [ "$5 $6 $7 $8" = '--method POST --input -' ]
+    request=$(cat)
+    unless_refused refuses-labels
+    number=${4%/labels}
+    number=${number##*/}
+    needs_issue "$number"
+    [ ! -e "$dir/loses-labels" ] || missing
+    label=$(printf '%s' "$request" | sed 's/^{"labels":\["\(.*\)"\]}$/\1/')
+    mkdir -p "$dir/issue-labels/$number"
+    touch "$dir/issue-labels/$number/$(label_named "$label")"
+    lose_answer
+    echo '[]'
+    ;;
+'repos/yournook/app/issues/'*'/labels?per_page=100')
+    number=${4%/labels*}
+    number=${number##*/}
+    needs_issue "$number"
+    separator=''
+    printf '['
+    for label in "$dir/issue-labels/$number"/*; do
+        [ -e "$label" ] || continue
+        printf '%s{"name":"%s"}' "$separator" "${label##*/}"
+        separator=','
+    done
+    printf ']'
+    ;;
+'repos/yournook/app/issues/'*'/labels/'*)
+    [ "$5 $6" = '--method DELETE' ]
+    unless_refused refuses-labels
+    number=${4%/labels/*}
+    needs_issue "${number##*/}"
+    label=$(printf '%s' "${4##*/labels/}" | sed 's/%20/ /g; s/%3A/:/g')
+    label="$dir/issue-labels/${number##*/}/$(label_named "$label")"
+    [ -e "$label" ] || missing
+    rm -- "$label"
+    lose_answer
+    echo '[]'
+    ;;
+'repos/yournook/app/issues/'*)
+    needs_issue "${4##*/}"
+    cat "$dir/issues/issue-${4##*/}.json"
     ;;
 'repos/yournook/app/issues')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
@@ -688,6 +847,140 @@ impl FakeGitHub {
         self.change_issue(number, &[("state", json!("closed"))]);
     }
 
+    /// Deletes issue `number`, for those who ask for it by its number. GitHub remembers that
+    /// there was one, except for GraphQL.
+    ///
+    /// # Panics
+    ///
+    /// Panics if there is no such issue.
+    pub fn delete_issue(&self, number: u64) {
+        self.set(&format!("issues/deleted-{number}"), Some(""));
+        let file = self.dir.join(format!("issues/issue-{number}.json"));
+        fs::remove_file(file).expect("the issue should be there");
+    }
+
+    /// Calls the repository `name` from now on, as `owner/name`. GitHub still finds it by its
+    /// old name, but `gh` cannot send anything there.
+    pub fn rename(&self, name: &str) {
+        self.set("renamed", Some(name));
+    }
+
+    /// Logs `gh` in as somebody who did not write the comments on issues that there are, and
+    /// who must not change those of others, unless [`Self::allow_foreign_changes`] says so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the comments cannot be read.
+    pub fn switch_login(&self) {
+        let issues = fs::read_dir(self.dir.join("commented"))
+            .into_iter()
+            .flatten();
+        for issue in issues {
+            let issue = issue.expect("the directory should be read").path();
+            for comment in fs::read_dir(issue).expect("the directory should be read") {
+                let comment = comment.expect("the directory should be read").path();
+                self.write_whole(&comment.with_extension("foreign"), "");
+            }
+        }
+    }
+
+    /// Lets the login change the comments of others on issues, as one who may write to the
+    /// repository can.
+    pub fn allow_foreign_changes(&self) {
+        self.set("changes-all", Some(""));
+    }
+
+    /// Lets every change of a comment on an issue fail as if GitHub had a fault, until it is
+    /// called with `false`. New comments still work.
+    pub fn break_comment_changes(&self, breaks: bool) {
+        self.set("breaks-changes", breaks.then_some(""));
+    }
+
+    /// Lets the repository have a label with this `name`. An issue gets it for each name that
+    /// differs only in its case.
+    pub fn have_label(&self, name: &str) {
+        self.set("repository-label", Some(name));
+    }
+
+    /// The comments on issue `number` by their IDs, those of the login and of others.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a comment cannot be read.
+    #[must_use]
+    pub fn issue_comments(&self, number: u64) -> BTreeMap<u64, String> {
+        let dir = self.dir.join(format!("commented/{number}"));
+        let files = fs::read_dir(dir).into_iter().flatten();
+        let paths = files.map(|file| file.expect("the directory should be read").path());
+        paths
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|extension| extension == "body")
+            })
+            .map(|path| {
+                let id = path.file_stem().and_then(|id| id.to_str()?.parse().ok());
+                let text = fs::read_to_string(&path).expect("the comment should be read");
+                let body = serde_json::from_str(&text).expect("the comment should be a text");
+                (id.expect("the name should be a number"), body)
+            })
+            .collect()
+    }
+
+    /// Lets somebody else write the comment `id` on issue `number`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn add_foreign_comment(&self, number: u64, id: u64, body: &str) {
+        let dir = self.dir.join(format!("commented/{number}"));
+        fs::create_dir_all(&dir).expect("the directory should be created");
+        self.write_whole(&dir.join(format!("{id}.foreign")), "");
+        self.write_whole(&dir.join(format!("{id}.body")), &json!(body).to_string());
+    }
+
+    /// Lets somebody delete the comment `id` on issue `number`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if there is no such comment.
+    pub fn delete_comment(&self, number: u64, id: u64) {
+        let file = self.dir.join(format!("commented/{number}/{id}.body"));
+        fs::remove_file(file).expect("the comment should be there");
+    }
+
+    /// The labels that `gh` set on issue `number` and did not remove, sorted.
+    ///
+    /// # Panics
+    ///
+    /// Panics if one cannot be read.
+    #[must_use]
+    pub fn issue_labels(&self, number: u64) -> Vec<String> {
+        let dir = self.dir.join(format!("issue-labels/{number}"));
+        let files = fs::read_dir(dir).into_iter().flatten();
+        let name = files.map(|file| file.expect("the directory should be read").file_name());
+        let mut labels: Vec<_> = name
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        labels.sort();
+        labels
+    }
+
+    /// Refuses to set or remove a label through `gh` and says `why`, until it is `None`.
+    pub fn refuse_labels(&self, why: Option<&str>) {
+        self.set("refuses-labels", why);
+    }
+
+    /// Answers every new label as if the issue were not there, until it is called with `false`.
+    pub fn lose_labels(&self, loses: bool) {
+        self.set("loses-labels", loses.then_some(""));
+    }
+
+    /// Lets the answer to every comment on an issue that is new or changed and to every label
+    /// that is set or removed get lost after GitHub has done it, until it is called with `false`.
+    pub fn lose_answers(&self, loses: bool) {
+        self.set("loses-answers", loses.then_some(""));
+    }
+
     /// Moves issue `number` to another repository, where it has the page `url` and the
     /// number `now`. `gh` follows GitHub there and shows that one.
     pub fn move_issue(&self, number: u64, url: &str, now: u64) {
@@ -891,7 +1184,7 @@ impl FakeGitHub {
         self.set("refuses-closes", why);
     }
 
-    /// Refuses to write a comment through `gh` and says `why`, until it is `None`.
+    /// Refuses to write or change a comment through `gh` and says `why`, until it is `None`.
     pub fn refuse_comments(&self, why: Option<&str>) {
         self.set("refuses-comments", why);
     }

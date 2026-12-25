@@ -34,6 +34,16 @@ pub(crate) struct GitHub<'a> {
     pub(crate) repository: &'a str,
 }
 
+impl<'a> GitHub<'a> {
+    /// The same GitHub with another `repository`.
+    pub(crate) fn at(&self, repository: &'a str) -> Self {
+        Self {
+            environment: self.environment,
+            repository,
+        }
+    }
+}
+
 impl GitHub<'_> {
     /// Asks for `path` of the repository.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, Error> {
@@ -49,6 +59,11 @@ impl GitHub<'_> {
     ) -> Result<T, Error> {
         let options = ["--method", method, "--input", "-"];
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
+    }
+
+    /// Deletes `path` of the repository.
+    pub(crate) fn delete(&self, path: &str) -> Result<(), Error> {
+        self.rest(path, &["--method", "DELETE"], &[]).map(drop)
     }
 
     /// Asks for `path` of the repository, which is no JSON but text that can have escape

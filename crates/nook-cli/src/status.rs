@@ -400,6 +400,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        issue_write_failed: _,
         update_conflict: _,
         other_verdict: _,
         left_running,
@@ -531,6 +532,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
         ),
         ("issue now", details.about_issue()),
+        ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.

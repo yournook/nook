@@ -813,6 +813,7 @@ mod tests {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            issue_write_failed: None,
             update_conflict: None,
             other_verdict: None,
             left_running: Vec::new(),

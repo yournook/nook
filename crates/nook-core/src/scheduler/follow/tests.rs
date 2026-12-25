@@ -37,6 +37,7 @@ mod earlier;
 mod end;
 mod fix;
 mod issues;
+mod job_log;
 mod label;
 mod plan_issues;
 mod priority;

@@ -4,6 +4,7 @@ pub(crate) mod event;
 pub(crate) mod fold;
 pub(crate) mod history;
 mod lost_conversation;
+mod needs;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -28,6 +29,7 @@ use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachab
 use crate::queue::{Priority, PrioritySource, Turn};
 
 pub use lost_conversation::BeforeResume;
+pub use needs::Need;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -256,6 +258,11 @@ pub struct LimitStop {
     /// When the agent stopped. What it told about its usage before that is old.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
+    /// Whether this is how the task ended last, so that a task in Error is there because of the
+    /// limit. A later run can end for another reason before its agent starts. A conversation in
+    /// which nothing happened does not count as an end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_last_end: bool,
 }
 
 /// A task as it is now, which [`fold`] derives from its events.

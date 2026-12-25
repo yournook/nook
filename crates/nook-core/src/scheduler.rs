@@ -41,6 +41,7 @@ mod fix;
 mod follow;
 mod interrupt;
 mod issue;
+mod issue_report;
 mod leftovers;
 mod note_issue;
 mod plan_issues;

@@ -157,6 +157,9 @@ pub struct TaskDetails {
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
+    /// Why the issue does not have the current state of the task, if Nook tried to write it
+    /// there and failed. It tries again.
+    pub issue_write_failed: Option<String>,
     /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
     /// there is one. Only the daemon needs it, to plan a fix.
     #[serde(skip)]
@@ -506,15 +509,17 @@ pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<Tas
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
+    let report = store.issue_report(id)?;
     let cannot_resume = resume::why_not(&task, &history);
     Ok(TaskDetails {
+        issue_write_failed: report.and_then(|report| report.problem),
         cannot_resume,
         ..describe(task, logs, history)
     })
 }
 
-/// Describes `task`, whose log directory is `logs`. `history` ends with its state. It does not
-/// look whether the task can be resumed.
+/// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
+/// [`details`] says whether its issue could be written to and whether it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let dir = logs;
@@ -544,6 +549,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
+        issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),
         other_verdict: Some(task.verdict_state()).filter(|&state| state != task.state),
         issue: task.issue.clone(),

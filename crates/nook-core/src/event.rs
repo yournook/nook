@@ -91,6 +91,7 @@ pub enum Event {
     SessionReported(SessionReported),
     AgentUnheard(AgentUnheard),
     StartConflicted(StartConflict),
+    StartFound(BuiltOn),
     ChangesTaken(BuiltOn),
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),

@@ -13,7 +13,6 @@ use std::path::{Path, PathBuf};
 use crate::Error;
 use crate::branch::resolve_branch;
 use crate::config::LoadedConfig;
-use crate::git::git;
 use crate::prepared;
 use crate::task::history::{History, Readiness};
 use crate::task::{Task, TaskState};
@@ -23,7 +22,7 @@ use crate::worktree::has_worktree;
 /// What a run starts from in the repository.
 #[derive(Debug)]
 pub(crate) enum Found {
-    /// No run has created a branch or a worktree yet.
+    /// It is not recorded that a run has created a branch and a worktree.
     Nothing,
     /// The worktree that an earlier run left.
     Worktree {
@@ -68,9 +67,9 @@ impl History {
     /// Finds what a run that is over left: the worktree, or only the branch if the
     /// task was dropped since.
     ///
-    /// `repo` is any path inside the repository, `index` as for [`TaskGit::open`],
-    /// and `base` the branch that a task starts from now. The caller holds the
-    /// [`ProjectLock`](crate::lock::ProjectLock).
+    /// `repo` is any path inside the repository, and `index` as for [`TaskGit::open`]. The caller
+    /// holds the [`ProjectLock`](crate::lock::ProjectLock). A worktree that is not recorded is
+    /// not found, see [`unrecorded`](crate::start::unrecorded).
     ///
     /// # Errors
     ///
@@ -81,17 +80,13 @@ impl History {
         repo: &Path,
         task: &Task,
         index: PathBuf,
-        base: &str,
     ) -> Result<Found, Error> {
-        let is_listed = has_worktree(repo, task)?;
-        if let Some(base_commit) = &self.base_commit
-            && self.readiness == Readiness::Removed
-            && !is_listed
-        {
+        let Some(base_commit) = self.base_commit.clone() else {
+            return Ok(Found::Nothing);
+        };
+        if self.readiness == Readiness::Removed && !has_worktree(repo, task)? {
             return match resolve_branch(repo, &task.branch) {
-                Ok(_) => Ok(Found::Branch {
-                    base_commit: base_commit.clone(),
-                }),
+                Ok(_) => Ok(Found::Branch { base_commit }),
                 Err(Error::BranchNotFound { branch }) => Err(Error::other(format!(
                     "the branch {branch:?} of the dropped task {} is gone, so the task cannot run \
                      again",
@@ -100,28 +95,10 @@ impl History {
                 Err(error) => Err(error),
             };
         }
-        if !(self.base_commit.is_some() || self.is_ready() || is_listed) {
-            return Ok(Found::Nothing);
-        }
         TaskGit::reopen(task.id, repo, &task.worktree, index)?.ensure_on_branch(&task.branch)?;
-        let head = resolve_branch(repo, &task.branch)?;
-        if let Some(commit) = &self.base_commit {
-            return Ok(Found::Worktree {
-                base_commit: commit.clone(),
-            });
-        }
-        // Not recorded, because the daemon was killed right after it had created the
-        // worktree.
-        let base_head = resolve_branch(repo, base)?;
-        git(repo, ["merge-base", &head, &base_head])
-            .line()?
-            .map(|base_commit| Found::Worktree { base_commit })
-            .ok_or_else(|| {
-                Error::git(
-                    &format!("merge-base {head} {base_head}"),
-                    "the branches have no common commit",
-                )
-            })
+        // Fails if the branch is gone.
+        resolve_branch(repo, &task.branch)?;
+        Ok(Found::Worktree { base_commit })
     }
 }
 

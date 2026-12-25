@@ -13,7 +13,7 @@ use crate::bases::Bases;
 use crate::check::EarlierChecks;
 use crate::config::Worktree;
 use crate::event::{
-    AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
+    AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk, Signal,
     StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
 };
@@ -63,6 +63,8 @@ pub(crate) struct History {
     pub(crate) limits: Vec<GateLimit>,
     /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
+    /// Where Nook was about to make the task branch, each time that it was, in order.
+    pub(crate) starts: Vec<BuiltOn>,
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
@@ -73,6 +75,9 @@ pub(crate) struct History {
     /// The update with newer changes of earlier tasks that the run brings in, until the branch
     /// has it or the run has ended.
     pub(crate) update: Option<Update>,
+    /// The last update whose run ended without a record that the branch has it. The branch can
+    /// have it all the same, if the daemon was killed right after it moved the branch.
+    pub(crate) unfinished_update: Option<Update>,
     /// The last update that conflicted, until the branch has newer changes. The agent of any
     /// later run can solve it.
     pub(crate) update_conflict: Option<UpdateConflict>,
@@ -227,6 +232,7 @@ impl History {
             }
             Event::StateChanged(change) => self.change_state(change),
             Event::ConfigRecorded(config) => self.take_config(config),
+            Event::StartFound(built_on) => self.starts.push(built_on),
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
@@ -239,6 +245,7 @@ impl History {
                 self.base_commit = Some(built_on.start);
                 self.bases.add(built_on.from_github);
                 self.update = None;
+                self.unfinished_update = None;
                 self.update_conflict = None;
             }
             Event::UpdatePrepared(update) => self.update = Some(*update),
@@ -334,7 +341,9 @@ impl History {
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
             // Only the run that it started brings it in.
-            self.update = None;
+            if let Some(update) = self.update.take() {
+                self.unfinished_update = Some(update);
+            }
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
@@ -583,6 +592,8 @@ mod tests {
     use super::{History, OperationsSource, Readiness};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
+    use crate::earlier::event::Update;
+    use crate::earlier::event::samples::sample_built_on;
     use crate::event::{
         AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
         StateChanged, WorktreeCreated, WorktreePrepared,
@@ -620,6 +631,22 @@ mod tests {
             commit: "c0de".to_owned(),
         }));
         assert!(!history(events).replaces_closed);
+    }
+
+    #[test]
+    fn an_update_is_unfinished_from_the_end_of_its_run_until_the_branch_has_changes() {
+        let update = Event::UpdatePrepared(Box::new(Update {
+            commit: "c0ffee".to_owned(),
+            merged: "c0de".to_owned(),
+            built_on: sample_built_on(),
+        }));
+        let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
+        let mut events = vec![update];
+        assert!(history(events.clone()).unfinished_update.is_none());
+        events.push(Event::StateChanged(failed));
+        assert!(history(events.clone()).unfinished_update.is_some());
+        events.push(Event::ChangesTaken(sample_built_on()));
+        assert!(history(events).unfinished_update.is_none());
     }
 
     #[test]

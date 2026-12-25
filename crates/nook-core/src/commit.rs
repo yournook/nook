@@ -32,7 +32,7 @@ use crate::Error;
 use crate::config;
 use crate::earlier;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::event::{CommitRecorded, DiffSummary, Event, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
@@ -126,11 +126,11 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
-    if let Some(taken) = taken {
-        store.record_changes_taken(task.id, taken)?;
-    }
-    store.record_commit(task.id, recorded.clone())?;
-    store.record_diff_summary(task.id, summary.clone())?;
+    // Together, because each of them is wrong about the task without the others.
+    let mut events: Vec<Event> = taken.map(Event::ChangesTaken).into_iter().collect();
+    events.push(Event::CommitRecorded(recorded.clone()));
+    events.push(Event::DiffSummaryRecorded(summary.clone()));
+    store.record_if(task.id, events, |_| true)?;
     Ok((recorded, summary))
 }
 

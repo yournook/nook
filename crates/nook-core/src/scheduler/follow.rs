@@ -191,13 +191,14 @@ impl Scheduler {
     }
 
     /// Closes the task `id` if its `pull_request`, which was merged with the commit
-    /// `merged`, has everything of it.
+    /// `merged`, has everything of it. The new `status` is recorded with that.
     fn close_merged(
         &self,
         project: &ProjectName,
         id: TaskId,
         pull_request: &PullRequest,
         merged: &str,
+        status: Option<PullRequestStatus>,
     ) -> Result<Option<Task>, Error> {
         let _pushing = Pushing::new(self, project, id)?;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
@@ -207,7 +208,6 @@ impl Scheduler {
             repo: &registered.git_dir,
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
-            base: loaded.base_branch(),
             teardown: self.teardown(project, id, &loaded),
         };
         let closed = {
@@ -216,7 +216,7 @@ impl Scheduler {
                 return Ok(None);
             }
             self.wait_until_over(project, id)?;
-            worktree::close_merged(&mut store, &place, id, pull_request, merged)
+            worktree::close_merged(&mut store, &place, id, pull_request, merged, status)
         };
         self.after_closing(project, matches!(closed, Ok(Some(_))));
         closed
@@ -249,7 +249,7 @@ impl Round<'_> {
                 }
                 // The task ran when it was merged.
                 Some((PullRequestState::Merged, merged)) => {
-                    self.close(task.id, &pull_request, merged);
+                    self.close(task.id, &pull_request, merged, None);
                 }
                 Some((PullRequestState::Closed, _)) => {}
             }
@@ -426,9 +426,14 @@ impl Round<'_> {
             // A task that needs this one starts at the commit of the base branch that is
             // recorded last, so none starts before that.
             let _pause = QueuePause::new(self.scheduler, self.project);
-            // Closed first, so that no client shows a merged task that is open.
-            self.close(task.id, pull_request, &status.commit);
-            self.record_status(task.id, pull_request, status, is_known)
+            // Together, so that no client shows a merged task that is open, and so that the
+            // status is not lost if Nook is killed. Only a task that stays open gets it alone.
+            let new = (!is_known).then(|| status.clone());
+            if self.close(task.id, pull_request, &status.commit, new) {
+                Ok(())
+            } else {
+                self.record_status(task.id, pull_request, status, is_known)
+            }
         };
         self.scheduler.start_queued_of_now(self.project);
         // The pull request of a task that started from this one may have waited for that.
@@ -566,14 +571,21 @@ impl Round<'_> {
         }
     }
 
-    /// Closes a task whose pull request was merged with the commit `merged`. If that fails,
-    /// the next round tries again.
-    fn close(&self, id: TaskId, pull_request: &PullRequest, merged: &str) {
+    /// Closes a task whose pull request was merged with the commit `merged`, and records the new
+    /// `status` with that. Returns whether it did. If that fails, the next round tries again.
+    fn close(
+        &self,
+        id: TaskId,
+        pull_request: &PullRequest,
+        merged: &str,
+        status: Option<PullRequestStatus>,
+    ) -> bool {
         let scheduler = self.scheduler;
-        let closed = scheduler.close_merged(self.project, id, pull_request, merged);
+        let closed = scheduler.close_merged(self.project, id, pull_request, merged, status);
         match closed {
             Ok(Some(task)) => {
                 tracing::info!(task = %id, reason = task.reason, "closed the merged task");
+                return true;
             }
             Ok(None) => {}
             Err(error) => tracing::warn!(
@@ -582,6 +594,7 @@ impl Round<'_> {
                 "could not close the merged task"
             ),
         }
+        false
     }
 }
 

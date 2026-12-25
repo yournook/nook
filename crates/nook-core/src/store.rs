@@ -47,6 +47,7 @@ use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
+use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
 use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
@@ -772,6 +773,22 @@ impl EventStore {
                 Some(hold) => Err(Error::HeldBack { hold }),
             }
         })
+    }
+
+    /// Closes a task like [`EventStore::change_state`], and records in the same transaction what
+    /// GitHub said about the merge, if that is new.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`EventStore::change_state`] does.
+    pub(crate) fn record_merged(
+        &mut self,
+        id: TaskId,
+        status: Option<PullRequestStatus>,
+        change: StateChanged,
+    ) -> Result<Task, Error> {
+        let observed = status.map(|status| Event::PullRequestObserved(Box::new(status)));
+        self.change_state_within(id, observed.into_iter().collect(), |_| Ok(change))
     }
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides

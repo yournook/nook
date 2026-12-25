@@ -1,11 +1,12 @@
-//! What is recorded when a task cannot start, because the changes that it needs conflict.
+//! What is recorded about where a task starts, and when it cannot, because the changes that it
+//! needs conflict.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{Event, StateChanged};
+use crate::event::{BuiltOn, Event, StateChanged, WorktreeCreated};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
 use crate::transition::Trigger;
@@ -83,6 +84,37 @@ impl fmt::Display for StartConflict {
 }
 
 impl EventStore {
+    /// Records that the branch of the task `id` is about to be made at the start of `built_on`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_start_found(&mut self, id: TaskId, built_on: BuiltOn) -> Result<(), Error> {
+        self.record(id, Event::StartFound(built_on))
+    }
+
+    /// Records together that the worktree of the task `id` was made at the start of `built_on`,
+    /// and which changes of the tasks that it needs the branch has.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub(crate) fn record_worktree_at(
+        &mut self,
+        id: TaskId,
+        built_on: BuiltOn,
+    ) -> Result<(), Error> {
+        let mut events = vec![Event::WorktreeCreated(WorktreeCreated {
+            base_commit: built_on.start.clone(),
+            contains: built_on.of.iter().map(|of| of.task).collect(),
+            from_github: built_on.from_github.clone(),
+        })];
+        if !built_on.of.is_empty() {
+            events.push(Event::ChangesTaken(built_on));
+        }
+        self.record_if(id, events, |_| true)
+    }
+
     /// Lets the Preparing task `id` wait because of `conflict`, unless it was interrupted
     /// meanwhile.
     ///
@@ -107,16 +139,17 @@ impl EventStore {
 #[cfg(test)]
 pub(crate) mod samples {
     use super::{Conflicting, StartConflict};
+    use crate::earlier::event::samples::sample_built_on;
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::task::{TaskId, TaskState};
 
     pub(crate) fn all() -> Vec<Response> {
-        vec![sample_recorded(
-            34,
-            Event::StartConflicted(sample_conflict()),
-        )]
+        vec![
+            sample_recorded(34, Event::StartConflicted(sample_conflict())),
+            sample_recorded(42, Event::StartFound(sample_built_on())),
+        ]
     }
 
     pub(crate) fn sample_conflict() -> StartConflict {

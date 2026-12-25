@@ -188,8 +188,7 @@ pub(crate) fn look(tasks: &mut BTreeMap<TaskId, Task>) {
     }
 }
 
-/// The state that `task` was closed in, see [`Earlier::closed`]. It becomes Merged a moment
-/// before the commit that GitHub named is recorded.
+/// The state that `task` was closed in, see [`Earlier::closed`].
 fn closed(task: &Task) -> Option<TaskState> {
     let status = task.pull_request_status.as_ref();
     let is_known = status.is_some_and(|status| status.state == PullRequestState::Merged);
@@ -210,6 +209,10 @@ pub(crate) fn taken_since(
 ) -> Result<Option<BuiltOn>, Error> {
     let heads = heads(git)?;
     let has = |commit: &str| {
+        // Git removes a merge that no branch has, such as that of an update long ago.
+        if !git.git(["cat-file", "-e", commit]).succeeds()? {
+            return Ok(false);
+        }
         for head in &heads {
             let is_in = ["merge-base", "--is-ancestor", commit, head];
             if git.git(is_in).succeeds()? {
@@ -218,33 +221,42 @@ pub(crate) fn taken_since(
         }
         Ok(false)
     };
-    let update = history.update.as_ref().map(|update| &update.built_on);
+    let prepared = history.update.iter().chain(&history.unfinished_update);
+    let prepared = prepared.map(|update| &update.built_on);
     let conflict = { history.update_conflict.as_ref() }.map(|conflict| &conflict.built_on);
-    for built_on in update.into_iter().chain(conflict) {
+    let mut updated = None;
+    for built_on in prepared.chain(conflict) {
         if has(&built_on.start)? {
-            return Ok(Some(built_on.clone()));
+            updated = Some(built_on.clone());
+            break;
         }
     }
+    // The update can be an old one, and an agent can have merged a newer commit since.
     let mut starts = Bases::default();
     let mut of = Vec::new();
     for earlier in &task.earlier {
-        let mut commit = earlier.had.clone();
-        if let Some(now) = earlier.now.as_ref().filter(|_| earlier.has_changed())
+        let task = earlier.task;
+        let taken = { updated.iter() }
+            .flat_map(|updated| &updated.of)
+            .find(|taken| taken.task == task);
+        let mut commit = taken.map_or(&earlier.had, |taken| &taken.commit).clone();
+        if let Some(now) = &earlier.now
+            && commit.as_ref() != Some(now)
             && has(now)?
         {
             commit = Some(now.clone());
             starts.add(commit.clone());
         }
-        let task = earlier.task;
         of.push(Taken { task, commit });
     }
     if starts == Bases::default() {
-        return Ok(None);
+        return Ok(updated);
     }
+    let start = updated.as_ref().map_or(start, |updated| &updated.start);
     Ok(Some(BuiltOn {
         start: starts.merged(git, start)?,
         of,
-        from_github: None,
+        from_github: updated.and_then(|updated| updated.from_github),
     }))
 }
 
@@ -764,6 +776,55 @@ mod tests {
         assert_eq!(repo.taken(&task, &history), None);
         repo.repo.git(&["merge", "-q", "--ff-only", &made.merged]);
         assert_eq!(repo.taken(&task, &history), Some(made.built_on));
+    }
+
+    /// It counts as long as the task is there, and Git removes what no branch has after weeks.
+    #[test]
+    fn an_unfinished_update_counts_once_the_branch_has_it_and_may_be_gone() {
+        let repo = Fixture::new();
+        let mine = repo.task("added", "x\n");
+        let made = repo.update(&repo.second, &mine, &repo.first).unwrap();
+        let mut gone = made.clone();
+        gone.built_on.start = "1".repeat(40);
+        let task = later(TaskState::Verifying, vec![]);
+        let taken = |update: &Update| {
+            let mut history = History::default();
+            history.unfinished_update = Some(update.clone());
+            repo.taken(&task, &history)
+        };
+
+        assert_eq!(taken(&made), None);
+        repo.repo.git(&["merge", "-q", "--ff-only", &made.merged]);
+        assert_eq!(taken(&made), Some(made.built_on.clone()));
+        assert_eq!(taken(&gone), None);
+    }
+
+    /// The update ended in an error, and then an agent merged what the first task has now.
+    #[test]
+    fn a_newer_commit_counts_and_not_an_unfinished_update_that_is_old() {
+        let repo = Fixture::new();
+        repo.repo.git(&["checkout", "-q", &repo.second]);
+        let third = repo.repo.write("code", "best\n").commit("task 1 again");
+        let mine = repo.task("added", "x\n");
+        let mut old = repo.update(&repo.second, &mine, &repo.first).unwrap();
+        old.built_on.from_github = Some(repo.base.clone());
+        let mut history = History::default();
+        history.unfinished_update = Some(old.clone());
+        let now = earlier(1, Some(&repo.first), Some(&third));
+        let task = later(TaskState::Verifying, vec![now]);
+
+        repo.repo.git(&["merge", "-q", "--ff-only", &old.merged]);
+        assert_eq!(repo.taken(&task, &history), Some(old.built_on));
+        repo.repo.git(&["merge", "-q", "-m", "newer", &third]);
+        let expected = BuiltOn {
+            start: third.clone(),
+            of: vec![Taken {
+                task: id(1),
+                commit: Some(third),
+            }],
+            from_github: Some(repo.base.clone()),
+        };
+        assert_eq!(repo.taken(&task, &history), Some(expected));
     }
 
     #[test]

@@ -35,7 +35,7 @@ use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
 use crate::retry::Found;
-use crate::start::{Start, Starts};
+use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
@@ -129,7 +129,7 @@ impl TaskRun<'_> {
             )));
         }
         let agent = loaded.config.agent(history.agent())?;
-        let Some(base_commit) = self.open_worktree(task, &history).await? else {
+        let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
         };
         if history.is_ready() {
@@ -274,74 +274,57 @@ impl TaskRun<'_> {
     /// task was dropped, and together with the branch if there is none. Returns the
     /// commit that the branch started at, or `None` if the task waits again because the
     /// changes that it needs conflict.
-    async fn open_worktree(
-        &self,
-        task: &Task,
-        history: &Arc<History>,
-    ) -> Result<Option<String>, Error> {
+    async fn open_worktree(&self, task: &Task) -> Result<Option<String>, Error> {
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, task.id);
         let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
-        let (task, history) = (task.clone(), history.clone());
-        let environment = self.daemon_environment.clone();
+        let (task, environment) = (task.clone(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            let found = if task.runs > 1 {
+            let (history, found) = if task.runs > 1 {
                 let _lock = ProjectLock::acquire(&lock)?;
-                history.find_worktree(&git_dir, &task, index, &base)?
+                let history = unrecorded::complete(store, &git_dir, &task)?;
+                let found = history.find_worktree(&git_dir, &task, index)?;
+                (history, found)
             } else {
-                Found::Nothing
+                (History::default(), Found::Nothing)
             };
-            let mut created = WorktreeCreated {
-                base_commit: String::new(),
-                contains: Vec::new(),
-                from_github: None,
-            };
-            let starts = Starts {
-                repo: &git_dir,
-                base: &base,
-                environment: &environment,
-            };
-            let mut started = None;
-            match found {
+            let base_commit = match found {
                 Found::Worktree { base_commit } => {
                     if history.has_recorded_worktree() {
                         return Ok(Some(base_commit));
                     }
-                    // The daemon was killed between creating the worktree and recording that.
+                    // The daemon was killed between restoring the worktree and recording that.
                     // Without a record, nobody knows later that the worktree is the task's.
-                    if history.base_commit.is_some() {
-                        created.base_commit = base_commit;
-                        created.contains.clone_from(&history.contains);
-                    } else {
-                        started = Some(starts.find_of_branch(store, &task)?);
-                    }
+                    base_commit
                 }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
-                    created.base_commit = base_commit;
-                    created.contains.clone_from(&history.contains);
+                    base_commit
                 }
-                Found::Nothing => match starts.find(store, &task)? {
-                    Start::Conflict(conflict) => {
-                        store.record_start_conflict(task.id, conflict)?;
-                        return Ok(None);
-                    }
-                    Start::At(built_on) => {
-                        worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
-                        started = Some(built_on);
-                    }
-                },
-            }
-            if let Some(built_on) = &started {
-                created.base_commit.clone_from(&built_on.start);
-                created.contains = task.needs();
-                created.from_github.clone_from(&built_on.from_github);
-            }
-            let base_commit = created.base_commit.clone();
+                Found::Nothing => {
+                    let starts = Starts {
+                        repo: &git_dir,
+                        base: &base,
+                        environment: &environment,
+                    };
+                    let built_on = match starts.find(store, &task)? {
+                        Start::Conflict(conflict) => {
+                            store.record_start_conflict(task.id, conflict)?;
+                            return Ok(None);
+                        }
+                        Start::At(built_on) => built_on,
+                    };
+                    let start = built_on.start.clone();
+                    unrecorded::create(store, &lock, &git_dir, &task, built_on)?;
+                    return Ok(Some(start));
+                }
+            };
+            let created = WorktreeCreated {
+                base_commit: base_commit.clone(),
+                contains: history.contains,
+                from_github: None,
+            };
             store.record_worktree_created(task.id, created)?;
-            if let Some(taken) = started.filter(|it| !it.of.is_empty()) {
-                store.record_changes_taken(task.id, taken)?;
-            }
             Ok(Some(base_commit))
         })
         .await
@@ -519,7 +502,6 @@ impl TaskRun<'_> {
                 repo: &git_dir,
                 index,
                 loaded: &loaded,
-                base: loaded.base_branch(),
                 teardown,
             };
             worktree::drop_again(store, &place, id, stop)

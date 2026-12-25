@@ -43,9 +43,19 @@ pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
             moved.inspect_err(log).ok()
         },
     );
+    match moved {
+        Some(moved) => delete_moved(&moved),
+        None => delete_here(dir),
+    }
+}
+
+/// Deletes `moved`, to which [`task_dir::take_in`] moved a directory, as [`delete`] does.
+pub(super) fn delete_moved(moved: &Path) -> Option<String> {
+    delete_here(moved).map(|left| format!("{left}; it tries again later"))
+}
+
+fn delete_here(dir: &Path) -> Option<String> {
     let mut deletion = Deletion::default();
-    deletion.delete(moved.as_deref().unwrap_or(dir));
-    let left = deletion.left()?;
-    let later = moved.map_or("", |_| "; it tries again later");
-    Some(format!("{LEFT}{left}{later}"))
+    deletion.delete(dir);
+    deletion.left().map(|left| format!("{LEFT}{left}"))
 }

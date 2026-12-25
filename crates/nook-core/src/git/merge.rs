@@ -35,14 +35,26 @@ pub(crate) fn merge_tree(
     // Git also ends with 1 if it does not know a commit, but it prints no tree then.
     let is_done =
         |output: &Output| matches!(output.status.code(), Some(0 | 1)) && !output.stdout.is_empty();
-    let mut first = merge();
-    let output = first.output()?;
+    let output = merge().output()?;
     if is_done(&output) {
         return Ok(output);
     }
     // The repository itself can be a partial clone, in which files are missing until somebody
-    // needs them. The same merge gets them where Git finds no submodule. Only that is different in
-    // its result, so the one that counts comes after it.
+    // needs them. This reads all that changed, with all settings of the repository, and never
+    // looks into a submodule. It ends with an error if the two have several merge bases.
+    let read = |sides: [&str; 2]| {
+        let read = git().args(["diff-tree", "-r", "--numstat", "--no-ext-diff"]);
+        let read = read.args(["--no-textconv", "--merge-base"]);
+        read.args(sides).run().is_ok()
+    };
+    if read([ours, theirs]) && read([theirs, ours]) {
+        let output = merge().output()?;
+        if is_done(&output) {
+            return Ok(output);
+        }
+    }
+    // To merge the bases first, Git needs more files. The same merge gets them where Git finds no
+    // submodule. Only that is different in its result, so the one that counts comes after it.
     let nowhere = Nowhere::new()?;
     let fetching = nowhere.git(&git)?.args(["merge-tree", "--write-tree"]);
     let mut fetching = fetching.args(options).args([ours, theirs]);
@@ -197,49 +209,61 @@ mod tests {
     /// The repository may fetch what it lacks, and the submodule may not at the same time.
     #[test]
     fn only_the_repository_fetches_if_both_sides_also_moved_a_submodule() {
-        let fixture = Fixture::new();
-        let repo = &fixture.repo;
-        let base = repo.head();
-        let side = |branch: &str, content: &str, sub: &str| {
-            repo.git(&["switch", "--quiet", "--create", branch, &base]);
-            repo.write("code", content).git(&["add", "code"]);
-            let entry = format!("160000,{},sub", sub.repeat(10));
-            repo.git(&["update-index", "--cacheinfo", &entry]);
-            repo.git(&["commit", "--quiet", "--message", branch]);
-            repo.head()
-        };
-        let sides = [
-            side("ours", "ours\n", "c0de"),
-            side("theirs", "theirs\n", "beef"),
-        ];
-        let origin = fixture.home.path().join("origin");
-        let clone = ["clone", "--quiet", "--bare", ".", origin.to_str().unwrap()];
-        repo.git(&clone);
-        allow_partial_clones(&origin);
-        let blob = repo.git(&["rev-parse", "ours:code"]);
-        let (dir, name) = blob.split_at(2);
-        let object = repo.path().join(".git/objects").join(dir).join(name);
-        fs::remove_file(&object).unwrap();
-        let url = format!("file://{}", origin.display());
-        for (name, value) in [
-            ("core.repositoryFormatVersion", "1"),
-            ("extensions.partialClone", "origin"),
-            ("remote.origin.url", &url),
-        ] {
-            repo.git(&["config", name, value]);
+        for has_several_bases in [false, true] {
+            let fixture = Fixture::new();
+            let repo = &fixture.repo;
+            let base = repo.head();
+            let side = |branch: &str, content: &str, sub: &str| {
+                repo.git(&["switch", "--quiet", "--create", branch, &base]);
+                repo.write("code", content).git(&["add", "code"]);
+                let entry = format!("160000,{},sub", sub.repeat(10));
+                repo.git(&["update-index", "--cacheinfo", &entry]);
+                repo.git(&["commit", "--quiet", "--message", branch]);
+                repo.head()
+            };
+            let mut sides = [
+                side("ours", "ours\n", "c0de"),
+                side("theirs", "theirs\n", "beef"),
+            ];
+            if has_several_bases {
+                let [ours, theirs] = &sides;
+                sides = [("ours", theirs), ("theirs", ours)].map(|(branch, other)| {
+                    repo.git(&["switch", "--quiet", branch]);
+                    repo.git(&["merge", "--quiet", "--strategy=ours", "--no-edit", other]);
+                    repo.head()
+                });
+            }
+            let [ours, theirs] = &sides;
+            let bases = repo.git(&["merge-base", "--all", ours, theirs]);
+            assert_eq!(bases.lines().count() > 1, has_several_bases);
+            let origin = fixture.home.path().join("origin");
+            let clone = ["clone", "--quiet", "--bare", ".", origin.to_str().unwrap()];
+            repo.git(&clone);
+            allow_partial_clones(&origin);
+            let blob = repo.git(&["rev-parse", "ours:code"]);
+            let (dir, name) = blob.split_at(2);
+            let object = repo.path().join(".git/objects").join(dir).join(name);
+            fs::remove_file(&object).unwrap();
+            let url = format!("file://{}", origin.display());
+            for (name, value) in [
+                ("core.repositoryFormatVersion", "1"),
+                ("extensions.partialClone", "origin"),
+                ("remote.origin.url", &url),
+            ] {
+                repo.git(&["config", name, value]);
+            }
+            fixture.fetch_what_is_missing("sub");
+            fixture.has_run();
+
+            let options = ["--name-only", "--no-messages"];
+            let merged = merge_tree(|| git(repo.path(), [""; 0]), &options, [ours, theirs]);
+
+            let merged = merged.unwrap();
+            assert!(!fixture.has_run(), "{has_several_bases}");
+            assert_eq!(merged.status.code(), Some(1));
+            let printed = String::from_utf8(merged.stdout).unwrap();
+            assert!(printed.ends_with("\ncode\nsub\n"), "{printed}");
         }
-        fixture.fetch_what_is_missing("sub");
-        fixture.has_run();
-
-        let [ours, theirs] = &sides;
-        let options = ["--name-only", "--no-messages"];
-        let merged = merge_tree(|| git(repo.path(), [""; 0]), &options, [ours, theirs]);
-
-        let merged = merged.unwrap();
-        assert!(!fixture.has_run());
-        assert_eq!(merged.status.code(), Some(1));
-        let printed = String::from_utf8(merged.stdout).unwrap();
-        assert!(printed.ends_with("\ncode\nsub\n"), "{printed}");
     }
 
     #[test]
@@ -251,6 +275,16 @@ mod tests {
         origin.git(&["switch", "--quiet", "--create", "other", &base]);
         let theirs = origin.write("file", "1\n2\n3\n4\nfive\n").commit("theirs");
         let clone = partial_clone(&home, &origin, 3);
+        // Where to fetch from can depend on where the repository is.
+        let url = git_in(&clone, &["config", "remote.origin.url"]);
+        let instead = format!("url.{url}.insteadOf");
+        for args in [
+            &["remote.origin.url", "work:app"][..],
+            &["extensions.worktreeConfig", "true"],
+            &["--worktree", &instead, "work:app"],
+        ] {
+            git_in(&clone, &[&["config"], args].concat());
+        }
 
         let merged = merge_tree(|| git(&clone, [""; 0]), &[], [&ours, &theirs]).unwrap();
 

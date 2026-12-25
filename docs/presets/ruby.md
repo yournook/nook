@@ -19,6 +19,7 @@ If the project has `jsbundling-rails` or `cssbundling-rails`, the `nook.toml` se
 
 - Commit a `Gemfile.lock` that has your platform, or let Git ignore the file. Otherwise `bundle install` changes the file, and that becomes a part of every task. If the project has none, the one that `bundle install` creates [is left out of the change](../task-model.md#what-the-setup-made).
 - Each worktree gets a copy of `.env`, `.env.local`, `.env.test`, `.env.test.local`, `config/database.yml`, `config/master.key`, and the keys for `development` and `test` in `config/credentials`, if they exist when you run `nook init` and Git does not have them. `nook init` names them before it writes the file. The agent can read the copies.
+- `reclaim` has `tmp/cache`, so Nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
 
 ## Gates
 

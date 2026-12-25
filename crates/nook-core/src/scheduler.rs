@@ -49,6 +49,7 @@ mod pull_request;
 mod push;
 mod queue;
 mod recheck;
+mod reclaim;
 mod request;
 mod restart;
 mod retry;
@@ -87,6 +88,7 @@ use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_dir;
 use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
@@ -467,6 +469,7 @@ impl Scheduler {
                 hooks,
                 ..
             } = &*self.0;
+            let temporary = task_dir::create(nook, project, task.id)?;
             let run = TaskRun {
                 nook,
                 stores,
@@ -476,7 +479,8 @@ impl Scheduler {
                 interrupted,
                 project,
                 git_dir: registered.git_dir,
-                environment: environment.with_overrides(&loaded.config.env),
+                environment: { environment.with_overrides(&loaded.config.env) }
+                    .with_temporary(temporary),
                 daemon_environment: environment,
                 loaded,
             };

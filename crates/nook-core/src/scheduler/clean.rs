@@ -45,26 +45,27 @@ impl Scheduler {
             // `running` is not locked meanwhile, because git and the teardown may take long.
             let _pause = QueuePause::new(self, project);
             let repo = &registered.git_dir;
-            worktree::clean(&mut store, &lock, repo, id, base, teardown.as_ref())
+            worktree::clean(&mut store, &lock, repo, id, base, Some(&teardown))
         };
         self.after_closing(project);
         cleaned
     }
 
-    /// The teardown of `loaded` for the worktree of task `id`, if it has one.
+    /// What happens before the worktree of task `id` goes, with the settings `loaded`.
     pub(super) fn teardown<'a>(
         &'a self,
         project: &'a ProjectName,
         id: TaskId,
         loaded: &LoadedConfig,
-    ) -> Option<Teardown<'a>> {
-        Some(Teardown {
+    ) -> Teardown<'a> {
+        Teardown {
+            nook: &self.0.nook,
             supervisor: &self.0.supervisor,
             project,
-            config: loaded.config.teardown.clone()?,
+            config: loaded.config.teardown.clone(),
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
-        })
+        }
     }
 
     /// Gives up a task that is queued or has ended, with a `note` of the user on

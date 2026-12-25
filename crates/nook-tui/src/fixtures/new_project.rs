@@ -141,6 +141,7 @@ pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'stati
     let left = LeftProcess {
         pid: 4242,
         command: "/usr/bin/java org.gradle.launcher.Daemon".to_owned(),
+        started: None,
     };
     let failed = TrialProgress::Over {
         is_stopped: false,

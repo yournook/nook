@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, run_until_stopped, wait_until_written};
+use nook_test_support::{TempHome, run_until_stopped, wait_until, wait_until_written};
+use rustix::process::{Pid, test_kill_process};
+use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
 use super::Scheduler;
@@ -141,6 +143,76 @@ async fn a_gate_that_was_killed_just_before_the_daemon_and_passes_after_it_needs
     assert_eq!(ended(&app, id), outcomes);
     assert_eq!(details.task.state, TaskState::Passed, "{details:?}");
     assert_eq!(details.signals, []);
+}
+
+/// No step names it, because the check that started it never ended for Nook.
+#[tokio::test]
+async fn what_interrupted_checks_left_running_goes_with_the_task() {
+    let home = TempHome::new();
+    let toml = nook_toml(home.path(), "true", "60s");
+    // The programs of macOS hide their environment, and this one does not.
+    let program = std::env::current_exe().unwrap();
+    let leaves = format!(
+        "[ -s \"$TMPDIR/pid\" ] || NOOK_TEST_PID={} perl -e 'use POSIX; setsid(); exec @ARGV' \
+         '{}' --exact scheduler::restarted_checks_tests::runs_until_the_test_is_gone --ignored \
+         > '{}' 2>&1 &\n",
+        std::process::id(),
+        program.display(),
+        home.path().join("printed").display()
+    );
+    let slow = "name = \"slow\"\ncommand = '''";
+    let mut app = app_in(home, &toml.replace(slow, &format!("{slow}{leaves}")));
+    let id = app.request().await;
+    let temporary = app.nook.task_tmp(&app.project, id);
+    let written = temporary.join("pid");
+    let started = move || {
+        wait_until(Duration::from_secs(60), || {
+            let pid = fs::read_to_string(&written).unwrap_or_default();
+            pid.strip_suffix('\n')
+                .ok_or("not written")?
+                .parse()
+                .map_err(|_| "no ID")
+        })
+    };
+    let pid = spawn_blocking(started).await.unwrap();
+    let pid = Pid::from_raw(pid).unwrap();
+    kill_during_slow(&app, id).await;
+    test_kill_process(pid).expect("it is in a session of its own");
+
+    fs::write(app.home.path().join("go"), "now").unwrap();
+    let details = check_again(&mut app, id).await;
+    assert_eq!(details.task.state, TaskState::Passed, "{details:?}");
+    test_kill_process(pid).expect("nothing stops it while the task has its worktree");
+    assert!(temporary.join("pid").exists(), "both passes share it");
+
+    let worktree = app.open_store().task(id).unwrap().worktree;
+    assert!(worktree.exists());
+    let dropped = app.scheduler.drop_task(app.project.clone(), id, None);
+    dropped.await.unwrap();
+    assert!(!worktree.exists());
+    assert!(!temporary.exists());
+    // The system may still have to clear up after the process.
+    let ended = move || {
+        wait_until(Duration::from_secs(60), || match test_kill_process(pid) {
+            Ok(()) => Err("it still runs"),
+            Err(_) => Ok(()),
+        });
+    };
+    spawn_blocking(ended).await.unwrap();
+}
+
+#[test]
+#[ignore = "runs as a process of another test"]
+fn runs_until_the_test_is_gone() {
+    let Ok(test) = std::env::var("NOOK_TEST_PID") else {
+        return;
+    };
+    let test = Pid::from_raw(test.parse().unwrap()).unwrap();
+    let written = PathBuf::from(std::env::var_os("TMPDIR").unwrap()).join("pid");
+    fs::write(written, format!("{}\n", std::process::id())).unwrap();
+    while test_kill_process(test).is_ok() {
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 #[tokio::test]

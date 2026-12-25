@@ -85,14 +85,27 @@ pub struct StartContext<'a> {
     pub args: &'a [String],
     /// The sandbox that the user wants, only for an agent with [`Adapter::has_sandbox`].
     pub sandbox: Option<&'a Sandbox>,
-    /// The variables that the agent gets, with the `[env]` of the project.
+    /// The variables that the agent gets, with the `[env]` of the project, but without the
+    /// `TMPDIR` in [`temporary`](Self::temporary).
     pub environment: &'a BTreeMap<OsString, OsString>,
+    /// The directory that Nook made for the temporary files of the task, if the agent gets it
+    /// as its `TMPDIR`.
+    pub temporary: Option<Temporary<'a>>,
     /// The directory that the agent runs in.
     pub worktree: &'a Path,
     /// The directory below `~/.nook` for [`Start::files`]. It exists only if there are some.
     pub files: &'a Path,
     /// The absolute path of the program `nook`, for [`Adapter::hook`].
     pub nook: &'a Path,
+}
+
+/// The directory for the temporary files of one task.
+#[derive(Debug, Clone, Copy)]
+pub struct Temporary<'a> {
+    /// Its absolute path.
+    pub dir: &'a Path,
+    /// The name of the file in it that says whose it is. The agent must not change it.
+    pub mark: &'a str,
 }
 
 /// How an agent is started.

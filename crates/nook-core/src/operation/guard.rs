@@ -16,6 +16,7 @@ use nook_shell::{Decision, Rules};
 use crate::Error;
 use crate::environment::Environment;
 use crate::git::{Git, Hooks};
+use crate::task_dir;
 use crate::task_git::dir_of;
 
 /// How many symbolic links are followed in one path. The system follows no more than 40.
@@ -31,8 +32,9 @@ pub(crate) struct Guard {
     rules: Rules,
     /// Those of Git in the worktree, each with its name.
     aliases: BTreeMap<String, String>,
-    /// What the agent must not change, and its worktree, which is no [`Protected`]. The
-    /// innermost one around a path counts, because the worktree is in the directory of Nook.
+    /// What the agent must not change, and its worktree and its temporary files, which are no
+    /// [`Protected`]. The innermost one around a path counts, because these two are in the
+    /// directory of Nook.
     places: Vec<(PathBuf, Option<Protected>)>,
     worktree: PathBuf,
     /// What `~` stands for.
@@ -66,12 +68,16 @@ impl Guard {
         environment: &Environment,
         talks: bool,
     ) -> Result<Self, Error> {
-        let places = vec![
+        let mut places = vec![
             (worktree.join(".git"), Some(Protected::Git)),
             (dir_of(worktree, "--git-common-dir")?, Some(Protected::Git)),
             (nook.to_owned(), Some(Protected::Nook)),
             (worktree.to_owned(), None),
         ];
+        if let Some(temporary) = environment.temporary() {
+            places.push((temporary.join(task_dir::MARK), Some(Protected::Nook)));
+            places.push((temporary.to_owned(), None));
+        }
         let home = environment.variables().get(OsStr::new("HOME"));
         Ok(Self {
             rules,
@@ -283,15 +289,22 @@ mod tests {
             }
         }
 
-        fn guard(&self, talks: bool) -> Guard {
-            let environment: Environment = [
+        fn environment(&self) -> Environment {
+            [
                 ("PATH", std::env::var("PATH").unwrap()),
                 ("HOME", self.home.path().display().to_string()),
             ]
             .into_iter()
-            .collect();
+            .collect()
+        }
+
+        fn guard(&self, talks: bool) -> Guard {
+            self.guard_in(&self.environment(), talks)
+        }
+
+        fn guard_in(&self, environment: &Environment, talks: bool) -> Guard {
             let nook = self.home.nook_dir();
-            Guard::new(Rules::default(), &nook, &self.worktree, &environment, talks).unwrap()
+            Guard::new(Rules::default(), &nook, &self.worktree, environment, talks).unwrap()
         }
 
         /// Links `name` in the worktree to `target`.
@@ -382,6 +395,29 @@ mod tests {
             "file".to_owned(),
         ] {
             assert_eq!(guard.answer(&edit(&[&path])), Answer::Allow, "{path}");
+        }
+    }
+
+    #[test]
+    fn the_temporary_files_of_the_task_can_be_edited_but_not_its_mark_or_those_of_others() {
+        let fixture = Fixture::new();
+        let of_project = fixture.home.nook_dir().join("tmp/app");
+        for task in ["1", "2"] {
+            fs::create_dir_all(of_project.join(task)).unwrap();
+            fs::write(of_project.join(task).join(".nook-task"), "").unwrap();
+        }
+        let own = of_project.join("1");
+        symlink(&of_project, own.join("to-others")).unwrap();
+        let environment = fixture.environment().with_temporary(own);
+        let guard = fixture.guard_in(&environment, false);
+        let to = |path: &str| edit(&[&of_project.join(path).display().to_string()]);
+
+        for path in ["1/file", "1/new/file", "2/../1/file"] {
+            assert_eq!(guard.answer(&to(path)), Answer::Allow, "{path}");
+        }
+        for path in ["1/.nook-task", "2/file", "1/to-others/2/file", "file"] {
+            let refusal = refusal(guard.answer(&to(path)));
+            assert!(refusal.reason.contains("directory of Nook"), "{path}");
         }
     }
 

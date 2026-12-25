@@ -10,6 +10,8 @@ pub(crate) static RUST: Preset = Preset {
     setup: &[],
     prepare: &[],
     teardown: &[],
+    reclaim: &["target"],
+    reclaim_with_setup: &[],
     env: &[],
     // Cargo writes to its home only what it downloads, which the sandbox does not let it do.
     write: &[],

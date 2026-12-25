@@ -10,7 +10,7 @@ use nook_test_support::{
     TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of, stdout_of,
     wait_until_written, write_executable,
 };
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::process::Pid;
 use serde_json::{Value, json};
 
 /// The registered project `app`. Its agent runs `agent` and changes a file.
@@ -26,11 +26,12 @@ impl Fixture {
         let home = TempHome::new();
         let leave = home.path().join("leave");
         // The process that stays writes the file itself, so that it is there under its
-        // last command when the step ends. It ends with the test at the latest.
+        // last command when the step ends. It ends when the file is gone, or with the test.
         let script = format!(
             "#!/bin/sh\n\
              perl -e 'use POSIX; setsid(); exec @ARGV' \
-             perl -e 'open(F, q(>), $ARGV[0]); print F $$; close F; sleep 1 while kill 0, {}' \
+             perl -e 'open(F, q(>), $ARGV[0]); print F $$; close F; \
+             sleep 1 while kill(0, {}) && -e $ARGV[0]' \
              \"{}.$1\" \"left-by-$1\" &\n{}\n",
             id(),
             leave.display(),
@@ -81,14 +82,8 @@ impl Fixture {
     }
 }
 
-/// A process that Nook did not stop. The guard does.
+/// A process that Nook did not stop. It ends by itself when the home of the test is gone.
 struct Left(Pid);
-
-impl Drop for Left {
-    fn drop(&mut self) {
-        let _ = kill_process(self.0, Signal::KILL);
-    }
-}
 
 #[test]
 fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {

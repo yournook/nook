@@ -665,6 +665,7 @@ mod tests {
         let left = LeftProcess {
             pid: 4242,
             command: "java".to_owned(),
+            started: None,
         };
         let over = TrialProgress::Over {
             is_stopped: false,

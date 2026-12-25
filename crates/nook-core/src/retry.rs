@@ -43,6 +43,12 @@ impl History {
         self.readiness == Readiness::Ready
     }
 
+    /// Whether it is recorded that nook made a worktree which it has not removed since. If not,
+    /// what is at the path of the worktree can be somebody else's.
+    pub(crate) fn has_recorded_worktree(&self) -> bool {
+        self.base_commit.is_some() && self.readiness != Readiness::Removed
+    }
+
     /// `loaded` with the settings that say what is in the worktree: those that it
     /// was prepared with, or else those of `loaded` with the files and links that
     /// an unfinished preparation left. Those must not be committed either.

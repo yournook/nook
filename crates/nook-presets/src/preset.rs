@@ -21,6 +21,8 @@ static NONE: Preset = Preset {
     setup: &[],
     prepare: &[],
     teardown: &[],
+    reclaim: &[],
+    reclaim_with_setup: &[],
     env: &[],
     write: &[],
     localhost: |_| false,
@@ -50,6 +52,11 @@ pub struct Preset {
     pub prepare: &'static [Setup],
     /// What deletes the things of a task outside its worktree before that is removed, in order.
     pub teardown: &'static [Setup],
+    /// The directories with output that the gates and the agent make again when they run.
+    pub reclaim: &'static [&'static str],
+    /// The directories that only the `setup` makes again. The file has them only if one of
+    /// those applies.
+    pub reclaim_with_setup: &'static [&'static str],
     /// The variables that the commands need, apart from those of `parallel`.
     pub env: &'static [Env],
     /// Where the programs of the gates write outside of the worktree. The agent runs them in a

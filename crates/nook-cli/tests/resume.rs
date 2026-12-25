@@ -264,6 +264,36 @@ fn a_task_whose_record_is_gone_is_not_resumed_and_the_error_offers_a_retry() {
 }
 
 #[test]
+fn whether_a_task_can_be_resumed_is_said_with_the_present_settings() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    let path = fixture.repo.path().join("nook.toml");
+    let good = fs::read_to_string(&path).expect("there are settings");
+    let is_refused = |settings: &str, why: &str| {
+        fs::write(&path, settings).expect("they can be written");
+        fixture.repo.commit("change the settings");
+        let cannot = fixture.details(1)["cannot_resume"].take();
+        let cannot = cannot.as_str().expect("it says why");
+        assert!(cannot.contains(why), "{cannot}");
+        assert_eq!(fixture.if_resumed(), None);
+        let error = fixture.nook(&["task", "resume", "1"], 1);
+        assert!(error.contains(why), "{error}");
+    };
+
+    let renamed = good.replacen("name = \"fake\"", "name = \"other\"", 1);
+    is_refused(&renamed, "no agent named \"fake\"");
+    let goes_on = good.replacen("[\"--print\"", "[\"--continue\", \"--print\"", 1);
+    is_refused(&goes_on, "--continue");
+    is_refused("max_parallel = 0", "max_parallel");
+
+    fs::write(&path, &good).expect("they can be written");
+    fixture.repo.commit("correct the settings");
+    assert_eq!(fixture.details(1)["cannot_resume"], Value::Null);
+    fixture.nook(&["task", "resume", "1"], 0);
+}
+
+#[test]
 fn an_agent_without_a_kind_cannot_be_resumed() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

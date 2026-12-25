@@ -7,7 +7,7 @@ use crate::Error;
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
-use crate::resume::{IfResumed, check, check_state, refuse};
+use crate::resume::{IfResumed, agent_of, check, check_state, refuse};
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -42,10 +42,12 @@ impl Scheduler {
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
                 check_state(task.state).map_err(|why| refuse(task, &why))?;
-                let retry = go_on(task, history, config, prompt.clone())?;
+                let talks = history.was_created_to_talk();
+                let retry = go_on(task, history, config, prompt.clone(), talks)?;
+                let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
                 Ok(Again {
                     reason: "the user resumed the task".to_owned(),
-                    runs: Runs::Agent(retry, (Trigger::Resume, Trigger::ResumeAtLimit)),
+                    runs: Runs::Agent(retry, triggers, true),
                 })
             })
         })
@@ -53,21 +55,21 @@ impl Scheduler {
     }
 }
 
-/// The run in which the agent of `task` goes on in its last conversation, with `prompt`.
-fn go_on(
+/// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks`
+/// says whether the user talks to it.
+pub(super) fn go_on(
     task: &Task,
     history: &History,
     config: &Config,
     prompt: Option<String>,
+    talks: bool,
 ) -> Result<Retry, Error> {
-    let talks = history.was_created_to_talk();
     let is_blank = { prompt.as_deref() }.is_some_and(|prompt| prompt.trim().is_empty());
     if is_blank && !talks {
         return Err(Error::other("the prompt is empty"));
     }
     let conversation = history.conversation();
-    let name = conversation.map(|it| it.agent.as_str());
-    let agent = config.agent(name.or(history.agent()))?;
+    let agent = agent_of(history, config)?;
     check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
     let without = IfResumed::of(history, agent, talks);
     let prompt = prompt.or(without.prompt);
@@ -144,7 +146,13 @@ mod tests {
             ..task.clone()
         };
         prompts.map(|prompt| {
-            let run = go_on(&task, &history, &loaded.config, prompt.map(str::to_owned));
+            let run = go_on(
+                &task,
+                &history,
+                &loaded.config,
+                prompt.map(str::to_owned),
+                true,
+            );
             if prompt.is_none() {
                 // Before the user resumes the task, they are told the same.
                 let does = run.as_ref().ok().map(|run| IfResumed {
@@ -152,7 +160,8 @@ mod tests {
                     talks: run.interactive,
                     prompt: run.prompt.clone(),
                 });
-                assert_eq!(if_resumed(&stopped, &history).ok(), does);
+                let config = || Ok(loaded.config.clone());
+                assert_eq!(if_resumed(&stopped, &history, config).ok(), does);
             }
             let run = run.map_err(|error| error.to_string())?;
             assert!(run.interactive);

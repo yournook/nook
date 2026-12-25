@@ -116,7 +116,10 @@ impl Drawn<'_> {
     /// the end says what the user can do.
     fn refused(self, why: &str, refusal: &str, rows: usize) -> Vec<Line> {
         let style = self.theme.bold(Hue::Yellow);
-        let with = |columns| refusal.replacen(why, &fit(why, columns), 1);
+        // The commands in `why` are already those for the machine of the daemon.
+        let (before, after) = refusal.split_once(why).unwrap_or((refusal, ""));
+        let after = self.app.machine.commands_in(after);
+        let with = |columns| format!("{before}{}{after}", fit(why, columns));
         let all: Vec<usize> = (0..=self.room * rows).collect();
         let fitting = all.partition_point(|&columns| {
             self.wrapped(&with(columns), style, usize::MAX).len() <= rows

@@ -4,11 +4,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
+use nook_core::Error;
 use nook_core::activity::Watch;
 use nook_core::agent::{self, AgentRun};
-use nook_core::config::{self, Kind, Sandbox};
+use nook_core::config::{self, Failure, Kind, Sandbox};
 use nook_core::environment::Environment;
-use nook_core::event::{AgentExtended, AgentNote, AgentUnheard, Event, TaskCreated};
+use nook_core::event::{
+    AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
+    TaskCreated,
+};
 use nook_core::note::FORM;
 use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
@@ -22,6 +26,7 @@ use nook_test_support::{
     AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, kill_process_group,
     live_processes_in_group, write_executable,
 };
+use tokio::sync::Notify;
 
 /// Longer than any test should take, so an agent that is not stopped for
 /// another reason ends with a timeout and fails the test.
@@ -96,6 +101,19 @@ impl Fixture {
         cancel: impl Future<Output = ()>,
         unchanged: Option<Trigger>,
     ) -> Task {
+        let same = std::future::ready(Ok(RefsChanged::default()));
+        self.run_and_compare(prompt, cancel, unchanged, same).await
+    }
+
+    /// Like [`run_unless_unchanged`](Self::run_unless_unchanged), with what the comparison of the
+    /// refs and the Git settings finds.
+    async fn run_and_compare(
+        &mut self,
+        prompt: &str,
+        cancel: impl Future<Output = ()>,
+        unchanged: Option<Trigger>,
+        changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    ) -> Task {
         let path = format!("{}:/usr/bin:/bin", self.home.path().display());
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let returned = agent::run(
@@ -107,6 +125,7 @@ impl Fixture {
                 agent: &self.agent,
                 prompt: Some(prompt),
                 conversation: None,
+                if_gone: None,
                 environment: &environment,
                 logs: &self.logs,
                 hooks: &self.hooks,
@@ -114,7 +133,9 @@ impl Fixture {
                 watch: &Watch::default(),
             },
             cancel,
+            std::future::ready(true),
             std::future::ready(unchanged),
+            changed_refs,
         )
         .await
         .unwrap();
@@ -125,6 +146,16 @@ impl Fixture {
     /// Runs the agent with no cancel request.
     async fn run_to_end(&mut self) -> Task {
         self.run("a prompt", std::future::pending()).await
+    }
+
+    /// The last recorded change of the state.
+    fn last_change(&self) -> StateChanged {
+        let events = self.store.events(self.task.id).unwrap().into_iter();
+        let change = events.rev().find_map(|recorded| match recorded.event {
+            Event::StateChanged(change) => Some(change),
+            _ => None,
+        });
+        change.unwrap()
     }
 
     /// The notes recorded for the task.
@@ -479,6 +510,87 @@ async fn another_exit_code_moves_the_task_to_error_with_the_code() {
 
     assert_eq!(task.state, TaskState::Error);
     assert!(task.reason.contains("code 7"), "{}", task.reason);
+}
+
+/// A changed setting, as a comparison finds it.
+fn changed_setting() -> RefsChanged {
+    RefsChanged {
+        changes: vec![RefChange {
+            name: "config core.hookspath".to_owned(),
+            old: None,
+            new: Some("sha256:1".to_owned()),
+        }],
+        ..RefsChanged::default()
+    }
+}
+
+#[tokio::test]
+async fn a_failure_is_recorded_only_after_what_the_run_changed() {
+    let mut fixture = Fixture::new(&FakeAgent::new().exit(7));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let (store, id) = (
+        EventStore::open(&nook, &fixture.project).unwrap(),
+        fixture.task.id,
+    );
+    let compares = async {
+        assert_eq!(store.task(id).unwrap().state, TaskState::Running);
+        Ok(changed_setting())
+    };
+
+    let never = std::future::pending();
+    let task = fixture
+        .run_and_compare("a prompt", never, None, compares)
+        .await;
+
+    assert_eq!(task.reason, "the agent exited with code 7");
+    let events = store.events(id).unwrap().into_iter();
+    let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+    let [.., Event::RefsChanged(changed), Event::StateChanged(stop)] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*changed, changed_setting());
+    assert_eq!(stop.failure, Some(Failure::Agent));
+}
+
+#[tokio::test]
+async fn no_failure_is_recorded_if_nobody_knows_what_the_run_changed() {
+    let mut fixture = Fixture::new(&FakeAgent::new().exit(7));
+    let unknown = Error::Other {
+        text: "the disk is full".to_owned(),
+        source: None,
+    };
+    let (never, compares) = (std::future::pending(), std::future::ready(Err(unknown)));
+
+    let task = fixture
+        .run_and_compare("a prompt", never, None, compares)
+        .await;
+
+    assert_eq!(task.state, TaskState::Error);
+    assert_eq!(
+        task.reason,
+        "the agent exited with code 7; could not find out whether Git settings changed: the disk \
+         is full"
+    );
+    assert_eq!(fixture.last_change().failure, None);
+}
+
+#[tokio::test]
+async fn a_task_that_the_user_stops_while_its_run_is_compared_has_no_failure() {
+    let mut fixture = Fixture::new(&FakeAgent::new().exit(7));
+    let stop = Notify::new();
+    let compares = async {
+        stop.notify_one();
+        std::future::pending().await
+    };
+
+    let task = fixture
+        .run_and_compare("a prompt", stop.notified(), None, compares)
+        .await;
+
+    assert_eq!(task.state, TaskState::Error);
+    let says = "the agent exited with code 7; the user stopped the task";
+    assert_eq!(task.reason, says);
+    assert_eq!(fixture.last_change().failure, None);
 }
 
 /// What Claude Code wrote at a limit into the file of its conversation.

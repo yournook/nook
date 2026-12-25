@@ -27,8 +27,9 @@ pub(super) struct Again {
 pub(super) enum Runs {
     /// The agent, in the worktree of the task. It starts with the first trigger, and
     /// waits in Queued with the second if it is held back, and from there in Waiting
-    /// if a task that it needs is not done.
-    Agent(Retry, (Trigger, Trigger)),
+    /// if a task that it needs is not done. The last is whether it goes on in the conversation
+    /// that it had.
+    Agent(Retry, (Trigger, Trigger), bool),
     /// The agent of a conversation, which nothing holds back, because the user is waiting.
     Conversation(Retry),
     /// The checks, on the commit that was checked, with these limits of the gates that
@@ -80,7 +81,7 @@ impl Scheduler {
             let left_out = LeftOut::new(worktree, history.placed.as_ref());
             TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)?;
         } else {
-            history.find_worktree(repo, &task, index, loaded.base_branch())?;
+            history.find_worktree(repo, &task, index)?;
         }
 
         let mut running = self.running();
@@ -90,7 +91,7 @@ impl Scheduler {
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
-            Runs::Agent(retry, (starts, waits)) => {
+            Runs::Agent(retry, (starts, waits), goes_on) => {
                 let talks = retry.interactive;
                 let limits = running.limits(&loaded.config);
                 store.request_retry(id, &limits, talks, |hold| {
@@ -101,7 +102,7 @@ impl Scheduler {
                             change(waits, format!("{reason}, which waits {why}"))
                         }
                     };
-                    Ok(change?.with_retry(retry))
+                    Ok(change?.with_retry(retry).resuming(goes_on))
                 })?
             }
             Runs::Conversation(retry) => {

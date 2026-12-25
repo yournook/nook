@@ -15,6 +15,7 @@
 //! then it would show their changes too, see [`Task::too_early`].
 
 pub(crate) mod event;
+pub(crate) mod taken;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -22,16 +23,15 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::bases::{Bases, heads, is_ancestor};
+use crate::bases::is_ancestor;
 use crate::git::git;
 use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
 use crate::recheck;
 use crate::start::{commit_tree, merge};
 use crate::store::EventStore;
-use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_git::TaskGit;
 use event::{BuiltOn, Taken, Update, UpdateConflict};
+use taken::keeps_changes_of;
 
 /// An earlier task whose changes the branch of a task has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +159,19 @@ impl Task {
             .filter(|about| !self.reason.contains(about))
     }
 
+    /// What is recorded about the changes of the earlier tasks that the branch has since `start`.
+    pub(crate) fn built_on(&self, start: &str) -> BuiltOn {
+        let of = { self.earlier.iter() }.map(|earlier| Taken {
+            task: earlier.task,
+            commit: earlier.had.clone(),
+        });
+        BuiltOn {
+            start: start.to_owned(),
+            of: of.collect(),
+            from_github: None,
+        }
+    }
+
     /// Forgets a conflict with another commit of an earlier task than it has now.
     fn leave_old_conflict(&mut self) {
         let earlier = &self.earlier;
@@ -188,8 +201,7 @@ pub(crate) fn look(tasks: &mut BTreeMap<TaskId, Task>) {
     }
 }
 
-/// The state that `task` was closed in, see [`Earlier::closed`]. It becomes Merged a moment
-/// before the commit that GitHub named is recorded.
+/// The state that `task` was closed in, see [`Earlier::closed`].
 fn closed(task: &Task) -> Option<TaskState> {
     let status = task.pull_request_status.as_ref();
     let is_known = status.is_some_and(|status| status.state == PullRequestState::Merged);
@@ -199,66 +211,18 @@ fn closed(task: &Task) -> Option<TaskState> {
     })
 }
 
-/// What the branch of `task` is built on by now, if it has got newer changes of the earlier
-/// tasks since `start`. That is so after an update, and if an agent merged them, also if that
-/// merge is not committed yet.
-pub(crate) fn taken_since(
-    git: &TaskGit,
-    task: &Task,
-    history: &History,
-    start: &str,
-) -> Result<Option<BuiltOn>, Error> {
-    let heads = heads(git)?;
-    let has = |commit: &str| {
-        for head in &heads {
-            let is_in = ["merge-base", "--is-ancestor", commit, head];
-            if git.git(is_in).succeeds()? {
-                return Ok::<_, Error>(true);
-            }
-        }
-        Ok(false)
-    };
-    let update = history.update.as_ref().map(|update| &update.built_on);
-    let conflict = { history.update_conflict.as_ref() }.map(|conflict| &conflict.built_on);
-    for built_on in update.into_iter().chain(conflict) {
-        if has(&built_on.start)? {
-            return Ok(Some(built_on.clone()));
-        }
-    }
-    let mut starts = Bases::default();
-    let mut of = Vec::new();
-    for earlier in &task.earlier {
-        let mut commit = earlier.had.clone();
-        if let Some(now) = earlier.now.as_ref().filter(|_| earlier.has_changed())
-            && has(now)?
-        {
-            commit = Some(now.clone());
-            starts.add(commit.clone());
-        }
-        let task = earlier.task;
-        of.push(Taken { task, commit });
-    }
-    if starts == Bases::default() {
-        return Ok(None);
-    }
-    Ok(Some(BuiltOn {
-        start: starts.merged(git, start)?,
-        of,
-        from_github: None,
-    }))
-}
-
 /// What a merge of newer changes into the commit of a task gives.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Merged {
-    /// The commit has all of them.
+    /// The commit has all of them, and that is recorded.
     Nothing,
+    /// The merge is the commit itself if it has all of them, but another start is recorded.
     To(Update),
     Conflict(UpdateConflict),
 }
 
 /// Merges the changes in `built_on`, where the task `id` would start now, into its `commit`,
-/// whose changes are compared with `old`. No branch moves.
+/// which is recorded to be built on `recorded`. No branch moves.
 ///
 /// # Errors
 ///
@@ -268,8 +232,9 @@ pub(crate) fn update(
     id: TaskId,
     mut built_on: BuiltOn,
     commit: &str,
-    old: &str,
+    recorded: &BuiltOn,
 ) -> Result<Merged, Error> {
+    let old = recorded.start.as_str();
     let tree = |commit: &str| {
         let tree = format!("{commit}^{{tree}}");
         let tree = git(repo, ["rev-parse", "--verify", &tree]).text()?;
@@ -279,7 +244,19 @@ pub(crate) fn update(
     let is_on_top = is_ancestor(repo, old, &new)?;
     let new_tree = tree(&new)?;
     if is_ancestor(repo, &new, commit)? && (is_on_top || new_tree == tree(old)?) {
-        return Ok(Merged::Nothing);
+        if built_on.of == recorded.of {
+            return Ok(Merged::Nothing);
+        }
+        // The agent merged them before the earlier task had them as its commit.
+        if !is_on_top {
+            old.clone_into(&mut built_on.start);
+        }
+        ensure_kept(repo, id, &built_on, recorded)?;
+        return Ok(Merged::To(Update {
+            commit: commit.to_owned(),
+            merged: commit.to_owned(),
+            built_on,
+        }));
     }
     if !is_on_top {
         built_on.start = commit_tree(repo, id, &new_tree, [&new, old])?;
@@ -298,6 +275,35 @@ pub(crate) fn update(
         merged: commit_tree(repo, id, &merged.tree, parents)?,
         built_on,
     }))
+}
+
+/// Fails if the start of `built_on` has a commit of an earlier task that is not `recorded` for the
+/// task `id`, but not its changes. Git merges no commit a second time, so an update cannot bring
+/// them back.
+fn ensure_kept(
+    repo: &Path,
+    id: TaskId,
+    built_on: &BuiltOn,
+    recorded: &BuiltOn,
+) -> Result<(), Error> {
+    for taken in &built_on.of {
+        let before = { recorded.of.iter() }.find(|it| it.task == taken.task);
+        let before = before.and_then(|before| before.commit.as_deref());
+        let Some(commit) = { taken.commit.as_deref() }.filter(|now| Some(*now) != before) else {
+            continue;
+        };
+        // After a squash, the start has the changes and not the commit.
+        if is_ancestor(repo, commit, &built_on.start)?
+            && !keeps_changes_of(repo, &built_on.start, commit, before)?
+        {
+            let earlier = taken.task;
+            return Err(Error::other(format!(
+                "task {id} has the last commit of task {earlier}, but an update took its changes \
+                 away before, and Git does not merge them again; commit them anew in task {earlier}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl Push<'_> {
@@ -333,7 +339,8 @@ mod tests {
 
     use super::event::samples::sample_conflict;
     use super::event::{BuiltOn, Taken, Update, UpdateConflict};
-    use super::{Earlier, Merged, look, taken_since, update};
+    use super::taken::taken_since;
+    use super::{Earlier, Merged, look, update};
     use crate::event::PushFailed;
     use crate::pull_request::event::samples::{sample_pull_request, sample_status};
     use crate::pull_request::{PullRequestState, PullRequestStatus};
@@ -670,7 +677,8 @@ mod tests {
         }
 
         fn taken(&self, task: &Task, history: &History) -> Option<BuiltOn> {
-            taken_since(&self.git(), task, history, &self.first).unwrap()
+            let now = { task.earlier.iter() }.map(|it| (it.task, it.now.clone()));
+            taken_since(&self.git(), task, &now.collect(), history, &self.first).unwrap()
         }
 
         fn built_on(&self, start: &str) -> BuiltOn {
@@ -686,8 +694,13 @@ mod tests {
 
         /// What was made, or `None` if there is nothing to bring in.
         fn update(&self, start: &str, commit: &str, old: &str) -> Option<Update> {
+            self.update_from(start, commit, &self.built_on(old))
+        }
+
+        /// The same for a task that is recorded to be built on `recorded`.
+        fn update_from(&self, start: &str, commit: &str, recorded: &BuiltOn) -> Option<Update> {
             let built_on = self.built_on(start);
-            match update(self.repo.path(), id(2), built_on, commit, old).unwrap() {
+            match update(self.repo.path(), id(2), built_on, commit, recorded).unwrap() {
                 Merged::To(update) => Some(update),
                 Merged::Nothing => None,
                 Merged::Conflict(conflict) => panic!("{conflict:?}"),
@@ -758,12 +771,61 @@ mod tests {
         let mine = repo.task("added", "x\n");
         let made = repo.update(&repo.second, &mine, &repo.first).unwrap();
         let mut history = History::default();
-        history.update = Some(made.clone());
+        history.offered = vec![made.built_on.clone()];
         let task = later(TaskState::Verifying, vec![]);
 
         assert_eq!(repo.taken(&task, &history), None);
         repo.repo.git(&["merge", "-q", "--ff-only", &made.merged]);
         assert_eq!(repo.taken(&task, &history), Some(made.built_on));
+    }
+
+    /// It counts as long as the task is there, and Git removes what no branch has after weeks.
+    #[test]
+    fn an_unfinished_update_counts_once_the_branch_has_it_and_may_be_gone() {
+        let repo = Fixture::new();
+        let mine = repo.task("added", "x\n");
+        let made = repo.update(&repo.second, &mine, &repo.first).unwrap();
+        let mut gone = made.clone();
+        gone.built_on.start = "1".repeat(40);
+        let task = later(TaskState::Verifying, vec![]);
+        let taken = |update: &Update| {
+            let mut history = History::default();
+            history.offered = vec![update.built_on.clone()];
+            repo.taken(&task, &history)
+        };
+
+        assert_eq!(taken(&made), None);
+        repo.repo.git(&["merge", "-q", "--ff-only", &made.merged]);
+        assert_eq!(taken(&made), Some(made.built_on.clone()));
+        assert_eq!(taken(&gone), None);
+    }
+
+    /// The update ended in an error, and then an agent merged what the first task has now.
+    #[test]
+    fn a_newer_commit_counts_and_not_an_unfinished_update_that_is_old() {
+        let repo = Fixture::new();
+        repo.repo.git(&["checkout", "-q", &repo.second]);
+        let third = repo.repo.write("code", "best\n").commit("task 1 again");
+        let mine = repo.task("added", "x\n");
+        let mut old = repo.update(&repo.second, &mine, &repo.first).unwrap();
+        old.built_on.from_github = Some(repo.base.clone());
+        let mut history = History::default();
+        history.offered = vec![old.built_on.clone()];
+        let now = earlier(1, Some(&repo.first), Some(&third));
+        let task = later(TaskState::Verifying, vec![now]);
+
+        repo.repo.git(&["merge", "-q", "--ff-only", &old.merged]);
+        assert_eq!(repo.taken(&task, &history), Some(old.built_on));
+        repo.repo.git(&["merge", "-q", "-m", "newer", &third]);
+        let expected = BuiltOn {
+            start: third.clone(),
+            of: vec![Taken {
+                task: id(1),
+                commit: Some(third),
+            }],
+            from_github: Some(repo.base.clone()),
+        };
+        assert_eq!(repo.taken(&task, &history), Some(expected));
     }
 
     #[test]
@@ -785,6 +847,63 @@ mod tests {
         assert_eq!(repo.update(&repo.second, &made.merged, &repo.second), None);
         assert_eq!(repo.update(&repo.first, &mine, &repo.first), None);
         assert_eq!(repo.repo.git(&["rev-parse", "nook/2"]), mine);
+    }
+
+    /// The agent merged the newer changes before they were the commit of the earlier task.
+    #[test]
+    fn an_update_that_has_nothing_to_merge_corrects_what_is_recorded() {
+        let repo = Fixture::new();
+        repo.task("added", "x\n");
+        repo.repo
+            .git(&["merge", "-q", "-m", "by the agent", &repo.second]);
+        let mine = repo.repo.head();
+        let mut recorded = repo.built_on(&repo.first);
+        recorded.of[0].commit = Some(repo.first.clone());
+
+        let made = repo.update_from(&repo.second, &mine, &recorded).unwrap();
+        assert_eq!((&made.commit, &made.merged), (&mine, &mine));
+        assert_eq!(made.built_on, repo.built_on(&repo.second));
+        assert_eq!(repo.update_from(&repo.second, &mine, &made.built_on), None);
+
+        // The recorded start has the same files, and was not made before this one.
+        let tree = format!("{}^{{tree}}", repo.second);
+        let commit = ["commit-tree", &tree, "-p", &repo.second, "-m", "same files"];
+        recorded.start = repo.repo.git(&commit);
+        repo.repo.git(&["merge", "-q", "-m", "it", &recorded.start]);
+        let mine = repo.repo.head();
+        let made = repo.update_from(&repo.second, &mine, &recorded).unwrap();
+        assert_eq!(made.merged, mine);
+        assert_eq!(made.built_on, repo.built_on(&recorded.start));
+    }
+
+    /// Task 1 undid its last commit, an update took it away, and task 1 brought it back.
+    #[test]
+    fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
+        let repo = Fixture::new();
+        let tree = format!("{}^{{tree}}", repo.first);
+        let (first, second) = (&*repo.first, &*repo.second);
+        let commit = [
+            "commit-tree",
+            &tree,
+            "-p",
+            first,
+            "-p",
+            second,
+            "-m",
+            "undone",
+        ];
+        let start = repo.repo.git(&commit);
+        repo.repo.git(&["checkout", "-q", "--detach", &start]);
+        let mine = repo.repo.write("added", "x\n").commit("mine");
+        let mut recorded = repo.built_on(&start);
+        recorded.of[0].commit = Some(repo.first.clone());
+
+        let built_on = repo.built_on(&start);
+        let refused = update(repo.repo.path(), id(2), built_on, &mine, &recorded);
+
+        let says = "task 2 has the last commit of task 1, but an update took its changes away \
+                    before, and Git does not merge them again; commit them anew in task 1";
+        assert_eq!(refused.unwrap_err().to_string(), says);
     }
 
     #[test]
@@ -823,7 +942,7 @@ mod tests {
             id(2),
             built_on.clone(),
             &mine,
-            &repo.first,
+            &repo.built_on(&repo.first),
         );
 
         let conflict = UpdateConflict {
@@ -833,7 +952,7 @@ mod tests {
         };
         assert_eq!(found.unwrap(), Merged::Conflict(conflict.clone()));
         let mut history = History::default();
-        history.update_conflict = Some(conflict);
+        history.offered = vec![conflict.built_on];
         let task = later(TaskState::Running, vec![]);
         assert_eq!(repo.taken(&task, &history), None);
         repo.repo

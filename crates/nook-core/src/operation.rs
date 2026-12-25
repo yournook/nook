@@ -33,6 +33,7 @@ use std::time::SystemTime;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use nook_agent::Printed;
 pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
 
 use crate::Error;
@@ -53,6 +54,9 @@ pub const SECRET: &str = "NOOK_HOOK_SECRET";
 /// The variable with the data directory of the daemon to ask. The `[env]` of a project can
 /// change `HOME`, so `nook hook` must not look there.
 pub const DIR: &str = "NOOK_HOOK_DIR";
+
+/// The longest ID of a conversation. Those of the agents have about 30 bytes.
+const ID_LIMIT: usize = 128;
 
 /// What was heard so far of an agent about branches and tags. A clone is the same one.
 #[derive(Debug, Clone, Default)]
@@ -165,6 +169,7 @@ impl Hooks {
             secret,
             run,
             if_unheard: None,
+            printed: None,
             mark: Some(Mark::default()),
         })
     }
@@ -232,12 +237,14 @@ impl Hooks {
         Ok(answer)
     }
 
-    /// Records something about `run` in the store of its project.
-    fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) {
+    /// Records something about `run` in the store of its project, and returns whether that worked.
+    fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) -> bool {
         let store = self.stores.open(&run.project);
-        if let Err(error) = store.and_then(|mut store| record(&mut store)) {
-            run.not_kept(&describe(&error));
+        let recorded = store.and_then(|mut store| record(&mut store));
+        if let Err(error) = &recorded {
+            run.not_kept(&describe(error));
         }
+        recorded.is_ok()
     }
 }
 
@@ -250,6 +257,13 @@ impl Run {
         transcript: Option<PathBuf>,
     ) -> Option<SessionReported> {
         self.is_heard = true;
+        let (session, transcript) = match session {
+            Some(session) if !is_id(&session) => {
+                self.not_kept(&"the ID of its conversation has no form that Nook knows");
+                (None, None)
+            }
+            session => (session, transcript),
+        };
         let is_other = session.is_some() && session != self.session;
         let is_new_file = transcript.is_some() && transcript != self.transcript;
         if is_other {
@@ -284,6 +298,8 @@ pub(crate) struct Asking<'a> {
     run: Arc<Mutex<Run>>,
     /// See [`Start::if_unheard`](nook_agent::Start::if_unheard).
     pub(crate) if_unheard: Option<String>,
+    /// See [`Start::printed`](nook_agent::Start::printed).
+    pub(crate) printed: Option<Printed>,
     /// Where the record of the conversation ended when the agent started, or `None` if nobody can
     /// tell what the agent adds to it.
     pub(crate) mark: Option<Mark>,
@@ -305,6 +321,22 @@ impl Asking<'_> {
         (run.session, run.transcript) = (Some(known.session), known.transcript);
     }
 
+    /// Records that the agent is in the conversation `found`, whose ID it printed. If it was
+    /// heard, what it said counts instead. Returns `false` if that has to be tried again.
+    pub(crate) fn finds(&self, found: SessionReported) -> bool {
+        let mut run = lock(&self.run);
+        if run.is_heard {
+            return true;
+        }
+        let (task, news) = (run.task, found.clone());
+        let is_recorded = { self.hooks }.record(&run, |store| store.record_session(task, news));
+        // What is not recorded is still news if the agent says it.
+        if is_recorded {
+            (run.session, run.transcript) = (Some(found.session), found.transcript);
+        }
+        is_recorded
+    }
+
     /// Whether the agent has said anything so far.
     pub(crate) fn is_heard(&self) -> bool {
         lock(&self.run).is_heard
@@ -320,6 +352,15 @@ impl Drop for Asking<'_> {
     fn drop(&mut self) {
         lock(&self.hooks.runs).remove(&self.secret);
     }
+}
+
+/// Whether `session` looks like the ID of a conversation. It is what an agent says, and Nook
+/// records and shows it. Each adapter is stricter before it makes an argument of one.
+fn is_id(session: &str) -> bool {
+    let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);
+    (1..=ID_LIMIT).contains(&session.len())
+        && !session.starts_with('-')
+        && session.bytes().all(is_part)
 }
 
 /// A holder that panics leaves nothing half done.
@@ -358,8 +399,8 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{
-        Answer, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, log,
-        new_uuid,
+        Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said,
+        lock, log, new_uuid,
     };
     use crate::activity::Watch;
     use crate::environment::Environment;
@@ -410,20 +451,50 @@ mod tests {
         messages: impl IntoIterator<Item = Message>,
     ) -> (Vec<Answer>, PathBuf, Option<PathBuf>) {
         let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
-        let logs = fixture.nook.task_logs(&fixture.project, task.id);
-        let (home, rules) = (TempHome::new(), Rules::default());
-        let repo = TestRepo::init(home.path().join("repo"));
-        let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
-        let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
-        let (refs, watch) = (RefWatch::default(), watch.clone());
-        let asking = { hooks.begin(&fixture.project, task, &logs, guard, refs, watch) }.unwrap();
+        let asking = begin(&hooks, fixture, task, watch);
         if let Some(known) = known {
             asking.starts_in(known);
         }
         let secret = &asking.variables()[SECRET];
         let answers = messages.into_iter();
         let answers = answers.map(|message| hooks.hear(secret, message).unwrap());
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
         (answers.collect(), log::path(&logs), asking.transcript())
+    }
+
+    /// Lets the agent of `task` begin, at which `watch` looks.
+    fn begin<'a>(hooks: &'a Hooks, fixture: &Fixture, task: &Task, watch: &Watch) -> Asking<'a> {
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        let (home, rules) = (TempHome::new(), Rules::default());
+        let repo = TestRepo::init(home.path().join("repo"));
+        let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
+        let guard = Guard::new(rules, hooks.dir(), repo.path(), &environment, false).unwrap();
+        let (refs, watch) = (RefWatch::default(), watch.clone());
+        { hooks.begin(&fixture.project, task, &logs, guard, refs, watch) }.unwrap()
+    }
+
+    #[test]
+    fn a_conversation_that_could_not_be_recorded_has_to_be_tried_again() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        // Nothing can be recorded about a task that is not in the store.
+        let unknown = Task {
+            id: TaskId::new(9).unwrap(),
+            ..task.clone()
+        };
+        let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+        for (task, is_recorded) in [(task, true), (unknown, false)] {
+            let asking = begin(&hooks, &fixture, &task, &Watch::default());
+            let found = SessionReported {
+                session: "a".to_owned(),
+                transcript: Some("/a.jsonl".into()),
+            };
+            assert_eq!(asking.finds(found.clone()), is_recorded);
+            // It is still news if the agent says it.
+            let said = lock(&asking.run).take_conversation(Some(found.session), found.transcript);
+            assert_eq!(said.is_none(), is_recorded);
+        }
     }
 
     #[test]
@@ -577,6 +648,39 @@ mod tests {
             assert_eq!(transcript, last.transcript);
             let expected: Vec<Event> = expected.into_iter().map(Event::SessionReported).collect();
             assert_eq!(events, expected);
+        }
+    }
+
+    #[test]
+    fn only_what_looks_like_an_id_is_recorded_as_one() {
+        let long = "a".repeat(128);
+        let too_long = "a".repeat(129);
+        for (session, is_id) in [
+            ("ses_0a-B9", true),
+            ("_", true),
+            (&*long, true),
+            (&*too_long, false),
+            ("", false),
+            ("--last", false),
+            ("a b", false),
+            ("a\u{1b}[2J", false),
+            ("é", false),
+        ] {
+            let fixture = Fixture::new();
+            let mut store = fixture.open();
+            let task = store.create_task(|_| created("nook/1")).unwrap();
+            let message = Message {
+                session: Some(session.to_owned()),
+                transcript: Some("/a".into()),
+                said: Said::Started,
+            };
+
+            let watch = Watch::default();
+            let (_, _, transcript) = tell_in(None, &fixture, &task, &watch, [message]);
+
+            assert_eq!(transcript.is_some(), is_id, "{session}");
+            let recorded = store.events(task.id).unwrap().len() - 1;
+            assert_eq!(recorded, usize::from(is_id), "{session}");
         }
     }
 

@@ -40,7 +40,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |
@@ -93,6 +93,7 @@ A task that needs no other one starts at the default branch here. One that needs
 - **An issue that was closed without a task counts as merged.** A task [whose issue it blocked](terminal-ui/issues.md#issues-that-block-each-other) starts at least at the commit that the default branch had on GitHub when Nook saw that the issue was closed.
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
+- **A daemon that is killed while the task starts loses nothing of this.** Nook records where the task starts before it makes the branch. The next retry or drop finds the worktree and completes the record. If Git was cut off before it had made the whole worktree, both refuse it and say how to remove it, because the missing files would look deleted. If there is a worktree at that path that Nook did not make, a retry ends in Error, and a drop and a clean leave it there.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
 - **The pull request waits for the merge of the earlier tasks.** It compares with the default branch, so before that it would show their changes too. See [below](#the-pull-request-of-a-later-task).
 
@@ -114,6 +115,8 @@ You have two ways to go on:
 - **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
 
 If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `f` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
+
+An agent can also merge a newer commit of an earlier task without being asked. The task counts as started from that commit only if the commit has everything that the task started with. If it does not, for example because the task started at a merge of several tasks, the task still has the signal, and an update corrects it.
 
 ### The pull request of a later task
 
@@ -200,7 +203,8 @@ A free slot is not always a good reason to start the next task. Three more limit
 | Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
-| Running again, 1 to 5 | Yes | Through the table. Nook does not retry or clean by itself yet |
+| Running again, 1 and 3: automatic retries | Yes | Yes, in [next_start/tests.rs](../crates/nook-core/src/scheduler/next_start/tests.rs) |
+| Running again, 2, 4, and 5 | Yes | Through the table. Nook does not clean by itself yet, and nothing stops the automatic retries of a project |
 | Running again, 6: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/task/history.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).

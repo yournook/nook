@@ -183,7 +183,9 @@ mod tests {
 
     use super::{Detector, Facts, judge, run};
     use crate::check::EarlierChecks;
-    use crate::config::{Config, IssueLabels, IssueWriting, LoadedConfig, RiskLevel, Worktree};
+    use crate::config::{
+        Config, IssueLabels, IssueWriting, LoadedConfig, RetryRule, RiskLevel, Worktree,
+    };
     use crate::event::{
         DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
     };
@@ -207,6 +209,7 @@ mod tests {
                 issue_labels: IssueLabels::default(),
                 issue_agent: None,
                 reads_issues: false,
+                retry: RetryRule::default(),
                 issue_writing: IssueWriting::Off,
                 worktree: Worktree {
                     base: None,

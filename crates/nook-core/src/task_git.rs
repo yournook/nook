@@ -184,14 +184,24 @@ impl TaskGit {
 
     /// Fails unless `branch` is checked out in the worktree.
     pub(crate) fn ensure_on_branch(&self, branch: &str) -> Result<(), Error> {
-        let head = self.git(["symbolic-ref", "--quiet", "HEAD"]).line()?;
-        if head.as_deref() == Some(&format!("refs/heads/{branch}")) {
+        let head = self.checked_out()?;
+        if is_branch(head.as_deref(), branch) {
             return Ok(());
         }
         Err(Error::other(format!(
             "the worktree is on {}, not on the task's branch {branch:?}",
             head.as_deref().unwrap_or("a detached HEAD")
         )))
+    }
+
+    /// Whether `branch` is checked out in the worktree.
+    pub(crate) fn is_on_branch(&self, branch: &str) -> Result<bool, Error> {
+        Ok(is_branch(self.checked_out()?.as_deref(), branch))
+    }
+
+    /// The ref that is checked out, or `None` for a detached HEAD.
+    fn checked_out(&self) -> Result<Option<String>, Error> {
+        self.git(["symbolic-ref", "--quiet", "HEAD"]).line()
     }
 
     /// Git in the worktree with `args`.
@@ -699,4 +709,9 @@ fn alternate(path: &Path) -> String {
 
 pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
     Error::other(format!("could not use {}: {error}", path.display()))
+}
+
+/// Whether the ref `head` is the one of `branch`.
+fn is_branch(head: Option<&str>, branch: &str) -> bool {
+    head.and_then(|head| head.strip_prefix("refs/heads/")) == Some(branch)
 }

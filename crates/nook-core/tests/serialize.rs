@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use nook_core::branch::BranchName;
-use nook_core::event::{StateChanged, TaskCreated};
+use nook_core::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_core::lock::ProjectLock;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -216,7 +216,7 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
             .collect();
 
         let barrier = Barrier::new(TASKS);
-        thread::scope(|scope| {
+        let commits: Vec<String> = thread::scope(|scope| {
             let handles: Vec<_> = tasks
                 .iter()
                 .map(|task| {
@@ -226,13 +226,19 @@ fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
                     })
                 })
                 .collect();
-            for handle in handles {
-                handle.join().unwrap().unwrap();
-            }
+            let created = handles.into_iter().map(|handle| handle.join().unwrap());
+            created.map(Result::unwrap).collect()
         });
         assert_eq!(worktree_paths(repo.path()).len(), TASKS + 1);
 
-        for task in &tasks {
+        for (task, base_commit) in tasks.iter().zip(commits) {
+            let created = WorktreeCreated {
+                base_commit,
+                contains: Vec::new(),
+                from_github: None,
+            };
+            let store = &mut fixture.store;
+            store.record_worktree_created(task.id, created).unwrap();
             fixture.pass(task);
         }
         let barrier = Barrier::new(TASKS);

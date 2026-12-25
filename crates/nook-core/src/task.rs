@@ -20,13 +20,14 @@ use crate::activity::Activity;
 use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
-    CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict,
+    CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, StartFailed,
     UpdateConflict, unix_millis,
 };
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
+use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::Need;
@@ -376,6 +377,12 @@ pub struct Task {
     /// another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_at_limit: Option<LimitStop>,
+    /// What decides whether Nook retries it by itself. [`Task::next_start`] says when.
+    #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
+    pub retries: AutoRetries,
+    /// Why Nook did not start it by itself when that was due, if it tried and failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_failed: Option<StartFailed>,
     /// What the agent or the check that runs is doing, or `None` if none runs. No event says
     /// it: only the daemon that runs it knows.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -524,6 +531,7 @@ pub(crate) mod samples {
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
     use crate::queue::{Priority, PrioritySource};
+    use crate::retry::auto::AutoRetries;
 
     /// A task in `state` of which nothing else is known.
     pub(crate) fn task(state: TaskState) -> Task {
@@ -565,6 +573,8 @@ pub(crate) mod samples {
             given_title: None,
             note: None,
             stopped_at_limit: None,
+            retries: AutoRetries::default(),
+            start_failed: None,
             activity: None,
         }
     }

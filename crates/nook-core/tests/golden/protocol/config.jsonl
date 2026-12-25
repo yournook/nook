@@ -72,6 +72,14 @@
       }
     ],
     "auto_pull_request": true,
+    "retry": {
+      "max": 2,
+      "wait_ms": 60000,
+      "on": [
+        "check",
+        "timeout"
+      ]
+    },
     "worktree": {
       "base": "main",
       "setup": null,

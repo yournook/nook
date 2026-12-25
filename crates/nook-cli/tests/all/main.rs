@@ -12,6 +12,8 @@ mod act;
 mod after;
 #[path = "../agent_limits.rs"]
 mod agent_limits;
+#[path = "../auto_retry.rs"]
+mod auto_retry;
 #[path = "../autostart.rs"]
 mod autostart;
 #[path = "../board.rs"]
@@ -94,6 +96,8 @@ mod release;
 mod rename;
 #[path = "../resume.rs"]
 mod resume;
+#[path = "../resume_codex.rs"]
+mod resume_codex;
 #[path = "../retry.rs"]
 mod retry;
 #[path = "../risk.rs"]

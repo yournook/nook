@@ -247,7 +247,7 @@ fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>)
     let prompt = run.prompt.as_deref().map(str::trim_end);
     let Some(prompt) = prompt.filter(|prompt| !prompt.is_empty()) else {
         return vec![quiet(if run.resumed {
-            "You resumed it without writing anything."
+            "It was resumed without a text from you."
         } else {
             "No prompt was recorded."
         })];
@@ -540,7 +540,7 @@ mod tests {
         let expected = [
             "2 runs, last one first · Nook told it more",
             "run 2, the last one  claude  resumed",
-            "You resumed it without writing anything.",
+            "It was resumed without a text from you.",
             "",
             "The whole text that the agent got:",
         ];
@@ -553,7 +553,7 @@ mod tests {
         let expected = [
             "Asked in 2 runs, the last one first. More below.",
             "run 2, the last one  claude  resumed",
-            "You resumed it without writing anything.",
+            "It was resumed without a text from you.",
         ];
         assert_eq!(super::tests::shown(&details(runs))[..3], expected);
     }

@@ -9,7 +9,7 @@ Two keys let the agent of a stopped task work again. Both keep what the agent ch
 
 To let the agent repair a gate or a pull request, [`f`](fix.md) is shorter: it writes the prompt for you. [Resume or retry a task](../resume.md) says when to use which, and has the commands.
 
-![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](../images/terminal-ui/resume.svg)
+![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](../images/terminal-ui/resume.png)
 
 - **The field can stay empty.** After `t`, the agent then goes on from where it stopped. If no agent got what you wrote last, for example because you dropped the task while it waited, the dialog shows that text, and the agent gets it. After `T`, the agent gets the first prompt again, or what no agent got yet.
 - **A task that began as a conversation** is one again after both keys. If there is no text for the agent, it is told nothing, and you begin on the terminal.
@@ -23,7 +23,7 @@ Nook looks for the conversation when you press `t`. The dialog is open meanwhile
 
 If the conversation cannot go on, the dialog says why, and becomes the one for a retry. If you rejected the task or it stopped at a usage limit, the text that `T` proposes is then below what you wrote:
 
-![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](../images/terminal-ui/resume-gone.svg)
+![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](../images/terminal-ui/resume-gone.png)
 
 A task that needs review or has passed cannot be retried. If it cannot be resumed either, the dialog says why and what you can do instead, and `esc` closes it.
 

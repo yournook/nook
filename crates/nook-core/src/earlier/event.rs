@@ -2,14 +2,17 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
+#[cfg(doc)]
 use crate::event::Event;
-use crate::store::EventStore;
 use crate::task::TaskId;
 
 /// The data of [`Event::ChangesTaken`]. The branch of the task has the changes of the tasks
-/// that it needs, as they were in these commits. Recorded when the branch is made, and when
-/// it has got newer ones.
+/// that it needs, as they were in these commits. Recorded with the worktree when the branch is
+/// made, and with the commit to verify when it has got newer ones.
+///
+/// Also the data of [`Event::StartFound`], which is recorded right before the branch is made at
+/// the start. So a daemon that is killed right after that leaves what the branch has. Alone, it
+/// does not say that there is a branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuiltOn {
     /// The commit that has all of them. What the task changed is compared with it.
@@ -63,21 +66,6 @@ pub struct Update {
     pub merged: String,
 }
 
-impl EventStore {
-    /// Records that the branch of the task `id` has the changes in `built_on`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
-    pub(crate) fn record_changes_taken(
-        &mut self,
-        id: TaskId,
-        built_on: BuiltOn,
-    ) -> Result<(), Error> {
-        self.record(id, Event::ChangesTaken(built_on))
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod samples {
     use super::{BuiltOn, Taken, Update, UpdateConflict};
@@ -107,7 +95,7 @@ pub(crate) mod samples {
         }
     }
 
-    fn sample_built_on() -> BuiltOn {
+    pub(crate) fn sample_built_on() -> BuiltOn {
         BuiltOn {
             start: "ba5e2".to_owned(),
             of: vec![Taken {

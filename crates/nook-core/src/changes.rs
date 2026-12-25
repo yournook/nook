@@ -116,6 +116,17 @@ pub enum Content {
 /// The changes of the session of a task, once its agent is about to start.
 pub(crate) type Shared = Arc<Mutex<Option<Changes>>>;
 
+/// What a comparison with the start found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Compared {
+    /// Everything is as it was.
+    Untouched,
+    /// Something is not.
+    Changed,
+    /// Nook cannot tell.
+    Unknown,
+}
+
 /// The worktree of one conversation and what is known about it.
 #[derive(Debug)]
 pub(crate) struct Changes {
@@ -123,6 +134,8 @@ pub(crate) struct Changes {
     /// The tree with the files from the start, or the commit that was checked out
     /// then if they could not be kept.
     start: String,
+    /// Whether they could be kept.
+    is_kept: bool,
     /// The commit that was checked out then.
     head_at_start: String,
     /// The commit that the task branch started at.
@@ -160,15 +173,15 @@ impl Changes {
         objects: PathBuf,
     ) -> Result<Self, Error> {
         let head = git.head()?;
-        let start = match git.keep_files(objects, &left_out) {
-            Ok(tree) => tree,
-            Err(error) => {
-                let error = describe(&error);
-                tracing::warn!(error, "could not keep the files from before a conversation");
-                head.clone()
-            }
-        };
+        let kept = git.keep_files(objects, &left_out);
+        let is_kept = kept.is_ok();
+        let start = kept.unwrap_or_else(|error| {
+            let error = describe(&error);
+            tracing::warn!(error, "could not keep the files from before the agent");
+            head.clone()
+        });
         Ok(Self {
+            is_kept,
             merged_at_start: bases.merged(&git, &base_commit)?,
             git,
             start,
@@ -216,18 +229,23 @@ impl Changes {
 
     /// Whether the worktree is as it was at the start: `branch` is checked out, with the
     /// same commit and the same files. Ignored files do not count. What was in a
-    /// submodule at the start is not known, so with one it never is.
+    /// submodule at the start is not known, and neither are files that could not be kept.
     ///
     /// # Errors
     ///
-    /// Fails if git fails or the worktree is not on the branch of the task.
-    pub(crate) fn is_untouched(&self, branch: &str) -> Result<bool, Error> {
-        self.git.ensure_on_branch(branch)?;
-        if self.git.head()? != self.head_at_start {
-            return Ok(false);
+    /// Fails if git fails.
+    pub(crate) fn compare(&self, branch: &str) -> Result<Compared, Error> {
+        if !self.git.is_on_branch(branch)? || self.git.head()? != self.head_at_start {
+            return Ok(Compared::Changed);
         }
         let Differing { tracked, new } = self.differing(&self.start)?;
-        Ok(tracked.is_empty() && new.is_empty() && !self.git.has_submodules()?)
+        let is_same = tracked.is_empty() && new.is_empty();
+        Ok(match (is_same, self.is_kept) {
+            (false, true) => Compared::Changed,
+            (false, false) => Compared::Unknown,
+            (true, _) if self.git.has_submodules()? => Compared::Unknown,
+            (true, _) => Compared::Untouched,
+        })
     }
 
     /// The paths of the files that are not as in `start`, without what is left out.
@@ -446,7 +464,7 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{
-        Change, Changes, ChangesSoFar, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
+        Change, Changes, ChangesSoFar, Compared, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
     };
     use crate::bases::Bases;
     use crate::config;
@@ -665,7 +683,7 @@ mod tests {
         let left_out = LeftOut::new(&config, Some(&recorded));
         let mut changes = open_without(&home, &repo, Bases::default(), left_out);
         assert_eq!(now(&mut changes).total, 0);
-        assert!(changes.is_untouched("main").unwrap());
+        assert_eq!(changes.compare("main").unwrap(), Compared::Untouched);
 
         repo.write("made/edited", "two\n");
 
@@ -674,7 +692,7 @@ mod tests {
             lines(&found),
             [r#"Added made/edited +1 -0 "@@ -0,0 +1,1 @@\n+two\n""#]
         );
-        assert!(!changes.is_untouched("main").unwrap());
+        assert_eq!(changes.compare("main").unwrap(), Compared::Changed);
     }
 
     #[test]
@@ -800,7 +818,11 @@ mod tests {
         repo.write("file", "two\n").write("left", "left\n");
         repo.write("copied.env", "secret\n");
         let changes = open(&home, &repo, Bases::default(), &["copied.env"]);
-        let is_untouched = || changes.is_untouched("main").unwrap();
+        let is_untouched = || match changes.compare("main").unwrap() {
+            Compared::Untouched => true,
+            Compared::Changed => false,
+            Compared::Unknown => panic!("the files were kept"),
+        };
         assert!(is_untouched());
 
         repo.write("ignored", "x\n").write("copied.env", "more\n");
@@ -818,11 +840,11 @@ mod tests {
         }
 
         repo.git(&["switch", "-q", "-c", "other"]);
-        let elsewhere = changes.is_untouched("main");
-        assert_eq!(
-            elsewhere.unwrap_err().to_string(),
-            "the worktree is on refs/heads/other, not on the task's branch \"main\""
-        );
+        assert!(!is_untouched());
+        repo.git(&["switch", "-q", "main"]);
+        assert!(is_untouched());
+        repo.git(&["checkout", "-q", "--detach"]);
+        assert!(!is_untouched());
         repo.git(&["switch", "-q", "main"]);
         repo.git(&["commit", "-q", "--allow-empty", "-m", "no files"]);
         assert!(!is_untouched());
@@ -840,7 +862,22 @@ mod tests {
 
         let changes = open(&home, &repo, Bases::default(), &[]);
 
-        assert!(!changes.is_untouched("main").unwrap());
+        assert_eq!(changes.compare("main").unwrap(), Compared::Unknown);
+        repo.write("new", "x\n");
+        assert_eq!(changes.compare("main").unwrap(), Compared::Changed);
+    }
+
+    #[test]
+    fn what_differs_from_the_commit_is_no_change_if_the_files_could_not_be_kept() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write("file", "one\n").commit("base");
+        // In place of the directory for them.
+        fs::write(home.path().join("changes: \"objects\""), "").unwrap();
+        let changes = open(&home, &repo, Bases::default(), &[]);
+        assert_eq!(changes.compare("main").unwrap(), Compared::Untouched);
+        repo.write("file", "two\n");
+        assert_eq!(changes.compare("main").unwrap(), Compared::Unknown);
     }
 
     #[test]

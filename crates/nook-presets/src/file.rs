@@ -445,7 +445,7 @@ mod tests {
         let (file, has_gate) = file(&[".env"], &[preset("none")]);
         assert!(!has_gate);
         let keys: Vec<_> = file.keys().map(String::as_str).collect();
-        assert_eq!(keys, ["agent", "worktree"]);
+        assert_eq!(keys, ["agent", "retry", "worktree"]);
         assert_eq!(file["worktree"], Value::Table(Table::new()));
     }
 

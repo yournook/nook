@@ -8,7 +8,7 @@ Each item of `agent_runs`:
 | --- | --- | --- |
 | `run` | number | The run of the task, from 1. |
 | `agent` | string | As the field of `task` with the same name, for this run. |
-| `resumed` | boolean | Whether the user [resumed the task](../resume.md) with this run, so that the agent was to go on in the conversation that it had. |
+| `resumed` | boolean | Whether the task was [resumed](../resume.md) with this run, by the user or by an automatic retry, so that the agent was to go on in the conversation that it had. |
 | `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
 | `added` | object | What Nook [added to the start of the agent](../terminal-ui/agents.md#the-kind-of-an-agent) because of its kind: `args`, the arguments in order, and `variables`, the names of the variables without their values. Both are arrays of strings, and empty if it added nothing or the agent has not started yet. `sandbox` is null if Nook turned on no [sandbox](../terminal-ui/agents.md#the-sandbox), and otherwise an object with `hosts` and `write`, arrays of the hosts in `sandbox_hosts` and the directories in `sandbox_write`, and `localhost`, which is true if `sandbox_localhost` is. |
 | `fix` | array | What the agent was to fix, if the user let it fix something in the terminal UI, and empty otherwise. `prompt` is then the one that the user confirmed. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, `earlier_conflict` with `tasks`, a text such as `task 1` that names the earlier tasks whose last changes conflict, `changes_requested` with `by`, the people who request them, or `closed`. |

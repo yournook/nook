@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::Arg;
 use crate::options::{WithValue, take};
+use crate::{Arg, StartContext};
 
 /// Overrides a key of the configuration for one run.
 const CONFIG: WithValue = WithValue {
@@ -63,6 +63,17 @@ pub(super) fn home(environment: &BTreeMap<OsString, OsString>) -> PathBuf {
     let named = environment.get(OsStr::new("CODEX_HOME"));
     let named = named.filter(|dir| !dir.is_empty());
     named.map_or_else(|| PathBuf::from("~/.codex"), PathBuf::from)
+}
+
+/// The same directory as a path that can be opened, or `None` if there is no `HOME` to find it.
+pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
+    let home = home(context.environment);
+    let home = match home.strip_prefix("~") {
+        Ok(below) => PathBuf::from(context.environment.get(OsStr::new("HOME"))?).join(below),
+        Err(_) => home,
+    };
+    // A relative one counts from where Codex runs.
+    Some(context.worktree.join(home))
 }
 
 #[cfg(test)]

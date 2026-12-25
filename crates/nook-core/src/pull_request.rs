@@ -786,6 +786,7 @@ mod tests {
                 priority: crate::queue::Priority::Normal,
                 turn: None,
                 activity: None,
+                starts: Box::default(),
             },
             worktree: PathBuf::new(),
             agent: None,

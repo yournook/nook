@@ -1,24 +1,26 @@
 //! Going on in the conversation that the agent of a task had last.
 //!
 //! A retry starts a new conversation, and a resumed task goes on in the last one. Only the agent
-//! keeps what was said, in a file that it names through its hook. That record can be gone, for
+//! keeps what was said, in a file that it names through its hook, or that Nook finds with the ID
+//! that the agent printed ([`printed`]). That record can be gone, for
 //! example because the agent deletes old ones. So Nook looks for it when the user asks, again
 //! just before the agent starts, and once more if the agent ends at once. A task whose
 //! conversation is gone is no Error: the user is asked whether to retry it.
 
+pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;
 
 use std::fmt::Write as _;
-use std::io::{self, BufRead as _, BufReader, ErrorKind, Read as _};
+use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
-use nook_agent::Kind;
+use nook_agent::{Kind, Resume};
 use serde::{Deserialize, Serialize};
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::config;
+use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
 use crate::error::describe;
 use crate::event::{RecordedEvent, SessionReported, Verdict};
@@ -149,7 +151,7 @@ fn look_for(
     } else {
         &agent.args
     };
-    (resume.check)(args, &conversation.session)?;
+    (resume.check)(args, agent.sandbox.as_ref(), &conversation.session)?;
     let Some(record) = &conversation.transcript else {
         return Err("its agent never said where it keeps its last conversation".to_owned());
     };
@@ -157,7 +159,7 @@ fn look_for(
         "the record of its last conversation is gone: {}",
         record.display()
     );
-    match is_remembered(record, resume.remembers) {
+    match is_remembered(record, &conversation.session, resume) {
         Ok(true) => Ok(Ok(())),
         Ok(false) => Err(gone),
         Err(error) => match error.kind() {
@@ -167,17 +169,12 @@ fn look_for(
     }
 }
 
-/// Whether something was said in the conversation that is recorded at `path`.
-fn is_remembered(path: &Path, remembers: fn(&[u8]) -> bool) -> io::Result<bool> {
+/// Whether the agent that `resume` is about can go on with the record of `session` at `path`.
+fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool> {
     let Some(file) = record::open(path)? else {
         return Ok(false);
     };
-    for line in BufReader::new(file.take(RECORD_LIMIT)).split(b'\n') {
-        if remembers(&line?) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    (resume.remembers)(session, &mut BufReader::new(file.take(RECORD_LIMIT)))
 }
 
 /// Why `agent`, which is about to start, cannot go on in `conversation` anymore, or `None` if it
@@ -293,14 +290,31 @@ impl IfResumed {
     }
 }
 
-/// What a resume of `task` does now, with the settings of its last run.
+/// The agent in `config` that goes on in the last conversation of the task with `history`, or that
+/// of its last run if it had none.
+pub(crate) fn agent_of<'a>(
+    history: &History,
+    config: &'a Config,
+) -> Result<&'a config::Agent, Error> {
+    let name = history.conversation().map(|it| it.agent.as_str());
+    config.agent(name.or(history.agent()))
+}
+
+/// What a resume of `task` does now. `config` reads the present settings, which a resume uses too,
+/// so that a user who corrected them can go on. It is called only if the state of the task allows a
+/// resume.
 ///
 /// # Errors
 ///
 /// Fails, with the reason, if it cannot be resumed.
-pub(crate) fn if_resumed(task: &Task, history: &History) -> Result<IfResumed, String> {
+pub(crate) fn if_resumed(
+    task: &Task,
+    history: &History,
+    config: impl FnOnce() -> Result<Config, Error>,
+) -> Result<IfResumed, String> {
     check_state(task.state)?;
-    let agent = { history.agent_to_resume() }.ok_or("the settings of its agent are not known")?;
+    let config = config().map_err(|error| describe(&error))?;
+    let agent = agent_of(history, &config).map_err(|error| describe(&error))?;
     let talks = history.was_created_to_talk();
     check(history.conversation(), agent, talks)?;
     Ok(IfResumed::of(history, agent, talks))
@@ -317,7 +331,8 @@ impl TaskDetails {
     }
 
     /// Why the task cannot be resumed now, and what the user can do instead, in the words with
-    /// which the daemon refuses it. `None` if it can.
+    /// which the daemon refuses it. `None` if it can. The commands in it that are not from
+    /// `cannot_resume` are for the machine of the daemon.
     #[must_use]
     pub fn refusal_to_resume(&self) -> Option<String> {
         let why = self.cannot_resume.as_ref()?;
@@ -335,6 +350,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         start,
         details,
         mut undelivered,
+        ..
     } = conversation::at_start(task, logs, events, |start| start.resumes)?;
     let retry = start.retry.as_ref()?;
     if retry.interactive && retry.prompt.is_none() {
@@ -590,8 +606,8 @@ mod tests {
             (Some(&known), None, "the agent plain has no `kind`"),
             (
                 Some(&known),
-                Some("codex"),
-                "Nook cannot resume a conversation of Codex yet",
+                Some("opencode"),
+                "Nook cannot resume a conversation of OpenCode yet",
             ),
             (None, claude, "the ID of its last conversation is not known"),
             (Some(&of_another_kind), claude, "has another `kind`"),

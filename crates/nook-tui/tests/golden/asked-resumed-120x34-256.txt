@@ -6,7 +6,7 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
     ┃│ asked                                      │ │ 3 runs, last one first · Nook told it more                  │┃  ┃
     ┃│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                        │┃━━┛
-    ┃│   the whole text for the agent             │ │ You resumed it without writing anything.                    │┃
+    ┃│   the whole text for the agent             │ │ It was resumed without a text from you.                     │┃
     ┃│ gates  run 1 of 3                          │ │                                                             │┃ ─╮
     ┃│   ✓ test                              2.3s │ │ The whole text that the agent got:                          │┃… │
     ┃│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃  │
@@ -182,12 +182,14 @@
 8:4-5 151
 8:50-50 151
 8:52-52 241
-8:54-56 103
-8:58-64 103
-8:66-67 103
+8:54-55 103
+8:57-59 103
+8:61-67 103
 8:69-75 103
-8:77-83 103
-8:85-93 103
+8:77-77 103
+8:79-82 103
+8:84-87 103
+8:89-92 103
 8:114-114 241
 8:115-115 151
 9:4-5 151

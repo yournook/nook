@@ -14,7 +14,7 @@
  ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
  ┃│ 3 runs, last one first · Nook told it more                               │┃
  ┃│ run 3, the last one  claude  resumed                                     │┃
- ┃│ You resumed it without writing anything.                                 │┃
+ ┃│ It was resumed without a text from you.                                  │┃
  ┃│                                                                          │┃
  ┃│ The whole text that the agent got:                                       │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 36 ─╯┃
@@ -147,12 +147,14 @@
 15:78-78 bold
 16:1-1 bold
 16:2-2 dim
-16:4-6 dim
-16:8-14 dim
-16:16-17 dim
+16:4-5 dim
+16:7-9 dim
+16:11-17 dim
 16:19-25 dim
-16:27-33 dim
-16:35-43 dim
+16:27-27 dim
+16:29-32 dim
+16:34-37 dim
+16:39-42 dim
 16:77-77 dim
 16:78-78 bold
 17:1-1 bold

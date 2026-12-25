@@ -1,5 +1,5 @@
 # Stands in for Codex, see `Cli::Codex` in src/cli.rs. What it does with hooks is what
-# docs/agent-behavior.md describes in 2.1 to 2.5. It works out the hash of a hook by itself, so
+# docs/agent-behavior.md describes in 2.1 to 2.5, and with its conversations in 2.6. It works out the hash of a hook by itself, so
 # that a hook with a wrong one is skipped as Codex would do.
 #
 # `codex.pl <dir> trust` trusts the hooks in the configuration of the user, as they can do on
@@ -8,7 +8,10 @@ use strict;
 use warnings;
 use Cwd qw(getcwd);
 use Digest::SHA qw(sha256_hex);
+use File::Glob qw(bsd_glob);
+use File::Path qw(make_path);
 use JSON::PP;
+use POSIX qw(strftime);
 
 my ($dir, @args) = @ARGV;
 # The board asks it for the usage while it also runs for a task. It knows none, and must not
@@ -141,10 +144,21 @@ if (@args && $args[0] eq 'trust') {
 }
 
 my $given = {};
-my ($is_exec, $is_alone) = (0, 0);
+my ($is_exec, $is_alone, $is_json) = (0, 0, 0);
+my ($said, $resumed);
 while (@args) {
     my $arg = shift @args;
-    last if $arg eq '--';
+    if ($arg eq '--') {
+        $said = $args[-1] if @args;
+        last;
+    }
+    shift @args if $arg eq '--sandbox';
+    $is_json = 1 if $arg eq '--json';
+    if ($arg eq 'resume') {
+        $resumed = shift @args;
+    } elsif ($arg ne 'exec' && $arg !~ /^-/) {
+        $said = $arg;
+    }
     if ($arg eq '-c' || $arg eq '--config') {
         # It splits the key at every dot, also inside quotes.
         my ($key, $value) = split /=/, shift @args, 2;
@@ -157,6 +171,41 @@ while (@args) {
 if ($is_exec && !-t STDIN) {
     1 while <STDIN>;
 }
+if (-e "$dir/refuses") {
+    unlink "$dir/refuses" or die "$dir/refuses: $!";
+    print STDERR "Not logged in\n";
+    exit 1;
+}
+
+# It chooses the ID of a conversation itself, and takes what is no UUID for a name. If there is
+# none of this name, it starts a new one.
+my $uuid = qr/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+undef $resumed if defined $resumed && $resumed !~ $uuid;
+my $session = $resumed
+    // sprintf '%08x-%04x-7%03x-8%03x-%012x', map { int rand 1 << $_ } 32, 16, 12, 12, 47;
+my ($transcript) = bsd_glob("$home/sessions/*/*/*/rollout-*-$session.jsonl");
+if (defined $resumed && (!defined $transcript || -e "$dir/forgets")) {
+    print STDERR 'Error: thread/resume: thread/resume failed: no rollout found for thread id '
+        . "$session (code -32600)\n";
+    exit 1;
+}
+sub record {
+    my ($text) = @_;
+    open my $file, '>>', $transcript or die "$transcript: $!";
+    print $file $text;
+    close $file or die "$transcript: $!";
+}
+if (!defined $resumed) {
+    my $day = "$home/sessions/" . strftime('%Y/%m/%d', localtime);
+    make_path($day);
+    $transcript = "$day/rollout-" . strftime('%Y-%m-%dT%H-%M-%S', localtime) . "-$session.jsonl";
+    record($json->encode({ type => 'session_meta', payload => { id => $session } }) . "\n");
+}
+if ($is_json) {
+    local $| = 1;
+    print $json->encode({ type => 'thread.started', thread_id => $session }) . "\n";
+}
+
 # Nobody knows whether the hooks of a run reach a server that is already there.
 $given = {} unless $is_exec || $is_alone;
 my %state = (%{ $user->{hooks}{state} // {} }, %{ $given->{hooks}{state} // {} });
@@ -188,8 +237,8 @@ sub refusal {
 sub run_hooks {
     my ($event, %input) = @_;
     spew("$dir/input.json", {
-        session_id => 'fake',
-        transcript_path => "$dir/transcript.jsonl",
+        session_id => $session,
+        transcript_path => $transcript,
         hook_event_name => $event,
         cwd => getcwd(),
         model => 'mock-model',
@@ -206,7 +255,11 @@ sub run_hooks {
     return $refusal;
 }
 
-run_hooks('SessionStart', source => 'startup');
+run_hooks('SessionStart', source => defined $resumed ? 'resume' : 'startup');
+record($json->encode({ type => 'user', message => $said }) . "\n") if defined $said;
+my @lines = map { eval { $json->decode($_) } // () } split /\n/, slurp($transcript);
+my @said = map { $_->{message} } grep { ref $_ eq 'HASH' && $_->{type} eq 'user' } @lines;
+spew("$dir/remembered.json", \@said);
 my @results;
 for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     my ($tool, $input) = @$call;
@@ -222,8 +275,14 @@ for my $call (@{ $json->decode(slurp("$dir/calls.json")) }) {
     system '/bin/sh', '-c', $input->{command} if $tool eq 'Bash';
     run_hooks('PostToolUse', %call);
 }
+if (-e "$dir/says") {
+    my $says = slurp("$dir/says");
+    my %item = (id => 'item_1', type => 'agent_message', text => $says);
+    print $is_json ? $json->encode({ type => 'item.completed', item => \%item }) : $says, "\n";
+}
 spew("$dir/results.json", \@results);
 if (-e "$dir/failure") {
+    record(slurp("$dir/transcript.jsonl"));
     print slurp("$dir/failure");
     exit 1;
 }

@@ -22,7 +22,10 @@ $ nook status --json
         "conflict": null,
         "same_files": []
       },
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 2,
@@ -35,7 +38,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 3,
@@ -48,7 +54,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 4,
@@ -61,7 +70,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 5,
@@ -74,7 +86,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 6,
@@ -87,7 +102,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 7,
@@ -100,7 +118,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 8,
@@ -113,7 +134,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 9,
@@ -126,7 +150,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 10,
@@ -139,7 +166,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 11,
@@ -152,7 +182,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 12,
@@ -165,7 +198,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 13,
@@ -178,7 +214,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 14,
@@ -191,7 +230,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 15,
@@ -204,7 +246,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 16,
@@ -225,7 +270,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 17,
@@ -246,7 +294,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 18,
@@ -259,7 +310,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 19,
@@ -272,7 +326,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 20,
@@ -285,7 +342,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 21,
@@ -298,7 +358,10 @@ $ nook status --json
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 22,
@@ -332,7 +395,10 @@ $ nook status --json
         "conflict": null,
         "same_files": []
       },
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     }
   ],
   "next": {
@@ -367,6 +433,9 @@ $ nook status 1 --json
       "same_files": []
     },
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -445,6 +514,9 @@ $ nook status 2 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -532,6 +604,9 @@ $ nook status 3 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -627,6 +702,9 @@ $ nook status 4 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -763,6 +841,9 @@ $ nook status 5 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -881,6 +962,9 @@ $ nook status 6 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
@@ -1080,6 +1164,9 @@ $ nook status 7 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
@@ -1167,6 +1254,9 @@ $ nook status 8 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -1273,6 +1363,9 @@ $ nook status 9 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -1467,6 +1560,9 @@ $ nook status 10 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -1666,6 +1762,9 @@ $ nook status 11 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
@@ -1865,6 +1964,9 @@ $ nook status 12 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -2023,6 +2125,9 @@ $ nook status 13 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -2179,6 +2284,9 @@ $ nook status 14 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -2333,6 +2441,9 @@ $ nook status 15 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -2492,6 +2603,9 @@ $ nook status 16 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -2641,6 +2755,9 @@ $ nook status 17 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -2782,6 +2899,9 @@ $ nook status 18 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -2952,6 +3072,9 @@ $ nook status 19 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
@@ -3122,6 +3245,9 @@ $ nook status 20 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
@@ -3299,6 +3425,9 @@ $ nook status 21 --json
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -3493,6 +3622,9 @@ $ nook status 22 --json
       "same_files": []
     },
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,

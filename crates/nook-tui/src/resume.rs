@@ -312,6 +312,29 @@ mod tests {
     }
 
     #[test]
+    fn a_task_of_another_machine_names_the_command_for_it() {
+        let mut app = app(
+            Scheme::Plain,
+            vec![task(1, TaskState::NeedsReview, "why", 1)],
+        );
+        app.machine = machine("build");
+        render(&mut app, 120, 34);
+        type_keys(&mut app, "t");
+        // The client has already changed what the daemon says.
+        give_resume(&mut app, Some("see `nook --host build status 1`"));
+        let shown = screen(&mut app, (120, 34));
+        // Without the frame and the ends of the rows.
+        let words = shown
+            .split_whitespace()
+            .filter(|word| !word.starts_with('│'));
+        let said = words.collect::<Vec<_>>().join(" ");
+        for command in ["status 1", "task retry 1"] {
+            let command = format!("`nook --host build {command}`");
+            assert!(said.contains(&command), "{command}: {shown}");
+        }
+    }
+
+    #[test]
     fn what_the_user_wrote_stays_if_nothing_is_possible() {
         for size in [(60, 24), SIZE] {
             let waits = task(1, TaskState::NeedsReview, "why", 1);

@@ -22,12 +22,12 @@ use crate::event::{
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
+use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
-use crate::resume;
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
@@ -62,12 +62,16 @@ pub struct TaskReport {
     pub turn: Option<Box<Turn>>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
+    /// What Nook did and will do to start it again by itself.
+    #[serde(flatten)]
+    pub starts: Box<StartReport>,
 }
 
 impl From<Task> for TaskReport {
     fn from(task: Task) -> Self {
         Self {
             about_earlier: task.about_earlier(),
+            starts: Box::new(StartReport::of(&task)),
             id: task.id,
             branch: task.branch,
             state: task.state,
@@ -297,8 +301,8 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
-    /// Whether the user resumed the task with this run, so that the agent was to go on in the
-    /// conversation that it had.
+    /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
+    /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
     /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,
@@ -514,25 +518,37 @@ impl StepLog {
 /// Returns [`Error::TaskNotFound`] if there is no such task. Also fails as
 /// [`EventStore::events`] does.
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
+    Ok(details_and(store, logs, id, |_, _| ())?.0)
+}
+
+/// Like [`details`], with what `also` finds out from the task and its history as they were read
+/// for that.
+///
+/// # Errors
+///
+/// Fails as [`details`] does.
+pub(crate) fn details_and<T>(
+    store: &EventStore,
+    logs: &Path,
+    id: TaskId,
+    also: impl FnOnce(&Task, &History) -> T,
+) -> Result<(TaskDetails, T), Error> {
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
     let report = store.issue_report(id)?;
-    let (if_resumed, cannot_resume) = match resume::if_resumed(&task, &history) {
-        Ok(does) => (Some(does), None),
-        Err(why) => (None, Some(why)),
-    };
-    Ok(TaskDetails {
+    let also = also(&task, &history);
+    let details = TaskDetails {
         issue_write_failed: report.and_then(|report| report.problem),
-        cannot_resume,
-        if_resumed,
         ..describe(task, logs, history)
-    })
+    };
+    Ok((details, also))
 }
 
 /// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
-/// [`details`] says whether its issue could be written to and whether it can be resumed.
+/// [`details`] says whether its issue could be written to, and only the
+/// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let dir = logs;

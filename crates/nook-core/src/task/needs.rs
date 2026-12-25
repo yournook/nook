@@ -44,9 +44,13 @@ impl Task {
         !self.needs_from_person().is_empty()
     }
 
-    /// Why the task does not go on without a person. Empty if it does, or if it is closed.
+    /// Why the task does not go on without a person. Empty if it does, also if Nook is to start it
+    /// again by itself, or if it is closed.
     #[must_use]
     pub fn needs_from_person(&self) -> Vec<Need<'_>> {
+        if self.next_start().is_some() {
+            return Vec::new();
+        }
         let mut needs = match self.state {
             TaskState::Waiting => return self.needs_to_start(),
             TaskState::Running if self.waits_for_user() => return vec![Need::Answer],
@@ -113,8 +117,10 @@ mod tests {
 
     use super::{Task, TaskState};
     use crate::earlier::event::samples::sample_conflict;
-    use crate::event::PushFailed;
+    use crate::event::{PushFailed, StartFailed};
+    use crate::next_start::StartReason;
     use crate::pull_request::event::samples::sample_push_failed;
+    use crate::retry::auto::samples::will_be_retried;
     use crate::task::samples::task;
 
     #[test]
@@ -126,6 +132,20 @@ mod tests {
             );
             assert_eq!(task(state).needs_person(), expected, "{state}");
         }
+    }
+
+    #[test]
+    fn a_failed_task_needs_a_person_only_if_nook_does_not_retry_it() {
+        let retried = will_be_retried();
+        assert!(!retried.needs_person());
+        let not_started = Task {
+            start_failed: Some(StartFailed {
+                why: StartReason::AutoRetry,
+                detail: "the worktree is gone".to_owned(),
+            }),
+            ..retried
+        };
+        assert!(not_started.needs_person());
     }
 
     #[test]

@@ -280,11 +280,11 @@ Fix what is wrong. Each fault is in bold `text`, with up to three lines about it
 
 Resume or retry a task: like a new task, in `blue`, with a field for what to add. Above the field, it says in `text` that the changes are kept, whether the conversation goes on, and what the agent is told, and in `dim` what an empty field does. A retry has the agents below the field, and a resume the name of the one that has the conversation:
 
-![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](images/terminal-ui/resume.svg)
+![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](images/terminal-ui/resume.png)
 
 The dialog of a resume opens before Nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`:
 
-![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](images/terminal-ui/resume-gone.svg)
+![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](images/terminal-ui/resume-gone.png)
 
 Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 

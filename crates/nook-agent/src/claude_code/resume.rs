@@ -1,9 +1,12 @@
 //! How Claude Code goes on in a conversation, see sections 1.6 and 6 of
 //! `docs/agent-behavior.md`.
 
+use std::io::{self, BufRead};
+
 use serde::Deserialize;
 
-use crate::{Conversation, Resume};
+use crate::session::is_uuid;
+use crate::{Conversation, Resume, Sandbox};
 
 pub(super) const RESUME: Resume = Resume {
     check,
@@ -33,7 +36,7 @@ pub(super) fn arguments(
         Conversation::New(_) if own_option(user).is_some() => return Ok((Vec::new(), None)),
         Conversation::New(session) => ("--session-id", session),
         Conversation::Resumed(session) => {
-            check(user, session)?;
+            check(user, None, session)?;
             ("--resume", session)
         }
     };
@@ -41,7 +44,7 @@ pub(super) fn arguments(
     Ok((arguments, Some(session.to_owned())))
 }
 
-fn check(args: &[String], session: &str) -> Result<(), String> {
+fn check(args: &[String], _: Option<&Sandbox>, session: &str) -> Result<(), String> {
     if let Some(option) = own_option(args) {
         return Err(format!(
             "its args have {option}, so they decide about the conversation themselves"
@@ -70,14 +73,6 @@ fn is_short(arg: &str) -> bool {
     letters.is_some_and(|letters| letters.starts_with(['c', 'r']))
 }
 
-fn is_uuid(text: &str) -> bool {
-    let groups = text.split('-').map(|group| {
-        let is_hex = group.bytes().all(|byte| byte.is_ascii_hexdigit());
-        is_hex.then_some(group.len())
-    });
-    groups.eq([8, 4, 4, 4, 12].map(Some))
-}
-
 /// Any line of the file.
 #[derive(Debug, Deserialize)]
 struct Line {
@@ -85,9 +80,15 @@ struct Line {
     kind: String,
 }
 
-fn remembers(line: &[u8]) -> bool {
-    serde_json::from_slice::<Line>(line)
-        .is_ok_and(|line| ["user", "assistant"].contains(&line.kind.as_str()))
+/// Claude Code goes on only if something was said.
+fn remembers(_: &str, record: &mut dyn BufRead) -> io::Result<bool> {
+    for line in record.split(b'\n') {
+        let line = serde_json::from_slice::<Line>(&line?);
+        if line.is_ok_and(|line| ["user", "assistant"].contains(&line.kind.as_str())) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn is_lost(session: &str, printed: &[u8]) -> bool {
@@ -140,21 +141,14 @@ mod tests {
             assert!(error.starts_with(&says), "{error}");
         }
         for other in ["-p", "--print", "--chrome", "c", "resume", "{prompt}"] {
-            assert_eq!((RESUME.check)(&owned(&[other]), ID), Ok(()), "{other}");
+            let checked = (RESUME.check)(&owned(&[other]), None, ID);
+            assert_eq!(checked, Ok(()), "{other}");
         }
     }
 
     #[test]
     fn only_an_id_of_claude_code_becomes_an_argument() {
-        for id in [
-            "",
-            "fake",
-            "--settings",
-            "0a218508-f669-482b-ad25-ea58910aeb7",
-            "0a218508-f669-482b-ad25-ea58910aeb7g",
-            "0a218508-f669-482b-ad25-ea58910aeb76-",
-            "0a218508f669482bad25ea58910aeb76",
-        ] {
+        for id in ["", "fake", "--settings"] {
             let error = arguments(Conversation::Resumed(id), &[]).unwrap_err();
             assert!(error.contains("is not one of Claude Code"), "{id}");
         }
@@ -170,7 +164,10 @@ mod tests {
             (r#"["user", 1]"#, false),
             ("", false),
         ] {
-            assert_eq!((RESUME.remembers)(line.as_bytes()), expected, "{line}");
+            for record in [line.to_owned(), format!("[]\n{line}\n[]")] {
+                let remembers = (RESUME.remembers)(ID, &mut record.as_bytes());
+                assert_eq!(remembers.unwrap(), expected, "{record}");
+            }
         }
     }
 

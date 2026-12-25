@@ -56,7 +56,8 @@ impl Scheduler {
                 return Err(Error::other(format!("{conflict}; correct one of them")));
             }
         };
-        let merged = earlier::update(starts.repo, id, built_on, commit, &changes.base_commit)?;
+        let recorded = task.built_on(&changes.base_commit);
+        let merged = earlier::update(starts.repo, id, built_on, commit, &recorded)?;
         let update = match merged {
             Merged::To(update) => update,
             Merged::Nothing => {

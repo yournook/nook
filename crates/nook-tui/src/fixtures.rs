@@ -11,6 +11,7 @@ use nook_core::event::{
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::{Priority, PrioritySource};
+use nook_core::retry::auto::AutoRetries;
 use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -154,6 +155,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         given_title: None,
         note: None,
         stopped_at_limit: None,
+        retries: AutoRetries::default(),
+        start_failed: None,
         activity: None,
     }
 }

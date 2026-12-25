@@ -97,7 +97,6 @@ impl Scheduler {
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
-        let base = loaded.base_branch();
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let place = worktree::Place {
@@ -105,7 +104,6 @@ impl Scheduler {
             repo: &registered.git_dir,
             index: self.0.nook.task_index(project, id),
             loaded: &loaded,
-            base,
             teardown: self.teardown(project, id, &loaded),
         };
         let note = note.filter(|note| !note.trim().is_empty());

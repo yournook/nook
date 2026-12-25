@@ -5,7 +5,7 @@
 //! same goes for the settings in `~/.nook/nook.toml`, which each machine has.
 
 use nook_core::config::IS_PERSONAL;
-use nook_core::event::{Event, SignalKind};
+use nook_core::event::{Event, NOTHING_CHECKED, SignalKind};
 use nook_core::issue::known::IssueSync;
 use nook_core::protocol::Response;
 use nook_core::status::TaskReport;
@@ -65,7 +65,20 @@ impl Host {
         for text in texts_of(&mut response) {
             *text = self.commands_in(text);
         }
+        for (state, reason) in reasons_of(&mut response) {
+            *reason = self.reason_in(state, reason);
+        }
         response
+    }
+
+    /// Why a task is in `state`. Nook wrote all of it only if the state is Error, because of an
+    /// error of its own or of the settings. In any other, a person or an agent can have written
+    /// a part, so only the sentence about the missing gate is for the machine there.
+    fn reason_in(&self, state: TaskState, reason: &str) -> String {
+        if state == TaskState::Error {
+            return self.commands_in(reason);
+        }
+        reason.replace(NOTHING_CHECKED, &self.commands_in(NOTHING_CHECKED))
     }
 }
 
@@ -81,15 +94,11 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
                 let failed = task.push_failed.as_mut().map(|it| &mut it.detail);
                 let unreachable = task.pull_request_unreachable.as_mut();
                 let unreachable = unreachable.map(|it| &mut it.detail);
-                let error = text_of_error(task.state, &mut task.reason);
-                failed.into_iter().chain(unreachable).chain(error)
+                failed.into_iter().chain(unreachable)
             });
             texts.collect()
         }
         Response::Event(recorded) => match &mut recorded.event {
-            Event::StateChanged(change) => { text_of_error(change.to, &mut change.reason) }
-                .into_iter()
-                .collect(),
             Event::PushFailed(failed) => vec![&mut failed.detail],
             Event::PullRequestUnreachable(unreachable) => vec![&mut unreachable.detail],
             _ => Vec::new(),
@@ -101,46 +110,45 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             // The detail of another signal can quote what an agent wrote.
             let signals = details.signals.iter_mut();
             let no_gate = signals.filter(|signal| signal.kind == SignalKind::NoGate);
-            let error = error_of(&mut details.task);
-            let texts = failed.into_iter().chain(unreachable).chain(error);
+            let texts = failed.into_iter().chain(unreachable);
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
-        }
-        Response::Task(task) => error_of(task).into_iter().collect(),
-        Response::TasksRequested { tasks } => {
-            let tasks = tasks.iter_mut();
-            tasks.filter_map(|it| error_of(&mut it.task)).collect()
         }
         Response::TasksRefused { mistakes } => {
             mistakes.iter_mut().map(|it| &mut it.message).collect()
         }
         Response::ProjectAdded(added) => added.kind_hints.iter_mut().collect(),
-        Response::Tasks {
-            tasks,
-            issues,
-            hints,
-            ..
-        } => {
-            let errors = tasks.iter_mut().filter_map(error_of);
+        Response::Tasks { issues, hints, .. } => {
             let about_issues = issues.iter_mut().flat_map(texts_about);
-            errors.chain(about_issues).chain(hints).collect()
+            about_issues.chain(hints).collect()
         }
         Response::IssueSync { issues } => issues.iter_mut().flat_map(texts_about).collect(),
-        Response::IssuesSynced { issues, tasks } => {
-            let errors = tasks.iter_mut().filter_map(error_of);
-            texts_about(issues).chain(errors).collect()
-        }
+        Response::IssuesSynced { issues, .. } => texts_about(issues).collect(),
         _ => Vec::new(),
     }
 }
 
-/// Why a task is in `state`, if Nook wrote that because of an error of its own or of the
-/// settings. In any other state, a person can have written it.
-fn text_of_error(state: TaskState, reason: &mut String) -> Option<&mut String> {
-    (state == TaskState::Error).then_some(reason)
-}
-
-fn error_of(task: &mut TaskReport) -> Option<&mut String> {
-    text_of_error(task.state, &mut task.reason)
+/// Why each task of `response` is in its state.
+fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
+    fn of(task: &mut TaskReport) -> (TaskState, &mut String) {
+        (task.state, &mut task.reason)
+    }
+    match response {
+        Response::Snapshot(snapshot) => {
+            let tasks = snapshot.tasks.iter_mut();
+            tasks.map(|task| (task.state, &mut task.reason)).collect()
+        }
+        Response::Event(recorded) => match &mut recorded.event {
+            Event::StateChanged(change) => vec![(change.to, &mut change.reason)],
+            _ => Vec::new(),
+        },
+        Response::TaskDetails(details) => vec![of(&mut details.task)],
+        Response::Task(task) => vec![of(task)],
+        Response::TasksRequested { tasks } => tasks.iter_mut().map(|it| of(&mut it.task)).collect(),
+        Response::Tasks { tasks, .. } | Response::IssuesSynced { tasks, .. } => {
+            tasks.iter_mut().map(of).collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn texts_about(issues: &mut IssueSync) -> impl Iterator<Item = &mut String> {
@@ -151,6 +159,7 @@ fn texts_about(issues: &mut IssueSync) -> impl Iterator<Item = &mut String> {
 #[cfg(test)]
 mod tests {
     use nook_core::config::IS_PERSONAL;
+    use nook_core::event::NOTHING_CHECKED;
     use nook_core::paths::NookDir;
     use nook_core::protocol::Response;
     use serde_json::{Deserializer, Value};
@@ -266,6 +275,11 @@ mod tests {
         };
         assert_eq!(named(with("error", HERE)), with("error", THERE));
         assert_eq!(named(with("failed", HERE)), with("failed", HERE));
+        let no_gate = |after: &str| {
+            let said = NOTHING_CHECKED.replace("nook.toml has", &format!("nook.toml{after} has"));
+            with("needs_review", &format!("{said}, and a note: {HERE}"))
+        };
+        assert_eq!(named(no_gate("")), no_gate(" on build"));
         let all = with("error", HERE);
         let kinds = |is_kind: fn(&Response) -> bool| all.iter().any(is_kind);
         assert!(kinds(|it| matches!(it, Response::Task(_))));

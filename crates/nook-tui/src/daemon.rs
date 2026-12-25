@@ -9,7 +9,7 @@ use std::{io, mem, thread};
 use anyhow::{Error, bail};
 use nook_client::{Address, Attempt, Connection, START_TIMEOUT};
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ListedProject, Response};
+use nook_core::protocol::{ErrorCode, ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;
@@ -232,7 +232,17 @@ pub(crate) fn follow(
                 Update::Lost(reason) => Some(reason.clone()),
                 _ => None,
             };
-            if !tell(end) || is_removed(access, project) {
+            let is_lost = matches!(end, Update::Lost(_));
+            if !tell(end) {
+                return;
+            }
+            if is_removed(access, project) {
+                if is_lost {
+                    // Nothing tries again, so it must not go on saying so.
+                    let why = "the project was removed";
+                    let refusal = Response::error(ErrorCode::RequestFailed, why);
+                    tell(Update::Message(refusal));
+                }
                 return;
             }
         }
@@ -670,8 +680,9 @@ mod tests {
 
     /// How often a thread follows the project `app` of a daemon that has the `projects` and
     /// ends each subscription at once. The space is gone with the second one, so that the
-    /// thread ends in any case.
-    fn times_followed(projects: &'static [&'static str], somebody_listens: bool) -> usize {
+    /// thread ends in any case. The second number is how often it says that the project was
+    /// removed.
+    fn times_followed(projects: &'static [&'static str], somebody_listens: bool) -> (usize, usize) {
         let gone = Arc::new(AtomicBool::new(false));
         let times = Arc::new(AtomicUsize::new(0));
         let (no_space, counter) = (Arc::clone(&gone), Arc::clone(&times));
@@ -691,19 +702,25 @@ mod tests {
             gone,
         };
         let (sender, receiver) = mpsc::channel();
-        let _listener = somebody_listens.then_some(receiver);
+        let listener = somebody_listens.then_some(receiver);
         let first = daemon.access.connect().unwrap();
 
         follow(&daemon.access, &space, Some(first), &sender);
 
-        times.load(Ordering::SeqCst)
+        let refusals = listener.iter().flat_map(Receiver::try_iter).filter(|told| {
+            let Message::Daemon(7, Update::Message(Response::Error { message, .. })) = told else {
+                return false;
+            };
+            message == "the project was removed"
+        });
+        (times.load(Ordering::SeqCst), refusals.count())
     }
 
     #[test]
     fn a_lost_project_is_followed_again_only_if_it_is_there_and_somebody_listens() {
-        assert_eq!(times_followed(&["app"], true), 2);
-        assert_eq!(times_followed(&["app"], false), 1, "nobody listens");
-        assert_eq!(times_followed(&["web"], true), 1, "it is removed");
+        assert_eq!(times_followed(&["app"], true), (2, 0));
+        assert_eq!(times_followed(&["app"], false), (1, 0), "nobody listens");
+        assert_eq!(times_followed(&["web"], true), (1, 1), "it is removed");
     }
 
     #[test]

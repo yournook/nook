@@ -1575,6 +1575,8 @@ mod tests {
         assert_eq!(paths, expected);
         for issue in &found {
             assert!(issue.message.contains("~/.nook/nook.toml"), "{issue:?}");
+            // The daemon reads it, so it is not one for the program in front of the user.
+            assert!(!issue.message.contains(super::IS_PERSONAL), "{issue:?}");
         }
         assert_eq!(issue_paths("[forbid_default]"), ["forbid_default"]);
     }

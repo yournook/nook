@@ -1115,6 +1115,23 @@ fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
 }
 
 #[test]
+fn a_conversation_does_not_begin_if_nook_cannot_keep_the_files_from_before() {
+    let fixture = Fixture::new(
+        "touch \"$records/began\"\n",
+        &format!("{INTERACTIVE}{PASSING}"),
+    );
+    let _stop = StopDaemon(&fixture.home);
+    let index = fixture.home.nook_dir().join("projects/app/changes-1");
+    fs::create_dir_all(index.join("in-the-way")).expect("it should be created");
+
+    fixture.start();
+
+    let reason = fixture.wait_for_end(TaskState::Error);
+    assert!(reason.contains("changes-1"), "{reason}");
+    assert!(!fixture.record("began").exists());
+}
+
+#[test]
 fn a_retry_does_not_go_back_if_nobody_knows_whether_something_changed() {
     let fixture = exits_without_a_message("true", "");
     // Nook does not look into a repository inside of the worktree.

@@ -19,7 +19,8 @@ pub enum Cli {
     ClaudeCode,
     /// It runs the hooks of its `-c` and of `config.toml` that the user trusts, and skips the
     /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
-    /// that blocked nothing, `PostToolUse`.
+    /// that blocked nothing, `PostToolUse`. It chooses the ID of its conversation, which it prints
+    /// with `--json`, and keeps the conversation in `~/.codex/sessions`.
     Codex,
     /// It loads the plugins in the `opencode.json` of the user and, only with `--standalone`,
     /// those in `OPENCODE_CONFIG_CONTENT`, and says nothing about one that fails. They get each
@@ -120,6 +121,16 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
+    /// Makes `said` the last message of every later run, as JSON if the agent is to print that.
+    /// Only [`Cli::Codex`] can do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_say(&self, said: &str) {
+        fs::write(self.dir.join("says"), said).expect("the file should be written");
+    }
+
     /// Makes every later run print `said` and exit with code 1 after its calls, with
     /// `transcript` in the file of its conversation.
     ///
@@ -143,7 +154,7 @@ impl FakeCli {
     }
 
     /// Makes every later run that is to go on in a conversation say that there is none, although
-    /// its record is there. Only [`Cli::ClaudeCode`] can go on in one.
+    /// its record is there. [`Cli::OpenCode`] cannot go on in one.
     ///
     /// # Panics
     ///
@@ -162,17 +173,27 @@ impl FakeCli {
     }
 
     /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
-    /// file of its conversation. Only [`Cli::ClaudeCode`] can do so.
+    /// file of its conversation. [`Cli::OpenCode`] cannot do so.
     ///
     /// # Panics
     ///
     /// Panics if the file cannot be written.
     pub fn will_refuse(&self) {
-        fs::write(self.dir.join("refuses"), "").expect("the file should be written");
+        self.will_refuse_after("");
+    }
+
+    /// Like [`FakeCli::will_refuse`], after it has run the shell `command`, which no hook tells.
+    /// Only [`Cli::Codex`] does so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_refuse_after(&self, command: &str) {
+        fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
     /// Everything that was said to the agent in the conversation of its last run, also in
-    /// earlier runs. Only [`Cli::ClaudeCode`] remembers it.
+    /// earlier runs. [`Cli::OpenCode`] does not remember it.
     ///
     /// # Panics
     ///

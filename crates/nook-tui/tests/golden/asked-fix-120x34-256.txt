@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-13 of 22 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   D drop   tab next                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -448,9 +448,13 @@
 30:31-36 on 237
 30:37-37 on 234
 30:38-38 on 237
-30:39-41 223 on 237 bold
-30:42-47 on 237
-30:48-75 on 234
+30:39-39 223 on 237 bold
+30:40-47 on 237
+30:48-48 on 234
+30:49-49 on 237
+30:50-52 223 on 237 bold
+30:53-58 on 237
+30:59-75 on 234
 30:76-76 103 on 234
 30:77-77 on 234
 30:78-78 103 on 234
@@ -495,8 +499,11 @@
 33:56-59 241
 33:61-61 on 234
 33:63-63 241 bold
-33:65-67 241
-33:69-69 on 234
-33:71-71 241 bold
-33:73-76 241
-33:78-119 on 234
+33:65-70 241
+33:72-72 on 234
+33:74-74 241 bold
+33:76-78 241
+33:80-80 on 234
+33:82-82 241 bold
+33:84-87 241
+33:89-119 on 234

@@ -5,8 +5,6 @@
 //! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by
 //! one. Nobody has tried what it does with both, so whatever else chooses one is an error.
 
-use std::path::Path;
-
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
 use crate::StartContext;
@@ -160,15 +158,10 @@ fn check_args(user: &[String]) -> Result<(), String> {
 
 /// Fails if a configuration of Codex has `key`, which chooses a sandbox in the other way.
 fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
-    let mut home = args::home(context.environment);
-    if let Ok(below) = home.strip_prefix("~") {
-        let user = context.environment.get(std::ffi::OsStr::new("HOME"));
-        let user = user.ok_or("there is no HOME, so its settings cannot be found")?;
-        home = Path::new(user).join(below);
-    }
-    // A relative one counts from where Codex runs.
-    for dir in [home, ".codex".into()] {
-        let path = context.worktree.join(dir).join("config.toml");
+    let home =
+        args::absolute_home(context).ok_or("there is no HOME, so its settings cannot be found")?;
+    for dir in [home, context.worktree.join(".codex")] {
+        let path = dir.join("config.toml");
         let shown = path.display();
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,

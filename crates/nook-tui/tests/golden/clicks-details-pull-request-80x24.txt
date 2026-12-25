@@ -19,7 +19,7 @@ a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
 a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
 a.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.a
 a..............................................................................a
-a..oooooooooooo.aaaaaaaaa.ppppppppp.qqqqqqqq.rrrrrrrrrrrr.ssssssss.dddddddddd..a
+a..oooooooooooo.aaaaaaaaa.ppppppppp.qqqqqqqq.rrrrrrrrrrrr.ssssssss.tttttttttt..a
 a..............................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -60,4 +60,6 @@ q click: bottom Message("Starting a conversation about task 12."); asks for ["Ta
 r click: form Some(Act(Close, TaskId(12)))
   wheel: 
 s click: form Some(Act(Drop, TaskId(12)))
+  wheel: 
+t click: form Some(Act(Resume, TaskId(12))); asks for ["Task"]
   wheel: 

@@ -1030,6 +1030,35 @@ fn a_retry_of_an_interactive_task_opens_another_session() {
     assert_eq!(args, "chat\n");
 }
 
+#[test]
+fn a_task_that_goes_back_because_its_agent_cannot_start_says_why_and_keeps_the_text() {
+    let script = "echo \"$@\" >> \"$records/args\"\n";
+    let fixture = Fixture::new(script, &format!("{INTERACTIVE}{PASSING}"));
+    let _stop = StopDaemon(&fixture.home);
+    let nook = |args: &[&str]| {
+        let output = fixture.command(args).output().expect("nook should run");
+        assert!(output.status.success(), "{output:?}");
+    };
+    fixture.start();
+    let failed = fixture.wait_for_end(TaskState::Failed);
+    let program = fixture.home.path().join("agent.sh");
+    let away = fixture.home.path().join("away.sh");
+    fs::rename(&program, &away).expect("it is there");
+
+    nook(&["task", "retry", "1", "--prompt", "Keep the old name."]);
+    let reason = fixture.wait_for_end(TaskState::Failed);
+    let says = format!("{failed}; in the last run, its agent did not start: ");
+    assert!(reason.starts_with(&says), "{reason}");
+    assert!(reason.contains("agent.sh"), "{reason}");
+
+    fs::rename(&away, &program).expect("it is there");
+    nook(&["task", "retry", "1"]);
+    fixture.wait_until_finished();
+    let args = fs::read_to_string(fixture.record("args")).expect("it was written");
+    let last = args.split("chat\n").nth(1).expect("the agent ran twice");
+    assert!(last.contains("Keep the old name."), "{args}");
+}
+
 /// A project whose agent adds a file in the first run of a task, and runs `again` in each
 /// later one. It exits without a message. Nook copies `.env`, which is not ignored, into
 /// the worktree. `worktree` continues the `[worktree]` section.
@@ -1083,6 +1112,39 @@ fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
         .iter()
         .find(|recorded| matches!(recorded.event, Event::RefsChanged(_)));
     assert!(changed.is_none(), "{changed:?}");
+}
+
+#[test]
+fn a_conversation_does_not_begin_if_nook_cannot_keep_the_files_from_before() {
+    let fixture = Fixture::new(
+        "touch \"$records/began\"\n",
+        &format!("{INTERACTIVE}{PASSING}"),
+    );
+    let _stop = StopDaemon(&fixture.home);
+    let index = fixture.home.nook_dir().join("projects/app/changes-1");
+    fs::create_dir_all(index.join("in-the-way")).expect("it should be created");
+
+    fixture.start();
+
+    let reason = fixture.wait_for_end(TaskState::Error);
+    assert!(reason.contains("changes-1"), "{reason}");
+    assert!(!fixture.record("began").exists());
+}
+
+#[test]
+fn a_retry_does_not_go_back_if_nobody_knows_whether_something_changed() {
+    let fixture = exits_without_a_message("true", "");
+    // Nook does not look into a repository inside of the worktree.
+    let nested = TestRepo::init(fixture.repo.path().join("nested"));
+    nested.set_user();
+    nested.write("file", "one\n").commit("nested");
+    fixture.repo.commit("add a submodule");
+    let _stop = StopDaemon(&fixture.home);
+
+    let (_, retried) = drop_and_retry(&fixture);
+
+    assert_eq!(retried.state, TaskState::Passed, "{}", retried.reason);
+    assert!(fixture.worktree().exists());
 }
 
 #[test]

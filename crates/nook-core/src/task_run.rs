@@ -15,8 +15,8 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::agent::{self, AgentRun};
-use crate::changes::{self, Changes};
+use crate::agent::{self, AgentRun, Left};
+use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
@@ -38,7 +38,7 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
-use crate::start::{Start, Starts};
+use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
@@ -137,7 +137,7 @@ impl TaskRun<'_> {
             store.change_state(task.id, gone)?;
             return Ok(());
         }
-        let Some(base_commit) = self.open_worktree(task, &history).await? else {
+        let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
         };
         self.make_ready(store, task, &history, &loaded).await?;
@@ -150,9 +150,18 @@ impl TaskRun<'_> {
         // The preparation may just have recorded it.
         let placed = store.history(task.id)?.placed;
         let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
-        if host.is_some() {
-            self.watch_changes(task, &base_commit, &history, &left_out, changes)
-                .await?;
+        // If such an agent fails, only that nothing changed says that it did not begin.
+        let hook = agent.kind.and_then(|kind| kind.hook());
+        if host.is_some() || hook.is_some_and(|hook| hook.is_often_silent) {
+            let kept = self.watch_changes(task, &base_commit, &history, &left_out, changes);
+            match kept.await {
+                // The agent can work all the same. Nobody knows then what it changed.
+                Err(error) if host.is_none() => {
+                    let error = describe(&error);
+                    tracing::warn!(task = %task.id, error, "could not keep the files");
+                }
+                kept => kept?,
+            }
         }
         // The commit that holds everything there is, if it was checked already.
         let checked = history.if_unchanged.zip(history.before.commit.clone());
@@ -174,25 +183,17 @@ impl TaskRun<'_> {
             refs: &before.heard,
             watch: &watch,
         };
-        let ended = match host {
-            Some(host) => {
-                let (supervisor, cancel) = (self.supervisor, self.interruption());
-                let untouched = async {
-                    let stop = history.if_untouched()?;
-                    if !self.is_untouched(task, changes, &before).await {
-                        return None;
-                    }
-                    Some(if stop.to == TaskState::Dropped {
-                        self.drop_again(task, stop).await
-                    } else {
-                        Ok(stop)
-                    })
-                };
-                agent::converse(supervisor, store, run, host, cancel, untouched, unchanged)
-                    .await
-                    .map(Some)
-            }
-            None => self.run_alone(store, run, unchanged, &before).await,
+        let compared = Box::pin(self.compare(task, changes, &before));
+        let ended = if let Some(host) = host {
+            let (supervisor, cancel) = (self.supervisor, self.interruption());
+            let left = self.left(task, &history, compared);
+            let conversation =
+                agent::converse(supervisor, store, run, host, cancel, left, unchanged);
+            Box::pin(conversation).await.map(Some)
+        } else {
+            let is_changed = async { compared.await == Compared::Changed };
+            let work = self.run_alone(store, run, is_changed, unchanged, &before);
+            Box::pin(work).await
         };
         let Some(ended) = ended?.filter(|ended| ended.state != TaskState::Dropped) else {
             // The worktree of a dropped one is gone, and with it the settings to compare. They
@@ -238,18 +239,28 @@ impl TaskRun<'_> {
         self.set_up_again(store, task, loaded, &Arc::new(git)).await
     }
 
-    /// Runs an agent to whom nobody talks. `unchanged` is as for [`agent::run`]. Returns the task
+    /// Runs an agent to whom nobody talks. `changed` and `unchanged` are as for [`agent::run`]. Returns the task
     /// as it is then, or `None` if a failure of the agent ended the run: what changed since
     /// `before` was recorded before the failure, so nothing is left to do.
     async fn run_alone(
         &self,
         store: &mut EventStore,
         run: AgentRun<'_>,
+        changed: impl Future<Output = bool>,
         unchanged: impl Future<Output = Option<Trigger>>,
         before: &Before,
     ) -> Result<Option<Task>, Error> {
         let (cancel, refs) = (self.interruption(), self.changed_refs(run.task, before));
-        let ended = agent::run(self.supervisor, store, run, cancel, unchanged, refs).await?;
+        let ended = agent::run(
+            self.supervisor,
+            store,
+            run,
+            cancel,
+            changed,
+            unchanged,
+            refs,
+        )
+        .await?;
         Ok(match (ended.state, ended.retries.failure()) {
             (TaskState::Error, Some(_)) => None,
             _ => Some(ended),
@@ -356,74 +367,56 @@ impl TaskRun<'_> {
     /// task was dropped, and together with the branch if there is none. Returns the
     /// commit that the branch started at, or `None` if the task waits again because the
     /// changes that it needs conflict.
-    async fn open_worktree(
-        &self,
-        task: &Task,
-        history: &Arc<History>,
-    ) -> Result<Option<String>, Error> {
+    async fn open_worktree(&self, task: &Task) -> Result<Option<String>, Error> {
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, task.id);
         let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
-        let (task, history) = (task.clone(), history.clone());
-        let environment = self.daemon_environment.clone();
+        let (task, environment) = (task.clone(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            let found = if task.runs > 1 {
+            // Nothing is found in the first run.
+            let (history, found) = {
                 let _lock = ProjectLock::acquire(&lock)?;
-                history.find_worktree(&git_dir, &task, index, &base)?
-            } else {
-                Found::Nothing
+                let history = unrecorded::complete(store, &git_dir, &task)?;
+                let found = history.find_worktree(&git_dir, &task, index)?;
+                (history, found)
             };
-            let mut created = WorktreeCreated {
-                base_commit: String::new(),
-                contains: Vec::new(),
-                from_github: None,
-            };
-            let starts = Starts {
-                repo: &git_dir,
-                base: &base,
-                environment: &environment,
-            };
-            let mut started = None;
-            match found {
+            let base_commit = match found {
                 Found::Worktree { base_commit } => {
                     if history.has_recorded_worktree() {
                         return Ok(Some(base_commit));
                     }
-                    // The daemon was killed between creating the worktree and recording that.
+                    // The daemon was killed between restoring the worktree and recording that.
                     // Without a record, nobody knows later that the worktree is the task's.
-                    if history.base_commit.is_some() {
-                        created.base_commit = base_commit;
-                        created.contains.clone_from(&history.contains);
-                    } else {
-                        started = Some(starts.find_of_branch(store, &task)?);
-                    }
+                    base_commit
                 }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
-                    created.base_commit = base_commit;
-                    created.contains.clone_from(&history.contains);
+                    base_commit
                 }
-                Found::Nothing => match starts.find(store, &task)? {
-                    Start::Conflict(conflict) => {
-                        store.record_start_conflict(task.id, conflict)?;
-                        return Ok(None);
-                    }
-                    Start::At(built_on) => {
-                        worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
-                        started = Some(built_on);
-                    }
-                },
-            }
-            if let Some(built_on) = &started {
-                created.base_commit.clone_from(&built_on.start);
-                created.contains = task.needs();
-                created.from_github.clone_from(&built_on.from_github);
-            }
-            let base_commit = created.base_commit.clone();
+                Found::Nothing => {
+                    let starts = Starts {
+                        repo: &git_dir,
+                        base: &base,
+                        environment: &environment,
+                    };
+                    let built_on = match starts.find(store, &task)? {
+                        Start::Conflict(conflict) => {
+                            store.record_start_conflict(task.id, conflict)?;
+                            return Ok(None);
+                        }
+                        Start::At(built_on) => built_on,
+                    };
+                    let start = built_on.start.clone();
+                    unrecorded::create(store, &lock, &git_dir, &task, built_on)?;
+                    return Ok(Some(start));
+                }
+            };
+            let created = WorktreeCreated {
+                base_commit: base_commit.clone(),
+                contains: history.contains,
+                from_github: None,
+            };
             store.record_worktree_created(task.id, created)?;
-            if let Some(taken) = started.filter(|it| !it.of.is_empty()) {
-                store.record_changes_taken(task.id, taken)?;
-            }
             Ok(Some(base_commit))
         })
         .await
@@ -561,8 +554,8 @@ impl TaskRun<'_> {
         .await
     }
 
-    /// Keeps the files of the worktree as they are before a conversation, so that
-    /// `changes` can tell what its agent changes.
+    /// Keeps the files of the worktree as they are before the agent starts, so that
+    /// `changes` can tell what it changes.
     async fn watch_changes(
         &self,
         task: &Task,
@@ -586,25 +579,48 @@ impl TaskRun<'_> {
         .expect("keeping the files does not panic")
     }
 
-    /// Whether a conversation about `task` left everything as it was: the worktree is as
+    /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
+    /// whether everything is as it was. A task that was Dropped is dropped again then.
+    async fn left(
+        &self,
+        task: &Task,
+        history: &History,
+        compared: impl Future<Output = Compared>,
+    ) -> Left {
+        let compared = compared.await;
+        match history.if_untouched() {
+            _ if compared == Compared::Changed => Left::Changes,
+            Some(stop) if compared == Compared::Untouched => {
+                Left::Back(Box::new(if stop.to == TaskState::Dropped {
+                    self.drop_again(task, stop).await
+                } else {
+                    Ok(stop)
+                }))
+            }
+            _ => Left::NothingKnown,
+        }
+    }
+
+    /// Whether the agent of `task` left everything as it was: the worktree is as
     /// `changes` kept it, and no ref or setting of the repository changed since `before`.
-    /// What cannot be found out counts as a change.
-    async fn is_untouched(&self, task: &Task, changes: &changes::Shared, before: &Before) -> bool {
-        if !self.has_same_refs(task, before).await {
-            return false;
+    async fn compare(&self, task: &Task, changes: &changes::Shared, before: &Before) -> Compared {
+        // Logged there if it fails.
+        match self.changed_refs(task, before).await {
+            Ok(refs) if refs.changes.is_empty() => {}
+            Ok(_) => return Compared::Changed,
+            Err(_) => return Compared::Unknown,
         }
         let (branch, changes) = (task.branch.clone(), changes.clone());
-        let untouched = spawn_blocking(move || {
+        let compared = spawn_blocking(move || {
             let changes = changes.lock().expect("comparing files does not panic");
-            changes
-                .as_ref()
-                .map_or(Ok(false), |changes| changes.is_untouched(&branch))
+            let changes = changes.as_ref();
+            changes.map_or(Ok(Compared::Unknown), |changes| changes.compare(&branch))
         })
         .await
         .expect("comparing the worktree does not panic");
-        untouched.unwrap_or_else(|error| {
-            tracing::info!(task = %task.id, error = describe(&error), "the task changed");
-            false
+        compared.unwrap_or_else(|error| {
+            tracing::info!(task = %task.id, error = describe(&error), "could not compare the files");
+            Compared::Unknown
         })
     }
 
@@ -632,7 +648,6 @@ impl TaskRun<'_> {
                 repo: &git_dir,
                 index,
                 loaded: &loaded,
-                base: loaded.base_branch(),
                 teardown,
             };
             worktree::drop_again(store, &place, id, stop)

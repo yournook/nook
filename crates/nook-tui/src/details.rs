@@ -765,7 +765,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
     let again = if is_planned {
         "next: the agent, by itself"
     } else if can_start(overview) {
-        "run again and talk go back"
+        "resume, retry, and talk go back"
     } else {
         "retry runs the agent"
     };
@@ -800,7 +800,7 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         TaskState::Failed => ("failed", again),
         TaskState::Error => ("stopped", again),
         TaskState::Cleaned => ("cleaned", ""),
-        TaskState::Dropped => ("dropped", "retry goes on from its branch"),
+        TaskState::Dropped => ("dropped", "resume and retry use its branch"),
         TaskState::Merged => ("merged", ""),
     };
     (name, next.to_owned())

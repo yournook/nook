@@ -125,6 +125,7 @@ pub fn status(
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
+                if_resumed: None,
                 gate_runs_since: None,
                 ..task
             };
@@ -393,6 +394,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         settled_in_run: _,
         began_again: _,
         cannot_resume: _,
+        if_resumed: _,
         gate_runs_since: _,
         checks: _,
         unfinished_checks: _,
@@ -418,10 +420,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs);
     text += &check_sections(details);
-    if !left_running.is_empty() {
-        let rows: Vec<_> = left_running.iter().flat_map(left_rows).collect();
-        text += &section("still ran after its step had ended", &rows);
-    }
+    text += &left_section(left_running);
     text += &made_section(made_by_setup);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
@@ -740,6 +739,15 @@ fn step_name(name: &str, run: u32) -> String {
     }
 }
 
+/// The processes that went on after their step had ended, if there are any.
+fn left_section(left: &[LeftRunning]) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = left.iter().flat_map(left_rows).collect();
+    section("still ran after its step had ended", &rows)
+}
+
 /// The step, the process ID, and the command of each process that a step left.
 fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
     let name = step_name(&left.name, left.run);
@@ -1034,6 +1042,7 @@ mod tests {
         let left = |run, is_cut| AgentReport {
             run,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: None,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -1075,6 +1084,7 @@ mod tests {
         let run = AgentReport {
             run: 1,
             agent: "claude".to_owned(),
+            resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
             added: AgentExtended {

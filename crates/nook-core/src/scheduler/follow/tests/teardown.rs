@@ -9,7 +9,7 @@ use crate::scheduler::fixture::{until, was_woken};
 impl Fixture {
     /// Commits a `nook.toml` that also has `teardown`, in which `HOME` is the directory of the
     /// test, and a variable `DATABASE` that names the task.
-    fn set_teardown(&self, teardown: &str) {
+    pub(super) fn set_teardown(&self, teardown: &str) {
         let teardown = teardown.replace("HOME", self.home.path().to_str().unwrap());
         let settings = self.repo.git(&["show", "main:nook.toml"]);
         self.repo.write_nook_toml(&format!(

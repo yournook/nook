@@ -228,7 +228,7 @@ mod tests {
     fn everything_else_stays_until_the_user_does_something() {
         for stays in [
             Bottom::Wrong("Task 1 was not stopped: it has ended".to_owned()),
-            Bottom::Message("Rejected task 1. t runs the agent again.".to_owned()),
+            Bottom::Message("Rejected task 1. t resumes it, T retries it.".to_owned()),
             Bottom::Leave(LeaveKey::Q),
             Bottom::Find(Field::line()),
             Bottom::Command(Field::line()),

@@ -19,9 +19,9 @@
  ┃│ Log the address of the receiver too                                      │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 18 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
+ ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -246,8 +246,8 @@
 21:54-59 on surface
 21:60-60 on panel
 21:61-61 on surface
-21:62-64 yellow on surface bold
-21:65-70 on surface
+21:62-62 yellow on surface bold
+21:63-70 on surface
 21:71-77 on panel
 21:78-78 green
 22:1-78 green
@@ -287,12 +287,6 @@
 23:62-62 on #e3e5ec
 23:63-63 #cdbc9f on #e3e5ec bold
 23:64-64 on #e3e5ec
-23:65-67 #b0b3be on #e3e5ec
-23:68-68 on #e3e5ec
-23:69-69 on #eceef3
-23:70-70 on #e3e5ec
-23:71-71 #cdbc9f on #e3e5ec bold
-23:72-72 on #e3e5ec
-23:73-76 #b0b3be on #e3e5ec
-23:77-77 on #e3e5ec
-23:78-79 on #eceef3
+23:65-70 #b0b3be on #e3e5ec
+23:71-71 on #e3e5ec
+23:72-79 on #eceef3

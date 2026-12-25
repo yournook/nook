@@ -315,8 +315,8 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
     after_keys("recheck", &TWO, rechecking, "");
     after_keys("drop", &TWO, like_the_pictures, "D");
     after_keys("stop", &TWO, with_chosen(20), "s");
-    after_keys("fix", &ALL, with_chosen(17), "t");
-    after_keys("retry", &TWO, with_chosen(17), "tt");
+    after_keys("fix", &ALL, with_chosen(17), "f");
+    after_keys("retry", &TWO, with_chosen(17), "T");
     after_keys("cancel", &TWO, with_chosen(23), "D");
     after_keys("pull-request", &ALL, with_chosen(11), "p");
     let of_a_retry = |size| pull_request_of_a_retry(Scheme::Dark, size);
@@ -368,14 +368,15 @@ fn in_60_columns_each_dialog_shows_an_error_above_its_buttons() {
         let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
         review_details(Scheme::Dark, size, status)
     };
-    let dialogs: [(&str, &dyn Fn() -> App, &str); 10] = [
+    let dialogs: [(&str, &dyn Fn() -> App, &str); 11] = [
         ("approve", &review, "a"),
         ("reject", &review, "rToo slow"),
         ("new-task", &board, "nFix it"),
         ("drop", &board, "D"),
         ("more-time", &failed, "c"),
-        ("fix", &failed, "t"),
-        ("retry", &failed, "ttTry again"),
+        ("fix", &failed, "f"),
+        ("resume", &failed, "t"),
+        ("retry", &failed, "TTry again"),
         ("pull-request", &passed, "p"),
         ("merge", &ready, "m"),
         ("close", &ready, "X"),
@@ -419,6 +420,14 @@ fn a_long_reason_why_there_is_no_plan_is_whole() {
 #[test]
 fn what_was_asked_has_every_run_and_what_nook_added() {
     golden_screens(&ALL, asked_screens);
+    let narrow = (60, 24);
+    golden_of("asked-resumed", &["dark"], narrow, || {
+        let mut screens = asked_screens(Scheme::Dark, narrow).into_iter();
+        screens
+            .find(|(name, _)| *name == "asked-resumed")
+            .unwrap()
+            .1
+    });
 }
 
 #[test]
@@ -500,7 +509,8 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
 fn the_closed_tasks_are_a_list_over_the_board() {
     after_keys("closed", &ALL, like_the_pictures, "v");
     after_keys("closed-keys", &TWO, like_the_pictures, "v ");
-    after_keys("closed-retry", &TWO, like_the_pictures, "vt");
+    after_keys("closed-resume", &TWO, like_the_pictures, "vt");
+    after_keys("closed-retry", &TWO, like_the_pictures, "vT");
     after_keys("no-closed", &TWO, |_| app(Scheme::Dark, vec![]), "v");
 }
 
@@ -578,7 +588,7 @@ fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
 }
 
 #[test]
-fn a_limit_is_in_the_last_row_and_the_dialog_of_a_retry_warns_of_it() {
+fn a_limit_is_in_the_last_row_and_the_dialogs_that_run_the_agent_again_warn_of_it() {
     let make = |size: (u16, u16)| {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
         let mut app = app(Scheme::Dark, vec![stopped]);
@@ -587,7 +597,37 @@ fn a_limit_is_in_the_last_row_and_the_dialog_of_a_retry_warns_of_it() {
         app
     };
     after_keys("usage-limit", &TWO, make, "");
-    after_keys("usage-limit-retry", &TWO, make, "t");
+    after_keys("usage-limit-resume", &TWO, make, "t");
+    after_keys("usage-limit-retry", &TWO, make, "T");
+}
+
+#[test]
+fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
+    golden_screens(&TWO, resume_screens);
+    let narrow = (60, 24);
+    for (at, (name, _)) in resume_screens(Scheme::Dark, narrow).iter().enumerate() {
+        golden_of(name, &["dark"], narrow, || {
+            resume_screens(Scheme::Dark, narrow).swap_remove(at).1
+        });
+    }
+    // The dialogs at a limit have one text more.
+    let at_limit = || {
+        let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
+        let mut app = app(Scheme::Dark, vec![stopped]);
+        render(&mut app, narrow.0, narrow.1);
+        type_keys(&mut app, "t");
+        app
+    };
+    golden_of("usage-limit-resume", &["dark"], narrow, || {
+        let mut app = at_limit();
+        give_resume(&mut app, None);
+        app
+    });
+    golden_of("usage-limit-resume-gone", &["dark"], narrow, || {
+        let mut app = at_limit();
+        give_resume(&mut app, Some(GONE));
+        app
+    });
 }
 
 #[test]

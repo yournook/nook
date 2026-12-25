@@ -18,6 +18,10 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, repo, succeed};
+use nook_core::event::Event;
+use nook_core::paths::NookDir;
+use nook_core::store::EventStore;
+use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of, wait_until,
     wait_until_exists, write_executable,
@@ -462,6 +466,53 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
     terminal.wait_for_text(LONG, "Project shop");
     terminal.send(b"s\r");
     terminal.wait_for_text(LONG, "The project is now called shops.");
+}
+
+#[test]
+fn a_task_is_resumed_on_another_machine_and_retried_once_its_record_is_gone() {
+    let fixture = Fixture::new();
+    let _stop = fixture.daemon();
+    fixture.run_a_task();
+    let reject = |why| succeed(&fixture.local(&["task", "reject", "1", "--reason", why]));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let store = EventStore::open(&nook, &"app".parse().unwrap()).expect("the store should open");
+    let task = TaskId::new(1).unwrap();
+    let ran = |runs| {
+        wait_until(LONG, || {
+            let task = store.task(task).expect("the task is there");
+            let is_done = task.runs == runs && task.state == TaskState::NeedsReview;
+            is_done.then_some(()).ok_or((task.state, task.runs))
+        });
+    };
+    let terminal = fixture.terminal();
+
+    reject("too slow");
+    terminal.wait_for_text(LONG, "too slow");
+    fixture.agent.will_call(&[bash("echo x > three.txt")]);
+    terminal.send(b"tKeep the name");
+    terminal.wait_for_text(LONG, "The conversation goes on: the agent remembers it.");
+    terminal.wait_for_text(LONG, "Keep the name");
+    terminal.send(b"\r");
+    ran(2);
+    let remembered = fixture.agent.remembered();
+    assert_eq!(remembered.len(), 2, "{remembered:?}");
+    assert!(remembered[1].contains("Keep the name"), "{remembered:?}");
+
+    reject("too long");
+    terminal.wait_for_text(LONG, "too long");
+    let events = store.events(task).expect("the events are read");
+    let record = events.into_iter().rev().find_map(|it| match it.event {
+        Event::SessionReported(reported) => reported.transcript,
+        _ => None,
+    });
+    fs::remove_file(record.expect("the agent named a file")).expect("there was a record");
+    fixture.agent.will_call(&[bash("echo x > four.txt")]);
+    terminal.send(b"t");
+    terminal.wait_for_text(LONG, "It cannot be resumed: the record of its last");
+    terminal.wait_for_text(LONG, "The last attempt was rejected: too long");
+    terminal.send(b"\r");
+    ran(3);
+    assert_eq!(fixture.agent.remembered().len(), 1);
 }
 
 #[test]

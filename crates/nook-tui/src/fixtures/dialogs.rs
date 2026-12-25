@@ -114,6 +114,16 @@ fn without(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     })
 }
 
+/// The dialog of a resume after `keys`, of a task whose conversation is gone.
+fn gone(make: impl Fn(Size) -> App + 'static, keys: &'static str) -> Make {
+    let open = asking(make, keys);
+    Box::new(move |size| {
+        let mut app = open(size);
+        give_resume(&mut app, Some(GONE));
+        app
+    })
+}
+
 /// The dialog of `make` after the daemon refused what it was asked for.
 fn refused(make: Make) -> Make {
     Box::new(move |size| {
@@ -189,11 +199,18 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
         ("stop", after(chosen(20), &["s"])),
         ("drop", after(review, &["D"])),
         ("cancel", after(chosen(23), &["D"])),
-        ("retry", after(failed, &["t", "tTry again"])),
-        ("fix", after(failed, &["t"])),
-        ("fix-asking", asking(failed, "t")),
-        ("fix-no-plan", without(failed, "t")),
-        ("fix-text", after(failed, &["t", "eMore"])),
+        ("resume", after(failed, &["t", "Keep the old name"])),
+        ("resume-asking", asking(failed, "tKeep the old name")),
+        ("resume-no-answer", without(failed, "tKeep the old name")),
+        ("resume-gone", gone(failed, "t")),
+        ("resume-gone-text", gone(failed, "tKeep the old name")),
+        ("resume-refused", gone(review, "t")),
+        ("resume-refused-text", gone(review, "tKeep the old name")),
+        ("retry", after(failed, &["T", "Try again"])),
+        ("fix", after(failed, &["f"])),
+        ("fix-asking", asking(failed, "f")),
+        ("fix-no-plan", without(failed, "f")),
+        ("fix-text", after(failed, &["f", "eMore"])),
         ("new-task", after(chosen(12), &["n"])),
         ("new-task-text", after(chosen(12), &["nFix it"])),
         ("new-task-asking", asking(chosen(12), "n")),
@@ -262,6 +279,7 @@ pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
         "stop",
         "drop",
         "cancel",
+        "resume",
         "retry",
         "fix",
         "fix-text",

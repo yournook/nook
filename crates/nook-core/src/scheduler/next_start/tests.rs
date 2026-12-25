@@ -10,10 +10,10 @@ use nook_test_support::{
 };
 use tokio::task::spawn_blocking;
 
-use super::{NextStart, Planned, auto_retry, sort_out};
+use super::{NextStart, Planned, Runs, auto_retry, sort_out};
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, load_project};
-use crate::event::{Event, StateChanged, TaskCreated, Verdict};
+use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict};
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
 use crate::scheduler::fixture::{App, until};
@@ -23,6 +23,7 @@ use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
+use crate::transition::Trigger;
 
 /// Two retries of everything that is retried at all.
 const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";
@@ -432,6 +433,48 @@ fn an_agent_that_only_talked_so_far_is_not_retried_without_its_text() {
             assert!(why.contains("does not get a prompt when it works alone"));
         }
     }
+}
+
+/// The agent gets the text with the rest, but nobody wrote it for this run.
+#[test]
+fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
+    let app = App::new(
+        "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n",
+    );
+    let record = app.home.path().join("record.jsonl");
+    fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+    let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    let asks = Retry {
+        prompt: Some("left".to_owned()),
+        agent: "fake".to_owned(),
+        interactive: false,
+        fix: Vec::new(),
+    };
+    let first = TaskCreated {
+        agent: Some("fake".to_owned()),
+        ..created("nook/1")
+    };
+    let history = History::read(recorded(vec![
+        Event::TaskCreated(first),
+        Event::ConfigRecorded((&loaded).into()),
+        Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
+        Event::SessionReported(SessionReported {
+            session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
+            transcript: Some(record),
+        }),
+        Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
+        Event::StateChanged(step(TaskState::Error, Trigger::Resume).with_retry(asks)),
+        Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationFailed)),
+    ]));
+    assert_eq!(history.undelivered.last(), Some("left"));
+
+    let retry = auto_retry(&task(TaskState::Error), &history, &loaded.config).unwrap();
+
+    let Runs::Agent(retry, _, goes_on) = retry.runs else {
+        panic!("an agent runs");
+    };
+    assert_eq!((retry.prompt, goes_on), (None, true));
 }
 
 #[tokio::test]

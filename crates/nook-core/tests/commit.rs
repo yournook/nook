@@ -151,6 +151,7 @@ impl Fixture {
             &mut self.store,
             run,
             std::future::pending(),
+            std::future::ready(true),
             std::future::ready(None),
             std::future::ready(Ok(RefsChanged::default())),
         )
@@ -452,6 +453,7 @@ async fn a_title_that_looks_like_a_comment_of_git_is_the_subject() {
 async fn an_agent_that_leaves_the_task_branch_moves_the_task_to_error() {
     for (switch, head) in [
         (["switch", "--create", "other"], "refs/heads/other"),
+        (["switch", "--orphan", "other"], "refs/heads/other"),
         (["switch", "--detach", "HEAD"], "a detached HEAD"),
     ] {
         let mut fixture = Fixture::new(&[]);

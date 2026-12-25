@@ -110,6 +110,10 @@ pub struct StateChanged {
     /// The limit of the plan at which the agent stopped, if that is why the state changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_limit: Option<ReachedLimit>,
+    /// Why nothing came of what the agent was told, if that is so. It then counts as not
+    /// delivered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unused: Option<Unused>,
     /// What went wrong, if the agent could fix that by itself. It is there whether or not
     /// `[retry]` lets it. It is only there if the Git settings were compared after the run, and a
     /// change of them is recorded before this.
@@ -119,6 +123,18 @@ pub struct StateChanged {
     /// that is finished says how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
+}
+
+/// Why nothing came of what an agent was told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unused {
+    /// The agent did not start, and the task went back to where it was. The reason of the
+    /// change says why.
+    NotStarted,
+    /// The agent failed, told Nook of no operation, and changed nothing. Its kind often cannot
+    /// tell Nook of what it does, so nobody knows whether it began.
+    DidNothing,
 }
 
 impl StateChanged {
@@ -132,9 +148,13 @@ impl StateChanged {
     /// Whether the user caused this change, so that it is no news to them: they decided,
     /// they interrupted the task, or they ended a conversation that changed nothing,
     /// after which the task is where it was. `talked` is whether the run was a
-    /// conversation. A fix that changed nothing goes back the same way, and is news.
+    /// conversation. A fix that changed nothing goes back the same way, and is news, and so is
+    /// a conversation that never began.
     #[must_use]
     pub fn is_by_user(&self, talked: bool) -> bool {
+        if self.unused == Some(Unused::NotStarted) {
+            return false;
+        }
         let goes_back = talked && (self.from, self.to) == (TaskState::Running, TaskState::Passed);
         self.decision.is_some() || self.interrupted || self.back_from.is_some() || goes_back
     }
@@ -175,7 +195,7 @@ pub(crate) mod samples {
 
     use nook_agent::{Kind, LimitKind, ReachedLimit};
 
-    use super::{StateChanged, TaskCreated};
+    use super::{StateChanged, TaskCreated, Unused};
     use crate::config::Failure;
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
     use crate::issue::event::samples::sample_blockers;
@@ -213,6 +233,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: Some(sample_limit()),
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -251,6 +272,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -273,6 +295,7 @@ pub(crate) mod samples {
                         timeout: Duration::from_mins(90),
                     }],
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -298,6 +321,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -322,6 +346,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -346,6 +371,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -365,6 +391,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -384,6 +411,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -403,6 +431,7 @@ pub(crate) mod samples {
                     back_from: Some(TaskState::Verifying),
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -427,6 +456,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -446,6 +476,7 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
                 }),
@@ -465,8 +496,25 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    unused: None,
                     failure: None,
                     auto_retry: false,
+                }),
+            ),
+            sample_recorded(
+                34,
+                Event::StateChanged(StateChanged {
+                    unused: Some(Unused::DidNothing),
+                    failure: Some(Failure::Agent),
+                    ..change(TaskState::Running, TaskState::Error, "exited with code 1")
+                }),
+            ),
+            sample_recorded(
+                35,
+                Event::StateChanged(StateChanged {
+                    back_from: Some(TaskState::Verifying),
+                    unused: Some(Unused::NotStarted),
+                    ..change(TaskState::Running, TaskState::Failed, "it did not start")
                 }),
             ),
             sample_recorded(
@@ -490,7 +538,7 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::StateChanged;
+    use super::{StateChanged, Unused};
     use crate::event::Event;
     use crate::store::fixture::{self, Fixture, created, recorded};
     use crate::task::Task;
@@ -514,6 +562,11 @@ mod tests {
         };
         assert!(back.is_by_user(true));
         assert_eq!(back.previous_state(), NeedsReview);
+
+        for (unused, is_by_user) in [(Unused::NotStarted, false), (Unused::DidNothing, true)] {
+            let back = back.clone().with_unused(Some(unused));
+            assert_eq!(back.is_by_user(true), is_by_user, "{unused:?}");
+        }
     }
 
     #[test]

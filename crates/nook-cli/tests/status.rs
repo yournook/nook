@@ -51,6 +51,15 @@ impl Fixture {
         Self { home, repo }
     }
 
+    /// The agents of the tasks that the tests record.
+    fn configure_agents(&self) {
+        let agents = "[[agent]]\nname = \"plain\"\ncommand = \"plain\"\nargs = [\"{prompt}\"]\n\
+                      [[agent]]\nname = \"pstack\"\nkind = \"claude-code\"\ncommand = \"claude\"\n\
+                      args = [\"--print\", \"--\", \"{prompt}\"]\n";
+        self.repo.write_nook_toml(agents);
+        self.repo.commit("configure the agents");
+    }
+
     fn command(&self, args: &[&str]) -> Command {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command
@@ -816,6 +825,7 @@ fn a_database_that_cannot_be_read_stays_as_it_is_and_the_error_says_how_to_go_on
 #[test]
 fn tasks_in_each_state_are_printed_as_text_and_json() {
     let fixture = Fixture::new();
+    fixture.configure_agents();
     let _stop = StopDaemon(&fixture.home);
     let ids = fixture.record_every_state();
 
@@ -862,6 +872,7 @@ const JSON_DOCUMENT: &str = concat!(
 #[test]
 fn the_documented_json_examples_are_the_real_output() {
     let fixture = Fixture::new();
+    fixture.configure_agents();
     let _stop = StopDaemon(&fixture.home);
     fixture.stdout(&["daemon", "start"]);
     // The documented project is shown under a name other than its internal one.

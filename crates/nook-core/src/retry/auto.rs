@@ -352,6 +352,23 @@ mod tests {
     }
 
     #[test]
+    fn a_task_that_never_failed_says_nothing_about_retries() {
+        let mut told = Told(vec![Event::TaskCreated(created("nook/1"))]);
+        let says = |told: &Told| {
+            serde_json::to_string(&told.task())
+                .unwrap()
+                .contains("\"retries\"")
+        };
+        assert!(!says(&told));
+        told.configure(RetryRule {
+            max: 1,
+            wait: Duration::from_secs(60),
+            on: vec![Failure::Agent],
+        });
+        assert!(says(&told));
+    }
+
+    #[test]
     fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
         let mut told = Told::new(2);
         told.check(&["a"]);

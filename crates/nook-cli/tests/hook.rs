@@ -557,9 +557,9 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
 
     let run = fixture.last_run();
 
-    // Nook chooses the ID for Claude Code.
+    // Nook chooses the ID for Claude Code, and Codex one for itself.
     let session = run["session"].as_str().expect("the ID is known").to_owned();
-    assert_eq!(session == "fake", cli != Cli::ClaudeCode, "{session}");
+    assert_eq!(session == "fake", cli == Cli::OpenCode, "{session}");
     let log = &run["operations"]["log"];
     let file = log["file"].as_str().expect("the file is a path");
     let refusal = json!({
@@ -724,11 +724,12 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
 }
 
 fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
-    for runs_hooks in [true, false] {
+    for (runs_hooks, works) in [(true, false), (false, false), (true, true), (false, true)] {
         let fixture = Fixture::with_hooks(cli, runs_hooks);
         let _stop = StopDaemon(&fixture.home);
-        // OpenCode only starts then, and names no conversation.
-        fixture.agent.will_call(&[]);
+        // Without a call, OpenCode only starts, and names no conversation.
+        let work = [bash("echo x >> work")];
+        fixture.agent.will_call(if works { &work } else { &[] });
         fixture.agent.will_fail("failed", "");
         fixture.nook(&["run", "--wait", "do it"], 5);
         let fails_again = |args: &[&str]| {
@@ -742,10 +743,13 @@ fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
         assert_eq!(fails_again(&["--prompt", "add a test"]), "add a test");
 
         // The hook of Claude Code runs unless it did not get to start. That of the others also
-        // needs something of the user.
-        let is_in_doubt = !runs_hooks && cli == Cli::ClaudeCode;
+        // needs something of the user, so there only work says that the agent began.
+        let is_in_doubt = match cli {
+            Cli::ClaudeCode => !runs_hooks,
+            Cli::Codex | Cli::OpenCode => !works,
+        };
         let expected = if is_in_doubt { "add a test" } else { "do it" };
-        assert_eq!(fails_again(&[]), expected, "{runs_hooks}");
+        assert_eq!(fails_again(&[]), expected, "{runs_hooks} {works}");
     }
 }
 
@@ -910,7 +914,9 @@ fn a_run_changes_no_file_of_the_user(cli: Cli) {
     let files = || -> BTreeMap<_, _> {
         let entries = fs::read_dir(&dir).expect("the directory should be read");
         let paths = entries.map(|entry| entry.expect("it is read").path());
+        // There Codex itself keeps its conversations.
         paths
+            .filter(|path| !path.ends_with("sessions"))
             .map(|path| (path.clone(), fs::read(path).expect("it is a file")))
             .collect()
     };

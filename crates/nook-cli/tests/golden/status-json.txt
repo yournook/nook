@@ -403,7 +403,7 @@ $ nook status --json
   ],
   "next": {
     "task": 1,
-    "reason": "the settings of the project cannot be read"
+    "reason": "all 3 slots are in use"
   },
   "issues": null,
   "stop": null
@@ -888,7 +888,7 @@ $ nook status 5 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1009,7 +1009,7 @@ $ nook status 6 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1208,7 +1208,7 @@ $ nook status 7 --json
     "commit": null,
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -1410,7 +1410,7 @@ $ nook status 9 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1607,7 +1607,7 @@ $ nook status 10 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1809,7 +1809,7 @@ $ nook status 11 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2011,7 +2011,7 @@ $ nook status 12 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2172,7 +2172,7 @@ $ nook status 13 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2331,7 +2331,7 @@ $ nook status 14 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -3119,7 +3119,7 @@ $ nook status 19 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3292,7 +3292,7 @@ $ nook status 20 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3472,7 +3472,7 @@ $ nook status 21 --json
     "commit": "c0ffee",
     "runs": 1,
     "back_in_run": null,
-    "cannot_resume": "the settings of its agent are not known",
+    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",

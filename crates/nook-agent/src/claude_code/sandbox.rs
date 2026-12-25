@@ -148,7 +148,7 @@ mod tests {
 
     use super::super::hook::start;
     use super::turn_on;
-    use crate::{Sandbox, StartContext, Temporary};
+    use crate::{Conversation, Sandbox, StartContext, Temporary};
 
     /// The settings `own` with `sandbox`, for an agent whose home does not exist.
     fn turned_on(own: &Value, sandbox: &Sandbox) -> Result<Value, String> {
@@ -219,6 +219,7 @@ mod tests {
                     ("HOME".into(), "/no-home/me".into()),
                     ("PATH".into(), root.join("bin").into()),
                 ]),
+                conversation: Conversation::New("new"),
                 temporary: Some(Temporary {
                     dir: &root.join("link/app/7"),
                     mark: ".mark",

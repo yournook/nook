@@ -3,7 +3,7 @@
  ┃│                                                      │┃
  ┃│ The agent goes on from what is there.                │┃
  ┃│ It gets what you asked for before, and then what yo… │┃
- ┃│ An empty field gives it only the first prompt again. │┃
+ ┃│ An empty field gives it the first prompt, or what n… │┃
  ┃│  Try again                                           │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
@@ -83,15 +83,17 @@
 5:24-24 on panel
 5:25-26 dim on panel
 5:27-27 on panel
-5:28-31 dim on panel
-5:32-32 on panel
-5:33-35 dim on panel
-5:36-36 on panel
-5:37-41 dim on panel
-5:42-42 on panel
-5:43-48 dim on panel
-5:49-49 on panel
-5:50-55 dim on panel
+5:28-30 dim on panel
+5:31-31 on panel
+5:32-36 dim on panel
+5:37-37 on panel
+5:38-44 dim on panel
+5:45-45 on panel
+5:46-47 dim on panel
+5:48-48 on panel
+5:49-52 dim on panel
+5:53-53 on panel
+5:54-55 dim on panel
 5:56-56 on panel
 5:57-57 blue on panel
 5:58-58 red

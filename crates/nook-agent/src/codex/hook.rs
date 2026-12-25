@@ -18,6 +18,7 @@ use crate::{Hook, Message, Operation, Said, StartContext};
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    is_often_silent: true,
 };
 
 /// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts
@@ -248,7 +249,7 @@ mod tests {
 
     use super::HOOK;
     use crate::codex::Codex;
-    use crate::{Adapter as _, Arg, Message, Operation, Said, Start, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Message, Operation, Said, Start, StartContext};
 
     fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
@@ -261,6 +262,7 @@ mod tests {
             worktree: Path::new("/w"),
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
+            conversation: Conversation::New("new"),
         })
     }
 

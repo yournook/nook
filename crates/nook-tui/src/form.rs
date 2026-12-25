@@ -4201,7 +4201,7 @@ mod tests {
         for (prompt, without) in [
             (
                 Some("Fix it"),
-                "An empty field gives it only the first prompt again.",
+                "An empty field gives it the first prompt, or what no agent got yet.",
             ),
             (None, "An empty field gives it no prompt."),
         ] {

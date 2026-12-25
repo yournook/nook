@@ -5,7 +5,7 @@
   │                                                                          │h
   │ The agent goes on from what is there.                                    │h
  ▌│ It gets what you asked for before, and then what you write here.         │m
-  │ An empty field gives it only the first prompt again.                     │h
+  │ An empty field gives it the first prompt, or what no agent got yet.      │h
  W│                                                                          │
   │                                                                          │s
   │                                                                          │m
@@ -75,11 +75,15 @@
 7:13-17 dim
 7:19-23 dim
 7:25-26 dim
-7:28-31 dim
-7:33-35 dim
-7:37-41 dim
-7:43-48 dim
-7:50-55 dim
+7:28-30 dim
+7:32-36 dim
+7:38-44 dim
+7:46-47 dim
+7:49-52 dim
+7:54-55 dim
+7:57-61 dim
+7:63-65 dim
+7:67-70 dim
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold

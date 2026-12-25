@@ -9,7 +9,7 @@
 //! The same table is in `formal/`, where the rules that a task keeps are proved about it, see
 //! `docs/task-model.md`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use nook_agent::ReachedLimit;
 use strum::VariantArray as _;
@@ -19,6 +19,7 @@ use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::queue::Priority;
+use crate::resume::undelivered::is_in_doubt;
 use crate::task::{TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
@@ -415,6 +416,7 @@ impl StateChanged {
             interrupted: trigger == Trigger::Interrupted,
             resumes: matches!(trigger, Trigger::Resume | Trigger::ResumeAtLimit),
             conversation_gone: trigger == Trigger::ConversationGone,
+            agent_in_doubt: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
@@ -435,8 +437,18 @@ impl StateChanged {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             more_time: Vec::new(),
             usage_limit: None,
+        }
+    }
+
+    /// This change, after which nobody can say how far the agent came. `logs` is the directory
+    /// of its run.
+    pub(crate) fn out_of_sight(self, logs: &Path) -> Self {
+        Self {
+            agent_in_doubt: is_in_doubt(logs),
+            ..self
         }
     }
 

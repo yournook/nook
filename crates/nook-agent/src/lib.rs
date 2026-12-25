@@ -21,7 +21,9 @@ mod sandbox;
 pub mod text;
 mod usage;
 
-pub use adapter::{Adapter, Arg, Dialog, Start, StartContext, Step, Temporary, UsageQuery};
+pub use adapter::{
+    Adapter, Arg, Conversation, Dialog, Resume, Start, StartContext, Step, Temporary, UsageQuery,
+};
 pub use kind::{Kind, UnknownKind};
 pub use operation::{Answer, Hook, MCP, Message, Operation, OperationEnd, Refusal, Said, Told};
 pub use sandbox::Sandbox;

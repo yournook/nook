@@ -16,11 +16,13 @@ use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::commit::commit;
 use crate::config::LoadedConfig;
-use crate::event::{PullRequest, StateChanged, WorktreeCreated};
+use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::LeftOut};
+use crate::pull_request::PullRequestStatus;
 use crate::retry::Found;
+use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::{History, Readiness};
 use crate::task::{Task, TaskId, TaskState};
@@ -75,8 +77,6 @@ pub(crate) struct Place<'a> {
     pub(crate) index: PathBuf,
     /// The configuration as it is now.
     pub(crate) loaded: &'a LoadedConfig,
-    /// The branch that a task starts from now.
-    pub(crate) base: &'a str,
     /// What happens before the worktree is removed.
     pub(crate) teardown: Teardown<'a>,
 }
@@ -114,11 +114,10 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
-    let history = store.history(id)?;
     let (outcome, problems) = if task.never_ran() {
         (DropOutcome::Cancelled, Problems::default())
     } else {
-        close_worktree(store, place, &task, &history)?
+        close_worktree(store, place, &task)?
     };
     let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
     let details = outcome.saved().into_iter().chain(problems.details());
@@ -144,8 +143,8 @@ pub(crate) fn drop_again(
     stop: StateChanged,
 ) -> Result<StateChanged, Error> {
     let _lock = ProjectLock::acquire(place.lock)?;
-    let (task, history) = (store.task(id)?, store.history(id)?);
-    let (outcome, problems) = close_worktree(store, place, &task, &history)?;
+    let task = store.task(id)?;
+    let (outcome, problems) = close_worktree(store, place, &task)?;
     let details = outcome.saved().into_iter().chain(problems.details());
     Ok(StateChanged {
         reason: with_details(stop.reason, details),
@@ -160,7 +159,9 @@ pub(crate) fn drop_again(
 /// local base branch does not matter, because it usually lacks the merge.
 ///
 /// Returns `None` and changes nothing if the user has to decide: the task still runs, or
-/// has something else than the commit that Nook pushed last.
+/// has something else than the commit that Nook pushed last. Otherwise `status`, what GitHub said
+/// if that is new, is recorded with the change of the state. Nobody asks about a closed task
+/// again, and those that are built on it wait until GitHub has named the commit of the merge.
 ///
 /// The caller makes sure that no run of the task goes on, and that it does not start
 /// meanwhile.
@@ -174,6 +175,7 @@ pub(crate) fn close_merged(
     id: TaskId,
     pull_request: &PullRequest,
     merged: &str,
+    status: Option<PullRequestStatus>,
 ) -> Result<Option<Task>, Error> {
     // Held until the new state is recorded, so that whoever compares the refs never sees the
     // branch gone and the task still open.
@@ -191,14 +193,13 @@ pub(crate) fn close_merged(
     if was_in_error || merge.is_err() {
         return Ok(None);
     }
-    let history = store.history(id)?;
-    let (outcome, problems) = close_worktree(store, place, &task, &history)?;
+    let (outcome, problems) = close_worktree(store, place, &task)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
     // `was_branch_deleted` needs the problems to be the last.
     let details = outcome.saved().into_iter().chain(kept);
     let reason = with_details(reason, details.chain(problems.details()));
     let change = StateChanged::new(task.state, Trigger::Merge, reason)?;
-    store.change_state(id, change).map(Some)
+    store.record_merged(id, status, change).map(Some)
 }
 
 /// The reason of a task that was closed because `pull_request` was merged, without details.
@@ -254,9 +255,8 @@ fn close_worktree(
     store: &mut EventStore,
     place: &Place<'_>,
     task: &Task,
-    history: &History,
 ) -> Result<(DropOutcome, Problems), Error> {
-    let closed = save_and_remove(store, place, task, history)?;
+    let closed = save_and_remove(store, place, task)?;
     place.teardown.remove_rest(store, task);
     Ok(closed)
 }
@@ -265,8 +265,9 @@ fn save_and_remove(
     store: &mut EventStore,
     place: &Place<'_>,
     task: &Task,
-    history: &History,
 ) -> Result<(DropOutcome, Problems), Error> {
+    // Before anything is removed, because a later run needs what this may record.
+    let history = &unrecorded::complete(store, place.repo, task)?;
     let teardown = Some(&place.teardown);
     let is_listed = has_worktree(place.repo, task)?;
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
@@ -289,7 +290,7 @@ fn save_and_remove(
         return Ok((DropOutcome::NoWorktree, problems));
     }
     let Found::Worktree { base_commit } =
-        history.find_worktree(place.repo, task, place.index.clone(), place.base)?
+        history.find_worktree(place.repo, task, place.index.clone())?
     else {
         return Ok(no_worktree);
     };
@@ -303,15 +304,6 @@ fn save_and_remove(
     not_committed.extend(copies);
     let untracked = check_no_changes(&task.worktree, &not_committed)?;
     let problems = tear_down(store, place.repo, task, &untracked, teardown)?;
-    if history.base_commit.is_none() {
-        // The daemon was killed before it recorded this. A later run needs it.
-        let created = WorktreeCreated {
-            base_commit,
-            contains: Vec::new(),
-            from_github: None,
-        };
-        store.record_worktree_created(task.id, created)?;
-    }
     let saved = recorded.created.then_some(recorded.commit);
     Ok((DropOutcome::WorktreeRemoved { saved }, problems))
 }

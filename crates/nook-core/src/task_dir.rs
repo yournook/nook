@@ -149,7 +149,8 @@ pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Opt
 ///
 /// # Errors
 ///
-/// Fails if the directory of the task cannot be prepared, or if `dir` cannot be moved.
+/// Fails if the directory of the task cannot be prepared, or if `dir` cannot be moved. A link to
+/// a directory cannot, because what it leads to would stay where it is.
 pub(crate) fn take_in(
     nook: &NookDir,
     project: &ProjectName,
@@ -157,6 +158,9 @@ pub(crate) fn take_in(
     dir: &Path,
 ) -> Result<PathBuf, Error> {
     let failed = |error| Error::failed(format!("could not move {}", dir.display()), error);
+    if !is_dir(dir) {
+        return Err(failed(io::ErrorKind::NotADirectory.into()));
+    }
     // A directory that is not writable cannot be moved to another one.
     make_writable(CWD, dir).map_err(|error| failed(error.into()))?;
     let own = create(nook, project, whose)?;

@@ -22,3 +22,20 @@
     ]
   }
 }
+{
+  "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "start_found",
+  "data": {
+    "start": "ba5e2",
+    "of": [
+      {
+        "task": 1,
+        "commit": "c2"
+      }
+    ],
+    "from_github": null
+  }
+}

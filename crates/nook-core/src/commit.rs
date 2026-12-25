@@ -30,9 +30,9 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::config;
-use crate::earlier;
+use crate::earlier::taken::taken_since;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::event::{CommitRecorded, DiffSummary, Event, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
@@ -95,12 +95,16 @@ async fn commit_and_record(
     let history = store.history(task.id)?;
     // The earlier tasks can have changed since the run began.
     let now = store.task(task.id)?;
+    let commits = { store.tasks()?.into_iter() }.map(|it| (it.id, it.commit));
+    let commits = commits.collect();
     let (recorded, summary, taken) = {
         let (git, task, base_commit) = (git.clone(), task.clone(), base_commit.to_owned());
         let diff = diff.to_path_buf();
         let left_out = LeftOut::new(config, history.placed.as_ref());
         spawn_blocking(move || {
-            let taken = earlier::taken_since(&git, &now, &history, &base_commit)?;
+            // Before anything else, because another branch can be one without a commit.
+            git.ensure_on_branch(&task.branch)?;
+            let taken = taken_since(&git, &now, &commits, &history, &base_commit)?;
             let mut bases = history.bases;
             bases.add(taken.as_ref().and_then(|taken| taken.from_github.clone()));
             let start = taken.as_ref().map_or(&base_commit, |taken| &taken.start);
@@ -126,11 +130,11 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
-    if let Some(taken) = taken {
-        store.record_changes_taken(task.id, taken)?;
-    }
-    store.record_commit(task.id, recorded.clone())?;
-    store.record_diff_summary(task.id, summary.clone())?;
+    // Together, because each of them is wrong about the task without the others.
+    let mut events: Vec<Event> = taken.map(Event::ChangesTaken).into_iter().collect();
+    events.push(Event::CommitRecorded(recorded.clone()));
+    events.push(Event::DiffSummaryRecorded(summary.clone()));
+    store.record_if(task.id, events, |_| true)?;
     Ok((recorded, summary))
 }
 

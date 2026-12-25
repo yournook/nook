@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use tokio::process::Command;
 use tokio::runtime::Handle;
 
+use super::away;
 use super::clean::{check_no_changes, remove_worktree};
 use super::protocol::Problems;
-use super::remove_listed;
 use super::rest::Keeper;
 use crate::Error;
 use crate::config;
@@ -75,16 +75,17 @@ pub(super) fn tear_down(
     let worktree = &task.worktree;
     let keeper = teardown.map(|teardown| teardown.keeper(task));
     let remove = || remove_worktree(repo, worktree, untracked_prepared, keeper);
-    let without_command = |left| Problems {
-        teardown_failure: None,
-        left,
-    };
     let Some(teardown) = teardown else {
-        return remove().map(without_command);
+        return remove().map(|left| Problems {
+            teardown_failure: None,
+            left,
+        });
     };
     if !worktree.exists() {
         let left = remove()?;
-        let why = "the teardown did not run, because the directory of the worktree was gone";
+        // It can have run before, if Nook was killed while it removed the worktree.
+        let why =
+            "the teardown did not run this time, because the directory of the worktree was gone";
         let teardown_failure = teardown.config.as_ref().map(|_| why.to_owned());
         return Ok(Problems {
             teardown_failure,
@@ -92,14 +93,17 @@ pub(super) fn tear_down(
         });
     }
     check_removable(worktree, untracked_prepared)?;
-    let Some(config) = &teardown.config else {
-        teardown.empty(store, task);
-        return remove().map(without_command);
+    let teardown_failure = match &teardown.config {
+        Some(config) => teardown.run(config, store, task)?,
+        None => None,
     };
-    let teardown_failure = teardown.run(config, store, task)?;
     teardown.empty(store, task);
-    // Everything of the task is committed, so only what the teardown left is lost.
-    let left = remove_listed(repo, &["--force"], worktree, keeper)?;
+    if teardown.config.is_none() {
+        // Somebody can have written in it meanwhile. After a teardown, everything of the task is
+        // committed, so only what that left is lost.
+        check_removable(worktree, untracked_prepared)?;
+    }
+    let left = away::remove(repo, worktree, teardown.keeper(task))?;
     Ok(Problems {
         teardown_failure,
         left,

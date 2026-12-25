@@ -1632,21 +1632,35 @@ mod tests {
     }
 
     #[test]
-    fn a_merged_task_has_nothing_to_talk_about() {
-        let merged = Task {
-            previous_state: Some(TaskState::Passed),
-            ..task(6, TaskState::Merged, "PR #38", 60)
-        };
-        let mut app = app(Scheme::Plain, vec![merged]);
-        render(&mut app, SIZE.0, SIZE.1);
-        press(&mut app, KeyCode::Char('v'));
-        press(&mut app, KeyCode::Enter);
+    fn a_task_without_a_worktree_has_nothing_to_talk_about() {
+        for (state, said) in [
+            (
+                TaskState::Merged,
+                "Task 6 was merged, so its worktree is gone.",
+            ),
+            (
+                TaskState::Cleaned,
+                "Task 6 is cleaned, so its worktree is gone.",
+            ),
+            (
+                TaskState::Dropped,
+                "Task 6 is dropped, so its worktree is gone. t resumes it, T retries it.",
+            ),
+        ] {
+            let closed = Task {
+                previous_state: Some(TaskState::Passed),
+                ..task(6, state, "PR #38", 60)
+            };
+            let mut app = app(Scheme::Plain, vec![closed]);
+            render(&mut app, SIZE.0, SIZE.1);
+            press(&mut app, KeyCode::Char('v'));
+            press(&mut app, KeyCode::Enter);
 
-        press(&mut app, KeyCode::Char('i'));
+            press(&mut app, KeyCode::Char('i'));
 
-        assert_eq!(started(&mut app), []);
-        let said = Bottom::Wrong("Task 6 was merged, so its worktree is gone.".to_owned());
-        assert_eq!(app.bottom, said);
+            assert_eq!(started(&mut app), []);
+            assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+        }
     }
 
     #[test]

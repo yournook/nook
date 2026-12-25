@@ -94,7 +94,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
@@ -180,7 +193,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "branch_deleted",
@@ -266,7 +292,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -358,7 +397,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -446,7 +498,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "nothing_found",
@@ -532,11 +597,25 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
-  "teardown_failure": "the teardown exited with code 1, see its log"
+  "teardown_failure": "the teardown exited with code 1, see its log",
+  "left": "Nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -618,7 +697,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -626,7 +718,8 @@
       "saved": null
     }
   },
-  "teardown_failure": "the teardown exited with code 1, see its log"
+  "teardown_failure": "the teardown exited with code 1, see its log",
+  "left": "Nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -708,7 +801,20 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -716,7 +822,8 @@
       "saved": "1f3c"
     }
   },
-  "teardown_failure": "the teardown exited with code 1, see its log"
+  "teardown_failure": "the teardown exited with code 1, see its log",
+  "left": "Nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -798,11 +905,25 @@
         3
       ]
     },
-    "activity": null
+    "activity": null,
+    "auto_retries": {
+      "had": 1,
+      "left": 1,
+      "same_gate": "test"
+    },
+    "next_start": {
+      "at_ms": 1700000060123,
+      "why": "auto_retry"
+    },
+    "start_failed": {
+      "why": "auto_retry",
+      "detail": "the worktree is gone"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "no_worktree",
-  "teardown_failure": "the teardown exited with code 1, see its log"
+  "teardown_failure": "the teardown exited with code 1, see its log",
+  "left": "Nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "event",

@@ -29,7 +29,10 @@ If the command fails, for example because the task does not exist, it prints not
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     },
     {
       "id": 2,
@@ -42,7 +45,10 @@ If the command fails, for example because the task does not exist, it prints not
       "about_earlier": null,
       "priority": "normal",
       "turn": null,
-      "activity": null
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null
     }
   ],
   "next": null,
@@ -68,6 +74,9 @@ If the command fails, for example because the task does not exist, it prints not
 | `priority` | string | The priority that the user or [the labels of its issue](terminal-ui/issues.md#labels-for-the-priority) gave the task: `urgent`, `normal`, or `low`. |
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
+| [`auto_retries`](status-json/next-start.md) | object or null | How many times Nook has retried the task by itself, and how many more its settings allow. Null if they allow none. |
+| [`next_start`](status-json/next-start.md) | object or null | When and why Nook starts a task that has failed again by itself, or null if it does not. |
+| [`start_failed`](status-json/next-start.md) | object or null | Why Nook could not start the task by itself when that was due, or null if that did not happen. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
@@ -115,6 +124,9 @@ If the command fails, for example because the task does not exist, it prints not
     "priority": "normal",
     "turn": null,
     "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -279,6 +291,7 @@ If the command fails, for example because the task does not exist, it prints not
     },
     "pull_request_unreachable": null,
     "push_failed": null,
+    "issue_write_failed": null,
     "left_running": [
       {
         "step": "check-1",
@@ -325,22 +338,22 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, and `activity` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, and `start_failed` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `worktree` | string | The worktree directory. It does not exist before the task has started or after the task was merged, cleaned, or dropped. |
 | `agent` | string | The name of the agent of its last run, in `nook.toml` or `~/.nook/nook.toml`. |
 | `interactive` | boolean | Whether the user talks to the agent on a terminal in its last run, as with `nook run --interactive` or in a conversation about a task that has stopped. |
-| `prompt` | string or null | What the user wrote for the last run of the agent. For a retry with a text, only that text, and for a retry without one, the first prompt again. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt. |
+| `prompt` | string or null | What the user wrote for the last run of the agent. For a retry with a text, only that text, and for a retry without one, the first prompt again. For a conversation about a task that has stopped, the same as for the run before. Or null if an interactive agent runs without a prompt, and for an [automatic retry](resume.md#automatic-retries). |
 | `issue` | object or null | The issue on GitHub that the task was made from, or null if there is none. |
 | `issue_change` | object | What has changed on GitHub since the task got the `issue`. Nook looks only while it [reads the issues with the label](terminal-ui/issues.md#tasks-from-a-label), and not after the task is closed. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. Null before the agent starts, and for an interactive agent without a prompt. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. For an automatic retry, what Nook told the agent about the failure. Null before the agent starts, and for an interactive agent without a prompt. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
@@ -354,6 +367,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
+| `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
@@ -423,7 +437,10 @@ Each item of `logs`:
     "about_earlier": null,
     "priority": "normal",
     "turn": null,
-    "activity": null
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null
   },
   "pull_request": {
     "number": 1,

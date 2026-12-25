@@ -64,7 +64,7 @@ impl Mark {
 
 /// Opens the record at `path`, or gives `None` if that is no file. The agent chose the path, and
 /// opening a pipe would wait for a writer.
-pub(super) fn open(path: &Path) -> io::Result<Option<File>> {
+pub(crate) fn open(path: &Path) -> io::Result<Option<File>> {
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(OFlags::NONBLOCK.bits().cast_signed())

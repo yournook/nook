@@ -75,7 +75,7 @@ impl Scheduler {
                 };
                 Ok(Again {
                     reason: format!("the user asked for a fix: {}", what.join("; ")),
-                    runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit)),
+                    runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit), false),
                 })
             })
         })

@@ -9,6 +9,7 @@ use std::time::SystemTime;
 
 use nook_core::activity::Activity;
 use nook_core::event::MadeEntry;
+use nook_core::next_start::NextStart;
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
@@ -49,6 +50,18 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
 pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
     let quiet = activity?.quiet_for(now)?;
     Some(format!("quiet {}", age(now - quiet, now)))
+}
+
+/// What Nook starts by itself next, and in how long: `retry in 40s`. It is `retry due` once
+/// that is over, for example while the project is stopped.
+#[must_use]
+pub fn next_start(next: NextStart, now: SystemTime) -> String {
+    let what = next.why.describe();
+    if next.at > now {
+        format!("{what} in {}", age(now, next.at))
+    } else {
+        format!("{what} due")
+    }
 }
 
 /// `text` on one line.
@@ -134,8 +147,22 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
+    use nook_core::next_start::{NextStart, StartReason};
 
-    use super::{age, everything, lines, one_line, quiet};
+    use super::{age, everything, lines, next_start, one_line, quiet};
+
+    #[test]
+    fn a_retry_says_in_how_long_it_starts_or_that_it_is_due() {
+        let now = UNIX_EPOCH + Duration::from_hours(1);
+        let said = |at| {
+            let why = StartReason::AutoRetry;
+            next_start(NextStart { at, why }, now)
+        };
+        assert_eq!(said(now + Duration::from_secs(40)), "retry in 40s");
+        assert_eq!(said(now + Duration::from_secs(150)), "retry in 2m");
+        assert_eq!(said(now), "retry due");
+        assert_eq!(said(UNIX_EPOCH), "retry due");
+    }
 
     #[test]
     fn an_age_is_in_the_largest_whole_unit() {

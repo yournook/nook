@@ -37,7 +37,7 @@ use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
 use crate::resume;
-use crate::retry::Found;
+use crate::retry::{self, Found};
 use crate::start::{Start, Starts};
 use crate::stop;
 use crate::store::{EventStore, Stores};
@@ -125,7 +125,7 @@ impl TaskRun<'_> {
         let mut loaded = history.settings(&self.loaded);
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        let prompt = self.prompt(task, &history, &events)?;
+        let (prompt, if_gone) = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
@@ -140,11 +140,7 @@ impl TaskRun<'_> {
         let Some(base_commit) = self.open_worktree(task, &history).await? else {
             return Ok(());
         };
-        if history.is_ready() {
-            self.set_up_again(store, task, &loaded).await?;
-        } else {
-            self.prepare(store, task, &history).await?;
-        }
+        self.make_ready(store, task, &history, &loaded).await?;
         // Before the repository is looked at, because a person may change its settings while the
         // project is stopped. The agent would be blamed for that.
         let cancel = pin!(self.interruption());
@@ -180,27 +176,30 @@ impl TaskRun<'_> {
             agent,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
+            if_gone: if_gone.as_deref(),
             environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
             refs: &before.heard,
             watch: &watch,
         };
-        let cancel = self.interruption();
-        let supervisor = self.supervisor;
         let compared = Box::pin(self.compare(task, changes, &before));
         let ended = if let Some(host) = host {
+            let (supervisor, cancel) = (self.supervisor, self.interruption());
             let left = self.left(task, &history, compared);
-            agent::converse(supervisor, store, run, host, cancel, left, unchanged).await?
+            let conversation =
+                agent::converse(supervisor, store, run, host, cancel, left, unchanged);
+            Box::pin(conversation).await.map(Some)
         } else {
             let is_changed = async { compared.await == Compared::Changed };
-            agent::run(supervisor, store, run, cancel, is_changed, unchanged).await?
+            let work = self.run_alone(store, run, is_changed, unchanged, &before);
+            Box::pin(work).await
         };
-        if ended.state == TaskState::Dropped {
-            // Its worktree is gone, and with it the settings to compare. They were compared
-            // before it was removed.
+        let Some(ended) = ended?.filter(|ended| ended.state != TaskState::Dropped) else {
+            // The worktree of a dropped one is gone, and with it the settings to compare. They
+            // were compared before it was removed.
             return Ok(());
-        }
+        };
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
@@ -219,16 +218,68 @@ impl TaskRun<'_> {
         Ok(())
     }
 
+    /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.
+    async fn make_ready(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        history: &History,
+        loaded: &LoadedConfig,
+    ) -> Result<(), Error> {
+        if history.is_ready() {
+            self.set_up_again(store, task, loaded).await
+        } else {
+            self.prepare(store, task, history).await
+        }
+    }
+
+    /// Runs an agent to whom nobody talks. `changed` and `unchanged` are as for [`agent::run`]. Returns the task
+    /// as it is then, or `None` if a failure of the agent ended the run: what changed since
+    /// `before` was recorded before the failure, so nothing is left to do.
+    async fn run_alone(
+        &self,
+        store: &mut EventStore,
+        run: AgentRun<'_>,
+        changed: impl Future<Output = bool>,
+        unchanged: impl Future<Output = Option<Trigger>>,
+        before: &Before,
+    ) -> Result<Option<Task>, Error> {
+        let (cancel, refs) = (self.interruption(), self.changed_refs(run.task, before));
+        let ended = agent::run(
+            self.supervisor,
+            store,
+            run,
+            cancel,
+            changed,
+            unchanged,
+            refs,
+        )
+        .await?;
+        Ok(match (ended.state, ended.retries.failure()) {
+            (TaskState::Error, Some(_)) => None,
+            _ => Some(ended),
+        })
+    }
+
     /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
-    /// says it on the terminal.
+    /// says it on the terminal. The second is what it is told in a new conversation if the one in
+    /// which it goes on is gone, or `None` if the user decides then.
     fn prompt(
         &self,
         task: &Task,
         history: &History,
         events: &[RecordedEvent],
-    ) -> Result<Option<String>, Error> {
+    ) -> Result<(Option<String>, Option<String>), Error> {
         let logs = self.nook.task_logs(self.project, task.id);
-        let prompt = if history.goes_on_in().is_some() {
+        let goes_on = history.goes_on_in().is_some();
+        if let Some(opening) = retry::opening::opening(task, &logs, events) {
+            return Ok(if goes_on {
+                (Some(opening.goes_on), Some(opening.starts_anew))
+            } else {
+                (Some(opening.starts_anew), None)
+            });
+        }
+        let prompt = if goes_on {
             resume::opening(task, &logs, events)
         } else {
             conversation::opening(task, &logs, events).or_else(|| history.prompt())
@@ -237,7 +288,7 @@ impl TaskRun<'_> {
             let id = task.id;
             return Err(Error::other(format!("task {id} has no recorded prompt")));
         }
-        Ok(prompt)
+        Ok((prompt, None))
     }
 
     /// Runs the checks again on the commit that the last run verified, as the

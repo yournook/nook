@@ -33,9 +33,11 @@ pub use crate::decision::event::*;
 pub use crate::earlier::event::*;
 use crate::issue::Issue;
 pub use crate::issue::event::*;
+pub use crate::judgment::NOTHING_CHECKED;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
 pub use crate::left::event::*;
+pub use crate::next_start::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
 pub use crate::operation::event::*;
@@ -94,6 +96,7 @@ pub enum Event {
     ChangesTaken(BuiltOn),
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
+    StartFailed(StartFailed),
 }
 
 /// An event as stored.

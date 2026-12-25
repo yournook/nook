@@ -1,6 +1,8 @@
 //! Turning the TOML of a `nook.toml` into [`Settings`], or into a list of every
 //! problem in it.
 
+mod retry;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -19,6 +21,8 @@ use super::{
 use crate::limit;
 use crate::update::Update;
 
+pub(super) use retry::RetrySettings;
+
 /// The keys of `[forbid_default]`.
 const DEFAULTS: [(&str, DefaultRule); 3] = [
     ("git_push", DefaultRule::GitPush),
@@ -35,7 +39,12 @@ const AGENT_IS_A_LIST: &str =
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
      keep its keys";
 
-const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+/// Said of a setting that a project cannot have, because it is for the program in front of the
+/// user. That reads it on their own machine, also if the daemon is on another one.
+pub const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+
+const IS_FOR_ALL_AGENTS: &str =
+    "is for the agents of every project, so it can only be set in ~/.nook/nook.toml";
 
 const IS_FOR_ALL_PROJECTS: &str =
     "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
@@ -108,6 +117,7 @@ impl Reader {
                 "risk",
                 "pull_request",
                 "github",
+                "retry",
                 "worktree",
                 "env",
                 "notify",
@@ -127,6 +137,7 @@ impl Reader {
             risk: self.risk(root),
             auto_pull_request: self.auto_pull_request(root),
             github_issues: self.github_issues(root),
+            retry: self.retry(root),
             worktree: self.worktree(root),
             env: self.env(root),
             notify: self.notify(root),
@@ -385,7 +396,8 @@ impl Reader {
                 reason: self.required_text(Some(table), &path, "reason"),
             })
             .collect();
-        let table = self.personal(root, "forbid_default", &DEFAULTS.map(|(key, _)| key));
+        let known = DEFAULTS.map(|(key, _)| key);
+        let table = self.only_home(root, "forbid_default", &known, IS_FOR_ALL_AGENTS);
         let mut off = Vec::new();
         for (key, rule) in DEFAULTS {
             let is_on = self.get(table, "forbid_default", key, "a boolean", Value::as_bool);
@@ -440,8 +452,11 @@ impl Reader {
         let path = "github.issues";
         let table = self.table(github, "github", "issues");
         let known = ["sync", "label", "urgent_label", "low_label", "agent"];
-        self.unknown_keys(table, path, &known);
+        let written = ["write", "write_labels"];
+        self.unknown_keys(table, path, &[&known[..], &written].concat());
         IssueSettings {
+            write: self.get(table, path, "write", "a boolean", Value::as_bool),
+            write_labels: self.get(table, path, "write_labels", "a boolean", Value::as_bool),
             sync: self.get(table, path, "sync", "a boolean", Value::as_bool),
             label: self.text(table, path, "label"),
             urgent_label: self.text(table, path, "urgent_label"),
@@ -484,9 +499,20 @@ impl Reader {
         }
     }
 
-    /// The section `name`, which only `~/.nook/nook.toml` can have. In the file of a
-    /// repository, each of its keys is reported.
+    /// The section `name` for the program in front of the user.
     fn personal<'a>(&mut self, root: &'a Table, name: &str, known: &[&str]) -> Option<&'a Table> {
+        self.only_home(root, name, known, IS_PERSONAL)
+    }
+
+    /// The section `name`, which only `~/.nook/nook.toml` can have, as `why` says. In the file
+    /// of a repository, each of its keys is reported.
+    fn only_home<'a>(
+        &mut self,
+        root: &'a Table,
+        name: &str,
+        known: &[&str],
+        why: &str,
+    ) -> Option<&'a Table> {
         if self.file == ConfigFile::Project {
             let keys = match root.get(name)? {
                 Value::Table(table) => table.keys().cloned().collect(),
@@ -497,7 +523,7 @@ impl Reader {
                 paths.push(name.to_owned());
             }
             for path in paths {
-                self.issue(path, IS_PERSONAL);
+                self.issue(path, why);
             }
             return None;
         }

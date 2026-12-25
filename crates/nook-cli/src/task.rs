@@ -340,12 +340,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 note,
             };
             match here.connection.request(&request)? {
-                Response::TaskDropped(Ended {
-                    task,
-                    worktree,
-                    outcome,
-                    teardown_failure,
-                }) => print_ended(&drop_summary(&task, &worktree, &outcome), teardown_failure),
+                Response::TaskDropped(ended) => print_ended(&ended, drop_summary),
                 other => return Err(client::unexpected(other)),
             }
         }
@@ -354,12 +349,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 .connection
                 .request(&Request::CleanTask { project, task: id })?
             {
-                Response::TaskCleaned(Ended {
-                    task,
-                    worktree,
-                    outcome,
-                    teardown_failure,
-                }) => print_ended(&clean_summary(&task, &worktree, &outcome), teardown_failure),
+                Response::TaskCleaned(ended) => print_ended(&ended, clean_summary),
                 other => return Err(client::unexpected(other)),
             }
         }
@@ -578,14 +568,18 @@ fn with_more_time(
 }
 
 /// Prints the `summary` of how a task was closed, and warns on the standard error if its
-/// teardown did not succeed. The task is closed all the same, so the command succeeds.
-fn print_ended(summary: &str, teardown_failure: Option<String>) {
-    print!("{summary}");
-    if let Some(failure) = teardown_failure {
+/// teardown did not succeed or files are left. The task is closed all the same, so the command
+/// succeeds.
+fn print_ended<O>(ended: &Ended<O>, summary: impl Fn(&TaskReport, &Path, &O) -> String) {
+    print!("{}", summary(&ended.task, &ended.worktree, &ended.outcome));
+    if let Some(failure) = &ended.teardown_failure {
         eprintln!(
             "warning: {}; what it should delete may still be there",
-            one_line(&failure)
+            one_line(failure)
         );
+    }
+    if let Some(left) = &ended.left {
+        eprintln!("warning: {}", one_line(left));
     }
 }
 

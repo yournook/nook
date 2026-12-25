@@ -46,7 +46,6 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::branch::resolve_branch;
-use crate::delete::remove_all;
 use crate::git::{Git, Hooks, git};
 use crate::lock::ProjectLock;
 use crate::private;
@@ -58,6 +57,7 @@ pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
+pub(crate) mod rest;
 mod teardown;
 mod tracked;
 
@@ -68,6 +68,7 @@ pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branc
 pub use prepare::{Preparation, prepare};
 pub(crate) use prepare::{place_files, set_up_again};
 pub use protocol::Ended;
+use rest::Keeper;
 pub use teardown::Teardown;
 
 /// Creates the branch and the worktree of `task`, starting at the local
@@ -182,41 +183,48 @@ pub(crate) fn create_detached(
 }
 
 /// Makes the repository forget the `worktree` that [`create_detached`] made, however far it
-/// got, and deletes it with all that is in it. Does nothing if Git does not know it.
+/// got, and deletes it with all that is in it. Does nothing if Git does not know it. Returns what
+/// could not be deleted, see [`rest::delete`].
 ///
 /// # Errors
 ///
 /// Fails if the project lock cannot be taken, if the path is not UTF-8, and if git cannot be
 /// run or fails.
-pub(crate) fn remove_detached(lock: &Path, repo: &Path, worktree: &Path) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire(lock)?;
+pub(crate) fn remove_detached(
+    repo: &Path,
+    worktree: &Path,
+    keeper: Keeper<'_>,
+) -> Result<Option<String>, Error> {
+    let _lock = ProjectLock::acquire(&keeper.nook.project_lock(keeper.project))?;
     if !clean::is_listed(repo, worktree)? {
-        return Ok(());
+        return Ok(None);
     }
     // Git locks a worktree while it creates it, and only the second `--force` is for that.
-    remove_listed(repo, &["--force", "--force"], worktree)
+    remove_listed(repo, &["--force", "--force"], worktree, Some(keeper))
 }
 
 /// Runs `git worktree remove` for `worktree` with `options`. The caller holds the
-/// [`ProjectLock`].
-///
-/// Git cannot delete what is in a read-only directory, such as the modules that Go downloads.
-/// It forgets the worktree all the same, and the next try would fail because of that. So the
-/// rest is deleted here.
-fn remove_listed(repo: &Path, options: &[&str], worktree: &Path) -> Result<(), Error> {
+/// [`ProjectLock`]. What Git cannot delete of a worktree that it has forgotten is deleted here.
+/// Returns what is left even then, see [`rest::delete`].
+fn remove_listed(
+    repo: &Path,
+    options: &[&str],
+    worktree: &Path,
+    keeper: Option<Keeper<'_>>,
+) -> Result<Option<String>, Error> {
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let was_listed = clean::is_listed(repo, worktree)?;
     let removed = git(repo, ["worktree", "remove"]).args(options).args([name]);
     let Err(error) = removed.run() else {
-        return Ok(());
+        return Ok(None);
     };
     // Git refused to remove it, or it is none of the repository.
     if !was_listed || clean::is_listed(repo, worktree)? {
         return Err(error);
     }
-    remove_all(worktree).map_err(|error| Error::failed(format!("could not delete {name}"), error))
+    Ok(rest::delete(worktree, keeper))
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was
@@ -249,7 +257,7 @@ mod tests {
         std::fs::write(unknown.join("file"), "x").unwrap();
 
         for worktree in [locked, unknown] {
-            remove_listed(repo.path(), &["--force"], &worktree).unwrap_err();
+            remove_listed(repo.path(), &["--force"], &worktree, None).unwrap_err();
             assert!(worktree.join("file").exists(), "{}", worktree.display());
         }
     }

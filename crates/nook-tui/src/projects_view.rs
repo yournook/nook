@@ -6,6 +6,7 @@ use ratatui::style::Modifier;
 
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
+use crate::machine::Machine;
 use crate::parts::{Button, columns, scrolled};
 use crate::projects::LIST_WIDTH;
 use crate::space::Space;
@@ -14,7 +15,8 @@ use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
 use crate::view::more;
 
-/// The rows above the first project: an empty one, the heading, and an empty one.
+/// The rows above the first project: one that is empty or names another machine, the heading,
+/// and an empty one.
 const ABOVE_PROJECTS: u16 = 3;
 
 /// The rows that a project takes, and the empty one after them.
@@ -97,9 +99,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     ui.hits.push((add, Does::AddProject));
     add.take_left(NUMBER_AT);
     ui.put(add, "+ add a project", dim);
-    let mut heading = list.take_top(ABOVE_PROJECTS).row(1);
-    heading.take_left(NUMBER_AT);
-    ui.put(heading, "Projects", theme.bold(Hue::Mauve));
+    let mut above = list.take_top(ABOVE_PROJECTS);
+    above.take_left(NUMBER_AT);
+    if let Some(machine) = app.machine.name() {
+        ui.put(above.row(0), &machine, theme.bold(Hue::Blue));
+    }
+    ui.put(above.row(1), "Projects", theme.bold(Hue::Mauve));
 
     let room = usize::from(list.height);
     let total = app.spaces.len();
@@ -117,7 +122,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
         ui.hits.push((row.intersection(list), shows));
         let is_shown = at == app.spaces.position();
         ui.row_ground(row, is_shown);
-        project(&mut ui, row, (at + 1, space), (is_shown, has_keys));
+        let marks = (is_shown, has_keys);
+        project(&mut ui, row, (at + 1, space), marks, &app.machine);
         y += PROJECT_ROWS + 1;
     }
     if visible < total {
@@ -133,6 +139,7 @@ fn project(
     row: Rect,
     (number, space): (usize, &Space),
     (is_shown, has_keys): (bool, bool),
+    machine: &Machine,
 ) {
     let theme = ui.theme();
     let canvas = &mut ui.canvas;
@@ -155,7 +162,7 @@ fn project(
     // A project that lost its connection keeps its last counts, and says so with
     // a mark after its name. A stopped one has a mark there too.
     let is_stale =
-        matches!(space.link, Link::Lost(_) | Link::OtherVersion) && !space.counts().is_zero();
+        !matches!(space.link, Link::Connecting | Link::Live) && !space.counts().is_zero();
     let marks = [
         (is_stale, "!", Hue::Red),
         (space.live.stop().is_some(), "■", Hue::Yellow),
@@ -179,11 +186,11 @@ fn project(
         width: row.width.saturating_sub(NAME_AT),
         height: 1,
     };
-    say_counts(canvas, theme, counts, space);
+    say_counts(canvas, theme, counts, space, machine);
 }
 
 /// How many tasks of a project are in each group, or why it cannot say.
-fn say_counts(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, space: &Space) {
+fn say_counts(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, space: &Space, machine: &Machine) {
     let counts = space.counts();
     let dim = theme.fg(Hue::Dim);
     let has_counts = !counts.is_zero();
@@ -192,6 +199,7 @@ fn say_counts(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, space: &Space) 
         Link::Lost(_) | Link::OtherVersion if !has_counts => {
             Some(("connection lost", theme.fg(Hue::Red)))
         }
+        Link::Refused(_) if !has_counts => Some((machine.not_followed(), theme.fg(Hue::Red))),
         Link::Live if !has_counts => Some(("no open tasks", dim)),
         _ => None,
     };

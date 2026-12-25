@@ -656,6 +656,47 @@ fn the_other_tab_works(set_up: impl FnOnce(&Fixture), says: &str) {
 }
 
 #[test]
+fn the_daemon_writes_the_state_to_the_issue_and_the_status_says_why_it_could_not() {
+    let fixture = Fixture::new();
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(settings, "[github.issues]\nwrite = true\n").unwrap();
+    let issue = (52, "Limit the login", "", &[][..]);
+    fixture.github.set_issues(&[issue]);
+    fixture.github.refuse_comments(Some("This issue is locked"));
+    let mut start = fixture.command(&["daemon", "start"]);
+    let started = start.env("NOOK_FOLLOW_EVERY_MS", "50").status();
+    assert!(started.expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.nook(&["run", "--issue", "52"]);
+    fixture.passed();
+    let why = "This issue is locked (HTTP 403)";
+    wait_until(LONG, || {
+        let status = fixture.nook(&["status", "1"]);
+        let mut rows = status.lines().map(str::trim);
+        let row = rows.find_map(|row| row.strip_prefix("not on issue"));
+        let is_said = row.is_some_and(|row| row.trim() == why);
+        is_said.then_some(()).ok_or(status)
+    });
+    let status: Value = serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).unwrap();
+    assert_eq!(status["task"]["issue_write_failed"], why);
+    assert_eq!(status["task"]["state"], "passed");
+
+    fixture.github.refuse_comments(None);
+    wait_until(LONG, || {
+        let comments = fixture.github.issue_comments(52);
+        let texts: Vec<_> = comments.into_values().collect();
+        let is_written = texts.len() == 1 && texts[0].ends_with("**Nook, task 1:** passed");
+        is_written.then_some(()).ok_or(texts)
+    });
+    wait_until(LONG, || {
+        let status = fixture.nook(&["status", "1"]);
+        let is_over = !status.contains("not on issue");
+        is_over.then_some(()).ok_or(status)
+    });
+}
+
+#[test]
 fn without_an_open_issue_the_other_tab_starts_a_task() {
     let none = |fixture: &Fixture| fixture.github.set_issues(&[]);
     the_other_tab_works(none, "The repository has no open issue.");

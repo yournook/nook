@@ -461,6 +461,7 @@ fn daemon_that_never_finishes(socket: PathBuf, project: Project) -> mpsc::Receiv
                             priority: Priority::Normal,
                             turn: None,
                             activity: None,
+                            starts: Box::default(),
                         })),
                         Request::Interrupt { .. } => Some(Response::InterruptRequested),
                         _ => None,

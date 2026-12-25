@@ -142,7 +142,7 @@ fn golden(name: &str, themes: &[&str], tasks: &[Task], moves: usize, size: (u16,
 }
 
 /// The screen of the app that `make` gives, in some of the [`THEMES`].
-fn golden_of(name: &str, themes: &[&str], size: (u16, u16), make: impl Fn() -> App) {
+pub(crate) fn golden_of(name: &str, themes: &[&str], size: (u16, u16), make: impl Fn() -> App) {
     for theme in THEMES {
         if themes.contains(&theme.0) {
             golden_in(name, theme, size, make());

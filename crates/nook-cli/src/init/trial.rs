@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, bail};
 use nook_client::text::one_line;
-use nook_client::trial::{RUNS_COMMANDS, conclusion, result, still_runs};
+use nook_client::trial::{conclusion, result, runs_commands, still_runs};
 use nook_client::{self as client, Subscription};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Response, TrialProgress};
@@ -14,7 +14,7 @@ use tokio::task::spawn_blocking;
 
 /// Asks whether to run the commands of the project now. Only a yes is one.
 pub fn wants_trial() -> io::Result<bool> {
-    print!("{RUNS_COMMANDS}\nTry them? [y/N] ");
+    print!("{}\nTry them? [y/N] ", runs_commands("your computer"));
     io::stdout().flush()?;
     let mut line = String::new();
     io::stdin().read_line(&mut line)?;

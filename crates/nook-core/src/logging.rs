@@ -4,10 +4,16 @@ use std::env::{self, VarError};
 use std::fs;
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::sync::LazyLock;
 use std::sync::Mutex;
 
 use tracing::Subscriber;
+#[cfg(test)]
+use tracing::dispatcher::Dispatch;
 use tracing::level_filters::LevelFilter;
+#[cfg(test)]
+use tracing::subscriber::NoSubscriber;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
@@ -96,6 +102,10 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
 /// What `work` returns, and what the log of the daemon gets from it.
 #[cfg(test)]
 pub(crate) fn logged<T>(work: impl FnOnce() -> T) -> (T, String) {
+    // With only one subscriber, `tracing` lets the thread that comes to a line first decide for all
+    // threads whether it is logged. That can be one of another test, which has none.
+    static SECOND: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::new()));
+    LazyLock::force(&SECOND);
     let home = nook_test_support::TempHome::new();
     let path = home.path().join("nook.log");
     let subscriber = build_subscriber(LogSink::File(path.clone()), "").unwrap();

@@ -405,11 +405,12 @@ mod tests {
     #[test]
     fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
         let failure = "the teardown exited with code 1, see its log".to_owned();
+        let left = "Nook could not delete /w/file: Operation not permitted".to_owned();
         let cases = [
-            ("", None, None),
-            ("too slow", Some("too slow".to_owned()), Some(failure)),
+            ("", None, None, Some(left)),
+            ("too slow", Some("too slow".to_owned()), Some(failure), None),
         ];
-        for (typed, note, teardown_failure) in cases {
+        for (typed, note, teardown_failure, left) in cases {
             let mut app = board(SIZES[0]);
             app.spaces.shown_mut().select(id(1));
             app.settle_details();
@@ -432,6 +433,7 @@ mod tests {
                     saved: Some("0123456789abcdef".to_owned()),
                 },
                 teardown_failure: teardown_failure.clone(),
+                left: left.clone(),
             })));
             app.answered(answers::done(
                 form,
@@ -448,6 +450,8 @@ mod tests {
             assert!(said.contains("commit 0123456789ab."), "{said}");
             let but = "But the teardown exited with code 1, see its log.";
             assert_eq!(said.contains(but), teardown_failure.is_some(), "{said}");
+            let but = "But Nook could not delete /w/file: Operation not permitted.";
+            assert_eq!(said.contains(but), left.is_some(), "{said}");
         }
     }
 

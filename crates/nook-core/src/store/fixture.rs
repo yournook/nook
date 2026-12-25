@@ -76,6 +76,8 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         more_time: Vec::new(),
         usage_limit: None,
         unused: None,
+        failure: None,
+        auto_retry: false,
     }
 }
 

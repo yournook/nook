@@ -27,7 +27,9 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
-use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
+use nook_client::text::{
+    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
+};
 use nook_client::{self as client, Address};
 
 use crate::{Here, host, terminal};
@@ -46,6 +48,9 @@ const JSON_VERSION: u32 = 2;
 /// refused, the notes that it left for you, the check results, what a step left running,
 /// why the task needs review, the changed files, and the log files of that task.
 /// `nook task message` prints the last message of the agent.
+///
+/// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
+/// you also see how many of these retries it had, and how many `[retry]` allows.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -116,10 +121,7 @@ pub fn status(
 ) -> anyhow::Result<()> {
     let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
-        let mut task = here.details(id)?;
-        if let Some(failed) = &mut task.push_failed {
-            failed.detail = host::commands_in(daemon, &failed.detail);
-        }
+        let task = here.details(id)?;
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
@@ -134,7 +136,7 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, mut issues, stop, hints) = match here.connection.request(&request)? {
+        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
             Response::Tasks {
                 tasks,
                 next,
@@ -144,9 +146,6 @@ pub fn status(
             } => (tasks, next, issues, stop, hints),
             other => return Err(client::unexpected(other)),
         };
-        if let Some(issues) = &mut issues {
-            name_commands(daemon, issues);
-        }
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -252,14 +251,6 @@ fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Nex
     text
 }
 
-/// Lets what `daemon` says about `issues` name its commands as the user calls them.
-pub fn name_commands(daemon: &Address, issues: &mut IssueSync) {
-    let reasons = issues.left_out.iter_mut().map(|issue| &mut issue.reason);
-    for text in reasons.chain(&mut issues.problem) {
-        *text = host::commands_in(daemon, text);
-    }
-}
-
 /// When the issues on GitHub were read last, and why not later. After that, those that have
 /// no task, and why.
 pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
@@ -326,8 +317,21 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     let about = task.about_earlier.as_deref().map(one_line);
     let mut parts = vec![one_line(&task.reason)];
     parts.extend(about);
+    parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
+    let failed = task.starts.start_failed.as_ref();
+    parts.extend(failed.map(|failed| one_line(&failed.to_string())));
     parts.extend(quiet(task.activity, now));
     parts.join(" · ")
+}
+
+/// How many automatic retries the task had, how many its settings allow, and when the next
+/// one starts or why none does.
+fn retries(task: &TaskReport, now: SystemTime) -> Option<String> {
+    let mut text = task.starts.auto_retries.as_ref()?.describe();
+    if let Some(next) = task.starts.next_start {
+        let _ = write!(text, ", {}", next_start(next, now));
+    }
+    Some(text)
 }
 
 /// The other tasks or the gate of another task that the task waits for.
@@ -400,6 +404,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        issue_write_failed: _,
         update_conflict: _,
         other_verdict: _,
         left_running,
@@ -531,6 +536,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
         ),
         ("issue now", details.about_issue()),
+        ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.
@@ -559,6 +565,11 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             push_failed.as_ref().map(|failed| failed.detail.clone()),
         ),
         ("runs", runs),
+        ("retries", retries(task, now)),
+        (
+            "not started",
+            task.starts.start_failed.as_ref().map(ToString::to_string),
+        ),
     ];
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
@@ -850,17 +861,20 @@ mod tests {
     };
     use std::time::{Duration, UNIX_EPOCH};
 
-    use nook_client::ssh::Host;
     use nook_core::activity::Activity;
-    use nook_core::paths::NookDir;
     use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
+    use nook_core::event::StartFailed;
+    use nook_core::next_start::{NextStart, StartReason, StartReport};
+    use nook_core::retry::auto::AutoRetryReport;
+
     use super::{
-        activity, agent_sections, issues_text, name_commands, operations, pull_request_line, rows,
+        activity, agent_sections, issues_text, operations, pull_request_line, retries, rows,
+        short_reason,
     };
 
     #[test]
@@ -883,6 +897,7 @@ mod tests {
                 last_operation: None,
                 waits_for_user,
             }),
+            starts: Box::default(),
         };
         let lines = |task: &TaskReport| {
             let rows = rows(&[task], now);
@@ -907,6 +922,61 @@ mod tests {
             lines(&task(printed, true)),
             expected("waits for you", Some("waits for you · quiet 4m"))
         );
+    }
+
+    #[test]
+    fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
+        let now = UNIX_EPOCH + Duration::from_hours(1);
+        let task = |starts| TaskReport {
+            id: TaskId::new(1).expect("the ID is valid"),
+            branch: "nook/1".to_owned(),
+            state: TaskState::Failed,
+            reason: "lint failed".to_owned(),
+            waiting_check: None,
+            held_back_by: Vec::new(),
+            blocked_by: Vec::new(),
+            about_earlier: None,
+            priority: Priority::Normal,
+            turn: None,
+            activity: None,
+            starts: Box::new(starts),
+        };
+        let report = |same_gate: Option<&str>| AutoRetryReport {
+            had: 1,
+            left: 1,
+            same_gate: same_gate.map(str::to_owned),
+        };
+        let planned = task(StartReport {
+            auto_retries: Some(report(None)),
+            next_start: Some(NextStart {
+                at: now + Duration::from_secs(40),
+                why: StartReason::AutoRetry,
+            }),
+            start_failed: None,
+        });
+        assert_eq!(short_reason(&planned, now), "lint failed · retry in 40s");
+        assert_eq!(
+            retries(&planned, now).as_deref(),
+            Some("1 of 2, retry in 40s")
+        );
+
+        let failed = task(StartReport {
+            auto_retries: Some(report(Some("lint"))),
+            next_start: None,
+            start_failed: Some(StartFailed {
+                why: StartReason::AutoRetry,
+                detail: "no\nagent".to_owned(),
+            }),
+        });
+        assert_eq!(
+            short_reason(&failed, now),
+            "lint failed · no retry yet: no agent"
+        );
+        assert_eq!(
+            retries(&failed, now).as_deref(),
+            Some("1 of 2, no more because \"lint\" failed twice in a row")
+        );
+        assert_eq!(retries(&task(StartReport::default()), now), None);
     }
 
     #[test]
@@ -950,31 +1020,6 @@ mod tests {
              in a circle: #7 needs #12 needs #7; what their tasks wait for stays as it was\n  \
              #7   Fix it  no task: it is blocked by #4\n  \
              #12  Go      no task: it is blocked by #4\n"
-        );
-    }
-
-    #[test]
-    fn what_can_be_done_about_the_issues_of_another_machine_is_for_that_machine() {
-        let mut issues = IssueSync {
-            circles: Vec::new(),
-            repository: None,
-            label: "nook".to_owned(),
-            last_read: None,
-            problem: Some("run `nook project start`".to_owned()),
-            left_out: vec![LeftOut {
-                number: 7,
-                title: "Name `nook status`".to_owned(),
-                reason: "agree to it with `nook issue agree 7`".to_owned(),
-                needs_agreement: true,
-            }],
-        };
-        let nook = NookDir::new("/home/me/.nook");
-        let build = Host::new("build", &nook).expect("the name is valid");
-        name_commands(&build.into(), &mut issues);
-        assert_eq!(
-            issues_text(&issues, UNIX_EPOCH),
-            "issues labeled \"nook\": not read yet, run `nook --host build project start`\n  \
-             #7  Name `nook status`  no task: agree to it with `nook --host build issue agree 7`\n"
         );
     }
 

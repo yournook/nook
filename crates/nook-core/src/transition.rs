@@ -15,6 +15,7 @@ use nook_agent::ReachedLimit;
 use strum::VariantArray as _;
 
 use crate::Error;
+use crate::config::Failure;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Unused, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
@@ -421,14 +422,19 @@ impl StateChanged {
             more_time: Vec::new(),
             usage_limit: None,
             unused: None,
+            failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
+            auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
         })
     }
 
     /// The change that brings a task back to where `stop` had put it, after a
     /// conversation in which nothing happened. It has the reason and the decision of
-    /// `stop`, so that a task that a person rejected stays rejected.
+    /// `stop`, so that a task that a person rejected stays rejected, and its failure, so that
+    /// Nook still retries it.
     pub(crate) fn back_to(stop: Self) -> Self {
         Self {
+            failure: stop.failure,
+            auto_retry: false,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
             to: stop.to,
@@ -475,6 +481,16 @@ impl StateChanged {
             self.reason
         );
         Self { reason, ..self }.with_unused(Some(Unused::NotStarted))
+    }
+
+    /// This change with `failure` as what the agent could fix by itself.
+    pub(crate) fn with_failure(self, failure: Option<Failure>) -> Self {
+        Self { failure, ..self }
+    }
+
+    /// This change, with whether the agent goes on in the conversation that it had.
+    pub(crate) fn resuming(self, resumes: bool) -> Self {
+        Self { resumes, ..self }
     }
 
     /// This change with `more_time` as the new limits of the gates that did not finish.

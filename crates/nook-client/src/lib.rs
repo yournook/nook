@@ -88,23 +88,10 @@ impl Connection {
     ) -> anyhow::Result<Response> {
         let answer = Patience::for_answer(request).exchange(&mut self.reader, request, goes_on);
         let answer = answer.map_err(|error| {
-            // It is not sent again, because the daemon may have done it.
-            let what = if has_hung_up(&error) {
-                "the daemon stopped before it answered; check what was done, and try again"
-            } else if is_late(&error) {
-                "the daemon does not answer; check what was done, and try again"
-            } else {
-                "could not talk to the daemon"
-            };
+            let what = no_answer(self.host.as_ref(), &error);
             anyhow::Error::new(error).context(what)
         })?;
-        Ok(match (answer, &self.host) {
-            (Response::Error { code, message }, Some(host)) => {
-                let message = host.commands_in(&message);
-                Response::Error { code, message }
-            }
-            (answer, _) => answer,
-        })
+        Ok(for_machine(self.host.as_ref(), answer))
     }
 
     /// Sends a request that is answered with a task, and returns that task.
@@ -232,6 +219,7 @@ impl Connection {
         send(&mut self.reader, request).context("could not talk to the daemon")?;
         Ok(Subscription {
             reader: self.reader,
+            host: self.host,
         })
     }
 }
@@ -254,6 +242,8 @@ impl TrialStopper {
 #[derive(Debug)]
 pub struct Subscription {
     reader: BufReader<UnixStream>,
+    /// The machine of the daemon, if it is another one.
+    host: Option<Host>,
 }
 
 impl Subscription {
@@ -269,7 +259,8 @@ impl Subscription {
         reason = "it can fail, and it is not an iterator"
     )]
     pub fn next(&mut self) -> io::Result<Response> {
-        receive(&mut self.reader)
+        let message = receive(&mut self.reader)?;
+        Ok(for_machine(self.host.as_ref(), message))
     }
 
     /// Whether more has arrived already, so that it is too early to draw a session.
@@ -411,6 +402,34 @@ fn parse(line: &[u8]) -> io::Result<Response> {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     serde_json::from_slice(line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// `response` with its commands as the user calls them for the daemon on `host`.
+fn for_machine(host: Option<&Host>, response: Response) -> Response {
+    match host {
+        Some(host) => host.commands_of(response),
+        None => response,
+    }
+}
+
+/// What is said if `error` came in place of an answer of the daemon on `host`. The request is
+/// not sent again, because the daemon may have done it.
+fn no_answer(host: Option<&Host>, error: &io::Error) -> String {
+    let what = if has_hung_up(error) {
+        match host {
+            // From here, a daemon that stopped looks like a network that did.
+            Some(host) => format!("the connection to {host} ended before the answer came"),
+            None => "the daemon stopped before it answered".to_owned(),
+        }
+    } else if is_late(error) {
+        match host {
+            Some(host) => format!("the daemon on {host} does not answer"),
+            None => "the daemon does not answer".to_owned(),
+        }
+    } else {
+        return "could not talk to the daemon".to_owned();
+    };
+    format!("{what}; check what was done, and try again")
 }
 
 /// Whether `error` says that the daemon has closed the connection.
@@ -690,21 +709,82 @@ mod tests {
     #[test]
     fn half_a_line_is_a_lost_connection_and_not_an_answer() {
         for sent in ["", r#"{"type":"po"#, r#"{"type":"pong"}"#] {
+            let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+            for (host, expected) in [
+                (None, "the daemon stopped before"),
+                (Some(build), "the connection to build ended before"),
+            ] {
+                let (client, mut daemon) =
+                    UnixStream::pair().expect("a pair of sockets should open");
+                daemon.write_all(sent.as_bytes()).unwrap();
+                daemon.shutdown(Shutdown::Write).unwrap();
+                let mut connection = Connection {
+                    reader: BufReader::new(client),
+                    host,
+                    protocol: 0,
+                    version: String::new(),
+                };
+
+                let error = connection.request(&Request::Ping).unwrap_err();
+
+                let said = error.to_string();
+                assert!(said.starts_with(expected), "{said}");
+                assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_request_without_an_answer_says_whether_the_daemon_or_the_connection_is_gone() {
+        let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+        let check = "; check what was done, and try again";
+        for (kind, here, there) in [
+            (
+                io::ErrorKind::UnexpectedEof,
+                format!("the daemon stopped before it answered{check}"),
+                format!("the connection to build ended before the answer came{check}"),
+            ),
+            (
+                io::ErrorKind::TimedOut,
+                format!("the daemon does not answer{check}"),
+                format!("the daemon on build does not answer{check}"),
+            ),
+            (
+                io::ErrorKind::InvalidData,
+                "could not talk to the daemon".to_owned(),
+                "could not talk to the daemon".to_owned(),
+            ),
+        ] {
+            assert_eq!(no_answer(None, &kind.into()), here);
+            assert_eq!(no_answer(Some(&build), &kind.into()), there);
+        }
+    }
+
+    #[test]
+    fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
+        let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+        for (host, expected) in [
+            (Some(build), "`nook --host build project start`"),
+            (None, "`nook project start`"),
+        ] {
             let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
-            daemon.write_all(sent.as_bytes()).unwrap();
-            daemon.shutdown(Shutdown::Write).unwrap();
-            let mut connection = Connection {
+            let refusal = Response::error(ErrorCode::RequestFailed, "`nook project start`");
+            let mut line = serde_json::to_vec(&refusal).unwrap();
+            line.push(b'\n');
+            daemon.write_all(&line).unwrap();
+            let connection = Connection {
                 reader: BufReader::new(client),
-                host: None,
+                host,
                 protocol: 0,
                 version: String::new(),
             };
 
-            let error = connection.request(&Request::Ping).unwrap_err();
+            let mut subscription = connection.watch_usage().unwrap();
 
-            let said = error.to_string();
-            assert!(said.starts_with("the daemon stopped before"), "{said}");
-            assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+            let Response::Error { message, .. } = subscription.next().unwrap() else {
+                panic!("it is the refusal");
+            };
+            assert_eq!(message, expected);
         }
     }
 

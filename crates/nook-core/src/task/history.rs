@@ -15,7 +15,8 @@ use crate::config::{Agent, Worktree};
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk,
-    SessionReported, Signal, StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
+    SessionReported, Signal, StateChanged, TaskCreated, Update, UpdateConflict, Verdict,
+    WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -111,10 +112,11 @@ pub(crate) struct History {
 pub(crate) struct Run {
     /// Whether the user talks to the agent on a terminal.
     pub(crate) talks: bool,
-    /// Whether the user resumed the task with it.
+    /// Whether the agent goes on in its last conversation.
     resumes: bool,
-    /// Whether the user started a conversation about the task with it.
-    is_conversation: bool,
+    /// Whether its agent is told everything that the user asked for: in a conversation about the
+    /// task, and in an automatic retry.
+    tells_all: bool,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
@@ -232,12 +234,7 @@ impl History {
         match event {
             Event::TaskCreated(created) => {
                 run.talks = created.interactive;
-                self.scope = created.scope;
-                if let Some(prompt) = &created.prompt {
-                    self.undelivered.add(prompt);
-                }
-                let report = |agent| AgentReport::new(number, agent, created.prompt);
-                self.agent_runs.extend(created.agent.map(report));
+                self.take_created(created);
             }
             Event::StateChanged(change) => self.change_state(change),
             Event::ConfigRecorded(config) => self.take_config(config),
@@ -326,8 +323,19 @@ impl History {
             | Event::IssueChanged(_)
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
-            | Event::StartConflicted(_) => {}
+            | Event::StartConflicted(_)
+            | Event::StartFailed(_) => {}
         }
+    }
+
+    fn take_created(&mut self, created: TaskCreated) {
+        self.scope = created.scope;
+        if let Some(prompt) = &created.prompt {
+            self.undelivered.add(prompt);
+        }
+        let run = self.run();
+        let report = |agent| AgentReport::new(run, agent, created.prompt);
+        self.agent_runs.extend(created.agent.map(report));
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
@@ -437,7 +445,7 @@ impl History {
         self.runs.push(Run {
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
-            is_conversation: change.starts_conversation(),
+            tells_all: change.starts_conversation() || change.auto_retry,
             ..Run::default()
         });
         let run = self.run();
@@ -499,8 +507,7 @@ impl History {
         let asked = last.asked().map(str::to_owned);
         let is_first = asked.as_deref() == self.first_prompt();
         let is_fix = !last.fix.is_empty();
-        let has_all =
-            is_fix || run.resumes || run.is_conversation || (asked.is_some() && !is_first);
+        let has_all = is_fix || run.resumes || run.tells_all || (asked.is_some() && !is_first);
         self.undelivered
             .tell(|prompt| has_all || asked.as_deref() == Some(prompt));
     }
@@ -547,7 +554,7 @@ impl History {
         agent_in(self.config.as_ref(), name.or(self.agent())?)
     }
 
-    /// Whether the user resumed the task with the last run.
+    /// Whether the agent of the last run goes on in the conversation before.
     fn resumes(&self) -> bool {
         self.runs.last().is_some_and(|run| run.resumes)
     }

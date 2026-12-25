@@ -18,6 +18,7 @@ use crate::app::{App, Bottom};
 use crate::asker::{Ask, File, Then, Want, Work};
 use crate::field::Field;
 use crate::form::sentence;
+use crate::machine::Machine;
 use crate::space::Space;
 use crate::text::{fit, fold};
 
@@ -536,7 +537,7 @@ impl App {
                     self.new_project = Some(new);
                     return;
                 }
-                said_about_adding(&added, &start)
+                said_about_adding(&added, &start, &self.machine)
             }
             (Change::Rename(project), _) => {
                 let name = done
@@ -610,11 +611,12 @@ fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
 }
 
 /// What is said after a repository was registered, after `start`.
-fn said_about_adding(added: &Added, start: &str) -> Bottom {
+fn said_about_adding(added: &Added, start: &str, machine: &Machine) -> Bottom {
     match &added.nook_toml {
-        Ok(NookToml::Declined) => Bottom::Message(format!(
-            "{start} It has no nook.toml. `nook init` creates one."
-        )),
+        Ok(NookToml::Declined) => {
+            let how = machine.commands_in("`nook init` creates one.");
+            Bottom::Message(format!("{start} It has no nook.toml. {how}"))
+        }
         Ok(NookToml::Created(_)) => Bottom::Message(format!(
             "{start} Review nook.toml and commit it to the default branch. \
              Nook reads it only from there."

@@ -12,6 +12,8 @@ mod act;
 mod after;
 #[path = "../agent_limits.rs"]
 mod agent_limits;
+#[path = "../auto_retry.rs"]
+mod auto_retry;
 #[path = "../autostart.rs"]
 mod autostart;
 #[path = "../board.rs"]
@@ -54,6 +56,8 @@ mod issues;
 mod judgment;
 #[path = "../left.rs"]
 mod left;
+#[path = "../leftovers.rs"]
+mod leftovers;
 #[path = "../licenses.rs"]
 mod licenses;
 #[path = "../made.rs"]

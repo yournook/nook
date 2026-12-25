@@ -322,6 +322,8 @@ mod tests {
             more_time: Vec::new(),
             usage_limit: None,
             unused: None,
+            failure: None,
+            auto_retry: false,
         });
         let recorded = RecordedEvent {
             seq: 2,

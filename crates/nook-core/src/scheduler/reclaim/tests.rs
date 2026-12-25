@@ -1,10 +1,10 @@
 use std::fs;
 
-use nook_test_support::{run_until_stopped, wait_until_written};
-use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+use nook_test_support::run_until_stopped;
+use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
-use super::super::fixture::App;
+use super::super::fixture::{App, DEADLINE, that_leaves, until_ended};
 use super::*;
 use crate::event::{StateChanged, Verdict};
 use crate::logging::logged;
@@ -52,8 +52,6 @@ fn with_setup(lines: &str) -> String {
     format!("{before}{lines}\n{after}")
 }
 
-const DEADLINE: Duration = Duration::from_secs(60);
-
 impl App {
     fn that_builds() -> Self {
         Self::that_builds_with(&NOOK_TOML.replace("BLOCKED", FAILS))
@@ -65,27 +63,6 @@ impl App {
         app.repo.write("src/file", "x\n");
         app.repo.commit("ignore the output");
         app
-    }
-
-    /// Runs a task with `prompt` to its end.
-    async fn run(&self, prompt: &str) -> Task {
-        let mut new = self.new_task();
-        new.work = super::super::Work::Prompt(prompt.to_owned());
-        let id = self.scheduler.request(new).await.unwrap().id;
-        self.end(id).await
-    }
-
-    async fn end(&self, id: TaskId) -> Task {
-        let end = self.scheduler.wait(&self.project, id);
-        let task = timeout(DEADLINE, end).await.expect("it ends").unwrap();
-        self.until_over(id).await;
-        task
-    }
-
-    async fn until_over(&self, id: TaskId) {
-        let project = self.project.clone();
-        let over = move |this: &Scheduler| this.wait_until_over(&project, id);
-        self.scheduler.blocking(over).await.unwrap();
     }
 
     async fn reclaim_at(&self, now: SystemTime) {
@@ -610,40 +587,6 @@ fn what_failed_or_waits_for_a_person_stays_for_a_day() {
     }
 }
 
-/// Leaves a process in a session of its own, and a file, and says both in `$TMPDIR`.
-const LEAVES: &str = r#"
-[[agent]]
-name = "fake"
-command = "/bin/sh"
-args = ["-c", '''
-perl -e 'use POSIX; setsid(); PLACE; open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
-    sleep 1 while kill 0, TEST' &
-WRITTEN
-echo x > code
-''', "{prompt}"]
-
-[[gate]]
-name = "test"
-command = "true"
-"#;
-
-/// Runs a task that leaves something, whose process does `place` in Perl first. Returns the task
-/// and the process.
-async fn that_leaves(place: &str) -> (App, Task, Pid) {
-    let leaves = LEAVES
-        .replace("PLACE", place)
-        .replace("TEST", &std::process::id().to_string())
-        .replace("WRITTEN", &wait_until_written("\"$TMPDIR/pid\""));
-    let app = App::new(&leaves);
-    let task = app.run("pass").await;
-    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-    let temporary = app.nook.task_tmp(&app.project, task.id);
-    let pid = fs::read_to_string(temporary.join("pid")).unwrap();
-    let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
-    test_kill_process(pid).expect("it runs");
-    (app, task, pid)
-}
-
 /// Such as the server of sccache. Later builds go through it, also those of the user, and it
 /// needs the `TMPDIR` that it was started with.
 #[tokio::test]
@@ -667,7 +610,8 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
         assert!(!task.worktree.exists() && !note.exists());
         // Once it has ended, the mark still says that this can go.
         kill_process(server, Signal::KILL).unwrap();
-        assert!(task_dir::remove(&app.nook, &app.project, id).unwrap());
+        let removed = task_dir::remove(&app.nook, &app.project, id.into());
+        assert!(removed.is_some());
         assert!(!temporary.exists());
     }
 }
@@ -677,7 +621,6 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
 async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
     let (app, task, pid) = that_leaves("1").await;
     let temporary = app.nook.task_tmp(&app.project, task.id);
-    let runs = || test_kill_process(pid).is_ok();
     let note = app.nook.setup_again(&app.project, task.id);
     fs::write(&note, "x").unwrap();
     // It is not of this task, and nothing says whose it is.
@@ -689,13 +632,7 @@ async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
     assert!(!task.worktree.exists());
     assert!(!temporary.exists());
     assert!(!note.exists());
-    // The system may still have to clear up after the process.
-    let ended = async {
-        while runs() {
-            sleep(Duration::from_millis(10)).await;
-        }
-    };
-    timeout(DEADLINE, ended).await.expect("the process ends");
+    until_ended(pid).await;
     assert!(unmarked.exists());
     assert!(app.nook.task_logs(&app.project, task.id).exists());
     app.commit_of(&task);

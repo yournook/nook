@@ -1,0 +1,499 @@
+//! Nothing here waits until a start is due: each test starts what is planned itself.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use nook_test_support::{
+    live_processes_in_group, run_until_stopped, wait_until, wait_until_exists,
+};
+use tokio::task::spawn_blocking;
+
+use super::{NextStart, Planned, auto_retry, sort_out};
+use crate::config::event::samples::sample_config;
+use crate::config::{Failure, load_project};
+use crate::event::{Event, StateChanged, TaskCreated, Verdict};
+use crate::lock::ProjectLock;
+use crate::recovery::recover;
+use crate::scheduler::fixture::App;
+use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Work};
+use crate::store::fixture::{created, recorded};
+use crate::task::history::History;
+use crate::task::samples::task;
+use crate::task::{Task, TaskId, TaskState};
+
+/// Two retries of everything that is retried at all.
+const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";
+
+const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+
+/// Passes once the agent has written the file `fixed`.
+const NEEDS_FIXED: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e fixed\"\n";
+
+/// A project whose agent runs `script`, with `rest` as the end of its settings.
+fn app(script: &str, rest: &str) -> App {
+    let app = App::new(&format!(
+        "max_parallel = 1\n[pull_request]\nauto = false\n{rest}\n\
+         [[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\ntimeout = \"60s\"\n\
+         args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n"
+    ));
+    app.repo.set_user();
+    // So that a worktree can have settings of its own, as in a project that Nook prepared.
+    app.repo
+        .git(&["config", "extensions.worktreeConfig", "true"]);
+    app
+}
+
+/// Waits for the file `path` on another thread, because the task runs on that of the test.
+async fn until_there(path: PathBuf) {
+    let waits = spawn_blocking(move || {
+        wait_until(Duration::from_secs(60), || {
+            path.exists().then_some(()).ok_or("not there")
+        });
+    });
+    waits.await.unwrap();
+}
+
+impl App {
+    /// Runs a new task to its end.
+    async fn run_one(&self) -> Task {
+        let id = self.request().await;
+        self.ended(id).await
+    }
+
+    async fn ended(&self, id: TaskId) -> Task {
+        self.scheduler.wait(&self.project, id).await.unwrap()
+    }
+
+    /// How many times it was recorded that `id` could not start by itself.
+    fn failed_starts(&self, id: TaskId) -> usize {
+        let events = self.open_store().events(id).unwrap();
+        let failed = events.iter();
+        failed
+            .filter(|it| matches!(it.event, Event::StartFailed(_)))
+            .count()
+    }
+
+    /// What the daemon would find.
+    async fn planned(&self) -> Vec<Planned> {
+        let scheduler = self.scheduler.clone();
+        let planned = spawn_blocking(move || scheduler.planned_starts());
+        planned.await.unwrap()
+    }
+
+    /// Starts `id` as `planned`, like the daemon once that is due.
+    async fn start_as(&self, id: TaskId, planned: NextStart) -> Task {
+        let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
+        let started = spawn_blocking(move || scheduler.start_planned(&project, id, planned));
+        started.await.unwrap();
+        self.task(id)
+    }
+
+    fn task(&self, id: TaskId) -> Task {
+        self.open_store().task(id).unwrap()
+    }
+
+    fn changes(&self, id: TaskId) -> Vec<StateChanged> {
+        let events = self.open_store().events(id).unwrap();
+        let changes = events.into_iter().filter_map(|event| match event.event {
+            Event::StateChanged(change) => Some(change),
+            _ => None,
+        });
+        changes.collect()
+    }
+
+    /// The last text that an agent of the task `id` got.
+    fn last_prompt(&self, id: TaskId) -> String {
+        let events = self.open_store().events(id).unwrap();
+        let mut prompts = events
+            .into_iter()
+            .rev()
+            .filter_map(|event| match event.event {
+                Event::AgentPrompted(prompted) => Some(prompted.prompt),
+                _ => None,
+            });
+        prompts.next().unwrap()
+    }
+}
+
+#[tokio::test]
+async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_about_it() {
+    let runs = run_until_stopped();
+    for (failure, first, told) in [
+        (Failure::Check, "true", "## Gates that did not pass"),
+        (
+            Failure::Agent,
+            "exit 3",
+            "The last run failed before the work was done.",
+        ),
+        (Failure::Timeout, &*runs, "The last run ran out of time."),
+    ] {
+        // It does the work only if it is told what went wrong.
+        let script = format!("case \"$0\" in *\"{told}\"*) echo x > fixed;; *) {first};; esac");
+        let app = app(&script, &format!("{RETRY}{NEEDS_FIXED}"));
+        let settings = fs::read_to_string(app.repo.path().join("nook.toml")).unwrap();
+        if failure == Failure::Timeout {
+            let short = settings.replace("timeout = \"60s\"", "timeout = \"1s\"");
+            app.repo.write_nook_toml(&short);
+            app.repo.commit("less time");
+        }
+        let failed = app.run_one().await;
+        let id = failed.id;
+        let planned = failed.next_start().unwrap();
+        assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
+        if failure == Failure::Timeout {
+            // The next run has enough, however busy the computer is.
+            app.repo.write_nook_toml(&settings);
+            app.repo.commit("more time");
+        }
+
+        app.start_as(id, planned).await;
+        let retried = app.ended(id).await;
+
+        assert_eq!(retried.state, TaskState::Passed, "{}", retried.reason);
+        assert_eq!((retried.runs, retried.next_start()), (2, None));
+        let report = retried.retries.report().unwrap();
+        assert_eq!((report.had, report.left), (1, 1), "{failure:?}");
+        let prompt = app.last_prompt(id);
+        assert!(prompt.contains(told), "{failure:?}: {prompt}");
+        assert!(prompt.contains("a prompt"), "{failure:?}: {prompt}");
+        // What says later which runs were automatic, and how each ended.
+        let changes = app.changes(id);
+        let failures: Vec<_> = changes.iter().filter_map(|it| it.failure).collect();
+        assert_eq!(failures, [failure]);
+        let by_itself = changes.iter().filter(|it| it.auto_retry);
+        let reasons: Vec<_> = by_itself.map(|it| it.reason.as_str()).collect();
+        assert_eq!(reasons, ["nook retried the task by itself"]);
+    }
+}
+
+#[tokio::test]
+async fn a_failure_that_needs_a_person_is_not_retried() {
+    let review = "[[gate]]\nname = \"test\"\ncommand = \"false\"\non_fail = \"review\"\n";
+    let setup = "[worktree]\nsetup = \"false\"\n";
+    let hook = "h=\"$(git rev-parse --git-common-dir)/hooks/pre-commit\"; \
+                mkdir -p \"${h%/*}\"; echo true > \"$h\"; chmod +x \"$h\"; echo x > a";
+    for (what, script, rest, state) in [
+        ("setup", "echo x > a", setup, TaskState::Error),
+        (
+            "commit",
+            "echo x > a; git checkout -q -b another",
+            PASSING,
+            TaskState::Error,
+        ),
+        ("Git setting", hook, PASSING, TaskState::Error),
+        ("review", "echo x > a", review, TaskState::NeedsReview),
+        ("no agent", "exit 0", PASSING, TaskState::NeedsReview),
+    ] {
+        let app = app(script, &format!("{RETRY}{rest}"));
+
+        let ended = app.run_one().await;
+
+        assert_eq!(ended.state, state, "{what}: {}", ended.reason);
+        assert_eq!(ended.next_start(), None, "{what}: {}", ended.reason);
+        assert_eq!(app.changes(ended.id).last().unwrap().failure, None);
+        let is_stopped = app.open_store().stop().unwrap().is_some();
+        assert_eq!(is_stopped, what == "Git setting", "{what}");
+    }
+}
+
+#[tokio::test]
+async fn a_task_that_a_person_stopped_or_rejected_is_not_retried() {
+    let script = format!("touch started; {}", run_until_stopped());
+    let app = app(&script, &format!("{RETRY}{PASSING}"));
+    let id = app.request().await;
+    until_there(app.task(id).worktree.join("started")).await;
+    let stopped = app.scheduler.stop(&app.project, id).await.unwrap();
+    assert_eq!(stopped.state, TaskState::Error);
+    assert_eq!(stopped.next_start(), None, "{}", stopped.reason);
+
+    let app = self::app("exit 0", &format!("{RETRY}{PASSING}"));
+    let id = app.run_one().await.id;
+    let reason = "not like this".to_owned();
+    let verdict = Verdict::Rejected { reason };
+    let decided = app.scheduler.decide(app.project.clone(), id, None, verdict);
+    let (rejected, _) = decided.await.unwrap();
+    assert_eq!(rejected.state, TaskState::Failed);
+    assert_eq!(rejected.next_start(), None);
+}
+
+#[tokio::test]
+async fn retries_end_at_the_limit_and_when_the_same_gate_fails_again() {
+    let app = app("echo x >> a; exit 1", &format!("{RETRY}{PASSING}"));
+    let mut task = app.run_one().await;
+    for had in 1..=2 {
+        app.start_as(task.id, task.next_start().unwrap()).await;
+        task = app.ended(task.id).await;
+        assert_eq!(task.retries.report().unwrap().had, had);
+    }
+    assert_eq!((task.state, task.runs), (TaskState::Error, 3));
+    assert_eq!(task.next_start(), None);
+    assert_eq!(app.planned().await, []);
+
+    let failing = "[[gate]]\nname = \"lint\"\ncommand = \"date; false\"\n";
+    let app = self::app("echo x >> a", &format!("{RETRY}{failing}"));
+    let failed = app.run_one().await;
+    app.start_as(failed.id, failed.next_start().unwrap()).await;
+    let again = app.ended(failed.id).await;
+    let report = again.retries.report().unwrap();
+    assert_eq!((report.had, report.left), (1, 1));
+    assert_eq!(report.same_gate.as_deref(), Some("lint"));
+    assert_eq!((again.state, again.next_start()), (TaskState::Failed, None));
+}
+
+#[tokio::test]
+async fn nothing_is_retried_without_the_settings() {
+    let app = app("exit 1", PASSING);
+    let failed = app.run_one().await;
+    assert_eq!(failed.state, TaskState::Error);
+    assert_eq!((failed.next_start(), failed.retries.report()), (None, None));
+    assert_eq!(app.planned().await, []);
+}
+
+#[tokio::test]
+async fn a_retry_waits_for_a_slot() {
+    let go = wait_until_exists("go");
+    let script = format!("case \"$0\" in *slow*) touch started; {go};; *) exit 1;; esac");
+    let app = app(&script, &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    let slow = NewTask::new(app.project.clone(), Work::Prompt("slow".to_owned()));
+    let slow = app.scheduler.request(slow).await.unwrap();
+    until_there(slow.worktree.join("started")).await;
+
+    let waits = app.start_as(failed.id, failed.next_start().unwrap()).await;
+
+    assert_eq!(waits.state, TaskState::Queued);
+    let change = app.changes(failed.id).pop().unwrap();
+    assert!(change.auto_retry, "{change:?}");
+    let says = "nook retried the task by itself, which waits ";
+    assert!(change.reason.starts_with(says), "{change:?}");
+    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.ended(slow.id).await;
+    let retried = app.ended(failed.id).await;
+    assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
+}
+
+#[tokio::test]
+async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
+    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    let planned = failed.next_start().unwrap();
+    let name = || app.project.clone();
+    let stop = app.scheduler.stop_project(name(), None, false);
+    stop.await.unwrap();
+
+    assert_eq!(app.planned().await, []);
+    app.scheduler.start_project(name()).await.unwrap();
+    assert_eq!(app.planned().await, [(name(), failed.id, planned)]);
+
+    // One that was found just before a stop waits until the project starts.
+    let stop = app.scheduler.stop_project(name(), None, false);
+    stop.await.unwrap();
+    let task = app.start_as(failed.id, planned).await;
+    assert_eq!(task.state, TaskState::Queued);
+    let says = "which waits because the project is stopped";
+    assert!(task.reason.ends_with(says), "{}", task.reason);
+    app.scheduler.start_project(name()).await.unwrap();
+    let retried = app.ended(failed.id).await;
+    assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
+}
+
+#[tokio::test]
+async fn a_changed_git_setting_keeps_a_failed_agent_from_being_retried() {
+    let script = "git config --worktree core.hooksPath hooks; exit 1";
+    let app = app(script, &format!("{RETRY}{PASSING}"));
+
+    let failed = app.run_one().await;
+
+    assert_eq!(failed.next_start(), None);
+    assert_eq!(app.planned().await, []);
+    app.until_over(failed.id).await;
+    // There was no moment in which a retry was planned.
+    let events = app.open_store().events(failed.id).unwrap();
+    let [.., changed, stop] = &events[..] else {
+        panic!("{events:?}");
+    };
+    assert!(matches!(changed.event, Event::RefsChanged(_)), "{events:?}");
+    let Event::StateChanged(stop) = &stop.event else {
+        panic!("{events:?}");
+    };
+    assert_eq!(stop.failure, Some(Failure::Agent));
+}
+
+#[tokio::test]
+async fn an_agent_is_not_retried_if_nook_cannot_find_out_what_it_changed() {
+    let script = "printf '[broken' > \"$(git rev-parse --git-dir)/config.worktree\"; exit 3";
+    let app = app(script, &format!("{RETRY}{PASSING}"));
+
+    let failed = app.run_one().await;
+
+    assert_eq!(failed.state, TaskState::Error);
+    let says = "the agent exited with code 3; could not find out whether Git settings changed: ";
+    assert!(failed.reason.starts_with(says), "{}", failed.reason);
+    assert_eq!(failed.next_start(), None);
+    app.until_over(failed.id).await;
+    assert_eq!(app.task(failed.id).next_start(), None);
+    assert_eq!(app.planned().await, []);
+}
+
+#[tokio::test]
+async fn an_agent_is_not_retried_if_the_daemon_ended_before_it_knew_what_changed() {
+    let go = wait_until_exists("go");
+    let script = format!("git config --worktree core.hooksPath hooks; touch started; {go}; exit 1");
+    let app = app(&script, &format!("{RETRY}{PASSING}"));
+    let id = app.request().await;
+    let worktree = app.task(id).worktree;
+    until_there(worktree.join("started")).await;
+    // The settings are compared under it, so the run gets no further than that.
+    let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
+    fs::write(worktree.join("go"), "").unwrap();
+    let group = app.open_store().history(id).unwrap().process_group.unwrap();
+    let ends = spawn_blocking(move || {
+        wait_until(Duration::from_secs(60), || {
+            let left = live_processes_in_group(group.pgid);
+            left.is_empty().then_some(()).ok_or(left)
+        });
+    });
+    ends.await.unwrap();
+    assert_eq!(app.task(id).state, TaskState::Running);
+
+    drop(app.scheduler.close());
+    drop(lock);
+    recover(&app.nook).await.unwrap();
+
+    let failed = app.task(id);
+    assert_eq!(failed.state, TaskState::Error);
+    assert_eq!(failed.next_start(), None);
+    let run = app.open_store().history(id).unwrap().runs.pop().unwrap();
+    let changes = { run.ref_changes.iter() }.flat_map(|changed| &changed.changes);
+    let names: Vec<_> = changes.map(|change| change.name.as_str()).collect();
+    assert_eq!(names, ["worktree config core.hookspath"]);
+}
+
+#[test]
+fn an_agent_that_only_talked_so_far_is_not_retried_without_its_text() {
+    let app = App::new("");
+    let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+    for (interactive, arg, starts) in [
+        (true, "{prompt}", true),
+        (true, "chat", false),
+        (false, "chat", true),
+    ] {
+        let mut config = loaded.config.clone();
+        config.agents = sample_config().agents;
+        config.agents[0].args = vec![arg.to_owned()];
+        let first = TaskCreated {
+            agent: Some(config.agents[0].name.clone()),
+            interactive,
+            ..created("nook/1")
+        };
+        let history = History::read(recorded(vec![Event::TaskCreated(first)]));
+        let retry = auto_retry(&task(TaskState::Failed), &history, &config);
+        let why = retry.err().map(|error| error.to_string());
+        assert_eq!(why.is_none(), starts, "{interactive} {arg}: {why:?}");
+        if let Some(why) = why {
+            assert!(why.contains("does not get a prompt when it works alone"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_problem_of_nook_is_no_reason_of_the_task() {
+    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    let scheduler = &app.scheduler;
+    let unknown = scheduler.retry("other".parse().unwrap(), failed.id, None, None);
+    let unknown = unknown.await.unwrap_err();
+    assert!(scheduler.is_not_about_task(&unknown), "{unknown:?}");
+    let refused = scheduler.retry(app.project.clone(), failed.id, Some(" ".to_owned()), None);
+    let refused = refused.await.unwrap_err();
+    assert!(!scheduler.is_not_about_task(&refused), "{refused:?}");
+
+    let other = "other".parse().unwrap();
+    fs::create_dir_all(app.nook.database(&other)).unwrap();
+    let unreadable = scheduler.open_store(&other).err().unwrap();
+    assert!(scheduler.is_not_about_task(&unreadable), "{unreadable:?}");
+}
+
+#[tokio::test]
+async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
+    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    let (id, planned) = (failed.id, failed.next_start().unwrap());
+    app.until_over(id).await;
+    let settings = app.home.nook_dir().join("nook.toml");
+    let before = fs::read(&settings).ok();
+    let moved = failed.worktree.with_extension("moved");
+
+    // Each reason is recorded once, however often the start is tried.
+    fs::write(&settings, "[retry").unwrap();
+    for _ in 0..2 {
+        let task = app.start_as(id, planned).await;
+        assert_eq!((task.state, task.runs), (TaskState::Error, 1));
+        let why = task.start_failed.as_ref().unwrap().to_string();
+        assert!(why.starts_with("no retry yet: "), "{why}");
+        assert!(why.contains("nook.toml"), "{why}");
+        assert_eq!(task.next_start(), None, "it needs the user");
+        assert_eq!(app.failed_starts(id), 1);
+    }
+    match before {
+        Some(before) => fs::write(&settings, before).unwrap(),
+        None => fs::remove_file(&settings).unwrap(),
+    }
+    fs::rename(&failed.worktree, &moved).unwrap();
+    let task = app.start_as(id, planned).await;
+    let why = task.start_failed.as_ref().unwrap().to_string();
+    assert!(why.starts_with("no retry yet: the worktree "), "{why}");
+    assert_eq!(app.failed_starts(id), 2);
+    assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
+
+    fs::rename(&moved, &failed.worktree).unwrap();
+    app.start_as(id, planned).await;
+    let retried = app.ended(id).await;
+    assert_eq!((retried.runs, retried.start_failed), (2, None));
+}
+
+#[tokio::test]
+async fn a_plan_that_is_not_the_one_of_the_task_anymore_does_nothing() {
+    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    let planned = failed.next_start().unwrap();
+    let retry = app
+        .scheduler
+        .retry(app.project.clone(), failed.id, None, None);
+    retry.await.unwrap();
+    let retried = app.ended(failed.id).await;
+    assert_ne!(retried.next_start(), Some(planned));
+
+    assert_eq!(app.start_as(failed.id, planned).await, retried);
+}
+
+#[tokio::test]
+async fn a_daemon_that_stops_records_nothing_about_the_retry() {
+    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+    let failed = app.run_one().await;
+    app.until_over(failed.id).await;
+    drop(app.scheduler.close());
+
+    let task = app.start_as(failed.id, failed.next_start().unwrap()).await;
+
+    assert_eq!(task, failed);
+}
+
+#[test]
+fn what_is_due_starts_and_the_next_look_is_when_another_one_is() {
+    let now = SystemTime::now();
+    let at = |at| {
+        let why = crate::next_start::StartReason::AutoRetry;
+        let id: TaskId = "1".parse().unwrap();
+        ("app".parse().unwrap(), id, NextStart { at, why })
+    };
+    let second = Duration::from_secs(1);
+    let (over, exact) = (at(now - second), at(now));
+    let (soon, later) = (at(now + second), at(now + 2 * second));
+
+    let sorted = sort_out(vec![later, over.clone(), soon, exact.clone()], now);
+    assert_eq!(sorted, (vec![over, exact], second));
+    let far = at(now + 2 * FOLLOW_INTERVAL);
+    assert_eq!(sort_out(vec![far], now), (Vec::new(), FOLLOW_INTERVAL));
+}

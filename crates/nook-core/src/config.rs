@@ -20,6 +20,7 @@ use std::time::Duration;
 
 pub use nook_agent::{Kind, Sandbox};
 use nook_shell::Rules;
+pub use reader::IS_PERSONAL;
 use serde::{Deserialize, Serialize};
 pub use settings::Settings;
 
@@ -30,6 +31,7 @@ use crate::git::git;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
+pub use crate::retry::rule::{Failure, RetryRule};
 
 pub(crate) mod event;
 mod reader;
@@ -63,9 +65,9 @@ impl fmt::Display for ConfigFile {
 
 /// The settings that apply to a project, merged from both files.
 ///
-/// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], and [`Worktree`] are stored
-/// with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
-/// fields in [`crate::event`] apply to them.
+/// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], [`RetryRule`], and [`Worktree`]
+/// are stored with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules
+/// for fields in [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
@@ -96,6 +98,10 @@ pub struct Config {
     pub issue_agent: Option<String>,
     /// Whether Nook keeps reading the issues on its own.
     pub reads_issues: bool,
+    /// Which failures of a task Nook retries by itself, and how often.
+    pub retry: RetryRule,
+    /// What Nook writes to the issues of the tasks.
+    pub issue_writing: IssueWriting,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// What runs in a worktree before it is removed. It has to fit the values of
@@ -128,6 +134,17 @@ impl Default for IssueLabels {
             low: "priority: low".to_owned(),
         }
     }
+}
+
+/// What Nook writes to the issue that a task was made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IssueWriting {
+    /// Nothing.
+    Off,
+    /// One comment for each task, with its state.
+    Comment,
+    /// The comment, and a label while the task runs or needs a person.
+    CommentAndLabels,
 }
 
 /// One `[[agent]]` entry.
@@ -1173,12 +1190,15 @@ mod tests {
             ),
         ]);
         let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []\n\
-                    urgent_label = \"\"\nlow_label = \"\"\nagent = \"\"";
+                    urgent_label = \"\"\nlow_label = \"\"\nagent = \"\"\nwrite = 1\n\
+                    write_labels = \"yes\"";
         assert_eq!(
             issue_paths(text),
             [
                 "github.sync",
                 "github.issues.labels",
+                "github.issues.write",
+                "github.issues.write_labels",
                 "github.issues.sync",
                 "github.issues.label",
                 "github.issues.urgent_label",
@@ -1186,6 +1206,25 @@ mod tests {
                 "github.issues.agent"
             ]
         );
+    }
+
+    #[test]
+    fn issues_are_written_to_only_if_a_file_turns_it_on_and_none_turns_it_off() {
+        let print = |config: &Config| format!("{:?}", config.issue_writing);
+        let (on, off) = (
+            "[github.issues]\nwrite = true",
+            "[github.issues]\nwrite = false",
+        );
+        let labels = "[github.issues]\nwrite_labels = true";
+        let no_labels = "[github.issues]\nwrite_labels = false";
+        let both = "[github.issues]\nwrite = true\nwrite_labels = true";
+        let all = "CommentAndLabels";
+        assert_merged(&[
+            (on, off, print, ["Off", "Comment", "Off", "Off"]),
+            (off, both, print, ["Off", "Off", all, "Off"]),
+            (on, labels, print, ["Off", "Comment", "Off", all]),
+            (no_labels, both, print, ["Off", "Off", all, "Comment"]),
+        ]);
     }
 
     /// `[[key]]` entries with these names, whose command is `command`.
@@ -1579,6 +1618,8 @@ mod tests {
         assert_eq!(paths, expected);
         for issue in &found {
             assert!(issue.message.contains("~/.nook/nook.toml"), "{issue:?}");
+            // The daemon reads it, so it is not one for the program in front of the user.
+            assert!(!issue.message.contains(super::IS_PERSONAL), "{issue:?}");
         }
         assert_eq!(issue_paths("[forbid_default]"), ["forbid_default"]);
     }

@@ -1,0 +1,214 @@
+ nook on build · app      6 need you  4/4 running  1 queued
+  build              │
+  Projects           │limiting… every check passed, bu… 12m
+                     │ API cli… every check passed, bu… 50m
+▌ ╭─ Add a project ────────────────────────────────── ✕ ─╮h
+▌ │ On build: find a repository, or write its path.      │h
+  │                                                      │m
+ ●│ find                                                 │h
+  │                                                      │
+  │ api               ~/shop/api                         │s
+  │ api               ~/blog/api                         │m
+  │ billing           ~/src/billing                      │m
+  │ Design System     ~/src/Design System                │m
+  │ reports           ~/work/reports                     │
+  │ price-importer    ~/work/price-importer              │m
+  │                                                      │
+  │                                                      │h
+  │                                                      │d
+  │                                                      │
+  │  enter add   esc cancel   ↑ ↓  choose                │
+  ╰──────────────────────────────────────────────────────╯
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-7 dim on panel
+0:8-8 on panel
+0:9-13 blue on panel bold
+0:14-14 on panel
+0:15-15 dim on panel
+0:16-16 on panel
+0:17-19 on panel bold
+0:20-24 on panel
+0:25-25 on yellow
+0:26-26 ink on yellow bold
+0:27-27 on yellow
+0:28-31 ink on yellow bold
+0:32-32 on yellow
+0:33-35 ink on yellow bold
+0:36-36 on yellow
+0:37-37 on panel
+0:38-40 dim on panel
+0:41-41 on panel
+0:42-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:0-1 on panel
+1:2-6 blue on panel bold
+1:7-20 on panel
+1:21-21 yellow on panel bold
+2:0-1 on panel
+2:2-9 mauve on panel bold
+2:10-20 on panel
+2:21-21 yellow on panel bold
+2:22-30 #767a91 bold
+2:32-36 #8c806f
+2:38-42 #8c806f
+2:44-50 #8c806f
+2:52-54 #8c806f
+2:56-58 #56586d
+3:0-20 on panel
+3:21-21 yellow on panel bold
+3:23-25 #767a91 bold
+3:27-30 #767a91 bold
+3:32-36 #8c806f
+3:38-42 #8c806f
+3:44-50 #8c806f
+3:52-54 #8c806f
+3:56-58 #56586d
+4:0-0 yellow on surface bold
+4:1-1 on surface
+4:2-3 blue on panel
+4:4-4 on panel
+4:5-7 blue on panel bold
+4:8-8 on panel
+4:9-9 blue on panel bold
+4:10-10 on panel
+4:11-17 blue on panel bold
+4:18-18 on panel
+4:19-52 blue on panel
+4:53-53 on surface
+4:54-54 on surface bold
+4:55-55 on surface
+4:56-57 blue on panel
+4:58-58 #56586d
+5:0-0 yellow on surface bold
+5:1-1 on surface
+5:2-2 blue on panel
+5:3-56 on panel
+5:57-57 blue on panel
+5:58-58 #56586d
+6:0-1 on panel
+6:2-2 blue on panel
+6:3-56 on panel
+6:57-57 blue on panel
+6:58-58 #56586d
+7:0-0 on panel
+7:1-1 yellow on panel bold
+7:2-2 blue on panel
+7:3-8 on panel
+7:9-55 on surface
+7:56-56 on panel
+7:57-57 blue on panel
+7:58-58 #56586d
+8:0-1 on panel
+8:2-2 blue on panel
+8:3-56 on panel
+8:57-57 blue on panel
+9:0-1 on panel
+9:2-2 blue on panel
+9:3-3 on surface
+9:4-6 on surface bold
+9:7-56 on surface
+9:57-57 blue on panel
+9:58-58 #56586d
+10:0-1 on panel
+10:2-2 blue on panel
+10:3-56 on panel
+10:57-57 blue on panel
+10:58-58 #56586d
+11:0-1 on panel
+11:2-2 blue on panel
+11:3-56 on panel
+11:57-57 blue on panel
+11:58-58 #56586d
+12:0-1 on panel
+12:2-2 blue on panel
+12:3-56 on panel
+12:57-57 blue on panel
+12:58-58 #56586d
+13:0-1 on panel
+13:2-2 blue on panel
+13:3-56 on panel
+13:57-57 blue on panel
+14:0-1 on panel
+14:2-2 blue on panel
+14:3-56 on panel
+14:57-57 blue on panel
+14:58-58 #56586d
+15:0-1 on panel
+15:2-2 blue on panel
+15:3-56 on panel
+15:57-57 blue on panel
+16:0-1 on panel
+16:2-2 blue on panel
+16:3-56 on panel
+16:57-57 blue on panel
+16:58-58 #56586d
+17:0-1 on panel
+17:2-2 blue on panel
+17:3-56 on panel
+17:57-57 blue on panel
+17:58-58 #56586d
+18:0-1 on panel
+18:2-2 blue on panel
+18:3-56 on panel
+18:57-57 blue on panel
+19:0-1 on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-4 on blue
+19:5-9 ink on blue bold
+19:10-10 on blue
+19:11-13 ink on blue bold
+19:14-14 on blue
+19:15-15 on panel
+19:16-16 on surface
+19:17-19 yellow on surface bold
+19:20-27 on surface
+19:28-29 on panel
+19:30-30 dim on panel
+19:31-31 on panel
+19:32-32 dim on panel
+19:33-34 on panel
+19:35-40 dim on panel
+19:41-56 on panel
+19:57-57 blue on panel
+20:0-1 on panel
+20:2-57 blue on panel
+21:0-20 on panel
+21:21-21 yellow on panel bold
+22:0-1 on panel
+22:2-2 dim on panel
+22:3-3 on panel
+22:4-6 dim on panel
+22:7-7 on panel
+22:8-8 dim on panel
+22:9-9 on panel
+22:10-16 dim on panel
+22:17-20 on panel
+22:21-21 yellow on panel bold
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-23 on surface
+23:24-24 on panel
+23:25-25 on surface
+23:26-26 yellow on surface bold
+23:27-31 on surface
+23:32-32 on panel
+23:33-33 on surface
+23:34-34 yellow on surface bold
+23:35-40 on surface
+23:41-41 on panel
+23:42-42 on surface
+23:43-43 yellow on surface bold
+23:44-49 on surface
+23:50-59 on panel

@@ -13,6 +13,8 @@ use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
 use crate::left::event::samples::sample_process;
 use crate::limit::GateLimit;
+use crate::next_start::event::samples::sample_start_failed;
+use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::note::LastMessage;
 use crate::note::event::samples::sample_note;
 use crate::note_issue::event::samples::sample_issue_opened;
@@ -28,6 +30,7 @@ use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
 use crate::queue::{Next, Priority};
+use crate::retry::auto::AutoRetryReport;
 use crate::status::{
     AgentReport, CheckReport, LeftRunning, Operations, OperationsLog, OperationsSource, StartedAt,
     StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
@@ -50,6 +53,18 @@ pub(crate) fn sample_task() -> TaskReport {
         priority: Priority::Low,
         turn: Some(Box::new(sample_turn())),
         activity: None,
+        starts: Box::new(StartReport {
+            auto_retries: Some(AutoRetryReport {
+                had: 1,
+                left: 1,
+                same_gate: Some("test".to_owned()),
+            }),
+            next_start: Some(NextStart {
+                at: UNIX_EPOCH + Duration::from_millis(1_700_000_060_123),
+                why: StartReason::AutoRetry,
+            }),
+            start_failed: Some(sample_start_failed()),
+        }),
     }
 }
 
@@ -129,6 +144,7 @@ fn sample_details() -> TaskDetails {
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
+        issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,
         other_verdict: None,
         issue: Some(sample_issue()),

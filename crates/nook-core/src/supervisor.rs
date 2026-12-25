@@ -32,7 +32,7 @@ use crate::spawn;
 pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
 /// How long to wait for a group to be gone after `SIGKILL`.
-const KILL_DEADLINE: Duration = Duration::from_secs(5);
+pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
 
 /// How often the groups are checked while waiting for them to leave.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);

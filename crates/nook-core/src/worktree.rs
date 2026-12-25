@@ -56,14 +56,15 @@ mod drop_task;
 pub(crate) mod event;
 mod prepare;
 pub(crate) mod protocol;
+pub(crate) mod reclaim;
 mod teardown;
 
 pub(crate) use clean::has_worktree;
 pub use clean::{KeptBecause, Outcome, clean};
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branch_deleted};
-pub(crate) use prepare::place_files;
 pub use prepare::{Preparation, prepare};
+pub(crate) use prepare::{place_files, set_up_again};
 pub use protocol::Ended;
 pub use teardown::Teardown;
 

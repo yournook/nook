@@ -88,7 +88,8 @@ impl fmt::Display for Outcome {
 /// changed until every check has passed. The logs of the task are kept.
 ///
 /// With a `teardown`, its command then runs in the worktree. The worktree is removed even if
-/// that fails, and the reason of the task says so. This needs a Tokio runtime.
+/// that fails, and the reason of the task says so. The processes and the temporary files that
+/// the task left go too. This needs a Tokio runtime.
 ///
 /// `repo` is any path inside the repository, and `lock` the lock file of the
 /// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
@@ -126,7 +127,12 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let prepared = store.history(id)?.placed;
-        remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?
+        let removed =
+            remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?;
+        if let Some(teardown) = teardown {
+            teardown.remove_rest(store, &task);
+        }
+        removed
     };
     let reason = with_details(outcome.to_string(), teardown_failure.clone());
     let change = StateChanged::new(task.state, trigger, reason)?;

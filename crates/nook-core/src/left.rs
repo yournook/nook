@@ -9,6 +9,7 @@
 //! `docs/platform-behavior.md`, section 16.
 
 pub(crate) mod event;
+pub(crate) mod stop;
 
 use std::io::{self, PipeReader, Read};
 use std::os::fd::AsRawFd;
@@ -73,14 +74,7 @@ async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
         };
         let ids = crate::supervisor::process_ids()?.into_iter();
         let others = ids.filter(|id| id.cast_unsigned() != std::process::id());
-        let left = others.filter(|&id| has_pipe(id)).filter_map(|id| {
-            let command = fs::read(format!("/proc/{id}/cmdline")).ok()?;
-            let command = String::from_utf8_lossy(&command).replace('\0', " ");
-            Some(LeftProcess {
-                pid: id.cast_unsigned(),
-                command: command.trim_end().to_owned(),
-            })
-        });
+        let left = others.filter(|&id| has_pipe(id)).filter_map(process);
         Ok(left.collect())
     };
     tokio::task::spawn_blocking(find)
@@ -100,16 +94,61 @@ async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
         return Ok(Vec::new());
     }
     let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
-    let args = ["-ww", "-o", "pid=,command=", "-p", &ids.join(",")];
+    let args = ["-ww", "-o", COLUMNS, "-p", &ids.join(",")];
     let processes = output_of("/bin/ps", &args).await?;
-    let processes = processes.lines().filter_map(|line| {
-        let (pid, command) = line.trim().split_once(' ')?;
-        Some(LeftProcess {
-            pid: pid.parse().ok()?,
-            command: command.trim_start().to_owned(),
-        })
-    });
-    Ok(processes.collect())
+    Ok(processes.lines().filter_map(process).collect())
+}
+
+/// The process with this ID, unless it has exited.
+#[cfg(target_os = "linux")]
+fn process(id: i32) -> Option<LeftProcess> {
+    let read = |file: &str| std::fs::read(format!("/proc/{id}/{file}")).ok();
+    let command = String::from_utf8_lossy(&read("cmdline")?).replace('\0', " ");
+    // The ticks begin again with each start of the system.
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
+    let ticks = ticks_in(&read("stat")?)?;
+    Some(LeftProcess {
+        pid: id.cast_unsigned(),
+        command: command.trim_end().to_owned(),
+        started: Some(format!("{} {ticks}", boot.trim_end())),
+    })
+}
+
+/// When the process whose `/proc/<id>/stat` is `stat` started, in ticks since the start of the
+/// system, or `None` if it has exited and its parent has not asked for its end yet.
+#[cfg(any(target_os = "linux", test))]
+fn ticks_in(stat: &[u8]) -> Option<u64> {
+    // The third field, the state, follows the name, which can contain any byte.
+    let after_name = stat.rsplit(|&byte| byte == b')').next()?;
+    let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
+    if fields.next()? == "Z" {
+        return None;
+    }
+    // This is the 22nd field.
+    fields.nth(22 - 4)?.parse().ok()
+}
+
+/// The columns of `ps` that [`process`] reads.
+#[cfg(not(target_os = "linux"))]
+const COLUMNS: &str = "pid=,stat=,lstart=,command=";
+
+/// The process in a line of `ps` with [`COLUMNS`], unless it has exited.
+#[cfg(not(target_os = "linux"))]
+fn process(line: &str) -> Option<LeftProcess> {
+    let mut rest = line.trim_start();
+    let mut next = || {
+        let (field, after) = rest.split_once(' ')?;
+        rest = after.trim_start();
+        Some(field)
+    };
+    let (pid, state) = (next()?.parse().ok()?, next()?);
+    // The day of the week, the month, the day, the time, and the year.
+    let started = [next()?, next()?, next()?, next()?, next()?].join(" ");
+    (!state.starts_with('Z')).then(|| LeftProcess {
+        pid,
+        command: rest.trim_end().to_owned(),
+        started: Some(started),
+    })
 }
 
 /// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
@@ -125,6 +164,10 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
     let mut command = tokio::process::Command::new(program);
     command
         .args(args)
+        // A date has the same words for every user, and a path keeps its letters.
+        .env_remove("LC_ALL")
+        .env("LC_TIME", "C")
+        .env("LC_CTYPE", "en_US.UTF-8")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -190,6 +233,27 @@ mod tests {
 
         let ids: Vec<u32> = left.iter().map(|process| process.pid).collect();
         assert!(ids.contains(&child.id().unwrap()), "{left:?}");
+    }
+
+    #[test]
+    fn the_start_is_read_from_the_file_of_linux_whatever_the_name_of_the_process() {
+        let stat = "7 (a) b) S 1 7 7 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 8675309 1 2 3";
+        assert_eq!(ticks_in(stat.as_bytes()), Some(8_675_309));
+        assert_eq!(ticks_in(stat.replace(" S ", " Z ").as_bytes()), None);
+        assert_eq!(ticks_in(b"7 (a) S 1"), None);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn a_line_of_ps_has_the_start_and_the_command_with_its_spaces() {
+        let line = "  42 Ss   Fri Dec  5 09:01:02 2026     serve  --port 1 ";
+        let expected = LeftProcess {
+            pid: 42,
+            command: "serve  --port 1".to_owned(),
+            started: Some("Fri Dec 5 09:01:02 2026".to_owned()),
+        };
+        assert_eq!(process(line), Some(expected));
+        assert_eq!(process(&line.replace("Ss", "Z ")), None);
     }
 
     #[cfg(not(target_os = "linux"))]

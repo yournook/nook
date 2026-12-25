@@ -95,6 +95,29 @@ pub async fn prepare(
     result
 }
 
+/// Runs only the setup of a worktree again that was prepared before, because output that the
+/// setup may have made was removed. The copies and links stay as they are. The state of the
+/// task does not change, also if this fails.
+///
+/// # Errors
+///
+/// Fails as [`prepare`] does.
+pub(crate) async fn set_up_again(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    preparation: Preparation<'_>,
+    cancel: impl Future<Output = ()>,
+) -> Result<(), Error> {
+    let Preparation {
+        task, repo, config, ..
+    } = preparation;
+    let kept = preparation
+        .earlier
+        .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
+    let before = prepared::scan(repo, &task.worktree, config, &kept);
+    set_up(supervisor, store, &preparation, (&kept, before), cancel).await
+}
+
 async fn run_steps(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -114,11 +137,26 @@ async fn run_steps(
         store.record_prepared(task.id, before.clone())?;
     }
     placed?;
+    set_up(supervisor, store, preparation, (&kept, before), cancel).await
+}
+
+/// Runs the setup, if there is one, and records what it made. `kept` and `before` are what is
+/// in place already.
+async fn set_up(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    preparation: &Preparation<'_>,
+    (kept, before): (&WorktreePrepared, WorktreePrepared),
+    cancel: impl Future<Output = ()>,
+) -> Result<(), Error> {
+    let Preparation {
+        task, repo, config, ..
+    } = *preparation;
     if let Some(setup) = &config.setup {
         let others = made_by_others(preparation, &before)?;
         let result = run_setup(supervisor, store, preparation, setup, cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
-        let mut after = prepared::scan(repo, &task.worktree, config, &kept);
+        let mut after = prepared::scan(repo, &task.worktree, config, kept);
         let worktree = task.worktree.clone();
         // Also after a setup that failed, so that the worktree can be removed.
         let found = spawn_blocking(move || made::find(&worktree, &others))

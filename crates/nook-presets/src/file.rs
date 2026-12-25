@@ -30,6 +30,7 @@ const RISK: &str = r#"# [[risk.rule]]
 const SETUP: &str = r#"# setup = "npm ci""#;
 const TEARDOWN: &str = r#"# teardown = "dropdb --if-exists \"shop-$NOOK_TASK_ID\"""#;
 const COPY: &str = r#"# copy = [".env"]"#;
+const RECLAIM: &str = r#"# reclaim = ["build"]"#;
 const MAX_PARALLEL: &str = "# max_parallel = 3";
 const ENV: &str = r#"# [env]
 # RUST_BACKTRACE = "1""#;
@@ -136,6 +137,14 @@ pub fn draft(
     let copied = distinct(copy.filter(|file| dir.join(file).is_file() && !is_tracked(file)));
     let copy = (!copied.is_empty()).then(|| format!("copy = {copied:?}"));
 
+    let reclaim = presets.iter().flat_map(|preset| {
+        let is_made_again = preset.setup.iter().any(|setup| (setup.applies)(dir));
+        let by_setup = is_made_again.then_some(preset.reclaim_with_setup);
+        preset.reclaim.iter().chain(by_setup.into_iter().flatten())
+    });
+    let reclaim = distinct(reclaim);
+    let reclaim = (!reclaim.is_empty()).then(|| format!("reclaim = {reclaim:?}"));
+
     let (max_parallel, env) = parallel(dir, presets);
 
     let text = TEMPLATE
@@ -148,7 +157,8 @@ pub fn draft(
         .replace("{risk}", &or_example(risk, RISK))
         .replace("{setup}", setup.as_deref().unwrap_or(SETUP))
         .replace("{teardown}", teardown.as_deref().unwrap_or(TEARDOWN))
-        .replace("{copy}", copy.as_deref().unwrap_or(COPY));
+        .replace("{copy}", copy.as_deref().unwrap_or(COPY))
+        .replace("{reclaim}", reclaim.as_deref().unwrap_or(RECLAIM));
     Draft {
         text,
         has_gate,
@@ -290,6 +300,8 @@ mod tests {
             command: "web forget --as \"ci\"",
             applies: |dir| dir.join("build").exists(),
         }],
+        reclaim: &["out"],
+        reclaim_with_setup: &["packages"],
         env: &[Env {
             env: &[("SKIP", "1")],
             why: "The setup\ndid it.",
@@ -386,7 +398,8 @@ mod tests {
         let allowed = ["cargo fmt", "cargo clippy", "cargo test"].map(Value::from);
         assert_eq!(file["agent"][0]["args"], Value::from(allowed.to_vec()));
         assert_eq!(file["risk"]["rule"][0]["level"].as_str(), Some("high"));
-        assert_eq!(file["worktree"], Value::Table(Table::new()));
+        let worktree: Table = "reclaim = ['target']".parse().unwrap();
+        assert_eq!(file["worktree"], Value::Table(worktree));
 
         let gate = preset("rust").review_gate.unwrap();
         let gate: Table = gate.parse().unwrap();
@@ -451,6 +464,42 @@ mod tests {
         let teardown = &with["worktree"]["teardown"];
         assert_eq!(teardown.as_str(), Some("web forget --as \"ci\""));
         assert_eq!(with["worktree"]["copy"], Value::from(vec![".env.local"]));
+    }
+
+    #[test]
+    fn what_only_the_setup_of_a_kind_makes_is_removed_only_if_that_kind_has_one() {
+        let reclaim = |files: &[&str], presets: &[&str]| {
+            let presets: Vec<_> = presets.iter().map(|name| preset(name)).collect();
+            file(files, &presets).0["worktree"]["reclaim"].clone()
+        };
+        let cases: [(&[&str], &[&str], &[&str]); 6] = [
+            (&[], &["javascript"], &["dist"]),
+            (
+                &["package-lock.json"],
+                &["javascript"],
+                &["dist", "node_modules"],
+            ),
+            // The setup of Go does not install the packages of npm.
+            (&["go.mod"], &["go", "javascript"], &["dist"]),
+            (&[], &["ruby"], &["tmp/cache"]),
+            (
+                &[],
+                &["python"],
+                &[".mypy_cache", ".pytest_cache", ".ruff_cache"],
+            ),
+            (&[], &["rust", "javascript"], &["target", "dist"]),
+        ];
+        for (files, presets, expected) in cases {
+            let expected = Value::from(expected.to_vec());
+            assert_eq!(reclaim(files, presets), expected, "{files:?} {presets:?}");
+        }
+        assert_eq!(
+            file(&[], &[preset("go")]).0["worktree"].get("reclaim"),
+            None
+        );
+        let (web, _) = file(&[], &[&WEB]);
+        let both = Value::from(vec!["out", "packages"]);
+        assert_eq!(web["worktree"]["reclaim"], both);
     }
 
     #[test]

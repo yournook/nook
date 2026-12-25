@@ -136,7 +136,7 @@ pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> 
 }
 
 /// `entry` the way git prints it, without `.` components.
-fn normalized(entry: &Path) -> PathBuf {
+pub(crate) fn normalized(entry: &Path) -> PathBuf {
     entry
         .components()
         .filter(|component| *component != Component::CurDir)

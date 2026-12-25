@@ -399,6 +399,9 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task), Error> {
     private::create_parent(&diff)
         .and_then(|()| fs::write(&diff, ""))
         .map_err(|source| Error::failed(format!("could not write {}", diff.display()), source))?;
+    let tmp = nook.trial_tmp(name);
+    private::create_dir(&tmp)
+        .map_err(|source| Error::failed(format!("could not create {}", tmp.display()), source))?;
     let lock = nook.project_lock(name);
     worktree::create_detached(&lock, &project.git_dir, &task.worktree, commit)?;
     let kept = WorktreePrepared::default();

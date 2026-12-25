@@ -688,8 +688,8 @@ branch and the logs were still there, as they should be. This stayed too:
 | The Python of Xcode | `~/Library/Caches/com.apple.python/<path of the worktree>` | 4.7 MB for each task |
 | uv | `$TMPDIR/uv-<hash>.lock` | an empty file for each worktree |
 
-Nook sets no `TMPDIR`, so all tasks and all other programs of the user share one, and nothing
-in it says which task made it.
+Nook set no `TMPDIR` when this was measured, so all tasks and all other programs of the user
+shared one, and nothing in it said which task made it. Since #497, each task has its own.
 
 **What Nook's own agents left.** This is the Mac on which Nook develops Nook, looked at and not
 changed:
@@ -757,7 +757,8 @@ PDM, and `vendor/bundle` were not tried with a recheck.
 - Leave out `log/` and `storage/` of Rails. They can be made again, but they were smaller than
   0.1 MB, and `storage/` can have uploads.
 - Remove what only the setup makes again only if Nook also runs the setup before the next run
-  in that worktree.
+  in that worktree. #497 does so after every removal, if there is a setup, because Nook cannot
+  know what the setup made.
 
 ## 19. Processes that outlive their task (#482)
 
@@ -793,6 +794,9 @@ opened in the worktree has the same one.
 still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
 the worktree of the task. Stop only such a process. One that is found only by its
 working directory is written to the log and not stopped.
+
+#497 also compares `NOOK_TASK_ID`. A later task can get the path of a worktree that is gone, so
+the path alone could name a process of the wrong task.
 
 ## 20. Reading the free disk and the memory (#482)
 

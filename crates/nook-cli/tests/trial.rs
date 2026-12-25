@@ -136,7 +136,8 @@ fn gates_that_pass_run_as_those_of_a_task_without_the_number_of_one() {
          [[gate]]\nname = \"files\"\n\
          command = \"GROUP; test -e made && test -e new && grep -x committed README\"\n\
          [[gate]]\nname = \"variables\"\nexclusive = true\n\
-         command = \"GROUP; echo $NOOK_TASK_ID $DATABASE $NOOK_PROJECT > HOME/seen\"\n",
+         command = \"GROUP; touch $TMPDIR/file && \
+         echo $NOOK_TASK_ID $DATABASE $NOOK_PROJECT $TMPDIR > HOME/seen\"\n",
     );
     let _stop = StopDaemon(&fixture.home);
 
@@ -157,9 +158,10 @@ fn gates_that_pass_run_as_those_of_a_task_without_the_number_of_one() {
         ],
     );
     let seen = fs::read_to_string(fixture.home.path().join("seen")).expect("the gate ran");
-    let [id, database, project] = seen.split_whitespace().collect::<Vec<_>>()[..] else {
+    let [id, database, project, tmp] = seen.split_whitespace().collect::<Vec<_>>()[..] else {
         panic!("{seen}");
     };
+    assert!(tmp.ends_with(&format!("/trials/{project}/tmp")), "{seen}");
     assert_eq!(id, "0");
     assert!(project.starts_with("repo-"), "{seen}");
     assert_eq!(database, format!("db-0-{project}"));

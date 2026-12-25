@@ -132,7 +132,9 @@ impl TaskRun<'_> {
         let Some(base_commit) = self.open_worktree(task, &history).await? else {
             return Ok(());
         };
-        if !history.is_ready() {
+        if history.is_ready() {
+            self.set_up_again(store, task, &loaded).await?;
+        } else {
             self.prepare(store, task, &history).await?;
         }
         // Before the repository is looked at, because a person may change its settings while the
@@ -223,6 +225,7 @@ impl TaskRun<'_> {
         }
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
+        self.set_up_again(store, task, &loaded).await?;
         let before = self.look_before(task).await?;
         if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
             let config = &loaded.config.worktree;
@@ -352,7 +355,45 @@ impl TaskRun<'_> {
             environment: &self.environment,
             logs: &self.logs(task),
         };
-        worktree::prepare(self.supervisor, store, preparation, self.interruption()).await
+        worktree::prepare(self.supervisor, store, preparation, self.interruption()).await?;
+        // The setup has just run. Usually there is no note.
+        let _ = std::fs::remove_file(self.nook.setup_again(self.project, task.id));
+        Ok(())
+    }
+
+    /// Runs the setup of `task` with the settings `loaded` again if Nook has removed output
+    /// since that it may have made. If this fails, the next run tries it again.
+    async fn set_up_again(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        loaded: &LoadedConfig,
+    ) -> Result<(), Error> {
+        let note = self.nook.setup_again(self.project, task.id);
+        if !note.exists() {
+            return Ok(());
+        }
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, "the setup", cancel).await?;
+        let git_dir = self.git_dir.clone();
+        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
+            .await
+            .expect("finding the main worktree does not panic")?;
+        let history = store.history(task.id)?;
+        let preparation = Preparation {
+            task,
+            project: self.project,
+            repo: &repo,
+            config: &loaded.config.worktree,
+            earlier: history.placed.as_ref(),
+            has_run: true,
+            environment: &self.environment,
+            logs: &self.logs(task),
+        };
+        let cancel = self.interruption();
+        worktree::set_up_again(self.supervisor, store, preparation, cancel).await?;
+        std::fs::remove_file(&note)
+            .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
 
     /// The environment for the agent of `task`, in which Git does not push. The setup, the
@@ -444,14 +485,16 @@ impl TaskRun<'_> {
         let (supervisor, project) = (Arc::clone(self.supervisor), self.project.clone());
         let environment = self.environment.clone();
         let logs = self.nook.task_logs(self.project, id);
+        let nook = self.nook.clone();
         with_store(self.stores, self.project, move |store| {
-            let teardown = loaded.config.teardown.clone().map(|config| Teardown {
+            let teardown = Teardown {
+                nook: &nook,
                 supervisor: &supervisor,
                 project: &project,
-                config,
+                config: loaded.config.teardown.clone(),
                 environment,
                 logs,
-            });
+            };
             let place = worktree::Place {
                 lock: &lock,
                 repo: &git_dir,

@@ -20,11 +20,14 @@
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start
+//! │   ├── setup-<task-id>           # the setup has to run again, because Nook
+//! │                                    # removed output that it may have made
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
 //! │                                    # a later run has the same in run-<n>/
 //! │   └── diffs/<task-id>.diff          # what the task changed
+//! ├── tmp/<project>/<task-id>/      # the TMPDIR of a task, until its worktree goes
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -207,11 +210,31 @@ impl NookDir {
             .join(format!("{id}.diff"))
     }
 
+    /// The file that says that the setup of task `id` has to run again.
+    #[must_use]
+    pub(crate) fn setup_again(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("setup-{id}"))
+    }
+
+    /// The directory for the temporary files of task `id`. It is short, because programs make
+    /// sockets in it, whose path can have 103 bytes on macOS.
+    #[must_use]
+    pub fn task_tmp(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        let tmp = self.root.join("tmp").join(project.as_str());
+        tmp.join(id.to_string())
+    }
+
     /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
     /// it. In it, the trial has the paths that a task has in this one.
     #[must_use]
     pub(crate) fn trial(&self, project: &ProjectName) -> Self {
         Self::new(self.root.join("trials").join(project.as_str()))
+    }
+
+    /// The directory for the temporary files of the trial of `project`. It has no mark, because
+    /// it goes with everything else in [`Self::trial`].
+    pub(crate) fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
+        self.trial(project).root().join("tmp")
     }
 
     /// The directory holding the task worktrees of `project`.
@@ -259,6 +282,14 @@ mod tests {
         assert_eq!(
             nook.task_diff(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/diffs/7.diff")
+        );
+        assert_eq!(
+            nook.task_tmp(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/tmp/app/7")
+        );
+        assert_eq!(
+            nook.setup_again(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/projects/app/setup-7")
         );
         assert_eq!(
             nook.project_lock(&project),

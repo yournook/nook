@@ -1,5 +1,6 @@
 //! Running `worktree.teardown` in a worktree, and then removing it.
 
+use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
 
@@ -12,25 +13,30 @@ use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::git::git;
+use crate::left;
 use crate::limit;
+use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::Task;
+use crate::task_dir;
 use crate::task_git::{dir_of, gitlinks};
 use crate::task_log::{self, Step};
 
-/// What runs in the worktree of a task before it is removed, as the counterpart of the
-/// setup in [`prepare`](super::prepare()).
+/// What happens in and around the worktree of a task before it is removed, as the counterpart
+/// of the setup in [`prepare`](super::prepare()): the command of the project runs, and what
+/// the task left outside of the worktree goes.
 #[derive(Debug)]
 pub struct Teardown<'a> {
+    pub nook: &'a NookDir,
     pub supervisor: &'a Supervisor,
     /// The project of the task.
     pub project: &'a ProjectName,
-    /// The command, from the same configuration as `environment`. If they did not fit
-    /// together, the command could delete what belongs to somebody else.
-    pub config: config::Teardown,
+    /// The command, if the project has one, from the same configuration as `environment`. If
+    /// they did not fit together, the command could delete what belongs to somebody else.
+    pub config: Option<config::Teardown>,
     /// The environment of the project, with its `[env]` applied.
     pub environment: Environment,
     /// The log directory of the task, from
@@ -41,6 +47,9 @@ pub struct Teardown<'a> {
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
 /// fails. Returns why it did not succeed, for the reason of the task. What it leaves in the
 /// worktree is deleted.
+///
+/// The processes that the task left are stopped after the command, which may need them, and
+/// before the worktree goes, because they could write in it again.
 ///
 /// Without a teardown, this is [`remove_worktree`]. The teardown does not run in a worktree
 /// that cannot be removed, because the task then stays and still needs what it deletes.
@@ -68,16 +77,39 @@ pub(super) fn tear_down(
     if !worktree.exists() {
         remove_worktree(repo, worktree, untracked_prepared)?;
         let why = "the teardown did not run, because the directory of the worktree was gone";
-        return Ok(Some(why.to_owned()));
+        return Ok(teardown.config.as_ref().map(|_| why.to_owned()));
     }
     check_removable(worktree, untracked_prepared)?;
-    let failure = teardown.run(store, task)?;
+    let Some(config) = &teardown.config else {
+        empty(store, task);
+        remove_worktree(repo, worktree, untracked_prepared)?;
+        return Ok(None);
+    };
+    let failure = teardown.run(config, store, task)?;
+    empty(store, task);
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     // Everything of the task is committed, so only what the teardown left is lost.
     git(repo, ["worktree", "remove", "--force", name]).run()?;
     Ok(failure)
+}
+
+/// Makes sure that nothing of `task` runs in its worktree, which goes now.
+fn empty(store: &EventStore, task: &Task) {
+    stop_left(store, task);
+    Handle::current().block_on(left::stop::log_who_works_in(task));
+}
+
+/// Stops the processes that `task` left. If that fails, the worktree goes all the same, because
+/// the user is done with the task.
+fn stop_left(store: &EventStore, task: &Task) {
+    if let Err(error) = Handle::current().block_on(left::stop::stop(store, task)) {
+        tracing::warn!(
+            error = describe(&error),
+            "a task that ends left something running"
+        );
+    }
 }
 
 /// Fails if removing `worktree` by force could lose something, or would fail:
@@ -111,15 +143,21 @@ fn check_removable(worktree: &Path, untracked_prepared: &[PathBuf]) -> Result<()
 
 impl Teardown<'_> {
     /// Runs the command to its end or its timeout. Returns why it did not succeed.
-    fn run(&self, store: &mut EventStore, task: &Task) -> Result<Option<String>, Error> {
-        let config::Teardown { command, timeout } = &self.config;
+    fn run(
+        &self,
+        config::Teardown { command, timeout }: &config::Teardown,
+        store: &mut EventStore,
+        task: &Task,
+    ) -> Result<Option<String>, Error> {
+        let temporary = task_dir::create(self.nook, self.project, task.id)?;
+        let environment = self.environment.with_temporary(temporary);
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", command]);
         let logs = task_log::run_dir(&self.logs, task.runs);
         let surroundings = Surroundings {
             task,
             project: self.project,
-            environment: &self.environment,
+            environment: &environment,
             logs: &logs,
             check: None,
             is_trial: false,
@@ -154,6 +192,22 @@ impl Teardown<'_> {
             )),
             Err(error) => Some(format!("the teardown failed: {}", describe(&error))),
         })
+    }
+
+    /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
+    /// files, and the note that its setup has to run again. Does nothing if it is gone too.
+    pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
+        stop_left(store, task);
+        match task_dir::remove(self.nook, self.project, task.id) {
+            Ok(true) => {}
+            Ok(false) => tracing::warn!(
+                task = %task.id,
+                "kept the temporary files of the task, because they lack its mark"
+            ),
+            Err(error) => tracing::warn!(error = describe(&error), "temporary files are left"),
+        }
+        // Usually there is none.
+        let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
     }
 }
 

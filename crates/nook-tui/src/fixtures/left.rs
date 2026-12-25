@@ -27,6 +27,7 @@ fn with_processes_left() -> (Task, Results) {
             .map(|&(pid, command)| LeftProcess {
                 pid,
                 command: command.to_owned(),
+                started: None,
             })
             .collect(),
     };

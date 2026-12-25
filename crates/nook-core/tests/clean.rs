@@ -185,12 +185,13 @@ impl Fixture {
         supervisor: &Supervisor,
     ) -> Result<worktree::Ended<Outcome>, Error> {
         let teardown = Teardown {
+            nook: &self.nook,
             supervisor,
             project: &self.project,
-            config: config::Teardown {
+            config: Some(config::Teardown {
                 command: command.replace("HOME", self.home.path().to_str().unwrap()),
                 timeout,
-            },
+            }),
             environment: [("PATH", "/usr/bin:/bin"), ("OWN", "from the project")]
                 .into_iter()
                 .collect(),

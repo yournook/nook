@@ -69,6 +69,7 @@ pub(super) struct WorktreeSettings {
     pub(super) teardown_timeout: Option<Duration>,
     pub(super) copy: Option<Vec<PathBuf>>,
     pub(super) shared: Option<Vec<PathBuf>>,
+    pub(super) reclaim: Option<Vec<PathBuf>>,
 }
 
 impl Settings {
@@ -185,6 +186,7 @@ impl Config {
                     .or(theirs.teardown_timeout)
                     .unwrap_or(DEFAULT_TEARDOWN_TIMEOUT),
             }),
+            reclaim: ours.reclaim.or(theirs.reclaim).unwrap_or_default(),
             env,
         }
     }

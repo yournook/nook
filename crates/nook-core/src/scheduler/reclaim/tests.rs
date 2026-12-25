@@ -1,0 +1,340 @@
+use std::fs;
+
+use nook_test_support::wait_until_written;
+use rustix::process::{Pid, test_kill_process};
+use tokio::time::timeout;
+
+use super::super::fixture::App;
+use super::*;
+use crate::event::{StateChanged, Verdict};
+use crate::transition::Trigger;
+
+/// The setup makes `deps/`, without which the gate fails, and the gate makes `out/`. The agent
+/// changes a file, and what it is asked for says how the task ends.
+const NOOK_TOML: &str = r#"
+[[agent]]
+name = "fake"
+command = "/bin/sh"
+args = ["-c", '''
+echo x >> code
+case "$0" in *case-review*) echo x >> guarded ;; *case-fail*) echo x > broken ;; esac
+''', "{prompt}"]
+
+[[gate]]
+name = "test"
+command = "mkdir -p out && echo x > out/built && test -f deps/made && test ! -e broken"
+
+[[protect]]
+paths = ["guarded"]
+reason = "a person looks at it"
+
+[worktree]
+setup = "mkdir -p deps && echo x > deps/made && echo x >> \"$NOOK_WORKTREE/../setups\""
+reclaim = ["out", "deps", "src"]
+"#;
+
+const DEADLINE: Duration = Duration::from_secs(60);
+
+impl App {
+    fn that_builds() -> Self {
+        let app = Self::new(NOOK_TOML);
+        app.repo.write(".gitignore", "out/\ndeps/\n");
+        app.repo.write("src/file", "x\n");
+        app.repo.commit("ignore the output");
+        app
+    }
+
+    /// Runs a task with `prompt` to its end.
+    async fn run(&self, prompt: &str) -> Task {
+        let mut new = self.new_task();
+        new.work = super::super::Work::Prompt(prompt.to_owned());
+        let id = self.scheduler.request(new).await.unwrap().id;
+        self.end(id).await
+    }
+
+    async fn end(&self, id: TaskId) -> Task {
+        let end = self.scheduler.wait(&self.project, id);
+        let task = timeout(DEADLINE, end).await.expect("it ends").unwrap();
+        self.until_over(id).await;
+        task
+    }
+
+    async fn until_over(&self, id: TaskId) {
+        let project = self.project.clone();
+        let over = move |this: &Scheduler| this.wait_until_over(&project, id);
+        self.scheduler.blocking(over).await.unwrap();
+    }
+
+    async fn reclaim_at(&self, now: SystemTime) {
+        let reclaim = move |this: &Scheduler| this.reclaim_unused_at(now);
+        self.scheduler.blocking(reclaim).await;
+    }
+
+    fn commit_of(&self, task: &Task) -> String {
+        self.repo.git(&["rev-parse", &task.branch])
+    }
+
+    /// How often the setup of any task has run.
+    fn setups(&self) -> usize {
+        let file = self.nook.worktrees(&self.project).join("setups");
+        fs::read_to_string(file).unwrap().lines().count()
+    }
+}
+
+#[tokio::test]
+async fn output_of_an_approved_task_goes_after_an_hour_and_its_commits_stay() {
+    let app = App::that_builds();
+    let waits = app.run("case-review").await;
+    assert_eq!(waits.state, TaskState::NeedsReview, "{}", waits.reason);
+    let (id, ended) = (waits.id, waits.state_since);
+    let approve = Verdict::Approved { reason: None };
+    let decided = app.scheduler.decide(app.project.clone(), id, None, approve);
+    let task = decided.await.unwrap().0;
+    assert_eq!(task.state, TaskState::Passed);
+    // The approval came later, but it is no step.
+    assert_eq!(idle_since(&app.open_store(), &task).unwrap(), ended);
+    let commit = app.commit_of(&task);
+    let has = |dir: &str| task.worktree.join(dir).exists();
+
+    app.reclaim_at(ended + AFTER_PASSED - Duration::from_millis(1))
+        .await;
+    assert!(has("out/built") && has("deps/made"));
+    app.reclaim_at(ended + AFTER_PASSED).await;
+
+    assert!(!has("out") && !has("deps"));
+    assert!(has("src/file") && has("code"), "Git has these");
+    assert_eq!(app.commit_of(&task), commit);
+    let temporary = app.nook.task_tmp(&app.project, id);
+    let left = fs::read_dir(&temporary).unwrap().flatten();
+    let left: Vec<_> = left.map(|entry| entry.file_name()).collect();
+    assert_eq!(
+        left,
+        [".nook-task"],
+        "the output is deleted and not only moved"
+    );
+}
+
+#[tokio::test]
+async fn a_retry_and_a_recheck_make_the_output_again_and_run_the_setup_only_if_it_is_gone() {
+    let app = App::that_builds();
+    let failed = app.run("case-fail").await;
+    let waits = app.run("case-review").await;
+    let gone = |task: &Task| {
+        let dirs = ["out", "deps"].map(|dir| task.worktree.join(dir).exists());
+        dirs == [false, false]
+    };
+    let there = |task: &Task| {
+        let files = ["out/built", "deps/made"].map(|file| task.worktree.join(file).exists());
+        files == [true, true]
+    };
+    app.reclaim_at(waits.state_since + AFTER_OTHERS).await;
+    assert!(gone(&failed) && gone(&waits));
+    assert_eq!(app.setups(), 2);
+
+    let retry = app
+        .scheduler
+        .retry(app.project.clone(), failed.id, None, None);
+    retry.await.unwrap();
+    let again = app.end(failed.id).await;
+    assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
+    assert!(there(&failed));
+    assert_eq!(app.setups(), 3);
+
+    for setups in [4, 4] {
+        // The second one finds everything, so it does not need the setup.
+        let recheck = app
+            .scheduler
+            .recheck(app.project.clone(), waits.id, Vec::new());
+        recheck.await.unwrap();
+        let again = app.end(waits.id).await;
+        // Without the setup, the gate would fail.
+        assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+        assert!(there(&waits));
+        assert_eq!(app.setups(), setups);
+    }
+}
+
+#[tokio::test]
+async fn a_full_disk_takes_what_passed_first_then_what_failed_and_the_oldest_of_each() {
+    let app = App::that_builds();
+    let mut tasks = Vec::new();
+    for (prompt, state) in [
+        ("case-review", TaskState::NeedsReview),
+        ("case-fail", TaskState::Failed),
+        ("pass", TaskState::Passed),
+        ("pass", TaskState::Passed),
+        ("case-fail", TaskState::Failed),
+    ] {
+        let task = app.run(prompt).await;
+        assert_eq!(task.state, state, "{}", task.reason);
+        tasks.push(task);
+    }
+    // Somebody goes on with the last one, which has to keep its output.
+    let queued = tasks.last().unwrap();
+    let mut store = app.open_store();
+    let reason = "the user retries it".to_owned();
+    let change = StateChanged::new(queued.state, Trigger::Retry, reason).unwrap();
+    store.change_state(queued.id, change).unwrap();
+    let kept = { app.scheduler.reclaim(&app.project, queued.id) }.unwrap();
+    assert_eq!(kept, Vec::<PathBuf>::new());
+
+    let outputs: Vec<PathBuf> = tasks.iter().map(|task| task.worktree.join("out")).collect();
+    let reclaim = move |this: &Scheduler| {
+        let there = || {
+            let there = outputs.iter().map(|out| u8::from(out.exists()));
+            there.collect::<Vec<_>>()
+        };
+        let mut seen = Vec::new();
+        this.reclaim_until(|| {
+            seen.push(there());
+            false
+        });
+        seen.push(there());
+        seen
+    };
+    let seen = app.scheduler.blocking(reclaim).await;
+
+    let expected = [
+        [1, 1, 1, 1, 1],
+        [1, 1, 0, 1, 1],
+        [1, 1, 0, 0, 1],
+        [1, 0, 0, 0, 1],
+        [0, 0, 0, 0, 1],
+    ];
+    assert_eq!(seen, expected);
+}
+
+#[tokio::test]
+async fn nothing_more_goes_once_there_is_enough_room() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let reclaim = |this: &Scheduler| this.reclaim_until(|| true);
+    app.scheduler.blocking(reclaim).await;
+    assert!(task.worktree.join("out").exists());
+}
+
+#[tokio::test]
+async fn the_daemon_looks_for_unused_output_by_itself() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let output = task.worktree.join("out");
+    let in_an_hour = || SystemTime::now() + AFTER_PASSED;
+
+    let looks = { app.scheduler.clone() }.reclaim_unused(DEADLINE * 60, in_an_hour);
+    let gone = async {
+        while output.exists() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::select! {
+        () = looks => unreachable!("it goes on"),
+        gone = timeout(DEADLINE, gone) => gone.expect("the output goes"),
+    }
+}
+
+#[test]
+fn what_failed_or_waits_for_a_person_stays_for_a_day() {
+    let idle = |state| Idle {
+        group: group(state).unwrap(),
+        since: SystemTime::UNIX_EPOCH + AFTER_OTHERS,
+        project: "app".parse().unwrap(),
+        id: TaskId::new(1).unwrap(),
+    };
+    for (state, limit) in [
+        (TaskState::Passed, Duration::from_hours(1)),
+        (TaskState::Failed, Duration::from_hours(24)),
+        (TaskState::Error, Duration::from_hours(24)),
+        (TaskState::NeedsReview, Duration::from_hours(24)),
+    ] {
+        let idle = idle(state);
+        assert!(idle.is_unused(idle.since + limit), "{state}");
+        let before = idle.since + limit - Duration::from_millis(1);
+        assert!(!idle.is_unused(before), "{state}");
+        assert!(!idle.is_unused(SystemTime::UNIX_EPOCH), "{state}");
+    }
+}
+
+/// Leaves a process in a session of its own, and a file, and says both in `$TMPDIR`.
+const LEAVES: &str = r#"
+[[agent]]
+name = "fake"
+command = "/bin/sh"
+args = ["-c", '''
+perl -e 'use POSIX; setsid(); open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
+    sleep 1 while kill 0, TEST' &
+WRITTEN
+echo x > code
+''', "{prompt}"]
+
+[[gate]]
+name = "test"
+command = "true"
+"#;
+
+/// Closes a task that left something with `close`, and checks that only its branch and its logs
+/// are there after it.
+async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
+    let leaves = LEAVES
+        .replace("TEST", &std::process::id().to_string())
+        .replace("WRITTEN", &wait_until_written("\"$TMPDIR/pid\""));
+    let app = App::new(&leaves);
+    let task = app.run("pass").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let pid: i32 = fs::read_to_string(temporary.join("pid"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let runs = || test_kill_process(Pid::from_raw(pid).unwrap()).is_ok();
+    assert!(runs());
+    let note = app.nook.setup_again(&app.project, task.id);
+    fs::write(&note, "x").unwrap();
+    // It is not of this task, and nothing says whose it is.
+    let unmarked = app.nook.task_tmp(&app.project, TaskId::new(99).unwrap());
+    fs::create_dir(&unmarked).unwrap();
+
+    close(&app, task.id).await;
+
+    assert!(!task.worktree.exists());
+    assert!(!temporary.exists());
+    assert!(!note.exists());
+    // The system may still have to clear up after the process.
+    let ended = async {
+        while runs() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(DEADLINE, ended).await.expect("the process ends");
+    assert!(unmarked.exists());
+    assert!(app.nook.task_logs(&app.project, task.id).exists());
+    app.commit_of(&task);
+}
+
+#[tokio::test]
+async fn nothing_of_a_dropped_task_is_left() {
+    nothing_is_left_after(async |app, id| {
+        let dropped = app.scheduler.drop_task(app.project.clone(), id, None);
+        dropped.await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn nothing_of_a_cleaned_task_is_left() {
+    nothing_is_left_after(async |app, id| {
+        app.scheduler.clean(app.project.clone(), id).await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn nothing_is_left_either_if_the_worktree_was_gone_before() {
+    nothing_is_left_after(async |app, id| {
+        let worktree = app.open_store().task(id).unwrap().worktree;
+        let worktree = worktree.to_str().unwrap();
+        app.repo.git(&["worktree", "remove", "--force", worktree]);
+        let dropped = app.scheduler.drop_task(app.project.clone(), id, None);
+        dropped.await.unwrap();
+    })
+    .await;
+}

@@ -17,6 +17,7 @@ The lock file decides which package manager prepares each worktree and runs the 
 - Let Git ignore `node_modules`. The one that the setup makes [is left out of the change](../task-model.md#what-the-setup-made) in any case, and the details of the task name the line for the `.gitignore`. But an agent that runs `git add --all` would commit it.
 - Do not add `node_modules` to `shared`. A task that changes a dependency would change what the gates of the other tasks run.
 - Each worktree gets a copy of `.env` and `.env.local`, if they exist when you run `nook init`.
+- `reclaim` has `dist` and `node_modules`, so Nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
 
 ## Gates
 

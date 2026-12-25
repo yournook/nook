@@ -2,7 +2,7 @@
 
 These are fields of [one task](../status-json.md#one-task).
 
-Each item of `left_running` is a step that had ended while something that it started still ran. Nook [did not stop it](../terminal-ui/left-running.md), and the state of the task does not depend on it. Nook looks once, at the end of the step, so a process can have ended since.
+Each item of `left_running` is a step that had ended while something that it started still ran. Nook [does not stop it before the worktree goes](../terminal-ui/left-running.md), and the state of the task does not depend on it. Nook looks once, at the end of the step, so a process can have ended since.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -15,5 +15,6 @@ Each item of `processes`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `pid` | number | The ID of the process. After it has ended, another process can get the same ID, so compare `command` before you stop it. |
+| `pid` | number | The ID of the process. After it has ended, another process can get the same ID, so compare `command` and `started` before you stop it. |
 | `command` | string | Its program and its arguments. After 500 characters it is cut off and ends with `…`. It can have control characters in it. |
+| `started` | string | When it started, in the words of the system: on macOS the date and time that `ps -o lstart` prints, on Linux the ID of the last start of the system and the ticks since then. The field is missing if an older version of Nook recorded the process. |

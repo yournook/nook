@@ -286,7 +286,8 @@ If the command fails, for example because the task does not exist, it prints not
         "processes": [
           {
             "pid": 4242,
-            "command": "java GradleDaemon"
+            "command": "java GradleDaemon",
+            "started": "Fri Dec 25 09:01:02 2026"
           }
         ]
       }
@@ -396,7 +397,7 @@ Each item of `logs`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. It is unique among the steps of the task. |
+| `step` | string | `setup`, `agent`, `check-<number>`, counted from 1, or `teardown`, in the first run. In a later run, the same after `run-<run>/`, such as `run-2/agent`. A recheck has only checks, and a retry has `setup` only if it prepared the worktree again. Both also have `setup` if Nook had [removed build output](security-model.md#what-nook-protects) before. It is unique among the steps of the task. |
 | `run` | number | The run that the step belongs to, from 1. |
 | `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. For a moment, a check that has just started can have its `step` here. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |

@@ -66,6 +66,8 @@ pub(crate) struct History {
     pub(crate) limits: Vec<GateLimit>,
     /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
+    /// Whether the task is Running, so that the agent of the last run has not ended.
+    agent_is_on: bool,
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
@@ -351,7 +353,8 @@ impl History {
         if (change.from, change.to) == (TaskState::Verifying, TaskState::Verifying) {
             self.restart_checks(change.reason.clone());
         }
-        if change.to == TaskState::Running {
+        self.agent_is_on = change.to == TaskState::Running;
+        if self.agent_is_on {
             self.find_source();
             self.conversations.begin(self.resumes());
             self.undelivered.begin();
@@ -507,9 +510,9 @@ impl History {
 
     fn take_config(&mut self, config: ConfigRecorded) {
         self.config = Some(config);
-        // A conversation starts before its settings are recorded.
-        let mut last = self.agent_runs.last().into_iter();
-        if last.any(|last| last.operations.source != OperationsSource::NotStarted) {
+        // A conversation starts before its settings are recorded. Those of checks that begin again
+        // in the same run say nothing about the agent that ended before.
+        if self.agent_is_on {
             self.find_source();
         }
     }
@@ -1301,7 +1304,7 @@ mod tests {
 
         // A conversation starts at once, and its settings are recorded then.
         events.push(retry(Trigger::Talk, TaskState::Running, "asks"));
-        events.push(configured);
+        events.push(configured.clone());
         expected.push(Hook);
         assert_eq!(sources(&events), expected);
         events.push(Event::AgentUnheard(AgentUnheard {
@@ -1309,6 +1312,16 @@ mod tests {
             agent: "Claude Code".to_owned(),
         }));
         *expected.last_mut().unwrap() = Unheard;
+        assert_eq!(sources(&events), expected);
+
+        // Its checks begin again in the same run, and the settings are recorded for them.
+        for (from, trigger) in [
+            (TaskState::Running, Trigger::AgentSucceeded),
+            (TaskState::Verifying, Trigger::ChecksRestarted),
+        ] {
+            events.push(Event::StateChanged(changed(from, trigger)));
+        }
+        events.push(configured);
         assert_eq!(sources(&events), expected);
     }
 

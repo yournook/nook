@@ -21,7 +21,7 @@ A gate that reaches its `timeout` is stopped, and what it found by then does not
 - The limit is for this task only, and `nook.toml` stays as it is. The details show it with the result, such as `with your limit 90m`. A gate that kept its result says `from run 1`.
 - The next run gets the files of the stopped run in `NOOK_STOPPED_CHECK_DIR`, next to `NOOK_CHECK_DIR`, if the commit, the command, and the environment are the same. A gate that can goes on from where it stopped. One that ignores it starts from the beginning.
 - A gate must only copy from `NOOK_STOPPED_CHECK_DIR`, and never change or move what is in it. If the gate is interrupted before it ends, the next run gets the same files again.
-- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would. Neither does one that passes with the same limit, if it had left files in its `NOOK_CHECK_DIR`: Nook takes it that the gate went on from them and only finished.
+- A gate that timed out and then passes with more time gets no signal for a changed result, as a flaky check would. Neither does one that passes with the same limit, if it had left files in its `NOOK_CHECK_DIR`: Nook takes it that the gate went on from them and only finished. But if the gate had also finished from the beginning within the limit at which it was stopped, on the same commit, the timeout itself is a changed result, and the task needs review.
 - A gate that runs out of time again asks again. `nook task recheck --more-time` does the same as `c`, and `--limit mutants=2h` gives a limit.
 
 ## Gates that have not run

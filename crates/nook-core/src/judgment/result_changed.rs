@@ -12,14 +12,18 @@
 //! before count here too, although they say nothing else about the task. Only the last one that
 //! ended before does not if a signal killed it: whatever took the daemon down can have sent that.
 //!
-//! A check that did not finish within its limit and one that ran with another limit
-//! are not the same check: giving a slow check more time does not make it flaky. Neither are one
-//! that did not finish and one that went on from the files of such a check, because that did only
-//! the rest of the work. A result that a run took over from the run before is compared like one
-//! that ran, so that going on does not hide a change that the run before found.
+//! That a check ran out of time is another outcome only if the same check also finished on the same
+//! code within the same limit, from scratch: it did not go on from the files of a stopped one.
+//! Otherwise it may just need longer, so giving a slow check more time does not make it flaky, and
+//! neither does letting it do the rest of its work. Whichever run finished so shows it. If the
+//! first one did, the second ran out of time, and the third went on from there and passed, a person
+//! has to look at the second.
+//!
+//! A result that a run took over from the run before is compared like one that ran, so that going
+//! on does not hide a change that the run before found.
 
 use super::{EndedCheck, Facts};
-use crate::event::{CheckOutcome, Signal, SignalKind, Subject};
+use crate::event::{CheckOutcome, CheckResult, Signal, SignalKind, Subject};
 use crate::status::CheckReport;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
@@ -40,18 +44,27 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
         .find(|gate| gate.name == result.name)
         .map(|gate| gate.command.as_str());
     let same_code = |earlier: &CheckReport| {
-        // A check that ran out of time says nothing about one with another limit, or about one that
-        // had less to do.
-        let timed_out = [earlier.result.outcome, result.outcome].contains(&CheckOutcome::TimedOut);
-        let other_limit = earlier.result.timeout != result.timeout;
-        let went_on = earlier.result.went_on || result.went_on;
         earlier.command.as_deref() == command
             && earlier.result.commit == result.commit
             && earlier.result.env_hash == result.env_hash
-            && !(timed_out && (other_limit || went_on))
     };
-    let changed = { facts.earlier }
-        .last_result(|earlier| same_code(earlier) && earlier.result.outcome != result.outcome)?;
+    // Whether `it` says something about the code. One that ran out of time does only if the limit
+    // was enough for all of the work in another run.
+    let counts = |it: &CheckResult| {
+        let is_enough = |other: &CheckResult| {
+            other.outcome != CheckOutcome::TimedOut && !other.went_on && other.timeout == it.timeout
+        };
+        let was_enough = |earlier: &CheckReport| same_code(earlier) && is_enough(&earlier.result);
+        it.outcome != CheckOutcome::TimedOut
+            || is_enough(result)
+            || facts.earlier.last_result(was_enough).is_some()
+    };
+    let changed = facts.earlier.last_result(|earlier| {
+        same_code(earlier)
+            && earlier.result.outcome != result.outcome
+            && counts(&earlier.result)
+            && counts(result)
+    })?;
     let (before, now) = (words(changed.result.outcome), words(result.outcome));
     let both = if changed.run == facts.run {
         format!("{before} before the daemon stopped and {now} after it")
@@ -325,6 +338,45 @@ mod tests {
         // Any other change counts.
         assert_eq!(found_with(went_on(Passed), &[same(1, Failed)]).len(), 1);
         assert_eq!(found(Failed, &[finished]).len(), 1);
+    }
+
+    #[test]
+    fn a_check_that_ran_out_of_time_changed_if_the_limit_was_enough_for_all_of_it_once() {
+        use CheckOutcome::{Failed, Passed, TimedOut};
+        let secs = Duration::from_secs;
+        let went_on = |limit| CheckResult {
+            went_on: true,
+            timeout: limit,
+            ..result("test", Passed, "c0ffee", "e1")
+        };
+        let detail = |words: &str| [format!("the check \"test\" {words}, on the same commit")];
+        let stopped = detail("timed out in run 2 and passed in this run");
+
+        for first in [Passed, Failed] {
+            let earlier = [same(1, first), same(2, TimedOut)];
+            assert_eq!(found_with(went_on(secs(1)), &earlier), stopped, "{first:?}");
+            // More time does not hide it either.
+            assert_eq!(found_with(went_on(secs(9)), &earlier), stopped, "{first:?}");
+        }
+        // This run shows it itself, although the one that was stopped had less to do.
+        let mut rest = same(2, TimedOut);
+        rest.result.went_on = true;
+        assert_eq!(found(Passed, &[rest]), stopped);
+        // The other way around, with one between them that did only the rest.
+        let mut between = same(2, Passed);
+        between.result.went_on = true;
+        let now = detail("passed in run 2 and timed out in this run");
+        assert_eq!(found(TimedOut, &[same(1, Passed), between.clone()]), now);
+
+        // The first one shows nothing if it had more time or other code, or did only the rest.
+        let mut slower = same(1, Passed);
+        slower.result.timeout = secs(9);
+        let mut other = same(1, Passed);
+        other.result.commit = "ba5e".to_owned();
+        for first in [slower, other, between] {
+            let earlier = [first, same(2, TimedOut)];
+            assert_eq!(found_with(went_on(secs(1)), &earlier), Vec::<String>::new());
+        }
     }
 
     #[test]

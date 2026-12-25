@@ -228,7 +228,6 @@ pub async fn run(
     });
     let checks = planned.collect();
     store.record_checks_planned(id, ChecksPlanned { checks })?;
-    let mut changed_refs = pin!(changed_refs);
     let checks = match run_all(supervisor, store, &run, &gates, pin!(cancel)).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
@@ -243,18 +242,7 @@ pub async fn run(
             return noted.map(|()| task);
         }
     };
-    let changed = tokio::select! {
-        biased;
-        changed = &mut changed_refs => changed,
-        () = supervisor.stopping() => {
-            let reason = "the daemon was stopped before the checks were judged".to_owned();
-            let ends = StateChanged::new(TaskState::Verifying, Trigger::CheckNotStarted, reason)?;
-            store.keep_end(id, &ends);
-            // There may still be time for it.
-            changed_refs.await
-        }
-    };
-    let task = refs::record(store, run.task.clone(), changed?)?;
+    let task = refs::record(store, run.task.clone(), changed_refs.await?)?;
     if task.state != TaskState::Verifying {
         return Ok(task);
     }

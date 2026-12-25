@@ -11,6 +11,7 @@ use crate::event::{
 };
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::recovery::kept::StopOf;
 use crate::refs::{Snapshot, note};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -204,6 +205,68 @@ fn how_an_agent_ended_outlives_the_daemon_that_did_not_record_it() {
     let after = format!("{NOT_KNOWN} after the agent had finished");
     assert_eq!((ended.to, ended.reason), (TaskState::Error, after));
     assert_eq!(ended.failure, Some(Failure::Agent));
+}
+
+#[test]
+fn what_somebody_stopped_ends_and_says_who_it_was() {
+    const BY_USER: &str = "the task was interrupted by the user";
+    for (by, why) in [
+        (StopOf::User, BY_USER),
+        (StopOf::Daemon, "the daemon was stopped"),
+    ] {
+        let mut finished = Fixture::running();
+        finished.keep_end(Trigger::AgentSucceeded, None);
+        let after = format!("{why} after the agent had finished");
+        for (mut fixture, reason) in [
+            (Fixture::new(false), why),
+            (Fixture::running(), why),
+            (Fixture::verifying(), why),
+            (finished, &*after),
+        ] {
+            fixture.store.keep_stop(by, |_| true);
+            let ended = fixture.settle();
+            assert_eq!((ended.to, &*ended.reason), (TaskState::Error, reason));
+            assert_eq!(ended.failure, None);
+            assert_eq!(ended.interrupted, by == StopOf::User);
+        }
+    }
+}
+
+#[test]
+fn an_end_that_is_known_wins_over_a_stop_but_what_the_user_stopped_is_not_retried() {
+    let failed = |by| {
+        let mut fixture = Fixture::running();
+        fixture.keep_end(Trigger::AgentFailed, Some(Failure::Agent));
+        fixture.store.keep_stop(by, |_| true);
+        fixture.settle()
+    };
+    let ended = failed(StopOf::Daemon);
+    assert_eq!(&*ended.reason, "the end");
+    assert_eq!(ended.failure, Some(Failure::Agent));
+    let ended = failed(StopOf::User);
+    assert_eq!(&*ended.reason, "the end; the user stopped the task");
+    assert_eq!(ended.failure, None);
+
+    // One that is no failure needs no other words.
+    let mut fixture = Fixture::running();
+    fixture.keep_end(Trigger::Interrupted, None);
+    fixture.store.keep_stop(StopOf::User, |_| true);
+    assert_eq!(fixture.settle().reason, "the end");
+
+    let mut fixture = Fixture::verifying();
+    let why = "a check was interrupted".to_owned();
+    let end = StateChanged::new(TaskState::Verifying, Trigger::Interrupted, why).unwrap();
+    fixture.store.keep_end(fixture.id, &end);
+    fixture.store.keep_stop(StopOf::Daemon, |_| true);
+    assert_eq!(fixture.settle().reason, end.reason);
+
+    // Neither hides a changed setting.
+    let mut fixture = Fixture::verifying();
+    fixture.store.keep_stop(StopOf::Daemon, |_| true);
+    fixture.change_setting();
+    let says = "refs or Git settings outside the task branch changed while the task ran: ";
+    let ended = fixture.settle();
+    assert!(ended.reason.starts_with(says), "{}", ended.reason);
 }
 
 #[test]

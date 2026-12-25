@@ -38,6 +38,7 @@
 mod agreement;
 mod check_again;
 mod clean;
+mod close;
 mod conversation;
 mod decision;
 mod end;
@@ -650,6 +651,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod stopped_on_purpose_tests;
 
 #[cfg(test)]
 mod rules;

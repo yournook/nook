@@ -33,7 +33,7 @@ fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
 }
 
 /// The project in `home`, whose repository has a user, so that both daemons can commit in it.
-fn app_in(home: TempHome, nook_toml: &str) -> App {
+pub(super) fn app_in(home: TempHome, nook_toml: &str) -> App {
     let app = App::in_home(home, nook_toml);
     app.repo.set_user();
     app
@@ -61,13 +61,13 @@ async fn kill_during_slow(app: &App, id: TaskId) {
 }
 
 /// Ends the daemon, which records nothing about its tasks anymore.
-async fn kill(app: &App) {
+pub(super) async fn kill(app: &App) {
     app.scheduler.close().shutdown().await;
     app.scheduler.supervisor().shutdown().await.unwrap();
 }
 
 /// Starts another daemon.
-async fn restart(app: &mut App) {
+pub(super) async fn restart(app: &mut App) {
     let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
     let left = recover(&app.nook).await.unwrap();
@@ -182,7 +182,7 @@ async fn a_gate_that_crashed_long_before_the_daemon_stopped_and_passes_after_it_
 async fn end_is_kept(app: &App, id: TaskId) {
     let store = app.open_store();
     let is_kept = || {
-        let ended = { store.refs_read(id).unwrap() }.and_then(|read| read.ended);
+        let ended = store.kept(id).unwrap().ended;
         ended.is_some_and(|ended| ended.from == TaskState::Verifying)
     };
     until("the end of the checks is kept", is_kept).await;
@@ -226,17 +226,15 @@ async fn checks_do_not_run_again_after_the_daemon_was_stopped_on_purpose() {
     let is_slow =
         |event: &Event| matches!(event, Event::CheckResult(result) if result.name == "slow");
     until("the last check ended", || count(&app, id, is_slow) == 1).await;
-    app.scheduler.supervisor().shutdown().await.unwrap();
-    end_is_kept(&app, id).await;
-    kill(&app).await;
+    app.scheduler.close_in_order().await.shutdown().await;
     drop(lock);
 
     restart(&mut app).await;
 
     let task = app.open_store().task(id).unwrap();
     assert_eq!(task.state, TaskState::Error);
-    let reason = "the daemon was stopped before the checks were judged";
-    assert_eq!(task.reason, reason);
+    assert_eq!(task.reason, "the daemon was stopped");
+    assert_eq!(count(&app, id, is_slow), 1);
 }
 
 /// A project whose agent waits for the file `end` in the home, and whose only gate passes.
@@ -355,6 +353,24 @@ async fn a_daemon_that_stops_before_the_first_check_leaves_all_of_them_to_the_ne
     // Nothing was committed again.
     assert_eq!(count(&app, id, is_diff), 1);
     assert_eq!(app.repo.git(&["rev-parse", "nook/1"]), commit);
+}
+
+#[tokio::test]
+async fn what_the_user_changes_while_the_checks_wait_is_not_from_the_task_after_another_crash() {
+    let (mut app, id) = checks_wait_after_restart().await;
+    app.repo.git(&["config", "core.hooksPath", "hooks"]);
+    kill(&app).await;
+
+    restart(&mut app).await;
+    let project = app.project.clone();
+    app.scheduler.start_project(project).await.unwrap();
+    let details = ended_details(&app, id).await;
+
+    assert_eq!(details.task.state, TaskState::Passed, "{details:?}");
+    let why = "daemon stopped unexpectedly, so the checks run again on the same commit (2 of 3)";
+    assert_eq!(details.began_again, [why]);
+    let found = |event: &Event| matches!(event, Event::RefsChanged(_));
+    assert_eq!(count(&app, id, found), 0);
 }
 
 #[tokio::test]

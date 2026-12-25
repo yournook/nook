@@ -393,7 +393,7 @@ impl Daemon {
         }
         // Closed first, or a task that ends in the shutdown would hand its slot
         // to a queued one.
-        let mut running = self.scheduler.close();
+        let mut running = self.scheduler.close_in_order().await;
         let result = self.supervisor.shutdown().await;
         let recorded = async { while running.join_next().await.is_some() {} };
         if timeout(GRACE, recorded).await.is_err() {

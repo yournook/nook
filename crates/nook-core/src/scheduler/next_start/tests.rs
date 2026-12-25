@@ -384,7 +384,7 @@ async fn how_an_agent_failed_is_known_after_the_daemon_stopped_before_it_recorde
     let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
     fs::write(worktree.join("go"), "").unwrap();
     let store = app.open_store();
-    let is_kept = || { store.refs_read(id).unwrap() }.is_some_and(|read| read.ended.is_some());
+    let is_kept = || store.kept(id).unwrap().ended.is_some();
     until("the end of the agent is kept", is_kept).await;
     assert_eq!(app.task(id).state, TaskState::Running);
 

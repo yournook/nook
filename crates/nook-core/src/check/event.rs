@@ -43,7 +43,8 @@ pub struct CheckResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_from: Option<u32>,
     /// Whether the check could go on from files that it had left when it was stopped at its
-    /// limit. It did not have to do all of its work then.
+    /// limit. It did not have to do all of its work then, so that it finished does not show that
+    /// the limit is enough for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub went_on: bool,
 }

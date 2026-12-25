@@ -4,7 +4,11 @@
 //! | --- | --- |
 //! | Preparing | Error |
 //! | Running | Error, with how its agent ended if that daemon still knew it |
-//! | Verifying | Verifying, and its checks run again on the commit that was recorded. Error if they were stopped before |
+//! | Verifying | Verifying, and its checks run again on the commit that was recorded |
+//!
+//! Each of them becomes an Error, and nothing goes on by itself, if somebody had stopped it on
+//! purpose: the user the task or its project, or the daemon everything when it stopped in order.
+//! The task just had not ended yet.
 //!
 //! `[retry]` applies to a task that was Running as it does after a failed agent. For that, the Git
 //! settings have to be compared first, because another run would hide a changed one. A Verifying
@@ -13,6 +17,7 @@
 use std::path::Path;
 
 use super::REASON;
+use super::kept::{Kept, StopOf};
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::Failure;
@@ -48,10 +53,19 @@ impl Left<'_> {
     /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
     /// then. If it is still Verifying, its checks are to run again.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
-        let read = store.refs_read(self.task.id);
+        let (read, ended, stopped) = match store.kept(self.task.id) {
+            Ok(kept) => {
+                let Kept {
+                    read,
+                    ended,
+                    stopped,
+                } = kept;
+                (Ok(read), ended, stopped)
+            }
+            Err(error) => (Err(error), None, None),
+        };
         // A run that was cut short before it read them has nothing that could be compared.
         let is_comparable = !matches!(read, Ok(None));
-        let ended = { read.as_ref().ok() }.and_then(|read| read.as_ref()?.ended.clone());
         let compared = read.and_then(|read| self.record_ref_changes(store, read));
         if let Err(error) = &compared {
             tracing::error!(
@@ -64,20 +78,29 @@ impl Left<'_> {
         }
         let change = match (self.task.state, compared) {
             (TaskState::Running, compared) => {
-                self.end_agent(ended.map(|ended| *ended), is_comparable, compared.err())?
+                self.end_agent(ended, stopped, is_comparable, compared.err())?
             }
             (TaskState::Verifying, Ok(task)) if task.state != TaskState::Verifying => {
                 return Ok(task);
             }
             (TaskState::Verifying, compared) => {
                 // The end of its agent can be there too, and is recorded already.
-                match ended.filter(|ended| ended.from == TaskState::Verifying) {
-                    Some(ended) => *ended,
-                    None => self.check_again(store, compared.err())?,
+                match (ended, stopped) {
+                    (Some(ended), _) if ended.from == TaskState::Verifying => ended,
+                    (_, Some(by)) => self.stop(by, "")?,
+                    (_, None) => self.check_again(store, compared.err())?,
                 }
             }
-            _ => self.crash(REASON.to_owned())?,
+            _ => match stopped {
+                Some(by) => self.stop(by, "")?,
+                None => self.crash(REASON.to_owned())?,
+            },
         };
+        if change.to == TaskState::Verifying {
+            // The checks can wait for hours until their project is started. What a person changes
+            // meanwhile would be taken for a change by the task if the daemon stopped again.
+            store.forget_refs_read(self.task.id)?;
+        }
         store.change_state(self.task.id, change)
     }
 
@@ -119,20 +142,28 @@ impl Left<'_> {
         git.map(|_| task)
     }
 
-    /// The end of the Running task, whose agent `ended` so if that is known. `not_compared` is why
-    /// nobody knows whether the settings changed.
+    /// The end of the Running task, whose agent `ended` so, and which was `stopped` by somebody, as
+    /// far as that is known. `not_compared` is why nobody knows whether the settings changed.
     fn end_agent(
         &self,
         ended: Option<StateChanged>,
+        stopped: Option<StopOf>,
         is_comparable: bool,
         not_compared: Option<Error>,
     ) -> Result<StateChanged, Error> {
-        let mut change = match ended {
-            Some(ended) if ended.to != TaskState::Verifying => ended,
-            ended => {
-                // What a successful agent left is not committed yet, and nothing is committed here.
+        // What a successful agent left is not committed yet, and nothing is committed here.
+        let after = " after the agent had finished";
+        let mut change = match (ended, stopped) {
+            // The user stopped it before it was recorded, so no other run may follow.
+            (Some(ended), Some(StopOf::User)) if ended.failure.is_some() => {
+                let reason = format!("{}; the user stopped the task", ended.reason);
+                StateChanged::new(self.task.state, Trigger::Interrupted, reason)?
+            }
+            (Some(ended), _) if ended.to != TaskState::Verifying => ended,
+            (ended, Some(by)) => self.stop(by, if ended.is_some() { after } else { "" })?,
+            (ended, None) => {
                 let change = if ended.is_some() {
-                    let reason = format!("{REASON} after the agent had finished");
+                    let reason = format!("{REASON}{after}");
                     StateChanged::new(self.task.state, Trigger::DaemonCrashed, reason)?
                 } else {
                     self.crash(REASON.to_owned())?
@@ -212,10 +243,24 @@ impl Left<'_> {
         Ok(restarts + 1)
     }
 
-    /// The end of the task because of `reason`, after which nobody knows how far it came.
+    /// The end of the task that was stopped `by` somebody. `after` says how far it was, if that is
+    /// known.
+    fn stop(&self, by: StopOf, after: &str) -> Result<StateChanged, Error> {
+        let (trigger, why) = match by {
+            StopOf::User => (Trigger::Interrupted, "the task was interrupted by the user"),
+            StopOf::Daemon => (Trigger::DaemonCrashed, "the daemon was stopped"),
+        };
+        self.cut_short(trigger, format!("{why}{after}"))
+    }
+
     fn crash(&self, reason: String) -> Result<StateChanged, Error> {
+        self.cut_short(Trigger::DaemonCrashed, reason)
+    }
+
+    /// The end of the task because of `reason`, after which nobody knows how far it came.
+    fn cut_short(&self, trigger: Trigger, reason: String) -> Result<StateChanged, Error> {
         let logs = self.nook.task_logs(self.project, self.task.id);
-        let change = StateChanged::new(self.task.state, Trigger::DaemonCrashed, reason)?;
+        let change = StateChanged::new(self.task.state, trigger, reason)?;
         Ok(change.out_of_sight(&task_log::run_dir(&logs, self.task.runs)))
     }
 }

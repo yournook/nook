@@ -11,6 +11,7 @@
 //! A [trial](crate::trial) of an earlier daemon is stopped and removed.
 
 pub(crate) mod event;
+pub(crate) mod kept;
 mod left;
 
 use std::io;
@@ -362,9 +363,9 @@ mod tests {
             as_of: store.last_seq().unwrap(),
             refs: [].into(),
             settings: [].into(),
-            ended: Some(Box::new(end)),
         };
         store.keep_refs_read(id, &read).unwrap();
+        store.keep_end(id, &end);
 
         // The ID of this boot could not be read, so the group was not stopped.
         recover_in(&nook, None).await.unwrap();
@@ -438,7 +439,6 @@ mod tests {
             as_of: store.last_seq().unwrap(),
             refs: [("refs/tags/v1".to_owned(), "c0ffee".to_owned())].into(),
             settings: [].into(),
-            ended: None,
         };
         store.keep_refs_read(id, &read).unwrap();
 

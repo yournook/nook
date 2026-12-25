@@ -69,4 +69,6 @@ If the daemon crashed, was killed, or the machine went down, the next daemon fin
 - **A gate with another result than before the stop** makes the task Needs review, [as after a recheck](security-model.md#what-nook-protects).
 - **A stopped project stays stopped.** The gates of its tasks wait until you start it.
 
-The details and the row `began again` of `nook status 1` say why the gates ran again or why the agent did. If you stop the daemon yourself with `nook daemon stop`, the tasks that run end in an Error, and nothing starts again by itself.
+The details and the row `began again` of `nook status 1` say why the gates ran again or why the agent did.
+
+**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that run end in an Error, and neither their agents nor their gates start again by themselves. Nook notes that before it stops the first process, so it holds also if a task needs longer to end than the daemon waits, or if the daemon is killed meanwhile. The next daemon then records the Error. If an agent had already failed by itself when you stopped the daemon, that is the reason of the task, and `[retry]` applies to it as usual.

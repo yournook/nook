@@ -498,6 +498,25 @@ fn the_command_names_everything_that_is_wrong_and_counts_the_comments_that_are_l
 }
 
 #[test]
+fn the_agent_gets_a_log_with_colors_as_plain_text_with_an_old_and_a_new_gh() {
+    for is_old in [false, true] {
+        let fixture = Fixture::new("echo mine > code", "echo fixed > code");
+        fixture.github.use_old_gh(is_old);
+        let _stop = fixture.open_pull_request();
+        fixture
+            .fail_check("\u{1b}[36;1mcargo test\u{1b}[0m\nlogin ... \u{1b}[31mFAILED\u{1b}[0m\n");
+
+        let (says, _) = fixture.fix(&[], 0);
+
+        assert_eq!(says, "fixing task 1: CI failed: test\n");
+        let told = fixture.wait_for_fix("fixed");
+        let log = "Its log:\n\n    cargo test\n    login ... FAILED\n";
+        assert!(told.contains(log), "old: {is_old}: {told}");
+        assert!(!told.contains('\u{1b}'), "old: {is_old}: {told}");
+    }
+}
+
+#[test]
 fn the_command_is_refused_if_there_is_nothing_to_fix() {
     let fixture = Fixture::new("echo mine > code", "echo fixed > code");
     let _stop = fixture.open_pull_request();

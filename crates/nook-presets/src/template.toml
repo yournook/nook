@@ -76,12 +76,28 @@
 # make such a task urgent, or let it start after the others. `agent` is the name of the
 # [[agent]] for these tasks, from this file or ~/.nook/nook.toml. Without it, they get the
 # first one.
+#
+# With `write`, Nook writes the state of each task to the issue that it was made from, in
+# one comment that it changes. With `write_labels` as well, it sets the labels
+# "nook: running" and "nook: needs review". Each is off if one of the two files says so.
 # [github.issues]
 # sync = true
 # label = "nook"
 # urgent_label = "priority: high"
 # low_label = "priority: low"
 # agent = "claude"
+# write = true
+# write_labels = true
+
+# Nook runs a task again by itself if a gate failed ("check"), the agent failed ("agent"),
+# or the agent ran out of time ("timeout"), at most `max` times for each task. It waits
+# before the first retry, and twice as long before each next one. If the same gate fails
+# twice in a row, it stops and leaves the task to you. Each retry costs another run of the
+# agent, and 0 turns them off. A task keeps the settings that it started with.
+[retry]
+max = 1
+# wait = "1m"
+# on = ["check", "agent", "timeout"]
 
 # Each task runs in a worktree of its own, on a new branch.
 [worktree]

@@ -129,14 +129,11 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
     let dir = whose.dir(nook, project);
     let mut deletion = Deletion::default();
-    match fs::symlink_metadata(&dir) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(deletion),
-        Ok(found) if found.is_dir() => {
-            // Without permissions, not even its mark can be read.
-            let _ = make_writable(CWD, &dir);
-        }
-        _ => {}
+    if fs::symlink_metadata(&dir).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+        return Some(deletion);
     }
+    // Without permissions, not even its mark can be read.
+    let _ = make_writable(CWD, &dir);
     if !names(&dir, project, whose) {
         return None;
     }
@@ -313,6 +310,20 @@ mod tests {
         fs::write(of_the_project, "x").unwrap();
 
         assert!(!fixture.remove());
+    }
+
+    #[test]
+    fn a_file_in_place_of_the_directory_stays_as_it_is() {
+        let fixture = Fixture::new();
+        let dir = fixture.create();
+        assert!(fixture.remove());
+        fs::write(&dir, "x").unwrap();
+        set_mode(&dir, 0o444);
+
+        assert!(!fixture.remove());
+
+        let mode = fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o444);
     }
 
     fn set_mode(path: &Path, mode: u32) {

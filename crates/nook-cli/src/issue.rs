@@ -8,7 +8,7 @@ use anyhow::bail;
 use clap::Subcommand;
 use nook_core::protocol::{Request, Response};
 
-use nook_client as client;
+use nook_client::{self as client, Address};
 
 use crate::status::{issues_text, rows};
 use crate::{Here, terminal};
@@ -32,15 +32,15 @@ pub enum IssueCommand {
     Agree(agree::AgreeArgs),
 }
 
-pub fn run(command: IssueCommand) -> anyhow::Result<()> {
+pub fn run(daemon: &Address, command: IssueCommand) -> anyhow::Result<()> {
     match command {
-        IssueCommand::Sync => sync(),
-        IssueCommand::Agree(args) => agree::agree(args),
+        IssueCommand::Sync => sync(daemon),
+        IssueCommand::Agree(args) => agree::agree(daemon, args),
     }
 }
 
-fn sync() -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+fn sync(daemon: &Address) -> anyhow::Result<()> {
+    let mut here = Here::open(daemon)?;
     let request = Request::SyncIssues {
         project: here.name(),
     };

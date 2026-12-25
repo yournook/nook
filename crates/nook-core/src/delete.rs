@@ -154,7 +154,7 @@ fn names_in(dir: &OwnedFd) -> Result<Vec<std::ffi::CString>, Errno> {
 }
 
 /// Lets the user list and change the directory `name` in `parent`. It never does that to what a
-/// link leads to.
+/// link leads to, and fails for anything else than a directory.
 #[cfg(target_os = "linux")]
 pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
     use std::os::fd::AsRawFd as _;
@@ -246,6 +246,20 @@ mod tests {
         let left = fs::read_dir(&dir).unwrap().flatten();
         let left: Vec<_> = left.map(|entry| entry.file_name()).collect();
         assert_eq!(left, ["mark"]);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_directory_is_not_empty_if_something_in_it_cannot_be_deleted() {
+        // Nobody can delete anything there, also not the superuser.
+        let dir = Path::new("/proc/self/ns");
+        let opened = openat(CWD, dir, NO_LINK, Mode::empty()).unwrap();
+        let mut deletion = Deletion::default();
+
+        assert!(!deletion.empty(&opened, dir, None).unwrap());
+
+        assert_eq!(deletion.removed, 0);
+        assert!(deletion.left().unwrap().starts_with("/proc/self/ns/"));
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use nook_agent::{Kind, StartContext};
+use nook_agent::{Conversation, Kind, StartContext};
 use serde_json::{Value, json};
 
 use crate::agent::{quote, write_executable};
@@ -19,7 +19,8 @@ pub enum Cli {
     ClaudeCode,
     /// It runs the hooks of its `-c` and of `config.toml` that the user trusts, and skips the
     /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
-    /// that blocked nothing, `PostToolUse`.
+    /// that blocked nothing, `PostToolUse`. It chooses the ID of its conversation, which it prints
+    /// with `--json`, and keeps the conversation in `~/.codex/sessions`.
     Codex,
     /// It loads the plugins in the `opencode.json` of the user and, only with `--standalone`,
     /// those in `OPENCODE_CONFIG_CONTENT`, and says nothing about one that fails. They get each
@@ -120,6 +121,16 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
+    /// Makes `said` the last message of every later run, as JSON if the agent is to print that.
+    /// Only [`Cli::Codex`] can do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_say(&self, said: &str) {
+        fs::write(self.dir.join("says"), said).expect("the file should be written");
+    }
+
     /// Makes every later run print `said` and exit with code 1 after its calls, with
     /// `transcript` in the file of its conversation.
     ///
@@ -131,6 +142,56 @@ impl FakeCli {
         for (name, text) in files {
             fs::write(self.dir.join(name), text).expect("the file should be written");
         }
+    }
+
+    /// Makes later runs end well again, after [`FakeCli::will_fail`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was to fail.
+    pub fn will_succeed(&self) {
+        fs::remove_file(self.dir.join("failure")).expect("a run was to fail");
+    }
+
+    /// Makes every later run that is to go on in a conversation say that there is none, although
+    /// its record is there. [`Cli::OpenCode`] cannot go on in one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_forget(&self) {
+        fs::write(self.dir.join("forgets"), "").expect("the file should be written");
+    }
+
+    /// Makes later runs find their conversations again, after [`FakeCli::will_forget`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run was to forget.
+    pub fn will_remember(&self) {
+        fs::remove_file(self.dir.join("forgets")).expect("a run was to forget");
+    }
+
+    /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
+    /// file of its conversation. [`Cli::OpenCode`] cannot do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_refuse(&self) {
+        fs::write(self.dir.join("refuses"), "").expect("the file should be written");
+    }
+
+    /// Everything that was said to the agent in the conversation of its last run, also in
+    /// earlier runs. [`Cli::OpenCode`] does not remember it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if no run has got so far.
+    #[must_use]
+    pub fn remembered(&self) -> Vec<String> {
+        let said = fs::read(self.dir.join("remembered.json")).expect("the agent has run");
+        serde_json::from_slice(&said).expect("the script writes texts")
     }
 
     /// Each call of the last run, with what the agent was told if a hook blocked it. An error
@@ -198,6 +259,7 @@ impl FakeCli {
                 worktree: home,
                 files: home,
                 nook,
+                conversation: Conversation::New("new"),
             });
             let [(_, lines)] = &start.expect("the agent can start").files[..] else {
                 panic!("not one file");

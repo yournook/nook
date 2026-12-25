@@ -9,16 +9,18 @@
 //! The same table is in `formal/`, where the rules that a task keeps are proved about it, see
 //! `docs/task-model.md`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use nook_agent::ReachedLimit;
 use strum::VariantArray as _;
 
 use crate::Error;
-use crate::event::{Decision, Retry, StateChanged, TaskCreated, Verdict};
+use crate::config::Failure;
+use crate::event::{Decision, Retry, StateChanged, TaskCreated, Unused, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::queue::Priority;
+use crate::resume::undelivered::is_in_doubt;
 use crate::task::{TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
@@ -415,17 +417,24 @@ impl StateChanged {
             interrupted: trigger == Trigger::Interrupted,
             resumes: matches!(trigger, Trigger::Resume | Trigger::ResumeAtLimit),
             conversation_gone: trigger == Trigger::ConversationGone,
+            agent_in_doubt: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+            failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
+            auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
         })
     }
 
     /// The change that brings a task back to where `stop` had put it, after a
     /// conversation in which nothing happened. It has the reason and the decision of
-    /// `stop`, so that a task that a person rejected stays rejected.
+    /// `stop`, so that a task that a person rejected stays rejected, and its failure, so that
+    /// Nook still retries it.
     pub(crate) fn back_to(stop: Self) -> Self {
         Self {
+            failure: stop.failure,
+            auto_retry: false,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
             to: stop.to,
@@ -435,8 +444,19 @@ impl StateChanged {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+        }
+    }
+
+    /// This change, after which nobody can say how far the agent came. `logs` is the directory
+    /// of its run.
+    pub(crate) fn out_of_sight(self, logs: &Path) -> Self {
+        Self {
+            agent_in_doubt: is_in_doubt(logs),
+            ..self
         }
     }
 
@@ -446,6 +466,31 @@ impl StateChanged {
             usage_limit,
             ..self
         }
+    }
+
+    /// This change with `unused` as why nothing came of what the agent was told, if that is so.
+    pub(crate) fn with_unused(self, unused: Option<Unused>) -> Self {
+        Self { unused, ..self }
+    }
+
+    /// This change, which brings a task back to where it was, for an agent that did not start.
+    /// `why` is added to the reason, or else nobody would learn it.
+    pub(crate) fn without_agent(self, why: &str) -> Self {
+        let reason = format!(
+            "{}; in the last run, its agent did not start: {why}",
+            self.reason
+        );
+        Self { reason, ..self }.with_unused(Some(Unused::NotStarted))
+    }
+
+    /// This change with `failure` as what the agent could fix by itself.
+    pub(crate) fn with_failure(self, failure: Option<Failure>) -> Self {
+        Self { failure, ..self }
+    }
+
+    /// This change, with whether the agent goes on in the conversation that it had.
+    pub(crate) fn resuming(self, resumes: bool) -> Self {
+        Self { resumes, ..self }
     }
 
     /// This change with `more_time` as the new limits of the gates that did not finish.

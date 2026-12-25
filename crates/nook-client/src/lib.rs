@@ -3,7 +3,10 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+mod hint;
+mod patience;
 mod refusal;
+pub mod ssh;
 mod task_text;
 pub mod text;
 pub mod trial;
@@ -31,7 +34,11 @@ use nook_core::terminal::TerminalSize;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
+pub use patience::NotWanted;
+use patience::Patience;
 pub use refusal::{Refusal, unexpected};
+pub use ssh::Address;
+use ssh::Host;
 pub use task_text::TextReader;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
@@ -53,6 +60,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(20);
 #[derive(Debug)]
 pub struct Connection {
     reader: BufReader<UnixStream>,
+    /// The machine of the daemon, if it is another one.
+    host: Option<Host>,
     /// The protocol version the daemon speaks.
     pub protocol: u32,
     /// The version of nook the daemon runs.
@@ -67,15 +76,22 @@ impl Connection {
     /// Returns an error if the connection fails or the daemon answers with
     /// something that is not a response.
     pub fn request(&mut self, request: &Request) -> anyhow::Result<Response> {
-        exchange(&mut self.reader, request).map_err(|error| {
-            // It is not sent again, because the daemon may have done it.
-            let what = if has_hung_up(&error) {
-                "the daemon stopped before it answered; check what was done, and try again"
-            } else {
-                "could not talk to the daemon"
-            };
+        self.request_while(request, || true)
+    }
+
+    /// Does what [`Connection::request`] does, and gives up as soon as `goes_on` says no. The
+    /// connection is of no use after that.
+    pub(crate) fn request_while(
+        &mut self,
+        request: &Request,
+        goes_on: impl FnMut() -> bool,
+    ) -> anyhow::Result<Response> {
+        let answer = Patience::for_answer(request).exchange(&mut self.reader, request, goes_on);
+        let answer = answer.map_err(|error| {
+            let what = no_answer(self.host.as_ref(), &error);
             anyhow::Error::new(error).context(what)
-        })
+        })?;
+        Ok(for_machine(self.host.as_ref(), answer))
     }
 
     /// Sends a request that is answered with a task, and returns that task.
@@ -197,9 +213,13 @@ impl Connection {
 
     /// Sends `request`, whose answer is every message that the daemon sends from then on.
     fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
+        // An earlier request leaves a timeout. This fails only on a connection that the
+        // daemon has closed, where nothing waits.
+        let _ = self.reader.get_ref().set_read_timeout(None);
         send(&mut self.reader, request).context("could not talk to the daemon")?;
         Ok(Subscription {
             reader: self.reader,
+            host: self.host,
         })
     }
 }
@@ -222,6 +242,8 @@ impl TrialStopper {
 #[derive(Debug)]
 pub struct Subscription {
     reader: BufReader<UnixStream>,
+    /// The machine of the daemon, if it is another one.
+    host: Option<Host>,
 }
 
 impl Subscription {
@@ -237,7 +259,8 @@ impl Subscription {
         reason = "it can fail, and it is not an iterator"
     )]
     pub fn next(&mut self) -> io::Result<Response> {
-        receive(&mut self.reader)
+        let message = receive(&mut self.reader)?;
+        Ok(for_machine(self.host.as_ref(), message))
     }
 
     /// Whether more has arrived already, so that it is too early to draw a session.
@@ -369,11 +392,44 @@ fn send(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<()>
 fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
     let mut line = Vec::new();
     reader.read_until(b'\n', &mut line)?;
+    parse(&line)
+}
+
+/// The response in `line`, which was read up to its end or that of the connection.
+fn parse(line: &[u8]) -> io::Result<Response> {
     // A daemon that ends while it writes leaves a part of a line, which is no answer.
     if !line.ends_with(b"\n") {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
-    serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    serde_json::from_slice(line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// `response` with its commands as the user calls them for the daemon on `host`.
+fn for_machine(host: Option<&Host>, response: Response) -> Response {
+    match host {
+        Some(host) => host.commands_of(response),
+        None => response,
+    }
+}
+
+/// What is said if `error` came in place of an answer of the daemon on `host`. The request is
+/// not sent again, because the daemon may have done it.
+fn no_answer(host: Option<&Host>, error: &io::Error) -> String {
+    let what = if has_hung_up(error) {
+        match host {
+            // From here, a daemon that stopped looks like a network that did.
+            Some(host) => format!("the connection to {host} ended before the answer came"),
+            None => "the daemon stopped before it answered".to_owned(),
+        }
+    } else if is_late(error) {
+        match host {
+            Some(host) => format!("the daemon on {host} does not answer"),
+            None => "the daemon does not answer".to_owned(),
+        }
+    } else {
+        return "could not talk to the daemon".to_owned();
+    };
+    format!("{what}; check what was done, and try again")
 }
 
 /// Whether `error` says that the daemon has closed the connection.
@@ -389,15 +445,25 @@ fn has_hung_up(error: &io::Error) -> bool {
         )
 }
 
-/// Connects to the socket and does the handshake once. It never starts a
+/// Whether `error` says that nothing came in time.
+fn is_late(error: &io::Error) -> bool {
+    // It depends on the system which of the two it is.
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    )
+}
+
+/// Connects to the daemon and does the handshake once. It never starts a
 /// daemon.
 ///
 /// # Errors
 ///
 /// Returns an error if the socket cannot be used for another reason than that
-/// nothing listens, or if the handshake fails otherwise.
-pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
-    attempt_within(nook, START_TIMEOUT)
+/// nothing listens, if the other machine cannot be reached, or if the handshake
+/// fails otherwise.
+pub fn attempt(daemon: impl Into<Address>) -> anyhow::Result<Attempt> {
+    attempt_within(daemon, START_TIMEOUT)
 }
 
 /// Does what [`attempt`] does, but waits only for `limit` until the daemon answers. The
@@ -406,7 +472,11 @@ pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
 /// # Errors
 ///
 /// Returns the errors of [`attempt`].
-pub fn attempt_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Attempt> {
+pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Result<Attempt> {
+    let nook = match daemon.into() {
+        Address::Local(nook) => nook,
+        Address::Ssh(host) => return host.attempt(limit),
+    };
     let socket = nook.socket();
     let stream = match UnixStream::connect(&socket) {
         Ok(stream) => stream,
@@ -455,6 +525,7 @@ fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     match response {
         Response::Welcome { protocol, version } => Ok(Attempt::Ready(Connection {
             reader,
+            host: None,
             protocol,
             version,
         })),
@@ -517,16 +588,22 @@ fn stderr_of(child: &mut Child) -> String {
 /// after it answers, and this function starts a new one. One with active tasks
 /// is left alone, and so is one of a newer version.
 ///
+/// On another machine, the nook there starts the daemon.
+///
 /// # Errors
 ///
 /// Returns an error if a daemon of a newer protocol version runs, if one of an
 /// older version has active tasks,
 /// if the daemon cannot be started, or if none answers within ten seconds.
-pub fn connect(nook: &NookDir) -> anyhow::Result<Connection> {
+pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
+    let nook = match daemon.into() {
+        Address::Local(nook) => nook,
+        Address::Ssh(host) => return host.connect(),
+    };
     let deadline = Instant::now() + START_TIMEOUT;
     let mut starter: Option<Child> = None;
     loop {
-        match attempt(nook)? {
+        match attempt(&nook)? {
             Attempt::Ready(connection) => return Ok(connection),
             Attempt::OtherVersion {
                 daemon_protocol, ..
@@ -632,20 +709,82 @@ mod tests {
     #[test]
     fn half_a_line_is_a_lost_connection_and_not_an_answer() {
         for sent in ["", r#"{"type":"po"#, r#"{"type":"pong"}"#] {
+            let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+            for (host, expected) in [
+                (None, "the daemon stopped before"),
+                (Some(build), "the connection to build ended before"),
+            ] {
+                let (client, mut daemon) =
+                    UnixStream::pair().expect("a pair of sockets should open");
+                daemon.write_all(sent.as_bytes()).unwrap();
+                daemon.shutdown(Shutdown::Write).unwrap();
+                let mut connection = Connection {
+                    reader: BufReader::new(client),
+                    host,
+                    protocol: 0,
+                    version: String::new(),
+                };
+
+                let error = connection.request(&Request::Ping).unwrap_err();
+
+                let said = error.to_string();
+                assert!(said.starts_with(expected), "{said}");
+                assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_request_without_an_answer_says_whether_the_daemon_or_the_connection_is_gone() {
+        let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+        let check = "; check what was done, and try again";
+        for (kind, here, there) in [
+            (
+                io::ErrorKind::UnexpectedEof,
+                format!("the daemon stopped before it answered{check}"),
+                format!("the connection to build ended before the answer came{check}"),
+            ),
+            (
+                io::ErrorKind::TimedOut,
+                format!("the daemon does not answer{check}"),
+                format!("the daemon on build does not answer{check}"),
+            ),
+            (
+                io::ErrorKind::InvalidData,
+                "could not talk to the daemon".to_owned(),
+                "could not talk to the daemon".to_owned(),
+            ),
+        ] {
+            assert_eq!(no_answer(None, &kind.into()), here);
+            assert_eq!(no_answer(Some(&build), &kind.into()), there);
+        }
+    }
+
+    #[test]
+    fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
+        let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
+        for (host, expected) in [
+            (Some(build), "`nook --host build project start`"),
+            (None, "`nook project start`"),
+        ] {
             let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
-            daemon.write_all(sent.as_bytes()).unwrap();
-            daemon.shutdown(Shutdown::Write).unwrap();
-            let mut connection = Connection {
+            let refusal = Response::error(ErrorCode::RequestFailed, "`nook project start`");
+            let mut line = serde_json::to_vec(&refusal).unwrap();
+            line.push(b'\n');
+            daemon.write_all(&line).unwrap();
+            let connection = Connection {
                 reader: BufReader::new(client),
+                host,
                 protocol: 0,
                 version: String::new(),
             };
 
-            let error = connection.request(&Request::Ping).unwrap_err();
+            let mut subscription = connection.watch_usage().unwrap();
 
-            let said = error.to_string();
-            assert!(said.starts_with("the daemon stopped before"), "{said}");
-            assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+            let Response::Error { message, .. } = subscription.next().unwrap() else {
+                panic!("it is the refusal");
+            };
+            assert_eq!(message, expected);
         }
     }
 

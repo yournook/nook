@@ -13,10 +13,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::Error;
+use crate::config::Failure;
 use crate::error::describe_exit_code;
-use crate::event::{CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, Verdict};
+use crate::event::{
+    CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
+};
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
-use crate::status::{self, CheckReport, TaskDetails};
+use crate::status::{self, AgentReport, CheckReport, TaskDetails};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
@@ -50,35 +53,63 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
 /// `None` if they end in another run. `task` is the task that they belong to, and
 /// `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
+    let before = at_start(task, logs, events, StateChanged::starts_conversation)?;
+    Some(describe(&before.details, &before.undelivered))
+}
+
+/// What a task was before a run.
+pub(crate) struct BeforeRun<'a> {
+    /// The change that started the run.
+    pub(crate) start: &'a StateChanged,
+    /// What the agent could fix by itself, if the task stopped because of that.
+    pub(crate) failure: Option<Failure>,
+    pub(crate) details: TaskDetails,
+    /// What the user wrote before the run that no agent got, the oldest first.
+    pub(crate) undelivered: Vec<String>,
+}
+
+/// What the task was before the run that `events` end in. `None` if `is_meant` does not hold for
+/// the change that started that run.
+pub(crate) fn at_start<'a>(
+    task: &Task,
+    logs: &Path,
+    events: &'a [RecordedEvent],
+    is_meant: impl FnOnce(&StateChanged) -> bool,
+) -> Option<BeforeRun<'a>> {
     let start = events.iter().rposition(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
     let (before, rest) = events.split_at(start);
-    let from = match &rest[0].event {
-        Event::StateChanged(change) if change.starts_conversation() => change.from,
+    let start = match &rest[0].event {
+        Event::StateChanged(change) if is_meant(change) => change,
         _ => return None,
     };
-    let reason = before
+    let stop = before
         .iter()
         .rev()
         .find_map(|recorded| match &recorded.event {
-            Event::StateChanged(change) => Some(change.reason.clone()),
+            Event::StateChanged(change) => Some(change),
             _ => None,
         });
     let stopped = Task {
-        state: from,
-        reason: reason.unwrap_or_default(),
+        state: start.from,
+        reason: stop.map_or_else(String::new, |stop| stop.reason.clone()),
         ..task.clone()
     };
-    Some(describe(&status::describe(
-        stopped,
-        logs,
-        History::read(before.to_vec()),
-    )))
+    // The end of a run that changed nothing names no failure. The one from before it still holds.
+    let as_it_was = before.iter().fold(None, Task::after);
+    let history = History::read(before.to_vec());
+    Some(BeforeRun {
+        start,
+        failure: as_it_was.and_then(|task| task.retries.failure()),
+        undelivered: history.undelivered.prompts().to_vec(),
+        details: status::describe(stopped, logs, history),
+    })
 }
 
-/// Says what there is to know about the stopped task of `details`.
-fn describe(details: &TaskDetails) -> String {
+/// Says what there is to know about the stopped task of `details`. No agent got what the user
+/// wrote in `undelivered` yet.
+fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
     let task = &details.task;
     let mut text = format!(
         "The user wants to talk with you about task {}, which has stopped. An agent worked on it \
@@ -115,24 +146,17 @@ fn describe(details: &TaskDetails) -> String {
     if let Some(first) = first {
         part("What the user asked for", first);
     }
-    // Nook wrote most of what the agent of a fix got.
-    let asked = details.agent_runs.iter().rev();
-    let last = { asked }.find(|run| run.fix.is_empty());
-    if let Some(last) = last
-        .and_then(|run| run.prompt.as_deref())
-        .filter(|last| Some(*last) != first)
-    {
-        part("What the user asked for in the last run", last);
+    let mut runs = details.agent_runs.iter().rev();
+    let last = runs.find_map(AgentReport::asked);
+    let undelivered = undelivered.iter().map(String::as_str);
+    for asked in undelivered.filter(|asked| Some(*asked) != first && Some(*asked) != last) {
+        part("What the user asked for that no agent got yet", asked);
     }
-    let failed: Vec<String> = details
-        .checks
-        .iter()
-        .filter(|check| check.run == details.checked_run())
-        .filter(|check| check.result.outcome != CheckOutcome::Passed)
-        .map(|check| gate(details, check))
-        .collect();
-    if !failed.is_empty() {
-        part("Gates that did not pass", &failed.join("\n"));
+    if let Some(last) = last.filter(|last| Some(*last) != first) {
+        part("What the user asked for last", last);
+    }
+    if let Some(failed) = failed_gates(details) {
+        part("Gates that did not pass", &failed);
     }
     if !details.signals.is_empty() {
         let signals = details.signals.iter().take(MAX_SIGNALS);
@@ -285,8 +309,20 @@ pub(crate) fn how_it_ended(result: &CheckResult) -> String {
     }
 }
 
+/// A line for each gate that did not pass, or `None` if there is none.
+pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
+    let failed: Vec<String> = details
+        .checks
+        .iter()
+        .filter(|check| check.run == details.checked_run())
+        .filter(|check| check.result.outcome != CheckOutcome::Passed)
+        .map(|check| gate(details, check))
+        .collect();
+    (!failed.is_empty()).then(|| failed.join("\n"))
+}
+
 /// How a gate that did not pass ended, and where its output is.
-fn gate(details: &TaskDetails, check: &CheckReport) -> String {
+pub(crate) fn gate(details: &TaskDetails, check: &CheckReport) -> String {
     let mut line = format!("- {} {}", check.result.name, how_it_ended(&check.result));
     if let Some(log) = details.logs.iter().find(|log| log.step == check.step) {
         let (stdout, stderr) = (log.stdout.display(), log.stderr.display());

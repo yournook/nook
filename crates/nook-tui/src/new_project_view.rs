@@ -1,7 +1,7 @@
 //! Drawing the dialog about the `nook.toml` of a new project.
 
 use nook_client::text::one_line;
-use nook_client::trial::{RUNS_COMMANDS, conclusion, result, still_runs};
+use nook_client::trial::{conclusion, result, runs_commands, still_runs};
 use nook_core::init::{HOW_TO_COMMIT, NO_GATE, PRESETS, Preset};
 use nook_core::protocol::TrialProgress;
 use ratatui::crossterm::event::KeyCode;
@@ -10,6 +10,7 @@ use ratatui::style::Style;
 
 use crate::app::App;
 use crate::form_view::{WIDTH, centered};
+use crate::machine::Machine;
 use crate::new_project::{Choice, NewProject, Phase, Step, Trial};
 use crate::parts::{Button, columns, out_of_view};
 use crate::text::word_rows;
@@ -79,7 +80,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     };
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
-    let says = says(open, ui.theme(), room);
+    let says = says(open, &app.machine, ui.theme(), room);
     let len = |rows: usize| u16::try_from(rows).unwrap_or(u16::MAX);
     let kinds = u16::from(matches!(open.step, Step::File(_)));
     let text = says.text.as_ref();
@@ -146,7 +147,7 @@ fn draw_kinds(choice: &Choice, ui: &mut Ui<'_>, mut rest: Rect) {
     }
 }
 
-fn says(open: &NewProject, theme: Theme, room: usize) -> Says {
+fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let (mut head, mut foot) = (Rows::new(room), Rows::new(room));
     let (title, body, buttons) = match &open.step {
@@ -176,7 +177,7 @@ fn says(open: &NewProject, theme: Theme, room: usize) -> Says {
         }
         Step::Offer { said, draft } => {
             head.say(said, theme.bold(Hue::Text));
-            head.say(RUNS_COMMANDS, text);
+            head.say(&runs_commands(&machine.place()), text);
             let buttons = vec![
                 Button::new(KeyCode::Char('y'), "y", "run them").filled(Hue::Blue),
                 Button::new(KeyCode::Char('n'), "n", "not now"),
@@ -199,14 +200,15 @@ fn says(open: &NewProject, theme: Theme, room: usize) -> Says {
                         (false, false) => Hue::Green,
                     };
                     let conclusion = conclusion(*is_stopped, trial.has_failed());
-                    foot.say(conclusion, theme.bold(hue));
-                    how_to_commit(open, &mut foot, theme);
+                    foot.say(&machine.commands_in(conclusion), theme.bold(hue));
+                    how_to_commit(open, machine, &mut foot, theme);
                     vec![close()]
                 }
                 Phase::Lost(why) => {
                     foot.say(why, theme.bold(Hue::Red));
-                    foot.say("`nook init --try` tries the gates again.", text);
-                    how_to_commit(open, &mut foot, theme);
+                    let how = machine.commands_in("`nook init --try` tries the gates again.");
+                    foot.say(&how, text);
+                    how_to_commit(open, machine, &mut foot, theme);
                     vec![close()]
                 }
             };
@@ -215,11 +217,12 @@ fn says(open: &NewProject, theme: Theme, room: usize) -> Says {
         Step::Written { said, has_gate } => {
             head.say(said, theme.bold(Hue::Text));
             if *has_gate {
-                head.say("`nook init --try` tries its gates later.", dim);
+                let how = machine.commands_in("`nook init --try` tries its gates later.");
+                head.say(&how, dim);
             } else {
                 head.say(NO_GATE, theme.fg(Hue::Yellow));
             }
-            how_to_commit(open, &mut foot, theme);
+            how_to_commit(open, machine, &mut foot, theme);
             ("Commit nook.toml", None, vec![close()])
         }
     };
@@ -295,7 +298,7 @@ fn steps(trial: &Trial, theme: Theme, room: usize) -> Rows {
 }
 
 /// Nook does not commit the file, because a person has to review it.
-fn how_to_commit(open: &NewProject, rows: &mut Rows, theme: Theme) {
+fn how_to_commit(open: &NewProject, machine: &Machine, rows: &mut Rows, theme: Theme) {
     let text = theme.fg(Hue::Text);
     if !rows.rows.is_empty() {
         rows.say("", text);
@@ -304,6 +307,6 @@ fn how_to_commit(open: &NewProject, rows: &mut Rows, theme: Theme) {
         "Review nook.toml, then commit it to the default branch. Nook reads it only from there.",
         text,
     );
-    rows.say(&format!("In {}:", open.shown_folder), text);
+    rows.say(&machine.in_folder(&open.shown_folder), text);
     rows.say_at(INDENT, HOW_TO_COMMIT, theme.bold(Hue::Text));
 }

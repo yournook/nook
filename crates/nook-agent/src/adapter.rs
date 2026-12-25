@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Debug;
-use std::path::Path;
+use std::io::{self, BufRead};
+use std::path::{Path, PathBuf};
 
 use crate::{Hook, ReachedLimit, Report, Sandbox};
 
@@ -67,12 +68,24 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// How the agent goes on in an earlier conversation, or `None` if it cannot. If it can,
+    /// [`Adapter::start`] makes it do so for a [`Conversation::Resumed`].
+    fn resume(&self) -> Option<Resume> {
+        None
+    }
+
     /// The limit of the plan at which the agent stopped, if `transcript` proves that this was
     /// the last thing that happened. It is the end of the file that a [`Message`] named, so
     /// its first line can be cut off. The user is told what this says, so it never guesses.
     ///
     /// [`Message`]: crate::Message
     fn reached_limit(&self, _transcript: &[u8]) -> Option<ReachedLimit> {
+        None
+    }
+
+    /// The last message of the agent, if it can print its messages in a format for programs and
+    /// `printed`, the end of its standard output, has one in it.
+    fn last_message(&self, _printed: &[u8]) -> Option<String> {
         None
     }
 }
@@ -97,6 +110,17 @@ pub struct StartContext<'a> {
     pub files: &'a Path,
     /// The absolute path of the program `nook`, for [`Adapter::hook`].
     pub nook: &'a Path,
+    /// The conversation that the agent has.
+    pub conversation: Conversation<'a>,
+}
+
+/// The conversation of an agent that starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Conversation<'a> {
+    /// A new one. This is a new UUID, for an agent that lets others choose the ID.
+    New(&'a str),
+    /// The earlier one with this ID, only for an agent with an [`Adapter::resume`].
+    Resumed(&'a str),
 }
 
 /// The directory for the temporary files of one task.
@@ -109,7 +133,7 @@ pub struct Temporary<'a> {
 }
 
 /// How an agent is started.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Start {
     /// All arguments, in order. If the agent takes only the last of an argument, such as its
     /// settings, an adapter that adds one leaves out that of the user and puts both into its
@@ -123,6 +147,24 @@ pub struct Start {
     /// What the user can do if the agent then never tells Nook that it has started, without a
     /// full stop. Only for an agent with an [`Adapter::hook`].
     pub if_unheard: Option<String>,
+    /// The ID of the conversation, if it is known before the start. An agent that chooses it
+    /// itself tells it through its [`Adapter::hook`] or as [`Start::printed`] says.
+    pub session: Option<String>,
+    /// How to find the conversation in what the agent prints, if its hook may not run.
+    pub printed: Option<Printed>,
+}
+
+/// How to find a new conversation in what an agent prints on its standard output.
+#[derive(Debug, Clone)]
+pub struct Printed {
+    /// The ID in this first line of the output, only in a form that is no option. Later lines can
+    /// have what others wrote.
+    pub session: fn(line: &[u8]) -> Option<String>,
+    /// The file below [`records`](Self::records) in which the agent keeps the conversation with
+    /// this ID, if it is there already.
+    pub record: fn(records: &Path, session: &str) -> Option<PathBuf>,
+    /// The directory with the files of all conversations.
+    pub records: PathBuf,
 }
 
 impl Start {
@@ -144,6 +186,24 @@ pub enum Arg {
     /// Nook added it, and the agent gets it as it is. The user sees it in the details of the
     /// task.
     Nook(String),
+}
+
+/// See [`Resume::check`].
+pub type CheckResume =
+    fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
+
+/// How to find out whether an agent can go on in an earlier conversation.
+#[derive(Debug, Clone, Copy)]
+pub struct Resume {
+    /// Fails if an agent with these arguments and this sandbox in `nook.toml` cannot go on in the
+    /// conversation with this ID. The error says why, for the user and without a full stop.
+    pub check: CheckResume,
+    /// Whether the agent can go on with this record, which is the file that it named for the
+    /// conversation with this ID. It reads no more than it needs.
+    pub remembers: fn(session: &str, record: &mut dyn BufRead) -> io::Result<bool>,
+    /// Whether the agent, which has failed after it printed this, says there that it does not
+    /// know the conversation with this ID.
+    pub is_lost: fn(session: &str, printed: &[u8]) -> bool,
 }
 
 /// How an agent is asked how much of its plan is used. That must cost nothing and leave

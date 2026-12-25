@@ -10,7 +10,7 @@
     ┃                 │                                                                          │                 ┃ ─╮
     ┃                 │ The agent goes on from the branch nook/9.                                │                 ┃… │
     ┃                 │ It gets what you asked for before, and then what you write here.         │                 ┃  │
-    ┃                 │ An empty field gives it only the first prompt again.                     │                 ┃──╯
+    ┃                 │ An empty field gives it the first prompt, or what no agent got yet.      │                 ┃──╯
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
     ┃                 │                                                                          │                 ┃
@@ -158,11 +158,15 @@
 12:33-37 dim
 12:39-43 dim
 12:45-46 dim
-12:48-51 dim
-12:53-55 dim
-12:57-61 dim
-12:63-68 dim
-12:70-75 dim
+12:48-50 dim
+12:52-56 dim
+12:58-64 dim
+12:66-67 dim
+12:69-72 dim
+12:74-75 dim
+12:77-81 dim
+12:83-85 dim
+12:87-90 dim
 12:97-97 bold
 12:115-115 bold
 12:116-118 dim

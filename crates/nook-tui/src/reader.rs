@@ -4,10 +4,11 @@
 //! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
 //! a user who moves fast makes the thread skip what nobody sees anymore.
 
+use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
-use nook_client::{Connection, Refusal, unexpected};
+use nook_client::{Connection, NotWanted, Refusal, unexpected};
 use nook_core::commits::TaskCommit;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -194,12 +195,21 @@ pub(crate) fn serve(
     updates: &Sender<Message>,
     pause: Duration,
 ) {
+    let orders = Orders {
+        wanted,
+        newer: RefCell::default(),
+    };
     let mut reader = Reader::new(access);
+    reader.orders = Some(&orders);
     let mut job: Option<Job> = None;
     loop {
-        let next = match job.as_ref().and_then(Job::next) {
-            Some(next) => wanted.recv_timeout(next.saturating_duration_since(Instant::now())),
-            None => wanted.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        let newer = orders.newer.take().pop();
+        let next = match (newer, job.as_ref().and_then(Job::next)) {
+            (Some(newer), _) => Ok(newer),
+            (None, Some(next)) => {
+                wanted.recv_timeout(next.saturating_duration_since(Instant::now()))
+            }
+            (None, None) => wanted.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match next {
             Ok(next) => {
@@ -214,6 +224,27 @@ pub(crate) fn serve(
         let mut news = { parts.iter() }.filter_map(|read| read(job, &mut reader, pause));
         if !news.all(|read| updates.send(Message::Read(read)).is_ok()) {
             return;
+        }
+    }
+}
+
+/// What the UI has asked for while a text was on its way.
+struct Orders<'a> {
+    wanted: &'a Receiver<Option<Wanted>>,
+    /// All of it, of which [`serve`] takes the last next.
+    newer: RefCell<Vec<Option<Wanted>>>,
+}
+
+impl Orders<'_> {
+    /// Whether the text that `of` asks for is still wanted. An event of the task changes
+    /// what else is wanted, and does not make a long text begin again.
+    fn still_want(&self, of: &Wanted) -> bool {
+        let mut newer = self.newer.borrow_mut();
+        newer.extend(self.wanted.try_iter());
+        let text = |it: &Wanted| (it.project.clone(), it.task, it.reading, it.source.clone());
+        match newer.last() {
+            None => true,
+            Some(newer) => newer.as_ref().is_some_and(|newer| text(newer) == text(of)),
         }
     }
 }
@@ -315,6 +346,9 @@ impl Job {
             Source::File { path, .. } => reader.file(wanted, path),
             Source::Commit { commit, .. } => reader.commit(wanted, commit),
         };
+        if text.as_ref().is_err_and(NotWanted::is_reason_of) {
+            return None;
+        }
         // What is shown stays while the daemon is away or cannot read the text.
         let mut has_news = false;
         self.text = Some(later(pause));
@@ -342,6 +376,8 @@ fn is_due(at: &Instant) -> bool {
 
 struct Reader<'a> {
     access: &'a Access,
+    /// Where it looks whether a text is still wanted.
+    orders: Option<&'a Orders<'a>>,
     /// The connection of the last request, which the next one uses too.
     connection: Option<Connection>,
     /// The details that were read last, of which project and task, and for which revision.
@@ -357,6 +393,7 @@ impl<'a> Reader<'a> {
     fn new(access: &'a Access) -> Self {
         Self {
             access,
+            orders: None,
             connection: None,
             details: None,
             commits: None,
@@ -364,16 +401,19 @@ impl<'a> Reader<'a> {
     }
 
     /// Asks the daemon with `ask`. If the connection from before has ended since, it asks once
-    /// more on a new one, but not if the daemon refused it. Nothing that is asked here changes
-    /// anything.
+    /// more on a new one, but not if the daemon refused it or the answer is not wanted anymore.
+    /// Nothing that is asked here changes anything.
     fn ask<T>(&mut self, ask: impl Fn(&mut Connection) -> anyhow::Result<T>) -> anyhow::Result<T> {
+        let _waiting = self.access.waits.begin(Instant::now());
         if let Some(mut kept) = self.connection.take() {
             match ask(&mut kept) {
                 Ok(answer) => {
                     self.connection = Some(kept);
                     return Ok(answer);
                 }
-                Err(error) if Refusal::is_reason_of(&error) => return Err(error),
+                Err(error) if Refusal::is_reason_of(&error) || NotWanted::is_reason_of(&error) => {
+                    return Err(error);
+                }
                 Err(_) => {}
             }
         }
@@ -503,8 +543,11 @@ impl<'a> Reader<'a> {
     }
 
     fn text(&mut self, of: &Wanted, text: &TaskText) -> anyhow::Result<Piece> {
-        let (restarts, bytes) =
-            self.ask(|daemon| daemon.whole_text(of.project.clone(), of.task, text.clone()))?;
+        let orders = self.orders;
+        let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
+        let (restarts, bytes) = self.ask(|daemon| {
+            daemon.whole_text(of.project.clone(), of.task, text.clone(), still_wanted)
+        })?;
         Ok(Piece { restarts, bytes })
     }
 }
@@ -519,6 +562,7 @@ fn whole(bytes: Vec<u8>) -> [Piece; 2] {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::{Arc, Mutex};
     use std::thread::{self, JoinHandle};
@@ -531,7 +575,9 @@ mod tests {
     use nook_core::task_text::{Stream, TaskText, TextPiece};
     use ratatui::crossterm::event::KeyCode;
 
-    use super::{Counted, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve};
+    use super::{
+        Counted, Orders, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve,
+    };
     use crate::Message;
     use crate::fixtures::{
         FakeDaemon, app, changed, command, log, logged, many_operations, now, press, results,
@@ -551,6 +597,8 @@ mod tests {
         is_away: bool,
         /// Whether the lists of operations were deleted.
         has_no_list: bool,
+        /// Whether the rest of the changes of a file never comes.
+        is_slow: bool,
         /// The requests that it refuses for now.
         refuses: Option<fn(&Request) -> bool>,
         /// The requests that it got.
@@ -639,7 +687,7 @@ mod tests {
             Response::TaskText(TextPiece {
                 restarts: rest.is_none(),
                 bytes: rest.unwrap_or(all.as_bytes()).to_owned(),
-                is_last: true,
+                is_last: !(self.is_slow && matches!(text, TaskText::File { .. })),
             })
         }
     }
@@ -946,6 +994,104 @@ mod tests {
         let access = daemon.access.clone();
         let thread = thread::spawn(move || serve(&access, &asked, &updates, pause));
         (want, told, thread)
+    }
+
+    fn a_file() -> Source {
+        Source::File {
+            base: "ba5e".to_owned(),
+            commit: "c0de".to_owned(),
+            path: "a".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_question_of_the_reader_counts_as_waiting() {
+        let (daemon, _files) = daemon(Files::default());
+        let waits = &daemon.access.waits;
+        let later = || Instant::now() + Duration::from_secs(60);
+        let mut reader = Reader::new(&daemon.access);
+        let is_told = reader.ask(|_| Ok(waits.notable(later()).is_some()));
+        assert!(is_told.unwrap());
+        assert!(waits.notable(later()).is_none());
+    }
+
+    #[test]
+    fn a_text_on_its_way_gives_way_to_another_one() {
+        let (daemon, files) = daemon(Files {
+            stdout: "one\n".to_owned(),
+            is_slow: true,
+            ..Files::default()
+        });
+        let (want, told, thread) = start(&daemon, Duration::ZERO);
+        let file = Wanted {
+            source: Some(a_file()),
+            ..wanted()
+        };
+        want.send(Some(file)).unwrap();
+        assert!(matches!(next(&told), Read::Results { .. }));
+        wait_for(&files, is_text, 1);
+
+        let log = Wanted {
+            source: Some(a_log()),
+            reading: 2,
+            ..wanted()
+        };
+        want.send(Some(log)).unwrap();
+
+        // Nothing is told about the file, which was asked for once.
+        assert_eq!(text(next(&told)), Ok("one\n".to_owned()));
+        assert_eq!(files.lock().unwrap().times(is_text), 3);
+        drop(want);
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_text_on_its_way_stays_wanted_until_another_one_or_none_is() {
+        let file = Wanted {
+            source: Some(a_file()),
+            ..wanted()
+        };
+        let after = |orders: &[Option<Wanted>]| {
+            let (want, asked) = mpsc::channel();
+            let orders_so_far = Orders {
+                wanted: &asked,
+                newer: RefCell::default(),
+            };
+            for order in orders {
+                want.send(order.clone()).unwrap();
+            }
+            let still = orders_so_far.still_want(&file);
+            assert_eq!(orders_so_far.still_want(&file), still);
+            still
+        };
+        assert!(after(&[]));
+        let event = Wanted {
+            revision: 2,
+            ..file.clone()
+        };
+        assert!(after(&[None, Some(event)]));
+        assert!(!after(&[Some(file.clone()), None]));
+        let other = [
+            Wanted {
+                project: "web".parse().unwrap(),
+                ..file.clone()
+            },
+            Wanted {
+                task: TaskId::new(2).unwrap(),
+                ..file.clone()
+            },
+            Wanted {
+                reading: 2,
+                ..file.clone()
+            },
+            Wanted {
+                source: Some(a_log()),
+                ..file.clone()
+            },
+        ];
+        for other in other {
+            assert!(!after(&[Some(other)]));
+        }
     }
 
     #[test]

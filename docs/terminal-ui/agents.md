@@ -23,13 +23,13 @@ command = "claude"
 | Kind | Agent | What Nook does for it |
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of Nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
-| `codex` | Codex of OpenAI | The same. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). |
+| `codex` | Codex of OpenAI | The same. All but the usage and the sandbox needs that [you trust the hooks of Nook](#codex). For a resume and a usage limit, [`--json`](#resume-codex) is enough too. |
 | `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** Nook starts it with your `args`, and its exit code says how it ended. A kind that Nook does not know is an error that lists the known ones.
 - **Nook does not guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
 - **Nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
-- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox. For Codex, it is several `-c`. For OpenCode, it is the variables `OPENCODE_CONFIG_CONTENT`, which names the plugin for this run, and `OPENCODE_DISABLE_FREE_MODELS`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
+- **You see what Nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. For Claude Code, this is `--settings` with a hook for this run, and with the sandbox, and `--session-id` or `--resume` with the ID of the conversation, unless your `args` decide about the conversation. For Codex, it is several `-c`, and `resume` with the ID of the conversation if you resume the task. For OpenCode, it is the variables `OPENCODE_CONFIG_CONTENT`, which names the plugin for this run, and `OPENCODE_DISABLE_FREE_MODELS`. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. If your `args` have `--settings` too, Nook puts both together. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list.
 - **If Nook cannot be asked, the agent does not carry out the operation.** This happens, for example, when the daemon has stopped or does not answer in time. The agent is told why.
 
 ## Codex
@@ -75,10 +75,25 @@ What differs in [the sandbox](#the-sandbox):
 - **The Git directory is closed.** A commit of the agent can fail. Nook commits what the agent left.
 - **On Linux, it needs only `bubblewrap`.**
 
+### Resume Codex
+
+[`nook task resume`](../resume.md) lets Codex go on in the same conversation, if all of this is true. If not, `nook status <id>` says what is missing, and `nook task retry` starts a new conversation.
+
+- **Nook knows the conversation.** Codex chooses the ID itself, and tells it through the hooks of Nook once you trust them. Without them, add `--json` to `args`. Nook then reads the ID from the first line that Codex prints. The log of the task and what the agent said are JSON in that case, but Nook still finds [a note](notes.md) of the agent in there. A conversation on a terminal has no such line.
+- **`--sandbox` is in the arguments,** as `nook init` writes it. Codex keeps the sandbox with the conversation, and without the option it would take the one of the last run, which can be wider than what your `nook.toml` says now.
+- **There are no `sandbox_hosts`.** Nobody has tried whether Codex opens only these when it goes on.
+- **`{prompt}` is the last argument or comes behind `--`.** Codex takes no options behind the ID.
+- **No argument decides about the conversation itself:** `resume`, `fork`, `review`, `--last`, or `--ephemeral`.
+
+Unless you name a model in the arguments, Codex goes on with the one that the conversation had.
+
 **Not tried with the real Codex.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#2-codex) about codex-cli 0.179.0 say, and not with a login. So these are open:
 
 - A whole task, and a conversation with its screen that asks for trust.
 - `--no-daemon` together with the hooks, and `--` in front of the prompt.
+- A resume with a login, and with the hooks and the sandbox of Nook in one command.
+- What Codex prints when its login has expired.
+- The form of its last message with `--json`, in which Nook looks for a note.
 - Hooks in agents that Codex starts, and for the tools of MCP servers.
 - Patches that change, move, or delete a file. Only one that adds a file was seen.
 - A commit in the worktree of a task, inside of the sandbox.
@@ -113,6 +128,7 @@ interactive_args = ["--standalone"]
 - **A conversation starts only without a prompt.** Nobody has tried how the interactive program takes the first one, and Nook does not guess. So `nook run --interactive` works, and you type the prompt yourself. With a text it is refused, and so is a conversation about a task that has run already, because Nook tells the agent there why the task stopped. If you know the argument, add it with `{prompt}` to `interactive_args`, and both work.
 - **Without a provider, OpenCode does not use its free hosted models.** They would get your prompt and the output of commands. Nook sets `OPENCODE_DISABLE_FREE_MODELS=1` for this, unless you have set that variable yourself.
 - **Nook does not show how much of your plan is used.**
+- **Its tasks cannot be resumed, only [retried](../resume.md).** If the record of a conversation is gone, OpenCode starts a new one and says nothing, so the agent would not know what your text is about. Nook does not do that. A retry gives the agent what you asked for before, and your new text.
 
 **Not tried with a real model.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#4-opencode-267) say. They come from the source of OpenCode 2.6.7 (commit `e78283a2`), and from runs of it with a fake model. So these are open:
 

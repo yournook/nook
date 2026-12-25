@@ -330,6 +330,17 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
+    /// Lets the agent of a task that has stopped go on in the conversation that it had, in the
+    /// worktree of the task, and returns at once. It answers [`Response::Task`] with the task as
+    /// it is then, which is Preparing, Queued, or Waiting. It is refused, and changes nothing, if
+    /// the task cannot be resumed. The error then says why and what else the user can do.
+    ResumeTask {
+        project: ProjectName,
+        task: TaskId,
+        /// What the user adds. If missing, the agent is told to go on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        prompt: Option<String>,
+    },
     /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
     /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if
     /// nothing is wrong that the agent can fix.

@@ -74,7 +74,7 @@ fn theirs(body: &str) -> Issue {
     }
 }
 
-fn plan_of(body: &str, agreement: Agreement) -> AgreementPlan {
+pub(crate) fn plan_of(body: &str, agreement: Agreement) -> AgreementPlan {
     AgreementPlan {
         issue: theirs(body),
         author: "mallory".to_owned(),
@@ -128,7 +128,7 @@ fn respond(app: &mut App, then: Then, got: Result<Response, &str>) {
 
 /// Answers what was asked for with this plan.
 #[track_caller]
-fn give_plan(app: &mut App, plan: AgreementPlan) {
+pub(crate) fn give_plan(app: &mut App, plan: AgreementPlan) {
     let (request, then) = asked(app);
     assert!(matches!(request, Request::PlanAgreement { .. }));
     respond(app, then, Ok(Response::AgreementPlan(Box::new(plan))));

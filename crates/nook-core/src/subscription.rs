@@ -432,9 +432,13 @@ mod tests {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+            failure: None,
+            auto_retry: false,
         };
         // Moving a closed task back may find its branch taken.
         let _ = store.change_state(id, change);
@@ -451,9 +455,13 @@ mod tests {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             back_from: Some(TaskState::Verifying),
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+            failure: None,
+            auto_retry: false,
         };
         // As for any other move.
         let _ = store.change_state(id, change);
@@ -482,9 +490,13 @@ mod tests {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+            failure: None,
+            auto_retry: false,
         };
         // As for any other move.
         let _ = store.change_state(id, change);

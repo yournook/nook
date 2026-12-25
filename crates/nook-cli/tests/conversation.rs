@@ -72,7 +72,7 @@ impl Fixture {
         // Each takes no notice of the arguments that Nook adds for its kind.
         // OpenCode does not start without an argument of the user.
         let deaf = [
-            ("claude-code", 2, ""),
+            ("claude-code", 4, ""),
             ("codex", 5, ""),
             ("opencode", 1, "\"--standalone\", "),
         ];
@@ -120,7 +120,7 @@ impl Fixture {
     }
 
     fn connection(&self) -> Connection {
-        match nook_client::attempt(&NookDir::new(self.home.nook_dir())) {
+        match nook_client::attempt(NookDir::new(self.home.nook_dir())) {
             Ok(Attempt::Ready(connection)) => connection,
             _ => panic!("the daemon should answer"),
         }

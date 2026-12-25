@@ -255,3 +255,37 @@ async fn a_branch_that_was_gone_before_the_merge_is_still_a_signal() {
     let deleted = (BRANCH.to_owned(), old, None);
     assert_eq!(ended, (TaskState::NeedsReview, vec![deleted]));
 }
+
+/// The remote can take long to answer, and the run of a failed agent asks it before it ends.
+#[tokio::test]
+async fn the_remote_is_asked_once_about_what_changed_while_an_agent_ran_that_failed() {
+    let fixture = Fixture::new();
+    fixture.repo.git(&["branch", "other"]);
+    let asked = fixture.home.path().join("asked");
+    let program = fixture.home.path().join("upload-pack");
+    let notes = format!(
+        "#!/bin/sh\necho asked >> '{}'\nexec git-upload-pack \"$@\"\n",
+        asked.display()
+    );
+    write_executable(&program, &notes);
+    let program = program.to_str().unwrap();
+    fixture
+        .repo
+        .git(&["config", "remote.origin.uploadpack", program]);
+    let script = "git commit -q --allow-empty -m more; git branch -f other HEAD; exit 1";
+
+    let task = fixture.run(script).await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let run = fixture
+        .store()
+        .history(task.id)
+        .unwrap()
+        .runs
+        .pop()
+        .unwrap();
+    assert_eq!(run.ref_changes.len(), 1, "{run:?}");
+    // Nothing comes after the end of the task that could still ask.
+    fixture.scheduler.close().join_all().await;
+    assert_eq!(fs::read_to_string(asked).unwrap(), "asked\n");
+}

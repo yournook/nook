@@ -36,6 +36,7 @@ mod issues;
 mod issues_view;
 mod last;
 mod late_answer;
+mod machine;
 mod menu;
 mod motion;
 mod new_project;
@@ -70,14 +71,16 @@ mod trial;
 mod ui;
 mod usage;
 mod view;
+mod waits;
 
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
-use nook_client::{Connection, TrialStopper};
+use nook_client::{Address, Connection, TrialStopper};
 use nook_core::config::{Settings, home_settings};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
@@ -135,7 +138,8 @@ enum Message {
 }
 
 /// Shows the tasks of every project of `list` on the terminal until the user leaves. The
-/// tasks go on running.
+/// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
+/// this machine.
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the
 /// one that was open last, or else with the first one. `connection` is a connection to the
@@ -145,7 +149,13 @@ enum Message {
 ///
 /// Returns an error if the terminal cannot be used, or if a thread of the UI
 /// ends. The terminal is restored in every case.
-pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow::Result<()> {
+pub fn run(
+    nook: &NookDir,
+    address: &Address,
+    list: ProjectList,
+    connection: Connection,
+) -> anyhow::Result<()> {
+    let shown_last = last::file(nook, address);
     let theme = Theme::detect(
         std::env::var_os("NO_COLOR").as_deref(),
         std::env::var_os("TERM").as_deref(),
@@ -164,7 +174,7 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
             std::process::exit(1);
         }
     });
-    let access = Access::new(nook.clone());
+    let access = Access::new(address);
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {
         let access = access.clone();
@@ -181,15 +191,15 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
     }
     let (first, unregistered) = match list.place {
         Place::Project(project) => (Some(project), None),
-        Place::Unregistered(folder) => (last::load(nook), Some(folder)),
-        Place::Elsewhere => (last::load(nook), None),
+        Place::Unregistered(folder) => (last::load(&shown_last), Some(folder)),
+        Place::Elsewhere => (last::load(&shown_last), None),
     };
     // If that project is gone, the first one stays shown.
     if let Some(project) = first {
         spaces.show(&project);
     }
     let followers = Followers {
-        nook: nook.clone(),
+        last: shown_last,
         access: access.clone(),
         sender: sender.clone(),
     };
@@ -220,6 +230,7 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
         app.home = list.home;
+        app.machine = address.into();
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
             app.started_in_unregistered(folder);
@@ -248,7 +259,8 @@ struct Long {
 /// What starts the thread that follows the project of a space, at the start and for
 /// each project that is added later.
 struct Followers {
-    nook: NookDir,
+    /// The file with the project whose board was open last.
+    last: PathBuf,
     access: Access,
     sender: Sender<Message>,
 }
@@ -348,6 +360,7 @@ fn event_loop(
         if !is_taken() {
             bail!("the terminal was given back because a thread panicked");
         }
+        app.waits = followers.access.waits.notable(Instant::now());
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
         app.settle_selection();
@@ -410,7 +423,7 @@ mod picture;
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
     if let Some(project) = app.newly_open() {
-        last::save(&followers.nook, &project);
+        last::save(&followers.last, &project);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);

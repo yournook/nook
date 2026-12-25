@@ -180,3 +180,14 @@
     "advice": "turn its hooks on"
   }
 }
+{
+  "type": "event",
+  "seq": 32,
+  "task": 7,
+  "recorded_at_ms": 1700000000032,
+  "kind": "session_reported",
+  "data": {
+    "session": "caca5620",
+    "transcript": "/home/me/.claude/projects/app/caca5620.jsonl"
+  }
+}

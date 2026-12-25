@@ -18,6 +18,7 @@ use crate::{Hook, Message, Operation, Said, StartContext};
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    is_often_silent: true,
 };
 
 /// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts
@@ -142,6 +143,8 @@ fn trusted_hash(event: &Event, command: &str) -> String {
 struct Input {
     session_id: Option<String>,
     transcript_path: Option<PathBuf>,
+    /// Only an agent that Codex started has one.
+    agent_id: Option<Value>,
     #[serde(flatten)]
     event: HookEvent,
 }
@@ -173,9 +176,11 @@ fn read(input: &[u8]) -> Result<Message, String> {
             operation: operation(call)?,
         },
     };
+    // Nobody has seen which conversation such an agent names, and it is not the one of the task.
+    let is_main = input.agent_id.is_none();
     Ok(Message {
-        session: input.session_id,
-        transcript: input.transcript_path,
+        session: input.session_id.filter(|_| is_main),
+        transcript: input.transcript_path.filter(|_| is_main),
         said,
     })
 }
@@ -248,7 +253,7 @@ mod tests {
 
     use super::HOOK;
     use crate::codex::Codex;
-    use crate::{Adapter as _, Arg, Message, Operation, Said, Start, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Message, Operation, Said, Start, StartContext};
 
     fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
@@ -261,6 +266,7 @@ mod tests {
             worktree: Path::new("/w"),
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
+            conversation: Conversation::New("new"),
         })
     }
 
@@ -379,6 +385,13 @@ mod tests {
             };
             assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));
         }
+    }
+
+    #[test]
+    fn an_agent_that_codex_started_does_not_name_the_conversation_of_the_task() {
+        let message = read_with(&json!({ "agent_id": "a", "agent_type": "worker" })).unwrap();
+        assert_eq!((message.session, message.transcript), (None, None));
+        assert!(matches!(message.said, Said::Asks { .. }));
     }
 
     #[test]

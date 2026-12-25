@@ -13,7 +13,7 @@ use nook_core::branch::BranchName;
 use nook_core::commit;
 use nook_core::config;
 use nook_core::environment::Environment;
-use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, TaskCreated};
+use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated};
 use nook_core::operation::{Hooks, RefWatch};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -138,6 +138,8 @@ impl Fixture {
             project: &self.project,
             agent: &agent,
             prompt: Some("a prompt"),
+            conversation: None,
+            if_gone: None,
             environment: &environment,
             logs: &logs,
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
@@ -149,7 +151,9 @@ impl Fixture {
             &mut self.store,
             run,
             std::future::pending(),
+            std::future::ready(true),
             std::future::ready(None),
+            std::future::ready(Ok(RefsChanged::default())),
         )
         .await
         .unwrap();

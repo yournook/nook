@@ -32,6 +32,7 @@ mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
 
+pub use no_gate::NOTHING_CHECKED;
 use nook_test_reader::TestFile;
 pub use risk::risk;
 
@@ -182,7 +183,9 @@ mod tests {
 
     use super::{Detector, Facts, judge, run};
     use crate::check::EarlierChecks;
-    use crate::config::{Config, IssueLabels, LoadedConfig, RiskLevel, Worktree};
+    use crate::config::{
+        Config, IssueLabels, IssueWriting, LoadedConfig, RetryRule, RiskLevel, Worktree,
+    };
     use crate::event::{
         DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
     };
@@ -206,6 +209,8 @@ mod tests {
                 issue_labels: IssueLabels::default(),
                 issue_agent: None,
                 reads_issues: false,
+                retry: RetryRule::default(),
+                issue_writing: IssueWriting::Off,
                 worktree: Worktree {
                     base: None,
                     setup: None,

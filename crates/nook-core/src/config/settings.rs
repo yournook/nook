@@ -8,10 +8,10 @@ use std::time::Duration;
 use nook_shell::Rules;
 use toml::Table;
 
-use super::reader::Reader;
+use super::reader::{Reader, RetrySettings};
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, IssueLabels, Notify, Protect, RiskRule, Screen,
-    Teardown, Worktree, file_issue, invalid,
+    Agent, Clipboard, Config, ConfigFile, Gate, IssueLabels, IssueWriting, Notify, Protect,
+    RiskRule, Screen, Teardown, Worktree, file_issue, invalid,
 };
 use crate::Error;
 use crate::update::Update;
@@ -35,6 +35,7 @@ pub struct Settings {
     pub(super) risk: Vec<RiskRule>,
     pub(super) auto_pull_request: Option<bool>,
     pub(super) github_issues: IssueSettings,
+    pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
     /// How the terminal UI notifies the user. It is about the person and not about a
@@ -57,6 +58,8 @@ pub(super) struct IssueSettings {
     pub(super) urgent_label: Option<String>,
     pub(super) low_label: Option<String>,
     pub(super) agent: Option<String>,
+    pub(super) write: Option<bool>,
+    pub(super) write_labels: Option<bool>,
 }
 
 /// The `[worktree]` section of one file.
@@ -105,8 +108,8 @@ impl Config {
     /// Merges the settings for every project with those of one project, and
     /// fills in the defaults. Where both say something, `project` wins:
     ///
-    /// - Single values and the keys of `[worktree]`, `[github.issues]`, and `[env]` are
-    ///   taken one by one.
+    /// - Single values and the keys of `[worktree]`, `[github.issues]`, `[retry]`, and
+    ///   `[env]` are taken one by one.
     /// - An agent of `project` replaces the one with the same name. The agents
     ///   of `project` come first, so its first one is the default.
     /// - The gates are those of `project` if it has any, and otherwise those of
@@ -119,6 +122,8 @@ impl Config {
     ///   `home`.
     /// - Nook opens pull requests on its own only if neither file turns that off, so
     ///   that a project cannot turn it on against `home`.
+    /// - Nook writes to issues, and sets labels there, only if a file turns that on and
+    ///   neither turns it off, for the same reason.
     #[must_use]
     pub fn merge(home: Settings, project: Settings) -> Self {
         let mut agents = project.agents;
@@ -145,6 +150,16 @@ impl Config {
         let urgent_label = issues.urgent_label.or(issues_of_home.urgent_label);
         let low_label = issues.low_label.or(issues_of_home.low_label);
         let default_labels = IssueLabels::default();
+        let is_on = |ours: Option<bool>, theirs: Option<bool>| {
+            ours.or(theirs) == Some(true) && theirs != Some(false)
+        };
+        let issue_writing = if !is_on(issues.write, issues_of_home.write) {
+            IssueWriting::Off
+        } else if is_on(issues.write_labels, issues_of_home.write_labels) {
+            IssueWriting::CommentAndLabels
+        } else {
+            IssueWriting::Comment
+        };
         let (ours, theirs) = (project.worktree, home.worktree);
         Self {
             max_parallel: project
@@ -169,6 +184,8 @@ impl Config {
             },
             issue_agent: issues.agent.or(issues_of_home.agent),
             reads_issues: issues.sync.or(issues_of_home.sync).unwrap_or(false),
+            retry: project.retry.or(home.retry),
+            issue_writing,
             worktree: Worktree {
                 base: ours.base.or(theirs.base),
                 setup: ours.setup.or(theirs.setup),

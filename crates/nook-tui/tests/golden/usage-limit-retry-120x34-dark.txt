@@ -11,7 +11,7 @@
                      ││ The usage limit ends 11:00. A run before that stops again.               │
                      ││ The agent goes on from what is there.                                    │
                      ││ It gets what you asked for before, and then what you write here.         │
-                     ││ An empty field gives it only the first prompt again.                     │
+                     ││ An empty field gives it the first prompt, or what no agent got yet.      │
                      ││  The last run stopped at a usage limit. What it changed is still in      │
                      ││  the worktree. Look at that first, and go on from there.                 │
                      ││                                                                          │
@@ -190,16 +190,24 @@
 13:44-44 on panel
 13:45-46 dim on panel
 13:47-47 on panel
-13:48-51 dim on panel
-13:52-52 on panel
-13:53-55 dim on panel
-13:56-56 on panel
-13:57-61 dim on panel
-13:62-62 on panel
-13:63-68 dim on panel
-13:69-69 on panel
-13:70-75 dim on panel
-13:76-96 on panel
+13:48-50 dim on panel
+13:51-51 on panel
+13:52-56 dim on panel
+13:57-57 on panel
+13:58-64 dim on panel
+13:65-65 on panel
+13:66-67 dim on panel
+13:68-68 on panel
+13:69-72 dim on panel
+13:73-73 on panel
+13:74-75 dim on panel
+13:76-76 on panel
+13:77-81 dim on panel
+13:82-82 on panel
+13:83-85 dim on panel
+13:86-86 on panel
+13:87-90 dim on panel
+13:91-96 on panel
 13:97-97 blue on panel
 14:21-21 line
 14:22-22 blue on panel

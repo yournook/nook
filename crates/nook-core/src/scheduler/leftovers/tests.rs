@@ -348,6 +348,18 @@ async fn a_worktree_that_git_has_forgotten_is_named_and_does_not_keep_the_task()
     }
 }
 
+#[tokio::test]
+async fn a_worktree_that_is_gone_for_git_and_on_the_disk_is_not_named() {
+    let app = App::new(DO_NOTHING);
+    let task = app.run("anything").await;
+    fs::remove_dir_all(&task.worktree).unwrap();
+    app.repo.git(&["worktree", "prune"]);
+
+    let ended = app.scheduler.clean(app.project.clone(), task.id).await;
+
+    assert_eq!(ended.unwrap().left, None);
+}
+
 /// Go makes each module read-only that it downloads, and not every project ignores them.
 #[tokio::test]
 async fn what_the_setup_made_read_only_goes_also_if_git_does_not_ignore_it() {

@@ -11,6 +11,7 @@ use nook_core::event::{
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::{Priority, PrioritySource};
+use nook_core::retry::auto::AutoRetries;
 use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -46,6 +47,7 @@ mod gate;
 mod input;
 mod issue;
 mod left;
+mod machine;
 mod made;
 mod new_project;
 mod note;
@@ -63,6 +65,7 @@ mod stop;
 mod sync;
 mod talk;
 mod usage;
+mod waits;
 
 mod features;
 pub(crate) use features::*;
@@ -151,6 +154,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         given_title: None,
         note: None,
         stopped_at_limit: None,
+        retries: AutoRetries::default(),
+        start_failed: None,
         activity: None,
     }
 }
@@ -361,6 +366,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         runs: 1,
         back_in_run: None,
         settled_in_run: None,
+        cannot_resume: None,
         gate_runs_since: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
@@ -373,6 +379,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         push_failed: overview.push_failed.clone(),
+        issue_write_failed: None,
         issue: overview.issue.clone(),
         issue_change: overview.issue_change.clone(),
         update_conflict: overview.update_conflict.clone(),

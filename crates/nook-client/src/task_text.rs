@@ -1,5 +1,6 @@
 //! Reading a long text of a task, which comes from the daemon in pieces.
 
+use std::fmt;
 use std::io::{self, BufRead as _, BufReader, Read};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -10,7 +11,8 @@ use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use nook_core::task_text::{TaskText, TextPiece};
 
-use crate::{Connection, Refusal, has_hung_up, receive, unexpected};
+use crate::patience::{NotWanted, Patience};
+use crate::{Connection, Refusal, has_hung_up, unexpected};
 
 impl Connection {
     /// Reads `text` of the task `id` of `project`. The connection can be used again after the
@@ -26,18 +28,29 @@ impl Connection {
         id: TaskId,
         text: TaskText,
     ) -> anyhow::Result<TextReader<'_>> {
+        self.read_text_while(project, id, text, Box::new(|| true))
+    }
+
+    fn read_text_while<'a>(
+        &'a mut self,
+        project: ProjectName,
+        id: TaskId,
+        text: TaskText,
+        mut goes_on: Box<dyn FnMut() -> bool + 'a>,
+    ) -> anyhow::Result<TextReader<'a>> {
         let request = Request::ReadText {
             project,
             task: id,
             text,
         };
-        match self.request(&request)? {
+        match self.request_while(&request, &mut goes_on)? {
             Response::TaskText(piece) => Ok(TextReader {
                 daemon: &mut self.reader,
                 restarts: piece.restarts,
                 piece,
                 taken: 0,
                 read: 0,
+                goes_on: GoesOn(goes_on),
             }),
             other => Err(unexpected(other)),
         }
@@ -47,14 +60,16 @@ impl Connection {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Connection::read_text`], and fails if the text breaks off.
+    /// Returns the errors of [`Connection::read_text`], and fails if the text breaks off, or
+    /// if `goes_on` says no before all of it is here. The connection is of no use then.
     pub fn whole_text(
         &mut self,
         project: ProjectName,
         id: TaskId,
         text: TaskText,
+        goes_on: impl FnMut() -> bool,
     ) -> anyhow::Result<(bool, Vec<u8>)> {
-        let mut reader = self.read_text(project, id, text)?;
+        let mut reader = self.read_text_while(project, id, text, Box::new(goes_on))?;
         let mut bytes = Vec::new();
         let read = reader.read_to_end(&mut bytes);
         read.context("could not read all of it from the daemon")?;
@@ -75,12 +90,27 @@ pub struct TextReader<'a> {
     taken: usize,
     /// How many bytes of the text were read so far.
     pub read: u64,
+    goes_on: GoesOn<'a>,
+}
+
+/// Says whether the text is still wanted.
+struct GoesOn<'a>(Box<dyn FnMut() -> bool + 'a>);
+
+impl fmt::Debug for GoesOn<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("GoesOn")
+    }
 }
 
 impl Read for TextReader<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         while self.taken == self.piece.bytes.len() && !self.piece.is_last {
-            self.piece = match receive(self.daemon) {
+            // Pieces that come one right after the other leave no time to look in between.
+            if !(self.goes_on.0)() {
+                return Err(io::Error::other(NotWanted));
+            }
+            let next = Patience::BETWEEN_PIECES.receive(self.daemon, &mut self.goes_on.0);
+            self.piece = match next {
                 Ok(Response::TaskText(piece)) => piece,
                 Ok(other) => return Err(io::Error::other(Refusal::from(other))),
                 Err(error) if has_hung_up(&error) => {
@@ -119,7 +149,14 @@ mod tests {
     use nook_core::task::TaskId;
     use nook_core::task_text::{TaskText, TextPiece};
 
-    use crate::{Connection, Refusal};
+    use super::GoesOn;
+    use crate::{Connection, NotWanted, Refusal};
+
+    #[test]
+    fn a_reader_can_be_printed_although_it_has_a_function() {
+        let goes_on = GoesOn(Box::new(|| true));
+        assert_eq!(format!("{goes_on:?}"), "GoesOn");
+    }
 
     /// A connection to a daemon that has sent `answers` and stopped then.
     fn connection(answers: &[Response]) -> Connection {
@@ -133,6 +170,7 @@ mod tests {
         std::mem::forget(daemon);
         Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         }
@@ -148,7 +186,7 @@ mod tests {
 
     fn read(connection: &mut Connection) -> Result<(bool, String), String> {
         let id = TaskId::new(1).unwrap();
-        let whole = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff);
+        let whole = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff, || true);
         whole
             .map(|(restarts, bytes)| (restarts, String::from_utf8(bytes).unwrap()))
             .map_err(|error| format!("{error:#}"))
@@ -198,7 +236,7 @@ mod tests {
         ] {
             let id = TaskId::new(1).unwrap();
             let mut connection = connection(&answers);
-            let error = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff);
+            let error = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff, || true);
             let error = error.unwrap_err();
             assert_eq!(Refusal::is_reason_of(&error), is_refusal, "{answers:?}");
         }
@@ -210,11 +248,27 @@ mod tests {
             .unwrap();
         let mut connection = Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         };
         let error = connection.request(&Request::Ping).unwrap_err();
         assert!(Refusal::is_reason_of(&error), "{error:#}");
+    }
+
+    #[test]
+    fn a_text_that_is_not_wanted_anymore_ends_after_the_piece_that_came() {
+        let mut connection = connection(&[piece("a", false), piece("b", false), piece("c", true)]);
+        let id = TaskId::new(1).unwrap();
+        let mut looks = 0;
+        let whole = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff, || {
+            looks += 1;
+            looks < 2
+        });
+
+        let error = whole.unwrap_err();
+        assert!(NotWanted::is_reason_of(&error), "{error:#}");
+        assert!(connection.request(&Request::Ping).is_err());
     }
 
     #[test]
@@ -226,12 +280,13 @@ mod tests {
         daemon.write_all(answers.as_bytes()).unwrap();
         let mut connection = Connection {
             reader: BufReader::new(client),
+            host: None,
             protocol: 0,
             version: String::new(),
         };
 
         let id = TaskId::new(1).unwrap();
-        let text = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff);
+        let text = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff, || true);
 
         let error = text.unwrap_err();
         assert!(Refusal::is_reason_of(&error), "{error:#}");

@@ -88,7 +88,20 @@
           3
         ]
       },
-      "activity": null
+      "activity": null,
+      "auto_retries": {
+        "had": 1,
+        "left": 1,
+        "same_gate": "test"
+      },
+      "next_start": {
+        "at_ms": 1700000060123,
+        "why": "auto_retry"
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
+      }
     }
   ],
   "next": {
@@ -201,6 +214,19 @@
     ]
   },
   "activity": null,
+  "auto_retries": {
+    "had": 1,
+    "left": 1,
+    "same_gate": "test"
+  },
+  "next_start": {
+    "at_ms": 1700000060123,
+    "why": "auto_retry"
+  },
+  "start_failed": {
+    "why": "auto_retry",
+    "detail": "the worktree is gone"
+  },
   "worktree": "/n/worktrees/app/nook-7",
   "agent": "plain",
   "interactive": true,
@@ -336,6 +362,7 @@
   "runs": 2,
   "back_in_run": 1,
   "settled_in_run": 1,
+  "cannot_resume": "the ID of its last conversation is not known",
   "checks": [
     {
       "step": "check-1",
@@ -613,6 +640,7 @@
     "detail": "the repository has no remote",
     "in_update": false
   },
+  "issue_write_failed": "the issue is locked (HTTP 403)",
   "left_running": [
     {
       "step": "run-2/check-1",

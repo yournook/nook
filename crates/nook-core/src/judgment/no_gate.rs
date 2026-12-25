@@ -3,6 +3,10 @@
 use super::Facts;
 use crate::event::{Signal, SignalKind};
 
+/// What the user is told then. It is also in the reason of the task.
+pub const NOTHING_CHECKED: &str =
+    "nothing was checked, because neither nook.toml nor ~/.nook/nook.toml has a [[gate]]";
+
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     if !facts.config.config.gates.is_empty() {
         return Vec::new();
@@ -10,9 +14,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     vec![Signal {
         kind: SignalKind::NoGate,
         subject: None,
-        detail:
-            "nothing was checked, because neither nook.toml nor ~/.nook/nook.toml has a [[gate]]"
-                .to_owned(),
+        detail: NOTHING_CHECKED.to_owned(),
     }]
 }
 

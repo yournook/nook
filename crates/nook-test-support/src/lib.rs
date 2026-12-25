@@ -18,7 +18,7 @@ mod git;
 mod github;
 mod golden;
 mod home;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 mod locked;
 mod other_agent;
 mod process;
@@ -35,7 +35,7 @@ pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 pub use locked::Locked;
 pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{

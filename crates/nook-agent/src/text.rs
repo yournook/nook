@@ -82,9 +82,12 @@ fn after_control_sequence(rest: &str) -> &str {
 }
 
 /// What follows a string for the terminal, such as a title. If it has no end
-/// on its line, only its start was dropped, so that no text is lost.
+/// on its line, only its start was dropped, so that no text is lost. It ends at the latest
+/// where the next one can start. Otherwise, a long line of starts without an end would be
+/// searched to its end for each of them.
 fn after_control_string(rest: &str) -> &str {
-    let Some(at) = rest.find(['\u{7}', '\u{1b}', '\u{9c}', '\r', '\n']) else {
+    let ends = |char| matches!(char, '\u{7}' | '\u{1b}' | '\r' | '\n' | '\u{80}'..='\u{9f}');
+    let Some(at) = rest.find(ends) else {
         return rest;
     };
     let end = &rest[at..];
@@ -125,6 +128,8 @@ mod tests {
             // What has no end takes no text with it.
             ("\u{1b}]no end", "no end"),
             ("\u{1b}]no end\nkept \u{7}too", "no end\nkept too"),
+            // Nor does it reach into the next one, so that many of them take no longer.
+            ("\u{9d}no end\u{9d}title\u{9c} text", "no end text"),
             ("\u{1b}[検索", "検索"),
             (
                 "👨\u{200d}👩\u{200d}👧 e\u{301}",

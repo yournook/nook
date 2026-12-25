@@ -5,7 +5,7 @@
  ┃│                                                                          │┃
  ┃│ The agent goes on from the branch nook/9.                                │┃
  ┃│ It gets what you asked for before, and then what you write here.         │┃
- ┃│ An empty field gives it only the first prompt again.                     │┃
+ ┃│ An empty field gives it the first prompt, or what no agent got yet.      │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
@@ -127,16 +127,24 @@
 7:24-24 on panel
 7:25-26 dim on panel
 7:27-27 on panel
-7:28-31 dim on panel
-7:32-32 on panel
-7:33-35 dim on panel
-7:36-36 on panel
-7:37-41 dim on panel
-7:42-42 on panel
-7:43-48 dim on panel
-7:49-49 on panel
-7:50-55 dim on panel
-7:56-76 on panel
+7:28-30 dim on panel
+7:31-31 on panel
+7:32-36 dim on panel
+7:37-37 on panel
+7:38-44 dim on panel
+7:45-45 on panel
+7:46-47 dim on panel
+7:48-48 on panel
+7:49-52 dim on panel
+7:53-53 on panel
+7:54-55 dim on panel
+7:56-56 on panel
+7:57-61 dim on panel
+7:62-62 on panel
+7:63-65 dim on panel
+7:66-66 on panel
+7:67-70 dim on panel
+7:71-76 on panel
 7:77-77 blue on panel
 7:78-78 blue
 8:1-1 blue

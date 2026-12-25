@@ -182,6 +182,7 @@ mod tests {
                     same_files: Vec::new(),
                 })),
                 activity: None,
+                starts: Box::default(),
             };
             let [(name, said), ..] = facts(&task, UNIX_EPOCH);
             assert_eq!(name, "priority");
@@ -226,6 +227,7 @@ mod tests {
                 same_files: Vec::new(),
             })),
             activity: None,
+            starts: Box::default(),
         };
         let task = waiting(
             &[1, 2],

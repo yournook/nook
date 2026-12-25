@@ -12,6 +12,8 @@ use crate::event::{
     CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
+use crate::refs;
+use crate::retry::auto::AutoRetries;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -110,6 +112,8 @@ impl Task {
             given_title: created.title,
             note: None,
             stopped_at_limit: None,
+            retries: AutoRetries::default(),
+            start_failed: None,
             activity: None,
         }
     }
@@ -135,6 +139,7 @@ impl Task {
                 self.leave_check();
                 let passed = result.outcome == CheckOutcome::Passed;
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
+                self.retries.note_result(result);
             }
             Event::CommitRecorded(recorded) => {
                 self.update_conflict
@@ -162,6 +167,13 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
+            Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
+            Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
+            Event::RefsChanged(changed) => {
+                if changed.changes.iter().any(|it| refs::stops(it, self)) {
+                    self.retries.note_changed_settings();
+                }
+            }
             Event::Rescheduled(rescheduled) => {
                 self.priority = rescheduled.priority;
                 if rescheduled.sets_priority {
@@ -188,14 +200,12 @@ impl Task {
             | Event::StartFound(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
-            | Event::RefsChanged(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
             | Event::IssueOpened(_)
-            | Event::ConfigRecorded(_)
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
@@ -206,11 +216,13 @@ impl Task {
     /// Its state is not known anymore, because the event that changed it cannot be read.
     pub(crate) fn lose_state(&mut self, reason: String) {
         self.leave_check();
+        self.end_without_limit();
         self.held_back_by.clear();
         self.turn = None;
         self.previous_state = Some(self.state);
         self.state = TaskState::Error;
         self.reason = reason;
+        self.retries.lose_state();
     }
 
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
@@ -238,10 +250,18 @@ impl Task {
             self.previous_state = Some(change.previous_state());
         }
         self.push_failed = None;
+        self.start_failed = None;
+        self.retries.change_state(change);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {
-            self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop { limit, at });
+            self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop {
+                limit,
+                at,
+                is_last_end: true,
+            });
+        } else if change.to.is_finished() && change.back_from.is_none() {
+            self.end_without_limit();
         }
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
@@ -254,6 +274,13 @@ impl Task {
                     earlier.had.clone_from(&earlier.now);
                 }
             }
+        }
+    }
+
+    /// It ended for another reason than the limit that is still known.
+    fn end_without_limit(&mut self) {
+        if let Some(stop) = &mut self.stopped_at_limit {
+            stop.is_last_end = false;
         }
     }
 
@@ -426,6 +453,7 @@ mod tests {
         let known = Some(LimitStop {
             limit: sample_limit(),
             at: UNIX_EPOCH + Duration::from_secs(9),
+            is_last_end: true,
         });
         assert_eq!(stopped.stopped_at_limit, known);
 
@@ -433,6 +461,12 @@ mod tests {
         let earlier = Some(LimitStop {
             limit: sample_limit(),
             at: UNIX_EPOCH,
+            is_last_end: true,
+        });
+        // The task ended in another way since.
+        let before_that = earlier.map(|stop| LimitStop {
+            is_last_end: false,
+            ..stop
         });
         let left = |change: StateChanged| {
             let before = Task {
@@ -443,16 +477,25 @@ mod tests {
         };
         for (from, trigger) in [
             (TaskState::Error, Trigger::Retry),
-            (TaskState::Error, Trigger::Drop),
+            (TaskState::Error, Trigger::Talk),
             (TaskState::Preparing, Trigger::PreparationSucceeded),
         ] {
             assert_eq!(left(change(from, trigger)), earlier, "{trigger}");
         }
-        for from in [TaskState::Preparing, TaskState::Running] {
+        for (from, trigger) in [
+            (TaskState::Error, Trigger::Drop),
+            (TaskState::Preparing, Trigger::PreparationFailed),
+            (TaskState::Verifying, Trigger::DaemonCrashed),
             // No agent ran.
-            assert_eq!(left(change(from, Trigger::ConversationGone)), earlier);
+            (TaskState::Preparing, Trigger::ConversationGone),
+            (TaskState::Running, Trigger::ConversationGone),
+        ] {
+            assert_eq!(left(change(from, trigger)), before_that, "{trigger}");
         }
         assert_eq!(left(StateChanged::back_to(stop)), earlier);
+        let mut lost = stopped;
+        lost.lose_state("not readable".to_owned());
+        assert!(!lost.stopped_at_limit.unwrap().is_last_end);
         for trigger in [Trigger::AgentSucceeded, Trigger::AgentFailed] {
             assert_eq!(left(change(TaskState::Running, trigger)), None, "{trigger}");
         }
@@ -493,10 +536,11 @@ mod tests {
                 outcome,
                 ..sample_result()
             };
-            let expected = Task {
+            let mut expected = Task {
                 checks_passed: Some(passed),
                 ..none.clone()
             };
+            expected.retries.note_result(&result);
             assert_eq!(after(&before, Event::CheckResult(result)), expected);
         }
     }

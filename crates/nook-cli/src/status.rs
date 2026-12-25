@@ -27,10 +27,12 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
-use nook_client as client;
-use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
+use nook_client::text::{
+    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
+};
+use nook_client::{self as client, Address};
 
-use crate::{Here, terminal};
+use crate::{Here, host, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
@@ -46,6 +48,9 @@ const JSON_VERSION: u32 = 2;
 /// refused, the notes that it left for you, the check results, what a step left running,
 /// why the task needs review, the changed files, and the log files of that task.
 /// `nook task message` prints the last message of the agent.
+///
+/// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
+/// you also see how many of these retries it had, and how many `[retry]` allows.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -107,13 +112,14 @@ pub struct Pushed {
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
 pub fn status(
+    daemon: &Address,
     StatusArgs {
         task_id: id,
         closed,
         json,
     }: StatusArgs,
 ) -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
         let task = here.details(id)?;
         if json {
@@ -124,7 +130,7 @@ pub fn status(
             };
             to_json(&here.project, One { task })?
         } else {
-            details(&task, SystemTime::now())
+            details(daemon, &task, SystemTime::now())
         }
     } else {
         let request = Request::ListTasks {
@@ -154,10 +160,12 @@ pub fn status(
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
-            let mut text = stop.as_deref().map_or_else(String::new, stop_text);
-            text += &list(&here.label, &tasks, next.as_ref());
+            let mut text =
+                { stop.as_deref() }.map_or_else(String::new, |stop| stop_text(daemon, stop));
+            text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
-                let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
+                let issues = issues_text(&issues, SystemTime::now());
+                let _ = write!(text, "\n{issues}");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -210,14 +218,15 @@ pub fn indented(text: &str) -> String {
 }
 
 /// That the project is stopped, why, and how to start it again.
-fn stop_text(stop: &Stop) -> String {
+fn stop_text(daemon: &Address, stop: &Stop) -> String {
     let ago = age(stop.at, SystemTime::now());
     let stop = one_line(&stop.to_string());
-    format!("{stop}\nstopped {ago} ago, {HOW_TO_START}\n\n")
+    let how = host::commands_in(daemon, HOW_TO_START);
+    format!("{stop}\nstopped {ago} ago, {how}\n\n")
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
-fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
+fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
     let now = SystemTime::now();
     let project = one_line(project);
     if tasks.is_empty() {
@@ -234,8 +243,9 @@ fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
         let plural = if closed.len() == 1 { "" } else { "s" };
         let _ = writeln!(
             text,
-            "\n{} closed task{plural}, see `nook status --closed`",
-            closed.len()
+            "\n{} closed task{plural}, see `{}`",
+            closed.len(),
+            host::command_for(daemon, "status --closed")
         );
     }
     text
@@ -307,8 +317,21 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     let about = task.about_earlier.as_deref().map(one_line);
     let mut parts = vec![one_line(&task.reason)];
     parts.extend(about);
+    parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
+    let failed = task.starts.start_failed.as_ref();
+    parts.extend(failed.map(|failed| one_line(&failed.to_string())));
     parts.extend(quiet(task.activity, now));
     parts.join(" · ")
+}
+
+/// How many automatic retries the task had, how many its settings allow, and when the next
+/// one starts or why none does.
+fn retries(task: &TaskReport, now: SystemTime) -> Option<String> {
+    let mut text = task.starts.auto_retries.as_ref()?.describe();
+    if let Some(next) = task.starts.next_start {
+        let _ = write!(text, ", {}", next_start(next, now));
+    }
+    Some(text)
 }
 
 /// The other tasks or the gate of another task that the task waits for.
@@ -350,7 +373,7 @@ fn pull_request_line(
     state.to_owned()
 }
 
-fn details(details: &TaskDetails, now: SystemTime) -> String {
+fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     // Every field, so that the compiler asks about each new one.
     let TaskDetails {
         task,
@@ -368,6 +391,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         runs: _,
         back_in_run: _,
         settled_in_run: _,
+        cannot_resume: _,
         gate_runs_since: _,
         checks: _,
         unfinished_checks: _,
@@ -380,6 +404,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         push_failed: _,
+        issue_write_failed: _,
         update_conflict: _,
         other_verdict: _,
         left_running,
@@ -387,7 +412,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         made_by_setup,
         logs,
     } = details;
-    let facts = facts(details, now);
+    let facts = facts(daemon, details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
     text += &agent_sections(agent_runs);
@@ -453,7 +478,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
 }
 
 /// The facts at the top of the details, in one table.
-fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
+fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     let TaskDetails {
         task,
         worktree,
@@ -486,11 +511,12 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
-    let [priority, queue, needs_you] = queue::facts(task, now);
+    let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
+    let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
-        needs_you,
+        (needs_you, ways_out.map(named)),
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
@@ -502,6 +528,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
             has_worktree.then(|| worktree.to_string_lossy().into_owned()),
         ),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
+        ("resume", details.about_resume()),
         (
             "issue",
             issue
@@ -509,6 +536,7 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
                 .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
         ),
         ("issue now", details.about_issue()),
+        ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.
@@ -537,6 +565,11 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
             push_failed.as_ref().map(|failed| failed.detail.clone()),
         ),
         ("runs", runs),
+        ("retries", retries(task, now)),
+        (
+            "not started",
+            task.starts.start_failed.as_ref().map(ToString::to_string),
+        ),
     ];
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
@@ -835,7 +868,14 @@ mod tests {
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
-    use super::{activity, agent_sections, issues_text, operations, pull_request_line, rows};
+    use nook_core::event::StartFailed;
+    use nook_core::next_start::{NextStart, StartReason, StartReport};
+    use nook_core::retry::auto::AutoRetryReport;
+
+    use super::{
+        activity, agent_sections, issues_text, operations, pull_request_line, retries, rows,
+        short_reason,
+    };
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -857,6 +897,7 @@ mod tests {
                 last_operation: None,
                 waits_for_user,
             }),
+            starts: Box::default(),
         };
         let lines = |task: &TaskReport| {
             let rows = rows(&[task], now);
@@ -881,6 +922,61 @@ mod tests {
             lines(&task(printed, true)),
             expected("waits for you", Some("waits for you · quiet 4m"))
         );
+    }
+
+    #[test]
+    fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
+        let now = UNIX_EPOCH + Duration::from_hours(1);
+        let task = |starts| TaskReport {
+            id: TaskId::new(1).expect("the ID is valid"),
+            branch: "nook/1".to_owned(),
+            state: TaskState::Failed,
+            reason: "lint failed".to_owned(),
+            waiting_check: None,
+            held_back_by: Vec::new(),
+            blocked_by: Vec::new(),
+            about_earlier: None,
+            priority: Priority::Normal,
+            turn: None,
+            activity: None,
+            starts: Box::new(starts),
+        };
+        let report = |same_gate: Option<&str>| AutoRetryReport {
+            had: 1,
+            left: 1,
+            same_gate: same_gate.map(str::to_owned),
+        };
+        let planned = task(StartReport {
+            auto_retries: Some(report(None)),
+            next_start: Some(NextStart {
+                at: now + Duration::from_secs(40),
+                why: StartReason::AutoRetry,
+            }),
+            start_failed: None,
+        });
+        assert_eq!(short_reason(&planned, now), "lint failed · retry in 40s");
+        assert_eq!(
+            retries(&planned, now).as_deref(),
+            Some("1 of 2, retry in 40s")
+        );
+
+        let failed = task(StartReport {
+            auto_retries: Some(report(Some("lint"))),
+            next_start: None,
+            start_failed: Some(StartFailed {
+                why: StartReason::AutoRetry,
+                detail: "no\nagent".to_owned(),
+            }),
+        });
+        assert_eq!(
+            short_reason(&failed, now),
+            "lint failed · no retry yet: no agent"
+        );
+        assert_eq!(
+            retries(&failed, now).as_deref(),
+            Some("1 of 2, no more because \"lint\" failed twice in a row")
+        );
+        assert_eq!(retries(&task(StartReport::default()), now), None);
     }
 
     #[test]

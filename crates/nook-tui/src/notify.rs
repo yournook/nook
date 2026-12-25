@@ -207,9 +207,13 @@ mod tests {
             interrupted: false,
             resumes: false,
             conversation_gone: false,
+            agent_in_doubt: false,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            unused: None,
+            failure: None,
+            auto_retry: false,
         }
     }
 

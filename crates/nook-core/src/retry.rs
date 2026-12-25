@@ -6,7 +6,11 @@
 //! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
+pub mod auto;
 pub(crate) mod event;
+pub(crate) mod opening;
+mod output;
+pub(crate) mod rule;
 
 use std::path::{Path, PathBuf};
 

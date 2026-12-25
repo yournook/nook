@@ -715,7 +715,8 @@ mod tests {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
             let hits = draw_in(&mut buffer, app.look(), |ui| {
-                card::draw(ui, area, &overview, false, Relations::default(), now());
+                let relations = Relations::default();
+                card::draw(ui, area, (&overview, None), false, relations, now());
             });
             assert_eq!(hits.len(), 1, "{}", text(&buffer));
             assert_eq!(hits[0].0.y, row, "{columns}");
@@ -1270,7 +1271,8 @@ mod tests {
             let area = Rect::new(0, 0, columns, 4);
             let mut buffer = Buffer::empty(area);
             let hits = draw_in(&mut buffer, app.look(), |ui| {
-                card::draw(ui, area, &overview, false, Relations::default(), now());
+                let relations = Relations::default();
+                card::draw(ui, area, (&overview, None), false, relations, now());
             });
             assert!(text(&buffer).contains("run 52"), "{}", text(&buffer));
             assert_eq!(hits.len(), 1);

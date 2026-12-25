@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ i           Opens the conversation, or types.   │m
   │ The projects           │ ctrl+g      Stops typing, so nook has the keys. │m
-  │ The line on a card     │             Until then the agent gets them all. │h
-  │ Gates                  │ d           Shows the changes, or goes back.    │h
-  │ Approve, reject, drop  │ a           Marks it as decided, for yourself.  │m
-  │ Talking to the agent   │ f           Ends the conversation. Then the     │h
- W│ GitHub                 │             gates run, and if they pass, a PR   │
-  │ Issues                 │             opens. If you said nothing and      │s
-  │ Agents                 │             nothing changed, all is as before.  │m
-  │ Keys                   │ q           Only leaves. The agent goes on.     │m
-  │                        │                                                 │m
+  │ Groups of projects     │             Until then the agent gets them all. │h
+  │ The line on a card     │ d           Shows the changes, or goes back.    │h
+  │ Gates                  │ a           Marks it as decided, for yourself.  │m
+  │ Approve, reject, drop  │ f           Ends the conversation. Then the     │h
+ W│ Talking to the agent   │             gates run, and if they pass, a PR   │
+  │ GitHub                 │             opens. If you said nothing and      │s
+  │ Issues                 │             nothing changed, all is as before.  │m
+  │ Agents                 │ q           Only leaves. The agent goes on.     │m
+  │ Keys                   │                                                 │m
  Q│                        │ ⠹ working   The agent is busy.                  │
   │                        │ ? undecided The agent is quiet: your turn.      │m
  R│                        │ ✓ decided   You pressed a.                      │
@@ -69,15 +69,15 @@
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
-7:4-10 bold
-7:12-13 bold
-7:15-17 bold
-7:19-23 bold
 7:27-27 dim
 7:29-29 bold
 7:77-77 bold
 7:78-78 dim
 8:1-2 bold
+8:4-10 bold
+8:12-13 bold
+8:15-17 bold
+8:19-23 bold
 8:27-27 dim
 8:77-77 bold
 9:2-2 bold

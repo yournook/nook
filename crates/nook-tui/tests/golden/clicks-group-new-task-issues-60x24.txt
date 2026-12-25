@@ -1,0 +1,83 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaabbaa
+aabbccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbdddddddddddeeeeeddddddddddddddddddddddddddddddddddddbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabffffghhhggggggggggggggggggggggggggggggggggggggggggggggbaa
+aabiiiijkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbaa
+aabllllmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbaa
+aaboooopqqqppppppppppppppppppppppppppppppppppppppppppppppbaa
+aabrrrrstttssssssssssssssssssssssssssssssssssssssssssssssbaa
+aabuuuuuvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuubaa
+aabwwwwwxxxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwbaa
+aabyyyyyzzzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyybaa
+aabAAAAABBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbggggggggggggbCCCCCCCCCCCCCCCCCCCCCbaaaaaaaaaaaabbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: form None
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+b click: 
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+c click: cursor (5, 4); row 0 n╭─ New task · app ───────────────────────────────── ✕ ─╮d [n╭─ New task · app ───────────────────────────────── ✕ ─╮]; row 1 N│  Write it   From a GitHub issue               ctrl+t │ [N│ Write it ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+d click: cursor (0, 0); row 6 │ in    app   api                                      │m [│in app │]; row 19 │  enter next   ctrl+s mark several   esc cancel   ← … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+e click: board of shop, in api; chosen Some(TaskId(1)); asks for ["Agents", "Agents", "Issues"]; cursor (0, 0); row 2 ▌╭─ New task · api ───────────────────────────────── ✕ ─╮m [╭─ New task · api ───────────────────────────────── ✕ ─╮]; row 6 │ in    app   api                                      │m [│in api │]
+  wheel: row 6 │ in    app   api                                      │m [│ app  api │]; row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]
+f click: row 8 │ [x] #63   CSV files show brok… bug                   │m [│[x]#63CSV files show brok…│]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+g click: cursor (52, 9); row 1 N╭─ New task for issue #63 · app ─────────────────── ✕ ─╮ [N╭─ New task for issue #63 · app ─────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+h click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [│#63│]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+i click: row 9 │ [x] #61   Search ignores acce… bug                   │h [││]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+j click: cursor (43, 7); row 1 N╭─ New task for issue #61 · app ─────────────────── ✕ ─╮ [N╭─ New task for issue #61 · app ─────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+k click: number Some(Listed(Issue { number: 61, url: "https://github.com/yournook/app/issues/61", title: "Search ignores accents", body: "Both spellings should find both names." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+l click: row 10 W│ [x] #60   Send a receipt afte… feature               │ [W││]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+m click: cursor (42, 7); row 1 N╭─ New task for issue #60 · app ─────────────────── ✕ ─╮ [N╭─ New task for issue #60 · app ─────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+n click: number Some(Listed(Issue { number: 60, url: "https://github.com/yournook/app/issues/60", title: "Send a receipt after a payment", body: "Customers ask for a receipt by email." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+o click: row 11 │ [x] #58   The sidebar jumps w… bug                   │s [││]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+p click: cursor (33, 7); row 1 N╭─ New task for issue #58 · app ─────────────────── ✕ ─╮ [N╭─ New task for issue #58 · app ─────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+q click: number Some(Listed(Issue { number: 58, url: "https://github.com/yournook/app/issues/58", title: "The sidebar jumps when a message arrives", body: "The list scrolls to the top." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+r click: row 12 │ [x] #57   Support login with … feature               │m [││]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+sesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+s click: cursor (35, 7); row 1 N╭─ New task for issue #57 · app ─────────────────── ✕ ─╮ [N╭─ New task for issue #57 · app ─────────────────── ✕ ─╮]; row 2 ▌│  Write it   From a GitHub issue               ctrl+t │m [│ From a GitHub issue ctrl+t│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+t click: number Some(Listed(Issue { number: 57, url: "https://github.com/yournook/app/issues/57", title: "Support login with a passkey", body: "Offer it next to the password." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+u click: chosen Some(TaskId(14)); form None; details of 14; pane List; item None; text from None
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+v click: number Some(Listed(Issue { number: 55, url: "https://github.com/yournook/app/issues/55", title: "Crash when the config file is empty", body: "The program stops at the start." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+w click: form None; details of 18; pane List; item None; text from None
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+x click: number Some(Listed(Issue { number: 52, url: "https://github.com/yournook/app/issues/52", title: "Login has no rate limit", body: "An attacker can try passwords as fast as the server answers.\n\nLimit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+y click: chosen Some(TaskId(17)); form None; details of 17; pane List; item None; text from None
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+z click: number Some(Listed(Issue { number: 49, url: "https://github.com/yournook/app/issues/49", title: "Export the customer list as CSV", body: "Names can contain commas." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+A click: chosen Some(TaskId(12)); form None; details of 12; pane List; item None; text from None
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+B click: number Some(Listed(Issue { number: 47, url: "https://github.com/yournook/app/issues/47", title: "Delete accounts that were never confirmed", body: "After 30 days." }))
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]
+C click: row 8 │ [x] #63   CSV files show brok… bug                   │m [│[x]#63CSV files show brok…│]; row 19 │  enter next   ctrl+s mark several   esc cancel   1 … │h [│ enter next ctrl+smark severalesc│]
+  wheel: row 8 │ [ ] #63   CSV files show brok… bug                   │m [││]; row 9 │ [ ] #61   Search ignores acce… bug                   │h [│[ ]#61Search ignores acce…│]

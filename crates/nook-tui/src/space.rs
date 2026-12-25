@@ -7,13 +7,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::Response;
+use nook_core::protocol::{GroupId, Response};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId};
 
 use crate::app::{Board, Group, Link};
 use crate::card::{Standing, needs_you};
 use crate::details::Looked;
+use crate::project_group::GroupSpace;
 use crate::talk::Decided;
 
 /// Tells the thread that follows a project that its space is gone. The flag is
@@ -77,26 +78,28 @@ pub(crate) struct Space {
     /// answers.
     pub(crate) starting: BTreeSet<TaskId>,
     /// The task to choose once it is on the board, which the user has just created or
-    /// taken back.
-    pub(crate) follow: Option<TaskId>,
-    /// Whether the conversation of that task is to be opened.
-    pub(crate) follow_talks: bool,
+    /// taken back, and whether its conversation is to be opened.
+    pub(crate) follow: Option<(TaskId, bool)>,
     gone: Gone,
+}
+
+/// The folder of the repository that `project` has now.
+fn folder_of(project: &Project) -> PathBuf {
+    let git_dir = &project.git_dir;
+    match git_dir.parent() {
+        Some(parent) if git_dir.file_name() == Some(OsStr::new(".git")) => parent.to_owned(),
+        _ => git_dir.clone(),
+    }
 }
 
 impl Space {
     fn new(number: u64, project: &Project, label: String) -> Self {
-        let git_dir = &project.git_dir;
-        let folder = match git_dir.parent() {
-            Some(parent) if git_dir.file_name() == Some(OsStr::new(".git")) => parent,
-            _ => git_dir,
-        };
         Self {
             number,
             project: project.name.clone(),
             label,
             display_name: project.display_name.to_string(),
-            folder: folder.to_owned(),
+            folder: folder_of(project),
             link: Link::Connecting,
             live: LiveTasks::default(),
             known: false,
@@ -109,7 +112,6 @@ impl Space {
             decided: Decided::new(),
             starting: BTreeSet::new(),
             follow: None,
-            follow_talks: false,
             gone: Gone::default(),
         }
     }
@@ -123,10 +125,11 @@ impl Space {
         }
     }
 
-    /// Takes in the names of `project`, which may have changed.
+    /// Takes in the names and the folder of `project`, which may have changed.
     fn take_names(&mut self, project: &Project, label: &str) {
         label.clone_into(&mut self.label);
         self.display_name = project.display_name.to_string();
+        self.folder = folder_of(project);
     }
 
     pub(crate) fn board(&self) -> Board {
@@ -167,18 +170,22 @@ impl Space {
     /// it leaves the board, the task at its place is chosen. Returns the task
     /// whose conversation is to be opened, if the user asked for one.
     pub(crate) fn sync(&mut self) -> Option<TaskId> {
-        let is_open = |id: &TaskId| {
+        let followed = self.choose_followed();
+        self.keep_a_selection();
+        followed.and_then(|(id, talks)| talks.then_some(id))
+    }
+
+    /// Chooses the task that is followed once it is on the board. Returns it, and whether its
+    /// conversation is to be opened.
+    pub(crate) fn choose_followed(&mut self) -> Option<(TaskId, bool)> {
+        let is_open = |(id, _): &(TaskId, bool)| {
             let overview = self.live.task(*id);
             overview.is_some_and(|overview| !overview.state.is_closed())
         };
-        let mut talk = None;
-        if let Some(id) = self.follow.filter(is_open) {
-            self.follow = None;
-            self.select(id);
-            talk = std::mem::take(&mut self.follow_talks).then_some(id);
-        }
-        self.keep_a_selection();
-        talk
+        let (id, talks) = self.follow.filter(is_open)?;
+        self.follow = None;
+        self.select(id);
+        Some((id, talks))
     }
 
     fn keep_a_selection(&mut self) {
@@ -227,6 +234,11 @@ impl Counts {
         self.0[group.column()]
     }
 
+    /// These and the `other` ones together.
+    pub(crate) fn plus(self, other: Self) -> Self {
+        Self(std::array::from_fn(|at| self.0[at] + other.0[at]))
+    }
+
     /// Whether no task is open.
     pub(crate) fn is_zero(self) -> bool {
         self.0.iter().all(|&count| count == 0)
@@ -246,8 +258,12 @@ pub(crate) struct Fitted {
 #[derive(Debug)]
 pub(crate) struct Spaces {
     all: Vec<Space>,
-    /// The place of the shown one in `all`.
-    shown: usize,
+    /// The place of the shown one in `all`. While the board of a group is shown, it is the
+    /// project of the chosen card.
+    pub(crate) shown: usize,
+    pub(crate) groups: Vec<GroupSpace>,
+    /// The group whose board is shown, if it is not that of one project.
+    pub(crate) shown_group: Option<GroupId>,
     /// The last number that was given to a space.
     last_number: u64,
     /// Stands in for the shown one while there is no project, so that nothing has
@@ -268,6 +284,8 @@ impl Spaces {
         Self {
             all: Vec::new(),
             shown: 0,
+            groups: Vec::new(),
+            shown_group: None,
             last_number: 0,
             stand_in: Box::new(Space::new(0, &stand_in, String::new())),
         }
@@ -337,11 +355,12 @@ impl Spaces {
         fitted
     }
 
-    /// Shows `project`. Returns whether there is such a project.
+    /// Shows the board of `project` alone. Returns whether there is such a project.
     pub(crate) fn show(&mut self, project: &ProjectName) -> bool {
         let at = self.all.iter().position(|space| space.project == *project);
         if let Some(at) = at {
             self.shown = at;
+            self.shown_group = None;
         }
         at.is_some()
     }
@@ -364,7 +383,8 @@ impl Spaces {
         self.all.get(place)
     }
 
-    /// The space whose board is shown.
+    /// The space whose board is shown, or on that of a group the one of the project that what
+    /// the user does is for.
     pub(crate) fn shown(&self) -> &Space {
         self.all.get(self.shown).unwrap_or(&*self.stand_in)
     }
@@ -374,6 +394,11 @@ impl Spaces {
     }
 
     /// The space with the subscription `number`, if the project is still there.
+    pub(crate) fn by_number(&self, number: u64) -> Option<&Space> {
+        self.all.iter().find(|space| space.number == number)
+    }
+
+    /// The same as [`Self::by_number`], to change it.
     pub(crate) fn by_number_mut(&mut self, number: u64) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.number == number)
     }
@@ -573,6 +598,20 @@ mod tests {
         );
         spaces.fit(&listed(&[("api", "shop"), ("web", "blog")]));
         assert_eq!(labels(&spaces), [("api", "shop"), ("web", "blog")]);
+    }
+
+    #[test]
+    fn fitting_takes_in_the_folder_of_a_project_that_was_relocated() {
+        let mut spaces = spaces(&["api"]);
+        for (git_dir, folder) in [
+            ("/moved/api/.git", "/moved/api"),
+            ("/bare/api.git", "/bare/api.git"),
+        ] {
+            let mut projects = listed(&[("api", "api")]);
+            projects[0].0.git_dir = git_dir.into();
+            spaces.fit(&projects);
+            assert_eq!(spaces.shown().folder, std::path::Path::new(folder));
+        }
     }
 
     #[test]

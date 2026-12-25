@@ -31,6 +31,7 @@ use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
+use crate::project_group::Card;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
@@ -407,9 +408,10 @@ impl App {
 
     /// Opens the conversation of task `id` over its details.
     pub(crate) fn open_talk(&mut self, id: TaskId) {
-        self.spaces.shown_mut().select(id);
-        self.open_details();
-        self.notifier.forget(self.spaces.shown().number, id);
+        let space = self.spaces.shown().number;
+        self.spaces.select(Card { space, task: id });
+        self.open_details_of(id);
+        self.notifier.forget(space, id);
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 

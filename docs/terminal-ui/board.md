@@ -139,9 +139,10 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column, or from the list, goes to [the projects](projects.md) |
 | `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
 | `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
-| `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none in this project does, it goes on to the next project that has one |
+| `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none on this board does, it goes on to the next project that has one |
 | `w` | Goes to [the projects](projects.md) |
-| `1` to `9` | Goes to the project with that number |
+| `0` to `9` | Chooses the task with that number at once. A second digit within 2 seconds goes on: `1` `8` is task 18. For a project, press `w` and then its number |
+| `ctrl+j`, `ctrl+k`, `ctrl+down`, `ctrl+up` | Goes to the next or the previous project or [group](groups.md). On macOS, [only the first two work](groups.md#in-the-list) unless you change a setting |
 | `b` | Hides the list of projects, or shows it again |
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |

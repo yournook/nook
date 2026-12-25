@@ -390,12 +390,28 @@ fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<St
         .unwrap_or_default()
 }
 
+/// How many columns of a card are for the name of its project at most, so that the issue has
+/// room beside it, and the least that are worth to be shown of a name that is cut.
+pub(crate) const PROJECT_NAME: usize = 16;
+const SHORTEST_PROJECT_NAME: usize = 5;
+
+/// `number` with the name of the project after it, if that has `room` columns.
+fn with_project(number: String, project: &str, room: usize) -> String {
+    let room = room.saturating_sub(width(&number) + 3).min(PROJECT_NAME);
+    let name = fit(project, room);
+    if name == fit(project, usize::MAX) || room >= SHORTEST_PROJECT_NAME {
+        format!("{number} · {name}")
+    } else {
+        number
+    }
+}
+
 /// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`].
+/// and as tall as [`CARD_HEIGHT`]. It names the `project` if the board has several.
 pub(crate) fn draw(
     ui: &mut Ui<'_>,
     area: Rect,
-    overview: &Task,
+    (overview, project): (&Task, Option<&str>),
     chosen: bool,
     relations: Relations,
     now: SystemTime,
@@ -423,6 +439,12 @@ pub(crate) fn draw(
     let (age, age_style) = match side {
         Some(side) => (format!(" {} ", side.word()), theme.bold(Hue::Blue)),
         None => (format!(" {} ", age(overview.state_since, now)), dim),
+    };
+    // The mark, and a line before the age and after it.
+    let room = usize::from(inside.width).saturating_sub(6 + width(&age));
+    let number = match project {
+        Some(project) => with_project(number, project, room),
+        None => number,
     };
     // There is a line between any two of them.
     let has_room = |labels: &[String], with_age: bool| {
@@ -1061,9 +1083,52 @@ mod tests {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-            draw(ui, area, overview, chosen, Relations::default(), now());
+            let relations = Relations::default();
+            draw(ui, area, (overview, None), chosen, relations, now());
         });
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
+    }
+
+    /// The same for a card of `project` on the board of a group.
+    fn top_in(overview: &Task, w: u16, project: &str) -> String {
+        let area = Rect::new(0, 0, w, CARD_HEIGHT);
+        let mut buffer = Buffer::empty(area);
+        draw_in(&mut buffer, still(Scheme::Plain), |ui| {
+            let relations = Relations::default();
+            draw(ui, area, (overview, Some(project)), false, relations, now());
+        });
+        (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
+    }
+
+    #[test]
+    fn a_card_names_its_project_as_far_as_there_is_room() {
+        for (w, project, says) in [
+            (30, "app", "╭─ ▸ 4 · app ─────────── 3m ─╮"),
+            // 16 columns at most.
+            (
+                40,
+                "a-project-16-col",
+                "╭─ ▸ 4 · a-project-16-col ──────── 3m ─╮",
+            ),
+            (
+                40,
+                "a-project-17-cols",
+                "╭─ ▸ 4 · a-project-17-co… ──────── 3m ─╮",
+            ),
+            (23, "website", "╭─ ▸ 4 · webs… ── 3m ─╮"),
+            (22, "website", "╭─ ▸ 4 ───────── 3m ─╮"),
+            // A shorter name that fits is shown.
+            (21, "app", "╭─ ▸ 4 · app ── 3m ─╮"),
+            (20, "app", "╭─ ▸ 4 ─────── 3m ─╮"),
+            // The second cell of a wide character is a blank here.
+            (
+                30,
+                "検索結果の並べ替え",
+                "╭─ ▸ 4 · 検 索 結 果 の … ─── 3m ─╮",
+            ),
+        ] {
+            assert_eq!(top_in(&running(None), w, project), says, "{w} {project}");
+        }
     }
 
     #[test]
@@ -1470,7 +1535,7 @@ mod tests {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-            draw(ui, area, overview, false, relations, now());
+            draw(ui, area, (overview, None), false, relations, now());
         });
         (0..CARD_HEIGHT)
             .map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())

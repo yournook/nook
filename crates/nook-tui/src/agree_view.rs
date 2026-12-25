@@ -25,14 +25,16 @@ const OTHER_ROWS: u16 = 7;
 /// Says in the second `row` of the board when the issues were read last, or why not, and
 /// how many of them wait for a person. Says nothing if Nook does not read them.
 pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
-    let Some(sync) = app.spaces.shown().live.issues() else {
+    let space = app.space_with_issues();
+    let Some(sync) = space.live.issues() else {
         return;
     };
     let theme = ui.theme();
+    let place = { app.names(space) }.map_or_default(|name| format!(" in {}", one_line(&name)));
     let count = match waiting(sync).len() {
         0 => String::new(),
-        1 => "? 1 issue waits for you".to_owned(),
-        count => format!("? {count} issues wait for you"),
+        1 => format!("? 1 issue waits for you{place}"),
+        count => format!("? {count} issues wait for you{place}"),
     };
     ui.fill(row, Hue::Ground);
     let mut row = row.inset();
@@ -56,11 +58,11 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     ui.put_next(&mut row, &count, theme.bold(Hue::Yellow));
     let mut dim = theme.fg(Hue::Dim);
     let issues = if count.is_empty() {
-        "issues"
+        format!("issues{place}")
     } else {
         ui.put_next(&mut row, " ·", dim);
         row.take_left(1);
-        "all"
+        "all".to_owned()
     };
     let ago = { sync.last_read }.map(|read| format!("read {} ago", age(read, app.clock)));
     let read = match (&sync.problem, ago) {
@@ -80,9 +82,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(mut dialog) = app.agree.take() else {
         return;
     };
-    match &mut dialog.open {
-        Some(open) => draw_text(open, ui, screen),
-        None => draw_list(&app.waiting_issues(), &mut dialog, ui, screen),
+    if let Some(open) = &mut dialog.open {
+        let title = app.titled(&format!("issue #{}", open.issue), None);
+        draw_text(open, &title, ui, screen);
+    } else {
+        let title = app.titled("waits for you on GitHub", None);
+        draw_list(&app.waiting_issues(), &mut dialog, &title, ui, screen);
     }
     app.agree = Some(dialog);
 }
@@ -98,12 +103,18 @@ fn frame_of(screen: Rect, rows: u16) -> Rect {
     centered(screen, width, (rows + OTHER_ROWS).min(screen.height))
 }
 
-fn draw_list(all: &[Waiting], dialog: &mut AgreeDialog, ui: &mut Ui<'_>, screen: Rect) {
+fn draw_list(
+    all: &[Waiting],
+    dialog: &mut AgreeDialog,
+    title: &str,
+    ui: &mut Ui<'_>,
+    screen: Rect,
+) {
     let rows = u16::try_from(all.len().max(1)).unwrap_or(u16::MAX);
     let rows = rows.min(most_rows(screen));
     let frame = frame_of(screen, rows);
     let mut ui = ui.within(frame);
-    let mut rest = ui.dialog(screen, frame, ("waits for you on GitHub", Hue::Blue));
+    let mut rest = ui.dialog(screen, frame, (title, Hue::Blue));
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
     let mut list = rest.take_top(rows);
@@ -164,19 +175,18 @@ fn draw_list(all: &[Waiting], dialog: &mut AgreeDialog, ui: &mut Ui<'_>, screen:
     ui.foot(rest.row(4), &keys, "j k choose");
 }
 
-fn draw_text(open: &mut Opened, ui: &mut Ui<'_>, screen: Rect) {
+fn draw_text(open: &mut Opened, title: &str, ui: &mut Ui<'_>, screen: Rect) {
     let room = WIDTH.min(screen.width.saturating_sub(4)).saturating_sub(4);
     let most = most_rows(screen);
     let rows = open.pager.view(room.into(), most.into(), None).len();
     let rows = u16::try_from(rows).unwrap_or(most);
     let frame = frame_of(screen, rows);
     let mut ui = ui.within(frame);
-    let title = format!("issue #{}", open.issue);
     let hue = match &open.state {
         State::Read(shown) if shown.needs_agreement() => Hue::Green,
         _ => Hue::Blue,
     };
-    let mut rest = ui.dialog(screen, frame, (&title, hue));
+    let mut rest = ui.dialog(screen, frame, (title, hue));
     let text = rest.take_top(rows);
     let hint = pager_rows(&mut ui, text, &mut open.pager, (None, None));
     ui.hint(frame, &hint);

@@ -69,8 +69,12 @@ pub(crate) fn was_added(app: &App, form: u64, nook_toml: NookToml) -> crate::ask
         nook_toml: Ok(nook_toml),
         kind_hints: Vec::new(),
     };
-    let added = Some(added);
-    answers::project_changed(form, Change::Add, Ok(Changed { projects, added }))
+    let changed = Changed {
+        projects,
+        added: Some(added),
+        ..Changed::default()
+    };
+    answers::project_changed(form, Change::Add, Ok(changed))
 }
 
 /// The same after the user took the file and it was written.

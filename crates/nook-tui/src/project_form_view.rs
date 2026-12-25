@@ -31,15 +31,26 @@ const TITLE_NAME: usize = 24;
 /// How many rows an error has at least.
 const ERROR_ROWS: usize = 4;
 
+/// How wide the dialog with the name and the group of a project is at most.
+const PROJECT_WIDTH: u16 = 64;
+
+/// How many rows of its list of groups are in view at most, and how many rows of the screen
+/// are for the rest of it, with an error.
+const GROUP_ROWS: usize = 8;
+const ROWS_BESIDE_GROUPS: u16 = 13;
+
 /// Draws the open dialog about a project in the middle of `screen`. Returns where
 /// the cursor belongs, if it has a field.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.project_form.take()?;
     let cursor = match form.change {
         Change::Add => draw_add(app, &mut form, ui, screen),
-        Change::Rename(_) | Change::Remove(_) | Change::Stop(_) | Change::Start(_) => {
-            draw_about(app, &mut form, ui, screen)
-        }
+        Change::Rename(_)
+        | Change::Remove(_)
+        | Change::Stop(_)
+        | Change::Start(_)
+        | Change::RenameGroup(_)
+        | Change::RemoveGroup(_) => draw_about(app, &mut form, ui, screen),
     };
     app.project_form = Some(form);
     cursor
@@ -191,8 +202,9 @@ struct About {
     lines: Vec<(Line, Style)>,
 }
 
-/// What the dialog about one project says.
-fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
+/// What the dialog about one project or group says. It lists the groups in at most `most`
+/// rows.
+fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
     let wrapped = |said: &str, style: Style| {
@@ -244,21 +256,57 @@ fn about(form: &ProjectForm, theme: Theme, room: usize) -> About {
             verb: "remove",
             lines,
         }
+    } else if matches!(form.change, Change::RenameGroup(_)) {
+        let mut lines = vec![
+            (Line::Field("name", ""), text),
+            (Line::Text(String::new()), text),
+        ];
+        lines.extend(wrapped(&form.folder, text));
+        About {
+            title: format!("Group {name}"),
+            hue: Hue::Blue,
+            verb: "save",
+            lines,
+        }
+    } else if matches!(form.change, Change::RemoveGroup(_)) {
+        let mut lines: Vec<_> = wrapped(&form.folder, theme.bold(Hue::Text)).collect();
+        let stays = "Nothing is deleted: these projects, their tasks, and their worktrees \
+                     stay as they are. They are in no group then.";
+        lines.push((Line::Text(String::new()), text));
+        lines.extend(wrapped(stays, text));
+        About {
+            title: format!("Remove the group {name}"),
+            hue: Hue::Red,
+            verb: "remove",
+            lines,
+        }
     } else {
+        let mut lines = vec![
+            (Line::Field("name", ""), text),
+            (Line::Folder, dim),
+            (Line::Text(String::new()), text),
+            (Line::Group, text),
+        ];
+        let group = form.group.as_ref().filter(|group| group.has_keys);
+        let listed = group.map_or(0, |group| group.rows().len().min(most));
+        lines.extend((0..listed).map(|at| (Line::Choice(at), text)));
+        let note = "A project is in one group at most. Its board shows the tasks of its \
+                    projects together.";
+        lines.extend(wrapped(note, text));
         About {
             title: format!("Project {name}"),
             hue: Hue::Blue,
             verb: "save",
-            lines: vec![
-                (Line::Field("name", ""), text),
-                (Line::Text(String::new()), text),
-                (Line::Folder, dim),
-            ],
+            lines,
         }
     }
 }
 
-/// The dialogs about the project that is shown.
+/// The dialogs about the project or the group that is shown.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it draws one dialog from top to bottom"
+)]
 fn draw_about(
     app: &mut App,
     form: &mut ProjectForm,
@@ -267,17 +315,24 @@ fn draw_about(
 ) -> Option<(u16, u16)> {
     let look = app.look_on_top();
     let theme = look.theme;
-    let width = WIDTH.min(screen.width.saturating_sub(4));
+    let widest = if form.group.is_some() {
+        PROJECT_WIDTH
+    } else {
+        WIDTH
+    };
+    let width = widest.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
     if room < 8 {
         return None;
     }
+    let groups = usize::from(screen.height.saturating_sub(ROWS_BESIDE_GROUPS));
+    let groups = groups.clamp(1, GROUP_ROWS);
     let About {
         title,
         hue,
         verb,
         lines,
-    } = about(form, theme, room);
+    } = about(form, theme, room, groups);
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The error has the rows that the text does not need.
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
@@ -312,13 +367,26 @@ fn draw_about(
                 }
                 Line::Field(name, hint) => {
                     canvas.put(frame.x + 2, y, name, *style);
-                    let area = Rect {
-                        x: frame.x + 2 + VALUE_AT,
+                    let area = value_at(frame, y);
+                    if form.group.is_some() {
+                        hits.push((area, Does::GroupRow(false)));
+                    }
+                    let at = field(&mut canvas, theme, area, &mut form.field, hint);
+                    cursor = at.filter(|_| form.open_group().is_none());
+                }
+                Line::Group => {
+                    canvas.put(frame.x + 2, y, "group", *style);
+                    let at = group_row(form, &mut canvas, theme, value_at(frame, y), hits);
+                    cursor = at.or(cursor);
+                }
+                Line::Choice(at) => {
+                    let row = Rect {
+                        x: frame.x + 1,
                         y,
-                        width: width.saturating_sub(4 + VALUE_AT),
+                        width: width - 2,
                         height: 1,
                     };
-                    cursor = field(&mut canvas, theme, area, &mut form.field, hint);
+                    group_choice(form, &mut canvas, look, row, (*at, groups), hits);
                 }
                 Line::Folder => {
                     canvas.put(frame.x + 2, y, "folder", *style);
@@ -339,11 +407,93 @@ fn draw_about(
         height: 1,
     };
     let main = Button::new(KeyCode::Enter, "enter", verb).filled(hue);
-    last_row(form, (canvas, look, hits), last, (Some(main), None, hue));
+    let hint = form.group.as_ref().map(|group| {
+        if group.has_keys {
+            let hint = out_of_view(group.first_row, groups, group.rows().len());
+            edge_hint(canvas, frame, &hint, theme);
+            "↑ ↓  choose    tab  name"
+        } else {
+            "tab  group"
+        }
+    });
+    last_row(form, (canvas, look, hits), last, (Some(main), hint, hue));
     if form.sending {
         cursor = None;
     }
     cursor
+}
+
+/// Where the value of a row with a name is, in the dialog `frame`.
+fn value_at(frame: Rect, y: u16) -> Rect {
+    Rect {
+        x: frame.x + 2 + VALUE_AT,
+        y,
+        width: frame.width.saturating_sub(4 + VALUE_AT),
+        height: 1,
+    }
+}
+
+/// The group of the project in `area`: a field that finds one while it has the keys, and else
+/// what is chosen. Returns where the cursor belongs, if it is there.
+fn group_row(
+    form: &mut ProjectForm,
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    area: Rect,
+    hits: &mut Vec<(Rect, Does)>,
+) -> Option<(u16, u16)> {
+    hits.push((area, Does::GroupRow(true)));
+    let group = form.group.as_mut()?;
+    if group.has_keys {
+        return field(
+            canvas,
+            theme,
+            area,
+            &mut group.find,
+            "find one or name a new one",
+        );
+    }
+    canvas.fill(area, theme.ground(Hue::Surface));
+    let room = usize::from(area.width.saturating_sub(2));
+    let label = fit(&group.label(&group.choice()), room);
+    canvas.put(area.x + 1, area.y, &label, theme.fg(Hue::Text));
+    None
+}
+
+/// The row `at` of the list of groups, of which `visible` are in view. The group that the
+/// project is in now has a check.
+fn group_choice(
+    form: &mut ProjectForm,
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    row: Rect,
+    (at, visible): (usize, usize),
+    hits: &mut Vec<(Rect, Does)>,
+) {
+    let theme = look.theme;
+    let Some(group) = &mut form.group else {
+        return;
+    };
+    let rows = group.rows();
+    let chosen = group.at(&rows);
+    group.first_row = scrolled(group.first_row, Some(chosen..=chosen), visible, rows.len());
+    let at = group.first_row + at;
+    let Some(choice) = rows.get(at) else {
+        return;
+    };
+    row_ground(canvas, look, row, at == chosen);
+    hits.push((row, Does::Pick(at)));
+    let x = row.x + 2 + VALUE_AT;
+    if group.is_current(choice) {
+        canvas.put(x, row.y, "✓", theme.bold(Hue::Green));
+    }
+    let style = if at == chosen {
+        theme.bold(Hue::Text)
+    } else {
+        theme.fg(Hue::Text)
+    };
+    let room = usize::from(row.width.saturating_sub(VALUE_AT + 5));
+    canvas.put(x + 2, row.y, &fit(&group.label(choice), room), style);
 }
 
 /// One row of what a dialog says, in the style that goes with it.
@@ -353,6 +503,10 @@ enum Line {
     Field(&'static str, &'static str),
     /// Where the repository is.
     Folder,
+    /// The group of the project.
+    Group,
+    /// One of the rows that are in view of the list of groups.
+    Choice(usize),
 }
 
 /// Draws the buttons and the keys of the dialog, or that it waits for the thread.
@@ -366,8 +520,10 @@ fn last_row(
     if form.sending {
         let waits = match form.change {
             Change::Add => "Adding the project…",
-            Change::Rename(_) => "Saving the name…",
-            Change::Remove(_) | Change::Stop(_) | Change::Start(_) => "Asking the daemon…",
+            Change::Rename(_) | Change::RenameGroup(_) => "Saving…",
+            Change::Remove(_) | Change::Stop(_) | Change::Start(_) | Change::RemoveGroup(_) => {
+                "Asking the daemon…"
+            }
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
         return;

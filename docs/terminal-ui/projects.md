@@ -13,10 +13,12 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `j`, `k`, `down`, `up` | Shows the board of the next or the previous project |
 | `gg`, `G`, `home`, `end` | Shows the board of the first or the last project |
 | `enter`, `l`, `right` | Goes to the board that is shown |
-| `1` to `9` | Goes to the board of the project with that number |
+| `1` to `9` | Shows the board of the project with that number. `enter` goes to it. A project in a [group](groups.md) has two digits |
+| `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
 | `esc`, `w`, `h`, `left` | Goes back to the project from before |
 | `n` | Adds a project |
-| `e` | Changes the name of the project on the screen |
+| `e` | Changes the name and the [group](groups.md) of the project on the screen |
+| `z` | Hides the projects of a group, or lists them again |
 | `s` | [Stops](#stopping) the project on the screen, or starts it again |
 | `D` | Removes the project from Nook |
 | `b` | Hides the list |
@@ -38,7 +40,7 @@ Nook reads `nook.toml` only from the default branch and does not commit it, beca
 
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged, from another program, or from an older version of Nook, and never changes or deletes it. It cannot convert one from an older version. The error names the directory of the project in `~/.nook/projects` to move away or delete, after `nook daemon stop`. The directory also holds the logs of the tasks. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches, worktrees, and pull requests stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
 
-A project that you add, rename, or remove on the command line meanwhile is shown the next time that you start `nook`.
+If you add, rename, relocate, or remove a project on the command line or in another terminal UI, the list changes at once. You can put projects that belong together into [a group](groups.md), and see their tasks on one board.
 
 ## Stopping
 

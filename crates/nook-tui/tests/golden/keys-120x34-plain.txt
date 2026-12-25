@@ -20,12 +20,12 @@
 │  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
 │  r         reject                    gg G      first, last card          n         new task                    │
 │  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │
-│  c         run the gates again                                           :         type a command              │
+│  c         run the gates again       0-9       a task by its number      :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  t         resume the conversation                                       v         closed tasks                │
 │  o         what was asked                                                w         projects                    │
 │  O         issue #52 on GitHub                                           b         hide or show the list       │─────╮
-│  P         show issue #52                                                1-9       go to a project             │     │
+│  P         show issue #52                                                ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │as…  │
@@ -266,6 +266,12 @@
 21:113-113 bold
 22:0-0 bold
 22:3-3 bold
+22:39-41 bold
+22:49-49 dim
+22:51-54 dim
+22:56-57 dim
+22:59-61 dim
+22:63-68 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
@@ -286,11 +292,10 @@
 26:113-113 bold
 27:0-0 bold
 27:3-3 bold
-27:75-77 bold
-27:85-86 dim
-27:88-89 dim
-27:91-91 dim
-27:93-99 dim
+27:75-82 bold
+27:85-89 dim
+27:91-98 dim
+27:100-106 dim
 27:113-113 bold
 28:0-0 bold
 28:75-75 bold

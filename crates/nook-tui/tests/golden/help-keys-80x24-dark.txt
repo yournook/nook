@@ -2,18 +2,18 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
-  │ The line on a card     │ enter       Opens what is chosen.               │h
-  │ Gates                  │ u           How much of your plan is used.      │h
-  │ Approve, reject, drop  │ q esc       Goes one step back.                 │m
-  │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too. │h
- W│ GitHub                 │                                                 │
-  │ Issues                 │ h j k l     Move, like the arrows.              │s
-  │ Agents                 │ gg G        Go to the first, and to the last.   │m
-  │ Keys                   │ ctrl+d/u    Moves further down, or up.          │m
-  │                        │ / n N       Finds. Then goes on, or back.       │m
- Q│                        │ :           Takes a command, such as :new.      │
-  │                        │ ✕           Closes, as a click outside does.    │m
- R│                        │             The rest can be clicked too.        │
+  │ Groups of projects     │ enter       Opens what is chosen.               │h
+  │ The line on a card     │ u           How much of your plan is used.      │h
+  │ Gates                  │ q esc       Goes one step back.                 │m
+  │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
+ W│ Talking to the agent   │                                                 │
+  │ GitHub                 │ h j k l     Move, like the arrows.              │s
+  │ Issues                 │ gg G        Go to the first, and to the last.   │m
+  │ Agents                 │ ctrl+d/u    Moves further down, or up.          │m
+  │ Keys                   │ 0-9         On the board: 1 8 goes to task 18.  │m
+ Q│                        │ / n N       Finds. Then goes on, or back.       │
+  │                        │ :           Takes a command, such as :new.      │m
+ R│                        │ ✕           Closes. You can click the rest too. │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#keys-outside-a-text-field       │
@@ -148,10 +148,7 @@
 10:77-77 blue on panel
 10:78-78 dim
 11:2-2 blue on panel
-11:3-3 on surface
-11:4-7 blue on surface bold
-11:8-25 on surface
-11:26-26 on panel
+11:3-26 on panel
 11:27-27 line on panel
 11:28-28 on panel
 11:29-36 yellow on panel bold
@@ -159,15 +156,14 @@
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
-12:3-26 on panel
+12:3-3 on surface
+12:4-7 blue on surface bold
+12:8-25 on surface
+12:26-26 on panel
 12:27-27 line on panel
 12:28-28 on panel
-12:29-29 yellow on panel bold
-12:30-30 on panel
-12:31-31 yellow on panel bold
-12:32-32 on panel
-12:33-33 yellow on panel bold
-12:34-76 on panel
+12:29-31 yellow on panel bold
+12:32-76 on panel
 12:77-77 blue on panel
 12:78-78 dim
 13:1-1 dim bold
@@ -176,7 +172,11 @@
 13:27-27 line on panel
 13:28-28 on panel
 13:29-29 yellow on panel bold
-13:30-76 on panel
+13:30-30 on panel
+13:31-31 yellow on panel bold
+13:32-32 on panel
+13:33-33 yellow on panel bold
+13:34-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
 14:3-26 on panel
@@ -190,7 +190,9 @@
 15:2-2 blue on panel
 15:3-26 on panel
 15:27-27 line on panel
-15:28-76 on panel
+15:28-28 on panel
+15:29-29 yellow on panel bold
+15:30-76 on panel
 15:77-77 blue on panel
 16:2-2 blue on panel
 16:3-26 on panel

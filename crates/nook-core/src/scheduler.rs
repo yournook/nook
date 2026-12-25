@@ -44,6 +44,7 @@ mod decision;
 mod end;
 mod fix;
 mod follow;
+mod groups;
 mod interrupt;
 mod issue;
 mod issue_report;
@@ -104,6 +105,7 @@ use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
+pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
 pub(crate) use room::Held;
@@ -131,6 +133,8 @@ struct Inner {
     running: Mutex<Option<Running>>,
     /// Changes whenever a task has ended.
     ended: watch::Sender<()>,
+    /// Changes whenever a client has changed the projects or their groups.
+    projects_changed: watch::Sender<()>,
     /// The event stores, which signal every event recorded in any project.
     stores: Stores,
     /// Wakes the one that follows the pull requests and the issues, after a push and after a
@@ -264,6 +268,7 @@ impl Scheduler {
             line: Line::default(),
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
+            projects_changed: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
             to_start: Notify::new(),

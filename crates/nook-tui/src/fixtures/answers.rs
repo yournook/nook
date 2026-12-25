@@ -238,7 +238,7 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
                 spaces.map(|space| (super::project(space.project.as_str()), space.label.clone()));
             let changed = Changed {
                 projects: projects.collect(),
-                added: None,
+                ..Changed::default()
             };
             project_changed(form, work.change(), Ok(changed))
         }

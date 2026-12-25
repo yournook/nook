@@ -88,6 +88,16 @@ async fn a_log_that_an_older_nook_kept_with_colors_is_made_plain_once() {
     fs::write(&log, colored).unwrap();
     fixture.round().await;
     assert_eq!(fixture.kept_log().as_deref(), Some(colored));
+
+    // Nor for good if it cannot be read.
+    fixture.memory = Some(Memory::default());
+    fs::rename(&log, &away).unwrap();
+    for _ in 0..3 {
+        fixture.round().await;
+    }
+    fs::rename(&away, &log).unwrap();
+    fixture.round().await;
+    assert_eq!(fixture.kept_log().as_deref(), Some(colored));
     assert_eq!(fixture.log_requests().len(), 1);
 }
 

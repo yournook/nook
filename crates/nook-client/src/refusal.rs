@@ -16,9 +16,9 @@ pub fn unexpected(response: Response) -> anyhow::Error {
 pub struct Refusal(String);
 
 impl Refusal {
-    /// Whether the daemon has answered, and `error` is about that. The same request gets the
-    /// same answer until something changes, unlike one whose connection was lost. That also
-    /// holds for an answer that cannot be understood, which a daemon of another version gives.
+    /// Whether the daemon has answered, and `error` is about that. Then another connection
+    /// does not help, unlike after a lost one. That also holds for an answer that cannot be
+    /// understood, which a daemon of another version gives.
     #[must_use]
     pub fn is_reason_of(error: &anyhow::Error) -> bool {
         error.chain().any(|cause| {

@@ -39,7 +39,7 @@ pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
 /// How long [`connect`] waits for a daemon to come up, and how long a
 /// handshake may take.
-const START_TIMEOUT: Duration = Duration::from_secs(10);
+pub const START_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
 /// and each step that ends process groups gives them several seconds.
@@ -368,7 +368,9 @@ fn send(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<()>
 
 fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
     let mut line = Vec::new();
-    if reader.read_until(b'\n', &mut line)? == 0 {
+    reader.read_until(b'\n', &mut line)?;
+    // A daemon that ends while it writes leaves a part of a line, which is no answer.
+    if !line.ends_with(b"\n") {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
     serde_json::from_slice(&line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
@@ -395,6 +397,16 @@ fn has_hung_up(error: &io::Error) -> bool {
 /// Returns an error if the socket cannot be used for another reason than that
 /// nothing listens, or if the handshake fails otherwise.
 pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
+    attempt_within(nook, START_TIMEOUT)
+}
+
+/// Does what [`attempt`] does, but waits only for `limit` until the daemon answers. The
+/// limit must not be zero.
+///
+/// # Errors
+///
+/// Returns the errors of [`attempt`].
+pub fn attempt_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Attempt> {
     let socket = nook.socket();
     let stream = match UnixStream::connect(&socket) {
         Ok(stream) => stream,
@@ -411,13 +423,13 @@ pub fn attempt(nook: &NookDir) -> anyhow::Result<Attempt> {
                 .with_context(|| format!("could not connect to {}", socket.display()));
         }
     };
-    handshake(stream)
+    handshake(stream, limit)
 }
 
-/// Sends the hello and returns the answer, for which it waits only so long. A
+/// Sends the hello and returns the answer, for which it waits only for `limit`. A
 /// connection that is welcome has no timeout afterwards.
-fn say_hello(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
-    reader.get_ref().set_read_timeout(Some(START_TIMEOUT))?;
+fn say_hello(reader: &mut BufReader<UnixStream>, limit: Duration) -> io::Result<Response> {
+    reader.get_ref().set_read_timeout(Some(limit))?;
     let hello = Request::Hello {
         protocol: PROTOCOL_VERSION,
     };
@@ -431,9 +443,9 @@ fn say_hello(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
 }
 
 /// Does the handshake on `stream`, which is connected to a daemon.
-fn handshake(stream: UnixStream) -> anyhow::Result<Attempt> {
+fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     let mut reader = BufReader::new(stream);
-    let response = match say_hello(&mut reader) {
+    let response = match say_hello(&mut reader, limit) {
         Ok(response) => response,
         // A daemon that stops while it accepts us closes the connection
         // without an answer, or right after it.
@@ -618,12 +630,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn half_a_line_is_a_lost_connection_and_not_an_answer() {
+        for sent in ["", r#"{"type":"po"#, r#"{"type":"pong"}"#] {
+            let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
+            daemon.write_all(sent.as_bytes()).unwrap();
+            daemon.shutdown(Shutdown::Write).unwrap();
+            let mut connection = Connection {
+                reader: BufReader::new(client),
+                protocol: 0,
+                version: String::new(),
+            };
+
+            let error = connection.request(&Request::Ping).unwrap_err();
+
+            let said = error.to_string();
+            assert!(said.starts_with("the daemon stopped before"), "{said}");
+            assert!(!Refusal::is_reason_of(&error), "{sent:?}: {error:#}");
+        }
+    }
+
+    #[test]
     fn a_daemon_that_closed_before_the_timeout_is_set_is_stopping() {
         let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");
         drop(daemon);
 
-        let attempt = handshake(client).expect("a closed connection should be no error");
+        let attempt = handshake(client, START_TIMEOUT);
+        let attempt = attempt.expect("a closed connection should be no error");
 
         assert!(matches!(attempt, Attempt::Stopping), "{attempt:?}");
+    }
+
+    #[test]
+    fn a_handshake_waits_only_for_its_limit() {
+        let (client, _daemon) = UnixStream::pair().expect("a pair of sockets should open");
+
+        let error = handshake(client, Duration::from_millis(1)).unwrap_err();
+
+        assert_eq!(error.to_string(), "the handshake with the daemon failed");
     }
 }

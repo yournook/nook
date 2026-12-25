@@ -29,4 +29,4 @@ The program that you run reads these itself, from the machine that it runs on:
 - The file that you name with [`nook run --file`](../task-files.md)
 - The current directory, of which it sends only the path. The daemon looks up which project has it.
 
-If the connection is lost, the text that you read stays on the screen. Another log or diff can be opened only once the daemon is back.
+If the connection is lost, the text that you read stays on the screen. Another log or diff can be opened only once the daemon is back. What the daemon could not read is asked for again every few seconds while it is open, so it appears or goes on by itself.

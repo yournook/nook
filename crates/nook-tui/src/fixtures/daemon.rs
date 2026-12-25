@@ -23,22 +23,13 @@ impl FakeDaemon {
     /// Answers each request with what `answer` gives. It closes the connection if that is
     /// nothing.
     pub(crate) fn start(answer: impl FnMut(Request) -> Option<Response> + Send + 'static) -> Self {
-        let welcome = Response::Welcome {
-            protocol: PROTOCOL_VERSION,
-            version: "0.0.0".to_owned(),
-        };
-        Self::greeting(welcome, answer)
+        Self::greeting(welcome(), answer)
     }
 
     /// One of an older version, which only refuses the handshake. It does not stop then, so
     /// that a test can count the handshakes.
     pub(crate) fn of_another_version() -> Self {
-        let code = ErrorCode::VersionMismatch {
-            daemon_protocol: PROTOCOL_VERSION - 1,
-            client_protocol: PROTOCOL_VERSION,
-            active_tasks: 0,
-        };
-        Self::greeting(Response::error(code, "another version"), |_| None)
+        Self::greeting(of_another_version(), |_| None)
     }
 
     /// Answers the handshake with `greeting`.
@@ -69,6 +60,29 @@ impl FakeDaemon {
     pub(crate) fn connections(&self) -> usize {
         self.connections.load(Ordering::SeqCst)
     }
+}
+
+/// What a daemon of this version answers to the handshake.
+pub(crate) fn welcome() -> Response {
+    Response::Welcome {
+        protocol: PROTOCOL_VERSION,
+        version: "0.0.0".to_owned(),
+    }
+}
+
+/// What an idle daemon of an older version answers to the handshake.
+pub(crate) fn of_another_version() -> Response {
+    let code = ErrorCode::VersionMismatch {
+        daemon_protocol: PROTOCOL_VERSION - 1,
+        client_protocol: PROTOCOL_VERSION,
+        active_tasks: 0,
+    };
+    Response::error(code, "another version")
+}
+
+/// Answers the handshake on `stream` with `greeting`, and nothing after it.
+pub(crate) fn greet(stream: UnixStream, greeting: &Response) {
+    serve(stream, greeting, &mut |_| None);
 }
 
 fn serve(

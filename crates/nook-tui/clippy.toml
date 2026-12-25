@@ -3,5 +3,6 @@ disallowed-types = [
 ]
 disallowed-methods = [
     { path = "nook_client::attempt", reason = "the handshake stops an idle daemon of an older version; use `crate::daemon::Access`" },
+    { path = "nook_client::attempt_within", reason = "the handshake stops an idle daemon of an older version; use `crate::daemon::Access`" },
     { path = "nook_client::connect", reason = "the UI never starts a daemon; use `crate::daemon::Access`" },
 ]

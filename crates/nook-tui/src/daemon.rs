@@ -1,13 +1,13 @@
 //! The threads that follow the daemon: one for each project, and one for the usage.
 
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
-use std::{fmt, io, thread};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use std::{fmt, io, mem, thread};
 
-use anyhow::bail;
-use nook_client::{Attempt, Connection};
+use anyhow::{Error, bail};
+use nook_client::{Attempt, Connection, START_TIMEOUT};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ListedProject, Response};
@@ -27,15 +27,30 @@ const RETRY: Duration = Duration::from_millis(500);
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
     nook: NookDir,
-    /// Whether the daemon belongs to another version of nook.
-    other_version: Arc<Mutex<bool>>,
+    /// How long a thread waits in all, for the handshakes of others and for its own.
+    patience: Duration,
+    handshakes: Arc<Mutex<Handshakes>>,
+}
+
+/// Only one thread at a time does a handshake, so that none begins after one that found a
+/// daemon of another version.
+#[derive(Debug, Default)]
+enum Handshakes {
+    #[default]
+    None,
+    /// A thread does one, and these wait for what it finds. A failure is theirs too.
+    /// Otherwise they hear nothing and look again.
+    One(Vec<Sender<Result<Tried, String>>>),
+    /// The daemon belongs to another version of nook.
+    NoMore,
 }
 
 impl Access {
     pub(crate) fn new(nook: NookDir) -> Self {
         Self {
             nook,
-            other_version: Arc::default(),
+            patience: START_TIMEOUT,
+            handshakes: Arc::default(),
         }
     }
 
@@ -48,23 +63,65 @@ impl Access {
         }
     }
 
-    /// Makes one try at the daemon. The lock is held during it, so that after a handshake
-    /// with a daemon of another version, which may stop it, no thread makes another.
+    /// Makes one try at the daemon, or shares the failure of the one that another thread
+    /// makes now.
     fn attempt(&self) -> anyhow::Result<Tried> {
-        let mut seen = { self.other_version.lock() }.unwrap_or_else(PoisonError::into_inner);
-        if *seen {
-            return Ok(Tried::OtherVersion);
+        let deadline = Instant::now() + self.patience;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                bail!("the daemon does not answer");
+            }
+            let mut handshakes = self.handshakes();
+            let found = match &mut *handshakes {
+                Handshakes::NoMore => return Ok(Tried::OtherVersion),
+                Handshakes::One(waiting) => {
+                    let (sender, found) = channel();
+                    waiting.push(sender);
+                    found
+                }
+                Handshakes::None => {
+                    *handshakes = Handshakes::One(Vec::new());
+                    drop(handshakes);
+                    return self.shake_hands(left);
+                }
+            };
+            drop(handshakes);
+            if let Ok(found) = found.recv_timeout(left) {
+                return found.map_err(Error::msg);
+            }
         }
+    }
+
+    /// Does the handshake for which this thread has made the others wait.
+    fn shake_hands(&self, limit: Duration) -> anyhow::Result<Tried> {
         #[expect(clippy::disallowed_methods, reason = "this is the only way")]
-        let attempt = nook_client::attempt(&self.nook)?;
-        Ok(match attempt {
+        let attempt = nook_client::attempt_within(&self.nook, limit);
+        let tried = attempt.map(|attempt| match attempt {
             Attempt::Ready(ready) => Tried::Ready(ready),
             Attempt::NotRunning | Attempt::Stopping => Tried::Nothing,
-            Attempt::OtherVersion { .. } => {
-                *seen = true;
-                Tried::OtherVersion
+            Attempt::OtherVersion { .. } => Tried::OtherVersion,
+        });
+        let next = match tried {
+            Ok(Tried::OtherVersion) => Handshakes::NoMore,
+            _ => Handshakes::None,
+        };
+        let before = mem::replace(&mut *self.handshakes(), next);
+        if let Handshakes::One(waiting) = before {
+            for thread in waiting {
+                // A thread that has waited long enough is gone.
+                let _ = match &tried {
+                    Ok(Tried::Nothing) => thread.send(Ok(Tried::Nothing)),
+                    Err(error) => thread.send(Err(format!("{error:#}"))),
+                    Ok(Tried::Ready(_) | Tried::OtherVersion) => Ok(()),
+                };
             }
-        })
+        }
+        tried
+    }
+
+    fn handshakes(&self) -> MutexGuard<'_, Handshakes> {
+        { self.handshakes.lock() }.unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -84,6 +141,7 @@ impl fmt::Display for OtherVersion {
 impl std::error::Error for OtherVersion {}
 
 /// What one try at the daemon found.
+#[derive(Debug)]
 enum Tried {
     Ready(Connection),
     /// The daemon is not there, or goes away.
@@ -224,9 +282,11 @@ fn read(
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+    use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc;
+    use std::sync::mpsc::{self, Receiver};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -234,9 +294,132 @@ mod tests {
     use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Response};
     use nook_test_support::TempHome;
 
-    use super::{Access, follow, is_removed};
-    use crate::fixtures::{FakeDaemon, name, project};
+    use super::{Access, Handshakes, OtherVersion, follow, is_removed};
+    use crate::fixtures::{FakeDaemon, greet, name, of_another_version, project, welcome};
     use crate::space::ToFollow;
+
+    /// Long enough for every machine. A test that passes does not wait for it.
+    const LONG: Duration = Duration::from_secs(60);
+
+    /// What came of a try to connect.
+    type Came = Receiver<Result<(), String>>;
+
+    /// A daemon that does nothing by itself, and a way to it for threads that have patience.
+    fn silent_daemon() -> (TempHome, UnixListener, Access) {
+        let home = TempHome::new();
+        std::fs::create_dir_all(home.nook_dir()).unwrap();
+        let nook = NookDir::new(home.nook_dir());
+        let listener = UnixListener::bind(nook.socket()).unwrap();
+        let mut access = Access::new(nook);
+        access.patience = LONG;
+        (home, listener, access)
+    }
+
+    /// Connects in a thread of its own.
+    fn connect(access: &Access) -> Came {
+        let (sender, came) = mpsc::channel();
+        let access = access.clone();
+        thread::spawn(move || {
+            let connected = access.connect().map(drop);
+            sender.send(connected.map_err(|error| format!("{error:#}")))
+        });
+        came
+    }
+
+    /// Takes the handshake of a first thread, and gives it once `others` more wait for it.
+    fn hold_up(listener: &UnixListener, access: &Access, others: usize) -> (UnixStream, Vec<Came>) {
+        let mut came = vec![connect(access)];
+        let (stream, _) = listener.accept().unwrap();
+        came.extend((0..others).map(|_| connect(access)));
+        let waiting = || match &*access.handshakes() {
+            Handshakes::One(waiting) => waiting.len(),
+            other => panic!("nobody does a handshake: {other:?}"),
+        };
+        while waiting() < others {
+            thread::yield_now();
+        }
+        (stream, came)
+    }
+
+    fn assert_nobody_else_connected(listener: &UnixListener) {
+        listener.set_nonblocking(true).unwrap();
+        let other = listener.accept().unwrap_err();
+        assert_eq!(other.kind(), ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn threads_that_come_during_a_handshake_that_fails_share_the_failure() {
+        for (answer, why) in [
+            (None, "the daemon does not run"),
+            (
+                Some(Response::Pong),
+                "the daemon answered the handshake with Pong",
+            ),
+        ] {
+            let (_home, listener, access) = silent_daemon();
+            let (stream, came) = hold_up(&listener, &access, 3);
+
+            match answer {
+                Some(answer) => greet(stream, &answer),
+                None => drop(stream),
+            }
+
+            for came in came {
+                assert_eq!(came.recv_timeout(LONG).unwrap(), Err(why.to_owned()));
+            }
+            assert_nobody_else_connected(&listener);
+        }
+    }
+
+    #[test]
+    fn threads_that_come_during_a_handshake_with_another_version_make_none() {
+        let (_home, listener, access) = silent_daemon();
+        let (stream, came) = hold_up(&listener, &access, 3);
+
+        greet(stream, &of_another_version());
+
+        for came in came {
+            let error = came.recv_timeout(LONG).unwrap().unwrap_err();
+            assert_eq!(error, OtherVersion.to_string());
+        }
+        assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn threads_that_come_during_a_handshake_that_succeeds_make_their_own() {
+        let (_home, listener, access) = silent_daemon();
+        let (stream, came) = hold_up(&listener, &access, 2);
+
+        greet(stream, &welcome());
+        for _ in 0..2 {
+            let (stream, _) = listener.accept().unwrap();
+            greet(stream, &welcome());
+        }
+
+        for came in came {
+            assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
+        }
+        assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn a_thread_waits_for_the_handshake_of_another_one_only_so_long() {
+        let (_home, listener, access) = silent_daemon();
+        let (stream, came) = hold_up(&listener, &access, 0);
+
+        let hasty = Access {
+            patience: Duration::from_millis(1),
+            ..access
+        };
+        let error = hasty.connect().unwrap_err();
+
+        assert_eq!(error.to_string(), "the daemon does not answer");
+        assert!(came[0].try_recv().is_err(), "the first one still waits");
+        // The daemon answers after all.
+        greet(stream, &welcome());
+        assert_eq!(came[0].recv_timeout(LONG).unwrap(), Ok(()));
+        assert_nobody_else_connected(&listener);
+    }
 
     #[test]
     fn a_project_is_removed_only_if_the_daemon_does_not_have_it() {

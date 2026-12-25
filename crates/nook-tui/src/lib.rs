@@ -168,7 +168,7 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {
         let access = access.clone();
-        move |sender| reader::serve(&access, &asked, &sender)
+        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
     });
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {

@@ -284,8 +284,18 @@ graphql)
 'repos/yournook/app/actions/jobs/'*'/logs')
     job=${4%/logs}
     log="$dir/logs/${job##*/}"
+    if [ -e "$dir/old-gh" ] && [ -n "${5-}" ]; then
+        printf 'unknown flag: %s\n\nUsage:  gh api <endpoint> [flags]\n' "$5" >&2
+        exit 1
+    fi
     if [ ! -e "$log" ]; then
         echo 'gh: Not Found (HTTP 404)' >&2
+        exit 1
+    fi
+    if [ ! -e "$dir/old-gh" ] && [ "${5-}" != --allow-escape-sequences ] &&
+        grep -q "$(printf '\033')" "$log"; then
+        echo 'the response contains terminal escape sequences;' \
+            'pass --allow-escape-sequences to output it anyway' >&2
         exit 1
     fi
     cat "$log"
@@ -1052,6 +1062,13 @@ impl FakeGitHub {
     /// Panics if the file cannot be written.
     pub fn set_job_log(&self, job: u64, text: &str) {
         self.write_whole(&self.dir.join(format!("logs/{job}")), text);
+    }
+
+    /// Whether `gh` is from now on one that prints the log of a job as it is and has no
+    /// option for that. Otherwise it is as 2.107.0, which refuses to print escape sequences
+    /// without the option.
+    pub fn use_old_gh(&self, is_old: bool) {
+        self.set("old-gh", is_old.then_some(""));
     }
 
     /// Replaces the opinions about pull request `number`, each as the ID of the review,

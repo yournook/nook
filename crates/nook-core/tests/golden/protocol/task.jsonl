@@ -385,3 +385,16 @@
     "resumes": true
   }
 }
+{
+  "type": "event",
+  "seq": 32,
+  "task": 7,
+  "recorded_at_ms": 1700000000032,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "failed",
+    "reason": "its conversation is gone",
+    "conversation_gone": true
+  }
+}

@@ -128,6 +128,11 @@
       "run_event": 38,
       "runs": 2,
       "previous_state": "running",
+      "before_resume": {
+        "state": "failed",
+        "reason": "the change is wrong",
+        "previous_state": "needs_review"
+      },
       "running_check": {
         "name": "test",
         "number": 2,
@@ -382,6 +387,11 @@
       "run_event": 38,
       "runs": 2,
       "previous_state": "running",
+      "before_resume": {
+        "state": "failed",
+        "reason": "the change is wrong",
+        "previous_state": "needs_review"
+      },
       "waiting_check": {
         "name": "mutants",
         "number": 2,

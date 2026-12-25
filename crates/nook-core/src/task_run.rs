@@ -114,6 +114,7 @@ impl TaskRun<'_> {
         if task.state == TaskState::Verifying {
             // No agent runs, so a client that attaches must not wait for one.
             *host = None;
+            watch.follow(self.check_logs(task, &store.history(task.id)?));
             return self.recheck(store, task).await;
         }
         let events = store.events(task.id)?;
@@ -520,17 +521,17 @@ impl TaskRun<'_> {
         checked: Checked<'_>,
         before: &Before,
     ) -> Result<(), Error> {
-        let placed = store.history(task.id)?.placed;
+        let history = store.history(task.id)?;
         let run = CheckRun {
             task,
             project: self.project,
             config: checked.loaded,
-            prepared: placed.as_ref(),
+            prepared: history.placed.as_ref(),
             commit: checked.commit,
             git: &before.git,
             settings: before.refs.settings(),
             environment: &self.environment,
-            logs: &self.logs(task),
+            logs: &self.check_logs(task, &history),
             diff: &self.diff(task),
             changes: checked.changes,
             earlier: checked.earlier,
@@ -571,6 +572,11 @@ impl TaskRun<'_> {
     /// The log directory of the last run of `task`.
     fn logs(&self, task: &Task) -> PathBuf {
         task_log::run_dir(&self.nook.task_logs(self.project, task.id), task.runs)
+    }
+
+    /// The log directory of the checks that `task`, which has this `history`, runs now.
+    fn check_logs(&self, task: &Task, history: &History) -> PathBuf {
+        history.check_logs(&self.nook.task_logs(self.project, task.id))
     }
 
     fn diff(&self, task: &Task) -> PathBuf {

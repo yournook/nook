@@ -4,6 +4,8 @@
 //! of a task say is here: its details, what another run starts from, and what a change is
 //! compared with. This is the only place that takes it out of the events.
 
+use std::path::{Path, PathBuf};
+
 use nook_shell::Rules;
 
 use crate::Error;
@@ -11,8 +13,8 @@ use crate::bases::Bases;
 use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
-    PlannedCheck, ProcessGroupStarted, RecordedEvent, RefsChanged, Risk, Signal, StateChanged,
-    Update, UpdateConflict, WorktreePrepared,
+    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk, Signal,
+    StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -97,6 +99,8 @@ pub(crate) struct Run {
     pub(crate) talks: bool,
     /// Whether the user resumed the task with it.
     resumes: bool,
+    /// How often its checks began again because the daemon had stopped while they ran.
+    restarts: u32,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
@@ -105,6 +109,48 @@ pub(crate) struct Run {
     pub(crate) running: Option<String>,
     /// The refs that changed, as they were recorded one after the other.
     pub(crate) ref_changes: Vec<RefsChanged>,
+}
+
+impl Run {
+    /// Which pass over the checks the last one is, counted from 1.
+    fn pass(&self) -> u32 {
+        self.restarts + 1
+    }
+
+    /// The name of the `number`th check, from 1, of the last pass within the run.
+    pub(crate) fn check_step(&self, number: usize) -> String {
+        task_log::pass_step(self.pass(), &task_log::check_step(number))
+    }
+
+    /// Where the logs of the checks of the last pass are, in the directory `run` of the run.
+    pub(crate) fn check_logs(&self, run: &Path) -> PathBuf {
+        task_log::pass_dir(run, self.pass())
+    }
+
+    /// What a step of this run, the `number`th, left running, with the names of the step.
+    fn name_left(&self, number: u32, left: ProcessesLeft) -> LeftRunning {
+        // Only a check has a name of its own, and logs for each pass. One that was interrupted
+        // is still the running one when the teardown ends.
+        let (step, name) = if left.step.starts_with("check-") {
+            let step = task_log::pass_step(self.pass(), &left.step);
+            (step, self.running.clone())
+        } else {
+            (left.step.clone(), None)
+        };
+        LeftRunning {
+            step: task_log::step_id(number, &step),
+            run: number,
+            name: name.unwrap_or(left.step),
+            processes: left.processes,
+        }
+    }
+
+    /// Begins the checks again, so that nothing of those that were interrupted counts.
+    fn restart_checks(&mut self) {
+        self.restarts += 1;
+        self.planned.clear();
+        self.running = None;
+    }
 }
 
 /// What the checks and a person found about the changes of a task. A retry and a
@@ -242,15 +288,8 @@ impl History {
                 self.end_check(number, result);
             }
             Event::ProcessesLeft(left) => {
-                // Only a check has a name of its own. One that was interrupted is still the
-                // running one when the teardown ends.
-                let check = (run.running.clone()).filter(|_| left.step.starts_with("check-"));
-                self.left_running.push(LeftRunning {
-                    step: task_log::step_id(number, &left.step),
-                    run: number,
-                    name: check.unwrap_or_else(|| left.step.clone()),
-                    processes: left.processes,
-                });
+                let left = run.name_left(number, left);
+                self.left_running.push(left);
             }
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
@@ -266,9 +305,12 @@ impl History {
         }
     }
 
-    fn change_state(&mut self, change: StateChanged) {
+    fn change_state(&mut self, mut change: StateChanged) {
         if change.starts_run() {
             self.start_run(&change);
+        }
+        if (change.from, change.to) == (TaskState::Verifying, TaskState::Verifying) {
+            self.restart_checks();
         }
         if change.to == TaskState::Running {
             self.find_source();
@@ -294,7 +336,8 @@ impl History {
             self.limits.push(limit.clone());
         }
         self.has_run_here |= change.to == TaskState::Running;
-        if change.from == TaskState::Preparing {
+        // That the conversation is gone says nothing about the worktree.
+        if change.from == TaskState::Preparing && !change.conversation_gone {
             self.readiness = match self.readiness {
                 _ if change.to == TaskState::Running => Readiness::Ready,
                 Readiness::Removed => Readiness::Removed,
@@ -311,8 +354,35 @@ impl History {
             };
         }
         if change.to.is_finished() && change.back_from.is_none() {
+            if change.conversation_gone {
+                change.decision = self.rejection().cloned();
+            }
             self.stopped = Some(change);
         }
+    }
+
+    /// The decision with which a person rejected the task, if that ended it last.
+    pub(crate) fn rejection(&self) -> Option<&Decision> {
+        let decision = self.stopped.as_ref()?.decision.as_ref();
+        decision.filter(|decision| matches!(decision.verdict, Verdict::Rejected { .. }))
+    }
+
+    /// Lets the checks of the run begin again on the same commit. What the interrupted ones
+    /// found does not count.
+    fn restart_checks(&mut self) {
+        let number = self.run();
+        self.checks.retain(|check| check.run != number);
+        self.found.risk = None;
+        self.found.signals.clear();
+        let run = self.runs.last_mut().expect("there is a run");
+        run.restart_checks();
+    }
+
+    /// Where the logs of the checks that run now or ran last are, in the log directory `logs`
+    /// of the task.
+    pub(crate) fn check_logs(&self, logs: &Path) -> PathBuf {
+        let run = self.runs.last().expect("there is a run");
+        run.check_logs(&task_log::run_dir(logs, self.run()))
     }
 
     fn start_run(&mut self, change: &StateChanged) {
@@ -325,8 +395,11 @@ impl History {
             ..Run::default()
         });
         let run = self.run();
-        if let Some(retry) = change.retry.clone() {
+        // Every run but one of the checks alone has an agent, which can change everything.
+        if change.to != TaskState::Verifying {
             self.before = std::mem::take(&mut self.found);
+        }
+        if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             self.agent_runs.push(AgentReport {
                 fix: retry.fix,
@@ -391,7 +464,8 @@ impl History {
         let step = ran.map_or_else(
             || {
                 let number = self.checks.iter().filter(|check| check.run == run).count() + 1;
-                task_log::step_id(run, &task_log::check_step(number))
+                let last = self.runs.last().expect("there is a run");
+                task_log::step_id(run, &last.check_step(number))
             },
             |ran| ran.step.clone(),
         );
@@ -491,7 +565,7 @@ mod tests {
     use nook_agent::{Adapter, Kind, Sandbox};
     use nook_shell::{Rule, Rules};
 
-    use super::{History, OperationsSource};
+    use super::{History, OperationsSource, Readiness};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::event::{
@@ -638,6 +712,76 @@ mod tests {
             let history = history([resumed.clone(), last].concat());
             assert_eq!(history.found.commit.as_deref(), Some("c0ffee"));
         }
+    }
+
+    #[test]
+    fn a_conversation_that_is_gone_leaves_the_worktree_as_ready_as_it_was() {
+        let state = |from, trigger| Event::StateChanged(changed(from, trigger));
+        let started = state(TaskState::Preparing, Trigger::PreparationSucceeded);
+        let not_prepared = state(TaskState::Preparing, Trigger::PreparationFailed);
+        for (ended, readiness) in [
+            (
+                vec![
+                    started.clone(),
+                    state(TaskState::Running, Trigger::AgentFailed),
+                ],
+                Readiness::Ready,
+            ),
+            (vec![not_prepared], Readiness::Unprepared),
+        ] {
+            assert_eq!(history(ended.clone()).readiness, readiness);
+            let mut events = ended;
+            events.push(state(TaskState::Error, Trigger::Resume));
+            events.push(state(TaskState::Preparing, Trigger::ConversationGone));
+            assert_eq!(history(events).readiness, readiness);
+        }
+        let from_running = vec![
+            started.clone(),
+            state(TaskState::Running, Trigger::AgentFailed),
+            state(TaskState::Error, Trigger::Resume),
+            started,
+            state(TaskState::Running, Trigger::ConversationGone),
+        ];
+        assert_eq!(history(from_running).readiness, Readiness::Ready);
+    }
+
+    #[test]
+    fn an_agent_that_goes_on_by_itself_does_not_keep_the_commit_from_before() {
+        let commit = Event::CommitRecorded(CommitRecorded {
+            commit: "c0ffee".to_owned(),
+            created: true,
+        });
+        for (from, trigger, kept) in [
+            (TaskState::Error, Trigger::ConditionMet, false),
+            (TaskState::Error, Trigger::ConditionMetAtLimit, false),
+            (TaskState::Failed, Trigger::AutoRetry, false),
+            // No agent runs in it.
+            (TaskState::Failed, Trigger::Recheck, true),
+        ] {
+            let again = Event::StateChanged(changed(from, trigger));
+            let found = history(vec![commit.clone(), again]).found.commit;
+            assert_eq!(found.is_some(), kept, "{trigger}");
+        }
+    }
+
+    #[test]
+    fn a_task_that_waits_for_memory_is_still_in_the_run_that_it_was_queued_for() {
+        let mut retry = changed(TaskState::Failed, Trigger::RetryAtLimit);
+        retry.retry = Some(Retry {
+            prompt: Some("again".to_owned()),
+            agent: "fake".to_owned(),
+            interactive: false,
+            fix: vec![Fault::Closed],
+        });
+        let low = changed(TaskState::Queued, Trigger::ResourcesLow);
+        let met = changed(TaskState::Queued, Trigger::ConditionMet);
+        let created = Event::TaskCreated(created("nook/1"));
+        let events = [retry, low, met].map(Event::StateChanged);
+        let history = history([vec![created], events.to_vec()].concat());
+        assert_eq!((history.run(), history.agent_runs.len()), (2, 2));
+        assert_eq!(history.asked(), None);
+        assert_eq!(history.prompt().as_deref(), Some("again"));
+        assert_eq!(history.if_unchanged, Some(Trigger::NothingFixed));
     }
 
     #[test]

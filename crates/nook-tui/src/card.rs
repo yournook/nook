@@ -85,7 +85,13 @@ impl Standing {
             }
             TaskState::Verifying => (Some(Working), "▸", Cyan, ["✓", "▸", "·"]),
             TaskState::NeedsReview => (Some(NeedsYou), "?", Yellow, ["✓", gates, "?"]),
-            TaskState::Failed if reviewed => (Some(NeedsYou), "✗", Red, ["✓", gates, "✗"]),
+            TaskState::Failed if overview.rejection().is_some() => {
+                (Some(NeedsYou), "✗", Red, ["✓", gates, "✗"])
+            }
+            // Its conversation was gone. That says nothing about the gates.
+            TaskState::Failed if overview.verdict_state() != TaskState::Failed => {
+                (Some(NeedsYou), "✗", Red, ["✓", gates, "?"])
+            }
             TaskState::Failed => (Some(NeedsYou), "✗", Red, ["✓", "✗", "?"]),
             TaskState::Error if before == Some(TaskState::Verifying) => {
                 (Some(NeedsYou), "!", Red, ["✓", "!", "?"])
@@ -475,7 +481,7 @@ mod tests {
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
     use nook_core::issue::known::IssueRef;
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
 
     use nook_core::pull_request::{
         Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
@@ -891,6 +897,28 @@ mod tests {
                 let says = format!("✓agent {gates}gates {you}you ·PR");
                 assert_eq!(after(previous, state), says, "{state}");
             }
+        }
+    }
+
+    #[test]
+    fn a_task_whose_conversation_is_gone_shows_what_its_gates_and_the_user_found_before() {
+        use TaskState::{Failed, NeedsReview, Passed, Running, Verifying};
+        for (state, previous, passed, expected) in [
+            (Passed, Verifying, true, "✓agent ✓gates ?you ·PR"),
+            (Failed, Verifying, false, "✓agent ✗gates ?you ·PR"),
+            (Failed, NeedsReview, true, "✓agent ✓gates ✗you ·PR"),
+        ] {
+            let lost = Task {
+                previous_state: Some(Running),
+                before_resume: Some(Box::new(BeforeResume {
+                    state,
+                    reason: "before".to_owned(),
+                    previous_state: Some(previous),
+                })),
+                checks_passed: Some(passed),
+                ..task(1, Failed, "the conversation is gone", 1)
+            };
+            assert_eq!(steps(&lost), expected, "{state} after {previous}");
         }
     }
 

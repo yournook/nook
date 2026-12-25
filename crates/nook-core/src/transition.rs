@@ -141,8 +141,9 @@ pub enum Trigger {
     ResourcesLow,
     /// An earlier daemon stopped while the checks of the task ran, and this one runs them again.
     ChecksRestarted,
-    /// The conversation in which the agent was to go on is gone, which may show only after the
-    /// start. The user is asked whether to retry the task.
+    /// The conversation in which the user wanted the agent to go on is gone, which may show only
+    /// after the start. They are asked whether to retry the task. If Nook itself let the agent
+    /// go on, it starts a new conversation in the same run instead, without this trigger.
     ConversationGone,
 }
 
@@ -413,6 +414,7 @@ impl StateChanged {
             retry: None,
             interrupted: trigger == Trigger::Interrupted,
             resumes: matches!(trigger, Trigger::Resume | Trigger::ResumeAtLimit),
+            conversation_gone: trigger == Trigger::ConversationGone,
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
@@ -432,6 +434,7 @@ impl StateChanged {
             retry: None,
             interrupted: false,
             resumes: false,
+            conversation_gone: false,
             more_time: Vec::new(),
             usage_limit: None,
         }

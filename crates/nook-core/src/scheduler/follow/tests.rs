@@ -15,7 +15,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{advance, pause, sleep};
 
 use super::{INTERVAL, Memory};
-use crate::event::{SignalKind, Verdict};
+use crate::event::{SignalKind, StateChanged, Verdict};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{
@@ -28,6 +28,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
+use crate::transition::Trigger;
 
 mod agent;
 mod asked;
@@ -691,6 +692,17 @@ async fn a_merged_task_whose_conversation_failed_is_left_to_the_user() {
     fixture.round().await;
 
     assert_eq!(fixture.task().state, TaskState::Error);
+    assert!(task.worktree.join("added").exists());
+
+    // Also after the user resumed it in vain, which leaves it Failed.
+    let mut store = fixture.store();
+    for trigger in [Trigger::Resume, Trigger::ConversationGone] {
+        let state = store.task(id(1)).unwrap().state;
+        let change = StateChanged::new(state, trigger, "test".to_owned()).unwrap();
+        store.change_state(id(1), change).unwrap();
+    }
+    fixture.round().await;
+    assert_eq!(fixture.task().state, TaskState::Failed);
     assert!(task.worktree.join("added").exists());
 }
 

@@ -95,6 +95,7 @@ impl Task {
             run_event: recorded.seq,
             runs: 1,
             previous_state: None,
+            before_resume: None,
             running_check: None,
             waiting_check: None,
             checks_passed: None,
@@ -213,6 +214,7 @@ impl Task {
 
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
         self.leave_check();
+        self.keep_before_resume(change);
         self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);
@@ -229,11 +231,15 @@ impl Task {
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);
-        self.state_since = at;
-        self.previous_state = Some(change.previous_state());
+        // A task that still waits, or whose checks run again, has not entered its state anew.
+        if change.from != change.to {
+            self.state_since = at;
+            self.previous_state = Some(change.previous_state());
+        }
         self.push_failed = None;
         // Only the end of an agent says something about the limit, unless nothing happened.
-        if change.from == TaskState::Running && change.back_from.is_none() {
+        let did_nothing = change.back_from.is_some() || change.conversation_gone;
+        if change.from == TaskState::Running && !did_nothing {
             self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop { limit, at });
         }
         if change.to == TaskState::Verifying {
@@ -274,6 +280,7 @@ mod tests {
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
+    use crate::queue::Turn;
     use crate::task::event::samples::sample_limit;
     use crate::task::samples::task;
     use crate::task::{LimitStop, Task, TaskState};
@@ -382,6 +389,34 @@ mod tests {
     }
 
     #[test]
+    fn a_task_that_stays_in_its_state_has_been_there_as_long_as_before() {
+        for (state, trigger, before_that) in [
+            (TaskState::Queued, Trigger::ResourcesLow, TaskState::Failed),
+            (
+                TaskState::Verifying,
+                Trigger::ChecksRestarted,
+                TaskState::Running,
+            ),
+        ] {
+            let before = Task {
+                previous_state: Some(before_that),
+                turn: (state.is_pending()).then(|| Box::new(Turn::new(UNIX_EPOCH))),
+                ..known(state)
+            };
+            let change = StateChanged::new(state, trigger, "why".to_owned()).unwrap();
+            let expected = Task {
+                reason: "why".to_owned(),
+                state_event: 9,
+                push_failed: None,
+                // The checks begin anew, and what the earlier ones said does not count.
+                checks_passed: before.checks_passed.filter(|_| state.is_pending()),
+                ..at_rest(before.clone())
+            };
+            assert_eq!(after(&before, Event::StateChanged(change)), expected);
+        }
+    }
+
+    #[test]
     fn a_limit_is_known_until_an_agent_of_the_task_ends_in_another_way() {
         let change = |from, trigger| StateChanged::new(from, trigger, "why".to_owned()).unwrap();
         let limit = Some(sample_limit());
@@ -411,6 +446,10 @@ mod tests {
             (TaskState::Preparing, Trigger::PreparationSucceeded),
         ] {
             assert_eq!(left(change(from, trigger)), earlier, "{trigger}");
+        }
+        for from in [TaskState::Preparing, TaskState::Running] {
+            // No agent ran.
+            assert_eq!(left(change(from, Trigger::ConversationGone)), earlier);
         }
         assert_eq!(left(StateChanged::back_to(stop)), earlier);
         for trigger in [Trigger::AgentSucceeded, Trigger::AgentFailed] {

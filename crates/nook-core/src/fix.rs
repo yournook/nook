@@ -146,8 +146,9 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     let decision = details.decision.as_ref();
     let was_rejected =
         decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
+    let state = verdict_state(details);
     let has_faults = matches!(
-        details.task.state,
+        state,
         TaskState::NeedsReview | TaskState::Failed | TaskState::Passed
     );
     if !has_faults || was_rejected {
@@ -162,7 +163,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     found.extend(conflict.map(|conflict| Fault::EarlierConflict {
         tasks: conflict.built_on.tasks(),
     }));
-    if details.task.state == TaskState::NeedsReview {
+    if state == TaskState::NeedsReview {
         // A person decides about the task before anything else is done about it.
         return found;
     }
@@ -188,12 +189,18 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     found
 }
 
+/// The state of the task of `details` as far as its commit goes, see
+/// [`Task::verdict_state`](crate::task::Task::verdict_state).
+fn verdict_state(details: &TaskDetails) -> TaskState {
+    details.other_verdict.unwrap_or(details.task.state)
+}
+
 /// The gates that failed the Failed task of `details`.
 fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
     let run = details.checked_run();
     let checks = details.checks.iter();
     checks.filter(move |check| {
-        details.task.state == TaskState::Failed
+        verdict_state(details) == TaskState::Failed
             && check.run == run
             && check.result.on_fail == OnFail::Fail
             && check.result.outcome != CheckOutcome::Passed

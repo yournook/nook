@@ -814,6 +814,7 @@ mod tests {
             pull_request_unreachable: None,
             push_failed: None,
             update_conflict: None,
+            other_verdict: None,
             left_running: Vec::new(),
             pulled: Vec::new(),
             made_by_setup: Vec::new(),

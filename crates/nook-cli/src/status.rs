@@ -380,6 +380,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         pull_request_unreachable: _,
         push_failed: _,
         update_conflict: _,
+        other_verdict: _,
         left_running,
         pulled,
         made_by_setup,

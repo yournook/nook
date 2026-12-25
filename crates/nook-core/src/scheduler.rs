@@ -609,6 +609,9 @@ mod exclusive_tests;
 mod fixture;
 
 #[cfg(test)]
+mod lost_conversation_tests;
+
+#[cfg(test)]
 mod rules;
 
 #[cfg(test)]

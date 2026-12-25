@@ -4,22 +4,22 @@
   ? 16│ Claude Code                                      updated 0s ago │a… 50m
   ? 14│    default   ! limit until 11:41  week   61% 1d8h               │    1h
   ? 12│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │s…  2h
-  ✗ 17│       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │   25m
-  ! 15│       week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │    1h
- Worki│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │
-  ⠋ 22│       credits          off                                      │    0s
+  ✗ 17│     + add an account                                            │   25m
+  ! 15│                                                                 │    1h
+ Worki│ Codex                                            updated 0s ago │
+  ⠋ 22│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    0s
   ⠋ 21│     + add an account                                            │   21m
   ⠋ 20│                                                                 │    8m
-  ⠋ 19│ Codex                                            updated 0s ago │    1m
- Queue│   ● default  5h   30% 2h10m     week   12% 4d3h                 │
-  · 23│     + add an account                                            │    1m
- Ready│                                                                 │
-  ✓ 11│ New tasks use work.                                             │    5h
-  ✓ 10│ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │    1d
-      │ decides about the login of Claude Code.                         │
+  ⠋ 19│ New tasks use work.                                             │    1m
+ Queue│ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │
+  · 23│ decides about the login of Claude Code.                         │    1m
+ Ready│ The choice may have no effect in shop, web: Claude Code runs    │
+  ✓ 11│ there through claude-of-work, which may choose the login        │    5h
+  ✓ 10│ itself.                                                         │    1d
       │                                                                 │
       │  e rename   D remove   r ask again   esc close                  │
       ╰──────────────────────────────────── a larger window shows more ─╯
+
 
   space keys   enter open   a approve   r reject          claude work  49% 1d8h
 --- styles
@@ -89,27 +89,32 @@
 6:2-2 bold
 6:4-5 dim
 6:6-6 bold
-6:32-44 dim
-6:54-58 dim
+6:12-12 dim
+6:14-16 dim
+6:18-19 dim
+6:21-27 dim
 6:72-72 bold
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
 7:6-6 bold
-7:38-44 dim
-7:54-56 dim
-7:58-62 dim
 7:72-72 bold
 7:77-78 dim
 8:1-6 bold
-8:31-44 dim
-8:54-56 dim
-8:58-62 dim
+8:8-12 bold
+8:57-63 dim
+8:65-66 dim
+8:68-70 dim
 8:72-72 bold
 9:2-2 bold
 9:4-5 dim
 9:6-6 bold
-9:31-33 dim
+9:21-22 dim
+9:26-28 dim
+9:30-34 dim
+9:40-43 dim
+9:47-49 dim
+9:51-54 dim
 9:72-72 bold
 9:77-78 dim
 10:2-2 bold
@@ -129,77 +134,82 @@
 12:2-2 bold
 12:4-5 dim
 12:6-6 bold
-12:8-12 bold
-12:57-63 dim
-12:65-66 dim
-12:68-70 dim
 12:72-72 bold
 12:77-78 dim
 13:1-5 bold | dim
 13:6-6 bold
-13:21-22 dim
-13:26-28 dim
-13:30-34 dim
-13:40-43 dim
-13:47-49 dim
-13:51-54 dim
+13:8-10 bold
+13:12-17 bold
+13:19-21 bold
+13:23-24 bold
+13:26-31 bold
+13:33-34 bold
+13:36-39 bold
+13:41-57 bold
+13:59-60 bold
+13:62-64 bold
+13:66-70 bold
 13:72-72 bold
 14:2-2 bold | dim
 14:4-5 dim
 14:6-6 bold
-14:12-12 dim
-14:14-16 dim
-14:18-19 dim
-14:21-27 dim
+14:8-14 bold
+14:16-20 bold
+14:22-24 bold
+14:26-30 bold
+14:32-33 bold
+14:35-40 bold
+14:42-46 bold
 14:72-72 bold
 14:77-78 dim
 15:1-6 bold
+15:8-10 bold
+15:12-17 bold
+15:19-21 bold
+15:23-26 bold
+15:28-29 bold
+15:31-36 bold
+15:38-39 bold
+15:41-45 bold
+15:47-50 bold
+15:52-57 bold
+15:59-62 bold
+15:64-67 bold
 15:72-72 bold
 16:2-2 bold
 16:4-5 dim
 16:6-6 bold
+16:8-12 bold
+16:14-20 bold
+16:22-36 bold
+16:38-42 bold
+16:44-46 bold
+16:48-53 bold
+16:55-57 bold
+16:59-63 bold
 16:72-72 bold
 16:77-78 dim
 17:2-2 bold
 17:4-5 dim
 17:6-6 bold
-17:8-10 bold
-17:12-17 bold
-17:19-21 bold
-17:23-24 bold
-17:26-31 bold
-17:33-34 bold
-17:36-39 bold
-17:41-57 bold
-17:59-60 bold
-17:62-64 bold
-17:66-70 bold
+17:8-14 bold
 17:72-72 bold
 17:77-78 dim
 18:6-6 bold
-18:8-14 bold
-18:16-20 bold
-18:22-24 bold
-18:26-30 bold
-18:32-33 bold
-18:35-40 bold
-18:42-46 bold
 18:72-72 bold
 19:6-6 bold
+19:9-9 bold
+19:20-20 bold
+19:31-31 bold
+19:45-47 bold
 19:72-72 bold
-20:6-6 bold
-20:9-9 bold
-20:20-20 bold
-20:31-31 bold
-20:45-47 bold
-20:72-72 bold
-21:6-42 bold
-21:44-44 dim
-21:46-51 dim
-21:53-58 dim
-21:60-64 dim
-21:66-69 dim
-21:71-72 bold
+20:6-42 bold
+20:44-44 dim
+20:46-51 dim
+20:53-58 dim
+20:60-64 dim
+20:66-69 dim
+20:71-72 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

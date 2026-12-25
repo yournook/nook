@@ -672,6 +672,7 @@ mod tests {
             kind,
             variable: "A_KEY".to_owned(),
             project: None,
+            is_from_shell: true,
         };
         let other = Kind::all().find(|it| *it != kind()).unwrap();
         list.overrides = vec![decided(other)];

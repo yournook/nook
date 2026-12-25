@@ -545,8 +545,10 @@ impl App {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
             Top::Number => return self.scroll_number(rows),
             Top::Agree => return self.scroll_agreement(steps),
-            // The question is about the row, so that stays.
-            Top::Usage if self.account_dialog.question.is_some() => return,
+            // The row stays while a question is about it or a sign-in covers it.
+            Top::Usage if self.account_dialog.question.is_some() || self.sign_in.is_some() => {
+                return;
+            }
             Top::Usage => return self.step_account(steps),
             Top::Form => return self.scroll_form(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),

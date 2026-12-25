@@ -14,7 +14,7 @@ use tokio::time::timeout;
 
 use super::{Finding, Report};
 use crate::Error;
-use crate::account::{AccountKey, Accounts, InUse, Wanted, decided_by};
+use crate::account::{AccountKey, Accounts, InUse, decided_by, is_program_of};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::paths::NookDir;
@@ -77,21 +77,26 @@ impl Asker {
 }
 
 /// The question for the first agent with the account `key` in any project. An account of Nook is
-/// asked in a project in which nothing else decides about the login, if there is one.
+/// asked in a project in which nothing else decides about the login, if there is one, and there
+/// rather through the program of the kind than through a script that may choose the login itself.
 fn find(key: AccountKey, accounts: &Accounts) -> Result<Option<(Question, InUse)>, Error> {
     let AccountKey { kind, id } = key;
-    let mut decided = None;
-    let first = accounts.programs(kind)?.find_map(|program| {
-        if id.is_none() || decided_by(kind, &program.environment).is_none() {
-            return Some(program);
+    let mut best = None;
+    for program in accounts.programs(kind)? {
+        let is_decided = id.is_some() && decided_by(kind, &program.environment).is_some();
+        let is_script = id.is_some() && !is_program_of(kind, &program.command);
+        let doubts = (is_decided, is_script);
+        if best.as_ref().is_none_or(|(least, _)| doubts < *least) {
+            best = Some((doubts, program));
         }
-        decided.get_or_insert(program);
-        None
-    });
-    let Some(program) = first.or(decided) else {
+        if doubts == (false, false) {
+            break;
+        }
+    }
+    let Some((_, program)) = best else {
         return Ok(None);
     };
-    let in_use = accounts.begin(kind, Wanted::This(id), &program.environment)?;
+    let in_use = accounts.begin_question(kind, id, &program.environment)?;
     let environment = program.environment.with_overrides(&in_use.variables);
     let question = Question::to(program.command, kind, environment);
     Ok(question.map(|question| (question, in_use)))

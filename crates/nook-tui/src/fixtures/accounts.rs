@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use nook_core::account::{AccountId, AccountKey, AccountList, AccountReport, Override};
+use nook_core::account::{AccountId, AccountKey, AccountList, AccountReport, Override, Script};
 use nook_core::config::Kind;
 use nook_core::protocol::SessionOutput;
 use nook_core::usage::{LimitKind, Usage};
@@ -116,6 +116,12 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
         kind: Kind::of_template(),
         variable: "ANTHROPIC_API_KEY".to_owned(),
         project: Some("api".to_owned()),
+        is_from_shell: false,
+    });
+    overridden.scripts.push(Script {
+        kind: Kind::of_template(),
+        command: "/home/user/bin/claude-of-work".to_owned(),
+        projects: vec!["shop".to_owned(), "web".to_owned()],
     });
     let stopped = || {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));

@@ -6,7 +6,7 @@ use std::io;
 use anyhow::{Context, anyhow};
 use clap::{Args, Subcommand};
 use nook_client::Address;
-use nook_core::account::{AccountKey, AccountList, AccountName, AccountReport, Override};
+use nook_core::account::{AccountKey, AccountList, AccountName, AccountReport, Override, Script};
 use nook_core::config::Kind;
 use nook_core::protocol::Request;
 use serde::Serialize;
@@ -126,7 +126,9 @@ pub fn run(daemon: &Address, command: AccountCommand) -> anyhow::Result<()> {
             without_sign_out,
         } => {
             let account = account.find(&request(Request::ListAccounts)?)?;
-            if !yes && !agrees(&account, without_sign_out)? {
+            // The daemon refuses to remove the default one, so nobody is asked about that.
+            let asks = !yes && account.key.id.is_some();
+            if asks && !agrees(&account, without_sign_out)? {
                 return terminal::print(&format!("{} stays\n", titled(&account)));
             }
             request(Request::RemoveAccount {
@@ -191,8 +193,8 @@ fn used(list: &AccountList, key: AccountKey) -> String {
     for other in others.filter(|it| it.running > 0) {
         let _ = writeln!(text, "{} \"{}\"", stays(other.running), other.name);
     }
-    for reason in list.overrides.iter().filter(|it| it.kind == key.kind) {
-        text += &(reason.describe() + "\n");
+    for doubt in list.doubts(key.kind) {
+        text += &(doubt + "\n");
     }
     text
 }
@@ -224,8 +226,8 @@ fn listed(list: &AccountList) -> String {
             let _ = writeln!(text, "{}", row.trim_end());
         }
     }
-    for it in &list.overrides {
-        text += &(it.describe() + "\n");
+    for doubt in Kind::all().flat_map(|kind| list.doubts(kind)) {
+        text += &(doubt + "\n");
     }
     text
 }
@@ -236,6 +238,7 @@ struct Output<'a> {
     version: u32,
     accounts: Vec<Account<'a>>,
     overrides: &'a [Override],
+    scripts: &'a [Script],
 }
 
 #[derive(Debug, Serialize)]
@@ -259,6 +262,7 @@ fn to_json(list: &AccountList) -> anyhow::Result<String> {
         version: JSON_VERSION,
         accounts: accounts.collect(),
         overrides: &list.overrides,
+        scripts: &list.scripts,
     };
     let json = serde_json::to_string_pretty(&output).context("could not write the JSON")?;
     Ok(json + "\n")
@@ -266,7 +270,7 @@ fn to_json(list: &AccountList) -> anyhow::Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::account::{AccountKey, AccountList, AccountReport, Override};
+    use nook_core::account::{AccountKey, AccountList, AccountReport, Override, Script};
     use nook_core::config::Kind;
 
     use super::{kind, listed, used};
@@ -318,13 +322,22 @@ mod tests {
                 kind,
                 variable: "A_KEY".to_owned(),
                 project: Some("app".to_owned()),
+                is_from_shell: false,
             });
             list.overrides = overrides.to_vec();
+            let scripts = [claude(), kind("codex").unwrap()].map(|kind| Script {
+                kind,
+                command: "/own/agent-2".to_owned(),
+                projects: vec!["shop".to_owned(), "web".to_owned()],
+            });
+            list.scripts = scripts.to_vec();
             used(&list, list.chosen(claude()))
         };
         let uses = "new agents of Claude Code use \"work\"\n";
         let no_effect = "The choice has no effect in app: A_KEY in its [env] decides about the \
-                         login of Claude Code.\n";
+                         login of Claude Code.\n\
+                         The choice may have no effect in shop, web: Claude Code runs there \
+                         through agent-2, which may choose the login itself.\n";
         assert_eq!(with([0, 3]), format!("{uses}{no_effect}"));
         let stay = "2 agents that run keep \"default\"\n";
         assert_eq!(with([2, 0]), format!("{uses}{stay}{no_effect}"));

@@ -15,6 +15,8 @@ pub struct AccountList {
     pub accounts: Vec<AccountReport>,
     /// Why the choice does not count for some agents.
     pub overrides: Vec<Override>,
+    /// The commands because of which the choice may have no effect in some projects.
+    pub scripts: Vec<Script>,
     /// Why Nook does not know the accounts now, for people. No new agent starts then.
     pub problem: Option<String>,
 }
@@ -38,8 +40,10 @@ pub struct AccountReport {
 pub struct Override {
     pub kind: Kind,
     pub variable: String,
-    /// What people call the project whose `[env]` has it, or `None` for the login shell.
+    /// What people call the project in which it counts, or `None` for all of them.
     pub project: Option<String>,
+    /// Whether it is set in the login shell, and not in the `[env]` of the project.
+    pub is_from_shell: bool,
 }
 
 impl Override {
@@ -47,13 +51,40 @@ impl Override {
     #[must_use]
     pub fn describe(&self) -> String {
         let (variable, title) = (&self.variable, self.kind.title());
-        let (scope, place) = match &self.project {
-            Some(project) => (format!(" in {project}"), "its [env]"),
-            None => (String::new(), "your login shell"),
+        let project = self.project.as_ref();
+        let scope = project.map_or_default(|project| format!(" in {project}"));
+        let place = if self.is_from_shell {
+            "your login shell"
+        } else {
+            "its [env]"
         };
         format!(
             "The choice has no effect{scope}: {variable} in {place} decides about the login of \
              {title}."
+        )
+    }
+}
+
+/// The command of agents that has another name than the program of their kind, such as a script of
+/// the user. Nook does not know what it does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Script {
+    pub kind: Kind,
+    pub command: String,
+    /// What people call the projects whose first agent of the kind has it. There is at least one.
+    pub projects: Vec<String>,
+}
+
+impl Script {
+    /// Why the choice may have no effect, in a sentence for people.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let (projects, title) = (self.projects.join(", "), self.kind.title());
+        // The directory is long and says nothing about it.
+        let name = self.command.rsplit('/').next().unwrap_or_default();
+        format!(
+            "The choice may have no effect in {projects}: {title} runs there through {name}, \
+             which may choose the login itself."
         )
     }
 }
@@ -85,6 +116,15 @@ impl AccountList {
             }));
         }
         Ok(accounts)
+    }
+
+    /// Why the choice for `kind` has no effect somewhere, and then why it may have none, each in a
+    /// sentence for people.
+    pub fn doubts(&self, kind: Kind) -> impl Iterator<Item = String> {
+        let overrides = self.overrides.iter().filter(move |it| it.kind == kind);
+        let scripts = self.scripts.iter().filter(move |it| it.kind == kind);
+        let overrides = overrides.map(Override::describe);
+        overrides.chain(scripts.map(Script::describe))
     }
 
     /// The accounts of `kind`.

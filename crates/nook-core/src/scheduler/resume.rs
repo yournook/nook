@@ -4,7 +4,7 @@
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::account::Accounts;
+use crate::account::{Accounts, Obstacle};
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
@@ -45,7 +45,7 @@ impl Scheduler {
                 check_state(task.state).map_err(|why| refuse(task, &why))?;
                 let talks = history.was_created_to_talk();
                 let accounts = &this.0.accounts;
-                let retry = go_on(task, history, accounts, config, prompt.clone(), talks)?;
+                let retry = go_on(task, history, accounts, config, prompt.clone(), talks)??;
                 let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
                 Ok(Again {
                     reason: "the user resumed the task".to_owned(),
@@ -58,11 +58,41 @@ impl Scheduler {
 }
 
 /// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks`
-/// says whether the user talks to it.
+/// says whether the user talks to it. The inner error says why the agent cannot go on in it.
+///
+/// # Errors
+///
+/// Fails if nobody can say now whether it can, because of its account. The conversation is not
+/// lost then.
 pub(super) fn go_on(
     task: &Task,
     history: &History,
     accounts: &Accounts,
+    config: &Config,
+    prompt: Option<String>,
+    talks: bool,
+) -> Result<Result<Retry, Error>, Error> {
+    // First, because the record is in the home of the account.
+    let has_account = match accounts.check(history.conversation(), &config.env) {
+        Err(Obstacle::Now(why)) => return Err(refuse(task, &why)),
+        Err(Obstacle::Lasting(why)) => Err(why),
+        Ok(()) => Ok(()),
+    };
+    Ok(go_on_with(
+        task,
+        history,
+        has_account,
+        config,
+        prompt,
+        talks,
+    ))
+}
+
+/// Like [`go_on`], once it is known whether the agent `has_account`, or why not.
+fn go_on_with(
+    task: &Task,
+    history: &History,
+    has_account: Result<(), String>,
     config: &Config,
     prompt: Option<String>,
     talks: bool,
@@ -73,8 +103,7 @@ pub(super) fn go_on(
     }
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
-    // First, because the record is in the home of the account.
-    { accounts.check(conversation, &config.env) }
+    has_account
         .and_then(|()| check(conversation, agent, talks))
         .map_err(|why| refuse(task, &why))?;
     let without = IfResumed::of(history, agent, talks);
@@ -161,6 +190,7 @@ mod tests {
                 prompt.map(str::to_owned),
                 true,
             );
+            let run = run.unwrap();
             if prompt.is_none() {
                 // Before the user resumes the task, they are told the same.
                 let does = run.as_ref().ok().map(|run| IfResumed {

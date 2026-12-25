@@ -8,7 +8,8 @@ Each item of `agent_runs`:
 | --- | --- | --- |
 | `run` | number | The run of the task, from 1. |
 | `agent` | string | As the field of `task` with the same name, for this run. |
-| `account` | object or null | The [account](../terminal-ui/accounts.md) with which the agent works: `id`, which never changes, and `name`, what it was called when the agent started. Null for the account `default`, and before the agent starts. |
+| `account` | object or null | The [account](../terminal-ui/accounts.md) with which the agent works: `id`, which never changes, and `name`, what it was called when the agent started. Null for the account `default`, for an agent that has no account, and before the agent starts. |
+| `has_account` | boolean | Whether the agent has started and is of a kind that can have several accounts, Claude Code or Codex. If `account` is null then, the account is `default`. |
 | `resumed` | boolean | Whether the task was [resumed](../resume.md) with this run, by the user or by an automatic retry, so that the agent was to go on in the conversation that it had. |
 | `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
 | `added` | object | What Nook [added to the start of the agent](../terminal-ui/agents.md#the-kind-of-an-agent) because of its kind: `args`, the arguments in order, and `variables`, the names of the variables without their values. Both are arrays of strings, and empty if it added nothing or the agent has not started yet. `sandbox` is null if Nook turned on no [sandbox](../terminal-ui/agents.md#the-sandbox), and otherwise an object with `hosts` and `write`, arrays of the hosts in `sandbox_hosts` and the directories in `sandbox_write`, and `localhost`, which is true if `sandbox_localhost` is. |

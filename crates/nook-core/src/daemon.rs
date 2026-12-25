@@ -302,6 +302,12 @@ impl Daemon {
     ///
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<Ended, Error> {
+        let mut reclaiming = JoinSet::new();
+        // No client is served yet, so all that is unfinished is of an earlier daemon. This comes
+        // before the first agent starts, so that one that needs such an account waits for it.
+        let accounts = self.scheduler.accounts().clone();
+        let unfinished = accounts.unfinished();
+        reclaiming.spawn(accounts.finish(unfinished));
         let to_check = std::mem::take(&mut self.to_check);
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
@@ -315,14 +321,9 @@ impl Daemon {
         starting.spawn(self.scheduler.clone().start_planned_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
-        let mut reclaiming = JoinSet::new();
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
-        // No client is served yet, so all that is unfinished is of an earlier daemon.
-        let accounts = self.scheduler.accounts().clone();
-        let unfinished = accounts.unfinished();
-        reclaiming.spawn(accounts.finish(unfinished));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

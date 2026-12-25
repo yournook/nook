@@ -310,6 +310,9 @@ pub struct AgentReport {
     /// The account with which the agent works, as it was called then. `None` for the one that
     /// every agent finds by itself, and until it starts.
     pub account: Option<AccountUsed>,
+    /// Whether the agent has started, and is of a kind that can have several accounts. Without an
+    /// `account`, it works with the one that it finds by itself then.
+    pub has_account: bool,
     /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
     /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -397,13 +400,13 @@ pub struct OperationsLog {
 }
 
 impl AgentReport {
-    /// What the account of the run was called when its agent started, or `None` before that.
+    /// What the account of the run was called when its agent started. `None` before that, and for
+    /// an agent whose kind has no accounts.
     #[must_use]
     pub fn account_name(&self) -> Option<&str> {
-        let has_started = self.operations.source != OperationsSource::NotStarted;
         match &self.account {
             Some(account) => Some(account.name.as_str()),
-            None => has_started.then_some(DEFAULT),
+            None => self.has_account.then_some(DEFAULT),
         }
     }
 
@@ -413,6 +416,7 @@ impl AgentReport {
             run,
             agent,
             account: None,
+            has_account: false,
             resumed: false,
             prompt,
             agent_prompt: None,

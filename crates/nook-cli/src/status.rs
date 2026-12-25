@@ -1055,6 +1055,7 @@ mod tests {
             run,
             agent: "claude".to_owned(),
             account: None,
+            has_account: false,
             resumed: false,
             prompt: None,
             agent_prompt: None,
@@ -1096,11 +1097,12 @@ mod tests {
     #[test]
     fn the_account_of_each_run_that_has_started_is_named_if_one_is_not_the_default() {
         let work = json!({ "id": "0000000a", "name": "work" });
-        let run = |number: u32, account: Value, source: &str| -> AgentReport {
+        let run = |number: u32, account: Value, has_account: bool| -> AgentReport {
             serde_json::from_value(json!({
                 "run": number,
                 "agent": "claude",
                 "account": account,
+                "has_account": has_account,
                 "resumed": false,
                 "prompt": null,
                 "agent_prompt": null,
@@ -1110,14 +1112,14 @@ mod tests {
                 "note": null,
                 "issue": null,
                 "session": null,
-                "operations": { "source": source, "refused": 0, "last_refused": [], "log": null },
+                "operations": Operations::default(),
                 "gates_during": null,
             }))
             .unwrap()
         };
-        let default = run(1, Value::Null, "hook");
-        let of_work = run(2, work, "hook");
-        let queued = run(3, Value::Null, "not_started");
+        let default = run(1, Value::Null, true);
+        let of_work = run(2, work, true);
+        let queued = run(3, Value::Null, false);
 
         let several = agent_sections(&[default.clone(), of_work.clone(), queued]);
         assert!(several.contains("claude  account default\n"), "{several}");
@@ -1135,6 +1137,7 @@ mod tests {
             run: 1,
             agent: "claude".to_owned(),
             account: None,
+            has_account: false,
             resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
@@ -1169,6 +1172,7 @@ mod tests {
             run: 1,
             agent: "claude".to_owned(),
             account: None,
+            has_account: false,
             prompt: None,
             agent_prompt: None,
             resumed: false,

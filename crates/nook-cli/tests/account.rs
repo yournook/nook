@@ -4,7 +4,7 @@
 mod common;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -32,6 +32,12 @@ impl Fixture {
         let home = TempHome::new();
         let agent = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
         agent.will_call(&[bash("echo x >> added")]);
+        // Only a program with this name signs in and out.
+        let program = home.path().join("agent/claude");
+        for end in ["", ".body"] {
+            let of = |path: &Path| format!("{}{end}", path.display());
+            symlink(of(&agent.path()), of(&program)).expect("the link can be made");
+        }
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
         repo.write_nook_toml(&format!(
@@ -40,7 +46,7 @@ impl Fixture {
              args = [\"--print\", \"--\", \"{{prompt}}\"]\n\
              [[gate]]\nname = \"test\"\ncommand = \"test ! -e bad\"\n\
              [env]\n{env}",
-            agent.path().display()
+            program.display()
         ));
         repo.commit("initial commit");
         home.register_project("app", repo.path());
@@ -236,6 +242,14 @@ fn a_sign_in_that_is_cancelled_or_fails_leaves_no_account() {
         assert!(!terminal.wait_for_exit(LONG).success());
         let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
         assert!(printed.contains(why), "{printed}");
+        // Only the agent says why it failed, so that stays on the screen of the user.
+        let (_, left) = printed
+            .rsplit_once("\x1b[?1049l")
+            .expect("the screen of the user is back");
+        let has_failed = typed == b"no\r";
+        let question = "Visit https://example.com/login?code=secret-code\r\nPaste code here >";
+        assert_eq!(left.contains(question), has_failed, "{left}");
+        assert_eq!(left.contains("secret-answer\r\n"), has_failed, "{left}");
         let error = printed.rsplit("Error").next().unwrap_or_default();
         assert!(!error.contains("secret"), "{error}");
         // The client does not wait until a cancelled one is gone.
@@ -419,8 +433,36 @@ fn an_account_gets_another_name_and_stays_the_same() {
     let error = fixture.nook(&["account", "use", "claude", "work"], 1);
     let why = "there is no account \"work\" of Claude Code, only: default, shop";
     assert!(error.contains(why), "{error}");
-    let error = fixture.nook(&["account", "remove", "claude", "default", "--yes"], 1);
-    assert!(error.contains("cannot be removed"), "{error}");
+    let remove = ["account", "remove", "claude", "default", "--yes"];
+    // Nobody is asked about what is refused anyway.
+    for args in [&remove[..], &remove[..4]] {
+        let error = fixture.nook(args, 1);
+        assert!(error.contains("cannot be removed"), "{error}");
+        assert!(!error.contains("[y/N]"), "{error}");
+    }
+}
+
+#[test]
+fn a_project_whose_agent_is_a_script_of_the_user_is_named() {
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    let repo = TestRepo::init(fixture.home.path().join("web"));
+    let script = fixture.agent.path().display().to_string();
+    repo.write_nook_toml(&format!(
+        "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{script}\"\n\
+         args = [\"--print\", \"--\", \"{{prompt}}\"]\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
+    ));
+    repo.commit("initial commit");
+    fixture.home.register_project("web", repo.path());
+
+    let listed = fixture.nook(&["account", "list"], 0);
+
+    let says = "The choice may have no effect in web: Claude Code runs there through agent.sh, \
+                which may choose the login itself.\n";
+    assert!(listed.ends_with(says), "{listed}");
+    let scripts = json!([{ "kind": "claude-code", "command": script, "projects": ["web"] }]);
+    assert_eq!(fixture.json()["scripts"], scripts);
 }
 
 #[test]
@@ -488,6 +530,7 @@ fn a_variable_of_the_user_wins_and_the_list_says_so() {
         "kind": "claude-code",
         "variable": "ANTHROPIC_API_KEY",
         "project": "app",
+        "is_from_shell": false,
     }]);
     assert_eq!(fixture.json()["overrides"], overrides);
     fixture.nook(&["run", "do it", "--wait"], 0);
@@ -540,6 +583,44 @@ fn what_a_daemon_left_of_an_account_is_listed_and_can_be_removed() {
     fixture.nook(&["account", "remove", "claude", "work", "--yes"], 0);
     assert!(!home.exists());
     assert_eq!(fixture.accounts(), [("default".to_owned(), true, 0)]);
+}
+
+#[test]
+fn a_queued_resume_waits_for_a_removal_that_the_next_daemon_finishes() {
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    let home = fixture.add("work");
+    fixture.nook(&["account", "use", "claude", "work"], 0);
+    fixture.agent.will_call(&[bash("echo x >> bad")]);
+    fixture.nook(&["run", "do it"], 0);
+    fixture.wait_for_state(1, "failed");
+    fixture.nook(&["account", "use", "claude", "default"], 0);
+    // Two others have the slots, so the resume waits until the next daemon starts.
+    let never = wait_until_exists("never");
+    fixture.agent.will_call(&[bash(&never)]);
+    for id in 2..=3 {
+        fixture.nook(&["run", "wait"], 0);
+        fixture.wait_for_state(id, "running");
+    }
+    fixture.nook(&["task", "resume", "1"], 0);
+    assert_eq!(fixture.details(1)["state"], "queued");
+    fixture.nook(&["daemon", "stop"], 0);
+    let list = fixture.home.nook_dir().join("accounts.toml");
+    let there = fs::read_to_string(&list).expect("the list can be read");
+    let marked = there + "unfinished = \"removing\"\n";
+    fs::write(&list, marked).expect("the list can be written");
+
+    fixture.nook(&["account", "list"], 0);
+
+    let resumed = wait_until(LONG, || {
+        let details = fixture.details(1);
+        let is_over = details["state"] == "failed" || details["state"] == "error";
+        if is_over { Ok(details) } else { Err(details) }
+    });
+    let why = "its last conversation began in the account \"work\", which was removed; retry the \
+               task in a new conversation?";
+    assert_eq!(resumed["reason"], why);
+    assert!(!home.exists());
 }
 
 #[test]

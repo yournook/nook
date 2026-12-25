@@ -18,8 +18,8 @@ use super::event::AccountUsed;
 use super::file::Unfinished;
 use super::sign_in::SigningIn;
 use super::{
-    AccountId, AccountKey, AccountName, AccountReport, Accounts, DEFAULT, Home, Override, Purpose,
-    Wanted,
+    AccountId, AccountKey, AccountName, AccountReport, Accounts, DEFAULT, Home, Obstacle, Override,
+    Purpose, Script, Wanted,
 };
 use crate::Error;
 use crate::environment::Environment;
@@ -180,9 +180,12 @@ impl Fixture {
     }
 
     /// Begins work for a new conversation, and returns the variables and the account of it.
-    fn begin(&self, environment: &Environment) -> (BTreeMap<String, String>, Option<AccountUsed>) {
+    async fn begin(
+        &self,
+        environment: &Environment,
+    ) -> (BTreeMap<String, String>, Option<AccountUsed>) {
         let in_use = self.accounts.begin(claude(), Wanted::Chosen, environment);
-        let in_use = in_use.unwrap();
+        let in_use = in_use.await.unwrap();
         (in_use.variables.clone(), in_use.used.clone())
     }
 }
@@ -308,9 +311,9 @@ async fn a_home_keeps_what_it_has_and_gets_settings_that_come_later() {
     fs::write(default.join("CLAUDE.md"), "of the user").unwrap();
     fs::write(default.join("settings.json"), "{}").unwrap();
 
-    fixture.begin(&fixture.environment);
+    fixture.begin(&fixture.environment).await;
     // The link is there already.
-    fixture.begin(&fixture.environment);
+    fixture.begin(&fixture.environment).await;
 
     assert_eq!(fs::read_to_string(home.join("CLAUDE.md")).unwrap(), "own");
     let link = fs::read_link(home.join("settings.json")).unwrap();
@@ -439,35 +442,105 @@ async fn a_kind_whose_login_nobody_knows_gets_no_account() {
     assert!(!fixture.nook.accounts_file().exists());
 }
 
+/// Writes the fake agent also to `command` in a directory `dir` of its own, where it writes down
+/// how it was started, and returns its path.
+fn another_agent(fixture: &Fixture, dir: &str, command: &str) -> String {
+    let dir = fixture.home.path().join(dir);
+    fs::create_dir_all(&dir).unwrap();
+    write_executable(&dir.join(command), AGENT);
+    dir.join(command).display().to_string()
+}
+
+/// How the agents in the directory `dir` were started.
+fn calls_in(fixture: &Fixture, dir: &str) -> Vec<String> {
+    let calls = fs::read_to_string(fixture.home.path().join(dir).join("calls"));
+    let calls = calls.unwrap_or_default();
+    calls.lines().map(str::to_owned).collect()
+}
+
 #[tokio::test]
-async fn the_agent_of_the_first_project_signs_in_with_its_environment() {
+async fn a_script_of_the_user_never_signs_in_or_out() {
     let fixture = Fixture::new();
-    let wrapper = fixture.home.path().join("wrapper");
-    write_executable(&wrapper, AGENT);
-    fs::remove_file(fixture.home.path().join("claude")).unwrap();
-    let command = wrapper.display().to_string();
+    let script = another_agent(&fixture, "own", "claude-2");
+    fixture.register("app", "claude-code", &script, "FROM_PROJECT = \"yes\"");
+
+    // One sign-in works, one does not, and the account of the first one goes again.
+    let key = fixture.add("work").await;
+    fixture.sign_in("other", "no").await.unwrap_err();
+    fixture.accounts.remove(key, false).await.unwrap();
+
+    assert_eq!(calls_in(&fixture, "own"), [""; 0]);
+    let calls = fixture.calls();
+    let parts = calls.iter().map(|call| {
+        let parts: Vec<_> = call.split('|').collect();
+        (parts[0], parts[3])
+    });
+    let expected = ["auth login", "auth login", "auth logout", "auth logout"];
+    assert!(parts.eq(expected.map(|args| (args, ""))), "{calls:?}");
+}
+
+#[tokio::test]
+async fn the_first_agent_with_the_name_of_the_program_signs_in_with_its_environment() {
+    let fixture = Fixture::new();
+    let script = another_agent(&fixture, "own", "claude-2");
+    let agent = another_agent(&fixture, "bin", "claude");
+    fixture.register("script", "claude-code", &script, "");
+    // This one is in the worktree of a task, so it is nowhere else.
+    fixture.register("worktree", "claude-code", "bin/claude", "");
     let env = "FROM_PROJECT = \"yes\"\nANTHROPIC_API_KEY = \"key\"";
-    fixture.register("app", "claude-code", &command, env);
+    fixture.register("app", "claude-code", &agent, env);
+    fixture.register("later", "claude-code", "claude", "");
 
     let key = fixture.add("work").await;
 
     let start = format!("auth login|{}||yes|", fixture.home_of(key).display());
+    let calls = calls_in(&fixture, "bin");
     assert!(
-        fixture.calls()[0].starts_with(&start),
-        "{:?}",
-        fixture.calls()
+        calls.len() == 1 && calls[0].starts_with(&start),
+        "{calls:?}"
     );
+    assert_eq!(calls_in(&fixture, "own"), [""; 0]);
+    assert_eq!(fixture.calls(), [""; 0]);
+}
+
+#[tokio::test]
+async fn nobody_signs_in_or_out_if_the_program_is_not_there() {
+    let fixture = Fixture::new();
+    let script = another_agent(&fixture, "own", "claude-2");
+    fixture.register("app", "claude-code", &script, "");
+    let key = fixture.add("work").await;
+    let nowhere = BTreeMap::from([("PATH".to_owned(), "/nowhere".to_owned())]);
+    let environment = fixture.environment.with_overrides(&nowhere);
+    let fixture = Fixture {
+        environment,
+        ..fixture
+    };
+    let fixture = fixture.again();
+
+    let error = text(&fixture.sign_in("other", "yes").await.unwrap_err());
+    let why = "no account was added: could not start `claude auth login`, and only the program \
+               claude itself signs in and out: ";
+    assert!(error.starts_with(why), "{error}");
+    assert_eq!(fixture.names(), ["default*", "work"]);
+    assert_eq!(fixture.homes(), 1);
+
+    let error = text(&fixture.accounts.remove(key, false).await.unwrap_err());
+    let why = "the account stays, because signing out failed: could not start `claude auth \
+               logout`, and only the program claude itself signs in and out: ";
+    assert!(error.starts_with(why), "{error}");
+    assert_eq!(fixture.names(), ["default*", "work"]);
+    assert_eq!(calls_in(&fixture, "own"), [""; 0]);
 }
 
 #[tokio::test]
 async fn new_agents_use_the_chosen_account_and_default_names_no_home() {
     let fixture = Fixture::new();
     let none = (BTreeMap::new(), None);
-    assert_eq!(fixture.begin(&fixture.environment), none);
+    assert_eq!(fixture.begin(&fixture.environment).await, none);
     assert!(!fixture.nook.accounts_file().exists());
     let key = fixture.add("work").await;
     assert_eq!(
-        fixture.begin(&fixture.environment),
+        fixture.begin(&fixture.environment).await,
         none,
         "adding is not choosing"
     );
@@ -478,19 +551,19 @@ async fn new_agents_use_the_chosen_account_and_default_names_no_home() {
     let home = fixture.home_of(key).display().to_string();
     let variables = BTreeMap::from([("CLAUDE_CONFIG_DIR".to_owned(), home)]);
     let work = (variables, Some(used(key, "work")));
-    assert_eq!(fixture.begin(&fixture.environment), work);
+    assert_eq!(fixture.begin(&fixture.environment).await, work);
     // The other kind has a choice of its own.
     let other = fixture
         .accounts
         .begin(codex(), Wanted::Chosen, &fixture.environment);
-    assert_eq!(other.unwrap().used, None);
+    assert_eq!(other.await.unwrap().used, None);
 
     // Another daemon reads the same.
     let next = fixture.again();
-    assert_eq!(next.begin(&next.environment), work);
+    assert_eq!(next.begin(&next.environment).await, work);
     next.accounts.choose(claude().into()).unwrap();
     assert_eq!(next.names(), ["default*", "work"]);
-    assert_eq!(next.begin(&next.environment), none);
+    assert_eq!(next.begin(&next.environment).await, none);
 }
 
 #[tokio::test]
@@ -506,7 +579,7 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
     let check = |env| fixture.accounts.check(Some(&of_work), env);
     let none = BTreeMap::new();
 
-    let account = begin(&of_work, &fixture.environment).unwrap();
+    let account = begin(&of_work, &fixture.environment).await.unwrap();
     assert_eq!(account.used, Some(used(key, "work")));
     let home = Home {
         own: fixture.home_of(key),
@@ -518,7 +591,7 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
     assert_eq!(check(&none), Ok(()));
     fixture.accounts.choose(key).unwrap();
     let of_default = conversation(None);
-    let account = begin(&of_default, &fixture.environment).unwrap();
+    let account = begin(&of_default, &fixture.environment).await.unwrap();
     assert_eq!((&account.used, &account.home), (&None, &None));
     assert_eq!(fixture.accounts.check(Some(&of_default), &none), Ok(()));
     assert_eq!(fixture.accounts.check(None, &none), Ok(()));
@@ -528,14 +601,14 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
     let env = BTreeMap::from([("ANTHROPIC_API_KEY".to_owned(), "key".to_owned())]);
     let why = "it needs the account \"company\", but ANTHROPIC_API_KEY in its environment decides \
                about the login";
-    assert_eq!(check(&env), Err(why.to_owned()));
+    assert_eq!(check(&env), Err(Obstacle::Lasting(why.to_owned())));
     let decided = fixture.environment.with_overrides(&env);
-    assert_eq!(text(&begin(&of_work, &decided).unwrap_err()), why);
+    assert_eq!(text(&begin(&of_work, &decided).await.unwrap_err()), why);
 
     fixture.accounts.remove(key, false).await.unwrap();
     let why = "its last conversation began in the account \"work\", which was removed";
-    assert_eq!(check(&none), Err(why.to_owned()));
-    let refused = begin(&of_work, &fixture.environment).unwrap_err();
+    assert_eq!(check(&none), Err(Obstacle::Lasting(why.to_owned())));
+    let refused = begin(&of_work, &fixture.environment).await.unwrap_err();
     assert_eq!(text(&refused), why);
 }
 
@@ -552,7 +625,8 @@ async fn a_login_that_the_user_has_set_wins_and_the_list_says_so() {
     let key = fixture.add("work").await;
     let list = fixture.accounts.watch().borrow().clone();
     fixture.accounts.choose(key).unwrap();
-    assert_eq!(fixture.begin(&fixture.environment), (BTreeMap::new(), None));
+    let begun = fixture.begin(&fixture.environment).await;
+    assert_eq!(begun, (BTreeMap::new(), None));
 
     let said: Vec<_> = list.overrides.iter().map(Override::describe).collect();
     let expected = [
@@ -567,6 +641,81 @@ async fn a_login_that_the_user_has_set_wins_and_the_list_says_so() {
     assert!(!serde_json::to_string(&list).unwrap().contains(SECRET));
 }
 
+#[test]
+fn the_login_shell_is_named_only_for_the_projects_where_it_counts() {
+    let (key, token) = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN");
+    let shell = |project: Option<&str>, variable: &str| {
+        let scope = project.map_or_default(|project| format!(" in {project}"));
+        format!(
+            "The choice has no effect{scope}: {variable} in your login shell decides about the \
+             login of Claude Code."
+        )
+    };
+    let own = "The choice has no effect in p0: ANTHROPIC_API_KEY in its [env] decides about the \
+               login of Claude Code.";
+    let (nothing, no_key) = (String::new(), format!("{key} = \"\""));
+    let neither = format!("{no_key}\n{token} = \"\"");
+    let other_key = format!("{key} = \"1\"\n{token} = \"\"");
+    for (projects, expected) in [
+        (vec![], vec![shell(None, key)]),
+        (vec![&nothing, &nothing], vec![shell(None, key)]),
+        (
+            vec![&no_key, &nothing],
+            vec![shell(Some("p0"), token), shell(Some("p1"), key)],
+        ),
+        (vec![&neither, &nothing], vec![shell(Some("p1"), key)]),
+        (vec![&nothing, &neither], vec![shell(Some("p0"), key)]),
+        (vec![&neither], vec![]),
+        // The value of the project takes the place of that of the login shell.
+        (
+            vec![&other_key, &nothing],
+            vec![shell(Some("p1"), key), own.to_owned()],
+        ),
+    ] {
+        let fixture = Fixture::with(&[(key, SECRET), (token, SECRET)]);
+        for (nr, env) in projects.iter().enumerate() {
+            fixture.register(&format!("p{nr}"), "claude-code", "claude", env);
+        }
+        let list = fixture.accounts.look_again().unwrap();
+        let said: Vec<_> = list.doubts(claude()).collect();
+        assert_eq!(said, expected, "{projects:?}");
+    }
+}
+
+#[test]
+fn a_command_with_another_name_may_choose_the_login_itself() {
+    let fixture = Fixture::new();
+    for (project, kind, command) in [
+        ("app", "claude-code", "/own/agent-2"),
+        ("installed", "claude-code", "claude"),
+        ("web", "claude-code", "/own/agent-2"),
+        ("absolute", "claude-code", "/own/claude"),
+        ("worktree", "claude-code", "bin/claude"),
+        ("shop", "claude-code", "claude-3"),
+        ("of-codex", "codex", "/own/agent-2"),
+    ] {
+        fixture.register(project, kind, command, "");
+    }
+
+    let list = fixture.accounts.look_again().unwrap();
+
+    let script = |kind, command: &str, projects: &[&str]| Script {
+        kind,
+        command: command.to_owned(),
+        projects: projects.iter().map(|it| (*it).to_owned()).collect(),
+    };
+    let expected = [
+        script(claude(), "/own/agent-2", &["app", "web"]),
+        script(claude(), "claude-3", &["shop"]),
+        script(codex(), "/own/agent-2", &["of-codex"]),
+    ];
+    assert_eq!(list.scripts, expected);
+    let said: Vec<_> = list.doubts(codex()).collect();
+    let expected = "The choice may have no effect in of-codex: Codex runs there through agent-2, \
+                    which may choose the login itself.";
+    assert_eq!(said, [expected]);
+}
+
 #[tokio::test]
 async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() {
     let fixture = Fixture::new();
@@ -579,7 +728,15 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
     let begun = fixture
         .accounts
         .begin(claude(), Wanted::Chosen, &fixture.environment);
-    assert!(text(&begun.unwrap_err()).contains("accounts.toml"));
+    assert!(text(&begun.await.unwrap_err()).contains("accounts.toml"));
+    // Nobody says that a conversation is lost.
+    let of_work = conversation(Some(used(key, "work")));
+    let checked = fixture.accounts.check(Some(&of_work), &BTreeMap::new());
+    let Err(Obstacle::Now(why)) = checked else {
+        panic!("{checked:?}");
+    };
+    assert!(why.contains("accounts.toml"), "{why}");
+    assert_eq!(fixture.accounts.removed(&of_work), None);
     let error = text(&fixture.accounts.look_again().unwrap_err());
     assert!(error.contains("accounts.toml"), "{error}");
     let seen = fixture.accounts.watch().borrow().clone();
@@ -602,7 +759,7 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
     let begun = fixture
         .accounts
         .begin(claude(), Wanted::Chosen, &fixture.environment);
-    let error = text(&begun.unwrap_err());
+    let error = text(&begun.await.unwrap_err());
     assert!(error.contains("is not there anymore"), "{error}");
     assert!(
         error.contains("take the line claude-code out of [chosen]"),
@@ -665,7 +822,8 @@ async fn removing_signs_out_and_deletes_the_home_but_not_what_it_shares() {
     assert_eq!(fixture.homes(), 0);
     assert!(skill.is_dir());
     assert_eq!(fixture.names(), ["default*"]);
-    assert_eq!(fixture.begin(&fixture.environment), (BTreeMap::new(), None));
+    let begun = fixture.begin(&fixture.environment).await;
+    assert_eq!(begun, (BTreeMap::new(), None));
     for gone in [key, claude().into()] {
         fixture.accounts.remove(gone, false).await.unwrap_err();
     }
@@ -773,16 +931,13 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
         let list = fixture.accounts.watch().borrow().clone();
         list.find(key).unwrap().running
     };
-    let begin = |wanted| {
+    let begin = || {
         fixture
             .accounts
-            .begin(claude(), wanted, &fixture.environment)
+            .begin(claude(), Wanted::Chosen, &fixture.environment)
     };
 
-    let (one, other) = (
-        begin(Wanted::Chosen).unwrap(),
-        begin(Wanted::Chosen).unwrap(),
-    );
+    let (one, other) = (begin().await.unwrap(), begin().await.unwrap());
     assert_eq!(running(), 2);
     drop(one);
     assert_eq!(running(), 1);
@@ -791,27 +946,21 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
     assert_eq!(fixture.names(), ["default", "work*"]);
     drop(other);
 
-    let question = begin(Wanted::This(key.id)).unwrap();
+    let ask = || {
+        let environment = &fixture.environment;
+        { &fixture.accounts }.begin_question(claude(), key.id, environment)
+    };
+    let question = ask().unwrap();
     assert_eq!(running(), 0, "it is no agent that works");
     let is_removed = async {
         fixture.accounts.remove(key, false).await.unwrap();
     };
     let answers = async {
-        // The account takes no new work while it is being removed.
-        let mut list = fixture.accounts.watch();
-        list.wait_for(|list| list.find(key).is_none())
-            .await
-            .unwrap();
-        assert_eq!(begin(Wanted::Chosen).unwrap().used, None);
+        until_removing(&fixture, key).await;
         assert_eq!(
-            text(&begin(Wanted::This(key.id)).unwrap_err()),
+            text(&ask().unwrap_err()),
             "the account is not there anymore"
         );
-        // It can still stay, so nobody says that it was removed.
-        let of_work = conversation(Some(used(key, "work")));
-        let checked = fixture.accounts.check(Some(&of_work), &BTreeMap::new());
-        let why = "its last conversation began in the account \"work\", which is being removed";
-        assert_eq!(checked, Err(why.to_owned()));
         assert!(fixture.home_of(key).is_dir());
         assert_eq!(fixture.calls().len(), 1);
         assert!(fixture.accounts.uses().contains(&(key, Purpose::Question)));
@@ -819,6 +968,97 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
     };
     tokio::join!(is_removed, answers);
     assert_eq!(fixture.homes(), 0);
+}
+
+/// Waits until clients do not see the account `key` anymore, because it is being removed.
+async fn until_removing(fixture: &Fixture, key: AccountKey) {
+    let mut list = fixture.accounts.watch();
+    let gone = list.wait_for(|list| list.find(key).is_none()).await;
+    gone.unwrap();
+}
+
+#[tokio::test]
+async fn a_start_waits_for_the_end_of_a_removal_and_then_does_what_is_true() {
+    for stays in [true, false] {
+        let fixture = Fixture::new();
+        let key = fixture.add("work").await;
+        let accounts = &fixture.accounts;
+        accounts.choose(key).unwrap();
+        if stays {
+            fixture.mark("stays");
+        }
+        let work = Some(used(key, "work"));
+        let of_work = conversation(work.clone());
+        let begin = |wanted| accounts.begin(claude(), wanted, &fixture.environment);
+        // The removal waits for it, so that does not end before the test is ready.
+        let question = accounts.begin_question(claude(), key.id, &fixture.environment);
+        let starts = async {
+            until_removing(&fixture, key).await;
+            let mut new = Box::pin(begin(Wanted::Chosen));
+            let mut old = Box::pin(begin(Wanted::Of(&of_work)));
+            tokio::select! {
+                biased;
+                _ = &mut new => panic!("it did not wait"),
+                _ = &mut old => panic!("it did not wait"),
+                () = std::future::ready(()) => {}
+            }
+            // Nobody says meanwhile that the conversation is lost.
+            assert_eq!(accounts.check(Some(&of_work), &BTreeMap::new()), Ok(()));
+            assert_eq!(accounts.removed(&of_work), None);
+            assert_eq!(accounts.needed(claude(), Wanted::Chosen), work);
+            drop(question);
+            tokio::join!(new, old)
+        };
+
+        let (removed, (new, old)) = tokio::join!(accounts.remove(key, false), starts);
+
+        assert_eq!(removed.is_err(), stays);
+        let new = new.unwrap().used.clone();
+        if stays {
+            assert_eq!(new, work);
+            assert_eq!(old.unwrap().used, work);
+        } else {
+            assert_eq!(new, None);
+            let why = "its last conversation began in the account \"work\", which was removed";
+            assert_eq!(text(&old.unwrap_err()), why);
+            assert_eq!(accounts.removed(&of_work).as_deref(), Some(why));
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_conversation_is_lost_only_once_nothing_brings_its_account_back() {
+    let lost = "its last conversation began in the account \"work\", which was removed";
+    let left = "its last conversation began in the account \"work\", whose removal did not come \
+                to its end; it can only be removed";
+    let (for_now, for_good): (fn(_) -> _, fn(_) -> _) = (Obstacle::Now, Obstacle::Lasting);
+    for (unfinished, why, obstacle, is_lost) in [
+        (Unfinished::Removing, left, for_now, false),
+        (Unfinished::Deleting, lost, for_good, true),
+    ] {
+        let fixture = Fixture::new();
+        let key = fixture.add("work").await;
+        fixture.accounts.choose(key).unwrap();
+        fixture.accounts.mark(key, Some(unfinished)).unwrap();
+        // Nobody works on it after a restart.
+        let fixture = fixture.again();
+        let accounts = &fixture.accounts;
+        let of_work = conversation(Some(used(key, "work")));
+
+        let old = accounts.begin(claude(), Wanted::Of(&of_work), &fixture.environment);
+        assert_eq!(text(&old.await.unwrap_err()), why);
+        let check = || accounts.check(Some(&of_work), &BTreeMap::new());
+        assert_eq!(check(), Err(obstacle(why.to_owned())));
+        let removed = accounts.removed(&of_work);
+        assert_eq!(removed.as_deref(), is_lost.then_some(why));
+        // The person has agreed that new agents use the default one.
+        assert_eq!(fixture.begin(&fixture.environment).await.1, None);
+        assert_eq!(accounts.needed(claude(), Wanted::Chosen), None);
+
+        // Once the daemon goes on with the removal, a start waits for the end of that.
+        let _taken = accounts.unfinished();
+        assert_eq!(check().is_err(), is_lost);
+    }
 }
 
 #[tokio::test]
@@ -969,7 +1209,19 @@ async fn an_account_is_asked_for_its_usage_where_nothing_else_decides_about_the_
     assert!(reason.contains("ANTHROPIC_API_KEY"), "{reason}");
     assert_eq!(asked(&fixture, 1), [""; 0]);
 
+    // A script may choose the login itself, but there is nothing better than these two. They were
+    // added at the same time, so the names say which is first.
+    let script = another_agent(&fixture, ".", "claude-2");
+    for project in ["blog", "shop"] {
+        let env = format!("FROM_PROJECT = \"{project}\"");
+        fixture.register(project, "claude-code", &script, &env);
+    }
+    let begun = fixture.calls().len();
+    asker.ask(key, || {}).await;
+    assert_eq!(asked(&fixture, begun), [format!("{home}||blog")]);
+
     fixture.register("web", "claude-code", "claude", "FROM_PROJECT = \"web\"");
+    fixture.register("zoo", "claude-code", "claude", "FROM_PROJECT = \"zoo\"");
     for (key, expected) in [
         (key, format!("{home}||web")),
         (claude().into(), "|key|app".to_owned()),
@@ -1025,6 +1277,6 @@ async fn an_account_without_its_home_says_so() {
     let begun = fixture
         .accounts
         .begin(claude(), Wanted::Chosen, &fixture.environment);
-    let error = text(&begun.unwrap_err());
+    let error = text(&begun.await.unwrap_err());
     assert!(error.contains("the home of the account is gone"), "{error}");
 }

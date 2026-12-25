@@ -81,6 +81,13 @@ impl File {
         accounts.filter(move |it| it.kind == kind)
     }
 
+    /// The account `id`, unless it is gone. One that is being removed is not, because it stays if
+    /// its agent cannot sign out. Once its home is to be deleted, nothing brings it back.
+    pub(super) fn there(&self, kind: Kind, id: AccountId) -> Option<&Entry> {
+        let mut accounts = self.of(kind);
+        accounts.find(|it| it.id == id && it.unfinished != Some(Unfinished::Deleting))
+    }
+
     /// The account `id`, unless it is unfinished.
     pub(super) fn ready(&self, kind: Kind, id: AccountId) -> Option<&Entry> {
         let mut ready = self.of(kind).filter(|it| it.unfinished.is_none());
@@ -110,6 +117,12 @@ impl File {
     /// The account that a new agent of `kind` uses, or `None` for the login that the agent finds
     /// by itself. That also takes the place of one that is being removed.
     pub(super) fn chosen(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
+        let named = self.named(kind)?;
+        Ok(named.filter(|it| it.unfinished.is_none()))
+    }
+
+    /// The account that the person has chosen for `kind`, also if it is unfinished.
+    pub(super) fn named(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
         let Some(&id) = self.chosen.get(kind.name()) else {
             return Ok(None);
         };
@@ -123,7 +136,7 @@ impl File {
                 kind.name()
             ))
         })?;
-        Ok(Some(chosen).filter(|it| it.unfinished.is_none()))
+        Ok(Some(chosen))
     }
 
     pub(super) fn choose(&mut self, AccountKey { kind, id }: AccountKey) -> Result<(), Error> {

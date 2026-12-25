@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use nook_core::account::{AccountKey, Override};
+use nook_core::account::{AccountKey, Override, Script};
 use nook_core::config::Kind;
 use nook_core::protocol::{Request, Response};
 use nook_core::usage::{Finding, Usage};
@@ -360,20 +360,51 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
         kind: claude_code(),
         variable: "CLAUDE_CONFIG_DIR".to_owned(),
         project: None,
+        is_from_shell: true,
     };
-    let says = "The choice has no effect: CLAUDE_CONFIG_DIR";
+    let script = Script {
+        kind: claude_code(),
+        command: "/own/claude-2".to_owned(),
+        projects: vec!["app".to_owned()],
+    };
+    let says = [
+        "The choice has no effect: CLAUDE_CONFIG_DIR",
+        "The choice may have no effect in app: Claude Code runs there",
+    ];
+    let has = |app: &mut App| {
+        let shown = screen(app, SIZE);
+        says.map(|says| shown.contains(says))
+    };
     let mut app = after(default(), "u");
     app.accounts.overrides.push(variable.clone());
-    assert!(screen(&mut app, SIZE).contains(says));
-    // It is not about Codex.
+    assert_eq!(has(&mut app), [true, false]);
+    app.accounts.scripts.push(script.clone());
+    assert_eq!(has(&mut app), [true, true]);
+    // They are not about Codex.
     type_keys(&mut app, "jjj");
-    let shown = screen(&mut app, SIZE);
-    assert!(!shown.contains(says), "{shown}");
+    assert_eq!(has(&mut app), [false, false]);
 
     let mut app = after(default(), "u");
     app.accounts = no_added_account();
     app.accounts.overrides.push(variable);
-    assert!(!screen(&mut app, SIZE).contains(says));
+    app.accounts.scripts.push(script);
+    assert_eq!(has(&mut app), [false, false]);
+}
+
+#[test]
+fn removing_the_account_that_is_used_says_which_one_takes_its_place() {
+    let then = "New tasks then use default.";
+    for (chosen, is_said) in [(work(), true), (default(), false)] {
+        let mut app = after(chosen, "ukkjD");
+        for size in [SIZE, (80, 24)] {
+            let shown = screen(&mut app, size);
+            let words: Vec<_> = shown.split(['│', ' ', '\n']).collect();
+            let said = words.into_iter().filter(|word| !word.is_empty());
+            let said = said.collect::<Vec<_>>().join(" ");
+            assert!(said.contains("Remove work?"), "{shown}");
+            assert_eq!(said.contains(then), is_said, "{shown}");
+        }
+    }
 }
 
 #[test]
@@ -513,6 +544,21 @@ fn the_wheel_leaves_the_row_that_a_question_is_about() {
     mouse(&mut app, MouseEventKind::ScrollDown, (50, 12));
     assert_eq!(app.account_choice(), Some(Choice::Account(work())));
     assert!(app.account_dialog.question.is_some());
+}
+
+#[test]
+fn the_wheel_over_a_sign_in_leaves_the_row_behind_it() {
+    let (mut app, _) = signing_in("");
+    let adds = Some(Choice::Add(claude_code()));
+    for direction in [MouseEventKind::ScrollUp, MouseEventKind::ScrollDown] {
+        mouse(&mut app, direction, (50, 12));
+        assert_eq!(app.account_choice(), adds);
+    }
+    // So this asks for a name again, and chooses no account.
+    press(&mut app, control('g'));
+    type_keys(&mut app, "\n");
+    assert!(app.account_dialog.question.is_some());
+    assert_eq!(requests(&mut app), []);
 }
 
 #[test]

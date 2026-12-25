@@ -276,7 +276,7 @@ mod tests {
     use nook_core::event::{AccountUsed, AgentExtended};
     use nook_core::issue::Issue;
     use nook_core::note::FORM;
-    use nook_core::status::{AgentReport, OperationsSource, TaskDetails};
+    use nook_core::status::{AgentReport, TaskDetails};
     use nook_core::task::TaskState;
     use ratatui::crossterm::event::{Event, KeyCode};
 
@@ -337,7 +337,7 @@ mod tests {
             name: "work".parse().unwrap(),
         };
         let mut first = agent_run(1, "claude", "Fix a", "Fix a");
-        first.operations.source = OperationsSource::Hook;
+        first.has_account = true;
         let second = AgentReport {
             account: Some(work),
             run: 2,
@@ -365,7 +365,7 @@ mod tests {
                 "run 1  claude  account default",
             ]
         );
-        // The account is known only once the agent starts.
+        // It is known only once the agent starts, and some agents have none.
         assert_eq!(
             headings(&[&first, &waits], true)[0],
             "run 3, the last one  claude"
@@ -380,7 +380,7 @@ mod tests {
     fn the_details_name_the_accounts_as_soon_as_there_are_several() {
         let overview = task(1, TaskState::Passed, "all checks passed", 60);
         let mut run = agent_run(1, "claude", "Fix a", "Fix a");
-        run.operations.source = OperationsSource::Hook;
+        run.has_account = true;
         let mut app = app(Scheme::Plain, vec![overview.clone()]);
         render(&mut app, 120, 34);
         let nothing = |_: &_| [String::new(), String::new()];

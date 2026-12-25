@@ -3,6 +3,9 @@
 //! The sign-in runs on a terminal of the daemon, so that it also works for a client on another
 //! machine. A client sees what it prints. Nook keeps none of it, and an error names only the
 //! command and how it ended, because the output can have a part of the login.
+//!
+//! Only the program of the kind itself does it, never a command with another name. Such a script
+//! can name another home, and a sign-out would then end a login that is not of the account.
 
 use std::fs::OpenOptions;
 use std::process::Stdio;
@@ -101,17 +104,13 @@ impl Accounts {
         Ok((signing_in, sign_in))
     }
 
-    /// The agent of the account `key` with `args`, in an environment in which it finds the home
+    /// The program of the account `key` with `args`, in an environment in which it finds the home
     /// of the account and no other login, and what people read about it.
     async fn signing(&self, key: AccountKey, args: Args) -> Result<(Command, String), Error> {
         let this = self.clone();
         let made = spawn_blocking(move || {
             let login = key.kind.login().ok_or_else(gone)?;
-            let first = this.programs(key.kind)?.next();
-            let (program, environment) = first.map_or_else(
-                || (key.kind.program().to_owned(), this.0.environment.clone()),
-                |first| (first.command, first.environment),
-            );
+            let (program, environment) = this.own_program(key.kind)?;
             let (home, variable) = this.open_home(key, &environment)?;
             let others = { environment.variables().iter() }
                 .filter(|(name, _)| login.variables().all(|it| *name != it));
@@ -137,7 +136,7 @@ impl Accounts {
             .process_group(0)
             .kill_on_drop(true);
         let mut child = spawn(&mut command)
-            .map_err(|error| Error::failed(format!("could not start {title}"), error))?;
+            .map_err(|error| Error::failed(not_started(key.kind, &title), error))?;
         let group = child.id().and_then(ProcessGroup::orphan);
         let group = group.map(KillOnDrop::new);
         let ended = timeout(SIGN_OUT_LIMIT, child.wait()).await;
@@ -243,6 +242,12 @@ impl Accounts {
     }
 }
 
+/// Says that the command `title`, which signs in or out, did not start.
+fn not_started(kind: Kind, title: &str) -> String {
+    let program = kind.program();
+    format!("could not start {title}, and only the program {program} itself signs in and out")
+}
+
 impl SignIn {
     /// Runs the sign-in to its end, and then tells the client. The account is there only if the
     /// agent says that it worked. If the daemon stops, the next one tidies up.
@@ -289,7 +294,10 @@ impl SignIn {
         let nowhere = nowhere.map_err(|error| Error::failed("could not open /dev/null", error))?;
         // The recording is in the home for a moment, so that no two sign-ins share it.
         let (pts, mut screen) = self.host.open(&home.unwrap_or_default(), nowhere)?;
-        let spawned = supervisor.spawn(command, Some(pts))?;
+        let spawned = supervisor.spawn(command, Some(pts)).map_err(|error| {
+            let why = not_started(key.kind, &title);
+            Error::failed(format!("no account was added: {why}"), error)
+        })?;
         let pgid = spawned.pgid;
         let end = tokio::select! {
             // One that has ended well counts, also if the client leaves at the same moment.

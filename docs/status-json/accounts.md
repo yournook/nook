@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `accounts` | array | Every account, those of one kind together. The account `default` of a kind is the first of them. |
 | `overrides` | array | What decides about the login of agents in place of the choice. Empty if nothing does. |
+| `scripts` | array | The commands of agents that may choose the login themselves, because their name is not that of the program, such as a script. Nook does not know whether they do. Empty if there is none. |
 
 Each item of `accounts`:
 
@@ -23,4 +24,13 @@ Each item of `overrides`:
 | --- | --- | --- |
 | `kind` | string | The kind of the agents that it is about. |
 | `variable` | string | The name of the variable, never its value. |
-| `project` | string or null | The name of the project whose `[env]` sets it, or null if it is set in the login shell. |
+| `project` | string or null | The name of the project in which it counts, or null if it counts in all of them. |
+| `is_from_shell` | boolean | Whether it is set in the login shell. If not, the `[env]` of the project sets it. |
+
+Each item of `scripts`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | The kind of the agents that it is about. |
+| `command` | string | The command, as it is in the settings. |
+| `projects` | array | The names of the projects whose first agent of the kind has this command. |

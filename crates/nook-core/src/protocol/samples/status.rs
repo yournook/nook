@@ -84,6 +84,7 @@ fn sample_details() -> TaskDetails {
             run: 1,
             agent: "plain".to_owned(),
             account: Some(sample_account()),
+            has_account: true,
             resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),

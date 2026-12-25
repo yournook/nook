@@ -53,7 +53,7 @@ pub fn sign_in(
         "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
         kind.title()
     );
-    match show(connection.sign_in(kind, name, window_size())?)? {
+    match show(connection.sign_in(kind, name, window_size())?, true)? {
         Left::Ended(last) => match *last {
             Response::AccountAdded(account) => Ok(account),
             other => Err(unexpected(other)),
@@ -73,7 +73,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          `{again}` comes back to it"
     );
     let session = here.connection.attach(project.clone(), id, window_size())?;
-    match show(session)? {
+    match show(session, false)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
@@ -98,7 +98,12 @@ enum Left {
     Detached,
 }
 
-fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
+/// Shows the session until it ends or the user leaves. If it fails and `explains`, its last screen
+/// stays on the terminal, because only the agent has said why.
+fn show(
+    (mut session, writer): (Subscription, SessionWriter),
+    explains: bool,
+) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
@@ -113,17 +118,28 @@ fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<
     follow_keys(&writer, &detached);
     let mut drawn = Instant::now();
     loop {
-        match session.next() {
+        let failed = match session.next() {
             Ok(Response::SessionResized(TerminalSize { rows, cols })) => {
                 display.parser.screen_mut().set_size(rows, cols);
+                None
             }
-            Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
+            Ok(Response::SessionOutput(output)) => {
+                display.parser.process(&output.bytes);
+                None
+            }
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
                 return Ok(Left::Ended(Box::new(last)));
             }
-            Ok(other) => return Err(unexpected(other)),
+            // Among others, the daemon says why nobody has signed in.
+            Ok(other) => Some(unexpected(other)),
             Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
-            Err(error) => return Err(error).context("lost the daemon"),
+            Err(error) => Some(anyhow::Error::from(error).context("lost the daemon")),
+        };
+        if let Some(error) = failed {
+            if explains {
+                display.leaves = text_of(display.parser.screen());
+            }
+            return Err(error);
         }
         if !session.has_more() || drawn.elapsed() >= REDRAW {
             display.draw().context("could not draw the session")?;
@@ -238,6 +254,8 @@ struct Display {
     /// What the user's terminal shows, and the size that it had then.
     shown: Option<(Screen, TerminalSize)>,
     settings: Termios,
+    /// What is written to the user's own screen at the end, for a terminal in raw mode.
+    leaves: String,
 }
 
 impl Display {
@@ -251,6 +269,7 @@ impl Display {
             parser: blank(size.rows, size.cols),
             shown: None,
             settings,
+            leaves: String::new(),
         };
         tcsetattr(io::stdin(), OptionalActions::Now, &raw)
             .context("could not change the settings of the terminal")?;
@@ -304,10 +323,17 @@ impl Drop for Display {
             out += &blank(rows, cols).screen().input_mode_diff(shown);
         }
         out += "\x1b[m\x1b[?25h\x1b[?1049l";
+        out += &self.leaves;
         // Nothing can be done about a terminal that is gone.
         let _ = write(&out);
         let _ = tcsetattr(io::stdin(), OptionalActions::Flush, &self.settings);
     }
+}
+
+/// What `screen` shows, without the empty rows below it, for a terminal in raw mode.
+fn text_of(screen: &Screen) -> String {
+    let contents = screen.contents();
+    contents.lines().flat_map(|row| [row, "\r\n"]).collect()
 }
 
 fn write(text: &str) -> io::Result<()> {
@@ -318,7 +344,19 @@ fn write(text: &str) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keys, Typed};
+    use nook_core::terminal::TerminalSize;
+
+    use super::{Keys, Typed, blank, text_of};
+
+    #[test]
+    fn the_text_of_a_screen_has_its_rows_without_colors_and_empty_ones_below() {
+        let size = TerminalSize::DEFAULT;
+        let mut parser = blank(size.rows, size.cols);
+        assert_eq!(text_of(parser.screen()), "");
+        parser.process(b"\x1b[31mnot valid\x1b[m\r\n\r\ncode > ");
+        let text = text_of(parser.screen());
+        assert_eq!(text.replace(" \r", "\r"), "not valid\r\n\r\ncode >\r\n");
+    }
 
     fn typed(for_agent: &[u8], leaves: bool) -> Typed {
         Typed {

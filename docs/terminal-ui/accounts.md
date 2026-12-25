@@ -32,13 +32,15 @@ In a window of 80 columns, [the dialog](../images/terminal-ui/accounts-80-column
 3. Sign in. The agent does this itself, with `claude auth login` or `codex login`, in a terminal inside the dialog. If no browser opens, for example over SSH, open the address that the agent prints on any machine. A drag over it copies it.
 4. Press `enter` to let new agents use the account, or `esc` to leave the choice as it is.
 
+Only the program `claude` or `codex` itself signs in and out. Nook takes the command of your first agent that has this name, also as an absolute path, with the `[env]` of its project. Otherwise it takes the one in the `PATH` of your login shell. If there is none, the sign-in fails. Nook never signs in or out through a command with another name, because a script can use another login than that of the account.
+
 `ctrl+g` or a click on `✕` cancels the sign-in. If it is cancelled, fails, or if nothing happens for 15 minutes, no account is left behind. The daemon keeps the terminal, but leaving `nook` cancels the sign-in too.
 
 ## What a choice changes
 
 - **Every agent that starts afterwards uses the account:** the one of a new task, a retry, a fix, and a new conversation. Nothing has to be started again.
 - **An agent that runs keeps its account.**
-- **A resume uses the account in which the conversation began,** because Claude Code does not go on with it in another one. So a task that stopped at a limit waits for its own account. `t` says so, and `T` starts a new conversation with the chosen account. An [automatic retry](../resume.md#automatic-retries) follows the same rule: in the conversation it keeps the account, and in a new one it uses the chosen one.
+- **A resume uses the account in which the conversation began,** because Claude Code does not go on with it in another one. So a task that stopped at a limit waits for its own account. `t` says so, and `T` starts a new conversation with the chosen account. An [automatic retry](../resume.md#automatic-retries) follows the same rule: in the conversation it keeps the account, and in a new one it uses the chosen one. If Nook cannot read the accounts, the retry waits and says why, so that the conversation is not lost.
 - **A limit is that of one account.** While one is at its limit, agents of another one can work.
 
 An agent without a [`kind`](agents.md#the-kind-of-an-agent) follows the choice only if its command is `claude` or `codex`, or an absolute path that ends like this. OpenCode has only the login that it finds by itself.
@@ -54,6 +56,10 @@ If your login shell or the `[env]` of a `nook.toml` says which login an agent us
 
 The last row of the board then names `default`, because Nook gives the agents of the shown project no account of its own.
 
+A project that sets such a variable of your login shell to an empty text in its `[env]` has the choice again. The dialog and the list name the login shell only for the projects where it counts.
+
+If the command of an agent is a script of your own, that script can choose the login itself, for example by setting `CLAUDE_CONFIG_DIR`. The choice in Nook has no effect then. Nook does not look into a script, so the dialog and `nook account list` say only that such a command may choose the login itself, and in which projects. To let Nook choose, use `claude` or `codex` as the `command`.
+
 A conversation that began in another account than `default` cannot be resumed while such a variable is set. Nook does not look into the settings of the agent itself, so it does not see a login there, such as an `apiKeyHelper` in the `settings.json` of Claude Code.
 
 ## Remove an account
@@ -63,7 +69,8 @@ A conversation that began in another account than `default` cannot be resumed wh
 - An account that a running agent uses cannot be removed, and `default` never can.
 - If the agent cannot sign out, the account stays, and the dialog says why. `nook account remove --without-sign-out` deletes it all the same. The login may stay valid then, so end it on the website of the account.
 - A task whose conversation began in the account cannot be resumed anymore. The dialog of `t` says so and offers a new conversation. No other account takes over the old one.
-- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out.
+- An agent that needs the account while it is being removed waits until that is over, at most about 30 seconds. If the account stays, the agent starts with it.
+- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out. A resume that needs it fails until then and says why.
 
 ## What the accounts share
 
@@ -90,6 +97,6 @@ nook account rename claude-code work company
 nook account remove claude-code company
 ```
 
-`claude` is short for `claude-code`. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
+`claude` is short for `claude-code`. If a sign-in fails, `nook account add` leaves the last screen of the agent on your terminal, because only the agent says why. `nook account list --json` prints [an object](../status-json/accounts.md). With [`nook --host`](another-machine.md), the accounts are those of the other machine, and so is the sign-in.
 
 An agent can list the accounts, but [cannot change them](../security-model.md#what-nook-protects).

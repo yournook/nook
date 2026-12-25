@@ -45,12 +45,24 @@
       {
         "kind": "claude-code",
         "variable": "SOME_KEY",
-        "project": null
+        "project": null,
+        "is_from_shell": true
       },
       {
         "kind": "claude-code",
         "variable": "SOME_KEY",
-        "project": "app"
+        "project": "app",
+        "is_from_shell": false
+      }
+    ],
+    "scripts": [
+      {
+        "kind": "claude-code",
+        "command": "/bin/my-agent",
+        "projects": [
+          "app",
+          "web"
+        ]
       }
     ],
     "problem": "the file is not there"
@@ -90,6 +102,7 @@
   "accounts": {
     "accounts": [],
     "overrides": [],
+    "scripts": [],
     "problem": null
   }
 }
@@ -109,6 +122,7 @@
   "accounts": {
     "accounts": [],
     "overrides": [],
+    "scripts": [],
     "problem": null
   }
 }
@@ -127,6 +141,7 @@
   "accounts": {
     "accounts": [],
     "overrides": [],
+    "scripts": [],
     "problem": null
   }
 }

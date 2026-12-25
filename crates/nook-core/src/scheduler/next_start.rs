@@ -166,13 +166,18 @@ fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) 
 
 /// The automatic retry of `task`: in its last conversation if that can go on, and otherwise in a
 /// new one of the same agent. The user is not there, so it never talks to them.
+///
+/// # Errors
+///
+/// Fails, among other things, if nobody can say now whether the conversation can go on. A new one
+/// would give it up for good.
 fn auto_retry(
     task: &Task,
     history: &History,
     accounts: &Accounts,
     config: &Config,
 ) -> Result<Again, Error> {
-    let resumed = go_on(task, history, accounts, config, None, false);
+    let resumed = go_on(task, history, accounts, config, None, false)?;
     let goes_on = resumed.is_ok();
     let retry = match resumed {
         Ok(retry) => retry,

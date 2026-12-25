@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::account::Accounts;
+use crate::account::{Accounts, Obstacle};
 use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
 use crate::error::describe;
@@ -259,7 +259,7 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
 }
 
 /// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
-fn ask(why: String) -> String {
+pub(crate) fn ask(why: String) -> String {
     why + "; retry the task in a new conversation?"
 }
 
@@ -339,7 +339,8 @@ pub(crate) fn if_resumed(
     let agent = agent_of(history, &config).map_err(|error| describe(&error))?;
     let talks = history.was_created_to_talk();
     // First, because the record is in the home of the account.
-    accounts.check(history.conversation(), &config.env)?;
+    let checked = accounts.check(history.conversation(), &config.env);
+    checked.map_err(Obstacle::into_reason)?;
     check(history.conversation(), agent, talks)?;
     Ok(IfResumed::of(history, agent, talks))
 }

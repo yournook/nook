@@ -332,9 +332,8 @@ impl App {
         if !self.accounts.has_several(key.kind) {
             return said;
         }
-        let overrides = self.accounts.overrides.iter();
-        for it in overrides.filter(|it| it.kind == key.kind) {
-            said.extend(wrapped(&it.describe(), theme.bold(Hue::Yellow), room));
+        for doubt in self.accounts.doubts(key.kind) {
+            said.extend(wrapped(&doubt, theme.bold(Hue::Yellow), room));
         }
         // The dialog says it of the one that new agents use anyway.
         let answer = usage_of(self, key).and_then(|usage| usage.answer.as_ref());
@@ -357,11 +356,19 @@ impl App {
                  it.",
                 name(*key)
             ),
-            Question::Remove(key) => format!(
-                "Remove {}? Nook signs out of it and deletes its folder. A task whose \
-                 conversation began in it cannot be resumed then.",
-                name(*key)
-            ),
+            Question::Remove(key) => {
+                let is_chosen = self.accounts.chosen(key.kind) == *key;
+                let then = if is_chosen {
+                    " New tasks then use default."
+                } else {
+                    ""
+                };
+                format!(
+                    "Remove {}? Nook signs out of it and deletes its folder. A task whose \
+                     conversation began in it cannot be resumed then.{then}",
+                    name(*key)
+                )
+            }
         };
         wrapped(&says, look.theme.bold(Hue::Yellow), room)
     }

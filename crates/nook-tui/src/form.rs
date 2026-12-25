@@ -4226,6 +4226,7 @@ mod tests {
                 kind: nook_core::config::Kind::of_template(),
                 variable: "A_KEY".to_owned(),
                 project: None,
+                is_from_shell: true,
             });
             accounts
         };

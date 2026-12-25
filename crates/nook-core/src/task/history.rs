@@ -555,14 +555,18 @@ impl History {
         }
     }
 
-    /// Notes whether the agent of this run, which starts now, tells Nook what it does, and whether
-    /// it gets the result of gates before it ends. A recheck has no agent.
+    /// Notes whether the agent of this run, which starts now, tells Nook what it does, whether it
+    /// gets the result of gates before it ends, and whether it has an account. A recheck has no
+    /// agent.
     fn find_source(&mut self) {
         let (run, talks) = (self.run(), self.talks());
         let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
             return;
         };
-        let kind = agent_in(self.config.as_ref(), &last.agent).and_then(|agent| agent.kind);
+        let agent = agent_in(self.config.as_ref(), &last.agent);
+        let of_accounts = agent.and_then(Agent::probable_kind);
+        last.has_account = of_accounts.is_some_and(|kind| kind.login().is_some());
+        let kind = agent.and_then(|agent| agent.kind);
         last.operations.source = match kind.map(|kind| kind.hook().is_some()) {
             None => OperationsSource::NoKind,
             Some(false) => OperationsSource::NoHook,
@@ -774,8 +778,8 @@ mod tests {
     use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
         AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
-        OperationRefused, PullRequest, Retry, SessionReported, StateChanged, WorktreeCreated,
-        WorktreePrepared,
+        OperationRefused, PullRequest, Retry, SessionReported, StateChanged, TaskCreated,
+        WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -1378,6 +1382,45 @@ mod tests {
         }
         events.push(configured);
         assert_eq!(sources(&events), expected);
+    }
+
+    #[test]
+    fn a_run_has_an_account_once_its_agent_has_started_if_its_kind_has_any() {
+        let named = |kind: Option<Kind>, command: &str| {
+            let mut config = sample_config();
+            let agent = Agent {
+                name: "it".to_owned(),
+                kind,
+                command: command.to_owned(),
+                ..config.agents.remove(0)
+            };
+            config.agents = vec![agent];
+            let first = TaskCreated {
+                agent: Some("it".to_owned()),
+                ..created("nook/1")
+            };
+            let mut events = vec![Event::TaskCreated(first), Event::ConfigRecorded(config)];
+            let name = |events: &[Event]| {
+                let run = history(events.to_vec()).agent_runs.remove(0);
+                run.account_name().map(str::to_owned)
+            };
+            assert_eq!(name(&events), None, "it has not started");
+            let starts = changed(TaskState::Preparing, Trigger::PreparationSucceeded);
+            events.push(Event::StateChanged(starts));
+            name(&events)
+        };
+        let kind = |name: &str| Some(name.parse::<Kind>().unwrap());
+        for (kind, command, has_one) in [
+            (kind("claude-code"), "wrapper", true),
+            (kind("codex"), "codex", true),
+            // It is known by its command.
+            (None, "claude", true),
+            (kind("opencode"), "opencode", false),
+            (None, "wrapper", false),
+        ] {
+            let expected = has_one.then(|| "default".to_owned());
+            assert_eq!(named(kind, command), expected, "{kind:?} {command}");
+        }
     }
 
     #[test]

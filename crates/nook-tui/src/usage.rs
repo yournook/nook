@@ -959,6 +959,7 @@ mod tests {
                 kind: Kind::of_template(),
                 variable: "A_KEY".to_owned(),
                 project,
+                is_from_shell: true,
             }];
             let said = said_of_both(&mut app, 160);
             assert!(said.starts_with(expected), "{said}");
@@ -967,6 +968,7 @@ mod tests {
             kind: codex(),
             variable: "A_KEY".to_owned(),
             project: None,
+            is_from_shell: true,
         }];
         assert!(said_of_both(&mut app, 160).starts_with("claude work"));
     }

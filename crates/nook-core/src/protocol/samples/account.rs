@@ -5,7 +5,7 @@ use std::num::NonZeroU16;
 use nook_agent::Kind;
 
 use crate::account::event::samples;
-use crate::account::{AccountKey, AccountList, AccountReport, Override};
+use crate::account::{AccountKey, AccountList, AccountReport, Override, Script};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 use crate::terminal::TerminalSize;
@@ -40,10 +40,17 @@ pub(super) fn sample_accounts() -> AccountList {
         kind,
         variable: "SOME_KEY".to_owned(),
         project: project.map(str::to_owned),
+        is_from_shell: project.is_none(),
+    };
+    let script = Script {
+        kind,
+        command: "/bin/my-agent".to_owned(),
+        projects: vec!["app".to_owned(), "web".to_owned()],
     };
     AccountList {
         accounts: vec![default, sample_report()],
         overrides: vec![of(None), of(Some("app"))],
+        scripts: vec![script],
         problem: Some("the file is not there".to_owned()),
     }
 }

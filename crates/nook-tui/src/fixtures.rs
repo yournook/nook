@@ -348,6 +348,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         run: 1,
         agent: "claude".to_owned(),
         account: None,
+        has_account: false,
         resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),

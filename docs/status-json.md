@@ -149,6 +149,7 @@ If the command fails, for example because the task does not exist, it prints not
         "run": 1,
         "agent": "pstack",
         "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",

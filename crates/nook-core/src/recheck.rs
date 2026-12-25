@@ -10,7 +10,7 @@
 //! later runs of the task too, and never to another task.
 
 use crate::Error;
-use crate::event::{CheckOutcome, DiffSummary, Verdict};
+use crate::event::{CheckOutcome, DiffSummary};
 use crate::limit::GateLimit;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
@@ -83,19 +83,17 @@ pub(crate) fn ensure_more_time_fits(
 /// Fails if the task is in another state, or a person rejected it.
 pub(crate) fn ensure_recheckable(task: &Task, history: &History) -> Result<(), Error> {
     if !matches!(
-        task.state,
+        task.verdict_state(),
         TaskState::NeedsReview | TaskState::Failed | TaskState::Error
     ) {
         return Err(Error::other(format!(
-            "task {} is {}; only a task that needs review, failed, or ended in an error can be \
+            "task {} {}; only a task that needs review, failed, or ended in an error can be \
              rechecked",
-            task.id, task.state
+            task.id,
+            task.describe_state()
         )));
     }
-    let decision = { history.stopped.as_ref() }.and_then(|stop| stop.decision.as_ref());
-    let rejected =
-        decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. }));
-    if rejected {
+    if history.rejection().is_some() {
         return Err(Error::other(format!(
             "task {} was rejected by the user, so it is not rechecked",
             task.id

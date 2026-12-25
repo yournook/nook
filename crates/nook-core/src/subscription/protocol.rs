@@ -47,7 +47,7 @@ pub(crate) mod samples {
     use crate::queue::{Priority, PrioritySource};
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{LimitStop, Task, TaskId, TaskState};
+    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -89,6 +89,11 @@ pub(crate) mod samples {
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
             previous_state: Some(TaskState::Running),
+            before_resume: Some(Box::new(BeforeResume {
+                state: TaskState::Failed,
+                reason: "the change is wrong".to_owned(),
+                previous_state: Some(TaskState::NeedsReview),
+            })),
             running_check,
             waiting_check: None,
             checks_passed: Some(false),

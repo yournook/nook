@@ -248,7 +248,6 @@ impl Owner {
 
 /// Every process that can be read, without those that have exited.
 #[cfg(target_os = "linux")]
-#[expect(clippy::unused_async, reason = "it waits for programs on macOS")]
 async fn running() -> io::Result<Vec<Running>> {
     let ids = crate::supervisor::process_ids()?.into_iter();
     let running = ids.filter_map(|id| {

@@ -182,7 +182,11 @@ pub(crate) fn close_merged(
         return Ok(None);
     }
     let reason = merged_reason(pull_request);
-    if StateChanged::new(task.state, Trigger::Merge, reason.clone()).is_err() {
+    // The worktree of a task that was in Error can hold what was never checked, also after the
+    // user resumed it in vain.
+    let was_in_error = task.verdict_state() == TaskState::Error;
+    let merge = StateChanged::new(task.state, Trigger::Merge, reason.clone());
+    if was_in_error || merge.is_err() {
         return Ok(None);
     }
     let history = store.history(id)?;

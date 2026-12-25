@@ -67,6 +67,24 @@ inductive Trigger where
   /-- The present commits of the tasks that it depends on are brought in, and it is checked
   again. -/
   | update
+  /-- Nook runs the agent of a task again by itself, because a rule says so. -/
+  | autoRetry
+  | autoRetryAtLimit
+  /-- A person lets the agent go on in the conversation that it had. -/
+  | resume
+  | resumeAtLimit
+  /-- What kept the task from its run is over: the limit of the plan at which its agent stopped,
+  or too little disk space or memory. -/
+  | conditionMet
+  | conditionMetAtLimit
+  /-- There is too little disk space or memory to start a queued task. It stays in the queue, with
+  that as its reason. -/
+  | resourcesLow
+  /-- The daemon stopped while the gates of the task ran, and the next one runs them again. -/
+  | checksRestarted
+  /-- The conversation in which the agent was to go on is gone, so a person is asked whether to
+  retry. -/
+  | conversationGone
   deriving DecidableEq, Repr
 
 /-- The state that a trigger moves a task to, or `none` if the table does not allow it. The
@@ -84,12 +102,15 @@ def next : Option State → Trigger → Option State
   | some .queued, .cancel => some .cleaned
   | some .queued, .drop => some .dropped
   | some .queued, .dependencyOpen => some .waiting
+  | some .queued, .conditionMet => some .preparing
+  | some .queued, .resourcesLow => some .queued
 
   | some .preparing, .preparationSucceeded => some .running
   | some .preparing, .preparationFailed => some .error
   | some .preparing, .changesConflict => some .waiting
   | some .preparing, .interrupted => some .error
   | some .preparing, .daemonCrashed => some .error
+  | some .preparing, .conversationGone => some .failed
 
   | some .running, .agentSucceeded => some .verifying
   | some .running, .agentFailed => some .error
@@ -98,6 +119,7 @@ def next : Option State → Trigger → Option State
   | some .running, .daemonCrashed => some .error
   | some .running, .nothingChanged => some .passed
   | some .running, .nothingFixed => some .failed
+  | some .running, .conversationGone => some .failed
 
   | some .verifying, .settingsChanged => some .error
   | some .verifying, .commitFailed => some .error
@@ -107,6 +129,7 @@ def next : Option State → Trigger → Option State
   | some .verifying, .checkNotStarted => some .error
   | some .verifying, .interrupted => some .error
   | some .verifying, .daemonCrashed => some .error
+  | some .verifying, .checksRestarted => some .verifying
 
   | some .needsReview, .approve => some .passed
   | some .needsReview, .reject => some .failed
@@ -118,6 +141,8 @@ def next : Option State → Trigger → Option State
   | some .needsReview, .fix => some .preparing
   | some .needsReview, .fixAtLimit => some .queued
   | some .needsReview, .update => some .verifying
+  | some .needsReview, .resume => some .preparing
+  | some .needsReview, .resumeAtLimit => some .queued
 
   | some .passed, .clean => some .cleaned
   | some .passed, .drop => some .dropped
@@ -126,6 +151,8 @@ def next : Option State → Trigger → Option State
   | some .passed, .fix => some .preparing
   | some .passed, .fixAtLimit => some .queued
   | some .passed, .update => some .verifying
+  | some .passed, .resume => some .preparing
+  | some .passed, .resumeAtLimit => some .queued
 
   | some .failed, .clean => some .cleaned
   | some .failed, .drop => some .dropped
@@ -137,6 +164,10 @@ def next : Option State → Trigger → Option State
   | some .failed, .fix => some .preparing
   | some .failed, .fixAtLimit => some .queued
   | some .failed, .update => some .verifying
+  | some .failed, .autoRetry => some .preparing
+  | some .failed, .autoRetryAtLimit => some .queued
+  | some .failed, .resume => some .preparing
+  | some .failed, .resumeAtLimit => some .queued
 
   | some .error, .clean => some .cleaned
   | some .error, .drop => some .dropped
@@ -144,9 +175,17 @@ def next : Option State → Trigger → Option State
   | some .error, .retry => some .preparing
   | some .error, .retryAtLimit => some .queued
   | some .error, .talk => some .running
+  | some .error, .autoRetry => some .preparing
+  | some .error, .autoRetryAtLimit => some .queued
+  | some .error, .resume => some .preparing
+  | some .error, .resumeAtLimit => some .queued
+  | some .error, .conditionMet => some .preparing
+  | some .error, .conditionMetAtLimit => some .queued
 
   | some .dropped, .retry => some .preparing
   | some .dropped, .retryAtLimit => some .queued
+  | some .dropped, .resume => some .preparing
+  | some .dropped, .resumeAtLimit => some .queued
 
   | _, _ => none
 
@@ -160,7 +199,8 @@ def Trigger.all : List Trigger :=
     .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .approve, .reject, .clean, .drop,
     .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
     .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen,
-    .changesConflict, .update]
+    .changesConflict, .update, .autoRetry, .autoRetryAtLimit, .resume, .resumeAtLimit,
+    .conditionMet, .conditionMetAtLimit, .resourcesLow, .checksRestarted, .conversationGone]
 
 /-- So `table.txt` leaves out no state. -/
 theorem State.mem_all (state : State) : state ∈ State.all := by

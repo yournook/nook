@@ -85,12 +85,19 @@ impl Standing {
             }
             TaskState::Verifying => (Some(Working), "▸", Cyan, ["✓", "▸", "·"]),
             TaskState::NeedsReview => (Some(NeedsYou), "?", Yellow, ["✓", gates, "?"]),
-            TaskState::Failed if reviewed => (Some(NeedsYou), "✗", Red, ["✓", gates, "✗"]),
-            TaskState::Failed => (Some(NeedsYou), "✗", Red, ["✓", "✗", "?"]),
-            TaskState::Error if before == Some(TaskState::Verifying) => {
-                (Some(NeedsYou), "!", Red, ["✓", "!", "?"])
+            TaskState::Failed => {
+                // If its conversation was gone, it is as far as it was before the resume.
+                let resumed = overview.before_resume.as_ref();
+                let steps = match overview.verdict_state() {
+                    _ if overview.rejection().is_some() => ["✓", gates, "✗"],
+                    TaskState::Passed | TaskState::NeedsReview => ["✓", gates, "?"],
+                    TaskState::Error => in_error(resumed.and_then(|it| it.previous_state)),
+                    TaskState::Dropped => ["·", "·", "·"],
+                    _ => ["✓", "✗", "?"],
+                };
+                (Some(NeedsYou), "✗", Red, steps)
             }
-            TaskState::Error => (Some(NeedsYou), "!", Red, ["!", "·", "?"]),
+            TaskState::Error => (Some(NeedsYou), "!", Red, in_error(before)),
             TaskState::Passed
                 if overview.pull_request_problems().is_empty() && !overview.needs_update() =>
             {
@@ -110,6 +117,15 @@ impl Standing {
             hue,
             steps: steps.map(mark_of),
         }
+    }
+}
+
+/// The steps of a task that ended in an error in the state `before`.
+fn in_error(before: Option<TaskState>) -> [&'static str; 3] {
+    if before == Some(TaskState::Verifying) {
+        ["✓", "!", "?"]
+    } else {
+        ["!", "·", "?"]
     }
 }
 
@@ -475,7 +491,8 @@ mod tests {
     use nook_core::event::{PullRequest, PushFailed};
     use nook_core::issue::Issue;
     use nook_core::issue::known::IssueRef;
-    use nook_core::task::{Task, TaskId, TaskState};
+    use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
+    use nook_core::transition::{Trigger, transitions};
 
     use nook_core::pull_request::{
         Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
@@ -890,6 +907,58 @@ mod tests {
             ] {
                 let says = format!("✓agent {gates}gates {you}you ·PR");
                 assert_eq!(after(previous, state), says, "{state}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_task_whose_conversation_is_gone_shows_how_far_it_was_before_the_resume() {
+        use TaskState::{
+            Dropped, Error, Failed, NeedsReview, Passed, Preparing, Running, Verifying,
+        };
+        let cases = [
+            (Passed, Verifying, Some(true), "✓agent ✓gates ?you ·PR"),
+            (Passed, NeedsReview, Some(false), "✓agent ✗gates ?you ·PR"),
+            (NeedsReview, Verifying, Some(true), "✓agent ✓gates ?you ·PR"),
+            (NeedsReview, Verifying, None, "✓agent -gates ?you ·PR"),
+            (Failed, Verifying, Some(false), "✓agent ✗gates ?you ·PR"),
+            (Failed, NeedsReview, Some(true), "✓agent ✓gates ✗you ·PR"),
+            (Error, Preparing, None, "!agent ·gates ?you ·PR"),
+            // The gates of an earlier run passed.
+            (Error, Running, Some(true), "!agent ·gates ?you ·PR"),
+            (Error, Verifying, None, "✓agent !gates ?you ·PR"),
+            (Dropped, Passed, Some(true), "·agent ·gates ·you ·PR"),
+            (Dropped, NeedsReview, Some(false), "·agent ·gates ·you ·PR"),
+        ];
+        for (state, previous, checks_passed, expected) in cases {
+            let before = Task {
+                previous_state: Some(previous),
+                checks_passed,
+                ..task(1, state, "before", 1)
+            };
+            // A Passed one is Failed now, so the user has to do something about it.
+            if state != Passed {
+                assert_eq!(steps(&before), expected, "{state} after {previous}");
+            }
+            for gone_in in [Preparing, Running] {
+                let lost = Task {
+                    state: Failed,
+                    previous_state: Some(gone_in),
+                    before_resume: Some(Box::new(BeforeResume {
+                        state,
+                        reason: before.reason.clone(),
+                        previous_state: before.previous_state,
+                    })),
+                    ..before.clone()
+                };
+                let shown = steps(&lost);
+                assert_eq!(shown, expected, "{state} after {previous}, {gone_in}");
+            }
+        }
+        for (from, trigger, _) in transitions() {
+            if [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger) {
+                let is_tested = cases.iter().any(|(state, ..)| Some(*state) == from);
+                assert!(is_tested, "{from:?}");
             }
         }
     }

@@ -36,6 +36,7 @@ use nook_test_reader::TestFile;
 pub use risk::risk;
 
 use crate::Error;
+use crate::check::EarlierChecks;
 use crate::config::{LoadedConfig, OnFail};
 use crate::earlier::Earlier;
 use crate::event::{
@@ -43,7 +44,6 @@ use crate::event::{
     SignalsFound,
 };
 use crate::rust_tests::RustFile;
-use crate::status::CheckReport;
 use crate::store::EventStore;
 use crate::task::TaskId;
 use crate::transition::Trigger;
@@ -57,11 +57,12 @@ pub struct Facts<'a> {
     pub checks: &'a [EndedCheck],
     /// The configuration that the task ran with.
     pub config: &'a LoadedConfig,
+    /// The number of the run, counted from 1.
+    pub run: u32,
     /// The risk of the changes, from [`risk`].
     pub risk: &'a Risk,
-    /// The checks of earlier runs of the task, oldest first. Empty for the first
-    /// run.
-    pub earlier: &'a [CheckReport],
+    /// The checks of the task that ended before the first one of `checks`.
+    pub earlier: EarlierChecks<'a>,
     /// The tests of every changed Rust file.
     pub rust_files: &'a [RustFile],
     /// The tests of every changed file in another language that Nook compares.
@@ -180,6 +181,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{Detector, Facts, judge, run};
+    use crate::check::EarlierChecks;
     use crate::config::{Config, IssueLabels, LoadedConfig, RiskLevel, Worktree};
     use crate::event::{
         DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
@@ -222,8 +224,9 @@ mod tests {
             changes,
             checks: &[],
             config: &config,
+            run: 1,
             risk: &low(),
-            earlier: &[],
+            earlier: EarlierChecks::default(),
             rust_files: &[],
             other_files: &[],
             ref_changes: &[],

@@ -153,8 +153,7 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
                     "could not compare the refs of a task left active by an earlier daemon"
                 );
             }
-            let logs = nook.task_logs(&project, task.id);
-            task_log::trim_existing(&task_log::run_dir(&logs, task.runs));
+            trim_logs(&nook.task_logs(&project, task.id), &store, &task);
             // Usually gone already. A task that had none is no failure either.
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
@@ -178,6 +177,16 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
+/// checks if they ran again.
+fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
+    task_log::trim_existing(&task_log::run_dir(logs, task.runs));
+    match store.history(task.id) {
+        Ok(history) => task_log::trim_existing(&history.check_logs(logs)),
+        Err(error) => tracing::error!(task = %task.id, %error, "could not trim the task logs"),
+    }
 }
 
 /// Records the refs and the settings that changed since the last run of the active `task`
@@ -381,6 +390,28 @@ mod tests {
         let content = std::fs::read(&log).unwrap();
         assert_eq!(content.len() as u64, task_log::LIMIT);
         assert!(content.ends_with(task_log::CUT.as_bytes()));
+    }
+
+    #[tokio::test]
+    async fn the_log_of_checks_that_ran_again_is_trimmed() {
+        let home = TempHome::new();
+        let (nook, mut store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        for trigger in [Trigger::AgentSucceeded, Trigger::ChecksRestarted] {
+            let state = store.task(id).unwrap().state;
+            let change = StateChanged::new(state, trigger, "test".to_owned()).unwrap();
+            store.change_state(id, change).unwrap();
+        }
+        let logs = nook.task_logs(&"app".parse().unwrap(), id);
+        let log = logs.join("pass-2/check-1.stdout");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        // A sparse file, so it takes no space.
+        let file = std::fs::File::create(&log).unwrap();
+        file.set_len(task_log::LIMIT * 2).unwrap();
+
+        recover(&nook).await.unwrap();
+
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), task_log::LIMIT);
     }
 
     #[tokio::test]

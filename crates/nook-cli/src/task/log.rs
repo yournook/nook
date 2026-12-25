@@ -216,15 +216,14 @@ fn choose<'a>(
 /// The log of the step called `step`, only in `run` if that is given: the latest one
 /// with that name, or else the one with that ID. A name comes before an ID, because a
 /// check can be called `check-2` and not be the second one. With `run`, the ID can be
-/// without its `run-2/`.
+/// without its `run-2/` and `pass-2/`, as only the last checks of a run are in `logs`.
 fn find<'a>(logs: &'a [StepLog], step: &str, run: Option<u32>) -> Option<&'a StepLog> {
     let in_run = || {
         logs.iter()
             .filter(move |log| run.is_none_or(|run| log.run == run))
     };
-    let has_id = |log: &&StepLog| {
-        log.step == step || (run.is_some() && log.step.rsplit('/').next() == Some(step))
-    };
+    let end = format!("/{step}");
+    let has_id = |log: &&StepLog| log.step == step || (run.is_some() && log.step.ends_with(&end));
     in_run()
         .rfind(|log| log.name == step)
         .or_else(|| in_run().find(has_id))
@@ -301,6 +300,27 @@ mod tests {
             ("check-2", Some(2), "run-2/check-2"),
         ] {
             let found = chosen(&logs(), step, run);
+            assert_eq!(found.as_deref(), Ok(expected), "{step} {run:?}");
+        }
+    }
+
+    #[test]
+    fn a_check_that_ran_again_in_its_run_has_the_same_names() {
+        let logs = [
+            log(1, "pass-2/check-1", "fmt"),
+            log(2, "run-2/pass-2/check-1", "fmt"),
+        ];
+
+        for (step, run, expected) in [
+            ("fmt", None, "run-2/pass-2/check-1"),
+            ("fmt", Some(1), "pass-2/check-1"),
+            ("check-1", Some(1), "pass-2/check-1"),
+            ("check-1", Some(2), "run-2/pass-2/check-1"),
+            ("pass-2/check-1", None, "pass-2/check-1"),
+            ("pass-2/check-1", Some(1), "pass-2/check-1"),
+            ("pass-2/check-1", Some(2), "run-2/pass-2/check-1"),
+        ] {
+            let found = chosen(&logs, step, run);
             assert_eq!(found.as_deref(), Ok(expected), "{step} {run:?}");
         }
     }

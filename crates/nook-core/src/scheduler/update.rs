@@ -9,7 +9,7 @@ use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::config::load_project;
 use crate::earlier::{self, Merged};
-use crate::event::{Event, Verdict};
+use crate::event::Event;
 use crate::project::ProjectName;
 use crate::recheck;
 use crate::start::{Start, Starts};
@@ -94,7 +94,7 @@ impl Scheduler {
     }
 }
 
-fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
+pub(super) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
     let id = task.id;
     if task.earlier.is_empty() {
         return Err(Error::other(format!(
@@ -102,16 +102,15 @@ fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
         )));
     }
     if !matches!(
-        task.state,
+        task.verdict_state(),
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed
     ) {
         return Err(Error::other(format!(
-            "task {id} is {}; only a task that needs review, passed, or failed can be updated",
-            task.state
+            "task {id} {}; only a task that needs review, passed, or failed can be updated",
+            task.describe_state()
         )));
     }
-    let decision = { history.stopped.as_ref() }.and_then(|stop| stop.decision.as_ref());
-    if decision.is_some_and(|decision| matches!(decision.verdict, Verdict::Rejected { .. })) {
+    if history.rejection().is_some() {
         return Err(Error::other(format!(
             "task {id} was rejected by the user, so it is not updated"
         )));

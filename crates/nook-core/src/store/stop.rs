@@ -170,10 +170,13 @@ mod tests {
         let refused = store.record_check_started(id(3), gate.clone());
         assert_eq!(refused.unwrap_err().to_string(), refusal);
 
-        // What ran ends, a person decides, and tasks are asked for and wait.
+        // What ran ends, gates that are to run again wait, a person decides, and tasks are asked
+        // for and wait.
         for (task, from, to) in [
             (1, Preparing, TaskState::Error),
             (2, Running, Verifying),
+            (3, Verifying, Verifying),
+            (5, Queued, Queued),
             (3, Verifying, Passed),
             (4, NeedsReview, Passed),
             (6, Failed, Queued),

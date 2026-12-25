@@ -56,10 +56,12 @@ def Project.FilesAreFree (project : Project) (wishes : Wishes) (id : Nat) : Prop
   ∀ other running, project.tasks[other]? = some running → running.task.state.active = true →
     ¬ wishes.overlaps id other
 
-/-- Whether the task waits for nothing but a slot. A conversation does not wait for files. -/
+/-- Whether the task waits for nothing but a slot. A conversation does not wait for files, and an
+automatic retry waits while those of the project are stopped. -/
 def Project.WaitsForSlot (project : Project) (wishes : Wishes) (id : Nat) : Prop := ∃ entry,
   project.tasks[id]? = some entry ∧ entry.task.state = .queued
   ∧ project.met entry.dependencies = true
+  ∧ (entry.automatic = true → project.retriesStopped = false)
   ∧ (entry.talks = true ∨ project.FilesAreFree wishes id)
 
 /-- Whether the task `id` starts before `other` if both wait for nothing but a slot. -/
@@ -137,7 +139,7 @@ theorem next_shares_no_files {project : Project} {wishes : Wishes} {id other : N
     (is : project.tasks[id]? = some entry) (works : entry.talks = false)
     (isOther : project.tasks[other]? = some running)
     (runs : running.task.state.active = true) : ¬ wishes.overlaps id other := by
-  obtain ⟨found, isFound, _, _, free⟩ := next.1
+  obtain ⟨found, isFound, _, _, _, free⟩ := next.1
   obtain rfl : found = entry := Option.some.inj (isFound.symm.trans is)
   rcases free with talks | free
   · rw [works] at talks; contradiction
@@ -265,7 +267,7 @@ theorem urgent_stops_nothing {before after : Project} {event : ProjectEvent} {ot
   · obtain ⟨_, _, _, _, rfl⟩ := happens
     have inside := (List.getElem?_eq_some_iff.mp is).1
     simpa [List.getElem?_append, inside] using is
-  · obtain ⟨_, _, found, _, _, rfl⟩ := happens
+  · obtain ⟨_, _, found, _, _, _, rfl⟩ := happens
     rw [Project.get_put found, ite_eq_right another]
     exact is
 

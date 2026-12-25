@@ -314,18 +314,25 @@ fn head(app: &App, board: &Board, ui: &mut Ui<'_>, row: Rect) {
 fn has_notice(app: &App) -> bool {
     let space = app.spaces.shown();
     matches!(space.link, Link::Lost(_) | Link::OtherVersion)
+        || app.waits.is_some()
         || space.live.stop().is_some()
         || space.live.issues().is_some()
 }
 
-/// Says in the second `row` that the tasks may be out of date, or else that the project is
-/// stopped, or else how far its issues are read, also behind an open task.
+/// Says in the second `row` that the tasks may be out of date, or else that the daemon has not
+/// answered yet, or else that the project is stopped, or else how far its issues are read, also
+/// behind an open task.
 fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
     let space = app.spaces.shown();
     let (notice, hue) = match &space.link {
-        Link::Connecting | Link::Live => match space.live.stop() {
-            Some(stop) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
-            None => return agree_view::line(app, ui, row),
+        Link::Connecting | Link::Live => match (app.waits, space.live.stop()) {
+            (Some(waits), _) => {
+                let waits = waits.as_secs();
+                let waits = format!("Waiting for the daemon to answer, for {waits} s now.");
+                (waits, Hue::Yellow)
+            }
+            (None, Some(stop)) => (stopped(app, stop, row.width.saturating_sub(2)), Hue::Yellow),
+            (None, None) => return agree_view::line(app, ui, row),
         },
         Link::Lost(reason) => {
             let lost = format!("Connection lost: {reason}. Tasks may be out of date.");

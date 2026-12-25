@@ -27,10 +27,10 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
-use nook_client as client;
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, one_line, quiet};
+use nook_client::{self as client, Address};
 
-use crate::{Here, terminal};
+use crate::{Here, host, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
@@ -107,15 +107,19 @@ pub struct Pushed {
 /// Prints the tasks of the project of the current directory, or only the `closed`
 /// ones, or the details of the task `id`.
 pub fn status(
+    daemon: &Address,
     StatusArgs {
         task_id: id,
         closed,
         json,
     }: StatusArgs,
 ) -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let text = if let Some(id) = id {
-        let task = here.details(id)?;
+        let mut task = here.details(id)?;
+        if let Some(failed) = &mut task.push_failed {
+            failed.detail = host::commands_in(daemon, &failed.detail);
+        }
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
@@ -124,13 +128,13 @@ pub fn status(
             };
             to_json(&here.project, One { task })?
         } else {
-            details(&task, SystemTime::now())
+            details(daemon, &task, SystemTime::now())
         }
     } else {
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
+        let (mut tasks, next, mut issues, stop, hints) = match here.connection.request(&request)? {
             Response::Tasks {
                 tasks,
                 next,
@@ -140,6 +144,9 @@ pub fn status(
             } => (tasks, next, issues, stop, hints),
             other => return Err(client::unexpected(other)),
         };
+        if let Some(issues) = &mut issues {
+            name_commands(daemon, issues);
+        }
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -154,10 +161,12 @@ pub fn status(
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
-            let mut text = stop.as_deref().map_or_else(String::new, stop_text);
-            text += &list(&here.label, &tasks, next.as_ref());
+            let mut text =
+                { stop.as_deref() }.map_or_else(String::new, |stop| stop_text(daemon, stop));
+            text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
-                let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
+                let issues = issues_text(&issues, SystemTime::now());
+                let _ = write!(text, "\n{issues}");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -210,14 +219,15 @@ pub fn indented(text: &str) -> String {
 }
 
 /// That the project is stopped, why, and how to start it again.
-fn stop_text(stop: &Stop) -> String {
+fn stop_text(daemon: &Address, stop: &Stop) -> String {
     let ago = age(stop.at, SystemTime::now());
     let stop = one_line(&stop.to_string());
-    format!("{stop}\nstopped {ago} ago, {HOW_TO_START}\n\n")
+    let how = host::commands_in(daemon, HOW_TO_START);
+    format!("{stop}\nstopped {ago} ago, {how}\n\n")
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
-fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
+fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
     let now = SystemTime::now();
     let project = one_line(project);
     if tasks.is_empty() {
@@ -234,11 +244,20 @@ fn list(project: &str, tasks: &[TaskReport], next: Option<&Next>) -> String {
         let plural = if closed.len() == 1 { "" } else { "s" };
         let _ = writeln!(
             text,
-            "\n{} closed task{plural}, see `nook status --closed`",
-            closed.len()
+            "\n{} closed task{plural}, see `{}`",
+            closed.len(),
+            host::command_for(daemon, "status --closed")
         );
     }
     text
+}
+
+/// Lets what `daemon` says about `issues` name its commands as the user calls them.
+pub fn name_commands(daemon: &Address, issues: &mut IssueSync) {
+    let reasons = issues.left_out.iter_mut().map(|issue| &mut issue.reason);
+    for text in reasons.chain(&mut issues.problem) {
+        *text = host::commands_in(daemon, text);
+    }
 }
 
 /// When the issues on GitHub were read last, and why not later. After that, those that have
@@ -350,7 +369,7 @@ fn pull_request_line(
     state.to_owned()
 }
 
-fn details(details: &TaskDetails, now: SystemTime) -> String {
+fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     // Every field, so that the compiler asks about each new one.
     let TaskDetails {
         task,
@@ -387,7 +406,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         made_by_setup,
         logs,
     } = details;
-    let facts = facts(details, now);
+    let facts = facts(daemon, details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
     text += &agent_sections(agent_runs);
@@ -453,7 +472,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
 }
 
 /// The facts at the top of the details, in one table.
-fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
+fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     let TaskDetails {
         task,
         worktree,
@@ -486,11 +505,12 @@ fn facts(details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
-    let [priority, queue, needs_you] = queue::facts(task, now);
+    let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
+    let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
-        needs_you,
+        (needs_you, ways_out.map(named)),
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
@@ -828,14 +848,18 @@ mod tests {
     };
     use std::time::{Duration, UNIX_EPOCH};
 
+    use nook_client::ssh::Host;
     use nook_core::activity::Activity;
+    use nook_core::paths::NookDir;
     use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
-    use super::{activity, agent_sections, issues_text, operations, pull_request_line, rows};
+    use super::{
+        activity, agent_sections, issues_text, name_commands, operations, pull_request_line, rows,
+    };
 
     #[test]
     fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -924,6 +948,31 @@ mod tests {
              in a circle: #7 needs #12 needs #7; what their tasks wait for stays as it was\n  \
              #7   Fix it  no task: it is blocked by #4\n  \
              #12  Go      no task: it is blocked by #4\n"
+        );
+    }
+
+    #[test]
+    fn what_can_be_done_about_the_issues_of_another_machine_is_for_that_machine() {
+        let mut issues = IssueSync {
+            circles: Vec::new(),
+            repository: None,
+            label: "nook".to_owned(),
+            last_read: None,
+            problem: Some("run `nook project start`".to_owned()),
+            left_out: vec![LeftOut {
+                number: 7,
+                title: "Name `nook status`".to_owned(),
+                reason: "agree to it with `nook issue agree 7`".to_owned(),
+                needs_agreement: true,
+            }],
+        };
+        let nook = NookDir::new("/home/me/.nook");
+        let build = Host::new("build", &nook).expect("the name is valid");
+        name_commands(&build.into(), &mut issues);
+        assert_eq!(
+            issues_text(&issues, UNIX_EPOCH),
+            "issues labeled \"nook\": not read yet, run `nook --host build project start`\n  \
+             #7  Name `nook status`  no task: agree to it with `nook --host build issue agree 7`\n"
         );
     }
 

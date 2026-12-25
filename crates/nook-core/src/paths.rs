@@ -12,6 +12,8 @@
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── last-project                      # the project whose board was open last
+//! ├── last-project@<host>               # the same for the daemon of another machine
+//! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
 //! ├── projects/<project>/
@@ -143,6 +145,19 @@ impl NookDir {
     #[must_use]
     pub fn last_project(&self) -> PathBuf {
         self.root.join("last-project")
+    }
+
+    /// The same as [`NookDir::last_project`] for the daemon of another machine.
+    #[must_use]
+    pub fn last_project_on(&self, host: &str) -> PathBuf {
+        let host = host.replace('/', "_");
+        self.root.join(format!("last-project@{host}"))
+    }
+
+    /// How the sockets begin through which `ssh` shares a login to another machine.
+    #[must_use]
+    pub fn ssh_control(&self) -> PathBuf {
+        self.root.join("ssh-")
     }
 
     /// The file with the last answer to whether there is a newer version.
@@ -297,6 +312,9 @@ mod tests {
         );
         assert_eq!(nook.projects_lock(), Path::new("/n/projects.toml.lock"));
         assert_eq!(nook.last_project(), Path::new("/n/last-project"));
+        let on_build = nook.last_project_on("ssh://build/");
+        assert_eq!(on_build, Path::new("/n/last-project@ssh:__build_"));
+        assert_eq!(nook.ssh_control(), Path::new("/n/ssh-"));
         assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
         assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
+use std::time::Instant;
 
 use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
@@ -196,7 +197,11 @@ pub(crate) fn serve(access: &Access, asks: &Receiver<Ask>, updates: &Sender<Mess
     for Ask { want, then } in asks {
         let (access, updates) = (access.clone(), updates.clone());
         thread::spawn(move || {
+            // A page is not the business of the daemon.
+            let asks_the_daemon = !matches!(want, Want::Open(_));
+            let waiting = asks_the_daemon.then(|| access.waits.begin(Instant::now()));
             let got = want.get(&access);
+            drop(waiting);
             // The UI may be gone.
             let _ = updates.send(Message::Answer(Answer { then, got }));
         });
@@ -317,7 +322,9 @@ fn send(daemon: &mut Connection, request: &Request) -> anyhow::Result<Response> 
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, mpsc};
+    use std::thread;
+    use std::time::{Duration, Instant};
 
     use nook_core::init::{Draft, NookToml, Preset};
     use nook_core::paths::NookDir;
@@ -328,7 +335,8 @@ mod tests {
     use nook_core::stop::{Stop, StoppedBy};
     use nook_test_support::TempHome;
 
-    use super::{File, Got, Want, Work, open};
+    use super::{Ask, File, Got, Then, Want, Work, open, serve};
+    use crate::Message;
     use crate::daemon::Access;
     use crate::fixtures::{FakeDaemon, name, now, project};
 
@@ -405,6 +413,30 @@ mod tests {
 
     fn adding(file: File) -> Want {
         Want::Projects(Work::Add("/code/shop".into(), file))
+    }
+
+    #[test]
+    fn a_request_counts_as_waiting_until_its_answer_is_there() {
+        let (came, comes) = mpsc::channel();
+        let (go, goes) = mpsc::channel::<()>();
+        let daemon = FakeDaemon::start(move |_| {
+            came.send(()).unwrap();
+            goes.recv().unwrap();
+            Some(Response::Pong)
+        });
+        let access = daemon.access.clone();
+        let waits = access.waits.clone();
+        let (ask, asks) = mpsc::channel();
+        let (sender, told) = mpsc::channel();
+        thread::spawn(move || serve(&access, &asks, &sender));
+        ask.send(Ask::daemon(Request::Ping, Then::Tried)).unwrap();
+        comes.recv().unwrap();
+        let later = || Instant::now() + Duration::from_secs(60);
+        assert!(waits.notable(later()).is_some());
+
+        go.send(()).unwrap();
+        assert!(matches!(told.recv().unwrap(), Message::Answer(_)));
+        assert!(waits.notable(later()).is_none());
     }
 
     #[test]

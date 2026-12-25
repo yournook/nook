@@ -99,7 +99,7 @@ async fn recover_in(
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let mut orphans = Vec::new();
     let mut groups = Vec::new();
-    let mut trials = Vec::new();
+    let mut projects = Vec::new();
     for project in Registry::load(nook)?.projects() {
         let trial = nook.trial(&project.name);
         if trial.database(&project.name).exists() {
@@ -114,7 +114,7 @@ async fn recover_in(
                 ),
             }
         }
-        trials.push(project.clone());
+        projects.push(project.clone());
         if !nook.database(&project.name).exists() {
             continue;
         }
@@ -139,7 +139,8 @@ async fn recover_in(
     if let Err(error) = terminate(groups, GRACE).await {
         tracing::error!(%error, "could not stop the process groups of an earlier daemon");
     }
-    for project in trials {
+    for project in projects {
+        during::remove_left(&nook.project_dir(&project.name));
         if let Err(error) = trial::discard(nook, &project) {
             tracing::error!(
                 project = project.name.as_str(),
@@ -170,7 +171,6 @@ async fn recover_in(
             let _ = std::fs::remove_file(nook.task_index(&project, task.id));
             let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
             let _ = std::fs::remove_dir_all(nook.changes_objects(&project, task.id));
-            let _ = std::fs::remove_dir_all(nook.during(&project, task.id));
             match settled {
                 Ok(now) => {
                     tracing::warn!(
@@ -272,7 +272,7 @@ mod tests {
     use crate::operation::log;
     use crate::paths::NookDir;
     use crate::store::EventStore;
-    use crate::task::TaskState;
+    use crate::task::{TaskId, TaskState};
     use crate::task_log;
     use crate::transition::Trigger;
 
@@ -380,6 +380,27 @@ mod tests {
             assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
         }
         assert_eq!(std::fs::metadata(&log).unwrap().len(), task_log::LIMIT);
+    }
+
+    /// Git of a run whose task has ended can have gone on until the daemon was gone.
+    #[tokio::test]
+    async fn the_diffs_of_all_runs_are_deleted_and_nothing_else() {
+        let home = TempHome::new();
+        let (nook, store) = running_task(&home, 1, "another boot".to_owned());
+        let id = store.tasks().unwrap()[0].id;
+        let project = "app".parse().unwrap();
+        let ended = TaskId::new(100).unwrap();
+        let diffs = [(id, 1), (id, 2), (ended, 1)].map(|(id, run)| nook.during(&project, id, run));
+        let kept = nook.setup_again(&project, id);
+        for dir in diffs.iter().chain([&kept]) {
+            std::fs::create_dir(dir).unwrap();
+            std::fs::write(dir.join("file"), "").unwrap();
+        }
+
+        recover(&nook).await.unwrap();
+
+        assert_eq!(diffs.map(|dir| dir.exists()), [false; 3]);
+        assert!(kept.exists() && nook.database(&project).exists());
     }
 
     #[tokio::test]

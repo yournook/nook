@@ -182,7 +182,11 @@ fn an_agent_that_ends_with_a_broken_gate_is_told_fixes_it_and_ends() {
 #[test]
 fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
     let fixture = Fixture::new(&[
-        ("fmt", "exit 1", "during = true"),
+        (
+            "fmt",
+            "echo \"$NOOK_DIFF\" > \"$NOOK_CHECK_DIR/diff\"; exit 1",
+            "during = true",
+        ),
         ("lint", "exit 1", "during = true"),
     ]);
     let _stop = StopDaemon(&fixture.home);
@@ -212,6 +216,16 @@ fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
     });
     assert_eq!(fixture.agent.sent_back().len(), 3);
     assert_eq!(fixture.ran().len(), 2 * expected.len());
+    // Git of the first run could still use the directory of its diff if it had not ended.
+    let logs = NookDir::new(fixture.home.nook_dir()).task_logs(&project(), task_id(1));
+    for (dir, diff) in [
+        ("during-1", "during-1-1/task.diff\n"),
+        ("run-2/during-1", "during-1-2/task.diff\n"),
+    ] {
+        let file = logs.join(dir).join("check-1.files/diff");
+        let path = fs::read_to_string(file).expect("the gate wrote it");
+        assert!(path.ends_with(diff), "{path}");
+    }
 }
 
 #[test]
@@ -352,7 +366,7 @@ fn an_end_of_the_daemon_leaves_neither_the_agent_nor_its_gate() {
 fn the_daemon_after_a_crash_stops_the_agent_and_its_gate() {
     let (fixture, pids) = waiting();
     let _stop = StopDaemon(&fixture.home);
-    let diff = fixture.home.nook_dir().join("projects/app/during-1");
+    let diff = diff_dir(&fixture);
     assert!(diff.join("task.diff").exists());
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
     kill_process(daemon, Signal::KILL).expect("the signal should be sent");
@@ -389,9 +403,9 @@ fn with_filter(timeout: &str) -> Fixture {
     fixture
 }
 
-/// The directory for the diff of the first task.
+/// The directory for the diff of the first run of the first task.
 fn diff_dir(fixture: &Fixture) -> PathBuf {
-    fixture.home.nook_dir().join("projects/app/during-1")
+    fixture.home.nook_dir().join("projects/app/during-1-1")
 }
 
 /// Waits for `limit` until the only task has ended with an error, and returns its details.
@@ -466,6 +480,34 @@ fn the_daemon_after_a_crash_stops_git_and_removes_the_diff_that_it_was_making() 
     wait_for_end(filter);
     let diff = diff_dir(&fixture);
     wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
+}
+
+#[test]
+fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_one() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    let clean = fixture.repo.git(&["config", "filter.slow.clean"]);
+    let stubborn = format!("trap '' TERM; {clean}");
+    fixture
+        .repo
+        .git(&["config", "filter.slow.clean", &stubborn]);
+    let agent = fixture.path("agent-pid").display().to_string();
+    let own = format!("echo x > work; echo $PPID > '{agent}.new'; mv '{agent}.new' '{agent}'");
+    fixture.agent.will_call(&[bash(&own)]);
+    fixture.nook(&["run", "do it"], 0);
+    let [agent, filter] = ["agent-pid", "filter"].map(|name| fixture.pid_in(name));
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+
+    // It gives the filter some seconds to end, and is killed before they are over.
+    kill_process(daemon, Signal::TERM).expect("the signal should be sent");
+    wait_for_end(agent);
+    // The daemon can be gone already on a slow machine. Then it has stopped the filter itself.
+    let _ = kill_process(daemon, Signal::KILL);
+    wait_for_end(daemon);
+    // It starts another daemon.
+    fixture.nook(&["status"], 0);
+
+    wait_for_end(filter);
 }
 
 /// A message that ends with a note of this `text`.

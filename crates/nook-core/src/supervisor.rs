@@ -504,6 +504,17 @@ impl Supervisor {
         Ok(())
     }
 
+    /// Waits until no process is left in the group `pgid`, which a shutdown has taken over from
+    /// [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
+    pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
+        let Some(group) = ProcessGroup::orphan(pgid) else {
+            return;
+        };
+        while self.is_stopping() && !group.is_gone() {
+            sleep(POLL_INTERVAL).await;
+        }
+    }
+
     /// Whether the shutdown has begun. It is set before the first
     /// process is signaled, so a process that the shutdown ended is always seen
     /// as such.

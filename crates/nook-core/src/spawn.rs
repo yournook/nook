@@ -14,7 +14,7 @@
     reason = "the functions here hold the lock"
 )]
 
-use std::io::{self, PipeReader};
+use std::io::{self, PipeReader, PipeWriter};
 use std::process::{Output, Stdio};
 #[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -58,6 +58,12 @@ pub(crate) fn output(command: &mut std::process::Command) -> io::Result<Output> 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     spawn_blocking(command)?.wait_with_output()
+}
+
+/// Opens a pipe, neither end of which another process inherits by itself.
+pub(crate) fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
+    let _starting = starting();
+    io::pipe()
 }
 
 /// Opens a terminal of `size`: the end that Nook reads, and the one for a process.

@@ -4,14 +4,19 @@
 //! would leave out, but of the files as they are then. Nothing is committed for it: the agent goes
 //! on afterwards, so its index, its branch, and the objects of the repository stay as they are.
 
-use std::path::PathBuf;
+use std::fs;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::Error;
 use crate::commit::{Comparison, write_diff};
 use crate::config;
+use crate::paths::DURING;
 use crate::private;
 use crate::refs::GitSettings;
+use crate::store::EventStore;
+use crate::task::TaskId;
 use crate::task_git::{TaskGit, remove_dir};
 
 /// What the diff is made from.
@@ -25,8 +30,76 @@ pub(crate) struct Source<'a> {
     pub(crate) base_commit: &'a str,
     /// What the worktree was prepared with.
     pub(crate) config: &'a config::Worktree,
-    /// Where to make it, from [`NookDir::during`](crate::paths::NookDir::during).
+    /// Where to make it, from [`NookDir::during`](crate::paths::NookDir::during). No other run of
+    /// any task has it.
     pub(crate) dir: PathBuf,
+}
+
+/// What Nook does with Git before a gate runs.
+///
+/// It can be given up and go on at any time after that, also while a later run of the task works.
+/// So it shares nothing with the run that has a path: whatever it writes or deletes is in the
+/// [directory of that run](Source::dir).
+pub(super) struct Preparation {
+    git: TaskGit,
+    settings: Arc<GitSettings>,
+    /// What to make the diff from, and where, if there is none yet.
+    missing: Option<(Comparison, PathBuf)>,
+}
+
+impl Preparation {
+    /// That for a gate of the task `id`. `has_diff` says whether there is a diff already.
+    pub(super) fn new(
+        store: &EventStore,
+        id: TaskId,
+        source: &Source<'_>,
+        has_diff: bool,
+    ) -> Result<Self, Error> {
+        let missing = if has_diff {
+            None
+        } else {
+            let compared = Comparison::read(store, id, source.base_commit, source.config)?;
+            Some((compared, source.dir.clone()))
+        };
+        // Not that of the run, which deletes the index of the task when nobody has it anymore.
+        let git = source.git.with_index(source.dir.join("index"));
+        Ok(Self {
+            git: git.map_err(not_made)?,
+            settings: source.settings.clone(),
+            missing,
+        })
+    }
+
+    /// Fails if a Git setting changed since the agent started, as before a check. Returns the diff
+    /// if there was none. This blocks.
+    pub(super) fn run(mut self) -> Result<Option<Diff>, Error> {
+        let Some((compared, dir)) = self.missing.take() else {
+            return self.settings.ensure_unchanged(&self.git).map(|()| None);
+        };
+        // Git prints to files in there.
+        let diff = Diff::create(dir).map_err(not_made)?;
+        // Git can run a filter that the settings name.
+        self.settings.ensure_unchanged(&self.git)?;
+        diff.make(self.git, &compared).map_err(not_made)?;
+        Ok(Some(diff))
+    }
+}
+
+fn not_made(error: Error) -> Error {
+    Error::failed("could not make the diff for the gates", error)
+}
+
+/// Deletes what is left in `dir`, the directory of a project, from every run of an earlier daemon.
+/// A run whose Git could not be stopped can have left something although its task has ended.
+pub(crate) fn remove_left(dir: &Path) {
+    // There is none before the first task.
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().as_bytes().starts_with(DURING.as_bytes())
+            && let Err(error) = remove_dir(&entry.path())
+        {
+            tracing::warn!(%error, "could not delete a diff that an earlier daemon left");
+        }
+    }
 }
 
 /// The directory with the diff. Deleted on drop.
@@ -35,18 +108,16 @@ pub(super) struct Diff(PathBuf);
 
 impl Diff {
     /// Creates the new directory `dir`, in which there is no diff yet.
-    pub(super) fn create(dir: PathBuf) -> Result<Self, Error> {
-        // Left by a crash.
+    fn create(dir: PathBuf) -> Result<Self, Error> {
+        // Left if an earlier one of this run could not be deleted.
         remove_dir(&dir)?;
         private::create_dir(&dir)
             .map_err(|error| Error::failed("could not create the directory of the diff", error))?;
         Ok(Self(dir))
     }
 
-    /// Makes the diff. This blocks. Git can run a filter that the settings name, so they have to be
-    /// compared before.
-    pub(super) fn make(&self, git: &TaskGit, compared: &Comparison) -> Result<(), Error> {
-        let mut git = git.with_index(self.0.join("index"))?;
+    /// Makes the diff with `git`, whose index is in the directory too.
+    fn make(&self, mut git: TaskGit, compared: &Comparison) -> Result<(), Error> {
         let files = git.keep_files(self.0.join("objects"), &compared.left_out)?;
         let (_, start) = compared.start(&git)?;
         write_diff(&git, &start, &files, &self.path())
@@ -69,13 +140,14 @@ impl Drop for Diff {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::Arc;
     use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::Diff;
-    use crate::commit::Comparison;
+    use super::{Preparation, Source};
     use crate::config;
+    use crate::refs::GitSettings;
     use crate::store::fixture::{Fixture, created};
     use crate::task_git::TaskGit;
 
@@ -99,10 +171,17 @@ mod tests {
         };
         let mut store = fixture.open();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let compared = Comparison::read(&store, id, &base, &config).unwrap();
-        let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+        let git = Arc::new(TaskGit::open(repo.path(), home.path().join("index")).unwrap());
+        let settings = Arc::new(GitSettings::read(&git).unwrap());
         let dir = home.path().join("during");
-        // Left by a crash.
+        let source = Source {
+            git: &git,
+            settings: &settings,
+            base_commit: &base,
+            config: &config,
+            dir: dir.clone(),
+        };
+        // Left by an earlier one.
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("left"), "").unwrap();
         let before = || {
@@ -112,8 +191,8 @@ mod tests {
         };
         let was = before();
 
-        let diff = Diff::create(dir.clone()).unwrap();
-        diff.make(&git, &compared).unwrap();
+        let preparation = Preparation::new(&store, id, &source, false).unwrap();
+        let diff = preparation.run().unwrap().unwrap();
 
         assert_eq!(before(), was);
         assert!(!dir.join("left").exists());

@@ -236,7 +236,7 @@ impl TaskRun<'_> {
             settings: before.refs.settings(),
             base_commit,
             config: &loaded.config.worktree,
-            dir: self.nook.during(self.project, task.id),
+            dir: self.nook.during(self.project, task.id, task.runs),
         }
     }
 

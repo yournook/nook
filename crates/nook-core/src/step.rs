@@ -8,7 +8,7 @@ use std::convert::Infallible;
 use std::fs::File;
 use std::future::pending;
 use std::path::Path;
-use std::process::{ExitStatus, Stdio};
+use std::process::ExitStatus;
 use std::time::Duration;
 
 use pty_process::Pts;
@@ -59,9 +59,8 @@ pub(crate) struct StepCommand<'h> {
 }
 
 impl StepCommand<'static> {
-    /// `command` as `step`, which has no log files, because it prints nothing.
-    pub(crate) fn without_logs(step: &str, mut command: Command) -> Self {
-        command.stdout(Stdio::null()).stderr(Stdio::null());
+    /// `command` as `step`, which has no log files. The caller says where it prints to.
+    pub(crate) fn without_logs(step: &str, command: Command) -> Self {
         Self {
             step: step.to_owned(),
             command,
@@ -248,6 +247,11 @@ pub(crate) async fn run(
         // The step cannot finish its exit while nobody reads its output.
         never = keep_reading(screen.as_mut()) => match never {},
     };
+    // What it runs beside is stopped at the same time, and usually ends the task at once. The next
+    // daemon looks only for the processes of a task that has not ended.
+    if beside.is_some() {
+        supervisor.left_to_shutdown(pgid).await;
+    }
     let recorded = screen.map_or(Ok(()), Screen::finish);
     if let Some(trimmer) = trimmer {
         trimmer.finish().await;

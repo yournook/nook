@@ -6,6 +6,7 @@
 //! recorded, stopped, and after a crash found as that of a gate is.
 
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::process::Command;
@@ -14,14 +15,16 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::git::in_group;
+use crate::spawn;
 use crate::step::{self, End, StepCommand};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::TaskId;
 
-/// How much longer than the work the leader lives. If the daemon crashes before it has recorded
-/// the group, nothing else ends the leader.
-const SPARE: Duration = Duration::from_mins(1);
+/// What the leader does: it reads its standard output, which is a pipe that Nook holds open. So it
+/// ends once the work is done, and also if the daemon is gone. The shell of the gates can do that
+/// by itself on every system.
+const LEADER: &str = "read -r line <&1";
 
 /// What became of the work.
 pub(super) enum Worked<T> {
@@ -29,7 +32,8 @@ pub(super) enum Worked<T> {
     Done(Result<T, Error>),
     /// It took too long and was stopped.
     TimedOut,
-    /// Why a process of it could not be stopped. It can still use what the work uses.
+    /// Why a process of it could not be stopped. The work was given up, and can go on at any time
+    /// after this.
     GoesOn(Error),
 }
 
@@ -41,7 +45,7 @@ pub(super) enum Worked<T> {
 ///
 /// # Errors
 ///
-/// Fails as [`step::run`] does. `work` has not begun then.
+/// Fails as [`step::run`] does, or if no pipe can be opened. `work` has not begun then.
 pub(super) async fn run<T: Send + 'static>(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -51,31 +55,27 @@ pub(super) async fn run<T: Send + 'static>(
     printed: PathBuf,
     work: impl FnOnce() -> Result<T, Error> + Send + 'static,
 ) -> Result<Worked<T>, Error> {
-    let mut leader = Command::new("/bin/sleep");
-    leader.arg(limit.saturating_add(SPARE).as_secs().to_string());
+    let (read, open) =
+        spawn::pipe().map_err(|error| Error::failed("could not open a pipe", error))?;
+    let mut leader = Command::new("/bin/sh");
+    leader.args(["-c", LEADER]);
+    leader.stdout(read).stderr(Stdio::null());
     let (started, group) = oneshot::channel();
     let mut command = StepCommand::without_logs("during-diff", leader);
     command.beside = beside;
     command.started = Some(started);
-    let (working, is_done) = oneshot::channel::<()>();
     // A task of its own, because it is left alone if git cannot be stopped.
     let worked = tokio::spawn(async move {
-        let _working = working;
+        let _open = open;
         let group = group.await.ok()?;
         let worked = spawn_blocking(move || in_group(group, &printed, work)).await;
         Some(worked.expect("the work does not panic"))
     });
-    let cancel = async {
-        tokio::select! {
-            () = over => {}
-            _ = is_done => {}
-        }
-    };
-    let ended = step::run(supervisor, store, id, command, limit, cancel).await?;
+    let ended = step::run(supervisor, store, id, command, limit, over).await?;
     if let Err(error) = ended.stopped {
         return Ok(Worked::GoesOn(error));
     }
-    // The group is gone, or a shutdown is about to stop it. So git ends, and no other one starts.
+    // The group is gone, so git has ended and no other one starts.
     let worked = worked.await.expect("it does not panic");
     let worked = worked.expect("the step has started");
     Ok(match ended.end? {

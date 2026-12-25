@@ -1113,3 +1113,14 @@ fn the_row_of_the_projects_in_a_new_task_takes_one_from_the_issues() {
     assert!(rows[last + 3].contains("esc cancel"), "{screen}");
     assert!(screen.contains("↑ 3  ↓ 0 more"), "{screen}");
 }
+
+#[test]
+fn a_long_name_of_a_project_takes_a_sixth_of_the_list_and_a_short_one_only_its_width() {
+    let long = "a-project-with-a-very-long-name";
+    let of_group = all_in_shop(&[(long, vec![]), ("api", vec![])]);
+    let short = all_in_shop(&[("web", vec![]), ("api", vec![])]);
+    for (width, of_long, of_short) in [(12, 2, 2), (60, 10, 3), (120, 20, 3), (240, 31, 3)] {
+        let found = |app: &App| crate::view::project_width(&app.spaces, width);
+        assert_eq!((found(&of_group), found(&short)), (of_long, of_short));
+    }
+}

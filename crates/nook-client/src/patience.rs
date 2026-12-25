@@ -170,7 +170,9 @@ impl Error for NotWanted {}
 
 #[cfg(test)]
 mod tests {
+    use std::fs::File;
     use std::io::Write as _;
+    use std::os::fd::OwnedFd;
 
     use nook_core::task::TaskId;
 
@@ -215,6 +217,18 @@ mod tests {
         let error = answer.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
         assert_eq!(error.to_string(), "nothing came for too long");
+    }
+
+    #[test]
+    fn a_connection_that_fails_is_not_waited_for() {
+        // Every read of something that can only be written to fails.
+        let file = File::options().write(true).open("/dev/null").unwrap();
+        let mut broken = BufReader::new(UnixStream::from(OwnedFd::from(file)));
+        let brief = Patience(Some(Duration::from_millis(1)));
+
+        let error = brief.receive(&mut broken, || true).unwrap_err();
+
+        assert_ne!(error.kind(), io::ErrorKind::TimedOut, "{error}");
     }
 
     #[test]

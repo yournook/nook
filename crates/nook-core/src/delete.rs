@@ -154,7 +154,7 @@ fn names_in(dir: &OwnedFd) -> Result<Vec<std::ffi::CString>, Errno> {
 }
 
 /// Lets the user list and change the directory `name` in `parent`. It never does that to what a
-/// link leads to.
+/// link leads to, and fails for anything else than a directory.
 #[cfg(target_os = "linux")]
 pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
     use std::os::fd::AsRawFd as _;

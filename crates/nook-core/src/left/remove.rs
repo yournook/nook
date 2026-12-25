@@ -81,7 +81,23 @@ fn megabytes(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use nook_test_support::TempHome;
+
     use super::*;
+    use crate::logging::logged;
+
+    #[test]
+    fn the_log_says_what_was_removed_and_nothing_if_nothing_was_there() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let project = "app".parse().unwrap();
+        let remove = || logged(|| remove_temporary(&nook, &project, Whose::Trial, true)).1;
+        assert_eq!(remove(), "");
+
+        task_dir::create(&nook, &project, Whose::Trial).unwrap();
+        let log = remove();
+        assert!(log.contains("removed the temporary files"), "{log}");
+    }
 
     #[test]
     fn the_space_is_shown_in_megabytes_and_a_little_is_not_nothing() {

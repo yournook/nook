@@ -113,11 +113,16 @@ fn the_mutation_tests_leave_out_only_files_that_linux_does_not_compile() {
     assert!(!script.contains("--exclude-re"), "{script}");
     for file in left_out {
         assert!(root().join(file).is_file(), "{}", file.display());
-        // `left/macos.rs` is a module of `left.rs`.
+        // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");
         let name = file.file_stem().expect("it has a name").display();
         let declared = format!("#[cfg(not(target_os = \"linux\"))]\nmod {name};\n");
-        let module = read(&parent.with_extension("rs"));
+        let module = if parent.ends_with("src") {
+            parent.join("lib.rs")
+        } else {
+            parent.with_extension("rs")
+        };
+        let module = read(&module);
         assert!(module.contains(&declared), "{}", file.display());
     }
 }

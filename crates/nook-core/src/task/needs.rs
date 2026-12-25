@@ -63,20 +63,15 @@ impl Task {
                 vec![Need::ConversationGone]
             }
             TaskState::Failed => vec![Need::CheckFailed],
-            TaskState::Error if self.is_stopped_at_limit() => vec![Need::LimitReached],
+            TaskState::Error if self.stopped_at_limit.is_some_and(|stop| stop.is_last_end) => {
+                vec![Need::LimitReached]
+            }
             TaskState::Error => vec![Need::Error],
             TaskState::Passed => self.needs_for_update(),
         };
         let problems = self.pull_request_problems();
         needs.extend(problems.into_iter().map(Need::PullRequest));
         needs
-    }
-
-    /// Whether the limit is why the task is in Error now. A later run can have ended for
-    /// another reason before its agent started, and the limit is still known then.
-    fn is_stopped_at_limit(&self) -> bool {
-        self.stopped_at_limit
-            .is_some_and(|stop| stop.at == self.state_since)
     }
 
     fn needs_to_start(&self) -> Vec<Need<'_>> {

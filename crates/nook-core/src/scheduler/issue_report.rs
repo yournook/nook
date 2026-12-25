@@ -9,7 +9,7 @@
 //!
 //! This has a loop of its own, so that a slow answer holds up neither a merge nor a push.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 
 use tokio::task::spawn_blocking;
@@ -105,6 +105,14 @@ struct Signals {
     kinds: Vec<SignalKind>,
 }
 
+/// The tasks of one project that were made from issues, as its database has them.
+struct WithIssue {
+    store: EventStore,
+    reports: BTreeMap<TaskId, IssueReport>,
+    /// Each task with its issue, and with the repository in the address of that.
+    tasks: Vec<(Task, IssueKey, String)>,
+}
+
 /// An issue that does not say yet what it should.
 #[derive(Debug)]
 struct Job {
@@ -167,11 +175,20 @@ impl Scheduler {
         let mut found = Vec::new();
         let mut all = Sharers::default();
         let mut knows_all = true;
+        // The issues that have a task of which it is not known whether it needs a label.
+        let mut unsure = Vec::new();
         for project in registry.projects() {
-            match self.issues_of_project(&project.name, &before, memory, &mut all) {
+            let earlier = all.tasks.len();
+            let jobs = { self.tasks_with_issue(&project.name, &mut all) }
+                .inspect_err(|_| knows_all = false)
+                .and_then(|with_issue| match with_issue {
+                    Some(tasks) => self.issues_of_project(&project.name, tasks, &before, memory),
+                    None => Ok(Vec::new()),
+                });
+            match jobs {
                 Ok(of_project) => found.extend(of_project),
                 Err(error) => {
-                    knows_all = false;
+                    unsure.extend(all.tasks[earlier..].iter().map(|(issue, _)| issue.clone()));
                     memory.keep(&before, &project.name);
                     tracing::error!(
                         project = project.name.as_str(),
@@ -183,6 +200,9 @@ impl Scheduler {
         }
         // Two projects can be clones of one repository, so an issue can have tasks of both.
         let Sharers { tasks, names } = all;
+        let unsure: HashSet<IssueKey> = { unsure.into_iter() }
+            .map(|(repository, number)| (names.of(&repository), number))
+            .collect();
         let mut sharers: HashMap<IssueKey, Vec<Key>> = HashMap::new();
         for ((repository, number), key) in tasks {
             let issue = (names.of(&repository), number);
@@ -202,7 +222,7 @@ impl Scheduler {
                 return false;
             }
             let pace = before.paces.get(&job.key).copied();
-            if !knows_all {
+            if !knows_all || unsure.contains(&job.issue) {
                 job.change.keep_labels();
                 if job.report.has(&job.change) {
                     // Only a label is left to remove, which has to wait for the next round.
@@ -222,28 +242,25 @@ impl Scheduler {
         found
     }
 
-    /// What the issues of the tasks of `project` are to say, also if they say it already.
-    /// `labels_of_issue` and `sharers` of the jobs are still empty. Adds each task with an
-    /// issue to those that share it.
-    fn issues_of_project(
+    /// The tasks of `project` that were made from issues, if it has some. Adds each of them to
+    /// those that share its issue. This reads only the database, so that they are known also if
+    /// the settings of the project cannot be read.
+    fn tasks_with_issue(
         &self,
         project: &ProjectName,
-        before: &Memory,
-        memory: &mut Memory,
         sharers: &mut Sharers,
-    ) -> Result<Vec<Job>, Error> {
+    ) -> Result<Option<WithIssue>, Error> {
         // Opening the store would make one.
         if !self.0.nook.database(project).exists() {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         let store = self.open_store(project)?;
         let mut tasks = store.tasks()?;
         tasks.retain(|task| task.issue.is_some());
         if tasks.is_empty() {
-            return Ok(Vec::new());
+            return Ok(None);
         }
-        let writing = load_project(&self.0.nook, project)?.1.config.issue_writing;
-        let mut reports = store.issue_reports()?;
+        let reports = store.issue_reports()?;
         let mut with_issue = Vec::new();
         for task in tasks {
             let Some(issue) = &task.issue else { continue };
@@ -259,6 +276,28 @@ impl Scheduler {
             sharers.tasks.push((issue.clone(), key));
             with_issue.push((task, issue, repository));
         }
+        Ok(Some(WithIssue {
+            store,
+            reports,
+            tasks: with_issue,
+        }))
+    }
+
+    /// What the issues of these tasks of `project` are to say, also if they say it already.
+    /// `labels_of_issue` and `sharers` of the jobs are still empty.
+    fn issues_of_project(
+        &self,
+        project: &ProjectName,
+        with_issue: WithIssue,
+        before: &Memory,
+        memory: &mut Memory,
+    ) -> Result<Vec<Job>, Error> {
+        let WithIssue {
+            store,
+            mut reports,
+            tasks,
+        } = with_issue;
+        let writing = load_project(&self.0.nook, project)?.1.config.issue_writing;
         if writing == IssueWriting::Off {
             for (id, mut report) in reports {
                 self.forget_problem(&(project.clone(), id), &mut report);
@@ -268,7 +307,7 @@ impl Scheduler {
 
         let activities = self.read_activities(project);
         let mut found = Vec::new();
-        for (mut task, issue, repository) in with_issue {
+        for (mut task, issue, repository) in tasks {
             let report = reports.remove(&task.id);
             // Turning this on says nothing on the issues of tasks that are long over.
             if report.is_none() && task.state.is_closed() {
@@ -276,7 +315,17 @@ impl Scheduler {
             }
             task.tell(activities.get(&task.id).copied());
             let key = (project.clone(), task.id);
-            let signals = signals_of(&store, &task, &key, before, memory)?;
+            let signals = signals_of(&store, &task, &key, before, memory);
+            // An event that cannot be read is about this task alone, and that it needs a review
+            // is still known.
+            let signals = signals.unwrap_or_else(|error| {
+                tracing::error!(
+                    task = %task.id,
+                    error = describe(&error),
+                    "could not read why a task needs a review"
+                );
+                Vec::new()
+            });
             let mut change = Change::of(&task, &signals);
             if writing != IssueWriting::CommentAndLabels {
                 change.label = None;

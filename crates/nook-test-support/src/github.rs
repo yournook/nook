@@ -151,8 +151,10 @@ commented() {
         [ "$given" = 0 ] || printf ','
         given=$((given + 1)) last=$id ours=true
         [ ! -e "${comment%.body}.foreign" ] || ours=false
-        printf '{"url":"%s#issuecomment-%s","viewerDidAuthor":%s,"body":%s}' \
-            "$page" "$id" "$ours" "$(cat "$comment")"
+        changes=$ours
+        [ ! -e "$dir/changes-all" ] || changes=true
+        printf '{"url":"%s#issuecomment-%s","viewerDidAuthor":%s,"viewerCanUpdate":%s,"body":%s}' \
+            "$page" "$id" "$ours" "$changes" "$(cat "$comment")"
     done
     printf '],"pageInfo":{"hasNextPage":%s,"endCursor":"%s"}}}}' "$more" "${last:-}"
 }
@@ -335,17 +337,22 @@ graphql)
     [ "$5 $6 $7 $8" = '--method PATCH --input -' ]
     request=$(cat)
     unless_refused refuses-comments
+    if [ -e "$dir/breaks-changes" ]; then
+        echo 'gh: Bad Gateway (HTTP 502)' >&2
+        exit 1
+    fi
     for comment in "$dir"/commented/*/"${4##*/}.body"; do
         [ -e "$comment" ] || missing
         number=${comment%/*}
         needs_issue "${number##*/}"
-        if [ -e "${comment%.body}.foreign" ]; then
+        if [ -e "${comment%.body}.foreign" ] && [ ! -e "$dir/changes-all" ]; then
             echo 'gh: Must have admin rights to Repository. (HTTP 403)' >&2
             exit 1
         fi
         body=${request#'{"body":'}
         write_whole "$comment" "${body%\}}"
     done
+    lose_answer
     echo '{}'
     ;;
 'repos/yournook/app/issues/'*'/labels')
@@ -849,7 +856,7 @@ impl FakeGitHub {
     }
 
     /// Logs `gh` in as somebody who did not write the comments on issues that there are, and
-    /// who must not change those of others.
+    /// who must not change those of others, unless [`Self::allow_foreign_changes`] says so.
     ///
     /// # Panics
     ///
@@ -865,6 +872,18 @@ impl FakeGitHub {
                 self.write_whole(&comment.with_extension("foreign"), "");
             }
         }
+    }
+
+    /// Lets the login change the comments of others on issues, as one who may write to the
+    /// repository can.
+    pub fn allow_foreign_changes(&self) {
+        self.set("changes-all", Some(""));
+    }
+
+    /// Lets every change of a comment on an issue fail as if GitHub had a fault, until it is
+    /// called with `false`. New comments still work.
+    pub fn break_comment_changes(&self, breaks: bool) {
+        self.set("breaks-changes", breaks.then_some(""));
     }
 
     /// Lets the repository have a label with this `name`. An issue gets it for each name that
@@ -946,8 +965,8 @@ impl FakeGitHub {
         self.set("loses-labels", loses.then_some(""));
     }
 
-    /// Lets the answer to every new comment on an issue and to every label that is set or
-    /// removed get lost after GitHub has done it, until it is called with `false`.
+    /// Lets the answer to every comment on an issue that is new or changed and to every label
+    /// that is set or removed get lost after GitHub has done it, until it is called with `false`.
     pub fn lose_answers(&self, loses: bool) {
         self.set("loses-answers", loses.then_some(""));
     }

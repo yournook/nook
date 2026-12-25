@@ -9,7 +9,8 @@
 //! A comment begins with a marker that no other task has, also not one with the same number
 //! in another database. It is stored before the comment is sent. So Nook finds a comment again
 //! whose ID it never got, because it was killed or the answer was lost. Anybody can copy the
-//! marker, so it counts only in a comment that the login of `gh` wrote.
+//! marker, so it counts only in a comment that the login of `gh` wrote. A comment whose ID is
+//! known is the one of Nook also if another login wrote it, as long as this one may change it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -198,8 +199,9 @@ pub(crate) struct IssueReport {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Comment {
     id: u64,
-    /// Its text after the marker, as Nook sent it last.
-    text: String,
+    /// Its text after the marker. `None` if it is not known, because Nook sent another one and
+    /// GitHub did not say what became of it.
+    text: Option<String>,
 }
 
 impl IssueReport {
@@ -219,11 +221,16 @@ impl IssueReport {
 
     /// Whether there is nothing to write for `change`.
     pub(crate) fn has(&self, change: &Change) -> bool {
-        let text = self.comment.as_ref().map(|comment| &comment.text);
         self.is_gone
-            || text == Some(&change.text)
+            || self.says(&change.text)
                 && self.missing(change).is_none()
                 && self.left_over(change).is_empty()
+    }
+
+    /// Whether it is known that the comment has this `text`.
+    fn says(&self, text: &str) -> bool {
+        let comment = self.comment.as_ref();
+        comment.is_some_and(|comment| comment.text.as_deref() == Some(text))
     }
 
     /// The repository that the issue is in now, if its address says that it is in `given`.
@@ -332,50 +339,65 @@ impl IssueReport {
         text: &str,
         save: &mut impl FnMut(&Self) -> Result<(), Error>,
     ) -> Result<(), Error> {
+        if self.says(text) {
+            return Ok(());
+        }
         let body = format!("{}\n{text}", self.marker);
         let before = self.renamed.clone();
         let mut refused = None;
         if let Some(comment) = &mut self.comment {
-            if comment.text == text {
-                return Ok(());
-            }
-            let repository = before.as_deref().unwrap_or(github.repository);
-            match github.at(repository).edit_comment(comment.id, &body) {
+            comment.text = None;
+        }
+        save(self)?;
+        if let Some(id) = self.comment.as_ref().map(|comment| comment.id) {
+            match self.now_at(github).edit_comment(id, &body) {
                 Ok(()) => {
-                    text.clone_into(&mut comment.text);
+                    let text = Some(text.to_owned());
+                    self.comment = Some(Comment { id, text });
                     return Ok(());
                 }
                 // GitHub says in many ways that the comment, the issue, or the repository is
-                // not there any more, or that another login wrote the comment. It says some of
-                // them for other reasons too, so only what it has now tells.
-                Err(error) => refused = Some((comment.id, error)),
+                // not there any more, or that this login must not change the comment. It says
+                // some of them for other reasons too, so only what it has now tells.
+                Err(error) => refused = Some((id, error)),
             }
         }
-        save(self)?;
         let found = self.look(github, number)?;
         let here = self.now_at(github);
         let id = match (found, refused) {
             (Found::NoIssue, _) => return Ok(()),
-            // Nothing is different, so GitHub would refuse it again.
-            (Found::Comment(id), Some((tried, error))) if id == tried && self.renamed == before => {
-                return Err(error);
+            // GitHub would refuse it again, unless only its answer was lost.
+            (Found::Comment(comment), Some((tried, error)))
+                if comment.id == tried && self.renamed == before =>
+            {
+                self.comment = Some(comment);
+                return if self.says(text) { Ok(()) } else { Err(error) };
             }
-            (Found::Comment(id), _) => {
+            (Found::Comment(Comment { id, .. }), _) => {
                 here.edit_comment(id, &body)?;
                 id
             }
             (Found::Nothing, _) => here.add_comment(number, &body)?,
         };
-        let text = text.to_owned();
+        let text = Some(text.to_owned());
         self.comment = Some(Comment { id, text });
         Ok(())
     }
 
     /// Looks for the comment, and keeps where the issue is now.
     fn look(&mut self, github: &GitHub<'_>, number: u64) -> Result<Found, Error> {
-        let (repository, found) = self.now_at(github).find_comment(number, &self.marker)?;
+        let known = self.comment.as_ref().map(|comment| comment.id);
+        let here = self.now_at(github);
+        let (repository, found) = here.find_comment(number, &self.marker, known)?;
         let is_renamed = !repository.eq_ignore_ascii_case(github.repository);
-        self.renamed = is_renamed.then_some(repository);
+        let renamed = is_renamed.then_some(repository);
+        if renamed != self.renamed {
+            // A task that knows only the new name may have removed them meanwhile.
+            for is_set in self.labels.values_mut() {
+                *is_set = false;
+            }
+        }
+        self.renamed = renamed;
         self.is_gone = matches!(found, Found::NoIssue);
         Ok(found)
     }
@@ -391,19 +413,26 @@ enum Found {
     NoIssue,
     /// The issue has no such comment.
     Nothing,
-    /// The comment with this ID.
-    Comment(u64),
+    /// This comment, with the text that it has now.
+    Comment(Comment),
 }
 
 /// The name of the part that asks for the comments.
 const COMMENTS: &str = "report";
 
 impl GitHub<'_> {
-    /// Looks for the comment on the issue `number` that begins with `marker` and that the
-    /// login wrote. Also returns what the repository is called now: GitHub finds one by an
-    /// older name in this request, but does not write to it.
-    fn find_comment(&self, number: u64, marker: &str) -> Result<(String, Found), Error> {
+    /// Looks for the comment `known` on the issue `number`. If it is not there or the login must
+    /// not change it, looks for one that begins with `marker` and that the login wrote. Also
+    /// returns what the repository is called now: GitHub finds one by an older name in this
+    /// request, but does not write to it.
+    fn find_comment(
+        &self,
+        number: u64,
+        marker: &str,
+        known: Option<u64>,
+    ) -> Result<(String, Found), Error> {
         let mut after = None;
+        let mut ours = None;
         loop {
             let part = Part {
                 name: COMMENTS,
@@ -411,7 +440,7 @@ impl GitHub<'_> {
                     "nameWithOwner issue(number: {number}) {{ number \
                      repository {{ nameWithOwner }} comments(first: 100, after: {}) {{ \
                      pageInfo {{ hasNextPage endCursor }} \
-                     nodes {{ url viewerDidAuthor body }} }} }}",
+                     nodes {{ url viewerDidAuthor viewerCanUpdate body }} }} }}",
                     json!(after)
                 ),
                 fragments: "",
@@ -428,15 +457,22 @@ impl GitHub<'_> {
             let Some(CommentedIssue { comments, .. }) = issue else {
                 return Ok((answer.repository.name_with_owner, Found::NoIssue));
             };
-            let mut nodes = comments.nodes.iter();
-            if let Some(ours) =
-                nodes.find(|node| node.viewer_did_author && node.body.starts_with(marker))
-            {
-                let ours = Found::Comment(id_in(&ours.url)?);
-                return Ok((answer.repository.name_with_owner, ours));
+            for node in &comments.nodes {
+                let id = id_in(&node.url)?;
+                let rest = node.body.strip_prefix(marker);
+                let text = rest.and_then(|rest| rest.strip_prefix('\n'));
+                let text = text.map(str::to_owned);
+                if known == Some(id) && node.viewer_can_update {
+                    let known = Found::Comment(Comment { id, text });
+                    return Ok((answer.repository.name_with_owner, known));
+                }
+                if node.viewer_did_author && rest.is_some() {
+                    ours.get_or_insert(Comment { id, text });
+                }
             }
             if !comments.page_info.has_next_page {
-                return Ok((answer.repository.name_with_owner, Found::Nothing));
+                let found = ours.map_or(Found::Nothing, Found::Comment);
+                return Ok((answer.repository.name_with_owner, found));
             }
             let next = comments.page_info.end_cursor;
             after = Some(next.ok_or_else(|| unreadable("a page without an end"))?);
@@ -536,6 +572,7 @@ struct PageInfo {
 struct Node {
     url: String,
     viewer_did_author: bool,
+    viewer_can_update: bool,
     body: String,
 }
 
@@ -622,7 +659,7 @@ mod tests {
             ..failed.clone()
         };
         let error = task(TaskState::Error);
-        let at_limit = Task {
+        let stopped = |is_last_end| Task {
             stopped_at_limit: Some(LimitStop {
                 limit: ReachedLimit {
                     agent: Kind::of_template(),
@@ -630,14 +667,14 @@ mod tests {
                     ends_at: UNIX_EPOCH,
                 },
                 at: UNIX_EPOCH,
+                is_last_end,
             }),
+            // Also after a conversation in which nothing happened.
+            state_since: UNIX_EPOCH + Duration::from_secs(1),
             ..error.clone()
         };
         // Its next run ended before the agent started, such as in the setup.
-        let after_limit = Task {
-            state_since: UNIX_EPOCH + Duration::from_secs(1),
-            ..at_limit.clone()
-        };
+        let [at_limit, after_limit] = [true, false].map(stopped);
         for (task, state, need) in [
             (
                 after_limit,

@@ -199,6 +199,6 @@ The issue says that a task waits for a person whenever the board has it under Ne
 - Nook changes only the comment that it wrote for this task. If somebody deletes it, Nook writes another one when the state changes the next time. If the issue was deleted or moved to another repository, Nook writes nothing more for the task.
 - If the repository gets another name or owner on GitHub, Nook goes on with the same comment.
 - If you log `gh` in as somebody else who may not change the comment, Nook writes a new one with that login. The old one stays as it was.
-- Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it. While Nook cannot read one of your projects, it removes no label, because a task there may need it.
+- Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it. If the settings of a project cannot be read, the issues of its tasks keep their labels until they can, because a task there may need them. If its database cannot be read, every issue does.
 - If you turn `write_labels` off, Nook removes the labels that it set. If you turn `write` off, the comments and the labels stay as they are.
 - If GitHub refuses it, for example because the issue is locked, the task stays as it is. `nook status <task-id>` says why under `not on issue`, and so do the details when you open them. Nook tries again, after longer and longer pauses of up to ten minutes.

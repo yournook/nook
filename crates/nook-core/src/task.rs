@@ -258,6 +258,11 @@ pub struct LimitStop {
     /// When the agent stopped. What it told about its usage before that is old.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
+    /// Whether this is how the task ended last, so that a task in Error is there because of the
+    /// limit. A later run can end for another reason before its agent starts. A conversation in
+    /// which nothing happened does not count as an end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_last_end: bool,
 }
 
 /// A task as it is now, which [`fold`] derives from its events.

@@ -657,6 +657,17 @@ fn the_agent_of_an_older_daemon_asks_through_the_program_that_was_replaced() {
         "hook claude-code --limit-ms 20000 secret\n"
     );
     assert_eq!(stderr_of(&answer), message);
+    let mut at_end = machine.command(machine.installed());
+    at_end
+        .args(["hook", "claude-code", "--at-end", "--limit-ms", "20000"])
+        .env("NOOK_HOOK_DIR", machine.home.nook_dir())
+        .env("NOOK_HOOK_SECRET", "secret")
+        .stdin(fs::File::open(&input).expect("the input should open"));
+    let answer = at_end.output().expect("nook should run");
+    assert_eq!(
+        stdout_of(&answer),
+        "hook claude-code --limit-ms 20000 --at-end secret\n"
+    );
 
     // The replaced one does not ask itself without an end.
     fs::remove_file(machine.kept()).expect("the link should be removed");

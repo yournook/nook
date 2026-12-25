@@ -182,6 +182,13 @@ impl TaskGit {
         Ok(())
     }
 
+    /// Git in the same worktree and with the same Git directories, but with an index of its own
+    /// at `index`, so that both can be used at the same time.
+    pub(crate) fn with_index(&self, index: PathBuf) -> Result<Self, Error> {
+        let (git_dir, common_dir) = (self.git_dir.clone(), self.common_dir.clone());
+        Self::with_dirs(&self.worktree, git_dir, common_dir, index)
+    }
+
     /// Fails unless `branch` is checked out in the worktree.
     pub(crate) fn ensure_on_branch(&self, branch: &str) -> Result<(), Error> {
         let head = self.checked_out()?;
@@ -268,31 +275,28 @@ impl TaskGit {
     /// Adds every change in the worktree to the index, which has to hold `HEAD`, except
     /// what is `left_out` and not in `HEAD`.
     pub(crate) fn add_changes(&self, left_out: &LeftOut) -> Result<(), Error> {
-        self.add_with(left_out, |args| self.git(args))
-    }
-
-    /// [`add_changes`](Self::add_changes) with the calls that `git` makes.
-    fn add_with(&self, left_out: &LeftOut, git: impl Fn(&[&str]) -> Git) -> Result<(), Error> {
         let made = left_out.made_in(&self.worktree);
         let mut excluded = BTreeSet::new();
         if !made.is_empty() {
             // Only what is untracked and not ignored now, because Git fails if a pathspec,
             // even an excluding one, names an ignored file. The agent may have added it to
             // the `.gitignore`.
-            for file in git(&["ls-files", "--others", "--exclude-standard", "-z"]).entries()? {
+            let others = ["ls-files", "--others", "--exclude-standard", "-z"];
+            for file in self.git(others).entries()? {
                 let mut dirs = Path::new(&file).ancestors();
                 excluded.extend(dirs.find_map(|dir| made.get(dir)));
             }
         }
         // First what is tracked, which counts also in a directory that is left out.
-        git(&["add", "--update"]).run()?;
+        self.git(["add", "--update"]).run()?;
         // Git does not read what is excluded, which can be a lot.
         let excluded = excluded.into_iter().map(|path| {
             let mut pathspec = OsString::from(":(exclude,top,literal)");
             pathspec.push(path);
             pathspec
         });
-        git(&["add", "--all", "--", ":/"]).args(excluded).run()?;
+        let all = ["add", "--all", "--", ":/"];
+        self.git(all).args(excluded).run()?;
         self.leave_out(left_out.placed())
     }
 
@@ -326,7 +330,7 @@ impl TaskGit {
     /// Keeps the files of the worktree as they are now, without ignored ones and
     /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
-    /// repository, and every later command finds them there.
+    /// repository, and so does what every later command writes.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
@@ -338,21 +342,16 @@ impl TaskGit {
             .mode(0o700)
             .create(&objects)
             .map_err(|error| file_error(&objects, &error))?;
+        self.objects = Some(objects);
         let kept = (|| {
             self.read("HEAD")?;
-            let repository = alternate(&self.common_dir.join("objects"));
-            let git = |args: &[&str]| {
-                self.git(args)
-                    .env("GIT_OBJECT_DIRECTORY", &objects)
-                    .env(ALTERNATES, &repository)
-            };
-            self.add_with(left_out, git)?;
-            let tree = git(&["write-tree"]).text()?;
+            self.add_changes(left_out)?;
+            let tree = self.git(["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
         })();
-        if kept.is_ok() {
-            self.objects = Some(objects);
-        } else {
+        if kept.is_err()
+            && let Some(objects) = self.objects.take()
+        {
             remove_dir(&objects)?;
         }
         kept
@@ -613,7 +612,9 @@ impl TaskGit {
             ])
             .args(args);
         match &self.objects {
-            Some(objects) => git.env(ALTERNATES, alternate(objects)),
+            Some(objects) => git
+                .env("GIT_OBJECT_DIRECTORY", objects)
+                .env(ALTERNATES, alternate(&self.common_dir.join("objects"))),
             None => git,
         }
     }
@@ -625,7 +626,7 @@ impl Drop for TaskGit {
             tracing::warn!(%error, "could not delete the index of a task");
         }
         if let Some(Err(error)) = self.objects.as_deref().map(remove_dir) {
-            tracing::warn!(%error, "could not delete the files from before a conversation");
+            tracing::warn!(%error, "could not delete the files that were kept");
         }
     }
 }
@@ -694,7 +695,7 @@ fn remove(path: &Path) -> Result<(), Error> {
     }
 }
 
-fn remove_dir(path: &Path) -> Result<(), Error> {
+pub(crate) fn remove_dir(path: &Path) -> Result<(), Error> {
     match fs::remove_dir_all(path) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
         _ => Ok(()),

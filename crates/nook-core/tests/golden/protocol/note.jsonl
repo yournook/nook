@@ -7,6 +7,7 @@
   "data": {
     "text": "the docs\nare wrong",
     "is_cut": false,
-    "is_complete": true
+    "is_complete": true,
+    "before_sent_back": false
   }
 }

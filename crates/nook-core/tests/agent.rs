@@ -131,6 +131,7 @@ impl Fixture {
                 hooks: &self.hooks,
                 refs: &RefWatch::default(),
                 watch: &Watch::default(),
+                during: None,
             },
             cancel,
             std::future::ready(true),
@@ -367,6 +368,7 @@ fn note() -> AgentNote {
         text: "The docs are wrong.".to_owned(),
         is_cut: false,
         is_complete: true,
+        before_sent_back: false,
     }
 }
 

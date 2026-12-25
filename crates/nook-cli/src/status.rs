@@ -649,6 +649,10 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         if !rows.is_empty() {
             text += &section(&format!("told by the agent{of_run}"), &rows);
         }
+        if let Some(gates) = &run.gates_during {
+            let title = format!("gates before the agent{of_run} ended");
+            text += &section(&title, &[[one_line(&gates.describe())]]);
+        }
     }
     for run in runs {
         let Some(note) = &run.note else { continue };
@@ -876,6 +880,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
+    use nook_core::during::{GatesDuring, HearsGates};
     use nook_core::queue::Priority;
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
@@ -1052,10 +1057,12 @@ mod tests {
                 text: "look".to_owned(),
                 is_cut,
                 is_complete: true,
+                before_sent_back: false,
             }),
             issue: None,
             session: None,
             operations: Operations::default(),
+            gates_during: None,
         };
 
         let only = agent_sections(&[left(1, false)]);
@@ -1098,11 +1105,40 @@ mod tests {
             issue: None,
             session: None,
             operations: Operations::default(),
+            gates_during: None,
         };
         assert_eq!(
             agent_sections(&[run]),
             "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
              the variable AGENT_CONFIG\n"
+        );
+    }
+
+    #[test]
+    fn the_gates_that_sent_an_agent_back_are_shown_without_control_characters() {
+        let gates = GatesDuring {
+            hears: HearsGates::Yes,
+            sent_back: vec![vec!["a\u{1b}[2J".to_owned()], vec!["fmt".to_owned()]],
+            no_result: Vec::new(),
+        };
+        let run = AgentReport {
+            run: 1,
+            agent: "claude".to_owned(),
+            prompt: None,
+            agent_prompt: None,
+            resumed: false,
+            added: AgentExtended::default(),
+            fix: Vec::new(),
+            last_message: None,
+            note: None,
+            issue: None,
+            session: None,
+            operations: Operations::default(),
+            gates_during: Some(gates),
+        };
+        assert_eq!(
+            agent_sections(&[run]),
+            "\ngates before the agent ended\n  sent back 2 times by a\\u{1b}[2J; fmt\n"
         );
     }
 

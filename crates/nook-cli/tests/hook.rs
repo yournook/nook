@@ -1109,6 +1109,36 @@ fn an_operation_is_refused_unless_the_daemon_answers_as_it_should(cli: Cli) {
     assert_eq!(stdout_of(&allowed), "");
 }
 
+#[test]
+fn nothing_that_goes_wrong_keeps_an_agent_from_its_end() {
+    let home = TempHome::new();
+    let end = json!({ "hook_event_name": "Stop" });
+    let at_end = |message: &Value, args: &[&str]| {
+        let args = [&["--at-end"], args].concat();
+        let output = hook(Cli::ClaudeCode, &home, "s", &args, message);
+        (output.status.code(), stdout_of(&output))
+    };
+    // The agent would take 2 for a reason to go on.
+    let fails = (Some(1), String::new());
+    assert_eq!(at_end(&end, &[]), fails, "no daemon");
+    assert_eq!(at_end(&json!({}), &[]), fails, "an unknown message");
+    fake_daemon(&home, None);
+    assert_eq!(at_end(&end, &["--limit-ms", "200"]), fails, "no answer");
+    fake_daemon(&home, Some("nonsense"));
+    assert_eq!(at_end(&end, &[]), fails, "an unknown answer");
+
+    let allow = "{\"type\":\"operation_answered\",\"answer\":\"allow\"}";
+    fake_daemon(&home, Some(allow));
+    assert_eq!(at_end(&end, &[]), (Some(0), String::new()));
+    let refuse = "{\"type\":\"operation_answered\",\"answer\":\"refuse\",\"reason\":\"a\",\
+                  \"instead\":\"b\"}";
+    fake_daemon(&home, Some(refuse));
+    let (code, said) = at_end(&end, &[]);
+    assert_eq!(code, Some(0));
+    let said: Value = serde_json::from_str(&said).expect("it is JSON");
+    assert_eq!(said, json!({ "decision": "block", "reason": "a\n\nb" }));
+}
+
 fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     let home = TempHome::new();
     let hook = |variable: &str, input: Stdio| {

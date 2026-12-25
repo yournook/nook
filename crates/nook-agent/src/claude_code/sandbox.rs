@@ -220,6 +220,7 @@ mod tests {
                     ("PATH".into(), root.join("bin").into()),
                 ]),
                 conversation: Conversation::New("new"),
+                before_end: None,
                 temporary: Some(Temporary {
                     dir: &root.join("link/app/7"),
                     mark: ".mark",

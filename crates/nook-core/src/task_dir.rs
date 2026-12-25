@@ -3,8 +3,12 @@
 //! Every step gets it as `TMPDIR`. Without it, all tasks and all other programs of the user
 //! share one directory, and nothing there says which task made what. Nook removes only a
 //! directory with the file that names the task.
+//!
+//! The [trials](crate::trial) of a project share such a directory, in which each has one of its
+//! own. It is not in that of the trial, because it can have to stay longer.
 
 use std::ffi::CStr;
+use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -13,7 +17,7 @@ use rustix::fs::CWD;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::delete::{make_writable, remove_all, remove_others};
+use crate::delete::{Deletion, make_writable, remove_all};
 use crate::paths::NookDir;
 use crate::private;
 use crate::project::ProjectName;
@@ -29,17 +33,63 @@ const MARK_ENTRY: &CStr = c".nook-task";
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Mark {
     project: String,
-    task: TaskId,
+    /// 0 for the trial of the project, as in `NOOK_TASK_ID`.
+    task: u64,
 }
 
-/// Makes the directory of task `id` with its mark, or only what is missing. A program can have
+/// Whose directory it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Whose {
+    Task(TaskId),
+    /// That of the trials of the project, of which one runs at a time.
+    Trial,
+}
+
+impl From<TaskId> for Whose {
+    fn from(id: TaskId) -> Self {
+        Self::Task(id)
+    }
+}
+
+impl fmt::Display for Whose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Task(id) => write!(f, "task {id}"),
+            Self::Trial => f.write_str("the trial"),
+        }
+    }
+}
+
+impl Whose {
+    /// Its `NOOK_TASK_ID`.
+    pub(crate) fn number(self) -> u64 {
+        match self {
+            Self::Task(id) => id.get(),
+            Self::Trial => 0,
+        }
+    }
+
+    fn dir(self, nook: &NookDir, project: &ProjectName) -> PathBuf {
+        match self {
+            Self::Task(id) => nook.task_tmp(project, id),
+            Self::Trial => nook.trial_tmp(project),
+        }
+    }
+}
+
+/// Makes the directory of a task with its mark, or only what is missing. A program can have
 /// emptied the directory since the last run, or have made it read-only.
 ///
 /// # Errors
 ///
 /// Fails if something else is at its path, or if it cannot be written.
-pub(crate) fn create(nook: &NookDir, project: &ProjectName, id: TaskId) -> Result<PathBuf, Error> {
-    let dir = nook.task_tmp(project, id);
+pub(crate) fn create(
+    nook: &NookDir,
+    project: &ProjectName,
+    whose: impl Into<Whose>,
+) -> Result<PathBuf, Error> {
+    let whose = whose.into();
+    let dir = whose.dir(nook, project);
     let failed = |error| Error::failed(format!("could not prepare {}", dir.display()), error);
     private::create_dir(&dir).map_err(failed)?;
     if !is_dir(&dir) {
@@ -50,12 +100,12 @@ pub(crate) fn create(nook: &NookDir, project: &ProjectName, id: TaskId) -> Resul
     }
     make_writable(CWD, &dir).map_err(|error| failed(error.into()))?;
     // On a full disk, writing it again would only lose it.
-    if names(&dir, project, id) {
+    if names(&dir, project, whose) {
         return Ok(dir);
     }
     let mark = Mark {
         project: project.as_str().to_owned(),
-        task: id,
+        task: whose.number(),
     };
     let mark = serde_json::to_vec(&mark).expect("a name and a number are valid JSON");
     write_new(&dir.join(MARK), &mark).map_err(failed)?;
@@ -70,36 +120,56 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
     file.write_all(contents)
 }
 
-/// Removes the directory of task `id` with everything in it, and never follows a link in it.
-/// Returns whether nothing is left. A directory without the mark of this task stays, because it
-/// may not be Nook's.
+/// Removes the directory of a task with everything in it, and never follows a link in it.
+/// Returns `None` and removes nothing if it does not have the mark of this task, because it may
+/// not be Nook's.
+///
+/// If something cannot be deleted, the rest goes all the same. The mark goes last, so it is still
+/// there then, also if Nook is killed meanwhile, and the next call goes on.
+pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
+    let dir = whose.dir(nook, project);
+    let mut deletion = Deletion::default();
+    if fs::symlink_metadata(&dir).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+        return Some(deletion);
+    }
+    // Without permissions, not even its mark can be read.
+    let _ = make_writable(CWD, &dir);
+    if !names(&dir, project, whose) {
+        return None;
+    }
+    deletion.delete_others(&dir, MARK_ENTRY);
+    if deletion.left().is_none() {
+        deletion.delete(&dir);
+    }
+    Some(deletion)
+}
+
+/// Moves `dir`, which could not be deleted, into the directory of a task, so that its path is free
+/// and that [`remove`] tries again. Returns where it is.
 ///
 /// # Errors
 ///
-/// Fails if something in the directory cannot be deleted. The mark goes last, so it is still
-/// there, also if Nook is killed meanwhile, and the next call goes on.
-pub fn remove(nook: &NookDir, project: &ProjectName, id: TaskId) -> Result<bool, Error> {
-    let dir = nook.task_tmp(project, id);
-    let failed = |error| Error::failed(format!("could not delete {}", dir.display()), error);
-    match fs::symlink_metadata(&dir) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(true),
-        // Without permissions, not even its mark can be read.
-        Ok(found) if found.is_dir() => {
-            make_writable(CWD, &dir).map_err(|error| failed(error.into()))?;
-        }
-        _ => {}
-    }
-    if !names(&dir, project, id) {
-        return Ok(false);
-    }
-    remove_others(&dir, MARK_ENTRY)
-        .and_then(|()| remove_all(&dir))
-        .map_err(failed)?;
-    Ok(true)
+/// Fails if the directory of the task cannot be prepared, or if `dir` cannot be moved.
+pub(crate) fn take_in(
+    nook: &NookDir,
+    project: &ProjectName,
+    whose: Whose,
+    dir: &Path,
+) -> Result<PathBuf, Error> {
+    let failed = |error| Error::failed(format!("could not move {}", dir.display()), error);
+    // A directory that is not writable cannot be moved to another one.
+    make_writable(CWD, dir).map_err(|error| failed(error.into()))?;
+    let own = create(nook, project, whose)?;
+    // What an earlier worktree of the task left can still be there.
+    let is_free = |place: &PathBuf| fs::symlink_metadata(place).is_err();
+    let mut places = (1..).map(|number| own.join(format!(".nook-left-{number}")));
+    let place = places.find(is_free).expect("there is always another one");
+    fs::rename(dir, &place).map_err(failed)?;
+    Ok(place)
 }
 
-/// Whether `dir` is a directory and no link, and has a mark that names task `id`.
-fn names(dir: &Path, project: &ProjectName, id: TaskId) -> bool {
+/// Whether `dir` is a directory and no link, and has a mark that says that it is of `whose`.
+fn names(dir: &Path, project: &ProjectName, whose: Whose) -> bool {
     let mark = dir.join(MARK);
     let is_file = fs::symlink_metadata(&mark).is_ok_and(|mark| mark.is_file());
     if !is_dir(dir) || !is_file {
@@ -107,7 +177,7 @@ fn names(dir: &Path, project: &ProjectName, id: TaskId) -> bool {
     }
     let mark = fs::read(&mark).ok();
     let mark: Option<Mark> = mark.and_then(|mark| serde_json::from_slice(&mark).ok());
-    mark.is_some_and(|mark| mark.project == project.as_str() && mark.task == id)
+    mark.is_some_and(|mark| mark.project == project.as_str() && mark.task == whose.number())
 }
 
 /// Whether `path` itself is a directory, and no link to one.
@@ -145,8 +215,10 @@ mod tests {
             create(&self.nook, &self.project, self.id).unwrap()
         }
 
+        /// Whether nothing is left.
         fn remove(&self) -> bool {
-            remove(&self.nook, &self.project, self.id).unwrap()
+            let removed = remove(&self.nook, &self.project, self.id.into());
+            removed.is_some_and(|removed| removed.left().is_none())
         }
 
         /// A directory of the user with a file in it.
@@ -183,6 +255,7 @@ mod tests {
         for mark in [
             r#"{"project":"app","task":8}"#,
             r#"{"project":"web","task":7}"#,
+            r#"{"project":"app","task":0}"#,
             "x",
         ] {
             fs::write(dir.join(MARK), mark).unwrap();
@@ -233,6 +306,20 @@ mod tests {
         fs::write(of_the_project, "x").unwrap();
 
         assert!(!fixture.remove());
+    }
+
+    #[test]
+    fn a_file_in_place_of_the_directory_stays_as_it_is() {
+        let fixture = Fixture::new();
+        let dir = fixture.create();
+        assert!(fixture.remove());
+        fs::write(&dir, "x").unwrap();
+        set_mode(&dir, 0o444);
+
+        assert!(!fixture.remove());
+
+        let mode = fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o444);
     }
 
     fn set_mode(path: &Path, mode: u32) {
@@ -294,20 +381,37 @@ mod tests {
         let dir = fixture.create();
         let locked = dir.join("locked");
         fs::write(&locked, "x").unwrap();
-        let set = |flag| {
-            let mut command = std::process::Command::new("/usr/bin/chflags");
-            let ran = crate::spawn::output(command.arg(flag).arg(&locked));
-            assert!(ran.unwrap().status.success());
-        };
-        set("uchg");
+        fs::write(dir.join("other"), "x").unwrap();
+        let locked = nook_test_support::Locked::new(&dir, &locked);
 
-        let removed = remove(&fixture.nook, &fixture.project, fixture.id);
-        let is_marked = names(&dir, &fixture.project, fixture.id);
-        set("nouchg");
+        assert!(!fixture.remove());
 
-        removed.unwrap_err();
-        assert!(is_marked);
+        assert!(names(&dir, &fixture.project, fixture.id.into()));
+        assert!(!dir.join("other").exists());
+        drop(locked);
         assert!(fixture.remove());
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn what_is_taken_in_gets_a_place_of_its_own_and_goes_with_the_directory() {
+        let fixture = Fixture::new();
+        let worktree = fixture.home.path().join("worktree");
+        let take_in = |whose| take_in(&fixture.nook, &fixture.project, whose, &worktree);
+        take_in(Whose::Trial).expect_err("there is nothing yet");
+        for number in ["1", "2"] {
+            fs::create_dir(&worktree).unwrap();
+            fs::write(worktree.join("file"), number).unwrap();
+            set_mode(&worktree, 0o500);
+
+            let place = take_in(fixture.id.into()).unwrap();
+
+            assert!(!worktree.exists());
+            assert_eq!(fs::read_to_string(place.join("file")).unwrap(), number);
+        }
+
+        assert!(fixture.remove());
+        let tmp = fixture.nook.task_tmp(&fixture.project, fixture.id);
+        assert!(!tmp.exists());
     }
 }

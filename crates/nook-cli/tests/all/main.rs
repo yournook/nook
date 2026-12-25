@@ -54,6 +54,8 @@ mod issues;
 mod judgment;
 #[path = "../left.rs"]
 mod left;
+#[path = "../leftovers.rs"]
+mod leftovers;
 #[path = "../licenses.rs"]
 mod licenses;
 #[path = "../made.rs"]

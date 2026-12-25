@@ -162,13 +162,16 @@ pub(crate) fn is_link_to(path: &Path, target: &Path) -> bool {
 /// not in there, so that git does not have to be forced. They are deleted for good after it,
 /// or put back if it fails or one of them cannot be moved. A link is moved and deleted
 /// itself; its target is not touched.
+///
+/// `remove` gets those of `paths` that are still in there, because the system does not permit to
+/// move them, such as a file in a read-only directory.
 pub(crate) fn set_aside(
     worktree: &Path,
     paths: &[PathBuf],
-    remove: impl FnOnce() -> Result<(), Error>,
+    remove: impl FnOnce(&[PathBuf]) -> Result<(), Error>,
 ) -> Result<(), Error> {
     if paths.is_empty() {
-        return remove();
+        return remove(&[]);
     }
     let mut dir = worktree.as_os_str().to_owned();
     // A branch name cannot contain `~`, so no worktree has this path.
@@ -193,15 +196,21 @@ pub(crate) fn set_aside(
         .create(&dir)
         .map_err(|error| failed(&dir, error))?;
     let mut moved = Vec::new();
+    let mut stuck = Vec::new();
     let removed = paths
         .iter()
         .try_for_each(|path| {
             let aside = dir.join(moved.len().to_string());
-            fs::rename(worktree.join(path), &aside).map_err(|error| failed(path, error))?;
-            moved.push((aside, path));
+            match fs::rename(worktree.join(path), &aside) {
+                Ok(()) => moved.push((aside, path)),
+                Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                    stuck.push(path.clone());
+                }
+                Err(error) => return Err(failed(path, error)),
+            }
             Ok(())
         })
-        .and_then(|()| remove());
+        .and_then(|()| remove(&stuck));
     if removed.is_ok() {
         // `remove_dir_all` removes a symlink itself and never follows it.
         if let Err(error) = fs::remove_dir_all(&dir) {
@@ -223,11 +232,28 @@ pub(crate) fn set_aside(
 mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
+    use std::path::PathBuf;
 
     use nook_test_support::TempHome;
 
     use super::set_aside;
     use crate::Error;
+
+    #[test]
+    fn a_file_that_is_not_there_any_more_stops_the_removal() {
+        let home = TempHome::new();
+        let worktree = home.path().join("nook-1");
+        fs::create_dir(&worktree).unwrap();
+        fs::write(worktree.join(".env"), "SECRET=1").unwrap();
+
+        let removed = set_aside(&worktree, &[".env".into(), "gone".into()], |_| {
+            panic!("nothing is removed")
+        });
+
+        let error = removed.unwrap_err().to_string();
+        assert!(error.starts_with("could not remove gone, "), "{error}");
+        assert!(worktree.join(".env").exists());
+    }
 
     #[test]
     fn only_the_owner_can_read_what_is_set_aside_and_it_comes_back_after_a_failure() {
@@ -239,7 +265,8 @@ mod tests {
         fs::create_dir(&aside).unwrap();
         fs::write(aside.join("left by a crash"), "").unwrap();
 
-        let removed = set_aside(&worktree, &[".env".into()], || {
+        let removed = set_aside(&worktree, &[".env".into()], |stuck| {
+            assert_eq!(stuck, Vec::<PathBuf>::new());
             assert!(!worktree.join(".env").exists());
             assert_eq!(fs::read_dir(&aside).unwrap().count(), 1);
             let mode = fs::metadata(&aside).unwrap().permissions().mode();

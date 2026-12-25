@@ -42,6 +42,7 @@ mod follow;
 mod interrupt;
 mod issue;
 mod issue_report;
+mod leftovers;
 mod note_issue;
 mod plan_issues;
 mod project;
@@ -128,6 +129,8 @@ struct Inner {
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
+    /// Wakes the one that looks for what tasks left behind, after a task was closed.
+    closed: Notify,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
@@ -246,6 +249,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
+            closed: Notify::new(),
             restart: Notify::new(),
             issues: Mutex::new(()),
         }))
@@ -340,9 +344,15 @@ impl Scheduler {
     /// Tells those who wait that a task may have ended, and starts queued tasks,
     /// because a slot may have become free during the pause, or one task fewer needs review.
     /// An update before a push may have waited for that too.
-    fn after_closing(&self, project: &ProjectName) {
+    ///
+    /// What the task left behind is looked for only if `is_closed`. That takes a while, and a
+    /// merged task that cannot be closed is tried again every minute.
+    fn after_closing(&self, project: &ProjectName, is_closed: bool) {
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
+        if is_closed {
+            self.0.closed.notify_one();
+        }
         self.start_queued_of_now(project);
     }
 
@@ -418,6 +428,11 @@ impl Scheduler {
                 "could not record how the task ended"
             );
         }
+        // A dropped task that was retried can have been dropped again. Nobody can go on with it
+        // before the controls are gone.
+        let id = task.id;
+        let state = self.with_store(&project, move |store| Ok(store.task(id)?.state));
+        let is_closed = state.await.is_ok_and(TaskState::is_closed);
         if let Some(running) = self.running().as_mut() {
             let key = (project.clone(), task.id);
             // A task that waits again because of a conflict can run again before this, with
@@ -427,6 +442,9 @@ impl Scheduler {
             if running.controls.get(&key).is_some_and(is_of_this_run) {
                 running.controls.remove(&key);
             }
+        }
+        if is_closed {
+            self.0.closed.notify_one();
         }
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();

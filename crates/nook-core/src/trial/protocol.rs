@@ -27,7 +27,7 @@ pub enum TrialProgress {
         /// Whether the client stopped it before its end.
         is_stopped: bool,
         /// What the steps started and what still runs, because it left their process
-        /// groups. Nook does not stop it, as after a task.
+        /// groups and works elsewhere. Nook does not stop it, as after a task.
         left: Vec<LeftProcess>,
     },
 }

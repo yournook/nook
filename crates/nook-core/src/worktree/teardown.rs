@@ -8,7 +8,9 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 
 use super::clean::{check_no_changes, remove_worktree};
+use super::protocol::Problems;
 use super::remove_listed;
+use super::rest::Keeper;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -46,8 +48,8 @@ pub struct Teardown<'a> {
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
-/// fails. Returns why it did not succeed, for the reason of the task. What it leaves in the
-/// worktree is deleted.
+/// fails. Returns why it did not succeed, and what of the worktree could not be deleted, for the
+/// reason of the task. What the teardown leaves in the worktree is deleted.
 ///
 /// The processes that the task left are stopped after the command, which may need them, and
 /// before the worktree goes, because they could write in it again.
@@ -69,28 +71,39 @@ pub(super) fn tear_down(
     task: &Task,
     untracked_prepared: &[PathBuf],
     teardown: Option<&Teardown<'_>>,
-) -> Result<Option<String>, Error> {
+) -> Result<Problems, Error> {
     let worktree = &task.worktree;
+    let keeper = teardown.map(|teardown| teardown.keeper(task));
+    let remove = || remove_worktree(repo, worktree, untracked_prepared, keeper);
+    let without_command = |left| Problems {
+        teardown_failure: None,
+        left,
+    };
     let Some(teardown) = teardown else {
-        remove_worktree(repo, worktree, untracked_prepared)?;
-        return Ok(None);
+        return remove().map(without_command);
     };
     if !worktree.exists() {
-        remove_worktree(repo, worktree, untracked_prepared)?;
+        let left = remove()?;
         let why = "the teardown did not run, because the directory of the worktree was gone";
-        return Ok(teardown.config.as_ref().map(|_| why.to_owned()));
+        let teardown_failure = teardown.config.as_ref().map(|_| why.to_owned());
+        return Ok(Problems {
+            teardown_failure,
+            left,
+        });
     }
     check_removable(worktree, untracked_prepared)?;
     let Some(config) = &teardown.config else {
         teardown.empty(store, task);
-        remove_worktree(repo, worktree, untracked_prepared)?;
-        return Ok(None);
+        return remove().map(without_command);
     };
-    let failure = teardown.run(config, store, task)?;
+    let teardown_failure = teardown.run(config, store, task)?;
     teardown.empty(store, task);
     // Everything of the task is committed, so only what the teardown left is lost.
-    remove_listed(repo, &["--force"], worktree)?;
-    Ok(failure)
+    let left = remove_listed(repo, &["--force"], worktree, keeper)?;
+    Ok(Problems {
+        teardown_failure,
+        left,
+    })
 }
 
 /// Fails if removing `worktree` by force could lose something, or would fail:
@@ -99,7 +112,10 @@ pub(super) fn tear_down(
 ///   changed it since the caller looked.
 /// - A submodule was filled in. Its commits may be nowhere else.
 /// - The user locked the worktree.
-fn check_removable(worktree: &Path, untracked_prepared: &[PathBuf]) -> Result<(), Error> {
+pub(super) fn check_removable(
+    worktree: &Path,
+    untracked_prepared: &[PathBuf],
+) -> Result<(), Error> {
     check_no_changes(worktree, &untracked_prepared.iter().cloned().collect())?;
     let refused = |why: &str| {
         Err(Error::other(format!(
@@ -191,55 +207,30 @@ impl Teardown<'_> {
         })
     }
 
-    /// Makes sure that nothing of `task` runs in its worktree, which goes now.
+    /// What takes the files of the worktree of `task` that cannot be deleted.
+    fn keeper(&self, task: &Task) -> Keeper<'_> {
+        Keeper {
+            nook: self.nook,
+            project: self.project,
+            whose: task.id.into(),
+        }
+    }
+
+    /// Makes sure that nothing of `task` runs in its worktree, which goes now, also if something
+    /// could not be stopped, because the user is done with the task.
     fn empty(&self, store: &EventStore, task: &Task) {
-        self.stop_left(store, task);
+        left::remove::stop_left(self.nook, self.project, store, task);
         Handle::current().block_on(left::stop::log_who_works_in(task));
     }
 
-    /// Stops the processes that `task` left, and returns whether nothing of it runs any more. If
-    /// that fails, the worktree goes all the same, because the user is done with the task.
-    fn stop_left(&self, store: &EventStore, task: &Task) -> bool {
-        let temporary = self.nook.task_tmp(self.project, task.id);
-        match Handle::current().block_on(left::stop::stop(store, task, &temporary)) {
-            Ok(going_on) => going_on.is_empty(),
-            Err(error) => {
-                tracing::warn!(
-                    error = describe(&error),
-                    "a task that ends left something running"
-                );
-                false
-            }
-        }
-    }
-
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, and the note that its setup has to run again. Does nothing if it is gone too.
-    ///
-    /// The temporary files stay while a process of the task goes on, or may do so. A server
-    /// that everything of the user shares, such as that of sccache, has their directory as its
-    /// `TMPDIR`, and without it, every later build through that server would fail. The mark
-    /// stays with them, so that they can be removed later.
+    /// files, unless a process [still needs them](left::remove::remove_temporary), and the note
+    /// that its setup has to run again. Does nothing if it is gone too.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
-        if !self.stop_left(store, task) {
-            tracing::info!(
-                task = %task.id,
-                dir = %self.nook.task_tmp(self.project, task.id).display(),
-                "kept the temporary files of the task, because a process that it started goes on \
-                 and may need them"
-            );
-            return;
-        }
-        match task_dir::remove(self.nook, self.project, task.id) {
-            Ok(true) => {}
-            Ok(false) => tracing::warn!(
-                task = %task.id,
-                "kept the temporary files of the task, because they lack its mark"
-            ),
-            Err(error) => tracing::warn!(error = describe(&error), "temporary files are left"),
-        }
+        let nothing_runs = left::remove::stop_left(self.nook, self.project, store, task);
+        left::remove::remove_temporary(self.nook, self.project, task.id.into(), nothing_runs);
     }
 }
 

@@ -819,6 +819,27 @@ So #497 keeps this directory, with its mark, while a process of the task goes on
 processes cannot be listed. By default, the server of `sccache` ends after 10 minutes without
 work, and the daemon of Gradle after 3 hours. #498 removes the directory after that.
 
+#498 looks for the rest of closed tasks, and of tasks that have ended and whose worktree is gone:
+when the daemon starts, after each task that was closed, and every 24 hours. It lists the
+processes once for all tasks, and each task that has something goes through the steps of #497,
+under the lock of its project. It asks `lsof` about every process, with the same limit of 20 s,
+to name in the log who still works in a worktree that is gone. When the daemon stops, nothing
+waits for this, and the next one looks at its start. A trial of the gates has the same rules, with
+`NOOK_TASK_ID=0`. Its records go with it, so the names of the processes that its steps left are
+kept in `~/.nook/projects/<project>/trial-left.json` while one goes on. If the records cannot be
+read, this file says so with the ID of the boot, and the temporary files stay until the computer
+starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
+because a server of an earlier one can still use the files there. All of them go together once
+nothing of the trials runs.
+
+A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
+moved. `git worktree remove` fails then, and has forgotten the worktree all the same. So the rest
+is moved to `.nook-left-<number>` in the directory for the temporary files of the task, and each
+look tries it again. If the daemon is killed before that, the rest is still at the path of the
+worktree. A drop or a clean then closes the task and names the directory, but does not delete it:
+Git also forgets a worktree while its disk is away, and then it can have work that was never
+committed.
+
 Before it stops any, #497 asks `lsof` only about the processes of the task:
 `lsof -w -b -a -p <pids> -d cwd -Fpn`. Asked about every process of the user, it can hang on a
 network drive that has nothing to do with the task. #497 does that only afterwards, to name in the

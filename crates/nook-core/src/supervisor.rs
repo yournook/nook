@@ -504,14 +504,15 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Waits until no process is left in the group `pgid`, which a shutdown has taken over from
-    /// [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
+    /// Waits until no process of the group `pgid` can do anything anymore, which a shutdown has
+    /// taken over from [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
     pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
         let Some(group) = ProcessGroup::orphan(pgid) else {
             return;
         };
-        while self.is_stopping() && !group.is_gone() {
-            sleep(POLL_INTERVAL).await;
+        while self.is_stopping() && group.may_run() {
+            // Longer than for the other waits, because this lists all processes.
+            sleep(10 * POLL_INTERVAL).await;
         }
     }
 
@@ -654,6 +655,22 @@ mod tests {
                 .to_string(),
             "the daemon is stopping and accepts no new processes"
         );
+    }
+
+    #[tokio::test]
+    async fn a_process_that_nobody_reaps_does_not_hold_up_what_is_left_to_the_shutdown() {
+        let supervisor = Supervisor::new();
+        supervisor.shutdown().await.unwrap();
+        let mut command = std::process::Command::new("true");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut exited = crate::spawn::spawn_blocking(&mut command).unwrap();
+
+        let wait = supervisor.left_to_shutdown(exited.id());
+        let waited = tokio::time::timeout(Duration::from_secs(30), wait).await;
+
+        assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
+        exited.wait().unwrap();
+        waited.expect("it does nothing anymore");
     }
 
     /// The computer can shut down and end the processes itself, before the supervisor does.

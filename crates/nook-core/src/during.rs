@@ -443,15 +443,16 @@ impl Beside<'_> {
         let timeout = gate.timeout.min(left);
         let (supervisor, over) = (self.supervisor, self.over());
         let ended = step::run(supervisor, store, task.id, command, timeout, over).await?;
-        // Also if it began only after the gate had ended.
-        if self.supervisor.is_stopping() {
-            return Ok(Found::Stop);
-        }
+        // Also in a shutdown, which may have begun only after that.
         if let Err(error) = ended.stopped {
             let gate = &gate.name;
             let what =
                 format!("could not stop the gate {gate:?}, which ran before the agent ended");
             self.goes_on = Some(Error::failed(what, error));
+            return Ok(Found::Stop);
+        }
+        // Also if it began only after the gate had ended.
+        if self.supervisor.is_stopping() {
             return Ok(Found::Stop);
         }
         self.record_agent(store, agent)?;
@@ -1412,6 +1413,41 @@ mod tests {
             last.beside,
             Some(agent.pgid),
             "the next daemon has to know it"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_gate_that_cannot_be_stopped_is_named_also_if_the_daemon_ends_meanwhile() {
+        let ending = Ending::new();
+        ending.record_group(1_000_000, None);
+        let gates = [gate("fmt", &hangs_stubbornly())];
+        let act = async |beside: &mut Beside<'_>| {
+            let supervisor = beside.supervisor;
+            let stay = async {
+                ending.wait_for("hangs").await;
+                let group = ending.groups().pop().unwrap().pgid;
+                let mut command = std::process::Command::new("true");
+                command.process_group(group.cast_signed());
+                // Nobody waits for it, so it never leaves the group.
+                let stays = crate::spawn::spawn_blocking(&mut command).unwrap();
+                tokio::time::pause();
+                tokio::time::advance(LIMIT).await;
+                // Now the gate gets the time that a group has to end.
+                sleep(Duration::from_secs(1)).await;
+                supervisor.shutdown().await.unwrap_err();
+                stays
+            };
+            let (answer, mut stays) = tokio::join!(beside.answer(None), stay);
+            tokio::time::resume();
+            stays.wait().unwrap();
+            assert_eq!(answer.unwrap(), Answer::Allow);
+            beside.goes_on.take().map(|error| error.to_string())
+        };
+        let goes_on = ending.beside(&gates, LIMIT, 0, false, act).await;
+        let goes_on = goes_on.expect("the error is kept");
+        assert!(
+            goes_on.starts_with("could not stop the gate \"fmt\", "),
+            "{goes_on}"
         );
     }
 

@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 use std::{fmt, io, mem, thread};
 
 use anyhow::{Error, bail};
-use nook_client::{Attempt, Connection, START_TIMEOUT};
-use nook_core::paths::NookDir;
+use nook_client::{Address, Attempt, Connection, START_TIMEOUT};
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;
 use crate::space::ToFollow;
+use crate::waits::{Rest, Waits};
 
 /// How long to wait before the daemon is tried again.
 const RETRY: Duration = Duration::from_millis(500);
@@ -26,7 +26,12 @@ const RETRY: Duration = Duration::from_millis(500);
 /// every other way to connect in this crate.
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
-    nook: NookDir,
+    daemon: Address,
+    /// The requests of all threads that have no answer yet.
+    pub(crate) waits: Waits,
+    /// Only for a daemon on another machine. It holds back what the user asks for too, which
+    /// gets the last failure at once.
+    rest: Option<Arc<Mutex<Rest>>>,
     /// How long a thread waits for a daemon that says nothing, during the handshakes of others
     /// and its own. It begins again when the daemon answers another thread.
     patience: Duration,
@@ -58,9 +63,12 @@ enum Heard {
 }
 
 impl Access {
-    pub(crate) fn new(nook: NookDir) -> Self {
+    pub(crate) fn new(daemon: impl Into<Address>) -> Self {
+        let daemon = daemon.into();
         Self {
-            nook,
+            waits: Waits::default(),
+            rest: matches!(daemon, Address::Ssh(_)).then(Arc::default),
+            daemon,
             patience: START_TIMEOUT,
             handshakes: Arc::default(),
         }
@@ -97,6 +105,9 @@ impl Access {
                     found
                 }
                 Handshakes::None => {
+                    if let Some(failure) = self.rest().and_then(|it| it.failure(Instant::now())) {
+                        return failure.map(|()| Tried::Nothing).map_err(Error::msg);
+                    }
                     *handshakes = Handshakes::One(Vec::new());
                     drop(handshakes);
                     return self.shake_hands(left);
@@ -118,7 +129,7 @@ impl Access {
     /// lost a part of its time before.
     fn shake_hands(&self, limit: Duration) -> anyhow::Result<Tried> {
         #[expect(clippy::disallowed_methods, reason = "this is the only way")]
-        let attempt = nook_client::attempt_within(&self.nook, limit);
+        let attempt = nook_client::attempt_within(&self.daemon, limit);
         let tried = attempt.map(|attempt| match attempt {
             Attempt::Ready(ready) => Tried::Ready(ready),
             Attempt::NotRunning | Attempt::Stopping => Tried::Nothing,
@@ -128,6 +139,14 @@ impl Access {
             Ok(Tried::OtherVersion) => Handshakes::NoMore,
             _ => Handshakes::None,
         };
+        if let Some(mut rest) = self.rest() {
+            let failure = match &tried {
+                Ok(Tried::Ready(_) | Tried::OtherVersion) => None,
+                Ok(Tried::Nothing) => Some(Ok(())),
+                Err(error) => Some(Err(format!("{error:#}"))),
+            };
+            rest.after(failure, Instant::now());
+        }
         let gave_up_early = limit < self.patience && tried.as_ref().is_err_and(is_timeout);
         let before = mem::replace(&mut *self.handshakes(), next);
         if let Handshakes::One(waiting) = before {
@@ -146,6 +165,11 @@ impl Access {
 
     fn handshakes(&self) -> MutexGuard<'_, Handshakes> {
         { self.handshakes.lock() }.unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn rest(&self) -> Option<MutexGuard<'_, Rest>> {
+        let rest = self.rest.as_ref()?;
+        Some(rest.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
@@ -328,6 +352,7 @@ mod tests {
     use super::{Access, Handshakes, Heard, OtherVersion, follow, is_removed};
     use crate::fixtures::{FakeDaemon, greet, name, of_another_version, project, welcome};
     use crate::space::ToFollow;
+    use crate::waits::Rest;
 
     /// Long enough for every machine. A test that passes does not wait for it.
     const LONG: Duration = Duration::from_secs(60);
@@ -456,6 +481,37 @@ mod tests {
             assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
         }
         assert_nobody_else_connected(&listener);
+    }
+
+    #[test]
+    fn another_machine_gets_a_rest_after_a_failure_and_none_after_a_success() {
+        let (_home, listener, local) = silent_daemon();
+        let access = Access {
+            rest: Some(Arc::default()),
+            ..local
+        };
+        let failed = connect(&access);
+        greet(listener.accept().unwrap().0, &Response::Pong);
+        let why = failed.recv_timeout(LONG).unwrap().unwrap_err();
+        // It does not depend on how long this test takes.
+        let far = Instant::now() + LONG;
+        access.rest().unwrap().after(Some(Err(why.clone())), far);
+
+        assert_eq!(access.connect().unwrap_err().to_string(), why);
+        assert_nobody_else_connected(&listener);
+
+        listener.set_nonblocking(false).unwrap();
+        *access.rest().unwrap() = Rest::default();
+        for _ in 0..2 {
+            let came = connect(&access);
+            greet(listener.accept().unwrap().0, &welcome());
+            assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
+        }
+        let came = connect(&access);
+        drop(listener.accept().unwrap());
+        let gone = "the daemon does not run";
+        assert_eq!(came.recv_timeout(LONG).unwrap(), Err(gone.to_owned()));
+        assert!(access.rest().unwrap().failure(Instant::now()).is_some());
     }
 
     #[test]

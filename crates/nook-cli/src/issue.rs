@@ -8,9 +8,9 @@ use anyhow::bail;
 use clap::Subcommand;
 use nook_core::protocol::{Request, Response};
 
-use nook_client as client;
+use nook_client::{self as client, Address};
 
-use crate::status::{issues_text, rows};
+use crate::status::{issues_text, name_commands, rows};
 use crate::{Here, terminal};
 
 #[derive(Debug, Clone, Copy, Subcommand)]
@@ -32,22 +32,23 @@ pub enum IssueCommand {
     Agree(agree::AgreeArgs),
 }
 
-pub fn run(command: IssueCommand) -> anyhow::Result<()> {
+pub fn run(daemon: &Address, command: IssueCommand) -> anyhow::Result<()> {
     match command {
-        IssueCommand::Sync => sync(),
-        IssueCommand::Agree(args) => agree::agree(args),
+        IssueCommand::Sync => sync(daemon),
+        IssueCommand::Agree(args) => agree::agree(daemon, args),
     }
 }
 
-fn sync() -> anyhow::Result<()> {
-    let mut here = Here::open()?;
+fn sync(daemon: &Address) -> anyhow::Result<()> {
+    let mut here = Here::open(daemon)?;
     let request = Request::SyncIssues {
         project: here.name(),
     };
-    let (issues, tasks) = match here.connection.request(&request)? {
+    let (mut issues, tasks) = match here.connection.request(&request)? {
         Response::IssuesSynced { issues, tasks } => (issues, tasks),
         other => return Err(client::unexpected(other)),
     };
+    name_commands(daemon, &mut issues);
     let now = SystemTime::now();
     let tasks = if tasks.is_empty() {
         "no task changed\n".to_owned()

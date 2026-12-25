@@ -11,8 +11,8 @@ use std::path::Path;
 use anyhow::bail;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Subcommand};
-use nook_client as client;
 use nook_client::text::{lines, one_line};
+use nook_client::{self as client, Address};
 use nook_core::dependency;
 use nook_core::event::Verdict;
 use nook_core::limit::{self, GateLimit};
@@ -280,12 +280,12 @@ pub enum TaskCommand {
     },
 }
 
-/// Carries out `command` on the project of the current directory.
-pub fn run(command: TaskCommand) -> anyhow::Result<()> {
+/// Has `daemon` carry out `command` on the project of the current directory.
+pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     if matches!(command, TaskCommand::Attach { .. }) {
         session::ensure_terminal()?;
     }
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let project = here.name();
     match command {
         TaskCommand::Attach { task_id } => return session::attach(here, task_id),

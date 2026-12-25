@@ -6,8 +6,8 @@ use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use anyhow::{Context, anyhow, bail};
-use nook_client as client;
 use nook_client::text::one_line;
+use nook_client::{self as client, Address};
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
@@ -36,7 +36,7 @@ struct Created<'a> {
 
 /// Creates the tasks of the file at `path`, all or none, and prints the ID of each. Shows
 /// them first and asks, if there is a terminal and `options` do not say otherwise.
-pub(super) fn run(path: &Path, options: Options) -> anyhow::Result<()> {
+pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Result<()> {
     let shown = one_line(&path.to_string_lossy());
     let text = fs::read_to_string(path).with_context(|| format!("could not read {shown}"))?;
     let file = TaskFile::parse(&text);
@@ -46,7 +46,7 @@ pub(super) fn run(path: &Path, options: Options) -> anyhow::Result<()> {
         }
         return Err(refusal(&shown, &file, Vec::new()));
     }
-    let mut here = Here::open()?;
+    let mut here = Here::open(daemon)?;
     let asks =
         !options.yes && !options.json && io::stdin().is_terminal() && io::stdout().is_terminal();
     if asks || !file.is_valid() {

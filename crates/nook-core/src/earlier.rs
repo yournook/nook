@@ -31,6 +31,7 @@ use crate::start::{commit_tree, merge};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use event::{BuiltOn, Taken, Update, UpdateConflict};
+use taken::keeps_changes_of;
 
 /// An earlier task whose changes the branch of a task has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,6 +251,7 @@ pub(crate) fn update(
         if !is_on_top {
             old.clone_into(&mut built_on.start);
         }
+        ensure_kept(repo, id, &built_on, recorded)?;
         return Ok(Merged::To(Update {
             commit: commit.to_owned(),
             merged: commit.to_owned(),
@@ -273,6 +275,35 @@ pub(crate) fn update(
         merged: commit_tree(repo, id, &merged.tree, parents)?,
         built_on,
     }))
+}
+
+/// Fails if the start of `built_on` has a commit of an earlier task that is not `recorded` for the
+/// task `id`, but not its changes. Git merges no commit a second time, so an update cannot bring
+/// them back.
+fn ensure_kept(
+    repo: &Path,
+    id: TaskId,
+    built_on: &BuiltOn,
+    recorded: &BuiltOn,
+) -> Result<(), Error> {
+    for taken in &built_on.of {
+        let before = { recorded.of.iter() }.find(|it| it.task == taken.task);
+        let before = before.and_then(|before| before.commit.as_deref());
+        let Some(commit) = { taken.commit.as_deref() }.filter(|now| Some(*now) != before) else {
+            continue;
+        };
+        // After a squash, the start has the changes and not the commit.
+        if is_ancestor(repo, commit, &built_on.start)?
+            && !keeps_changes_of(repo, &built_on.start, commit, before)?
+        {
+            let earlier = taken.task;
+            return Err(Error::other(format!(
+                "task {id} has the last commit of task {earlier}, but an update took its changes \
+                 away before, and Git does not merge them again; commit them anew in task {earlier}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl Push<'_> {
@@ -843,6 +874,36 @@ mod tests {
         let made = repo.update_from(&repo.second, &mine, &recorded).unwrap();
         assert_eq!(made.merged, mine);
         assert_eq!(made.built_on, repo.built_on(&recorded.start));
+    }
+
+    /// Task 1 undid its last commit, an update took it away, and task 1 brought it back.
+    #[test]
+    fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
+        let repo = Fixture::new();
+        let tree = format!("{}^{{tree}}", repo.first);
+        let (first, second) = (&*repo.first, &*repo.second);
+        let commit = [
+            "commit-tree",
+            &tree,
+            "-p",
+            first,
+            "-p",
+            second,
+            "-m",
+            "undone",
+        ];
+        let start = repo.repo.git(&commit);
+        repo.repo.git(&["checkout", "-q", "--detach", &start]);
+        let mine = repo.repo.write("added", "x\n").commit("mine");
+        let mut recorded = repo.built_on(&start);
+        recorded.of[0].commit = Some(repo.first.clone());
+
+        let built_on = repo.built_on(&start);
+        let refused = update(repo.repo.path(), id(2), built_on, &mine, &recorded);
+
+        let says = "task 2 has the last commit of task 1, but an update took its changes away \
+                    before, and Git does not merge them again; commit them anew in task 1";
+        assert_eq!(refused.unwrap_err().to_string(), says);
     }
 
     #[test]

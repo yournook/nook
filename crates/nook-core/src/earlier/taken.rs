@@ -79,7 +79,9 @@ fn commit_in(
     let Some(now) = now.filter(|now| Some(now) != taken.commit.as_ref()) else {
         return Ok(taken.commit.clone());
     };
-    if !is_in(repo, &now, &[start])? || !keeps_changes_of(repo, start, &now)? {
+    if !is_in(repo, &now, &[start])?
+        || !keeps_changes_of(repo, start, &now, taken.commit.as_deref())?
+    {
         return Ok(taken.commit.clone());
     }
     let mut known: Vec<&str> = taken.commit.as_deref().into_iter().chain([&*now]).collect();
@@ -95,15 +97,34 @@ fn commit_in(
     }))
 }
 
-/// Whether the files of `start` come from those of `commit`, which is in its history. That is not
-/// so if a merge in between left them out, as an update does that takes away what an earlier task
-/// gave up.
-fn keeps_changes_of(repo: &Path, start: &str, commit: &str) -> Result<bool, Error> {
+/// Whether `start` has the changes of `commit`, which is in its history. That is not so if a merge
+/// in between left them out, as an update does that takes away what an earlier task gave up.
+/// `before` is a commit of the same task whose changes `start` has, if there is one.
+pub(super) fn keeps_changes_of(
+    repo: &Path,
+    start: &str,
+    commit: &str,
+    before: Option<&str>,
+) -> Result<bool, Error> {
     // With a path, Git follows only the parent of a merge that has the same files as the merge. It
     // leaves out a commit that changed nothing, so the last one that did stands for `commit`.
     let last = git(repo, ["rev-list", "-1", commit, "--", "."]).text()?;
     let kept = git(repo, ["rev-list", start, "--", "."]).text()?;
-    Ok(kept.lines().any(|kept| kept == last.trim()))
+    if kept.lines().any(|kept| kept == last.trim()) {
+        return Ok(true);
+    }
+    // Git also leaves out a commit whose changes the other parent of a merge had already, such as
+    // from a cherry-pick. Then the files that it changed are the same.
+    let Some(before) = before else {
+        return Ok(false);
+    };
+    let differing = |one: &str, other: &str| {
+        let args = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
+        git(repo, args).args([one, other]).entries()
+    };
+    let changed = differing(before, commit)?;
+    let others = differing(commit, start)?;
+    Ok(!changed.iter().any(|path| others.contains(path)))
 }
 
 /// The place in `commits` of the newest one that one of `heads` has: none of the others that they
@@ -443,6 +464,27 @@ mod tests {
             let mine = git.on(start, "mine");
             assert_eq!(git.taken(&mine, &recorded, &[], &[(1, &c2)]), None);
         }
+    }
+
+    /// Task 2 had the change of task 1 already when it merged the commit with it.
+    #[test]
+    fn a_newer_commit_counts_if_the_other_side_of_the_merge_had_the_same_changes() {
+        let git = Fixture::new();
+        let c1 = git.on(&git.base, "c1");
+        let c2 = git.on(&c1, "c2");
+        let picked = git.on(&git.on(&c1, "d1"), "c2");
+        let d2 = git.merge(&[&picked, &c2]);
+        let recorded = built_on(&c1, &[(1, &c1), (3, &c1)]);
+        let head = git.merge(&[&git.on(&c1, "mine"), &d2]);
+        let now = [(1, &*c2), (3, &*d2)];
+
+        let taken = git.taken(&head, &recorded, &[], &now);
+
+        assert_eq!(taken, Some(built_on(&d2, &[(1, &c2), (3, &d2)])));
+        // Nobody knows which files count if there was no commit of the task before.
+        let recorded = built_on(&c1, &[(1, ""), (3, &c1)]);
+        let taken = git.taken(&head, &recorded, &[], &now);
+        assert_eq!(taken, Some(built_on(&d2, &[(1, ""), (3, &d2)])));
     }
 
     #[test]

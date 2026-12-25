@@ -9,15 +9,20 @@
 mod common;
 
 use std::fmt::Write as _;
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::Shutdown;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::thread;
 
 use common::{LONG, StopDaemon, bash, repo, succeed};
+use nook_core::event::{Event, StateChanged};
+use nook_core::paths::NookDir;
+use nook_core::store::EventStore;
+use nook_core::task::{TaskId, TaskState};
+use nook_core::transition::Trigger;
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of, wait_until,
     wait_until_exists, write_executable,
@@ -331,6 +336,135 @@ fn go_down_to(terminal: &Terminal, text: &str) {
             Some(row) if row != before => Ok(()),
             _ => Err(terminal.screen_text()),
         });
+    }
+}
+
+/// The checks of a second run of task 1, recorded by the test as if a daemon had stopped during
+/// them and the next one ran them again. Nothing in Nook causes that yet.
+struct Restarted {
+    store: EventStore,
+    id: TaskId,
+    /// What the first run recorded. The checks of the second one record the same.
+    first: Vec<Event>,
+    /// The log directory of the second run.
+    logs: PathBuf,
+}
+
+impl Restarted {
+    /// Interrupts the checks while `lint` runs, and lets it run again. Call it while the daemon
+    /// runs, because one that starts ends the active tasks.
+    fn begin(fixture: &Fixture) -> Self {
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let project = "app".parse().expect("the name is valid");
+        let store = EventStore::open(&nook, &project).expect("the store should open");
+        let id = TaskId::new(1).expect("the ID is valid");
+        let events = store.events(id).expect("the events are read");
+        let mut restarted = Self {
+            store,
+            id,
+            first: events.into_iter().map(|recorded| recorded.event).collect(),
+            logs: fixture.home.nook_dir().join("projects/app/logs/1/run-2"),
+        };
+        restarted.change(TaskState::NeedsReview, Trigger::Recheck);
+        restarted.check_until_lint_runs("", "interrupted\n");
+        restarted.change(TaskState::Verifying, Trigger::ChecksRestarted);
+        restarted.check_until_lint_runs("pass-2/", "warned again\n");
+        restarted
+    }
+
+    /// Lets `test` pass, which comes first, and `lint` print `text`. Their logs are in `dir`.
+    fn check_until_lint_runs(&mut self, dir: &str, text: &str) {
+        self.repeat(|event| matches!(event, Event::ChecksPlanned(_)));
+        self.repeat(|event| matches!(event, Event::CheckStarted(it) if it.name == "test"));
+        self.write(&format!("{dir}check-1"), "tested\n");
+        self.repeat(|event| matches!(event, Event::CheckResult(it) if it.name == "test"));
+        self.repeat(|event| matches!(event, Event::CheckStarted(it) if it.name == "lint"));
+        self.write(&format!("{dir}check-2"), text);
+    }
+
+    /// Lets `lint` end as in the first run.
+    fn end(&mut self) {
+        self.repeat(|event| matches!(event, Event::CheckResult(it) if it.name == "lint"));
+        self.repeat(|event| matches!(event, Event::SignalsFound(_)));
+        self.change(TaskState::Verifying, Trigger::SignalsFound);
+    }
+
+    fn change(&mut self, from: TaskState, trigger: Trigger) {
+        let change = StateChanged::new(from, trigger, format!("moved by {trigger}"));
+        let change = change.expect("the change is allowed");
+        self.store.change_state(self.id, change).expect("recorded");
+    }
+
+    /// Records again the event of the first run that `is_it` names.
+    #[track_caller]
+    fn repeat(&mut self, is_it: impl Fn(&Event) -> bool) {
+        let event = self.first.iter().find(|event| is_it(event));
+        let (store, id) = (&mut self.store, self.id);
+        match event.expect("the first run recorded it").clone() {
+            Event::ChecksPlanned(planned) => store.record_checks_planned(id, planned),
+            Event::CheckStarted(started) => store.record_check_started(id, started),
+            Event::CheckResult(result) => store.record_check(id, result),
+            Event::SignalsFound(signals) => store.record_signals(id, signals),
+            other => panic!("no check records {other:?}"),
+        }
+        .expect("recorded");
+    }
+
+    /// Adds `text` to the standard output of `step`, and the name of the step to its standard
+    /// error.
+    fn write(&self, step: &str, text: &str) {
+        for (stream, text) in [("stdout", text), ("stderr", &format!("{step}\n"))] {
+            let path = self.logs.join(format!("{step}.{stream}"));
+            let dir = path.parent().expect("it is in a directory");
+            fs::create_dir_all(dir).expect("the directory should be created");
+            let file = OpenOptions::new().create(true).append(true).open(&path);
+            let written = file.and_then(|mut file| file.write_all(text.as_bytes()));
+            written.expect("the log is written");
+        }
+    }
+}
+
+#[test]
+fn checks_that_ran_again_after_the_daemon_stopped_are_shown_on_another_machine() {
+    let fixture = Fixture::new();
+    let _stop = fixture.daemon();
+    fixture.run_a_task();
+    let mut restarted = Restarted::begin(&fixture);
+
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, "do it");
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "warned again");
+    // The gate still runs, so the terminal UI follows its log.
+    restarted.write("pass-2/check-2", "and it goes on\n");
+    terminal.wait_for_text(LONG, "and it goes on");
+    let screen = terminal.screen_text();
+    assert!(!screen.contains("interrupted"), "{screen}");
+
+    restarted.end();
+    for args in [
+        &["status"][..],
+        &["status", "1"],
+        &["status", "1", "--json"],
+        &["task", "log", "1"],
+        &["task", "log", "1", "lint", "--stderr"],
+        &["task", "log", "1", "lint", "--follow"],
+        &["task", "log", "1", "lint", "--run", "1"],
+    ] {
+        fixture.assert_the_same(args);
+    }
+    let listed = fixture.nook(&["task", "log", "1"]);
+    let again = "test (run-2/pass-2/check-1)\nlint (run-2/pass-2/check-2)\n";
+    assert!(listed.ends_with(again), "{listed}");
+    assert!(!listed.contains("(run-2/check-"), "{listed}");
+    for (step, expected) in [
+        ("lint", "warned again\nand it goes on\n"),
+        ("run-2/pass-2/check-2", "warned again\nand it goes on\n"),
+        ("test", "tested\n"),
+        ("check-2", "one warning\n"),
+    ] {
+        let log = fixture.nook(&["task", "log", "1", step]);
+        assert_eq!(log, expected, "{step}");
     }
 }
 

@@ -6,7 +6,7 @@ use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::config::{Agent, Gate, LoadedConfig, Protect, RiskRule, Worktree};
+use crate::config::{Agent, Gate, LoadedConfig, Protect, RetryRule, RiskRule, Worktree};
 use crate::event::Event;
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -34,6 +34,10 @@ pub struct ConfigRecorded {
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes the task on its own when it has passed.
     pub auto_pull_request: bool,
+    /// Which failures Nook retries by itself, and how often. The one that was recorded first
+    /// counts for every run of the task.
+    #[serde(default, skip_serializing_if = "RetryRule::is_off")]
+    pub retry: RetryRule,
     /// How the worktree was prepared. After a retry that prepared it again, `copy`
     /// and `shared` also name what an earlier run had put there.
     pub worktree: Worktree,
@@ -54,6 +58,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
             forbid: config.forbid.clone(),
             risk: config.risk.clone(),
             auto_pull_request: config.auto_pull_request,
+            retry: config.retry.clone(),
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
         }
@@ -84,7 +89,9 @@ pub(crate) mod samples {
     use nook_shell::{DefaultRule, Rule, Rules};
 
     use super::ConfigRecorded;
-    use crate::config::{Agent, ConfigFile, Gate, OnFail, Protect, RiskLevel, RiskRule, Worktree};
+    use crate::config::{
+        Agent, ConfigFile, Failure, Gate, OnFail, Protect, RetryRule, RiskLevel, RiskRule, Worktree,
+    };
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -132,6 +139,11 @@ pub(crate) mod samples {
                 file: ConfigFile::Home,
             }],
             auto_pull_request: true,
+            retry: RetryRule {
+                max: 2,
+                wait: Duration::from_mins(1),
+                on: vec![Failure::Check, Failure::Timeout],
+            },
             worktree: Worktree {
                 base: Some("main".to_owned()),
                 setup: None,

@@ -57,7 +57,7 @@ impl Scheduler {
                 let retry = start_over(task, history, agent, prompt.as_deref())?;
                 Ok(Again {
                     reason: "the user asked for a retry".to_owned(),
-                    runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit)),
+                    runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), false),
                 })
             })
         })

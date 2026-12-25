@@ -1,0 +1,11 @@
+{
+  "type": "event",
+  "seq": 34,
+  "task": 7,
+  "recorded_at_ms": 1700000000034,
+  "kind": "start_failed",
+  "data": {
+    "why": "auto_retry",
+    "detail": "the worktree is gone"
+  }
+}

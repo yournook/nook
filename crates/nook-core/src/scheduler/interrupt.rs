@@ -93,51 +93,36 @@ fn not_stoppable(id: TaskId, state: TaskState) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::time::Duration;
+    use tokio::sync::watch;
+    use tokio::task::spawn_blocking;
 
-    use nook_test_support::{FakeAgent, Step, TempHome};
-    use tokio::time::timeout;
+    use crate::changes;
+    use crate::scheduler::Controls;
+    use crate::scheduler::fixture::{App, DO_NOTHING};
+    use crate::terminal;
 
-    use crate::lock::ProjectLock;
-    use crate::scheduler::fixture::App;
-    use crate::task::TaskState;
-
-    /// A run records the Error of its agent before it compares the refs, which needs the
-    /// lock of the project. So the lock holds the run where the task has ended and its
-    /// controls are still there.
+    /// The controls of a run are removed a moment after its end is recorded. Here they are put
+    /// back, which stands for that moment.
     #[tokio::test]
     async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there() {
-        let home = TempHome::new();
-        let gate = home.path().join("gate");
-        let agent = FakeAgent::new()
-            .step(Step::WaitForFile(gate.clone()))
-            .exit(1)
-            .write_to(home.path());
-        let nook_toml = format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            agent.path().display()
-        );
-        let app = App::in_home(home, &nook_toml);
+        let app = App::new(&DO_NOTHING.replacen("\"true\"", "\"false\"", 1));
         let (scheduler, project) = (&app.scheduler, &app.project);
         let store = app.open_store();
-        let mut recorded = scheduler.0.stores.subscribe();
-        let mut reach = async |id, state| {
-            let reached = async {
-                while store.task(id).unwrap().state != state {
-                    recorded.changed().await.unwrap();
-                }
-            };
-            let in_time = timeout(Duration::from_secs(60), reached).await.is_ok();
-            assert!(in_time, "not {state}: {:?}", store.task(id).unwrap());
-        };
         let id = app.request().await;
-        // The refs to compare with are read by then, so the lock is free.
-        reach(id, TaskState::Running).await;
-        let lock = ProjectLock::acquire(&app.nook.project_lock(project)).unwrap();
-        fs::write(gate, "").unwrap();
-        reach(id, TaskState::Error).await;
+        scheduler.wait(project, id).await.unwrap();
+        let (waits, name) = (scheduler.clone(), project.clone());
+        let over = spawn_blocking(move || waits.wait_until_over(&name, id));
+        over.await.unwrap().unwrap();
+        let (interrupt, interrupted) = watch::channel(false);
+        let controls = Controls {
+            interrupt,
+            terminal: terminal::channel().1,
+            changes: changes::Shared::default(),
+            takes_slot: true,
+        };
+        if let Some(running) = scheduler.running().as_mut() {
+            running.controls.insert((project.clone(), id), controls);
+        }
         let events = store.events(id).unwrap();
 
         let stopped = scheduler.stop(project, id).await;
@@ -148,16 +133,7 @@ mod tests {
                 "task {id} is error; only a preparing, running, or verifying task can be stopped"
             )
         );
-        let key = (project.clone(), id);
-        let interrupted = scheduler.running().as_ref().and_then(|running| {
-            let controls = running.controls.get(&key)?;
-            Some(*controls.interrupt.borrow())
-        });
-        assert_eq!(interrupted, Some(false), "None if the controls are gone");
-
-        let mut ended = scheduler.0.ended.subscribe();
-        drop(lock);
-        ended.changed().await.unwrap();
+        assert!(!*interrupted.borrow());
         assert_eq!(store.events(id).unwrap(), events);
     }
 }

@@ -190,7 +190,7 @@ With `write`, each task gets one comment, which Nook changes when the state chan
 
 With `write_labels` as well, the issue has the label `nook: running` while its task runs, and `nook: needs review` while it waits for a person. If the agent of a conversation waits for an answer, the comment says so and the label stays `nook: running`, because there is nothing to review yet.
 
-The issue says that a task waits for a person whenever the board has it under Needs you.
+The issue says that a task waits for a person whenever the board has it under Needs you. If Nook is to retry a failed task by itself, the issue says that instead, and it has no label until the retry starts.
 
 - **If one of the two files says `false`, that counts.** So a repository cannot turn it on if `~/.nook/nook.toml` turns it off. `write_labels` does nothing without `write`.
 - It is for every task with an issue, also one that you started yourself. A task that was merged, cleaned, or dropped before you turned it on gets no comment. Every other one does, also an old one that is Passed or Failed.

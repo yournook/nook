@@ -65,6 +65,9 @@ impl Change {
             (!needs.is_empty()).then_some(Label::NeedsReview)
         };
         let mut text = format!("**Nook, task {}:** {}", task.id, says(task.state));
+        if task.next_start().is_some() {
+            text += ", and Nook starts it again by itself";
+        }
         if !needs.is_empty() {
             text += "\n\nIt waits for a person:";
             for need in needs {
@@ -597,6 +600,7 @@ mod tests {
         Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     };
     use crate::queue::Turn;
+    use crate::retry::auto::samples::will_be_retried;
     use crate::task::BeforeResume;
     use crate::task::samples::task;
     use crate::task::{LimitStop, Task, TaskId, TaskState};
@@ -637,6 +641,12 @@ mod tests {
             let signals = [SignalKind::NoteLeft];
             assert_eq!(said(&task(state), &signals), (text.to_owned(), label));
         }
+    }
+
+    #[test]
+    fn a_task_that_nook_retries_waits_for_nobody() {
+        let expected = "failed, and Nook starts it again by itself";
+        assert_eq!(said(&will_be_retried(), &[]), (expected.to_owned(), None));
     }
 
     #[test]

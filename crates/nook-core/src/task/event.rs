@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use nook_agent::ReachedLimit;
 use serde::{Deserialize, Serialize};
 
+use crate::config::Failure;
 use crate::dependency::Blocker;
 use crate::event::{Decision, Retry};
 use crate::issue::Issue;
@@ -84,8 +85,8 @@ pub struct StateChanged {
     /// Whether the user interrupted the task with this change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
-    /// Whether the user resumed the task with this change, so that its agent goes on in the
-    /// conversation that it had.
+    /// Whether the agent goes on in the conversation that it had, because the user resumed the
+    /// task with this change, or because it is an `auto_retry` that found one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumes: bool,
     /// Whether the state changed because the conversation in which the agent was to go on is
@@ -109,6 +110,15 @@ pub struct StateChanged {
     /// The limit of the plan at which the agent stopped, if that is why the state changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_limit: Option<ReachedLimit>,
+    /// What went wrong, if the agent could fix that by itself. It is there whether or not
+    /// `[retry]` lets it. It is only there if the Git settings were compared after the run, and a
+    /// change of them is recorded before this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
+    /// Whether Nook started this run by itself, as `[retry]` says. The next change to a state
+    /// that is finished says how the run ended.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_retry: bool,
 }
 
 impl StateChanged {
@@ -166,6 +176,7 @@ pub(crate) mod samples {
     use nook_agent::{Kind, LimitKind, ReachedLimit};
 
     use super::{StateChanged, TaskCreated};
+    use crate::config::Failure;
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
     use crate::issue::event::samples::sample_blockers;
     use crate::limit::GateLimit;
@@ -174,6 +185,7 @@ pub(crate) mod samples {
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
     use crate::queue::Priority;
+    use crate::store::fixture::change;
     use crate::task::{TaskId, TaskState};
 
     pub(crate) fn sample_limit() -> ReachedLimit {
@@ -201,6 +213,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: Some(sample_limit()),
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -237,6 +251,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -257,6 +273,8 @@ pub(crate) mod samples {
                         timeout: Duration::from_mins(90),
                     }],
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -280,6 +298,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -302,6 +322,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -324,6 +346,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -341,6 +365,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -358,6 +384,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -375,6 +403,8 @@ pub(crate) mod samples {
                     back_from: Some(TaskState::Verifying),
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -397,6 +427,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -414,6 +446,8 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
                 }),
             ),
             sample_recorded(
@@ -431,6 +465,23 @@ pub(crate) mod samples {
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
+                    failure: None,
+                    auto_retry: false,
+                }),
+            ),
+            sample_recorded(
+                35,
+                Event::StateChanged(StateChanged {
+                    failure: Some(Failure::Timeout),
+                    ..change(TaskState::Running, TaskState::Error, "it timed out")
+                }),
+            ),
+            sample_recorded(
+                36,
+                Event::StateChanged(StateChanged {
+                    resumes: true,
+                    auto_retry: true,
+                    ..change(TaskState::Error, TaskState::Queued, "retried automatically")
                 }),
             ),
         ]

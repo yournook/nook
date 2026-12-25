@@ -22,6 +22,7 @@ use crate::event::{
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
+use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
@@ -61,12 +62,16 @@ pub struct TaskReport {
     pub turn: Option<Box<Turn>>,
     /// What the agent or the check that runs is doing, or `None` if none runs.
     pub activity: Option<Activity>,
+    /// What Nook did and will do to start it again by itself.
+    #[serde(flatten)]
+    pub starts: Box<StartReport>,
 }
 
 impl From<Task> for TaskReport {
     fn from(task: Task) -> Self {
         Self {
             about_earlier: task.about_earlier(),
+            starts: Box::new(StartReport::of(&task)),
             id: task.id,
             branch: task.branch,
             state: task.state,

@@ -348,7 +348,7 @@ pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> 
 /// Whether `change` keeps `task` from being committed and checked: a setting, or
 /// a ref that is now an alias of the task branch. The commit that Nook makes
 /// would move such a ref.
-fn stops(change: &RefChange, task: &Task) -> bool {
+pub(crate) fn stops(change: &RefChange, task: &Task) -> bool {
     let alias = format!("ref: refs/heads/{}", task.branch);
     !change.name.starts_with("refs/") || change.new == Some(alias)
 }

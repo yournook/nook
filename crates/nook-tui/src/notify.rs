@@ -211,6 +211,8 @@ mod tests {
             back_from: None,
             more_time: Vec::new(),
             usage_limit: None,
+            failure: None,
+            auto_retry: false,
         }
     }
 

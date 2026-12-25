@@ -165,7 +165,7 @@ pub(crate) fn read_end(path: &Path, limit: usize) -> io::Result<(Vec<u8>, bool)>
 }
 
 /// The end of `text` of at most `limit` bytes, and whether it has more before that.
-fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
+pub(crate) fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
     let mut from = text.len().saturating_sub(limit);
     while !text.is_char_boundary(from) {
         from += 1;

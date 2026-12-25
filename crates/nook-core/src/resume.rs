@@ -294,6 +294,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         start,
         details,
         mut undelivered,
+        ..
     } = conversation::at_start(task, logs, events, |start| start.resumes)?;
     let retry = start.retry.as_ref()?;
     if retry.interactive && retry.prompt.is_none() {

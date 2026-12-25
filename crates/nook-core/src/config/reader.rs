@@ -1,6 +1,8 @@
 //! Turning the TOML of a `nook.toml` into [`Settings`], or into a list of every
 //! problem in it.
 
+mod retry;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -18,6 +20,8 @@ use super::{
 };
 use crate::limit;
 use crate::update::Update;
+
+pub(super) use retry::RetrySettings;
 
 /// The keys of `[forbid_default]`.
 const DEFAULTS: [(&str, DefaultRule); 3] = [
@@ -113,6 +117,7 @@ impl Reader {
                 "risk",
                 "pull_request",
                 "github",
+                "retry",
                 "worktree",
                 "env",
                 "notify",
@@ -132,6 +137,7 @@ impl Reader {
             risk: self.risk(root),
             auto_pull_request: self.auto_pull_request(root),
             github_issues: self.github_issues(root),
+            retry: self.retry(root),
             worktree: self.worktree(root),
             env: self.env(root),
             notify: self.notify(root),

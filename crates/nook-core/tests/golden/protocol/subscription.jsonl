@@ -269,6 +269,45 @@
         "ends_at_ms": 1700010000123,
         "at_ms": 1700000000000,
         "is_last_end": true
+      },
+      "retries": {
+        "rule": {
+          "max": 2,
+          "wait_ms": 60000,
+          "on": [
+            "check",
+            "agent"
+          ]
+        },
+        "had": 1,
+        "stop": {
+          "failure": "check",
+          "failing": [
+            "lint"
+          ],
+          "failing_again": [
+            "lint"
+          ],
+          "failed_last": [
+            "test"
+          ],
+          "failed_twice": [
+            "test"
+          ],
+          "changed_settings": true
+        },
+        "before": {
+          "failure": "agent",
+          "failing": [],
+          "failing_again": [],
+          "failed_last": [],
+          "failed_twice": [],
+          "changed_settings": false
+        }
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
       }
     },
     {
@@ -532,6 +571,45 @@
         "ends_at_ms": 1700010000123,
         "at_ms": 1700000000000,
         "is_last_end": true
+      },
+      "retries": {
+        "rule": {
+          "max": 2,
+          "wait_ms": 60000,
+          "on": [
+            "check",
+            "agent"
+          ]
+        },
+        "had": 1,
+        "stop": {
+          "failure": "check",
+          "failing": [
+            "lint"
+          ],
+          "failing_again": [
+            "lint"
+          ],
+          "failed_last": [
+            "test"
+          ],
+          "failed_twice": [
+            "test"
+          ],
+          "changed_settings": true
+        },
+        "before": {
+          "failure": "agent",
+          "failing": [],
+          "failing_again": [],
+          "failed_last": [],
+          "failed_twice": [],
+          "changed_settings": false
+        }
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
       },
       "activity": {
         "last_output_ms": null,

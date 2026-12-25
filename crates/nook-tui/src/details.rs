@@ -736,7 +736,8 @@ impl Status {
         // It can have changed after the results were read, and is said here for every state.
         let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
         let more = Some(more).filter(|more| !more.is_empty());
-        let said: Vec<String> = more.into_iter().chain(about).collect();
+        let said = more.into_iter().chain(about).chain(retries(overview));
+        let said: Vec<String> = said.collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -747,9 +748,21 @@ impl Status {
     }
 }
 
+/// How many automatic retries a task that has stopped had, and why no more come, once there is
+/// something to say about them.
+fn retries(overview: &Task) -> Option<String> {
+    let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
+    let report = overview.retries.report().filter(|_| has_stopped)?;
+    let is_new = report.had == 0 && report.same_gate.is_none();
+    (!is_new).then(|| format!("retries: {}", report.describe()))
+}
+
 /// How it is called where a task stands, and what comes next, in a few words.
 fn name_and_next(overview: &Task) -> (&'static str, String) {
-    let again = if can_start(overview) {
+    let is_planned = overview.next_start().is_some();
+    let again = if is_planned {
+        "next: the agent, by itself"
+    } else if can_start(overview) {
         "run again and talk go back"
     } else {
         "retry runs the agent"
@@ -778,7 +791,9 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
             return ("undecided", next_for_pull_request(overview));
         }
         TaskState::Passed => return ("ready", next_for_pull_request(overview)),
-        TaskState::Failed if overview.can_be_fixed() => ("failed", "fix and talk go back"),
+        TaskState::Failed if overview.can_be_fixed() && !is_planned => {
+            ("failed", "fix and talk go back")
+        }
         TaskState::Failed if overview.rejection().is_some() => ("rejected by you", again),
         TaskState::Failed => ("failed", again),
         TaskState::Error => ("stopped", again),
@@ -2867,6 +2882,40 @@ mod tests {
             line.split('┃').nth(1).unwrap().trim().to_owned()
         };
         [row(1), row(2)]
+    }
+
+    #[test]
+    fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
+        let status = |overview: Task| {
+            let mut app = of_pull_request(overview.clone());
+            screen(&mut app);
+            let details = app.details.as_ref().unwrap();
+            let looked = &app.spaces.shown().looked;
+            let status = super::Status::of(&overview, details, looked, now());
+            (status.more, status.next)
+        };
+        let by_itself = "next: the agent, by itself";
+        let failed = "test: exit code 1";
+        let (more, next) = status(failed_with_retries(0, None));
+        assert_eq!(more, format!("{failed} · retry in 40s"));
+        assert_eq!(next, by_itself);
+        let (more, next) = status(failed_with_retries(1, None));
+        assert_eq!(more, format!("{failed} · retry in 1m · retries: 1 of 2"));
+        assert_eq!(next, by_itself);
+        let (more, next) = status(failed_with_retries(0, Some("test")));
+        let why = "0 of 2, no more because \"test\" failed twice in a row";
+        assert_eq!(more, format!("{failed} · retries: {why}"));
+        assert_ne!(next, by_itself);
+        let (more, _) = status(Task {
+            state: TaskState::Error,
+            ..failed_with_retries(2, None)
+        });
+        assert_eq!(more, format!("{failed} · retries: 2 of 2"));
+        let (more, _) = status(Task {
+            state: TaskState::Queued,
+            ..failed_with_retries(2, None)
+        });
+        assert_eq!(more, failed);
     }
 
     #[test]

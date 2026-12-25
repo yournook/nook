@@ -853,6 +853,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
     include_str!("../../../docs/status-json/made-by-setup.md"),
+    include_str!("../../../docs/status-json/next-start.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
     include_str!("../../../docs/status-json/turn.md"),
 );

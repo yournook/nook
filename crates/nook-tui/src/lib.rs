@@ -71,7 +71,6 @@ mod ui;
 mod usage;
 mod view;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -81,9 +80,8 @@ use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
 use nook_client::{Connection, TrialStopper};
 use nook_core::config::{Settings, home_settings};
-use nook_core::paths::{NookDir, nook_dir};
-use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::TrialProgress;
+use nook_core::paths::NookDir;
+use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
 use nook_core::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -137,35 +135,18 @@ enum Message {
     Ended(String),
 }
 
-/// What the directory in which the user starts the UI is to nook.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Start {
-    /// It is in the repository of this project.
-    Project(ProjectName),
-    /// It is in a repository that is not registered, whose working tree has this
-    /// root.
-    Unregistered(PathBuf),
-    /// It is in no repository that nook can use.
-    Elsewhere,
-}
-
-/// Shows the tasks of every project of `registry` on the terminal until the user
-/// leaves. The tasks go on running.
+/// Shows the tasks of every project of `list` on the terminal until the user leaves. The
+/// tasks go on running.
 ///
-/// It begins with the board of the project of `start`, or else with the one that was
-/// open last, or else with the first one. `connection` is a connection to the daemon,
-/// which follows that project. The other projects connect on their own.
+/// It begins with the board of the project in whose repository the user is, or else with the
+/// one that was open last, or else with the first one. `connection` is a connection to the
+/// daemon, which follows that project. The other projects connect on their own.
 ///
 /// # Errors
 ///
 /// Returns an error if the terminal cannot be used, or if a thread of the UI
 /// ends. The terminal is restored in every case.
-pub fn run(
-    nook: &NookDir,
-    registry: &Registry,
-    start: Start,
-    connection: Connection,
-) -> anyhow::Result<()> {
+pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow::Result<()> {
     let theme = Theme::detect(
         std::env::var_os("NO_COLOR").as_deref(),
         std::env::var_os("TERM").as_deref(),
@@ -195,14 +176,13 @@ pub fn run(
         move |sender| asker::serve(&nook, &work, &sender)
     });
     let mut spaces = Spaces::new();
-    for project in registry.in_order_added() {
-        let label = registry.label(&project);
+    for ListedProject { project, label } in list.projects {
         spaces.insert(&project, label);
     }
-    let (first, unregistered) = match start {
-        Start::Project(project) => (Some(project), None),
-        Start::Unregistered(folder) => (last::load(nook), Some(folder)),
-        Start::Elsewhere => (last::load(nook), None),
+    let (first, unregistered) = match list.place {
+        Place::Project(project) => (Some(project), None),
+        Place::Unregistered(folder) => (last::load(nook), Some(folder)),
+        Place::Elsewhere => (last::load(nook), None),
     };
     // If that project is gone, the first one stays shown.
     if let Some(project) = first {
@@ -239,7 +219,7 @@ pub fn run(
         };
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
-        app.home = home();
+        app.home = list.home;
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
             app.started_in_unregistered(folder);
@@ -257,13 +237,6 @@ pub fn run(
         app.has_motion = settings.screen.motion;
         event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
     })
-}
-
-/// The home directory, found as the data directory is: `nook-core` has the one rule
-/// for it.
-fn home() -> Option<PathBuf> {
-    let dir = nook_dir().ok()?;
-    dir.parent().map(Path::to_path_buf)
 }
 
 /// The connections that stay open while the user does something.

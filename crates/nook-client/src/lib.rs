@@ -3,6 +3,7 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+mod task_text;
 pub mod text;
 pub mod trial;
 
@@ -19,12 +20,17 @@ use anyhow::{Context, anyhow, bail};
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, SessionInput};
+use nook_core::protocol::{
+    ErrorCode, ListedProject, PROTOCOL_VERSION, ProjectKey, ProjectList, Request, Response,
+    SessionInput,
+};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
+
+pub use task_text::TextReader;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 pub const EXIT_ALREADY_RUNNING: u8 = 3;
@@ -96,6 +102,32 @@ impl Connection {
     ) -> anyhow::Result<TaskDetails> {
         match self.request(&Request::ShowTask { project, task: id })? {
             Response::TaskDetails(details) => Ok(*details),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns the registered project that `key` names.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn find_project(&mut self, key: ProjectKey) -> anyhow::Result<ListedProject> {
+        match self.request(&Request::FindProject { key })? {
+            Response::Project(project) => Ok(project),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns the registered projects, and what `dir` is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the
+    /// daemon answers with.
+    pub fn projects(&mut self, dir: Option<PathBuf>) -> anyhow::Result<ProjectList> {
+        match self.request(&Request::ListProjects { dir })? {
+            Response::Projects(projects) => Ok(projects),
             other => Err(unexpected(other)),
         }
     }

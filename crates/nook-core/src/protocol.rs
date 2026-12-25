@@ -2,8 +2,8 @@
 //!
 //! Client and daemon exchange newline-delimited JSON over a Unix domain
 //! socket. The client sends one [`Request`] per line, and the daemon answers
-//! each with one [`Response`] line. A request is at most [`MAX_LINE_BYTES`]
-//! bytes long, not counting its newline. A response has no limit.
+//! each with one [`Response`] line, except for those below. A request is at most
+//! [`MAX_LINE_BYTES`] bytes long, not counting its newline. A response has no limit.
 //!
 //! Every connection starts with a handshake: the client sends
 //! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
@@ -15,6 +15,11 @@
 //! has ended, and the daemon reads no other line of that connection until then.
 //! A client that wants to interrupt the task meanwhile does so on a second
 //! connection.
+//!
+//! The answer to `read_text` is one or more `task_text` messages, each with the next piece of
+//! the text. The last one says that it is that. An error can come instead of any of them, and
+//! ends the text. After either, the daemon reads the next request. It reads the text only as
+//! fast as the client takes it, and a client that wants no more of it closes the connection.
 //!
 //! `subscribe` follows the events of one project. A refused one, for a project
 //! that does not exist or an `after` that is past the last event, gets an
@@ -106,9 +111,11 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::changes::ChangesSoFar;
+use crate::commits::TaskCommit;
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
+use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::plan::PlannedIssue;
@@ -117,7 +124,8 @@ use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
 use crate::peer::Peer;
-use crate::project::ProjectName;
+pub use crate::project::protocol::*;
+use crate::project::{DisplayName, ProjectName};
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
@@ -126,6 +134,7 @@ use crate::stop::Stop;
 pub use crate::subscription::protocol::*;
 use crate::subscription::{Slots, Subscription};
 use crate::task::{Task, TaskId};
+use crate::task_text::{TaskText, Text, TextPiece};
 pub use crate::terminal::protocol::*;
 use crate::terminal::{Attachment, TerminalSize};
 use crate::trial::Watched;
@@ -222,6 +231,26 @@ pub enum Request {
     },
     /// Asks for the results of a task. It answers [`Response::TaskDetails`].
     ShowTask {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Reads a long text of a task. It answers with [`Response::TaskText`] messages, as the
+    /// documentation of [`crate::protocol`] describes.
+    ReadText {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(flatten)]
+        text: TaskText,
+    },
+    /// Counts the operations of the agent of a run. It answers
+    /// [`Response::OperationsCounted`].
+    CountOperations {
+        project: ProjectName,
+        task: TaskId,
+        run: u32,
+    },
+    /// Lists the commits of a task. It answers [`Response::Commits`].
+    ListCommits {
         project: ProjectName,
         task: TaskId,
     },
@@ -490,6 +519,53 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<TaskId>,
     },
+    /// Lists the registered projects. It answers [`Response::Projects`].
+    ListProjects {
+        /// A directory of which the client wants to know what it is to nook.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dir: Option<PathBuf>,
+    },
+    /// Looks for one registered project. It answers [`Response::Project`], or with why there is
+    /// none.
+    FindProject {
+        #[serde(flatten)]
+        key: ProjectKey,
+    },
+    /// Changes the name that is shown for a project. It answers [`Response::Project`] with the
+    /// project as it is then.
+    RenameProject {
+        project: ProjectName,
+        name: DisplayName,
+    },
+    /// Lists the agents that the settings of a project have. It answers [`Response::Agents`].
+    ListAgents {
+        project: ProjectName,
+    },
+    /// Looks for repositories that can be added as projects. It answers
+    /// [`Response::Repositories`].
+    FindRepositories {
+        /// A folder that comes first, unless its repository is registered.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        first: Option<PathBuf>,
+    },
+    /// Asks which `nook.toml` a repository would get, so that a person can look at it before
+    /// [`Request::AddProject`]. It answers [`Response::ProjectProposed`].
+    ProposeProject {
+        /// A directory of the repository.
+        dir: PathBuf,
+        /// The names of the kinds of project that the file is for, or those that Nook finds
+        /// if missing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        presets: Option<Vec<String>>,
+    },
+    /// Registers a repository as a project. It answers [`Response::ProjectAdded`].
+    AddProject {
+        /// A directory of the repository.
+        dir: PathBuf,
+        /// The file that the user agreed to. An existing one is never changed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nook_toml: Option<Draft>,
+    },
     /// Makes nook forget a project, whose repository and data stay. It is
     /// refused while a task is waiting, queued, or active. It answers
     /// [`Response::ProjectRemoved`].
@@ -552,6 +628,8 @@ impl Request {
                 | Self::Wait { .. }
                 | Self::ListTasks { .. }
                 | Self::ShowTask { .. }
+                | Self::ReadText { .. }
+                | Self::FindProject { .. }
                 | Self::ListIssues { .. }
                 | Self::ReadIssue { .. }
                 | Self::Subscribe { .. }
@@ -661,6 +739,18 @@ pub enum Response {
         hints: Vec<String>,
     },
     TaskDetails(Box<TaskDetails>),
+    TaskText(TextPiece),
+    /// The answer to [`Request::CountOperations`].
+    OperationsCounted {
+        total: usize,
+        /// Whether there were more than the list holds.
+        is_cut: bool,
+    },
+    /// The answer to [`Request::ListCommits`].
+    Commits {
+        /// The oldest first. It is empty if the task has no commit to check yet.
+        commits: Vec<TaskCommit>,
+    },
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
@@ -711,6 +801,24 @@ pub enum Response {
         /// logs is not among them.
         tasks: Vec<TaskId>,
     },
+    Projects(ProjectList),
+    /// The answer to [`Request::FindProject`] and [`Request::RenameProject`].
+    Project(ListedProject),
+    /// The answer to [`Request::ListAgents`].
+    Agents {
+        /// The names. The first one is the default.
+        agents: Vec<String>,
+    },
+    /// The answer to [`Request::FindRepositories`].
+    Repositories {
+        folders: Vec<PathBuf>,
+    },
+    /// The answer to [`Request::ProposeProject`].
+    ProjectProposed {
+        /// `None` if the repository needs no file.
+        file: Option<ProposedFile>,
+    },
+    ProjectAdded(AddedProject),
     ProjectRemoved,
     /// The answer to [`Request::StopProject`] and [`Request::StartProject`], and a message of a
     /// subscription.
@@ -857,6 +965,8 @@ fn parse_request(line: &[u8]) -> Result<Request, Box<Response>> {
 pub enum Reply {
     /// Write this response and read the next line.
     One(Response),
+    /// Write the pieces of this text and read the next line.
+    Text(Text),
     /// Send the messages of this subscription from now on, and read no more
     /// requests.
     Subscription(Subscription),
@@ -1059,6 +1169,8 @@ mod tests {
             "wait",
             "list_tasks",
             "show_task",
+            "read_text",
+            "find_project",
             "list_issues",
             "read_issue",
             "subscribe",

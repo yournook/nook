@@ -1,5 +1,7 @@
 //! Running git as a subprocess.
 
+mod printed;
+
 use std::ffi::OsStr;
 use std::fmt;
 use std::io::Read as _;
@@ -9,6 +11,8 @@ use std::process::{Command, Output, Stdio};
 use crate::Error;
 use crate::environment::Environment;
 use crate::spawn;
+
+pub(crate) use printed::Printed;
 
 /// Settings for a patch that do not depend on those of the user or the repository.
 pub(crate) const PATCH_SETTINGS: [&str; 4] = [

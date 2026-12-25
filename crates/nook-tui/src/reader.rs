@@ -1,28 +1,25 @@
-//! The thread that reads what the details of a task show: the results from the
-//! daemon, the logs from their files, and the commits and patches from Git.
+//! The thread that reads what the details of a task show: the results, the logs, and the
+//! commits and patches. All of it comes from the daemon, which may be on another machine.
 //!
 //! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
 //! a user who moves fast makes the thread skip what nobody sees anymore.
 
-use std::fs::{self, File};
-use std::io::{self, Read as _, Seek as _, SeekFrom};
-use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, bail};
-use nook_client::{Attempt, attempt};
-use nook_core::commits::{self, TaskCommit};
-use nook_core::operation::log::count;
+use anyhow::bail;
+use nook_client::{Attempt, Connection, attempt, unexpected};
+use nook_core::commits::TaskCommit;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, Registry};
-use nook_core::status::{StepLog, TaskDetails};
+use nook_core::project::ProjectName;
+use nook_core::protocol::{Request, Response};
+use nook_core::status::TaskDetails;
 use nook_core::task::TaskId;
-use nook_core::task_log::SETTLED;
+use nook_core::task_text::{Stream, TaskText};
 
 use crate::Message;
 use crate::daemon::RUNS_OTHER_VERSION;
-use crate::details::{is_gate, operations};
+use crate::details::operations;
 use crate::patch;
 
 /// How often a log is looked at while its step runs.
@@ -40,14 +37,14 @@ pub(crate) struct Wanted {
     pub(crate) source: Option<Source>,
     /// Whether `source` is a log that still grows.
     pub(crate) grows: bool,
-    /// The file with the operations of an agent that works, which are to be counted.
-    pub(crate) counts: Option<PathBuf>,
+    /// The run of an agent that works, whose operations are to be counted.
+    pub(crate) counts: Option<u32>,
 }
 
 /// Where a text comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Source {
-    /// What a task changed in one file.
+    /// What a task changed in one file, between these two commits.
     File {
         base: String,
         commit: String,
@@ -57,13 +54,13 @@ pub(crate) enum Source {
         base: String,
         commit: TaskCommit,
     },
-    /// The standard output and the standard error of a step.
+    /// The standard output and the standard error of the step with this ID.
     Log {
-        files: [PathBuf; 2],
+        step: String,
     },
     /// The operations of the agent of one run.
     Operations {
-        file: PathBuf,
+        run: u32,
     },
 }
 
@@ -82,8 +79,16 @@ pub(crate) enum Read {
         /// The only text, or the standard output and the standard error.
         text: Result<[Piece; 2], String>,
     },
-    /// How many operations are in a file now, and whether there were more.
-    Counted { file: PathBuf, count: (usize, bool) },
+    /// How many operations the agent of a run has done now, and whether there were more.
+    Counted(Counted),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Counted {
+    pub(crate) project: ProjectName,
+    pub(crate) task: TaskId,
+    pub(crate) run: u32,
+    pub(crate) count: (usize, bool),
 }
 
 /// Everything about the result of a task except for long texts.
@@ -158,22 +163,20 @@ pub(crate) struct RunningGate {
 }
 
 impl RunningGate {
-    /// The gate among the steps with these `logs` that has not ended. The daemon does
-    /// not tell when it began, but it creates the log of a gate right before it starts
-    /// the gate. Some file systems do not know when a file was created.
-    fn find(logs: &[StepLog]) -> Option<Self> {
-        let log = logs.iter().rfind(|log| !log.ended && is_gate(log))?;
-        let since = fs::metadata(&log.stdout).and_then(|file| file.created());
+    /// The gate among the steps of a task that has not ended.
+    fn find(details: &TaskDetails) -> Option<Self> {
+        let mut logs = details.logs.iter();
+        let log = logs.rfind(|log| !log.ended && log.is_gate())?;
         Some(Self {
             step: log.step.clone(),
             name: log.name.clone(),
-            since: since.ok()?,
+            since: details.gate_runs_since?,
         })
     }
 }
 
 /// The next bytes of a text.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Piece {
     /// Whether the text begins again, because its file was replaced.
     pub(crate) restarts: bool,
@@ -182,15 +185,12 @@ pub(crate) struct Piece {
 
 /// Reads what `wanted` asks for until the UI is gone.
 pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: &Sender<Message>) {
-    let mut reader = Reader {
-        nook,
-        other_version: false,
-        commits: None,
-    };
+    let mut reader = Reader::new(nook);
     let tell = |read| updates.send(Message::Read(read)).is_ok();
     let mut now: Option<Wanted> = None;
     let mut results_of: Option<(ProjectName, TaskId, u64)> = None;
-    let mut open = (0, [0; 2]);
+    // The reading that is shown, and how much of each text it has.
+    let mut open = (None, [0; 2]);
     let mut counted = None;
     loop {
         let follows = |now: &Wanted| now.grows || now.counts.is_some();
@@ -213,42 +213,43 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
                 project: now.project.clone(),
                 task: now.task,
                 revision: now.revision,
-                results: reader
-                    .results(&now.project, now.task)
-                    .map(Box::new)
-                    .map_err(describe),
+                results: reader.results(now).map(Box::new).map_err(describe),
             };
             if !tell(results) {
                 return;
             }
         }
-        // A file that is gone says nothing new.
-        let new_count = { now.counts.as_ref() }
-            .and_then(|file| Some((file.clone(), count(file).ok()?)))
+        // A list that is gone says nothing new.
+        let new_count = { now.counts }
+            .and_then(|run| reader.count(now, run).ok())
             .filter(|new| counted.as_ref() != Some(new));
-        if let Some((file, count)) = new_count {
-            counted = Some((file.clone(), count));
-            if !tell(Read::Counted { file, count }) {
+        if let Some(new) = new_count {
+            counted = Some(new.clone());
+            if !tell(Read::Counted(new)) {
                 return;
             }
         }
         let Some(source) = &now.source else { continue };
-        let is_new = open.0 != now.reading;
-        if is_new {
-            open = (now.reading, [0; 2]);
-        }
+        let is_new = open.0 != Some(now.reading);
+        let mut offsets = if is_new { [0; 2] } else { open.1 };
         let text = match source {
-            Source::Log { files } => read_log(files, &mut open.1, now.grows),
-            Source::Operations { file } => read_operations(file, &mut open.1[0]),
+            Source::Log { step } => reader.log(now, step, &mut offsets),
+            Source::Operations { run } => reader.operations(now, *run, &mut offsets[0]),
             Source::File { .. } | Source::Commit { .. } if !is_new => continue,
-            Source::File { base, commit, path } => reader.file(&now.project, base, commit, path),
-            Source::Commit { base, commit } => reader.commit(&now.project, base, commit),
+            Source::File { path, .. } => reader.file(now, path),
+            Source::Commit { commit, .. } => reader.commit(now, commit),
         };
-        let nothing_new = |pieces: &[Piece; 2]| {
-            let mut pieces = pieces.iter();
-            pieces.all(|piece| !piece.restarts && piece.bytes.is_empty())
+        let has_news = match &text {
+            Ok(pieces) => {
+                open = (Some(now.reading), offsets);
+                let mut pieces = pieces.iter();
+                pieces.any(|piece| piece.restarts || !piece.bytes.is_empty())
+            }
+            // What is shown stays while the daemon is away. A text that is not shown yet is
+            // tried again.
+            Err(_) => false,
         };
-        if !is_new && text.as_ref().is_ok_and(nothing_new) {
+        if !is_new && !has_news {
             continue;
         }
         let read = Read::Text {
@@ -268,6 +269,8 @@ fn describe(error: anyhow::Error) -> String {
 
 struct Reader<'a> {
     nook: &'a NookDir,
+    /// The connection of the last request, which the next one uses too.
+    connection: Option<Connection>,
     /// Whether the daemon belongs to another version of nook. It is not asked
     /// again, because a handshake with an idle, older one stops it.
     other_version: bool,
@@ -276,72 +279,164 @@ struct Reader<'a> {
     commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
 }
 
-impl Reader<'_> {
-    fn results(&mut self, project: &ProjectName, task: TaskId) -> anyhow::Result<Results> {
+impl<'a> Reader<'a> {
+    fn new(nook: &'a NookDir) -> Self {
+        Self {
+            nook,
+            connection: None,
+            other_version: false,
+            commits: None,
+        }
+    }
+
+    /// Asks the daemon with `ask`. If that fails on the connection from before, which may have
+    /// ended since, it asks once more on a new one. Nothing that is asked here changes
+    /// anything.
+    fn ask<T>(&mut self, ask: impl Fn(&mut Connection) -> anyhow::Result<T>) -> anyhow::Result<T> {
+        if let Some(mut kept) = self.connection.take()
+            && let Ok(answer) = ask(&mut kept)
+        {
+            self.connection = Some(kept);
+            return Ok(answer);
+        }
+        let mut connection = self.connect()?;
+        let answer = ask(&mut connection)?;
+        self.connection = Some(connection);
+        Ok(answer)
+    }
+
+    fn connect(&mut self) -> anyhow::Result<Connection> {
         if self.other_version {
             bail!(RUNS_OTHER_VERSION);
         }
-        let details = match attempt(self.nook)? {
-            Attempt::Ready(mut connection) => connection.task_details(project.clone(), task)?,
+        match attempt(self.nook)? {
+            Attempt::Ready(connection) => Ok(connection),
             Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
             Attempt::OtherVersion { .. } => {
                 self.other_version = true;
                 bail!(RUNS_OTHER_VERSION);
             }
-        };
+        }
+    }
+
+    fn results(&mut self, of: &Wanted) -> anyhow::Result<Results> {
+        let details = self.ask(|daemon| daemon.task_details(of.project.clone(), of.task))?;
         let commits = match (&details.diff, &details.commit) {
             (Some(diff), Some(commit)) => self
-                .commits(project, [diff.base_commit.clone(), commit.clone()])
+                .commits(of, [diff.base_commit.clone(), commit.clone()])
                 .map_err(describe),
             _ => Ok(Vec::new()),
         };
         Ok(Results {
-            running_gate: RunningGate::find(&details.logs),
+            running_gate: RunningGate::find(&details),
             details,
             commits,
         })
     }
 
-    fn commits(
-        &mut self,
-        project: &ProjectName,
-        ends: [String; 2],
-    ) -> anyhow::Result<Vec<TaskCommit>> {
-        if let Some((of, known, commits)) = &self.commits
-            && of == project
+    /// The commits of the task, which lie between `ends`.
+    fn commits(&mut self, of: &Wanted, ends: [String; 2]) -> anyhow::Result<Vec<TaskCommit>> {
+        if let Some((project, known, commits)) = &self.commits
+            && *project == of.project
             && *known == ends
         {
             return Ok(commits.clone());
         }
-        let commits = commits::list(&self.repository(project)?, &ends[0], &ends[1])?;
-        self.commits = Some((project.clone(), ends, commits.clone()));
+        let request = Request::ListCommits {
+            project: of.project.clone(),
+            task: of.task,
+        };
+        let commits = self.ask(|daemon| match daemon.request(&request)? {
+            Response::Commits { commits } => Ok(commits),
+            other => Err(unexpected(other)),
+        })?;
+        self.commits = Some((of.project.clone(), ends, commits.clone()));
         Ok(commits)
     }
 
-    fn file(
-        &self,
-        project: &ProjectName,
-        base: &str,
-        commit: &str,
-        path: &str,
-    ) -> anyhow::Result<[Piece; 2]> {
-        let raw = commits::file_patch(&self.repository(project)?, base, commit, path)?;
-        Ok(whole(patch::readable(&raw)))
+    fn count(&mut self, of: &Wanted, run: u32) -> anyhow::Result<Counted> {
+        let request = Request::CountOperations {
+            project: of.project.clone(),
+            task: of.task,
+            run,
+        };
+        let count = self.ask(|daemon| match daemon.request(&request)? {
+            Response::OperationsCounted { total, is_cut } => Ok((total, is_cut)),
+            other => Err(unexpected(other)),
+        })?;
+        Ok(Counted {
+            project: of.project.clone(),
+            task: of.task,
+            run,
+            count,
+        })
     }
 
-    fn commit(
-        &self,
-        project: &ProjectName,
-        base: &str,
-        commit: &TaskCommit,
-    ) -> anyhow::Result<[Piece; 2]> {
-        let patch = commits::commit_patch(&self.repository(project)?, base, &commit.hash)?;
-        Ok(whole(patch::commit(commit, &patch)))
+    fn file(&mut self, of: &Wanted, path: &str) -> anyhow::Result<[Piece; 2]> {
+        let path = path.to_owned();
+        let changed = self.text(of, &TaskText::File { path })?;
+        Ok(whole(patch::readable(&changed.bytes)))
     }
 
-    /// Looked up each time, because the repository can be moved meanwhile.
-    fn repository(&self, project: &ProjectName) -> anyhow::Result<PathBuf> {
-        Ok(Registry::load(self.nook)?.find_by_name(project)?.git_dir)
+    fn commit(&mut self, of: &Wanted, commit: &TaskCommit) -> anyhow::Result<[Piece; 2]> {
+        let hash = commit.hash.clone();
+        let patch = self.text(of, &TaskText::Commit { hash })?;
+        Ok(whole(patch::commit(commit, &patch.bytes)))
+    }
+
+    /// What comes after `offsets` in the two outputs of `step`, and moves `offsets` there.
+    fn log(
+        &mut self,
+        of: &Wanted,
+        step: &str,
+        offsets: &mut [u64; 2],
+    ) -> anyhow::Result<[Piece; 2]> {
+        let [stdout, stderr] = offsets;
+        let mut read = |stream, offset: &mut u64| {
+            let text = TaskText::Log {
+                step: step.to_owned(),
+                stream,
+                from: *offset,
+                only_settled: of.grows,
+            };
+            self.more(of, &text, offset)
+        };
+        Ok([read(Stream::Stdout, stdout)?, read(Stream::Stderr, stderr)?])
+    }
+
+    /// A row for each operation that comes after `offset` in the list of `run`, and moves
+    /// `offset` there.
+    fn operations(
+        &mut self,
+        of: &Wanted,
+        run: u32,
+        offset: &mut u64,
+    ) -> anyhow::Result<[Piece; 2]> {
+        let text = TaskText::Operations { run, from: *offset };
+        let mut piece = self.more(of, &text, offset)?;
+        // The end of the last line may not be written yet.
+        let mut from_the_end = piece.bytes.rsplit(|&byte| byte == b'\n');
+        let unfinished = from_the_end.next().unwrap_or_default();
+        let whole = piece.bytes.strip_suffix(unfinished).unwrap_or_default();
+        *offset -= unfinished.len() as u64;
+        piece.bytes = operations::rows(whole);
+        Ok([piece, Piece::default()])
+    }
+
+    /// Reads `text`, which begins at `offset`, and moves `offset` to its end.
+    fn more(&mut self, of: &Wanted, text: &TaskText, offset: &mut u64) -> anyhow::Result<Piece> {
+        let piece = self.text(of, text)?;
+        if piece.restarts {
+            *offset = 0;
+        }
+        *offset += piece.bytes.len() as u64;
+        Ok(piece)
+    }
+
+    fn text(&mut self, of: &Wanted, text: &TaskText) -> anyhow::Result<Piece> {
+        let (restarts, bytes) =
+            self.ask(|daemon| daemon.whole_text(of.project.clone(), of.task, text.clone()))?;
+        Ok(Piece { restarts, bytes })
     }
 }
 
@@ -353,199 +448,363 @@ fn whole(bytes: Vec<u8>) -> [Piece; 2] {
     [text, Piece::default()]
 }
 
-/// What comes after `offsets` in the two `files`, and moves `offsets` there.
-fn read_log(
-    files: &[PathBuf; 2],
-    offsets: &mut [u64; 2],
-    grows: bool,
-) -> anyhow::Result<[Piece; 2]> {
-    let [stdout, stderr] = files;
-    let mut read = |path: &Path, at: usize| {
-        read_after(path, &mut offsets[at], grows)
-            .with_context(|| format!("could not read {}", path.display()))
-    };
-    Ok([read(stdout, 0)?, read(stderr, 1)?])
-}
-
-/// A row for each operation that comes after `offset` in `file`, and moves `offset` there.
-fn read_operations(file: &Path, offset: &mut u64) -> anyhow::Result<[Piece; 2]> {
-    // Only the daemon writes it, and never over what is there.
-    let mut piece = read_after(file, offset, false)
-        .with_context(|| format!("could not read {}", file.display()))?;
-    // The end of the last line may not be written yet.
-    let mut from_the_end = piece.bytes.rsplit(|&byte| byte == b'\n');
-    let unfinished = from_the_end.next().unwrap_or_default();
-    let whole = piece.bytes.strip_suffix(unfinished).unwrap_or_default();
-    *offset -= unfinished.len() as u64;
-    piece.bytes = operations::rows(whole);
-    Ok([piece, Piece::default()])
-}
-
-fn read_after(path: &Path, offset: &mut u64, grows: bool) -> io::Result<Piece> {
-    let mut file = File::open(path)?;
-    let restarts = file.metadata()?.len() < *offset;
-    if restarts {
-        *offset = 0;
-    }
-    file.seek(SeekFrom::Start(*offset))?;
-    // What comes after it can still be replaced while the step runs.
-    let limit = if grows {
-        SETTLED.saturating_sub(*offset)
-    } else {
-        u64::MAX
-    };
-    let mut bytes = Vec::new();
-    *offset += file.take(limit).read_to_end(&mut bytes)? as u64;
-    Ok(Piece { restarts, bytes })
-}
-
 #[cfg(test)]
 mod tests {
-    use std::fs::{self, OpenOptions};
-    use std::io::Write as _;
-    use std::sync::mpsc;
+    use std::sync::mpsc::{self, Receiver};
+    use std::sync::{Arc, Mutex};
     use std::thread;
+    use std::time::Duration;
 
     use nook_core::operation::Answer;
-    use nook_core::paths::NookDir;
-    use nook_core::status::StepLog;
-    use nook_core::task::TaskId;
-    use nook_test_support::TempHome;
+    use nook_core::protocol::{ErrorCode, Request, Response};
+    use nook_core::task::{TaskId, TaskState};
+    use nook_core::task_text::{Stream, TaskText, TextPiece};
 
-    use super::{Read, RunningGate, Source, Wanted, read_log, read_operations, serve};
+    use super::{Counted, Piece, Read, Reader, RunningGate, Source, Wanted, serve};
     use crate::Message;
-    use crate::fixtures::{command, log, logged, many_operations};
+    use crate::fixtures::{
+        FakeDaemon, changed, command, log, logged, many_operations, now, results, task,
+    };
 
-    #[test]
-    fn operations_are_read_in_pieces_and_a_line_only_once_it_is_whole() {
-        let home = TempHome::new();
-        let file = home.path().join("agent.operations");
-        let line = |number, name| logged(number, command(name), Answer::Allow);
-        let (one, two) = (line(1, "one"), line(2, "two"));
-        let (begin, end) = two.split_at(20);
-        fs::write(&file, format!("{one}{begin}")).unwrap();
-        let mut offset = 0;
-        let mut read = || {
-            let [piece, _] = read_operations(&file, &mut offset).unwrap();
-            assert!(!piece.restarts);
-            String::from_utf8(piece.bytes).unwrap()
-        };
-
-        assert_eq!(read(), "  command   one\n");
-        assert_eq!(read(), "");
-        fs::write(&file, format!("{one}{begin}{end}")).unwrap();
-        assert_eq!(read(), "  command   two\n");
-        assert_eq!(read(), "");
+    /// What a daemon has of task 1, which a test changes.
+    #[derive(Default)]
+    struct Files {
+        stdout: String,
+        stderr: String,
+        operations: String,
+        /// Whether it answers nothing, and closes the connection instead.
+        is_away: bool,
+        /// The requests that it got.
+        asked: Vec<Request>,
     }
 
-    #[test]
-    fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come() {
-        let home = TempHome::new();
-        let nook = NookDir::new(home.nook_dir());
-        let file = home.path().join("agent.operations");
-        fs::write(&file, many_operations(2)).unwrap();
-        let (want, wanted) = mpsc::channel();
-        let (updates, told) = mpsc::channel();
-        let thread = thread::spawn(move || serve(&nook, &wanted, &updates));
-        let next = || match told.recv().unwrap() {
-            Message::Read(read) => read,
-            _ => panic!("the reader only reads"),
-        };
-        let counted = |read| match read {
-            Read::Counted { file, count } => (file, count),
-            other => panic!("it did not count: {other:?}"),
-        };
-        let rows = |read| match read {
-            Read::Text { text, .. } => String::from_utf8(text.unwrap()[0].bytes.clone()).unwrap(),
-            other => panic!("it did not read the list: {other:?}"),
-        };
-        let mut now = Wanted {
+    impl Files {
+        fn answer(&mut self, request: Request) -> Option<Response> {
+            self.asked.push(request.clone());
+            if self.is_away {
+                return None;
+            }
+            let overview = task(1, TaskState::Passed, "all checks passed", 60);
+            let results = changed(results(&overview), &["Add a"], &[("a", Some((1, 0)))]);
+            Some(match request {
+                Request::ShowTask { .. } => Response::TaskDetails(Box::new(results.details)),
+                Request::ListCommits { .. } => Response::Commits {
+                    commits: results.commits.unwrap(),
+                },
+                Request::CountOperations { .. } => Response::OperationsCounted {
+                    total: self.operations.lines().count(),
+                    is_cut: false,
+                },
+                Request::ReadText { text, .. } => self.text(&text),
+                other => panic!("{other:?} is not for the reader"),
+            })
+        }
+
+        fn text(&self, text: &TaskText) -> Response {
+            let (all, from) = match text {
+                TaskText::Log { stream, from, .. } => match stream {
+                    Stream::Stdout => (&*self.stdout, *from),
+                    Stream::Stderr => (&*self.stderr, *from),
+                },
+                TaskText::Operations { run: 1, from } => (&*self.operations, *from),
+                TaskText::File { path } if path == "a" => ("+new\n", 0),
+                TaskText::Commit { .. } => ("1\t0\ta\n\n+new\n", 0),
+                _ => return Response::error(ErrorCode::RequestFailed, "there is no such text"),
+            };
+            let rest = all.as_bytes().get(usize::try_from(from).unwrap()..);
+            Response::TaskText(TextPiece {
+                restarts: rest.is_none(),
+                bytes: rest.unwrap_or(all.as_bytes()).to_owned(),
+                is_last: true,
+            })
+        }
+    }
+
+    fn daemon(files: Files) -> (FakeDaemon, Arc<Mutex<Files>>) {
+        let files = Arc::new(Mutex::new(files));
+        let of_daemon = Arc::clone(&files);
+        let answer = move |request| of_daemon.lock().unwrap().answer(request);
+        (FakeDaemon::start(answer), files)
+    }
+
+    fn wanted() -> Wanted {
+        Wanted {
             project: "app".parse().unwrap(),
             task: TaskId::new(1).unwrap(),
             revision: 1,
             reading: 1,
             source: None,
             grows: false,
-            counts: Some(file.clone()),
+            counts: None,
+        }
+    }
+
+    fn piece(restarts: bool, text: &str) -> Piece {
+        Piece {
+            restarts,
+            bytes: text.into(),
+        }
+    }
+
+    #[test]
+    fn a_log_is_read_in_pieces_and_again_from_its_start_when_it_was_replaced() {
+        let (daemon, files) = daemon(Files {
+            stdout: "one\n".to_owned(),
+            ..Files::default()
+        });
+        let mut reader = Reader::new(&daemon.nook);
+        let mut offsets = [0; 2];
+        let mut read = |grows| {
+            let of = Wanted { grows, ..wanted() };
+            reader.log(&of, "agent", &mut offsets).unwrap()
+        };
+        let none = || piece(false, "");
+
+        assert_eq!(read(true), [piece(false, "one\n"), none()]);
+        assert_eq!(read(true), [none(), none()]);
+        files.lock().unwrap().stdout += "two\n";
+        files.lock().unwrap().stderr += "bad\n";
+        assert_eq!(read(true), [piece(false, "two\n"), piece(false, "bad\n")]);
+        files.lock().unwrap().stdout = "new\n".to_owned();
+        assert_eq!(read(true), [piece(true, "new\n"), none()]);
+        assert_eq!(
+            read(false),
+            [none(), none()],
+            "it goes on after the new one"
+        );
+
+        // What can still be replaced is left out only while the step runs.
+        let asked = &files.lock().unwrap().asked;
+        let settled: Vec<_> = { asked.iter() }
+            .map(|request| match request {
+                Request::ReadText {
+                    text: TaskText::Log { only_settled, .. },
+                    ..
+                } => *only_settled,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(settled, [[true; 8].as_slice(), &[false; 2]].concat());
+    }
+
+    #[test]
+    fn operations_are_read_in_pieces_and_a_line_only_once_it_is_whole() {
+        let line = |number, name| logged(number, command(name), Answer::Allow);
+        let (one, two) = (line(1, "one"), line(2, "two"));
+        let (begin, end) = two.split_at(20);
+        let (daemon, files) = daemon(Files {
+            operations: format!("{one}{begin}"),
+            ..Files::default()
+        });
+        let mut reader = Reader::new(&daemon.nook);
+        let mut offset = 0;
+        let mut read = || {
+            let [rows, _] = reader.operations(&wanted(), 1, &mut offset).unwrap();
+            rows
+        };
+
+        assert_eq!(read(), piece(false, "  command   one\n"));
+        assert_eq!(read(), piece(false, ""));
+        files.lock().unwrap().operations += end;
+        assert_eq!(read(), piece(false, "  command   two\n"));
+        assert_eq!(read(), piece(false, ""));
+    }
+
+    #[test]
+    fn the_commits_are_listed_once_for_the_same_ends_and_a_patch_is_made_readable() {
+        let (daemon, files) = daemon(Files::default());
+        let mut reader = Reader::new(&daemon.nook);
+        let lists = || {
+            let asked = &files.lock().unwrap().asked;
+            let is_list = |it: &&Request| matches!(it, Request::ListCommits { .. });
+            asked.iter().filter(is_list).count()
+        };
+
+        let commits = reader.results(&wanted()).unwrap().commits.unwrap();
+        assert_eq!(commits[0].message, "Add a");
+        assert_eq!(reader.results(&wanted()).unwrap().commits.unwrap(), commits);
+        assert_eq!(lists(), 1);
+        let ends = |commit: &str| ["ba5e".to_owned(), commit.to_owned()];
+        reader.commits(&wanted(), ends("c0de")).unwrap();
+        assert_eq!(lists(), 1);
+        reader.commits(&wanted(), ends("0dd")).unwrap();
+        assert_eq!(lists(), 2, "the task has another commit now");
+        let web = Wanted {
+            project: "web".parse().unwrap(),
+            ..wanted()
+        };
+        reader.commits(&web, ends("0dd")).unwrap();
+        assert_eq!(lists(), 3, "it is another project");
+
+        let shown = |[text, _]: [Piece; 2]| String::from_utf8(text.bytes).unwrap();
+        let file = shown(reader.file(&wanted(), "a").unwrap());
+        assert!(file.contains("+new"), "{file}");
+        let commit = shown(reader.commit(&wanted(), &commits[0]).unwrap());
+        assert!(
+            commit.contains("Add a") && commit.contains("+1"),
+            "{commit}"
+        );
+        let error = reader.file(&wanted(), "b").unwrap_err();
+        assert_eq!(error.to_string(), "there is no such text");
+    }
+
+    #[test]
+    fn a_connection_is_kept_and_a_lost_one_is_replaced_once() {
+        let (daemon, files) = daemon(Files::default());
+        let mut reader = Reader::new(&daemon.nook);
+        let of = wanted();
+
+        reader.count(&of, 1).unwrap();
+        reader.count(&of, 1).unwrap();
+        assert_eq!(daemon.connections(), 1);
+
+        files.lock().unwrap().is_away = true;
+        files.lock().unwrap().asked.clear();
+        reader.count(&of, 1).unwrap_err();
+        assert_eq!(files.lock().unwrap().asked.len(), 2);
+        assert_eq!(daemon.connections(), 2);
+
+        files.lock().unwrap().is_away = false;
+        reader.count(&of, 1).unwrap();
+        assert_eq!(daemon.connections(), 3);
+    }
+
+    #[test]
+    fn a_gate_runs_since_the_daemon_says_so() {
+        let find = |last, since| {
+            let overview = task(1, TaskState::Verifying, "agent finished", 60);
+            let mut details = results(&overview).details;
+            details.logs.push(log("check-1", "fmt", true));
+            details.logs.push(last);
+            details.gate_runs_since = since;
+            RunningGate::find(&details)
+        };
+
+        let test = RunningGate {
+            step: "check-2".to_owned(),
+            name: "test".to_owned(),
+            since: now(),
+        };
+        let runs = || log("check-2", "test", false);
+        assert_eq!(find(runs(), Some(now())), Some(test));
+        assert_eq!(find(runs(), None), None);
+        assert_eq!(find(log("check-2", "test", true), Some(now())), None);
+        assert_eq!(find(log("run-2/agent", "agent", false), Some(now())), None);
+    }
+
+    /// Long enough for every machine. A test that passes does not wait for it.
+    const LONG: Duration = Duration::from_secs(60);
+
+    fn next(told: &Receiver<Message>) -> Read {
+        match told.recv_timeout(LONG).unwrap() {
+            Message::Read(read) => read,
+            _ => panic!("the reader only reads"),
+        }
+    }
+
+    /// The first of the two texts.
+    fn text(read: Read) -> Result<String, String> {
+        match read {
+            Read::Text { text, .. } => text.map(|[text, _]| String::from_utf8(text.bytes).unwrap()),
+            other => panic!("it did not read a text: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come() {
+        let (daemon, files) = daemon(Files {
+            operations: many_operations(2),
+            ..Files::default()
+        });
+        let (want, asked) = mpsc::channel();
+        let (updates, told) = mpsc::channel();
+        let nook = daemon.nook.clone();
+        let thread = thread::spawn(move || serve(&nook, &asked, &updates));
+        let counted = |read| match read {
+            Read::Counted(Counted { run: 1, count, .. }) => count,
+            other => panic!("it did not count: {other:?}"),
+        };
+        let mut now = Wanted {
+            counts: Some(1),
+            ..wanted()
         };
 
         // The list is not chosen, but the heading has the number.
         want.send(Some(now.clone())).unwrap();
-        assert!(matches!(next(), Read::Results { .. }));
-        assert_eq!(counted(next()), (file.clone(), (2, false)));
+        assert!(matches!(next(&told), Read::Results { .. }));
+        assert_eq!(counted(next(&told)), (2, false));
         let add = |number| {
-            let mut file = OpenOptions::new().append(true).open(&file).unwrap();
             let line = logged(number, command("more"), Answer::Allow);
-            file.write_all(line.as_bytes()).unwrap();
+            files.lock().unwrap().operations += &line;
         };
         add(3);
-        assert_eq!(counted(next()), (file.clone(), (3, false)));
+        assert_eq!(counted(next(&told)), (3, false));
 
-        now.source = Some(Source::Operations { file: file.clone() });
+        now.source = Some(Source::Operations { run: 1 });
         (now.reading, now.grows) = (2, true);
         want.send(Some(now)).unwrap();
-        let shown = rows(next());
+        let shown = text(next(&told)).unwrap();
         assert_eq!(shown.lines().count(), 3, "{shown}");
         add(4);
-        // The file can grow between the two, so the number can come after the row.
-        let (first, second) = (next(), next());
+        // The list can grow between the two, so the number can come after the row.
+        let (first, second) = (next(&told), next(&told));
         let (count, row) = match first {
-            Read::Counted { .. } => (first, second),
+            Read::Counted(_) => (first, second),
             _ => (second, first),
         };
-        assert_eq!(counted(count), (file.clone(), (4, false)));
-        assert_eq!(rows(row), "  command   more\n");
+        assert_eq!(counted(count), (4, false));
+        assert_eq!(text(row), Ok("  command   more\n".to_owned()));
 
         drop(want);
         thread.join().unwrap();
     }
 
     #[test]
-    fn a_gate_runs_since_its_log_was_created() {
-        let home = TempHome::new();
-        let path = home.path().join("check-2.stdout");
-        fs::write(&path, "").unwrap();
-        let created = fs::metadata(&path).unwrap().created().unwrap();
-        let of = |step, name, ended| StepLog {
-            stdout: path.clone(),
-            ..log(step, name, ended)
+    fn a_text_that_is_shown_stays_while_the_daemon_is_away_and_another_one_is_tried_again() {
+        let (daemon, files) = daemon(Files {
+            stdout: "one\n".to_owned(),
+            ..Files::default()
+        });
+        let (want, asked) = mpsc::channel();
+        let (updates, told) = mpsc::channel();
+        let nook = daemon.nook.clone();
+        let thread = thread::spawn(move || serve(&nook, &asked, &updates));
+        let log = |reading| Wanted {
+            reading,
+            source: Some(Source::Log {
+                step: "agent".to_owned(),
+            }),
+            grows: true,
+            ..wanted()
         };
-        let ended = [of("agent", "agent", true), of("check-1", "fmt", true)];
-        let find = |last| RunningGate::find(&[&ended[..], &[last]].concat());
+        want.send(Some(log(1))).unwrap();
+        assert!(matches!(next(&told), Read::Results { .. }));
+        assert_eq!(text(next(&told)), Ok("one\n".to_owned()));
 
-        let test = RunningGate {
-            step: "check-2".to_owned(),
-            name: "test".to_owned(),
-            since: created,
-        };
-        assert_eq!(find(of("check-2", "test", false)), Some(test));
-        assert_eq!(find(of("check-2", "test", true)), None);
-        assert_eq!(find(of("run-2/agent", "agent", false)), None);
-        // Without its file, nobody knows when it began.
-        assert_eq!(find(log("check-2", "test", false)), None);
-    }
+        {
+            let mut files = files.lock().unwrap();
+            files.is_away = true;
+            files.asked.clear();
+        }
+        while files.lock().unwrap().asked.len() < 3 {
+            thread::yield_now();
+        }
+        {
+            let mut files = files.lock().unwrap();
+            files.is_away = false;
+            files.stdout += "two\n";
+        }
+        // Nothing was said about the time without the daemon.
+        assert_eq!(text(next(&told)), Ok("two\n".to_owned()));
 
-    #[test]
-    fn a_log_is_read_in_pieces_and_again_from_its_start_when_it_was_replaced() {
-        let home = TempHome::new();
-        let files = ["out", "err"].map(|name| home.path().join(name));
-        fs::write(&files[0], "one\n").unwrap();
-        fs::write(&files[1], "").unwrap();
-        let mut offsets = [0; 2];
-        let mut read = || {
-            read_log(&files, &mut offsets, true)
-                .unwrap()
-                .map(|piece| (piece.restarts, String::from_utf8(piece.bytes).unwrap()))
-        };
-        let none = || (false, String::new());
+        files.lock().unwrap().is_away = true;
+        want.send(Some(log(2))).unwrap();
+        text(next(&told)).unwrap_err();
+        files.lock().unwrap().is_away = false;
+        let shown = std::iter::repeat_with(|| text(next(&told))).find_map(Result::ok);
+        assert_eq!(shown.unwrap(), "one\ntwo\n");
 
-        assert_eq!(read(), [(false, "one\n".to_owned()), none()]);
-        assert_eq!(read(), [none(), none()]);
-        fs::write(&files[0], "one\ntwo\n").unwrap();
-        fs::write(&files[1], "bad\n").unwrap();
-        let more = [(false, "two\n".to_owned()), (false, "bad\n".to_owned())];
-        assert_eq!(read(), more);
-        fs::write(&files[0], "new\n").unwrap();
-        assert_eq!(read(), [(true, "new\n".to_owned()), none()]);
+        drop(want);
+        thread.join().unwrap();
     }
 }

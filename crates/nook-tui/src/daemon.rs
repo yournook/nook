@@ -9,10 +9,9 @@ use std::time::Duration;
 
 use anyhow::bail;
 use nook_client::{Attempt, Connection, attempt};
-use nook_core::Error;
 use nook_core::paths::NookDir;
-use nook_core::project::{ProjectName, Registry};
-use nook_core::protocol::Response;
+use nook_core::project::ProjectName;
+use nook_core::protocol::{ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;
@@ -85,7 +84,7 @@ pub(crate) fn follow(
                 return;
             };
             told = Some(reason.clone());
-            if !tell(Update::Lost(reason)) || is_removed(nook, project) {
+            if !tell(Update::Lost(reason)) || is_removed(nook, other_version, project) {
                 return;
             }
         }
@@ -158,12 +157,17 @@ fn try_the_daemon(nook: &NookDir, other_version: &OtherVersion) -> anyhow::Resul
     })
 }
 
-/// Whether the registry says that there is no project with this name. The daemon
-/// refuses to follow such a project. Any other trouble with the registry is not an
+/// Whether the daemon says that there is no project with this name. It refuses to
+/// follow such a project. That it does not say which projects there are is not an
 /// answer.
-fn is_removed(nook: &NookDir, project: &ProjectName) -> bool {
-    let found = Registry::load(nook).and_then(|registry| registry.find_by_name(project));
-    matches!(found, Err(Error::ProjectNotFound { .. }))
+fn is_removed(nook: &NookDir, other_version: &OtherVersion, project: &ProjectName) -> bool {
+    let Ok(Tried::Ready(mut daemon)) = try_the_daemon(nook, other_version) else {
+        return false;
+    };
+    let is_other = |listed: &ListedProject| listed.project.name != *project;
+    daemon
+        .projects(None)
+        .is_ok_and(|list| list.projects.iter().all(is_other))
 }
 
 /// Passes on the messages of a subscription until it is lost. Returns why, or
@@ -195,7 +199,6 @@ fn read(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex};
@@ -203,32 +206,41 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use nook_core::paths::NookDir;
+    use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Response};
     use nook_test_support::TempHome;
 
     use super::{follow, is_removed};
+    use crate::fixtures::{FakeDaemon, name, project};
     use crate::space::ToFollow;
 
     #[test]
-    fn a_project_is_removed_only_if_the_registry_does_not_have_it() {
+    fn a_project_is_removed_only_if_the_daemon_does_not_have_it() {
+        let list = |names: &[&str]| {
+            let listed = names.iter().map(|&name| ListedProject {
+                project: project(name),
+                label: name.to_owned(),
+            });
+            Response::Projects(ProjectList {
+                projects: listed.collect(),
+                place: Place::Elsewhere,
+                home: None,
+            })
+        };
+        let no_answer = Response::error(ErrorCode::RequestFailed, "the list is broken");
+        for (answer, expected) in [
+            (list(&[]), true),
+            (list(&["web"]), true),
+            (list(&["web", "app"]), false),
+            (no_answer, false),
+        ] {
+            let said = answer.clone();
+            let daemon = FakeDaemon::start(move |_| Some(said.clone()));
+            let removed = is_removed(&daemon.nook, &Mutex::new(false), &name("app"));
+            assert_eq!(removed, expected, "{answer:?}");
+        }
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
-        fs::create_dir_all(home.nook_dir()).unwrap();
-        let name = |name: &str| name.parse().unwrap();
-        assert!(is_removed(&nook, &name("app")), "there is no registry");
-
-        fs::write(
-            home.nook_dir().join("projects.toml"),
-            "[projects.app]\ngit_dir = \"/code/app/.git\"\n",
-        )
-        .unwrap();
-        assert!(!is_removed(&nook, &name("app")));
-        assert!(is_removed(&nook, &name("web")));
-
-        fs::write(home.nook_dir().join("projects.toml"), "projects = 1\n").unwrap();
-        assert!(
-            !is_removed(&nook, &name("app")),
-            "a registry that cannot be read says nothing"
-        );
+        assert!(!is_removed(&nook, &Mutex::new(false), &name("app")));
     }
 
     #[test]

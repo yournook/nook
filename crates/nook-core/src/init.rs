@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use nook_presets::{Draft, PRESETS, Preset};
+use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::config::{self, Kind, Sandbox, Settings};
@@ -21,7 +22,8 @@ pub const HOW_TO_COMMIT: &str =
     "git add :/nook.toml && git commit -m \"Add nook.toml\" -- :/nook.toml";
 
 /// What happened to the `nook.toml` of a repository.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NookToml {
     /// One was created at this path. It is to be reviewed and committed to the
     /// default branch.

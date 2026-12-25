@@ -1,6 +1,5 @@
 //! `nook task log`: print what a step of a task printed, or what its agent did.
 
-use std::io::Read;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
@@ -11,9 +10,8 @@ use nook_core::operation::log::{LoggedOperation, LoggedOperations, read};
 use nook_core::operation::{Answer, OperationEnd};
 use nook_core::status::{AgentReport, OperationsLog, StepLog};
 use nook_core::task::TaskId;
-use nook_core::task_log::SETTLED;
+use nook_core::task_text::{Stream, TaskText};
 
-use super::open;
 use crate::Here;
 use crate::status::table;
 use crate::terminal::{self, Copier};
@@ -69,10 +67,13 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
         follow,
     } = args;
     let details = here.details(id)?;
+    let project = here.name();
     if operations {
-        let log = choose_operations(id, details.runs, &details.agent_runs, run)?;
+        let (run, log) = choose_operations(id, details.runs, &details.agent_runs, run)?;
+        let text = TaskText::Operations { run, from: 0 };
+        let lines = here.connection.read_text(project, id, text)?;
         let logged =
-            read(&log.file).with_context(|| format!("could not read {}", log.file.display()))?;
+            read(lines).with_context(|| format!("could not read {}", log.file.display()))?;
         return terminal::print(&operations_text(&logged, SystemTime::now()));
     }
     let logs = &details.logs;
@@ -84,11 +85,25 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
         return terminal::print(&lines);
     };
     let log = choose(id, details.runs, logs, &step, run)?;
-    let path = if stderr { &log.stderr } else { &log.stdout };
-    let mut file = open(path)?;
     let mut copier = Copier::new();
+    let mut from = 0;
+    let mut copy = |here: &mut Here, only_settled| {
+        let text = TaskText::Log {
+            step: log.step.clone(),
+            stream: if stderr {
+                Stream::Stderr
+            } else {
+                Stream::Stdout
+            },
+            from,
+            only_settled,
+        };
+        let mut added = here.connection.read_text(project.clone(), id, text)?;
+        let went_on = copier.copy(&mut added)?;
+        from = if added.restarts { 0 } else { from } + added.read;
+        anyhow::Ok(went_on)
+    };
     if follow {
-        let mut settled = file.by_ref().take(SETTLED);
         // Asked before each copy, so that the last one gets everything.
         while here
             .details(id)
@@ -97,34 +112,35 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
             .iter()
             .any(|now| now.step == log.step && !now.ended)
         {
-            if copier.copy(&mut settled)?.is_break() {
+            if copy(here, true)?.is_break() {
                 return Ok(());
             }
             sleep(FOLLOW_INTERVAL);
         }
     }
-    if copier.copy(&file)?.is_break() {
+    if copy(here, false)?.is_break() {
         return Ok(());
     }
     copier.finish()
 }
 
 /// The operations of the agent in `run`, or else in the latest one of `reports` that has
-/// some. The task `id` has had `runs` runs. The error says what there is instead.
+/// some, and the number of that run. The task `id` has had `runs` runs. The error says what
+/// there is instead.
 fn choose_operations(
     id: TaskId,
     runs: u32,
     reports: &[AgentReport],
     run: Option<u32>,
-) -> anyhow::Result<&OperationsLog> {
+) -> anyhow::Result<(u32, &OperationsLog)> {
     let of_run = in_run(id, runs, run)?;
     let having = || {
         let reports = reports.iter();
         reports.filter_map(|report| Some((report.run, report.operations.log.as_ref()?)))
     };
     let chosen = having().rfind(|(number, _)| run.is_none_or(|run| run == *number));
-    if let Some((_, log)) = chosen {
-        return Ok(log);
+    if let Some(chosen) = chosen {
+        return Ok(chosen);
     }
     let missing = format!("task {id} has no list of operations{of_run}");
     let having: Vec<_> = having().map(|(run, _)| run.to_string()).collect();

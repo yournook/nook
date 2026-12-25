@@ -1,0 +1,85 @@
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "log",
+  "step": "run-2/check-1",
+  "stream": "stdout",
+  "from": 0,
+  "only_settled": false
+}
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "log",
+  "step": "agent",
+  "stream": "stderr",
+  "from": 512,
+  "only_settled": true
+}
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "operations",
+  "run": 2,
+  "from": 0
+}
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "diff"
+}
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "file",
+  "path": "src/a b.rs"
+}
+{
+  "type": "read_text",
+  "project": "app",
+  "task": 7,
+  "text": "commit",
+  "hash": "c0ffee"
+}
+{
+  "type": "count_operations",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "list_commits",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "task_text",
+  "restarts": true,
+  "bytes": "b25lCv8=",
+  "is_last": false
+}
+{
+  "type": "task_text",
+  "restarts": false,
+  "bytes": "",
+  "is_last": true
+}
+{
+  "type": "operations_counted",
+  "total": 12,
+  "is_cut": true
+}
+{
+  "type": "commits",
+  "commits": [
+    {
+      "hash": "c0ffee",
+      "message": "Add a file\n\nIt was missing."
+    }
+  ]
+}

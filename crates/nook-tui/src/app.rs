@@ -552,9 +552,11 @@ impl App {
                 } if project == *shown && task == details.task => {
                     details.take_results(revision, results);
                 }
-                Read::Results { .. } => {}
+                Read::Counted(new) if new.project == *shown && new.task == details.task => {
+                    details.take_count(new.run, new.count);
+                }
+                Read::Results { .. } | Read::Counted(_) => {}
                 Read::Text { reading, text } => details.take_text(reading, text),
-                Read::Counted { file, count } => details.take_count(&file, count),
             }
         }
         self.offer_more_time();

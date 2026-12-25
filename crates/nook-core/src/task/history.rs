@@ -243,12 +243,13 @@ impl History {
                 // Only a check has a name of its own. One that was interrupted is still the
                 // running one when the teardown ends.
                 let check = (run.running.clone()).filter(|_| left.step.starts_with("check-"));
-                self.left_running.push(LeftRunning {
+                let left = LeftRunning {
                     step: task_log::step_id(number, &left.step),
                     run: number,
                     name: check.unwrap_or_else(|| left.step.clone()),
                     processes: left.processes,
-                });
+                };
+                left.add_to(&mut self.left_running);
             }
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,

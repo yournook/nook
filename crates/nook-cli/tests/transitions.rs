@@ -160,7 +160,14 @@ impl Fixture {
     /// Runs `nook` with `args`, which must exit with `code`.
     #[track_caller]
     fn nook(&self, args: &[&str], code: i32) -> Output {
-        let output = self.command(args).output().expect("nook should run");
+        let nook = self.command(args).spawn().expect("nook should run");
+        let id = nook.id();
+        let output = nook.wait_with_output().expect("nook should run");
+        if output.status.code().is_none() {
+            // The daemon logs the ID of every process that it stops because of a task.
+            let log = fs::read_to_string(self.home.nook_dir().join("daemon.log"));
+            panic!("a signal ended nook {args:?}, process {id}: {output:?}\n{log:?}");
+        }
         assert_eq!(output.status.code(), Some(code), "{output:?}");
         output
     }

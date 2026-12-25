@@ -431,6 +431,17 @@ pub struct LeftRunning {
     pub processes: Vec<LeftProcess>,
 }
 
+impl LeftRunning {
+    /// Adds this to `steps`, which has one entry for each step. Two setups of one run are one
+    /// step, and so are two teardowns.
+    pub(crate) fn add_to(self, steps: &mut Vec<Self>) {
+        match steps.iter_mut().find(|earlier| earlier.step == self.step) {
+            Some(earlier) => earlier.processes.extend(self.processes),
+            None => steps.push(self),
+        }
+    }
+}
+
 /// Where the output of one step of a task is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
@@ -684,9 +695,9 @@ mod tests {
     use crate::config::RiskLevel;
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-        CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, NoteIssue, OtherTask,
-        PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged,
-        TaskCreated, Verdict,
+        CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
+        OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
+        StateChanged, TaskCreated, Verdict,
     };
     use crate::logging::logged;
     use crate::operation;
@@ -923,6 +934,40 @@ mod tests {
         fixture.change(Trigger::Drop);
         let details = fixture.details();
         assert_eq!(logs(&details), [("teardown", 1, "teardown", true)]);
+    }
+
+    /// Two setups can run in one run, with one log.
+    #[test]
+    fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
+        let mut fixture = Fixture::new();
+        let left = |fixture: &mut Fixture, pid| {
+            let process = LeftProcess {
+                pid,
+                command: "server".to_owned(),
+                started: None,
+            };
+            let left = ProcessesLeft {
+                step: "setup".to_owned(),
+                processes: vec![process],
+            };
+            let recorded = fixture.store.record_processes_left(fixture.task.id, left);
+            recorded.unwrap();
+        };
+        left(&mut fixture, 41);
+        left(&mut fixture, 42);
+        fixture.change(Trigger::PreparationFailed);
+        fixture.retry(Trigger::Retry, TaskState::Preparing, false);
+        left(&mut fixture, 43);
+
+        let entries = fixture.details().left_running.into_iter();
+        let entries: Vec<_> = entries
+            .map(|left| {
+                let ids: Vec<_> = left.processes.iter().map(|process| process.pid).collect();
+                (left.step, ids)
+            })
+            .collect();
+        let expected = [("setup", vec![41, 42]), ("run-2/setup", vec![43])];
+        assert_eq!(entries, expected.map(|(step, ids)| (step.to_owned(), ids)));
     }
 
     #[test]

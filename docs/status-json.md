@@ -401,7 +401,7 @@ Each item of `logs`:
 | `run` | number | The run that the step belongs to, from 1. |
 | `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. For a moment, a check that has just started can have its `step` here. |
 | `ended` | boolean | Whether the step has ended, so that its files no longer change. Every step of an earlier run has. |
-| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. |
+| `stdout`, `stderr` | string | The files that hold the output of the step, at most 64 MiB each. A file that was cut off there ends with the line `[nook: output over the limit of 64 MiB was cut off here]`. If [a second setup](security-model.md#what-nook-protects) writes to the file, at most 48 MiB of the first one stay, and `[nook: output over 48 MiB was cut off here, to leave room for what follows]` marks the place. |
 
 ## The pull request of `nook task pr`
 

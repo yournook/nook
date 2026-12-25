@@ -805,7 +805,8 @@ opened in the worktree has the same one.
 still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
 the worktree of the task. Stop only such a process, and only if its working directory is also in
 the worktree or in the directory for the temporary files of the task. One that has only the one
-or only the other is written to the log and not stopped.
+or only the other is written to the log and not stopped. To ask `lsof` can take long, and an ID can
+be used again meanwhile, so #497 compares the ID and the start once more right before each signal.
 
 The working directory is needed too, because a server that everything of the user shares, such as
 that of `sccache` or the daemon of Gradle, inherits the environment of the task that started it

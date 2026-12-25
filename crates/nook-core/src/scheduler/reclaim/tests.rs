@@ -284,6 +284,53 @@ async fn the_setup_of_a_new_task_runs_if_that_of_the_worktree_fails_and_the_log_
     }
 }
 
+/// Otherwise the recheck would refuse the worktree, and the retry would commit it.
+#[tokio::test]
+async fn what_a_setup_that_failed_changed_in_tracked_files_is_put_back() {
+    let changes = "echo of the setup | tee -a src/file >> code; exit 1";
+    let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", changes));
+    let failed = app.run("case-fail").await;
+    let waits = app.run("case-review").await;
+    app.reclaim_all().await;
+    fs::write(app.beside("no-setup"), "").unwrap();
+    app.configure(&with_setup(
+        "setup = \"mkdir -p deps && echo x > deps/made\"",
+    ));
+
+    let again = app.recheck(waits.id).await;
+    assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+
+    // This one had a change before, so nobody touches it.
+    fs::write(failed.worktree.join("code"), "of a person\n").unwrap();
+    let again = app.retry(failed.id).await;
+    assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
+    let committed = |path: &str| {
+        let file = format!("{}:{path}", failed.branch);
+        app.repo.git(&["show", &file])
+    };
+    assert_eq!(committed("src/file"), "x");
+    assert_eq!(committed("code"), "of a person\nof the setup\nx");
+}
+
+#[tokio::test]
+async fn no_other_setup_runs_if_a_tracked_file_cannot_be_put_back() {
+    let changes = "echo y > src/file; echo > \"$(git rev-parse --git-dir)/index.lock\"; exit 1";
+    let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", changes));
+    let waits = app.run("case-review").await;
+    app.reclaim_all().await;
+    fs::write(app.beside("no-setup"), "").unwrap();
+    let other = "echo x > \"$NOOK_WORKTREE/../other\"";
+    app.configure(&with_setup(&format!("setup = '''\n{other}\n'''")));
+
+    let again = app.recheck(waits.id).await;
+
+    assert_eq!(again.state, TaskState::Error);
+    let reason = "setup exited with code 1; the setup changed files that Git tracks, and they \
+                  could not be put back: src/file: ";
+    assert!(again.reason.starts_with(reason), "{}", again.reason);
+    assert!(!app.beside("other").exists());
+}
+
 /// The setup fails only the first time, so the end of the task shows whether it ran twice.
 #[tokio::test]
 async fn a_setup_that_is_still_the_same_runs_twice_only_if_it_has_more_time_now() {

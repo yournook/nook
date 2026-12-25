@@ -2,7 +2,7 @@
 
 These are fields of [one task](../status-json.md#one-task).
 
-Each item of `left_running` is a step that had ended while something that it started still ran. Nook [does not stop it before the worktree goes](../terminal-ui/left-running.md), and the state of the task does not depend on it. Nook looks once, at the end of the step, so a process can have ended since.
+Each item of `left_running` is a step that had ended while something that it started still ran. A step has one item, also if its command ran twice, as [a setup can](../security-model.md#what-nook-protects). Nook [does not stop it before the worktree goes](../terminal-ui/left-running.md), and the state of the task does not depend on it. Nook looks once, at the end of the step, so a process can have ended since.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

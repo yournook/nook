@@ -3,14 +3,17 @@
 
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder};
+use std::future::ready;
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
+use std::time::Duration;
 
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
+use super::put_back::Before;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -18,7 +21,8 @@ use crate::error::{describe, describe_exit};
 use crate::event::{StateChanged, WorktreePrepared};
 use crate::prepared::{self, made};
 use crate::project::ProjectName;
-use crate::step::{self, End, Surroundings};
+use crate::step::{self, End, Ended, Surroundings};
+use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
@@ -101,13 +105,16 @@ pub async fn prepare(
 /// task does not change, also if this fails.
 ///
 /// The setup is that of `preparation`, with which the worktree was prepared, because the branch
-/// may lack what a later one needs. If it does not succeed, that of `now`, which a new task
-/// would get, runs after it, unless it is the same one with no more time. The log has the output
-/// of both.
+/// may lack what a later one needs. If it fails or takes too long, that of `now`, which a new
+/// task would get, runs after it, unless it is the same one with no more time. The log has the
+/// output of both. If anything else goes wrong, or `cancel` completes, nothing more starts.
+///
+/// What a setup that failed changed in tracked files is put back, see [`Before::put_back`].
 ///
 /// # Errors
 ///
-/// Fails as [`prepare`] does. If both setups ran, the error names what became of each.
+/// Fails as [`prepare`] does, and if a tracked file cannot be put back. If both setups ran, the
+/// error names what became of each.
 pub(crate) async fn set_up_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -117,16 +124,22 @@ pub(crate) async fn set_up_again(
 ) -> Result<(), Error> {
     let mut cancel = pin!(cancel);
     let recorded = preparation.config;
-    let first = run_again(supervisor, store, preparation, None, cancel.as_mut()).await;
-    let error = match first {
-        Err(error) if !matches!(error, Error::Interrupted { .. }) => error,
-        ended => return ended,
+    let first = run_again(supervisor, store, preparation, None, cancel.as_mut()).await?;
+    let SetupEnd::Failed(first) = first else {
+        return Ok(());
     };
     let is_same = now.setup == recorded.setup && now.setup_timeout <= recorded.setup_timeout;
     if now.setup.is_none() || is_same {
-        return Err(error);
+        return Err(Error::other(first));
     }
-    let first = describe(&error);
+    // The project can have been stopped while the first one ran.
+    stop::wait_until_started(supervisor, store, "the setup", cancel.as_mut()).await?;
+    tokio::select! {
+        biased;
+        // It can have come after the first one had ended.
+        () = cancel.as_mut() => return Err(interrupted()),
+        () = ready(()) => {}
+    }
     tracing::info!(task = %preparation.task.id, first, "trying the setup of a new task");
     let config = config::Worktree {
         setup: now.setup.clone(),
@@ -141,25 +154,28 @@ pub(crate) async fn set_up_again(
         ..preparation
     };
     let line = format!("{first}; what follows is the setup that a new task gets now");
-    match run_again(supervisor, store, preparation, Some(&line), cancel).await {
-        Err(error) if !matches!(error, Error::Interrupted { .. }) => Err(Error::other(format!(
-            "neither setup succeeded: with the one that prepared the worktree, {first}; with the \
-             one that a new task gets now, {}",
-            describe(&error)
-        ))),
-        ended => ended,
-    }
+    let second = match run_again(supervisor, store, preparation, Some(&line), cancel).await {
+        Ok(SetupEnd::Succeeded) => return Ok(()),
+        Ok(SetupEnd::Failed(second)) => second,
+        Err(error @ Error::Interrupted { .. }) => return Err(error),
+        Err(error) => describe(&error),
+    };
+    Err(Error::other(format!(
+        "neither setup succeeded: with the one that prepared the worktree, {first}; with the one \
+         that a new task gets now, {second}"
+    )))
 }
 
 /// Runs the setup of `preparation` in a worktree that has its copies and links. With a `line`,
-/// the log keeps what the setup before this one wrote.
+/// the log keeps what the setup before this one wrote. What it changed in tracked files is put
+/// back if it fails.
 async fn run_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: Preparation<'_>,
     line: Option<&str>,
     cancel: impl Future<Output = ()>,
-) -> Result<(), Error> {
+) -> Result<SetupEnd, Error> {
     let Preparation {
         task, repo, config, ..
     } = preparation;
@@ -168,7 +184,17 @@ async fn run_again(
         .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
     let before = prepared::scan(repo, &task.worktree, config, &kept);
     let there = (&kept, before);
-    set_up(supervisor, store, &preparation, there, line, cancel).await
+    let tracked = Before::look(&task.worktree)?;
+    let ended = set_up(supervisor, store, &preparation, there, line, cancel).await?;
+    if let SetupEnd::Failed(why) = &ended {
+        let put_back = tracked
+            .put_back(&task.worktree)
+            .map_err(|error| Error::other(format!("{why}; {}", describe(&error))))?;
+        if !put_back.is_empty() {
+            tracing::info!(task = %task.id, ?put_back, "put back what a failed setup changed");
+        }
+    }
+    Ok(ended)
 }
 
 async fn run_steps(
@@ -191,7 +217,19 @@ async fn run_steps(
     }
     placed?;
     let there = (&kept, before);
-    set_up(supervisor, store, preparation, there, None, cancel).await
+    match set_up(supervisor, store, preparation, there, None, cancel).await? {
+        SetupEnd::Succeeded => Ok(()),
+        SetupEnd::Failed(why) => Err(Error::other(why)),
+    }
+}
+
+/// How a setup ended by itself or at its timeout, with nothing left of its process group. After
+/// everything else, which is an error, no other setup may start.
+#[derive(Debug, PartialEq, Eq)]
+enum SetupEnd {
+    Succeeded,
+    /// Why it did not succeed.
+    Failed(String),
 }
 
 /// Runs the setup, if there is one, and records what it made. `kept` and `before` are what is
@@ -203,28 +241,35 @@ async fn set_up(
     (kept, before): (&WorktreePrepared, WorktreePrepared),
     line: Option<&str>,
     cancel: impl Future<Output = ()>,
-) -> Result<(), Error> {
+) -> Result<SetupEnd, Error> {
     let Preparation {
         task, repo, config, ..
     } = *preparation;
-    if let Some(setup) = &config.setup {
-        let others = made_by_others(preparation, &before)?;
-        let result = run_setup(supervisor, store, preparation, (setup, line), cancel).await;
-        // Setup may fill in a copied file, and that is not the agent's work.
-        let mut after = prepared::scan(repo, &task.worktree, config, kept);
-        let worktree = task.worktree.clone();
-        // Also after a setup that failed, so that the worktree can be removed.
-        let found = spawn_blocking(move || made::find(&worktree, &others))
-            .await
-            .expect("looking for files does not panic")
-            .map(|made| after.made = Some(made));
-        if after != before {
-            store.record_prepared(task.id, after)?;
+    let Some(setup) = &config.setup else {
+        return Ok(SetupEnd::Succeeded);
+    };
+    let others = made_by_others(preparation, &before)?;
+    let ended = run_setup(supervisor, store, preparation, (setup, line), cancel).await;
+    // Setup may fill in a copied file, and that is not the agent's work.
+    let mut after = prepared::scan(repo, &task.worktree, config, kept);
+    let worktree = task.worktree.clone();
+    // Also after a setup that failed, so that the worktree can be removed.
+    let found = spawn_blocking(move || made::find(&worktree, &others))
+        .await
+        .expect("looking for files does not panic")
+        .map(|made| after.made = Some(made));
+    let recorded = if after == before {
+        Ok(())
+    } else {
+        store.record_prepared(task.id, after)
+    };
+    // The end of the setup says more than what failed after it.
+    match (ended?, recorded.and(found)) {
+        (SetupEnd::Failed(why), Err(error)) => {
+            Err(Error::other(format!("{why}; {}", describe(&error))))
         }
-        result?;
-        found?;
+        (ended, noted) => noted.map(|()| ended),
     }
-    Ok(())
 }
 
 /// The untracked paths that are in the worktree before setup runs and that setup did not
@@ -326,7 +371,7 @@ async fn run_setup(
     preparation: &Preparation<'_>,
     (setup, line): (&str, Option<&str>),
     cancel: impl Future<Output = ()>,
-) -> Result<(), Error> {
+) -> Result<SetupEnd, Error> {
     let task = preparation.task;
     let timeout = preparation.config.setup_timeout;
     let mut command = Command::new("/bin/sh");
@@ -344,13 +389,30 @@ async fn run_setup(
         Some(line) => surroundings.apply_after(line, command, "setup"),
     }?;
     let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;
+    judge(ended, timeout)
+}
+
+/// What the end of a setup with this `timeout` means.
+fn judge(ended: Ended, timeout: Duration) -> Result<SetupEnd, Error> {
     ended.stopped?;
-    match ended.end? {
-        End::Exited(status) if status.success() => Ok(()),
-        End::Exited(status) => Err(Error::other(format!("setup {}", describe_exit(status)))),
-        End::Interrupted | End::Finished => Err(Error::Interrupted {
-            step: "setup".to_owned(),
-        }),
-        End::TimedOut => Err(Error::other(format!("setup timed out after {timeout:?}"))),
+    let why = match ended.end? {
+        End::Exited(status) if status.success() => return Ok(SetupEnd::Succeeded),
+        End::Exited(status) => format!("setup {}", describe_exit(status)),
+        End::TimedOut => format!("setup timed out after {timeout:?}"),
+        End::Interrupted | End::Finished => return Err(interrupted()),
+    };
+    if ended.daemon_stopping {
+        // The shutdown can have ended it, so this says nothing about the setup.
+        return Err(Error::other(why));
+    }
+    Ok(SetupEnd::Failed(why))
+}
+
+fn interrupted() -> Error {
+    Error::Interrupted {
+        step: "setup".to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests;

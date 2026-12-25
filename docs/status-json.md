@@ -278,6 +278,7 @@ If the command fails, for example because the task does not exist, it prints not
     },
     "pull_request_unreachable": null,
     "push_failed": null,
+    "issue_write_failed": null,
     "left_running": [
       {
         "step": "check-1",
@@ -351,6 +352,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
+| `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |

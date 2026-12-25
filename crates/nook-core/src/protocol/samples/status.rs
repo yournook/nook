@@ -128,6 +128,7 @@ fn sample_details() -> TaskDetails {
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
         push_failed: Some(sample_push_failed()),
+        issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,
         other_verdict: None,
         issue: Some(sample_issue()),

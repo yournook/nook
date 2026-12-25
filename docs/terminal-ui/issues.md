@@ -168,3 +168,33 @@ It prints the title and the text that the agent would get, and asks. Only `y` or
 - **If the text changed since you agreed to it,** the lines that are gone and the new ones come first, after `-` and `+`. The whole text follows.
 - **Nook does not record that you left an issue out.** It stays in the list. Remove its label on GitHub to be rid of it.
 - A circle has no text to agree to. Remove one of its blockers on GitHub.
+
+## The state of a task on its issue
+
+Nook can write to an issue what became of the task that was made from it. Whoever reads the issue then knows that somebody works on it, or that it waits for a person. This is off until you turn it on in the `nook.toml` of the repository, or in `~/.nook/nook.toml` for every project:
+
+```toml
+[github.issues]
+write = true
+write_labels = true
+```
+
+With `write`, each task gets one comment, which Nook changes when the state changes. So the issue does not send a notification each time. The comment looks like this:
+
+> **Nook, task 12:** needs review
+>
+> It waits for a person:
+> - a protected file changed
+>
+> Pull request: https://github.com/yournook/app/pull/34
+
+With `write_labels` as well, the issue has the label `nook: running` while its task runs, and `nook: needs review` while it waits for a person.
+
+- **If one of the two files says `false`, that counts.** So a repository cannot turn it on if `~/.nook/nook.toml` turns it off. `write_labels` does nothing without `write`.
+- It is for every task with an issue, also one that you started yourself. A task that was merged, cleaned, or dropped before you turned it on gets no comment. Every other one does, also an old one that is Passed or Failed.
+- **The comment has only the state, the reasons in words of Nook, and the link.** What the agent wrote, the names of files and checks, the logs, the diff, and errors are never in it. Look at the task for them.
+- Nook looks once a minute, so a state that ends sooner may not be written.
+- Nook changes only the comment that it wrote for this task. If somebody deletes it, Nook writes another one when the state changes the next time. If the issue was deleted or moved to another repository, Nook writes nothing more for the task.
+- Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it.
+- If you turn `write_labels` off, Nook removes the labels that it set. If you turn `write` off, the comments and the labels stay as they are.
+- If GitHub refuses it, for example because the issue is locked, the task stays as it is. `nook status <task-id>` says why under `not on issue`, and so do the details when you open them. Nook tries again, after longer and longer pauses of up to ten minutes.

@@ -51,6 +51,11 @@ impl GitHub<'_> {
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
     }
 
+    /// Deletes `path` of the repository.
+    pub(crate) fn delete(&self, path: &str) -> Result<(), Error> {
+        self.rest(path, &["--method", "DELETE"], &[]).map(drop)
+    }
+
     /// Asks for `path` of the repository, which need not be JSON.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         self.rest(path, &[], &[])

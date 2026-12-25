@@ -52,7 +52,7 @@ use crate::worktree;
 pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
 
 /// The most intervals from one try to the next while GitHub does not answer.
-const LONGEST_PAUSE: u32 = 10;
+pub(super) const LONGEST_PAUSE: u32 = 10;
 
 /// How often the log of a failed job is asked for. GitHub may have it a little later than
 /// the result, or never.
@@ -591,7 +591,7 @@ fn is_same(repository: &str, other: &str) -> bool {
 }
 
 /// What the user is told about `error`.
-fn detail_of(error: Error) -> String {
+pub(super) fn detail_of(error: Error) -> String {
     match error {
         Error::GitHub { detail } => detail,
         error => describe(&error),

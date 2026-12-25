@@ -1,0 +1,764 @@
+//! The comment that says on an issue what became of its task, and the labels that say it in
+//! short. The scheduler decides when, see `scheduler/issue_report.rs`.
+//!
+//! Anyone who can read the repository can read both. So they are made only of texts that are
+//! written out here, of numbers, and of the page of the pull request. The reason of a state, a
+//! note, the name of a file, or an error can hold what an agent wrote, a path of this machine,
+//! or a secret, and none of them is ever copied, see [`Change::of`].
+//!
+//! A comment begins with a marker that no other task has, also not one with the same number
+//! in another database. It is stored before the comment is sent. So Nook finds a comment again
+//! whose ID it never got, because it was killed or the answer was lost. Anybody can copy the
+//! marker, so it counts only in a comment that the login of `gh` wrote.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use super::Issue;
+use crate::Error;
+use crate::dependency::Blocker;
+use crate::event::SignalKind;
+use crate::github::{Failure, GitHub, Part, nullable, parse_url, query_value, unreadable};
+use crate::pull_request::{Problem, repository_with};
+use crate::task::{Task, TaskId, TaskState};
+
+/// A label that Nook sets on the issue of a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Label {
+    /// The task runs.
+    Running,
+    /// The task waits for a person.
+    NeedsReview,
+}
+
+impl Label {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Running => "nook: running",
+            Self::NeedsReview => "nook: needs review",
+        }
+    }
+}
+
+/// What the issue of a task is to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Change {
+    text: String,
+    /// The label for the state of the task.
+    pub(crate) label: Option<Label>,
+    /// The labels that the issue is to have, for this task or for another one.
+    pub(crate) labels_of_issue: BTreeSet<Label>,
+}
+
+impl Change {
+    /// What the issue of `task` is to say if these `signals` were found.
+    pub(crate) fn of(task: &Task, signals: &[SignalKind]) -> Self {
+        let needs = needs_of(task, signals);
+        let label = if task.state.is_active() {
+            Some(Label::Running)
+        } else {
+            (!needs.is_empty()).then_some(Label::NeedsReview)
+        };
+        let mut text = format!("**Nook, task {}:** {}", task.id, says(task.state));
+        if !needs.is_empty() {
+            text += "\n\nIt waits for a person:";
+            for need in needs {
+                text += "\n- ";
+                text += need;
+            }
+        }
+        if let Some(open) = &task.pull_request
+            && let Some(repository) = repository_with(open)
+        {
+            let number = open.number;
+            let page = format!("https://github.com/{repository}/pull/{number}");
+            text += "\n\nPull request: ";
+            text += &page;
+        }
+        Self {
+            text,
+            label,
+            labels_of_issue: BTreeSet::new(),
+        }
+    }
+}
+
+fn says(state: TaskState) -> &'static str {
+    match state {
+        TaskState::Waiting => "waits for something else to be done first",
+        TaskState::Queued => "waits for its turn",
+        TaskState::Preparing | TaskState::Running => "an agent works on it",
+        TaskState::Verifying => "the changes are being checked",
+        TaskState::NeedsReview => "needs review",
+        TaskState::Passed => "passed",
+        TaskState::Failed => "failed",
+        TaskState::Error => "stopped before its end",
+        TaskState::Cleaned => "closed",
+        TaskState::Dropped => "given up",
+        TaskState::Merged => "merged",
+    }
+}
+
+/// Why the task waits for a person, or nothing if it does not.
+fn needs_of(task: &Task, signals: &[SignalKind]) -> Vec<&'static str> {
+    match task.state {
+        TaskState::Waiting => waiting_needs(task),
+        TaskState::NeedsReview => {
+            let mut needs: Vec<_> = signals.iter().copied().map(needs_look).collect();
+            // The signals are ordered by their kind.
+            needs.dedup();
+            if needs.is_empty() {
+                needs.push("somebody has to look at the changes");
+            }
+            needs
+        }
+        TaskState::Failed if task.rejection().is_some() => vec!["a person rejected the changes"],
+        TaskState::Failed if task.verdict_state() != TaskState::Failed => {
+            vec!["the conversation with the agent could not go on"]
+        }
+        TaskState::Failed => vec!["a check did not pass"],
+        TaskState::Error if task.stopped_at_limit.is_some() => {
+            vec!["the agent reached a limit of its plan"]
+        }
+        TaskState::Error => vec!["something went wrong while it ran"],
+        TaskState::Passed => {
+            let not_pushed = { task.push_failed.as_ref() }.map(|_| "the changes were not pushed");
+            let conflict =
+                { task.update_conflict.as_ref() }.map(|_| "it conflicts with an earlier task");
+            let problems = task.pull_request_problems();
+            let problems = problems.iter().filter_map(needs_care);
+            { not_pushed.into_iter() }
+                .chain(conflict)
+                .chain(problems)
+                .collect()
+        }
+        TaskState::Queued
+        | TaskState::Preparing
+        | TaskState::Running
+        | TaskState::Verifying
+        | TaskState::Cleaned
+        | TaskState::Dropped
+        | TaskState::Merged => Vec::new(),
+    }
+}
+
+fn waiting_needs(task: &Task) -> Vec<&'static str> {
+    let is_stuck = !task.stuck_behind().is_empty();
+    let has_conflict = task.open_conflict().is_some();
+    let is_not_planned = task.blocked_by.iter().any(Blocker::is_not_planned);
+    [
+        (is_stuck, "a task that it needs was given up"),
+        (has_conflict, "the changes that it needs conflict"),
+        (
+            is_not_planned,
+            "an issue that blocks it was closed as not planned",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(is_so, need)| is_so.then_some(need))
+    .collect()
+}
+
+/// What a signal means in words that name nothing of the change.
+fn needs_look(signal: SignalKind) -> &'static str {
+    match signal {
+        SignalKind::NothingChanged => "nothing changed",
+        SignalKind::NoGate => "there is no gate",
+        SignalKind::GateNotPassed => "a check that asks for a review did not pass",
+        SignalKind::ProtectedFileChanged => "a protected file changed",
+        SignalKind::HighRisk => "the changes have a high risk",
+        SignalKind::ResultChanged => "a check had another result before",
+        SignalKind::TestWeakened => "a test was weakened, removed, or moved",
+        SignalKind::TestFocused => "a test was focused, so that others do not run",
+        SignalKind::TestsNotCompared => "the tests could not be compared",
+        SignalKind::RefChanged => "a branch, a tag, or a Git setting changed meanwhile",
+        SignalKind::NoteLeft => "the agent left a note",
+        SignalKind::AgentUnheard => "the agent did not tell what it did",
+        SignalKind::EarlierTaskChanged => "an earlier task that it is built on changed",
+    }
+}
+
+fn needs_care(problem: &Problem<'_>) -> Option<&'static str> {
+    match problem {
+        Problem::Closed => Some("the pull request was closed without a merge"),
+        // The task is closed soon, and says it then.
+        Problem::Merged => None,
+        Problem::Conflict(_) => Some("the pull request has a conflict"),
+        Problem::ChangesRequested(_) => Some("a review of the pull request asks for changes"),
+        Problem::ChecksFailed(_) => Some("a check of the pull request failed"),
+        Problem::ChecksCancelled(_) => Some("a check of the pull request was cancelled"),
+    }
+}
+
+/// The repository that `issue` is in, as `owner/name`.
+pub(crate) fn repository_of_issue(issue: &Issue) -> Option<String> {
+    let (repository, _) = issue.url.rsplit_once("/issues/")?;
+    parse_url(repository)
+}
+
+/// What Nook wrote to the issue of a task, and what it needs to find that again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct IssueReport {
+    /// The first line of the comment, which GitHub does not show.
+    marker: String,
+    /// The comment, if Nook knows of one.
+    comment: Option<Comment>,
+    /// The labels that Nook tried to set and did not remove since, and whether GitHub said
+    /// that it did.
+    labels: BTreeMap<Label, bool>,
+    /// Whether the issue is not there any more, so that nothing is written.
+    is_gone: bool,
+    /// Why the last try failed, if it did.
+    pub(crate) problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Comment {
+    id: u64,
+    /// Its text after the marker, as Nook sent it last.
+    text: String,
+}
+
+impl IssueReport {
+    /// For the task `id`, about which nothing was written yet.
+    pub(crate) fn new(id: TaskId) -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.unwrap_or_default().as_nanos();
+        Self {
+            marker: format!("<!-- nook task {id} {now} -->"),
+            comment: None,
+            labels: BTreeMap::new(),
+            is_gone: false,
+            problem: None,
+        }
+    }
+
+    /// Whether there is nothing to write for `change`.
+    pub(crate) fn has(&self, change: &Change) -> bool {
+        let text = self.comment.as_ref().map(|comment| &comment.text);
+        self.is_gone
+            || text == Some(&change.text)
+                && self.missing(change).is_none()
+                && self.left_over(change).is_empty()
+    }
+
+    /// The label that is still to be set.
+    fn missing(&self, change: &Change) -> Option<Label> {
+        let is_set = |label: &Label| self.labels.get(label) == Some(&true);
+        change.label.filter(|label| !is_set(label))
+    }
+
+    /// The labels that Nook set and that no task needs any more.
+    fn left_over(&self, change: &Change) -> Vec<Label> {
+        let labels = self.labels.keys().copied();
+        labels
+            .filter(|label| !change.labels_of_issue.contains(label))
+            .collect()
+    }
+
+    /// Lets the issue `number` say what `change` has. `save` stores this before each step that
+    /// Nook could not find out about later.
+    pub(crate) fn write(
+        &mut self,
+        github: &GitHub<'_>,
+        number: u64,
+        change: &Change,
+        mut save: impl FnMut(&Self) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        self.write_comment(github, number, &change.text, &mut save)?;
+        if self.is_gone {
+            return Ok(());
+        }
+        // The comment says more than the labels, so it is kept whatever becomes of them.
+        save(self)?;
+        match self.write_labels(github, number, change, &mut save) {
+            // Without a new text, nothing has asked yet whether the issue is still there.
+            Err(error @ Error::NoAccessToRepository { .. }) => {
+                self.is_gone = matches!(github.find_comment(number, &self.marker)?, Found::NoIssue);
+                if self.is_gone { Ok(()) } else { Err(error) }
+            }
+            written => written,
+        }
+    }
+
+    fn write_labels(
+        &mut self,
+        github: &GitHub<'_>,
+        number: u64,
+        change: &Change,
+        save: &mut impl FnMut(&Self) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        if let Some(label) = self.missing(change) {
+            self.labels.insert(label, false);
+            save(self)?;
+            github.add_label(number, label)?;
+            self.labels.insert(label, true);
+        }
+        for label in self.left_over(change) {
+            github.remove_label(number, label)?;
+            self.labels.remove(&label);
+        }
+        Ok(())
+    }
+
+    fn write_comment(
+        &mut self,
+        github: &GitHub<'_>,
+        number: u64,
+        text: &str,
+        save: &mut impl FnMut(&Self) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let body = format!("{}\n{text}", self.marker);
+        if let Some(comment) = &mut self.comment {
+            if comment.text == text {
+                return Ok(());
+            }
+            match github.edit_comment(comment.id, &body) {
+                // Somebody deleted it, or the login does not see the repository now.
+                Err(Error::NoAccessToRepository { .. }) => self.comment = None,
+                edited => {
+                    edited?;
+                    text.clone_into(&mut comment.text);
+                    return Ok(());
+                }
+            }
+        }
+        save(self)?;
+        let id = match github.find_comment(number, &self.marker)? {
+            Found::NoIssue => {
+                self.is_gone = true;
+                return Ok(());
+            }
+            Found::Comment(id) => {
+                github.edit_comment(id, &body)?;
+                id
+            }
+            Found::Nothing => github.add_comment(number, &body)?,
+        };
+        let text = text.to_owned();
+        self.comment = Some(Comment { id, text });
+        Ok(())
+    }
+}
+
+/// What GitHub has of the comment with a marker.
+enum Found {
+    /// The issue was deleted, or moved to another repository.
+    NoIssue,
+    /// The issue has no such comment.
+    Nothing,
+    /// The comment with this ID.
+    Comment(u64),
+}
+
+/// The name of the part that asks for the comments.
+const COMMENTS: &str = "report";
+
+impl GitHub<'_> {
+    /// Looks for the comment on the issue `number` that begins with `marker` and that the
+    /// login wrote.
+    fn find_comment(&self, number: u64, marker: &str) -> Result<Found, Error> {
+        let mut after = None;
+        loop {
+            let part = Part {
+                name: COMMENTS,
+                fields: format!(
+                    "nameWithOwner issue(number: {number}) {{ number \
+                     repository {{ nameWithOwner }} comments(first: 100, after: {}) {{ \
+                     pageInfo {{ hasNextPage endCursor }} \
+                     nodes {{ url viewerDidAuthor body }} }} }}",
+                    json!(after)
+                ),
+                fragments: "",
+                may_lack: Failure::is_a_missing_entry,
+            };
+            let answer: Option<Commented> = self.ask(&[part])?.take(COMMENTS)?;
+            let answer = answer.ok_or_else(|| Error::NoAccessToRepository {
+                repository: self.repository.to_owned(),
+            })?;
+            // GitHub answers for an issue that was moved with the one in the other repository.
+            let here = &answer.repository;
+            let issue = { answer.issue }
+                .filter(|issue| issue.number == number && issue.repository == *here);
+            let Some(CommentedIssue { comments, .. }) = issue else {
+                return Ok(Found::NoIssue);
+            };
+            let mut nodes = comments.nodes.iter();
+            if let Some(ours) =
+                nodes.find(|node| node.viewer_did_author && node.body.starts_with(marker))
+            {
+                return id_in(&ours.url).map(Found::Comment);
+            }
+            if !comments.page_info.has_next_page {
+                return Ok(Found::Nothing);
+            }
+            let next = comments.page_info.end_cursor;
+            after = Some(next.ok_or_else(|| unreadable("a page without an end"))?);
+        }
+    }
+
+    /// Writes a comment on the issue `number`, and returns its ID.
+    fn add_comment(&self, number: u64, body: &str) -> Result<u64, Error> {
+        let path = format!("issues/{number}/comments");
+        let added: Added = self.send("POST", &path, &json!({ "body": body }))?;
+        Ok(added.id)
+    }
+
+    fn edit_comment(&self, id: u64, body: &str) -> Result<(), Error> {
+        let path = format!("issues/comments/{id}");
+        self.send("PATCH", &path, &json!({ "body": body }))
+            .map(|IgnoredAny| ())
+    }
+
+    fn add_label(&self, number: u64, label: Label) -> Result<(), Error> {
+        let path = format!("issues/{number}/labels");
+        self.send("POST", &path, &json!({ "labels": [label.name()] }))
+            .map(|IgnoredAny| ())
+    }
+
+    /// Removes `label` from the issue `number`, unless it is not there. It looks first,
+    /// because GitHub refuses that as it refuses a login that does not see the repository.
+    fn remove_label(&self, number: u64, label: Label) -> Result<(), Error> {
+        let path = format!("issues/{number}/labels");
+        // An issue has at most 100.
+        let labels: Vec<Named> = self.get(&format!("{path}?per_page=100"))?;
+        if labels.iter().any(|there| there.name == label.name()) {
+            self.delete(&format!("{path}/{}", query_value(label.name())))?;
+        }
+        Ok(())
+    }
+}
+
+/// The ID in the address of a comment, which the other requests need. The field `databaseId`
+/// is too small for it.
+fn id_in(url: &str) -> Result<u64, Error> {
+    let id = url.rsplit_once("#issuecomment-");
+    id.and_then(|(_, id)| id.parse().ok())
+        .ok_or_else(|| unreadable(format!("{url:?} is not the address of a comment")))
+}
+
+#[derive(Deserialize)]
+struct Added {
+    id: u64,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Commented {
+    #[serde(flatten)]
+    repository: Repository,
+    #[serde(deserialize_with = "nullable")]
+    issue: Option<CommentedIssue>,
+}
+
+#[derive(PartialEq, Eq, Deserialize)]
+struct Repository {
+    #[serde(rename = "nameWithOwner")]
+    name_with_owner: String,
+}
+
+#[derive(Deserialize)]
+struct CommentedIssue {
+    number: u64,
+    repository: Repository,
+    comments: Comments,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Comments {
+    page_info: PageInfo,
+    nodes: Vec<Node>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageInfo {
+    has_next_page: bool,
+    #[serde(deserialize_with = "nullable")]
+    end_cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Node {
+    url: String,
+    viewer_did_author: bool,
+    body: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use nook_agent::{Kind, LimitKind, ReachedLimit};
+
+    use super::{Change, Label, id_in, repository_of_issue};
+    use crate::dependency::{Blocker, BlockerStatus, Holder};
+    use crate::earlier::event::samples::sample_conflict;
+    use crate::event::{PullRequest, SignalKind, StartConflict};
+    use crate::issue::Issue;
+    use crate::issue::known::IssueRef;
+    use crate::pull_request::event::samples::{
+        sample_pull_request, sample_push_failed, sample_status,
+    };
+    use crate::pull_request::{
+        Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    };
+    use crate::queue::Turn;
+    use crate::task::BeforeResume;
+    use crate::task::samples::task;
+    use crate::task::{LimitStop, Task, TaskId, TaskState};
+
+    /// What the issue says of `task`, without its first words, and the label.
+    fn said(task: &Task, signals: &[SignalKind]) -> (String, Option<Label>) {
+        let change = Change::of(task, signals);
+        let text = change.text.strip_prefix("**Nook, task 1:** ").unwrap();
+        (text.to_owned(), change.label)
+    }
+
+    fn waits(state: &str, needs: &str) -> (String, Option<Label>) {
+        let text = format!("{state}\n\nIt waits for a person:\n- {needs}");
+        (text, Some(Label::NeedsReview))
+    }
+
+    #[test]
+    fn only_a_task_that_runs_or_needs_a_person_has_a_label() {
+        use TaskState::{Cleaned, Dropped, Merged, Passed, Preparing, Queued, Running, Verifying};
+
+        let running = Some(Label::Running);
+        for (state, text, label) in [
+            (
+                TaskState::Waiting,
+                "waits for something else to be done first",
+                None,
+            ),
+            (Queued, "waits for its turn", None),
+            (Preparing, "an agent works on it", running),
+            (Running, "an agent works on it", running),
+            (Verifying, "the changes are being checked", running),
+            (Passed, "passed", None),
+            (Cleaned, "closed", None),
+            (Dropped, "given up", None),
+            (Merged, "merged", None),
+        ] {
+            // Signals of an earlier run say nothing about these.
+            let signals = [SignalKind::NoteLeft];
+            assert_eq!(said(&task(state), &signals), (text.to_owned(), label));
+        }
+    }
+
+    #[test]
+    fn each_kind_of_signal_is_named_once() {
+        use SignalKind::{NoteLeft, ProtectedFileChanged};
+
+        let task = task(TaskState::NeedsReview);
+        let signals = [ProtectedFileChanged, ProtectedFileChanged, NoteLeft];
+        let both = "a protected file changed\n- the agent left a note";
+        assert_eq!(said(&task, &signals), waits("needs review", both));
+        let none = "somebody has to look at the changes";
+        assert_eq!(said(&task, &[]), waits("needs review", none));
+    }
+
+    #[test]
+    fn why_a_task_ended_without_passing_is_told_apart() {
+        let failed = task(TaskState::Failed);
+        let rejected = Task {
+            previous_state: Some(TaskState::NeedsReview),
+            ..failed.clone()
+        };
+        let error = task(TaskState::Error);
+        let at_limit = Task {
+            stopped_at_limit: Some(LimitStop {
+                limit: ReachedLimit {
+                    agent: Kind::of_template(),
+                    kind: LimitKind::FiveHours,
+                    ends_at: UNIX_EPOCH,
+                },
+                at: UNIX_EPOCH,
+            }),
+            ..error.clone()
+        };
+        for (task, state, need) in [
+            (failed, "failed", "a check did not pass"),
+            (rejected, "failed", "a person rejected the changes"),
+            (
+                error,
+                "stopped before its end",
+                "something went wrong while it ran",
+            ),
+            (
+                at_limit,
+                "stopped before its end",
+                "the agent reached a limit of its plan",
+            ),
+        ] {
+            assert_eq!(said(&task, &[]), waits(state, need));
+        }
+    }
+
+    #[test]
+    fn a_waiting_task_says_what_only_a_person_can_solve() {
+        let with = |change: &dyn Fn(&mut Task, &mut Turn)| {
+            let mut waiting = task(TaskState::Waiting);
+            let mut turn = Turn::new(UNIX_EPOCH);
+            change(&mut waiting, &mut turn);
+            waiting.turn = Some(Box::new(turn));
+            said(&waiting, &[])
+        };
+        let state = "waits for something else to be done first";
+        let blocked = |status: BlockerStatus| Blocker {
+            issue: IssueRef {
+                repository: None,
+                number: 3,
+            },
+            status,
+        };
+        let open = with(&|task, _| task.blocked_by = vec![blocked(BlockerStatus::Open)]);
+        assert_eq!(open, (state.to_owned(), None));
+        let not_planned =
+            with(&|task, _| task.blocked_by = vec![blocked(BlockerStatus::NotPlanned)]);
+        let need = "an issue that blocks it was closed as not planned";
+        assert_eq!(not_planned, waits(state, need));
+        let stuck = with(&|_, turn| {
+            turn.stuck_behind = vec![Holder {
+                task: TaskId::new(2).unwrap(),
+                state: TaskState::Dropped,
+            }];
+        });
+        assert_eq!(stuck, waits(state, "a task that it needs was given up"));
+        let conflict = with(&|_, turn| {
+            turn.conflict = Some(Box::new(StartConflict {
+                tasks: Vec::new(),
+                files: Vec::new(),
+            }));
+        });
+        assert_eq!(conflict, waits(state, "the changes that it needs conflict"));
+    }
+
+    #[test]
+    fn a_conversation_that_was_gone_is_no_check_that_failed() {
+        let lost = |state| Task {
+            before_resume: Some(Box::new(BeforeResume {
+                state,
+                reason: "secret".to_owned(),
+                previous_state: None,
+            })),
+            ..task(TaskState::Failed)
+        };
+        let need = "the conversation with the agent could not go on";
+        assert_eq!(said(&lost(TaskState::Passed), &[]), waits("failed", need));
+        let need = "a check did not pass";
+        assert_eq!(said(&lost(TaskState::Failed), &[]), waits("failed", need));
+    }
+
+    #[test]
+    fn a_passed_task_that_cannot_go_on_waits_for_a_person() {
+        let not_pushed = Task {
+            push_failed: Some(sample_push_failed()),
+            update_conflict: Some(Box::new(sample_conflict())),
+            ..task(TaskState::Passed)
+        };
+        let needs = "the changes were not pushed\n- it conflicts with an earlier task";
+        assert_eq!(said(&not_pushed, &[]), waits("passed", needs));
+
+        let open = sample_status();
+        let of_state = |state| PullRequestStatus {
+            state,
+            ..open.clone()
+        };
+        let mut cancelled = open.clone();
+        cancelled.mergeability = Mergeability::Clean;
+        cancelled.reviews.clear();
+        cancelled.checks.truncate(1);
+        cancelled.checks[0].outcome = PullRequestCheckOutcome::Cancelled;
+        let link = "\n\nPull request: https://github.com/yournook/app/pull/40";
+        for (status, needs) in [
+            (
+                open.clone(),
+                "the pull request has a conflict\n\
+                 - a review of the pull request asks for changes\n\
+                 - a check of the pull request failed",
+            ),
+            (cancelled, "a check of the pull request was cancelled"),
+            (
+                of_state(PullRequestState::Closed),
+                "the pull request was closed without a merge",
+            ),
+        ] {
+            let (text, label) = said(&in_pull_request(status), &[]);
+            let expected = waits("passed", needs);
+            assert_eq!((text, label), (expected.0 + link, expected.1));
+        }
+        // Nook closes the task by itself.
+        let merged = in_pull_request(of_state(PullRequestState::Merged));
+        assert_eq!(said(&merged, &[]), (format!("passed{link}"), None));
+    }
+
+    fn in_pull_request(status: PullRequestStatus) -> Task {
+        Task {
+            commit: None,
+            pull_request: Some(sample_pull_request()),
+            pull_request_status: Some(status),
+            ..task(TaskState::Passed)
+        }
+    }
+
+    #[test]
+    fn a_pull_request_is_linked_only_by_its_repository_and_its_number() {
+        let with = |url: &str| {
+            let open = PullRequest {
+                url: url.to_owned(),
+                number: 3,
+                ..sample_pull_request()
+            };
+            let passed = Task {
+                pull_request: Some(open),
+                ..task(TaskState::Passed)
+            };
+            said(&passed, &[]).0
+        };
+        let link = "passed\n\nPull request: https://github.com/yournook/app/pull/3";
+        assert_eq!(with("https://github.com/yournook/app/pull/3"), link);
+        assert_eq!(with("https://github.com/yournook/app/pull/3#secret"), link);
+        assert_eq!(with("https://example.com/yournook/app/pull/3"), "passed");
+    }
+
+    #[test]
+    fn the_repository_and_the_comment_are_read_from_their_addresses() {
+        let repository = |url: &str| {
+            repository_of_issue(&Issue {
+                number: 7,
+                url: url.to_owned(),
+                title: String::new(),
+                body: String::new(),
+            })
+        };
+        let page = "https://github.com/yournook/app/issues/7";
+        assert_eq!(repository(page).as_deref(), Some("yournook/app"));
+        assert_eq!(
+            repository("https://example.com/yournook/app/issues/7"),
+            None
+        );
+        assert_eq!(repository("https://github.com/yournook/app"), None);
+
+        let id = id_in(&format!("{page}#issuecomment-5000000001"));
+        assert_eq!(id.unwrap(), 5_000_000_001);
+        for url in [page.to_owned(), format!("{page}#issuecomment-x")] {
+            let error = id_in(&url).unwrap_err().to_string();
+            assert!(
+                error.ends_with("is not the address of a comment"),
+                "{error}"
+            );
+        }
+    }
+}

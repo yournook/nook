@@ -1,0 +1,303 @@
+//! Writing the state of each task to the issue that it was made from, if `[github.issues]`
+//! says so. [`crate::issue::report`] has what is written.
+//!
+//! Every round compares what the issue of each task is to say with what was written there last.
+//! So a state that lasts shorter than a round is left out, and nothing is remembered over a
+//! restart but [that text](crate::store). Nothing here changes a task. If GitHub does not take
+//! something, the details of the task say why, and it is tried again after longer and longer
+//! pauses, for each task on its own.
+//!
+//! This has a loop of its own, so that a slow answer holds up neither a merge nor a push.
+
+use std::collections::{BTreeSet, HashMap};
+use std::time::{Duration, SystemTime};
+
+use tokio::task::spawn_blocking;
+use tokio::time::sleep;
+
+use super::Scheduler;
+use super::follow::{LONGEST_PAUSE, detail_of};
+use crate::Error;
+use crate::config::{IssueWriting, load_project};
+use crate::error::describe;
+use crate::event::SignalKind;
+use crate::github::GitHub;
+use crate::issue::report::{Change, IssueReport, Label, repository_of_issue};
+use crate::project::{ProjectName, Registry};
+use crate::store::EventStore;
+use crate::task::{Task, TaskId, TaskState};
+
+type Key = (ProjectName, TaskId);
+
+/// What is known from one round to the next.
+#[derive(Debug, Default)]
+struct Memory {
+    /// The tasks whose issue could not be written to.
+    paces: HashMap<Key, Pace>,
+    /// The signals of the tasks in Needs review, so that their events are not read each time.
+    signals: HashMap<Key, Signals>,
+}
+
+impl Memory {
+    /// Takes over what was known `before` about the tasks of `project`, which could not be read
+    /// in this round. So the pauses do not begin again.
+    fn keep(&mut self, before: &Self, project: &ProjectName) {
+        let is_of_project = |key: &Key| key.0 == *project;
+        let paces = before.paces.iter().filter(|(key, _)| is_of_project(key));
+        self.paces
+            .extend(paces.map(|(key, pace)| (key.clone(), *pace)));
+        let signals = before.signals.iter().filter(|(key, _)| is_of_project(key));
+        self.signals
+            .extend(signals.map(|(key, signals)| (key.clone(), signals.clone())));
+    }
+}
+
+/// How often the issue of a task could not be written to.
+#[derive(Debug, Clone, Copy, Default)]
+struct Pace {
+    /// How many tries in a row failed.
+    failures: u32,
+    /// How many rounds to leave out.
+    pause: u32,
+}
+
+/// The signals with which a task came to Needs review.
+#[derive(Debug, Clone)]
+struct Signals {
+    /// The event that brought it there, and when. A project that was removed and added again
+    /// can have another task with the same number and the same event.
+    since: (u64, SystemTime),
+    kinds: Vec<SignalKind>,
+}
+
+/// An issue that does not say yet what it should.
+#[derive(Debug)]
+struct Job {
+    key: Key,
+    repository: String,
+    number: u64,
+    change: Change,
+    report: IssueReport,
+}
+
+impl Scheduler {
+    /// Writes the states of the tasks of every project to their issues, with `interval` between
+    /// two rounds. Never returns.
+    pub(crate) async fn report_to_issues(self, interval: Duration) {
+        let mut memory = Memory::default();
+        loop {
+            memory = self.report_once(memory).await;
+            sleep(interval).await;
+        }
+    }
+
+    async fn report_once(&self, mut memory: Memory) -> Memory {
+        let this = self.clone();
+        let look = spawn_blocking(move || {
+            let jobs = this.issues_to_write(&mut memory);
+            (memory, jobs)
+        });
+        // A panic is already reported by the panic hook.
+        let (mut memory, jobs) = look.await.unwrap_or_default();
+        // One after the other, so that a daemon that ends waits for no more than one.
+        for job in jobs {
+            let (this, key) = (self.clone(), job.key.clone());
+            let is_written = spawn_blocking(move || this.write_issue(job)).await;
+            if is_written.unwrap_or(false) {
+                memory.paces.remove(&key);
+            } else {
+                let pace = memory.paces.entry(key).or_default();
+                pace.failures += 1;
+                pace.pause = 2_u32.saturating_pow(pace.failures).min(LONGEST_PAUSE) - 1;
+            }
+        }
+        memory
+    }
+
+    /// The issues that are to be written to in this round. `memory` keeps only what is about
+    /// tasks that still need it.
+    fn issues_to_write(&self, memory: &mut Memory) -> Vec<Job> {
+        let registry = match Registry::load(&self.0.nook) {
+            Ok(registry) => registry,
+            Err(error) => {
+                tracing::error!(error = describe(&error), "could not read the projects");
+                return Vec::new();
+            }
+        };
+        let before = std::mem::take(memory);
+        let mut found = Vec::new();
+        for project in registry.projects() {
+            match self.issues_of_project(&project.name, &before, memory) {
+                Ok(of_project) => found.extend(of_project),
+                Err(error) => {
+                    memory.keep(&before, &project.name);
+                    tracing::error!(
+                        project = project.name.as_str(),
+                        error = describe(&error),
+                        "could not find out what to write to the issues of the project"
+                    );
+                }
+            }
+        }
+        // Two projects can be clones of one repository, so an issue can have tasks of both.
+        let mut labels: HashMap<(String, u64), BTreeSet<Label>> = HashMap::new();
+        for job in &found {
+            let issue = (job.repository.clone(), job.number);
+            labels.entry(issue).or_default().extend(job.change.label);
+        }
+        found.retain_mut(|job| {
+            let issue = (job.repository.clone(), job.number);
+            job.change.labels_of_issue.clone_from(&labels[&issue]);
+            if job.report.has(&job.change) {
+                self.forget_problem(&job.key, &mut job.report);
+                return false;
+            }
+            let Some(&pace) = before.paces.get(&job.key) else {
+                return true;
+            };
+            let pause = pace.pause.saturating_sub(1);
+            memory.paces.insert(job.key.clone(), Pace { pause, ..pace });
+            pace.pause == 0
+        });
+        found
+    }
+
+    /// What the issues of the tasks of `project` are to say, also if they say it already.
+    /// `labels_of_issue` is still empty.
+    fn issues_of_project(
+        &self,
+        project: &ProjectName,
+        before: &Memory,
+        memory: &mut Memory,
+    ) -> Result<Vec<Job>, Error> {
+        // Opening the store would make one.
+        if !self.0.nook.database(project).exists() {
+            return Ok(Vec::new());
+        }
+        let store = self.open_store(project)?;
+        let mut tasks = store.tasks()?;
+        tasks.retain(|task| task.issue.is_some());
+        if tasks.is_empty() {
+            return Ok(Vec::new());
+        }
+        let writing = load_project(&self.0.nook, project)?.1.config.issue_writing;
+        let mut reports = store.issue_reports()?;
+        if writing == IssueWriting::Off {
+            for (id, mut report) in reports {
+                self.forget_problem(&(project.clone(), id), &mut report);
+            }
+            return Ok(Vec::new());
+        }
+
+        let mut found = Vec::new();
+        for task in tasks {
+            let report = reports.remove(&task.id);
+            // Turning this on says nothing on the issues of tasks that are long over.
+            if report.is_none() && task.state.is_closed() {
+                continue;
+            }
+            let Some(issue) = &task.issue else { continue };
+            let Some(repository) = repository_of_issue(issue) else {
+                continue;
+            };
+            let number = issue.number;
+            let key = (project.clone(), task.id);
+            let signals = signals_of(&store, &task, &key, before, memory)?;
+            let mut change = Change::of(&task, &signals);
+            if writing != IssueWriting::CommentAndLabels {
+                change.label = None;
+            }
+            let report = report.unwrap_or_else(|| IssueReport::new(task.id));
+            found.push(Job {
+                key,
+                repository,
+                number,
+                change,
+                report,
+            });
+        }
+        Ok(found)
+    }
+
+    /// Takes the problem of an earlier try out of `report`, because nothing is to be written.
+    fn forget_problem(&self, (project, id): &Key, report: &mut IssueReport) {
+        if report.problem.take().is_none() {
+            return;
+        }
+        let store = self.open_store(project);
+        if let Err(error) = store.and_then(|mut store| store.save_issue_report(*id, report)) {
+            tracing::error!(
+                task = %id,
+                error = describe(&error),
+                "could not take back why an issue could not be written to"
+            );
+        }
+    }
+
+    /// Writes to one issue. Returns whether it says now what it should. If not, the details of
+    /// the task say why.
+    fn write_issue(&self, job: Job) -> bool {
+        let Job {
+            key: (project, id),
+            repository,
+            number,
+            change,
+            mut report,
+        } = job;
+        // The project may have been removed since the round began.
+        if !self.0.nook.database(&project).exists() {
+            return true;
+        }
+        // Until this try has ended, the report keeps the problem of the one before.
+        let written = self.open_store(&project).and_then(|mut store| {
+            let github = GitHub {
+                environment: &self.0.environment,
+                repository: &repository,
+            };
+            let written = report.write(&github, number, &change, |report| {
+                store.save_issue_report(id, report)
+            });
+            report.problem = written.err().map(detail_of);
+            store.save_issue_report(id, &report)
+        });
+        if let Err(error) = &written {
+            tracing::error!(
+                task = %id,
+                error = describe(error),
+                "could not keep what was written to the issue of a task"
+            );
+        }
+        if let Some(problem) = &report.problem {
+            tracing::warn!(task = %id, error = problem, "could not write to the issue of a task");
+        }
+        written.is_ok() && report.problem.is_none()
+    }
+}
+
+/// The kinds of the signals of `task` if it is in Needs review.
+fn signals_of(
+    store: &EventStore,
+    task: &Task,
+    key: &Key,
+    before: &Memory,
+    memory: &mut Memory,
+) -> Result<Vec<SignalKind>, Error> {
+    if task.state != TaskState::NeedsReview {
+        return Ok(Vec::new());
+    }
+    let since = (task.state_event, task.state_since);
+    let known = before.signals.get(key).filter(|known| known.since == since);
+    let signals = if let Some(known) = known {
+        known.clone()
+    } else {
+        let found = store.history(task.id)?.found.signals;
+        let kinds = found.iter().map(|signal| signal.kind).collect();
+        Signals { since, kinds }
+    };
+    let kinds = signals.kinds.clone();
+    memory.signals.insert(key.clone(), signals);
+    Ok(kinds)
+}
+
+#[cfg(test)]
+mod tests;

@@ -40,9 +40,11 @@ use crate::environment::Environment;
 use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::peer::Peer;
+use crate::project::ProjectName;
 use crate::recovery::recover;
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
+use crate::task::TaskId;
 use crate::usage::Asker;
 
 /// Why [`Daemon::run`] returned.
@@ -192,6 +194,8 @@ pub struct Daemon {
     signals: (SignalStream, SignalStream),
     engine: Arc<Engine>,
     environment: Environment,
+    /// The tasks whose checks an earlier daemon left, to run them again.
+    to_check: Vec<(ProjectName, TaskId)>,
     listener: UnixListener,
     socket: PathBuf,
     follow_interval: Duration,
@@ -233,7 +237,7 @@ impl Daemon {
         );
         let lock = take_lock(nook)?;
         let environment = Environment::from_login_shell().await?;
-        recover(nook).await?;
+        let to_check = recover(nook).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
@@ -250,6 +254,7 @@ impl Daemon {
             signals,
             engine: Arc::new(Engine::new(scheduler)),
             environment,
+            to_check,
             listener,
             socket: nook.socket(),
             follow_interval: FOLLOW_INTERVAL,
@@ -279,8 +284,8 @@ impl Daemon {
         &self.supervisor
     }
 
-    /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
+    /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
+    /// are free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
     /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
     /// tasks no longer need, also what an earlier daemon had no time for, finds out how much of a
     /// plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
@@ -297,6 +302,8 @@ impl Daemon {
     ///
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<Ended, Error> {
+        let to_check = std::mem::take(&mut self.to_check);
+        self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
         // Dropping the set aborts it.
         let mut on_github = JoinSet::new();
@@ -387,10 +394,11 @@ impl Daemon {
         // Closed first, or a task that ends in the shutdown would hand its slot
         // to a queued one.
         let mut running = self.scheduler.close();
-        let result = self.supervisor.shutdown().await;
+        let stops = self.scheduler.keep_that_the_daemon_stops();
+        let result = self.supervisor.shutdown_after(stops).await;
         let recorded = async { while running.join_next().await.is_some() {} };
         if timeout(GRACE, recorded).await.is_err() {
-            tracing::warn!("tasks did not end in time; the next daemon marks them as error");
+            tracing::warn!("tasks did not end in time; the next daemon records how they ended");
         }
         result.map(|()| ended)
     }

@@ -832,10 +832,16 @@ starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project
 because a server of an earlier one can still use the files there. All of them go together once
 nothing of the trials runs.
 
+`git worktree remove` deletes the files one after the other and forgets the worktree last. If it
+is cut short, Git still knows the worktree, and the next drop would commit the files that are gone
+as deleted by the agent. So the worktree is first moved to `.nook-left-<number>` in the directory
+for the temporary files of the task, in one step. Then Git forgets it, which works without its
+directory, and then Nook deletes it. If Git fails, the worktree is moved back. If it cannot be
+moved, such as when the directory of the task has no place, Git removes it where it is, as before.
+
 A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
-moved. `git worktree remove` fails then, and has forgotten the worktree all the same. So the rest
-is moved to `.nook-left-<number>` in the directory for the temporary files of the task, and each
-look tries it again. If the daemon is killed before that, the rest is still at the path of the
+moved. So it stays in `.nook-left-<number>`, and each look tries it again. If Git removed the
+worktree where it was and the daemon is killed then, the rest is still at the path of the
 worktree. A drop or a clean then closes the task and names the directory, but does not delete it:
 Git also forgets a worktree while its disk is away, and then it can have work that was never
 committed.

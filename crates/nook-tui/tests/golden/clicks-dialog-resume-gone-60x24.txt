@@ -1,0 +1,37 @@
+aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbcccccccbdddddddbbbbbbbbbbbbbbbbbbbb..aa
+aa........................................................aa
+aa........................................................aa
+aa..eeeeeeeeeeeee.ffffffffffff............................aa
+aa........................................................aa
+
+a click: form None
+  wheel: 
+b click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent claude │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
+  wheel: 
+c click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent codex │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
+  wheel: row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
+d click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent tests │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
+  wheel: row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
+e click: asks for ["Do"]; cursor (0, 0); row 22 ┗│ Asking the daemon…                                   │┛ [┗│Asking the daemon…│┛]
+  wheel: 
+f click: form None
+  wheel: row 22 ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛ [┗│ enter retry esccancel│┛]

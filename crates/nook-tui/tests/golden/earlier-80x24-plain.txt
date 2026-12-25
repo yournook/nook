@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   U update   p pull request
+  space keys   enter open   f fix   i talk   U update   p pull request
 --- styles
 0:1-4 bold
 0:6-8 bold

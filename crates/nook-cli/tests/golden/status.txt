@@ -22,7 +22,7 @@ ID  STATE         BRANCH         REASON
 22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed) · needs you
 
 start in this order
-  task 1  normal  waited 5m · the settings of the project cannot be read
+  task 1  normal  waited 5m · all 3 slots are in use
 
 2 closed tasks, see `nook status --closed`
 
@@ -95,7 +95,7 @@ task 5 passed
   branch    nook/5
   worktree  /home/dev/.nook/worktrees/app/nook-5
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 prompt
@@ -118,7 +118,7 @@ task 6 failed
   branch    nook/6
   worktree  /home/dev/.nook/worktrees/app/nook-6
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -145,7 +145,7 @@ task 7 error
   branch    nook/7
   worktree  /home/dev/.nook/worktrees/app/nook-7
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
 
 logs
   setup  /home/dev/.nook/projects/app/logs/7/setup.{stdout,stderr}
@@ -170,7 +170,7 @@ task 9 needs_review
   branch    nook/9
   worktree  /home/dev/.nook/worktrees/app/nook-9
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -200,7 +200,7 @@ task 10 passed
   branch    nook/10
   worktree  /home/dev/.nook/worktrees/app/nook-10
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -235,7 +235,7 @@ task 11 failed
   branch    nook/11
   worktree  /home/dev/.nook/worktrees/app/nook-11
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -270,7 +270,7 @@ task 12 needs_review
   branch    nook/12
   worktree  /home/dev/.nook/worktrees/app/nook-12
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -295,7 +295,7 @@ task 13 needs_review
   branch    nook/13
   worktree  /home/dev/.nook/worktrees/app/nook-13
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -322,7 +322,7 @@ task 14 passed
   branch        nook/14
   worktree      /home/dev/.nook/worktrees/app/nook-14
   agent         plain
-  resume        no, the settings of its agent are not known
+  resume        no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     conflicts with main, changes requested, CI failed: test
@@ -419,7 +419,7 @@ task 19 error
   branch    nook/19
   worktree  /home/dev/.nook/worktrees/app/nook-19
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -444,7 +444,7 @@ task 20 failed
   branch    nook/20
   worktree  /home/dev/.nook/worktrees/app/nook-20
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks
@@ -469,7 +469,7 @@ task 21 passed
   branch    nook/21
   worktree  /home/dev/.nook/worktrees/app/nook-21
   agent     plain
-  resume    no, the settings of its agent are not known
+  resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
 checks

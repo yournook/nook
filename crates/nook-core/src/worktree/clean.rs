@@ -20,6 +20,7 @@ use crate::event::StateChanged;
 use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::is_below};
+use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
@@ -130,7 +131,7 @@ pub fn clean(
         // A decision or another clean may have changed the task while this
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
-        let history = store.history(id)?;
+        let history = unrecorded::complete(store, repo, &task)?;
         let removed = remove_worktree_and_branch(store, repo, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
             teardown.remove_rest(store, &task);
@@ -180,7 +181,8 @@ fn remove_worktree_and_branch(
     teardown: Option<&Teardown<'_>>,
 ) -> Result<(Outcome, Problems), Error> {
     let branch_commit = branch_commit(repo, &task.branch)?;
-    if !has_worktree(repo, task)? {
+    // Without a record, Nook did not make it.
+    if history.base_commit.is_none() || !has_worktree(repo, task)? {
         let outcome = if branch_commit.is_some() {
             Outcome::BranchKept(KeptBecause::WorktreeNotFound)
         } else {
@@ -219,7 +221,7 @@ fn remove_worktree_and_branch(
 /// Deletes the local branch `branch` if it still points to `commit`. Git compares and
 /// deletes in one step, so a commit made in between is not lost. If the branch is an alias
 /// of another one, only the alias is deleted.
-pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
+pub(crate) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
     let name = format!("refs/heads/{branch}");
     git(repo, ["update-ref", "--no-deref", "-d", &name, commit]).run()
 }
@@ -295,7 +297,7 @@ pub(super) fn check_no_changes(
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.
-pub(super) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
         Err(Error::BranchNotFound { .. }) => Ok(None),
@@ -310,7 +312,7 @@ pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
 }
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.
-pub(super) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Error> {
+pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Error> {
     let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
     let expected_branch = format!("refs/heads/{branch}");
     let mut found = Vec::new();
@@ -336,6 +338,23 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
         .any(|path| canonical(Path::new(OsStr::from_bytes(path))) == worktree))
 }
 
+/// Whether `git worktree list` has `worktree` as locked, also if its directory is gone. Git locks
+/// a worktree itself while it makes it.
+pub(crate) fn is_locked(repo: &Path, worktree: &Path) -> Result<bool, Error> {
+    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    let worktree = canonical(worktree);
+    // In each entry, the `worktree` field comes first.
+    let mut is_it = false;
+    for field in list.split(|&byte| byte == 0) {
+        if let Some(path) = field.strip_prefix(b"worktree ") {
+            is_it = canonical(Path::new(OsStr::from_bytes(path))) == worktree;
+        } else if is_it && field.starts_with(b"locked") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
 /// longer exists, that of the nearest directory above it that does is used.
 pub(crate) fn canonical(path: &Path) -> PathBuf {
@@ -352,7 +371,7 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{branch_commit, canonical, delete_branch, is_listed};
+    use super::{branch_commit, canonical, delete_branch, is_listed, is_locked};
 
     /// The system says without links where a process works, also after the directories are gone.
     #[test]
@@ -365,6 +384,25 @@ mod tests {
         for below in ["", "app", "app/worktrees/nook-1"] {
             assert_eq!(canonical(&link.join(below)), home.join("disk").join(below));
         }
+    }
+
+    #[test]
+    fn only_the_worktree_that_is_locked_counts_as_locked() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("file", "one").commit("one");
+        let [before, locked, after] = ["a", "b", "c"].map(|name| {
+            let worktree = home.path().join(name);
+            repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
+            worktree
+        });
+        let is_locked = |worktree| is_locked(repo.path(), worktree).unwrap();
+        assert!(!is_locked(&locked));
+
+        repo.git(&["worktree", "lock", locked.to_str().unwrap()]);
+
+        assert!(is_locked(&locked));
+        assert!(!is_locked(&before) && !is_locked(&after));
     }
 
     #[test]

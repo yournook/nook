@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk   t retry        claude  ! limit until 11:00
+  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold

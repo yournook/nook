@@ -29,7 +29,7 @@ use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
-use crate::resume;
+pub use crate::resume::IfResumed;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
@@ -130,9 +130,17 @@ pub struct TaskDetails {
     /// had a conversation or was to fix something. `nook status --json` does not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settled_in_run: Option<u32>,
+    /// Why Nook began the last run by itself, and why it then began the checks of that run again,
+    /// as far as it did.
+    #[serde(default)]
+    pub began_again: Vec<String>,
     /// Why the task cannot be resumed now, or `None` if it can. Nook looks for the record of the
     /// conversation each time.
     pub cannot_resume: Option<String>,
+    /// What a resume without a text does now, if one is possible. `nook status --json` does not
+    /// have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_resumed: Option<IfResumed>,
     /// The checks that have ended in every run, in the order they ran.
     pub checks: Vec<CheckReport>,
     /// The checks without a result in every run, in the order they run, which is after
@@ -298,6 +306,9 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
+    /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
+    /// the agent was to go on in the conversation that it had.
+    pub resumed: bool,
     /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,
     /// The whole text that the agent got, once it was started with one.
@@ -387,6 +398,7 @@ impl AgentReport {
         Self {
             run,
             agent,
+            resumed: false,
             prompt,
             agent_prompt: None,
             added: AgentExtended::default(),
@@ -515,23 +527,40 @@ impl StepLog {
 /// Returns [`Error::TaskNotFound`] if there is no such task. Also fails as
 /// [`EventStore::events`] does.
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
+    Ok(details_and(store, logs, id, |_, _| ())?.0)
+}
+
+/// Like [`details`], with what `also` finds out from the task and its history as they were read
+/// for that.
+///
+/// # Errors
+///
+/// Fails as [`details`] does.
+pub(crate) fn details_and<T>(
+    store: &EventStore,
+    logs: &Path,
+    id: TaskId,
+    also: impl FnOnce(&Task, &History) -> T,
+) -> Result<(TaskDetails, T), Error> {
     // Read before the events, so that a task that ends meanwhile is never
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
     let report = store.issue_report(id)?;
-    let cannot_resume = resume::why_not(&task, &history);
-    Ok(TaskDetails {
+    let also = also(&task, &history);
+    let details = TaskDetails {
         issue_write_failed: report.and_then(|report| report.problem),
-        cannot_resume,
         ..describe(task, logs, history)
-    })
+    };
+    Ok((details, also))
 }
 
 /// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
-/// [`details`] says whether its issue could be written to and whether it can be resumed.
+/// [`details`] says whether its issue could be written to, and only the
+/// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
+    let began_again = history.began_again();
     let dir = logs;
     let (unfinished_checks, logs) = by_run(&history, dir, &task);
     let mut agent_runs = history.agent_runs;
@@ -554,6 +583,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let pulled = compared.flat_map(|last| last.pulled.clone()).collect();
     let found = history.found;
     TaskDetails {
+        began_again,
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),
@@ -568,6 +598,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         back_in_run: history.back_in_run,
         settled_in_run: (found.run != runs).then_some(found.run),
         cannot_resume: None,
+        if_resumed: None,
         task: task.into(),
         agent,
         interactive,
@@ -874,6 +905,7 @@ mod tests {
                 env_hash: "e1".to_owned(),
                 timeout: Duration::from_secs(60),
                 taken_from: None,
+                went_on: false,
             };
             self.store.record_check(self.task.id, result).unwrap();
         }

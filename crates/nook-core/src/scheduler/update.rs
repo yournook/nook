@@ -56,7 +56,8 @@ impl Scheduler {
                 return Err(Error::other(format!("{conflict}; correct one of them")));
             }
         };
-        let merged = earlier::update(starts.repo, id, built_on, commit, &changes.base_commit)?;
+        let recorded = task.built_on(&changes.base_commit);
+        let merged = earlier::update(starts.repo, id, built_on, commit, &recorded)?;
         let update = match merged {
             Merged::To(update) => update,
             Merged::Nothing => {
@@ -66,7 +67,7 @@ impl Scheduler {
             }
             Merged::Conflict(conflict) => {
                 let refused = Error::other(format!(
-                    "the last changes of {} conflict with those of task {id} in {}; a fix, `t` in \
+                    "the last changes of {} conflict with those of task {id} in {}; a fix, `f` in \
                      the terminal UI or `nook task fix {id}`, lets its agent solve that",
                     conflict.built_on.tasks(),
                     conflict.files.join(", ")

@@ -203,7 +203,17 @@ impl FakeCli {
     ///
     /// Panics if the file cannot be written.
     pub fn will_refuse(&self) {
-        fs::write(self.dir.join("refuses"), "").expect("the file should be written");
+        self.will_refuse_after("");
+    }
+
+    /// Like [`FakeCli::will_refuse`], after it has run the shell `command`, which no hook tells.
+    /// Only [`Cli::Codex`] does so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_refuse_after(&self, command: &str) {
+        fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
     /// Everything that was said to the agent in the conversation of its last run, also in

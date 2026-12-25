@@ -81,7 +81,7 @@ impl Scheduler {
             let left_out = LeftOut::new(worktree, history.placed.as_ref());
             TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)?;
         } else {
-            history.find_worktree(repo, &task, index, loaded.base_branch())?;
+            history.find_worktree(repo, &task, index)?;
         }
 
         let mut running = self.running();

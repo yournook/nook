@@ -197,6 +197,7 @@ impl Task {
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
             | Event::ProcessesLeft(_)
+            | Event::StartFound(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)

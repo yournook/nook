@@ -40,7 +40,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly), and `conversation_gone`.
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |
@@ -75,7 +75,8 @@ The proofs hold only with these details:
 - **A lost conversation is no error.** The task is Failed, and what was found about it before the resume holds again. A task that a person rejected still counts as rejected. One that had passed or needed a review is Failed too, and nothing lets it pass more easily than before the resume. Nook does not retry the task by itself, because a person is asked.
 - **Only a person who resumed the task is asked.** If the conversation is gone in an automatic retry, Nook starts a new one in the same run, and there is no `conversation_gone`. The model does not say who started the run in which a conversation is lost. It allows the trigger in every run, so what is proved holds for the fewer cases in which Nook gives it.
 - **An automatic retry is no conversation,** also of a task that was created as one, because nobody may be there. So it needs a slot.
-- **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. They start from the first gate, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. A gate that a signal killed before the stop is not, because the signal can be what stopped the daemon.
+- **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. They start from the first gate, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. The last gate that ended before the stop is not if a signal killed it, because the signal can be what stopped the daemon.
+- **Gates run again only so often.** After the third time in the same run, the next stop of the daemon makes the task an Error. The model has no such limit, so what is proved also holds for the fewer cases in which Nook gives the trigger.
 - **Cleaning reads the table.** It may touch a closed task, and one that `clean` can move and that has nothing to approve. A person can still clean a task that needs review.
 
 ## Where a task starts
@@ -93,6 +94,7 @@ A task that needs no other one starts at the default branch here. One that needs
 - **An issue that was closed without a task counts as merged.** A task [whose issue it blocked](terminal-ui/issues.md#issues-that-block-each-other) starts at least at the commit that the default branch had on GitHub when Nook saw that the issue was closed.
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in each case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
+- **A daemon that is killed while the task starts loses nothing of this.** Nook records where the task starts before it makes the branch. The next retry or drop finds the worktree and completes the record. If Git was cut off before it had made the whole worktree, both refuse it and say how to remove it, because the missing files would look deleted. If there is a worktree at that path that Nook did not make, a retry ends in Error, and a drop and a clean leave it there.
 - **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes it, that applies after it is merged and the branch here has it.
 - **The pull request waits for the merge of the earlier tasks.** It compares with the default branch, so before that it would show their changes too. See [below](#the-pull-request-of-a-later-task).
 
@@ -113,7 +115,9 @@ You have two ways to go on:
 - **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask, except after a merge, as below.
 - **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
 
-If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `t` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
+If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `f` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
+
+An agent can also merge a newer commit of an earlier task without being asked. The task counts as started from that commit only if the commit has everything that the task started with. If it does not, for example because the task started at a merge of several tasks, the task still has the signal, and an update corrects it.
 
 ### The pull request of a later task
 

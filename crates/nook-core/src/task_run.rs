@@ -39,7 +39,7 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
-use crate::start::{Start, Starts};
+use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
@@ -138,7 +138,7 @@ impl TaskRun<'_> {
             store.change_state(task.id, gone)?;
             return Ok(());
         }
-        let Some(base_commit) = self.open_worktree(task, &history).await? else {
+        let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
         };
         self.make_ready(store, task, &history, &loaded).await?;
@@ -230,11 +230,17 @@ impl TaskRun<'_> {
         history: &History,
         loaded: &LoadedConfig,
     ) -> Result<(), Error> {
-        if history.is_ready() {
-            self.set_up_again(store, task, loaded).await
-        } else {
-            self.prepare(store, task, history).await
+        if !history.is_ready() {
+            return self.prepare(store, task, history).await;
         }
+        if !self.has_to_set_up(store, task).await? {
+            return Ok(());
+        }
+        let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
+        let index = self.nook.task_index(self.project, id);
+        let opened = spawn_blocking(move || TaskGit::reopen(id, &git_dir, &worktree, index));
+        let git = opened.await.expect("opening the worktree does not panic")?;
+        self.set_up_again(store, task, loaded, &Arc::new(git)).await
     }
 
     /// Runs an agent to whom nobody talks. `changed` and `unchanged` are as for [`agent::run`]. Returns the task
@@ -296,9 +302,10 @@ impl TaskRun<'_> {
     }
 
     /// Runs the checks again on the commit that the last run verified, as the
-    /// next run of the Verifying `task`. The worktree was prepared with the
-    /// settings of the first run, so they are kept and the rest is read again.
-    /// If the user gave the checks that did not finish more time, only those run.
+    /// next run of the Verifying `task`, or as the same one if an earlier daemon stopped during
+    /// its checks. The worktree was prepared with the settings of the first run, so they are kept
+    /// and the rest is read again. If the user gave the checks that did not finish more time, only
+    /// those run.
     async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
         let mut history = store.history(task.id)?;
         let mut loaded = self.loaded.clone();
@@ -307,7 +314,15 @@ impl TaskRun<'_> {
         }
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        self.set_up_again(store, task, &loaded).await?;
+        if self.has_to_set_up(store, task).await? {
+            let task = self.set_up_to_check(store, task, &loaded).await?;
+            if task.state != TaskState::Verifying {
+                return Ok(());
+            }
+        }
+        // As before an agent starts. A run whose checks begin again can be in a stopped project.
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, "running the checks", cancel).await?;
         let before = self.look_before(task).await?;
         if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
             let config = &loaded.config.worktree;
@@ -356,74 +371,56 @@ impl TaskRun<'_> {
     /// task was dropped, and together with the branch if there is none. Returns the
     /// commit that the branch started at, or `None` if the task waits again because the
     /// changes that it needs conflict.
-    async fn open_worktree(
-        &self,
-        task: &Task,
-        history: &Arc<History>,
-    ) -> Result<Option<String>, Error> {
+    async fn open_worktree(&self, task: &Task) -> Result<Option<String>, Error> {
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, task.id);
         let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
-        let (task, history) = (task.clone(), history.clone());
-        let environment = self.daemon_environment.clone();
+        let (task, environment) = (task.clone(), self.daemon_environment.clone());
         with_store(self.stores, self.project, move |store| {
-            let found = if task.runs > 1 {
+            // Nothing is found in the first run.
+            let (history, found) = {
                 let _lock = ProjectLock::acquire(&lock)?;
-                history.find_worktree(&git_dir, &task, index, &base)?
-            } else {
-                Found::Nothing
+                let history = unrecorded::complete(store, &git_dir, &task)?;
+                let found = history.find_worktree(&git_dir, &task, index)?;
+                (history, found)
             };
-            let mut created = WorktreeCreated {
-                base_commit: String::new(),
-                contains: Vec::new(),
-                from_github: None,
-            };
-            let starts = Starts {
-                repo: &git_dir,
-                base: &base,
-                environment: &environment,
-            };
-            let mut started = None;
-            match found {
+            let base_commit = match found {
                 Found::Worktree { base_commit } => {
                     if history.has_recorded_worktree() {
                         return Ok(Some(base_commit));
                     }
-                    // The daemon was killed between creating the worktree and recording that.
+                    // The daemon was killed between restoring the worktree and recording that.
                     // Without a record, nobody knows later that the worktree is the task's.
-                    if history.base_commit.is_some() {
-                        created.base_commit = base_commit;
-                        created.contains.clone_from(&history.contains);
-                    } else {
-                        started = Some(starts.find_of_branch(store, &task)?);
-                    }
+                    base_commit
                 }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
-                    created.base_commit = base_commit;
-                    created.contains.clone_from(&history.contains);
+                    base_commit
                 }
-                Found::Nothing => match starts.find(store, &task)? {
-                    Start::Conflict(conflict) => {
-                        store.record_start_conflict(task.id, conflict)?;
-                        return Ok(None);
-                    }
-                    Start::At(built_on) => {
-                        worktree::create_at(&lock, &git_dir, &task, &built_on.start)?;
-                        started = Some(built_on);
-                    }
-                },
-            }
-            if let Some(built_on) = &started {
-                created.base_commit.clone_from(&built_on.start);
-                created.contains = task.needs();
-                created.from_github.clone_from(&built_on.from_github);
-            }
-            let base_commit = created.base_commit.clone();
+                Found::Nothing => {
+                    let starts = Starts {
+                        repo: &git_dir,
+                        base: &base,
+                        environment: &environment,
+                    };
+                    let built_on = match starts.find(store, &task)? {
+                        Start::Conflict(conflict) => {
+                            store.record_start_conflict(task.id, conflict)?;
+                            return Ok(None);
+                        }
+                        Start::At(built_on) => built_on,
+                    };
+                    let start = built_on.start.clone();
+                    unrecorded::create(store, &lock, &git_dir, &task, built_on)?;
+                    return Ok(Some(start));
+                }
+            };
+            let created = WorktreeCreated {
+                base_commit: base_commit.clone(),
+                contains: history.contains,
+                from_github: None,
+            };
             store.record_worktree_created(task.id, created)?;
-            if let Some(taken) = started.filter(|it| !it.of.is_empty()) {
-                store.record_changes_taken(task.id, taken)?;
-            }
             Ok(Some(base_commit))
         })
         .await
@@ -455,8 +452,46 @@ impl TaskRun<'_> {
         Ok(())
     }
 
-    /// Runs the setup of `task` again if Nook has removed output since that it may have made. If
-    /// this fails, the next run tries it again.
+    /// Whether the setup of `task` has to run again, because Nook has removed output since that it
+    /// may have made. Waits then until the project is not stopped.
+    async fn has_to_set_up(&self, store: &mut EventStore, task: &Task) -> Result<bool, Error> {
+        if !self.nook.setup_again(self.project, task.id).exists() {
+            return Ok(false);
+        }
+        let cancel = pin!(self.interruption());
+        stop::wait_until_started(self.supervisor, store, "the setup", cancel).await?;
+        Ok(true)
+    }
+
+    /// Runs the setup of the Verifying `task` again. It can run what the agent wrote, so what it
+    /// changes in the repository is recorded like what the checks change. Returns the task, which
+    /// is an Error if that stops it.
+    ///
+    /// That is done before the checks wait for the start of their project, because what a person
+    /// changes meanwhile is not from the task.
+    async fn set_up_to_check(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        loaded: &LoadedConfig,
+    ) -> Result<Task, Error> {
+        let before = self.look_before(task).await?;
+        let set_up = self.set_up_again(store, task, loaded, &before.git).await;
+        let changed = self.changed_refs(task, &before).await;
+        if let Err(error) = set_up {
+            // Why it failed is the reason of the task, and whatever changed is next to that.
+            if let Ok(changed) = changed {
+                refs::note(store, task.id, changed)?;
+            }
+            return Err(error);
+        }
+        let task = refs::record(store, task.clone(), changed?)?;
+        store.forget_refs_read(task.id)?;
+        Ok(task)
+    }
+
+    /// Runs the setup of `task` again in its worktree, which is that of `git`. If this fails, the
+    /// next run tries it again.
     ///
     /// `loaded` has the settings that the worktree was prepared with, and its setup is the one
     /// that runs. Only if it does not succeed, the one that a new task would get now is tried, or
@@ -466,20 +501,12 @@ impl TaskRun<'_> {
         store: &mut EventStore,
         task: &Task,
         loaded: &LoadedConfig,
+        git: &Arc<TaskGit>,
     ) -> Result<(), Error> {
-        let note = self.nook.setup_again(self.project, task.id);
-        if !note.exists() {
-            return Ok(());
-        }
-        let cancel = pin!(self.interruption());
-        stop::wait_until_started(self.supervisor, store, "the setup", cancel).await?;
-        let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
-        let index = self.nook.task_index(self.project, id);
-        let opened = spawn_blocking(move || {
-            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
-            Ok::<_, Error>((Arc::new(git), worktree::main_worktree(&git_dir)?))
-        });
-        let (git, repo) = opened.await.expect("opening the worktree does not panic")?;
+        let git_dir = self.git_dir.clone();
+        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
+            .await
+            .expect("finding the main worktree does not panic")?;
         let history = store.history(task.id)?;
         let preparation = Preparation {
             task,
@@ -492,7 +519,8 @@ impl TaskRun<'_> {
             logs: &self.logs(task),
         };
         let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
-        worktree::set_up_again(self.supervisor, store, preparation, &git, now, cancel).await?;
+        worktree::set_up_again(self.supervisor, store, preparation, git, now, cancel).await?;
+        let note = self.nook.setup_again(self.project, task.id);
         std::fs::remove_file(&note)
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
@@ -624,7 +652,6 @@ impl TaskRun<'_> {
                 repo: &git_dir,
                 index,
                 loaded: &loaded,
-                base: loaded.base_branch(),
                 teardown,
             };
             worktree::drop_again(store, &place, id, stop)

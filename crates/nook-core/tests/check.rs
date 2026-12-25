@@ -150,6 +150,7 @@ impl Fixture {
                 env_hash: self.environment.hash().to_string(),
                 timeout: Duration::from_secs(1),
                 taken_from: None,
+                went_on: false,
             },
         }
     }
@@ -569,6 +570,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             env_hash: fixture.environment.hash().to_string(),
             timeout: LONG,
             taken_from: None,
+            went_on: false,
         }]
     );
 }
@@ -609,6 +611,40 @@ async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_
     assert_eq!(results[1].taken_from, None);
     // The new run writes its files to a directory of its own.
     assert!(fixture.logs.join("run-2/check-2.files").is_dir());
+}
+
+#[tokio::test]
+async fn a_check_that_passes_within_the_same_limit_changed_its_result_unless_it_went_on() {
+    for left_a_file in [true, false] {
+        let mut fixture = Fixture::new();
+        let stopped = fixture.logs.join("check-1.files");
+        std::fs::create_dir_all(&stopped).unwrap();
+        if left_a_file {
+            std::fs::write(stopped.join("done"), "half of it").unwrap();
+        }
+        let mut earlier = fixture.earlier(1, "true", CheckOutcome::TimedOut);
+        earlier.result.timeout = LONG;
+
+        let task = fixture
+            .run_after(&[check("first", "true")], &[earlier], false)
+            .await;
+
+        let results = fixture.results();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].went_on, left_a_file);
+        let kinds: Vec<_> = { fixture.signals().into_iter() }
+            .map(|signal| signal.kind)
+            .collect();
+        if left_a_file {
+            assert_eq!((task.state, &kinds[..]), (TaskState::Passed, &[][..]));
+        } else {
+            let changed = [SignalKind::ResultChanged];
+            assert_eq!(
+                (task.state, &kinds[..]),
+                (TaskState::NeedsReview, &changed[..])
+            );
+        }
+    }
 }
 
 #[tokio::test]

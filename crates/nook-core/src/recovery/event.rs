@@ -27,6 +27,13 @@ pub struct ProcessGroupStarted {
     pub beside: Option<u32>,
 }
 
+impl ProcessGroupStarted {
+    /// The IDs of this group and of the one beside it.
+    pub(super) fn pgids(&self) -> impl Iterator<Item = u32> {
+        [self.pgid].into_iter().chain(self.beside)
+    }
+}
+
 impl EventStore {
     /// Records that a process group was started for a task.
     ///

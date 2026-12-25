@@ -62,6 +62,15 @@ impl Fixture {
         json["task"].take()
     }
 
+    fn kill_daemon(&self) {
+        let pid = pid_in_lock(&self.home).expect("the daemon runs");
+        kill_process(pid, Signal::KILL).expect("it is killed");
+        wait_until(LONG, || {
+            let is_gone = !common::is_alive(pid);
+            is_gone.then_some(()).ok_or("the daemon runs")
+        });
+    }
+
     /// Task 1, once `is_so` holds for it.
     #[track_caller]
     fn wait_for(&self, is_so: impl Fn(&Value) -> bool) -> Value {
@@ -106,7 +115,34 @@ fn a_task_whose_gate_fails_goes_on_by_itself_in_its_conversation_and_passes() {
     // The user did not write it.
     assert_eq!(passed["prompt"], Value::Null, "{passed:#}");
     let status = fixture.nook(&["status", "1"], 0);
-    assert!(status.contains("\n  retries   1 of 2\n"), "{status}");
+    assert!(status.contains("\n  retries      1 of 2\n"), "{status}");
+    let why = "began again  nook resumed the task by itself after: checks failed: \"test\"";
+    assert!(status.contains(why), "{status}");
+}
+
+#[test]
+fn an_agent_that_a_killed_daemon_left_goes_on_by_itself_in_its_conversation() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let never = wait_until_exists("never");
+    let works = format!("if [ -e started ]; then echo x > added; else touch started; {never}; fi");
+    fixture.agent.will_call(&[bash(&works)]);
+    fixture.nook(&["run", "The word is quince."], 0);
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let worktree = nook.worktrees(&common::project()).join("nook-1");
+    let started = worktree.join("started");
+    wait_until(LONG, || started.exists().then_some(()).ok_or("not there"));
+
+    fixture.kill_daemon();
+
+    // Starts the next daemon.
+    let passed = fixture.wait_for(|task| task["state"] == "passed");
+    assert_eq!(passed["runs"], 2);
+    let retries = json!({ "had": 1, "left": 1, "same_gate": null });
+    assert_eq!(passed["auto_retries"], retries);
+    let why = "nook resumed the task by itself after: daemon stopped unexpectedly";
+    assert_eq!(passed["began_again"], json!([why]));
+    assert!(goes_on(&passed));
 }
 
 #[test]
@@ -164,12 +200,7 @@ fn a_planned_retry_outlives_a_stopped_project_and_a_killed_daemon() {
     let status = fixture.nook(&["status", "1"], 0);
     assert!(status.contains("\n  retries   0 of 2, retry "), "{status}");
 
-    let pid = pid_in_lock(&fixture.home).expect("the daemon runs");
-    kill_process(pid, Signal::KILL).expect("it is killed");
-    wait_until(LONG, || {
-        let is_gone = !common::is_alive(pid);
-        is_gone.then_some(()).ok_or("the daemon runs")
-    });
+    fixture.kill_daemon();
     let after = fixture.details();
     assert_eq!(after["next_start"], *planned);
     assert_eq!(after["runs"], 1);

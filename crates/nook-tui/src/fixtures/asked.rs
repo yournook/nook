@@ -18,6 +18,7 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
     AgentReport {
         run,
         agent: agent.to_owned(),
+        resumed: false,
         prompt: Some(prompt.to_owned()),
         agent_prompt: Some(whole.to_owned()),
         added: AgentExtended::default(),
@@ -56,8 +57,9 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
 }
 
 /// What was asked in a task, after `o`, by the name of the picture: in one that ran once,
-/// in one that ran again with another prompt, in one whose second run was a fix, and in
-/// one whose agents got a long text before the prompt.
+/// in one that was resumed with a text and without one, in one that ran again with another
+/// prompt, in one whose second run was a fix, and in one whose agents got a long text before
+/// the prompt.
 pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     const ASKED: &str = "Use the new logger in the mailer\n\n\
                          The old one writes to a file that nobody reads.";
@@ -98,8 +100,14 @@ pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
     };
     let first = agent_run(1, "claude", ASKED, &format!("{ASKED}\n\n{FORM}"));
     let fix = fix_run(2, "claude-poteto", FIX, &skilled(FIX));
+    let resumed = vec![
+        first.clone(),
+        resumed_run(2, Some(AGAIN)),
+        resumed_run(3, None),
+    ];
     vec![
         ("asked", shown(vec![poteto(1, ASKED)])),
+        ("asked-resumed", shown(resumed)),
         ("asked-runs", shown(vec![first, poteto(2, AGAIN)])),
         ("asked-fix", shown(vec![poteto(1, ASKED), fix])),
         ("asked-long", shown(vec![ruled(1, ASKED), ruled(2, AGAIN)])),

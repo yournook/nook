@@ -179,7 +179,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     open(&terminal, "r", "Reject task 1");
     terminal.send(b"Too slow");
     confirm(&terminal, "Rejected task 1.");
-    open(&terminal, "t", "Run task 1 again");
+    open(&terminal, "T", "Retry task 1?");
     terminal.send(b"!");
     confirm(&terminal, "Task 1 ");
     fixture.wait_for(1, review, 3);

@@ -7,10 +7,8 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
-use anyhow::bail;
-use nook_client::{Attempt, Connection, attempt, unexpected};
+use nook_client::{Connection, Refusal, unexpected};
 use nook_core::commits::TaskCommit;
-use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskDetails;
@@ -18,7 +16,7 @@ use nook_core::task::TaskId;
 use nook_core::task_text::{Stream, TaskText};
 
 use crate::Message;
-use crate::daemon::RUNS_OTHER_VERSION;
+use crate::daemon::{Access, OtherVersion};
 use crate::details::operations;
 use crate::patch;
 
@@ -184,14 +182,17 @@ pub(crate) struct Piece {
 }
 
 /// Reads what `wanted` asks for until the UI is gone.
-pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: &Sender<Message>) {
-    let mut reader = Reader::new(nook);
+pub(crate) fn serve(access: &Access, wanted: &Receiver<Option<Wanted>>, updates: &Sender<Message>) {
+    let mut reader = Reader::new(access);
     let tell = |read| updates.send(Message::Read(read)).is_ok();
     let mut now: Option<Wanted> = None;
     let mut results_of: Option<(ProjectName, TaskId, u64)> = None;
     // The reading that is shown, and how much of each text it has.
     let mut open = (None, [0; 2]);
     let mut counted = None;
+    // The run and the reading that got a final answer other than the text or the number, each
+    // with the revision. They are not asked for again until one of the two changes.
+    let (mut refused_run, mut refused_reading) = (None, None);
     loop {
         let follows = |now: &Wanted| now.grows || now.counts.is_some();
         let next = if now.as_ref().is_some_and(follows) {
@@ -219,17 +220,25 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
                 return;
             }
         }
-        // A list that is gone says nothing new.
-        let new_count = { now.counts }
-            .and_then(|run| reader.count(now, run).ok())
-            .filter(|new| counted.as_ref() != Some(new));
-        if let Some(new) = new_count {
-            counted = Some(new.clone());
-            if !tell(Read::Counted(new)) {
-                return;
+        if let Some(run) = now.counts
+            && refused_run != Some((run, now.revision))
+        {
+            match reader.count(now, run) {
+                Ok(new) if counted.as_ref() != Some(&new) => {
+                    counted = Some(new.clone());
+                    if !tell(Read::Counted(new)) {
+                        return;
+                    }
+                }
+                // A list that is gone says nothing new.
+                Err(error) if is_final(&error) => refused_run = Some((run, now.revision)),
+                Ok(_) | Err(_) => {}
             }
         }
         let Some(source) = &now.source else { continue };
+        if refused_reading == Some((now.reading, now.revision)) {
+            continue;
+        }
         let is_new = open.0 != Some(now.reading);
         let mut offsets = if is_new { [0; 2] } else { open.1 };
         let text = match source {
@@ -245,9 +254,14 @@ pub(crate) fn serve(nook: &NookDir, wanted: &Receiver<Option<Wanted>>, updates: 
                 let mut pieces = pieces.iter();
                 pieces.any(|piece| piece.restarts || !piece.bytes.is_empty())
             }
-            // What is shown stays while the daemon is away. A text that is not shown yet is
-            // tried again.
-            Err(_) => false,
+            // What is shown stays while the daemon is away or if the text is gone now. A text
+            // that is not shown yet is tried again after a lost connection.
+            Err(error) => {
+                if is_final(error) {
+                    refused_reading = Some((now.reading, now.revision));
+                }
+                false
+            }
         };
         if !is_new && !has_news {
             continue;
@@ -267,56 +281,47 @@ fn describe(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
 
+/// Whether the same request gets the same answer until something changes. Only after a lost
+/// connection does it help to ask again.
+fn is_final(error: &anyhow::Error) -> bool {
+    Refusal::is_reason_of(error) || error.is::<OtherVersion>()
+}
+
 struct Reader<'a> {
-    nook: &'a NookDir,
+    access: &'a Access,
     /// The connection of the last request, which the next one uses too.
     connection: Option<Connection>,
-    /// Whether the daemon belongs to another version of nook. It is not asked
-    /// again, because a handshake with an idle, older one stops it.
-    other_version: bool,
     /// The last commits that were listed, of which project, with the two ends they
     /// lie between.
     commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
 }
 
 impl<'a> Reader<'a> {
-    fn new(nook: &'a NookDir) -> Self {
+    fn new(access: &'a Access) -> Self {
         Self {
-            nook,
+            access,
             connection: None,
-            other_version: false,
             commits: None,
         }
     }
 
-    /// Asks the daemon with `ask`. If that fails on the connection from before, which may have
-    /// ended since, it asks once more on a new one. Nothing that is asked here changes
-    /// anything.
+    /// Asks the daemon with `ask`. If the connection from before has ended since, it asks once
+    /// more on a new one. Nothing that is asked here changes anything.
     fn ask<T>(&mut self, ask: impl Fn(&mut Connection) -> anyhow::Result<T>) -> anyhow::Result<T> {
-        if let Some(mut kept) = self.connection.take()
-            && let Ok(answer) = ask(&mut kept)
-        {
-            self.connection = Some(kept);
-            return Ok(answer);
+        if let Some(mut kept) = self.connection.take() {
+            match ask(&mut kept) {
+                Ok(answer) => {
+                    self.connection = Some(kept);
+                    return Ok(answer);
+                }
+                Err(error) if is_final(&error) => return Err(error),
+                Err(_) => {}
+            }
         }
-        let mut connection = self.connect()?;
+        let mut connection = self.access.connect()?;
         let answer = ask(&mut connection)?;
         self.connection = Some(connection);
         Ok(answer)
-    }
-
-    fn connect(&mut self) -> anyhow::Result<Connection> {
-        if self.other_version {
-            bail!(RUNS_OTHER_VERSION);
-        }
-        match attempt(self.nook)? {
-            Attempt::Ready(connection) => Ok(connection),
-            Attempt::NotRunning | Attempt::Stopping => bail!("the daemon does not run"),
-            Attempt::OtherVersion { .. } => {
-                self.other_version = true;
-                bail!(RUNS_OTHER_VERSION);
-            }
-        }
     }
 
     fn results(&mut self, of: &Wanted) -> anyhow::Result<Results> {
@@ -455,13 +460,16 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
+    use anyhow::anyhow;
+    use nook_client::unexpected;
     use nook_core::operation::Answer;
     use nook_core::protocol::{ErrorCode, Request, Response};
     use nook_core::task::{TaskId, TaskState};
     use nook_core::task_text::{Stream, TaskText, TextPiece};
 
-    use super::{Counted, Piece, Read, Reader, RunningGate, Source, Wanted, serve};
+    use super::{Counted, Piece, Read, Reader, RunningGate, Source, Wanted, is_final, serve};
     use crate::Message;
+    use crate::daemon::OtherVersion;
     use crate::fixtures::{
         FakeDaemon, changed, command, log, logged, many_operations, now, results, task,
     };
@@ -474,11 +482,32 @@ mod tests {
         operations: String,
         /// Whether it answers nothing, and closes the connection instead.
         is_away: bool,
+        /// Whether the lists of operations were deleted.
+        has_no_list: bool,
         /// The requests that it got.
         asked: Vec<Request>,
     }
 
+    /// Waits until the reader has asked for the operations or for a text this often in all.
+    fn wait_for(files: &Mutex<Files>, is_it: fn(&Request) -> bool, times: usize) {
+        while files.lock().unwrap().times(is_it) < times {
+            thread::yield_now();
+        }
+    }
+
+    fn is_count(request: &Request) -> bool {
+        matches!(request, Request::CountOperations { .. })
+    }
+
+    fn is_text(request: &Request) -> bool {
+        matches!(request, Request::ReadText { .. })
+    }
+
     impl Files {
+        fn times(&self, is_it: fn(&Request) -> bool) -> usize {
+            self.asked.iter().filter(|request| is_it(request)).count()
+        }
+
         fn answer(&mut self, request: Request) -> Option<Response> {
             self.asked.push(request.clone());
             if self.is_away {
@@ -491,6 +520,9 @@ mod tests {
                 Request::ListCommits { .. } => Response::Commits {
                     commits: results.commits.unwrap(),
                 },
+                Request::CountOperations { .. } if self.has_no_list => {
+                    Response::error(ErrorCode::RequestFailed, "there is no such list")
+                }
                 Request::CountOperations { .. } => Response::OperationsCounted {
                     total: self.operations.lines().count(),
                     is_cut: false,
@@ -552,7 +584,7 @@ mod tests {
             stdout: "one\n".to_owned(),
             ..Files::default()
         });
-        let mut reader = Reader::new(&daemon.nook);
+        let mut reader = Reader::new(&daemon.access);
         let mut offsets = [0; 2];
         let mut read = |grows| {
             let of = Wanted { grows, ..wanted() };
@@ -596,7 +628,7 @@ mod tests {
             operations: format!("{one}{begin}"),
             ..Files::default()
         });
-        let mut reader = Reader::new(&daemon.nook);
+        let mut reader = Reader::new(&daemon.access);
         let mut offset = 0;
         let mut read = || {
             let [rows, _] = reader.operations(&wanted(), 1, &mut offset).unwrap();
@@ -613,7 +645,7 @@ mod tests {
     #[test]
     fn the_commits_are_listed_once_for_the_same_ends_and_a_patch_is_made_readable() {
         let (daemon, files) = daemon(Files::default());
-        let mut reader = Reader::new(&daemon.nook);
+        let mut reader = Reader::new(&daemon.access);
         let lists = || {
             let asked = &files.lock().unwrap().asked;
             let is_list = |it: &&Request| matches!(it, Request::ListCommits { .. });
@@ -651,7 +683,7 @@ mod tests {
     #[test]
     fn a_connection_is_kept_and_a_lost_one_is_replaced_once() {
         let (daemon, files) = daemon(Files::default());
-        let mut reader = Reader::new(&daemon.nook);
+        let mut reader = Reader::new(&daemon.access);
         let of = wanted();
 
         reader.count(&of, 1).unwrap();
@@ -667,6 +699,18 @@ mod tests {
         files.lock().unwrap().is_away = false;
         reader.count(&of, 1).unwrap();
         assert_eq!(daemon.connections(), 3);
+
+        // What the daemon refuses, it would refuse on a new connection too.
+        reader.file(&of, "b").unwrap_err();
+        assert_eq!(files.lock().unwrap().times(is_text), 1);
+    }
+
+    #[test]
+    fn only_a_lost_connection_is_worth_another_try() {
+        let refused = Response::error(ErrorCode::RequestFailed, "there is no such text");
+        assert!(is_final(&unexpected(refused)));
+        assert!(is_final(&OtherVersion.into()));
+        assert!(!is_final(&anyhow!("the daemon does not run")));
     }
 
     #[test]
@@ -718,8 +762,8 @@ mod tests {
         });
         let (want, asked) = mpsc::channel();
         let (updates, told) = mpsc::channel();
-        let nook = daemon.nook.clone();
-        let thread = thread::spawn(move || serve(&nook, &asked, &updates));
+        let access = daemon.access.clone();
+        let thread = thread::spawn(move || serve(&access, &asked, &updates));
         let counted = |read| match read {
             Read::Counted(Counted { run: 1, count, .. }) => count,
             other => panic!("it did not count: {other:?}"),
@@ -740,23 +784,116 @@ mod tests {
         add(3);
         assert_eq!(counted(next(&told)), (3, false));
 
+        // They are counted again once the daemon is back.
+        let times = files.lock().unwrap().times(is_count);
+        files.lock().unwrap().is_away = true;
+        wait_for(&files, is_count, times + 4);
+        files.lock().unwrap().is_away = false;
+        add(4);
+        assert_eq!(counted(next(&told)), (4, false));
+
         now.source = Some(Source::Operations { run: 1 });
         (now.reading, now.grows) = (2, true);
         want.send(Some(now)).unwrap();
         let shown = text(next(&told)).unwrap();
-        assert_eq!(shown.lines().count(), 3, "{shown}");
-        add(4);
+        assert_eq!(shown.lines().count(), 4, "{shown}");
+        add(5);
         // The list can grow between the two, so the number can come after the row.
         let (first, second) = (next(&told), next(&told));
         let (count, row) = match first {
             Read::Counted(_) => (first, second),
             _ => (second, first),
         };
-        assert_eq!(counted(count), (4, false));
+        assert_eq!(counted(count), (5, false));
         assert_eq!(text(row), Ok("  command   more\n".to_owned()));
 
         drop(want);
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_text_that_the_daemon_refuses_is_asked_for_again_only_after_something_changed() {
+        let (daemon, files) = daemon(Files::default());
+        let (want, asked) = mpsc::channel();
+        let (updates, told) = mpsc::channel();
+        let access = daemon.access.clone();
+        let thread = thread::spawn(move || serve(&access, &asked, &updates));
+        // The count goes on, which shows that the reader looks again and again.
+        let mut now = Wanted {
+            source: Some(Source::Operations { run: 2 }),
+            grows: true,
+            counts: Some(1),
+            ..wanted()
+        };
+
+        want.send(Some(now.clone())).unwrap();
+        assert!(matches!(next(&told), Read::Results { .. }));
+        assert!(matches!(next(&told), Read::Counted(_)));
+        let refused = Err("there is no such text".to_owned());
+        assert_eq!(text(next(&told)), refused);
+        let stays_at = |times| {
+            let counts = files.lock().unwrap().times(is_count);
+            wait_for(&files, is_count, counts + 3);
+            assert_eq!(files.lock().unwrap().times(is_text), times);
+        };
+        stays_at(1);
+
+        now.revision = 2;
+        want.send(Some(now.clone())).unwrap();
+        assert!(matches!(next(&told), Read::Results { .. }));
+        assert_eq!(text(next(&told)), refused);
+        stays_at(2);
+
+        now.reading = 2;
+        want.send(Some(now)).unwrap();
+        assert_eq!(text(next(&told)), refused);
+        stays_at(3);
+
+        drop(want);
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_count_that_the_daemon_refuses_is_asked_for_again_only_after_something_changed() {
+        let (daemon, files) = daemon(Files {
+            has_no_list: true,
+            ..Files::default()
+        });
+        let (want, asked) = mpsc::channel();
+        let (updates, told) = mpsc::channel();
+        let access = daemon.access.clone();
+        let thread = thread::spawn(move || serve(&access, &asked, &updates));
+        // The log goes on, which shows that the reader looks again and again.
+        let mut now = Wanted {
+            source: Some(Source::Log {
+                step: "agent".to_owned(),
+            }),
+            grows: true,
+            counts: Some(1),
+            ..wanted()
+        };
+        let stays_at = |times| {
+            wait_for(&files, is_count, times);
+            // Each look reads the two outputs.
+            let texts = files.lock().unwrap().times(is_text);
+            wait_for(&files, is_text, texts + 6);
+            assert_eq!(files.lock().unwrap().times(is_count), times);
+        };
+
+        want.send(Some(now.clone())).unwrap();
+        stays_at(1);
+        now.revision = 2;
+        want.send(Some(now.clone())).unwrap();
+        stays_at(2);
+        now.counts = Some(2);
+        want.send(Some(now)).unwrap();
+        stays_at(3);
+
+        drop(want);
+        thread.join().unwrap();
+        // A list that is gone is not worth a message.
+        let is_told = |read| matches!(read, Message::Read(Read::Counted(_)));
+        assert!(!told.try_iter().any(is_told));
     }
 
     #[test]
@@ -767,8 +904,8 @@ mod tests {
         });
         let (want, asked) = mpsc::channel();
         let (updates, told) = mpsc::channel();
-        let nook = daemon.nook.clone();
-        let thread = thread::spawn(move || serve(&nook, &asked, &updates));
+        let access = daemon.access.clone();
+        let thread = thread::spawn(move || serve(&access, &asked, &updates));
         let log = |reading| Wanted {
             reading,
             source: Some(Source::Log {

@@ -617,8 +617,15 @@ impl Request {
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
     ///
+    /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
+    /// too: it reads up to thousands of folders of the home directory, and what it finds is
+    /// only good for `AddProject`.
+    ///
     /// A request that is not named here is refused, so a new one that changes something needs
-    /// no line.
+    /// no line. One that only reads needs one, also if no agent has a use for it. The board
+    /// can be opened from a process of an agent. And before the daemon refuses anything, it
+    /// lists all processes of the machine, which is too much for what a client asks for
+    /// several times a second.
     pub(crate) fn is_for_agents(&self) -> bool {
         matches!(
             self,
@@ -629,7 +636,11 @@ impl Request {
                 | Self::ListTasks { .. }
                 | Self::ShowTask { .. }
                 | Self::ReadText { .. }
+                | Self::CountOperations { .. }
+                | Self::ListCommits { .. }
+                | Self::ListProjects { .. }
                 | Self::FindProject { .. }
+                | Self::ListAgents { .. }
                 | Self::ListIssues { .. }
                 | Self::ReadIssue { .. }
                 | Self::Subscribe { .. }
@@ -1170,7 +1181,11 @@ mod tests {
             "list_tasks",
             "show_task",
             "read_text",
+            "count_operations",
+            "list_commits",
+            "list_projects",
             "find_project",
+            "list_agents",
             "list_issues",
             "read_issue",
             "subscribe",
@@ -1188,6 +1203,10 @@ mod tests {
             "plan_issues",
             "plan_agreement",
             "agree_to_issue",
+            "find_repositories",
+            "propose_project",
+            "add_project",
+            "rename_project",
             "restart_daemon",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");

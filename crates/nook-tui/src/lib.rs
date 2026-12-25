@@ -71,7 +71,6 @@ mod ui;
 mod usage;
 mod view;
 
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -90,7 +89,7 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
-use crate::daemon::OtherVersion;
+use crate::daemon::Access;
 use crate::late_answer::{Events, next_event};
 use crate::notify::Notifier;
 use crate::reader::{Read, Wanted};
@@ -165,15 +164,16 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
             std::process::exit(1);
         }
     });
+    let access = Access::new(nook.clone());
     let (asks, asked) = mpsc::channel();
     spawn("reader", &sender, {
-        let nook = nook.clone();
-        move |sender| reader::serve(&nook, &asked, &sender)
+        let access = access.clone();
+        move |sender| reader::serve(&access, &asked, &sender)
     });
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
-        let nook = nook.clone();
-        move |sender| asker::serve(&nook, &work, &sender)
+        let access = access.clone();
+        move |sender| asker::serve(&access, &work, &sender)
     });
     let mut spaces = Spaces::new();
     for ListedProject { project, label } in list.projects {
@@ -190,7 +190,7 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
     }
     let followers = Followers {
         nook: nook.clone(),
-        other_version: Arc::new(OtherVersion::default()),
+        access: access.clone(),
         sender: sender.clone(),
     };
     let mut connection = Some(connection);
@@ -201,8 +201,8 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
         followers.start(space.to_follow(), first);
     }
     spawn_to_end_for_good("usage", &sender, {
-        let (nook, other_version) = (nook.clone(), Arc::clone(&followers.other_version));
-        move |sender| daemon::watch_usage(&nook, &other_version, &sender)
+        let access = access.clone();
+        move |sender| daemon::watch_usage(&access, &sender)
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -214,8 +214,8 @@ pub fn run(nook: &NookDir, list: ProjectList, connection: Connection) -> anyhow:
             }
         });
         let long = Long {
-            sessions: Sessions::new(nook.clone(), sender.clone()),
-            trials: Trials::new(nook.clone(), sender),
+            sessions: Sessions::new(access.clone(), sender.clone()),
+            trials: Trials::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
         app.keyboard = keyboard;
@@ -249,17 +249,16 @@ struct Long {
 /// each project that is added later.
 struct Followers {
     nook: NookDir,
-    /// What the threads of all projects share.
-    other_version: Arc<OtherVersion>,
+    access: Access,
     sender: Sender<Message>,
 }
 
 impl Followers {
     /// Follows the project of `space` on `first`, or on a connection of its own.
     fn start(&self, space: ToFollow, first: Option<Connection>) {
-        let (nook, other_version) = (self.nook.clone(), Arc::clone(&self.other_version));
+        let access = self.access.clone();
         spawn_to_end_for_good("daemon", &self.sender, move |sender| {
-            daemon::follow(&nook, &space, first, &other_version, &sender);
+            daemon::follow(&access, &space, first, &sender);
         });
     }
 }

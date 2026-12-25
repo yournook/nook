@@ -139,6 +139,9 @@ fn patch(repo: &Path, base_commit: &str, options: &[&str]) -> Result<Printed, Er
 #[cfg(test)]
 mod tests {
     use std::io::{self, Read as _};
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
 
@@ -254,6 +257,27 @@ mod tests {
 
         assert_eq!(patch.len(), LIMIT + CUT.len());
         assert!(patch.ends_with(CUT.as_bytes()));
+    }
+
+    /// Git warns about each of these lines, which is more than fits into a pipe.
+    #[test]
+    fn a_patch_is_read_although_many_lines_of_the_attributes_are_wrong() {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write(".gitattributes", "*.txt no!name\n".repeat(5000));
+        repo.write("a.txt", "one\n");
+        let base = repo.commit("base");
+        repo.write("a.txt", "two\n");
+        let commit = repo.commit("change");
+        let dir = repo.path().to_owned();
+        let (sender, read) = mpsc::channel();
+        // On a thread, because a git that waits for its reader never ends.
+        thread::spawn(move || sender.send(text(file_patch(&dir, &base, &commit, "a.txt"))));
+
+        // Long enough for every machine. A test that passes does not wait for it.
+        let patch = read.recv_timeout(Duration::from_secs(60)).unwrap();
+
+        assert!(patch.ends_with("\n-one\n+two\n"), "{patch}");
     }
 
     #[test]

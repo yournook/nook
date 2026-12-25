@@ -3,6 +3,7 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+mod refusal;
 mod task_text;
 pub mod text;
 pub mod trial;
@@ -30,6 +31,7 @@ use nook_core::terminal::TerminalSize;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
+pub use refusal::{Refusal, unexpected};
 pub use task_text::TextReader;
 
 /// The exit code of `nook daemon run` when another daemon holds the lock.
@@ -329,15 +331,6 @@ impl SessionWriter {
         self.queue
             .send(Outgoing::Line(line))
             .map_err(|_| io::ErrorKind::BrokenPipe.into())
-    }
-}
-
-/// The error for a response that is not the answer to the request.
-#[must_use]
-pub fn unexpected(response: Response) -> anyhow::Error {
-    match response {
-        Response::Error { message, .. } => anyhow!(message),
-        other => anyhow!("the daemon gave an unexpected answer: {other:?}"),
     }
 }
 

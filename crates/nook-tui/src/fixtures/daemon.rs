@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use nook_core::paths::NookDir;
-use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
+use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::TempHome;
 
+use crate::daemon::Access;
+
 pub(crate) struct FakeDaemon {
-    pub(crate) nook: NookDir,
+    pub(crate) access: Access,
     connections: Arc<AtomicUsize>,
     /// Only the socket is in it.
     _home: TempHome,
@@ -20,7 +22,28 @@ pub(crate) struct FakeDaemon {
 impl FakeDaemon {
     /// Answers each request with what `answer` gives. It closes the connection if that is
     /// nothing.
-    pub(crate) fn start(
+    pub(crate) fn start(answer: impl FnMut(Request) -> Option<Response> + Send + 'static) -> Self {
+        let welcome = Response::Welcome {
+            protocol: PROTOCOL_VERSION,
+            version: "0.0.0".to_owned(),
+        };
+        Self::greeting(welcome, answer)
+    }
+
+    /// One of an older version, which only refuses the handshake. It does not stop then, so
+    /// that a test can count the handshakes.
+    pub(crate) fn of_another_version() -> Self {
+        let code = ErrorCode::VersionMismatch {
+            daemon_protocol: PROTOCOL_VERSION - 1,
+            client_protocol: PROTOCOL_VERSION,
+            active_tasks: 0,
+        };
+        Self::greeting(Response::error(code, "another version"), |_| None)
+    }
+
+    /// Answers the handshake with `greeting`.
+    fn greeting(
+        greeting: Response,
         mut answer: impl FnMut(Request) -> Option<Response> + Send + 'static,
     ) -> Self {
         let home = TempHome::new();
@@ -32,11 +55,11 @@ impl FakeDaemon {
         thread::spawn(move || {
             for stream in listener.incoming() {
                 counter.fetch_add(1, Ordering::SeqCst);
-                serve(stream.unwrap(), &mut answer);
+                serve(stream.unwrap(), &greeting, &mut answer);
             }
         });
         Self {
-            nook,
+            access: Access::new(nook),
             connections,
             _home: home,
         }
@@ -48,15 +71,16 @@ impl FakeDaemon {
     }
 }
 
-fn serve(stream: UnixStream, answer: &mut impl FnMut(Request) -> Option<Response>) {
+fn serve(
+    stream: UnixStream,
+    greeting: &Response,
+    answer: &mut impl FnMut(Request) -> Option<Response>,
+) {
     let mut writer = stream.try_clone().unwrap();
     for line in BufReader::new(stream).lines().map_while(Result::ok) {
         let request = serde_json::from_str(&line).unwrap();
         let response = match request {
-            Request::Hello { .. } => Some(Response::Welcome {
-                protocol: PROTOCOL_VERSION,
-                version: "0.0.0".to_owned(),
-            }),
+            Request::Hello { .. } => Some(greeting.clone()),
             request => answer(request),
         };
         let Some(response) = response else { return };

@@ -11,14 +11,13 @@ use std::thread;
 use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
 use nook_core::init::{Draft, Preset};
-use nook_core::paths::NookDir;
 use nook_core::project::{DisplayName, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;
-use crate::daemon::connect;
+use crate::daemon::Access;
 use crate::form::Purpose;
 use crate::project_form::{Change, Changed};
 
@@ -175,15 +174,15 @@ impl Got {
 }
 
 impl Want {
-    fn get(self, nook: &NookDir) -> Result<Got, String> {
+    fn get(self, access: &Access) -> Result<Got, String> {
         let request = match self {
             Self::Daemon(request) => *request,
             Self::Agents(project) => Request::ListAgents { project },
             Self::Repositories { first } => Request::FindRepositories { first },
-            Self::Projects(work) => return change_projects(nook, work).map_err(said),
+            Self::Projects(work) => return change_projects(access, work).map_err(said),
             Self::Open(url) => return open(&url).map(|()| Got::Nothing),
         };
-        let response = connect(nook).and_then(|mut daemon| send(&mut daemon, &request));
+        let response = { access.connect() }.and_then(|mut daemon| send(&mut daemon, &request));
         Ok(match response.map_err(said)? {
             Response::Agents { agents } => Got::Agents(agents),
             Response::Repositories { folders } => Got::Repositories(folders),
@@ -193,11 +192,11 @@ impl Want {
 }
 
 /// Does what `asks` asks for until the UI is gone.
-pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Message>) {
+pub(crate) fn serve(access: &Access, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for Ask { want, then } in asks {
-        let (nook, updates) = (nook.clone(), updates.clone());
+        let (access, updates) = (access.clone(), updates.clone());
         thread::spawn(move || {
-            let got = want.get(&nook);
+            let got = want.get(&access);
             // The UI may be gone.
             let _ = updates.send(Message::Answer(Answer { then, got }));
         });
@@ -213,8 +212,8 @@ fn said(error: anyhow::Error) -> String {
 /// Does `work`, and reads the projects again, because a label changes when another
 /// project with the same name comes or goes. If the user has to see a `nook.toml` first, it
 /// is the answer and nothing is done.
-fn change_projects(nook: &NookDir, work: Work) -> anyhow::Result<Got> {
-    let mut daemon = connect(nook)?;
+fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
+    let mut daemon = access.connect()?;
     let request = match work {
         Work::Add(dir, file) => {
             let nook_toml = match file {
@@ -330,6 +329,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{File, Got, Want, Work, open};
+    use crate::daemon::Access;
     use crate::fixtures::{FakeDaemon, name, now, project};
 
     fn draft() -> Draft {
@@ -398,7 +398,7 @@ mod tests {
             requests.lock().unwrap().push(request);
             Some(response)
         });
-        let got = want.get(&daemon.nook);
+        let got = want.get(&daemon.access);
         let asked = asked.lock().unwrap().clone();
         (got, asked)
     }
@@ -489,7 +489,8 @@ mod tests {
             assert_eq!(got.unwrap_err(), "it is busy");
 
             let home = TempHome::new();
-            let error = want.get(&NookDir::new(home.nook_dir())).unwrap_err();
+            let access = Access::new(NookDir::new(home.nook_dir()));
+            let error = want.get(&access).unwrap_err();
             assert_eq!(error, "the daemon does not run");
         }
         let (got, _) = get(adding(File::LeaveOut), |request| match request {
@@ -499,6 +500,28 @@ mod tests {
         let error = got.unwrap_err();
         assert!(error.starts_with("It is done, but"), "{error}");
         assert!(error.ends_with("no list"), "{error}");
+    }
+
+    /// Each further handshake could stop a daemon that somebody has started since.
+    #[test]
+    fn nothing_that_the_user_asks_for_connects_to_a_daemon_of_another_version_again() {
+        let daemon = FakeDaemon::of_another_version();
+        let shop = || name("shop");
+        for want in [
+            Want::Repositories { first: None },
+            Want::Agents(shop()),
+            adding(File::Show(None)),
+            adding(File::LeaveOut),
+            Want::Projects(Work::Rename(shop(), "Shop".parse().unwrap())),
+            Want::Projects(Work::Remove(shop())),
+            Want::Daemon(Box::new(Request::ListProjects { dir: None })),
+        ] {
+            let error = want.clone().get(&daemon.access.clone()).unwrap_err();
+            let said = "nook was updated and the daemon runs another version; leave and open \
+                        nook again";
+            assert_eq!(error, said, "{want:?}");
+            assert_eq!(daemon.connections(), 1, "{want:?}");
+        }
     }
 
     #[test]

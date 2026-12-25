@@ -10,7 +10,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::task::TaskId;
 use nook_core::task_text::{TaskText, TextPiece};
 
-use crate::{Connection, has_hung_up, receive, unexpected};
+use crate::{Connection, Refusal, has_hung_up, receive, unexpected};
 
 impl Connection {
     /// Reads `text` of the task `id` of `project`. The connection can be used again after the
@@ -82,7 +82,7 @@ impl Read for TextReader<'_> {
         while self.taken == self.piece.bytes.len() && !self.piece.is_last {
             self.piece = match receive(self.daemon) {
                 Ok(Response::TaskText(piece)) => piece,
-                Ok(other) => return Err(io::Error::other(unexpected(other))),
+                Ok(other) => return Err(io::Error::other(Refusal::from(other))),
                 Err(error) if has_hung_up(&error) => {
                     return Err(io::Error::other("the daemon stopped"));
                 }
@@ -119,7 +119,7 @@ mod tests {
     use nook_core::task::TaskId;
     use nook_core::task_text::{TaskText, TextPiece};
 
-    use crate::Connection;
+    use crate::{Connection, Refusal};
 
     /// A connection to a daemon that has sent `answers` and stopped then.
     fn connection(answers: &[Response]) -> Connection {
@@ -183,6 +183,38 @@ mod tests {
             let error = read(&mut connection(&answers)).unwrap_err();
             assert!(error.ends_with(why), "{error}");
         }
+    }
+
+    #[test]
+    fn a_refusal_is_told_from_a_lost_connection_wherever_the_text_breaks_off() {
+        let failed = Response::error(ErrorCode::RequestFailed, "the disk is gone");
+        for (answers, is_refusal) in [
+            (vec![failed.clone()], true),
+            (vec![Response::Pong], true),
+            (vec![piece("a", false), failed], true),
+            (vec![piece("a", false), Response::Pong], true),
+            (vec![], false),
+            (vec![piece("a", false)], false),
+        ] {
+            let id = TaskId::new(1).unwrap();
+            let mut connection = connection(&answers);
+            let error = connection.whole_text("app".parse().unwrap(), id, TaskText::Diff);
+            let error = error.unwrap_err();
+            assert_eq!(Refusal::is_reason_of(&error), is_refusal, "{answers:?}");
+        }
+
+        // What a daemon of another version may say.
+        let (client, mut daemon) = UnixStream::pair().unwrap();
+        daemon
+            .write_all(b"{\"type\":\"from_the_future\"}\n")
+            .unwrap();
+        let mut connection = Connection {
+            reader: BufReader::new(client),
+            protocol: 0,
+            version: String::new(),
+        };
+        let error = connection.request(&Request::Ping).unwrap_err();
+        assert!(Refusal::is_reason_of(&error), "{error:#}");
     }
 
     #[test]

@@ -74,8 +74,7 @@ impl Scheduler {
             nook: &self.0.nook,
             supervisor: &self.0.supervisor,
             line: &self.0.line,
-            environment: { self.0.environment.with_overrides(&plan.config.env) }
-                .with_temporary(self.0.nook.trial_tmp(&plan.project.name)),
+            environment: self.0.environment.with_overrides(&plan.config.env),
             plan: &plan,
         };
         let Teller { messages, stopped } = teller;

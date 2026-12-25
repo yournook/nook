@@ -4,6 +4,7 @@ use nook_test_support::wait_until_written;
 use rustix::process::{Pid, Signal, kill_process};
 
 use super::*;
+use crate::scheduler::fixture::{until, was_woken};
 
 impl Fixture {
     /// Commits a `nook.toml` that also has `teardown`, in which `HOME` is the directory of the
@@ -151,12 +152,33 @@ async fn a_worktree_with_a_read_only_directory_goes_with_and_without_a_teardown(
     assert_eq!(listed.lines().count(), 1, "{listed}");
 }
 
-/// The branch is gone, and another task that runs meanwhile must not take that for a change of
-/// its agent.
 #[tokio::test]
 async fn a_merged_task_whose_teardown_failed_still_loses_its_branch_without_a_signal() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.set_teardown(FAILS);
+
+    let reason = merged_while_another_runs(&mut fixture).await;
+
+    assert_eq!(reason, format!("PR #1 ({FAILURE})"));
+}
+
+/// Only macOS has a file that its owner cannot delete.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_merged_task_with_a_file_that_cannot_be_deleted_loses_its_branch_too() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let file = fixture.task().worktree.join("code");
+    let _locked = nook_test_support::Locked::new(&fixture.home.nook_dir().join("tmp"), &file);
+
+    let reason = merged_while_another_runs(&mut fixture).await;
+
+    let start = "PR #1 (Nook could not delete ";
+    assert!(reason.starts_with(start), "{reason}");
+}
+
+/// Merges task 1 while another task runs, and returns its reason. The branch is gone, and the
+/// other task must not take that for a change of its agent.
+async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
     let go = fixture.home.path().join("go");
     let started = fixture.home.path().join("started");
     let script = format!(
@@ -172,12 +194,12 @@ async fn a_merged_task_whose_teardown_failed_still_loses_its_branch_without_a_si
     let merged = fixture.merge_first().await;
 
     assert_eq!(merged.state, TaskState::Merged);
-    assert_eq!(merged.reason, format!("PR #1 ({FAILURE})"));
     let branch = ["for-each-ref", "refs/heads/nook/1"];
     assert_eq!(fixture.repo.git(&branch), "");
     fs::write(go, "").unwrap();
     let other = fixture.scheduler.wait(&project(), other).await.unwrap();
     assert_eq!(other.state, TaskState::Passed, "{}", other.reason);
+    merged.reason
 }
 
 #[tokio::test]
@@ -227,6 +249,61 @@ async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_sai
     let teardowns = logs.iter().filter(|log| log.name == "teardown");
     let teardowns: Vec<_> = teardowns.map(|log| (&*log.step, log.ended)).collect();
     assert_eq!(teardowns, [("teardown", true), ("run-2/teardown", true)]);
+}
+
+/// Each round tries such a task again, and the look for what was left lists every process.
+#[tokio::test]
+async fn a_merged_task_wakes_the_look_for_what_was_left_only_once_it_is_closed() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let worktree = fixture.task().worktree;
+    let worktree = worktree.to_str().unwrap();
+    fixture.repo.git(&["worktree", "lock", worktree]);
+    fixture.github.merge(1, Merge::Squash);
+    for _ in 0..2 {
+        fixture.round().await;
+        assert_eq!(fixture.task().state, TaskState::Passed);
+        assert!(!was_woken(&fixture.scheduler).await, "closing it fails");
+    }
+
+    fixture.repo.git(&["worktree", "unlock", worktree]);
+    fixture.round().await;
+    assert_eq!(fixture.task().state, TaskState::Merged);
+    assert!(was_woken(&fixture.scheduler).await);
+
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.talk().await;
+    fixture.say("echo more > added").await;
+    fixture.github.merge(1, Merge::Squash);
+    for _ in 0..2 {
+        fixture.round().await;
+        assert_eq!(fixture.task().state, TaskState::Passed);
+        assert!(!was_woken(&fixture.scheduler).await, "it is for the user");
+    }
+}
+
+#[tokio::test]
+async fn a_retry_that_drops_the_task_again_wakes_the_look_for_what_was_left() {
+    let fixture = Fixture::new();
+    let work = Work::Conversation(Some("talk".to_owned()));
+    let requested = fixture.scheduler.request(NewTask::new(project(), work));
+    requested.await.unwrap();
+    fixture.told().await;
+    fixture.say("echo mine > code").await;
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+    assert!(was_woken(&fixture.scheduler).await);
+
+    fs::remove_file(fixture.home.path().join("told")).unwrap();
+    let retried = fixture.scheduler.retry(project(), id(1), None, None).await;
+    retried.unwrap();
+    fixture.told().await;
+    assert!(!was_woken(&fixture.scheduler).await);
+    let task = fixture.say("").await;
+
+    assert_eq!(task.state, TaskState::Dropped);
+    let is_over = || fixture.scheduler.active_tasks() == 0;
+    until("the run is over", is_over).await;
+    assert!(was_woken(&fixture.scheduler).await);
 }
 
 /// The run that drops the task again was started with the directory that is refused now.

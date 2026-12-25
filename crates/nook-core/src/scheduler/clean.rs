@@ -47,7 +47,7 @@ impl Scheduler {
             let repo = &registered.git_dir;
             worktree::clean(&mut store, &lock, repo, id, base, Some(&teardown))
         };
-        self.after_closing(project);
+        self.after_closing(project, cleaned.is_ok());
         cleaned
     }
 
@@ -116,7 +116,7 @@ impl Scheduler {
             }
             worktree::drop_task(&mut store, &place, id, note)
         };
-        self.after_closing(project);
+        self.after_closing(project, dropped.is_ok());
         dropped
     }
 

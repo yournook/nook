@@ -1,15 +1,22 @@
 //! What the tests of the scheduler with one project share.
 
+use std::fs;
 use std::sync::Arc;
+use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, wait_until_written};
+use rustix::process::{Pid, test_kill_process};
+use tokio::time::{sleep, timeout};
 
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-use crate::task::TaskId;
+use crate::task::{Task, TaskId, TaskState};
+
+/// How long something may take on a slow computer.
+pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 
 /// A `nook.toml` whose agent and gate do nothing and succeed.
 pub(super) const DO_NOTHING: &str = "[[agent]]\nname = \"fake\"\ncommand = \"true\"\n\
@@ -62,4 +69,83 @@ impl App {
     pub(super) async fn request(&self) -> TaskId {
         self.scheduler.request(self.new_task()).await.unwrap().id
     }
+
+    /// Runs a task with `prompt` to its end.
+    pub(super) async fn run(&self, prompt: &str) -> Task {
+        let mut new = self.new_task();
+        new.work = Work::Prompt(prompt.to_owned());
+        let id = self.scheduler.request(new).await.unwrap().id;
+        self.end(id).await
+    }
+
+    pub(super) async fn end(&self, id: TaskId) -> Task {
+        let end = self.scheduler.wait(&self.project, id);
+        let task = timeout(DEADLINE, end).await.expect("it ends").unwrap();
+        self.until_over(id).await;
+        task
+    }
+
+    pub(super) async fn until_over(&self, id: TaskId) {
+        let project = self.project.clone();
+        let over = move |this: &Scheduler| this.wait_until_over(&project, id);
+        self.scheduler.blocking(over).await.unwrap();
+    }
+}
+
+/// Leaves a process in a session of its own, and a file, and says both in `$TMPDIR`.
+const LEAVES: &str = r#"
+[[agent]]
+name = "fake"
+command = "/bin/sh"
+args = ["-c", '''
+perl -e 'use POSIX; setsid(); PLACE; open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
+    sleep 1 while kill 0, TEST' &
+WRITTEN
+echo x > code
+''', "{prompt}"]
+
+[[gate]]
+name = "test"
+command = "true"
+"#;
+
+/// Runs a task that leaves something, whose process does `place` in Perl first. Returns the task
+/// and the process.
+pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
+    let leaves = LEAVES
+        .replace("PLACE", place)
+        .replace("TEST", &std::process::id().to_string())
+        .replace("WRITTEN", &wait_until_written("\"$TMPDIR/pid\""));
+    let app = App::new(&leaves);
+    let task = app.run("pass").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let pid = fs::read_to_string(temporary.join("pid")).unwrap();
+    let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
+    test_kill_process(pid).expect("it runs");
+    (app, task, pid)
+}
+
+/// Whether the one that looks for what was left behind was woken since this was asked last.
+pub(super) async fn was_woken(scheduler: &Scheduler) -> bool {
+    tokio::select! {
+        biased;
+        () = scheduler.0.closed.notified() => true,
+        () = std::future::ready(()) => false,
+    }
+}
+
+/// Waits until `pid` is gone. The system can have to clear up after a process that was stopped.
+pub(super) async fn until_ended(pid: Pid) {
+    until("the process ends", || test_kill_process(pid).is_err()).await;
+}
+
+/// Waits until `is_so`, which is `what`.
+pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
+    let waited = async {
+        while !is_so() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(DEADLINE, waited).await.expect(what);
 }

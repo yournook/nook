@@ -15,7 +15,7 @@ use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefsChanged, Risk, Signal,
-    StateChanged, Update, UpdateConflict, Verdict, WorktreePrepared,
+    StateChanged, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -75,12 +75,11 @@ pub(crate) struct History {
     /// The update with newer changes of earlier tasks that the run brings in, until the branch
     /// has it or the run has ended.
     pub(crate) update: Option<Update>,
-    /// The last update whose run ended without a record that the branch has it. The branch can
-    /// have it all the same, if the daemon was killed right after it moved the branch.
-    pub(crate) unfinished_update: Option<Update>,
-    /// The last update that conflicted, until the branch has newer changes. The agent of any
-    /// later run can solve it.
-    pub(crate) update_conflict: Option<UpdateConflict>,
+    /// What the branch was to be built on after each update since `base_commit` was recorded, in
+    /// order, also if the update conflicted. The branch can have any of them: the daemon can have
+    /// been killed right after it moved the branch, and an agent can solve a conflict in any
+    /// later run.
+    pub(crate) offered: Vec<BuiltOn>,
     /// How far the worktree is.
     pub(crate) readiness: Readiness,
     /// What nook and the setup put in the worktree.
@@ -241,15 +240,12 @@ impl History {
                     self.readiness = Readiness::Unprepared;
                 }
             }
-            Event::ChangesTaken(built_on) => {
-                self.base_commit = Some(built_on.start);
-                self.bases.add(built_on.from_github);
-                self.update = None;
-                self.unfinished_update = None;
-                self.update_conflict = None;
+            Event::ChangesTaken(built_on) => self.take_changes(built_on),
+            Event::UpdatePrepared(update) => {
+                self.offered.push(update.built_on.clone());
+                self.update = Some(*update);
             }
-            Event::UpdatePrepared(update) => self.update = Some(*update),
-            Event::UpdateConflicted(conflict) => self.update_conflict = Some(*conflict),
+            Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.process_group = Some(started),
             Event::AgentPrompted(prompted) => {
@@ -322,6 +318,14 @@ impl History {
         }
     }
 
+    fn take_changes(&mut self, built_on: BuiltOn) {
+        self.base_commit = Some(built_on.start);
+        self.contains = built_on.of.iter().map(|of| of.task).collect();
+        self.bases.add(built_on.from_github);
+        self.update = None;
+        self.offered.clear();
+    }
+
     fn change_state(&mut self, mut change: StateChanged) {
         if change.starts_run() {
             self.start_run(&change);
@@ -341,9 +345,7 @@ impl History {
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
             // Only the run that it started brings it in.
-            if let Some(update) = self.update.take() {
-                self.unfinished_update = Some(update);
-            }
+            self.update = None;
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
@@ -592,8 +594,8 @@ mod tests {
     use super::{History, OperationsSource, Readiness};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
-    use crate::earlier::event::Update;
-    use crate::earlier::event::samples::sample_built_on;
+    use crate::earlier::event::samples::{sample_built_on, sample_conflict};
+    use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
         AgentUnheard, CommitRecorded, CopiedFile, Event, OperationRefused, PullRequest, Retry,
         StateChanged, WorktreeCreated, WorktreePrepared,
@@ -602,7 +604,7 @@ mod tests {
     use crate::operation::{Operation, Refusal};
     use crate::status::LAST_REFUSED;
     use crate::store::fixture::{created, recorded};
-    use crate::task::TaskState;
+    use crate::task::{TaskId, TaskState};
     use crate::transition::{Trigger, transitions};
 
     fn history(events: Vec<Event>) -> History {
@@ -633,20 +635,49 @@ mod tests {
         assert!(!history(events).replaces_closed);
     }
 
+    /// The branch can turn out to have any of them in a later run, but only the run that
+    /// prepared an update brings it in.
     #[test]
-    fn an_update_is_unfinished_from_the_end_of_its_run_until_the_branch_has_changes() {
-        let update = Event::UpdatePrepared(Box::new(Update {
-            commit: "c0ffee".to_owned(),
-            merged: "c0de".to_owned(),
-            built_on: sample_built_on(),
+    fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
+        let at = |start: &str| BuiltOn {
+            start: start.to_owned(),
+            ..sample_built_on()
+        };
+        let prepared = |start| {
+            Event::UpdatePrepared(Box::new(Update {
+                commit: "c0ffee".to_owned(),
+                merged: "c0de".to_owned(),
+                built_on: at(start),
+            }))
+        };
+        let conflicted = Event::UpdateConflicted(Box::new(UpdateConflict {
+            built_on: at("two"),
+            ..sample_conflict()
         }));
         let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
-        let mut events = vec![update];
-        assert!(history(events.clone()).unfinished_update.is_none());
-        events.push(Event::StateChanged(failed));
-        assert!(history(events.clone()).unfinished_update.is_some());
-        events.push(Event::ChangesTaken(sample_built_on()));
-        assert!(history(events).unfinished_update.is_none());
+        let mut events = vec![prepared("one"), Event::StateChanged(failed), conflicted];
+        assert!(history(events[..1].to_vec()).update.is_some());
+        assert!(history(events.clone()).update.is_none());
+        events.push(prepared("three"));
+        let before = history(events.clone());
+        assert_eq!(before.offered, ["one", "two", "three"].map(at));
+        events.push(Event::ChangesTaken(at("three")));
+        let after = history(events);
+        assert_eq!(after.offered, []);
+        assert!(after.update.is_none());
+    }
+
+    /// The details name the tasks next to the commit.
+    #[test]
+    fn the_start_and_the_tasks_that_it_has_change_together() {
+        let created = Event::WorktreeCreated(WorktreeCreated {
+            base_commit: "ba5e".to_owned(),
+            contains: vec![TaskId::new(5).unwrap()],
+            from_github: None,
+        });
+        let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
+        assert_eq!(taken.base_commit, Some(sample_built_on().start));
+        assert_eq!(taken.contains, [TaskId::new(1).unwrap()]);
     }
 
     #[test]

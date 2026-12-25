@@ -9,8 +9,8 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
+use crate::earlier::taken::newest;
 use crate::event::BuiltOn;
 #[cfg(doc)]
 use crate::event::Event;
@@ -63,8 +63,9 @@ fn delete_unused_branch(store: &EventStore, repo: &Path, task: &Task) -> Result<
 /// the [`ProjectLock`].
 ///
 /// Several starts can be recorded, because a `git` that goes on after its daemon was killed can
-/// make the branch when a later run has found another start. The last one that the branch has
-/// counts. If it has none, Nook did not make the worktree, and nothing is recorded.
+/// make the branch when a later run has found another start. The [`newest`] one that the branch
+/// has counts, and not the last one, which can be an older commit. If it has none, Nook did not
+/// make the worktree, and nothing is recorded.
 ///
 /// # Errors
 ///
@@ -80,15 +81,13 @@ pub(crate) fn complete(store: &mut EventStore, repo: &Path, task: &Task) -> Resu
         return Ok(history);
     }
     let head = resolve_branch(repo, &task.branch)?;
-    for built_on in history.starts.iter().rev() {
-        // Git removes a merge that no branch has.
-        if has_commit(repo, &built_on.start)? && is_ancestor(repo, &built_on.start, &head)? {
-            ensure_finished(repo, task)?;
-            store.record_worktree_at(task.id, built_on.clone())?;
-            return store.history(task.id);
-        }
-    }
-    Ok(history)
+    let starts = { history.starts.iter() }.map(|built_on| built_on.start.as_str());
+    let Some(made_at) = newest(repo, &starts.collect::<Vec<_>>(), &[&head])? else {
+        return Ok(history);
+    };
+    ensure_finished(repo, task)?;
+    store.record_worktree_at(task.id, history.starts[made_at].clone())?;
+    store.history(task.id)
 }
 
 /// Fails if Git still makes the worktree of `task`, which it locks meanwhile, or was cut off, for
@@ -157,10 +156,12 @@ mod tests {
     }
 
     #[test]
-    fn a_branch_started_at_the_last_start_that_it_has() {
+    fn a_branch_started_at_the_newest_start_that_it_has() {
         for (starts, expected) in [
             (&[1][..], Some(1)),
             (&[0, 1], Some(1)),
+            (&[1, 0], Some(1)),
+            (&[0, 1, 0, 2], Some(1)),
             (&[1, 2], Some(1)),
             (&[1, 9], Some(1)),
             (&[2, 9], None),

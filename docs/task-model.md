@@ -116,6 +116,8 @@ You have two ways to go on:
 
 If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `t` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
 
+An agent can also merge a newer commit of an earlier task without being asked. The task counts as started from that commit only if the commit has everything that the task started with. If it does not, for example because the task started at a merge of several tasks, the task still has the signal, and an update corrects it.
+
 ### The pull request of a later task
 
 Nook opens it once all the tasks that it needs are merged. Until then the card says which merge it waits for. An earlier task that changed nothing is not waited for. One that you dropped or cleaned is named with its state, because it is not merged unless you retry it or merge its pull request yourself.

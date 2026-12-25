@@ -61,7 +61,7 @@ impl Fixture {
         self.store().task(id(number)).unwrap()
     }
 
-    fn head_of(&self, number: u64) -> String {
+    pub(super) fn head_of(&self, number: u64) -> String {
         self.repo.git(&["rev-parse", &format!("nook/{number}")])
     }
 

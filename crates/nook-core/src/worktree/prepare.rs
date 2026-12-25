@@ -8,6 +8,7 @@ use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::process::Command;
@@ -26,6 +27,7 @@ use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskState};
+use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
 /// One preparation of a worktree.
@@ -110,7 +112,8 @@ pub async fn prepare(
 /// output of both. If anything else goes wrong, or `cancel` completes, nothing more starts.
 ///
 /// Nothing more starts either if tracked files changed while a setup ran that failed. They stay
-/// as they are, because Nook cannot know who changed them.
+/// as they are, because Nook cannot know who changed them. `git` is that of the worktree, from
+/// [`TaskGit::reopen`], which has compared what the agent can change.
 ///
 /// # Errors
 ///
@@ -120,12 +123,13 @@ pub(crate) async fn set_up_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: Preparation<'_>,
+    git: &Arc<TaskGit>,
     now: &config::Worktree,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let mut cancel = pin!(cancel);
     let recorded = preparation.config;
-    let first = run_again(supervisor, store, preparation, None, cancel.as_mut()).await?;
+    let first = run_again(supervisor, store, preparation, git, None, cancel.as_mut()).await?;
     let SetupEnd::Failed(first) = first else {
         return Ok(());
     };
@@ -155,7 +159,8 @@ pub(crate) async fn set_up_again(
         ..preparation
     };
     let line = format!("{first}; what follows is the setup that a new task gets now");
-    let second = match run_again(supervisor, store, preparation, Some(&line), cancel).await {
+    let second = run_again(supervisor, store, preparation, git, Some(&line), cancel);
+    let second = match second.await {
         Ok(SetupEnd::Succeeded) => return Ok(()),
         Ok(SetupEnd::Failed(second)) => second,
         Err(error @ Error::Interrupted { .. }) => return Err(error),
@@ -174,6 +179,7 @@ async fn run_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: Preparation<'_>,
+    git: &Arc<TaskGit>,
     line: Option<&str>,
     cancel: impl Future<Output = ()>,
 ) -> Result<SetupEnd, Error> {
@@ -185,16 +191,16 @@ async fn run_again(
         .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
     let before = prepared::scan(repo, &task.worktree, config, &kept);
     let there = (&kept, before);
-    let tracked = Tracked::look(&task.worktree).await?;
+    let tracked = Tracked::look(git).await?;
     let ended = set_up(supervisor, store, &preparation, there, line, cancel).await?;
     if let SetupEnd::Failed(why) = &ended {
-        let later = Tracked::look(&task.worktree).await;
+        let later = Tracked::look(git).await;
         let later = later.map_err(|error| Error::other(format!("{why}; {}", describe(&error))))?;
         let changed = tracked.changed_until(&later);
         if !changed.is_empty() {
             return Err(Error::other(format!(
                 "{why}; files that Git tracks changed while it ran, so put them back by hand \
-                 before you retry the task: {}",
+                 before you retry or drop the task: {}",
                 named(&changed)
             )));
         }

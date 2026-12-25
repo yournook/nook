@@ -17,8 +17,9 @@ use rustix::io::Errno;
 
 use crate::Error;
 use crate::delete::{NO_LINK, make_writable, remove_all};
-use crate::git::{STATUS, git};
+use crate::git::STATUS;
 use crate::prepared::normalized;
+use crate::task_git::TaskGit;
 
 /// How the name of each [`Trash`] begins.
 const TRASH: &str = ".nook-reclaimed";
@@ -26,7 +27,7 @@ const TRASH: &str = ".nook-reclaimed";
 /// A directory with nothing but output that Git ignores.
 #[derive(Debug)]
 pub(crate) struct Output<'a> {
-    worktree: &'a Path,
+    git: &'a TaskGit,
     /// The directory that has it.
     parent: OwnedFd,
     name: OsString,
@@ -43,7 +44,7 @@ pub(crate) struct Trash {
 }
 
 impl<'a> Output<'a> {
-    /// Looks up `dir` in `worktree`. Returns `None` if there is no such directory or if it has
+    /// Looks up `dir` in the worktree of `git`. Returns `None` if there is no such directory or if it has
     /// to stay: it is or is in a link, it has a file that Git tracks or does not ignore, it is
     /// of another repository or has one anywhere below it, or it has to do with one of the paths
     /// `kept`, which Nook put there and which nothing makes again.
@@ -52,7 +53,7 @@ impl<'a> Output<'a> {
     ///
     /// Fails if the worktree cannot be read or git fails.
     pub(crate) fn find(
-        worktree: &'a Path,
+        git: &'a TaskGit,
         dir: &Path,
         kept: &[PathBuf],
     ) -> Result<Option<Self>, Error> {
@@ -65,16 +66,18 @@ impl<'a> Output<'a> {
             let what = format!("could not look up {} in the worktree", dir.display());
             Error::failed(what, io::Error::from(error))
         };
-        let Some((parent, name, inside)) = look_up(worktree, dir).map_err(failed)? else {
+        let looked_up = look_up(git.worktree(), dir).map_err(failed)?;
+        let Some((parent, name, inside)) = looked_up else {
             return Ok(None);
         };
         // The entries of `nook.toml` are paths and no patterns.
         let list = ["--literal-pathspecs", "ls-files", "-z", "--cached"];
-        let list = git(worktree, list).args(["--others", "--exclude-standard", "--"]);
+        let list = git.git_with_its_index(&list);
+        let list = list.args(["--others", "--exclude-standard", "--"]);
         if !list.args([dir]).entries()?.is_empty() {
             return Ok(None);
         }
-        let status = git(worktree, STATUS).entries()?;
+        let status = status(git)?;
         // Last, because it takes the longest, and somebody could make one meanwhile. What
         // cannot be searched has to stay too.
         if has_repository(&inside).unwrap_or(true) {
@@ -82,7 +85,7 @@ impl<'a> Output<'a> {
             return Ok(None);
         }
         Ok(Some(Self {
-            worktree,
+            git,
             parent,
             name,
             status,
@@ -97,10 +100,10 @@ impl<'a> Output<'a> {
     /// Fails if the directory cannot be moved, or if git fails. It is in the worktree then.
     pub(crate) fn move_to(self, trash: &mut Trash) -> Result<bool, Error> {
         let Self {
-            worktree,
+            git,
             parent,
             name,
-            status,
+            status: before,
         } = self;
         let failed = |error: Errno| {
             let what = format!("could not move {} out of the worktree", name.display());
@@ -113,8 +116,8 @@ impl<'a> Output<'a> {
             .or_else(|_| make_writable(&parent, &name).and_then(|()| out()))
             .map_err(failed)?;
         trash.moved += 1;
-        let after = git(worktree, STATUS).entries();
-        if after.as_ref().is_ok_and(|after| *after == status) {
+        let after = status(git);
+        if after.as_ref().is_ok_and(|after| *after == before) {
             return Ok(true);
         }
         let back = |name: &OsString| renameat(&trash.handle, &moved, &parent, name);
@@ -130,6 +133,14 @@ impl<'a> Output<'a> {
     }
 }
 
+/// What Git says about the worktree of `git`, without what differs inside a submodule. Git would
+/// run in there with its settings, which an agent can write, and which can name programs. No
+/// output is taken out of a submodule, so nothing in there is at stake.
+fn status(git: &TaskGit) -> Result<Vec<String>, Error> {
+    let status = git.git_with_its_index(&STATUS);
+    status.args(["--ignore-submodules=dirty"]).entries()
+}
+
 /// The directory that has `dir`, the name of `dir` in it, and `dir`, both opened. `None` if a
 /// part of the path is missing, is no directory but for example a link, or is a repository of its
 /// own.
@@ -141,13 +152,12 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString, Own
             parent = inside;
         }
         // Where the case of a name does not matter, Git would not find the files of `SRC`.
-        let mut names = Dir::read_from(&parent)?;
-        let is_there = names
-            .any(|entry| entry.is_ok_and(|entry| entry.file_name().to_bytes() == name.as_bytes()));
-        if !is_there {
+        let mut entries = Dir::read_from(&parent)?.filter_map(Result::ok);
+        let entry = entries.find(|entry| entry.file_name().to_bytes() == name.as_bytes());
+        let Some(entry) = entry else {
             return Ok(None);
-        }
-        let inside = match openat(&parent, name, NO_LINK, Mode::empty()) {
+        };
+        let inside = match openat(&parent, entry.file_name(), NO_LINK, Mode::empty()) {
             Err(Errno::NOENT | Errno::NOTDIR | Errno::LOOP) => return Ok(None),
             opened => opened?,
         };
@@ -253,6 +263,7 @@ mod tests {
     use super::*;
 
     struct Fixture {
+        git: TaskGit,
         home: TempHome,
         repo: TestRepo,
     }
@@ -267,7 +278,8 @@ mod tests {
             repo.commit("initial commit");
             repo.write("out/deep/file", "x");
             repo.write("sub/cache/file", "x");
-            Self { home, repo }
+            let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+            Self { git, home, repo }
         }
 
         fn path(&self, path: &str) -> PathBuf {
@@ -275,7 +287,7 @@ mod tests {
         }
 
         fn find(&self, dir: &str) -> Option<Output<'_>> {
-            Output::find(self.repo.path(), Path::new(dir), &[]).unwrap()
+            Output::find(&self.git, Path::new(dir), &[]).unwrap()
         }
 
         fn trash(&self) -> Trash {
@@ -399,9 +411,8 @@ mod tests {
     #[test]
     fn what_nook_put_there_stays() {
         let fixture = Fixture::new();
-        let find = |kept: &str| {
-            Output::find(fixture.repo.path(), Path::new("./out"), &[kept.into()]).unwrap()
-        };
+        let find =
+            |kept: &str| Output::find(&fixture.git, Path::new("./out"), &[kept.into()]).unwrap();
         assert!(find("out/deep/file").is_none());
         assert!(find("out").is_none());
         assert!(find("output").is_some());
@@ -440,6 +451,35 @@ mod tests {
         trash.delete().unwrap();
 
         assert!(fixture.path("out/deep/file").exists());
+    }
+
+    /// The agent can write the settings of a submodule.
+    #[test]
+    fn output_goes_without_running_a_program_that_a_submodule_names() {
+        let fixture = Fixture::new();
+        let library = TestRepo::init(fixture.home.path().join("library"));
+        library.write("file", "x\n");
+        library.commit("a library");
+        let library = library.path().to_str().unwrap();
+        let allow = ["-c", "protocol.file.allow=always"];
+        let add = ["submodule", "--quiet", "add", library, "library"];
+        fixture.repo.git(&[&allow[..], &add].concat());
+        fixture.repo.commit("add a library");
+        let ran = fixture.home.path().join("ran");
+        let program = format!("touch '{}'; cat", ran.display());
+        let set = ["-C", "library", "config", "filter.agent.clean", &program];
+        fixture.repo.git(&set);
+        let info = fixture.path(".git/modules/library/info");
+        fs::create_dir_all(&info).unwrap();
+        fs::write(info.join("attributes"), "* filter=agent\n").unwrap();
+        fixture.repo.write("library/file", "y\n");
+
+        let mut trash = fixture.trash();
+        assert!(fixture.find("out").unwrap().move_to(&mut trash).unwrap());
+
+        assert!(!ran.exists());
+        fixture.repo.git(&["status"]);
+        assert!(ran.exists(), "git alone runs it");
     }
 
     #[test]

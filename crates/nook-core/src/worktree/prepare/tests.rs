@@ -127,8 +127,10 @@ impl Fixture {
             logs: &self.logs,
         };
         let now = setup("test -e ../started");
+        let git = TaskGit::open(&self.task.worktree, self.home.path().join("index")).unwrap();
+        let git = Arc::new(git);
         let (supervisor, store) = (&self.supervisor, &mut self.store);
-        let ends = set_up_again(supervisor, store, preparation, &now, cancel);
+        let ends = set_up_again(supervisor, store, preparation, &git, &now, cancel);
         let ended = timeout(DEADLINE, ends).await.expect("it ends");
         ended.map_err(|error| describe(&error))
     }
@@ -177,7 +179,7 @@ async fn no_other_setup_starts_if_a_tracked_file_changed_meanwhile_and_it_stays_
     let mut fixture = Fixture::new();
     let error = fixture.set_up_again("echo y > tracked; exit 1", pending());
     let reason = "setup exited with code 1; files that Git tracks changed while it ran, so put \
-                  them back by hand before you retry the task: tracked";
+                  them back by hand before you retry or drop the task: tracked";
     assert_eq!(error.await, Err(reason.to_owned()));
     assert!(!fixture.second_started());
     let tracked = fs::read_to_string(fixture.task.worktree.join("tracked"));

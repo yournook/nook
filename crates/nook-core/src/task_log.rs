@@ -422,7 +422,8 @@ mod tests {
         assert!(begins(&stdout[..settled]));
         let end = String::from_utf8_lossy(&stdout[settled..]).into_owned();
         assert_eq!(end, format!("{EARLIER_CUT}{after}"));
-        assert!(stdout.len() < 64 * 1024 * 1024 * 7 / 8, "there is room");
+        assert!(EARLIER_CUT.contains(" 48 MiB "));
+        assert_eq!(stdout.len() - after.len(), 48 * 1024 * 1024);
         assert!(begins(&stderr[..limit]));
         assert_eq!(String::from_utf8_lossy(&stderr[limit..]), after);
     }

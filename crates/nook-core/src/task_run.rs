@@ -298,7 +298,15 @@ impl TaskRun<'_> {
             };
             let mut taken = None;
             match found {
-                Found::Worktree { base_commit } => return Ok(Some(base_commit)),
+                Found::Worktree { base_commit } => {
+                    if history.has_recorded_worktree() {
+                        return Ok(Some(base_commit));
+                    }
+                    // The daemon was killed between creating the worktree and recording that.
+                    // Without a record, nobody knows later that the worktree is the task's.
+                    created.base_commit = base_commit;
+                    created.contains.clone_from(&history.contains);
+                }
                 Found::Branch { base_commit } => {
                     worktree::restore(&lock, &git_dir, &task)?;
                     created.base_commit = base_commit;
@@ -379,10 +387,13 @@ impl TaskRun<'_> {
         }
         let cancel = pin!(self.interruption());
         stop::wait_until_started(self.supervisor, store, "the setup", cancel).await?;
-        let git_dir = self.git_dir.clone();
-        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
-            .await
-            .expect("finding the main worktree does not panic")?;
+        let (id, worktree, git_dir) = (task.id, task.worktree.clone(), self.git_dir.clone());
+        let index = self.nook.task_index(self.project, id);
+        let opened = spawn_blocking(move || {
+            let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
+            Ok::<_, Error>((Arc::new(git), worktree::main_worktree(&git_dir)?))
+        });
+        let (git, repo) = opened.await.expect("opening the worktree does not panic")?;
         let history = store.history(task.id)?;
         let preparation = Preparation {
             task,
@@ -395,7 +406,7 @@ impl TaskRun<'_> {
             logs: &self.logs(task),
         };
         let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
-        worktree::set_up_again(self.supervisor, store, preparation, now, cancel).await?;
+        worktree::set_up_again(self.supervisor, store, preparation, &git, now, cancel).await?;
         std::fs::remove_file(&note)
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }

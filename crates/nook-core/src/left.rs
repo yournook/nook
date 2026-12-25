@@ -9,14 +9,17 @@
 //! `docs/platform-behavior.md`, section 16.
 
 pub(crate) mod event;
+#[cfg(not(target_os = "linux"))]
+mod macos;
 pub(crate) mod stop;
 
 use std::io::{self, PipeReader, Read};
-use std::os::fd::AsRawFd;
 
 use nook_agent::text::cut;
 use rustix::io::ioctl_fionbio;
 
+#[cfg(not(target_os = "linux"))]
+use self::macos::holders;
 use crate::event::LeftProcess;
 
 /// How many characters of a command are kept. An agent can have a whole prompt in it.
@@ -61,6 +64,7 @@ impl Trace {
 #[cfg(target_os = "linux")]
 async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
     use std::fs;
+    use std::os::fd::AsRawFd as _;
 
     // Both ends lead to the same name, which has the inode.
     let name = fs::read_link(format!("/proc/self/fd/{}", pipe.as_raw_fd()))?;
@@ -80,23 +84,6 @@ async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
     tokio::task::spawn_blocking(find)
         .await
         .expect("looking for processes does not panic")
-}
-
-/// The processes that have the other end of `pipe`.
-#[cfg(not(target_os = "linux"))]
-async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
-    // Without names of hosts and ports, which take long to look up.
-    let args = ["-w", "-n", "-P", "-d", "0-1048576", "-F", "pfdn"];
-    let files = output_of("/usr/sbin/lsof", &args).await?;
-    let ids = ids_of_holders(&files, std::process::id(), pipe.as_raw_fd())
-        .ok_or_else(|| io::Error::other("lsof does not list the pipe"))?;
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
-    let args = ["-ww", "-o", COLUMNS, "-p", &ids.join(",")];
-    let processes = output_of("/bin/ps", &args).await?;
-    Ok(processes.lines().filter_map(process).collect())
 }
 
 /// The process with this ID, unless it has exited.
@@ -130,95 +117,6 @@ fn ticks_in(stat: &[u8]) -> Option<u64> {
     fields.nth(22 - 4)?.parse().ok()
 }
 
-/// The columns of `ps` that [`process`] reads.
-#[cfg(not(target_os = "linux"))]
-const COLUMNS: &str = "pid=,stat=,lstart=,command=";
-
-/// The process in a line of `ps` with [`COLUMNS`], unless it has exited.
-#[cfg(not(target_os = "linux"))]
-fn process(line: &str) -> Option<LeftProcess> {
-    let mut rest = line.trim_start();
-    let mut next = || {
-        let (field, after) = rest.split_once(' ')?;
-        rest = after.trim_start();
-        Some(field)
-    };
-    let (pid, state) = (next()?.parse().ok()?, next()?);
-    // The day of the week, the month, the day, the time, and the year.
-    let started = [next()?, next()?, next()?, next()?, next()?].join(" ");
-    (!state.starts_with('Z')).then(|| LeftProcess {
-        pid,
-        command: rest.trim_end().to_owned(),
-        started: Some(started),
-    })
-}
-
-/// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
-/// processes has ended meanwhile.
-#[cfg(not(target_os = "linux"))]
-async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
-    use std::process::Stdio;
-    use std::time::Duration;
-
-    /// `lsof` can hang on a network drive that does not answer.
-    const LIMIT: Duration = Duration::from_secs(20);
-
-    let mut command = tokio::process::Command::new(program);
-    command
-        .args(args)
-        // A date has the same words for every user, and a path keeps its letters.
-        .env_remove("LC_ALL")
-        .env("LC_TIME", "C")
-        // The start of a process stays the same when the user travels.
-        .env("TZ", "UTC0")
-        .env("LC_CTYPE", "en_US.UTF-8")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    let child = crate::spawn::spawn(&mut command)?;
-    let output = tokio::time::timeout(LIMIT, child.wait_with_output())
-        .await
-        .map_err(|_| io::Error::other(format!("{program} did not end in {LIMIT:?}")))??;
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// The processes in `files`, the output of `lsof -F pfdn`, that have the other end of the
-/// pipe that is the descriptor `fd` of the process `own`. `None` if that is not in there.
-///
-/// Each end of a pipe has a device of its own, and is named `->` and the device of the other.
-#[cfg(not(target_os = "linux"))]
-fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
-    let (mut pid, mut number, mut device) = (0, "", "");
-    let mut own_device = None;
-    let mut ends = Vec::new();
-    for line in files.lines() {
-        let Some((field, value)) = line.split_at_checked(1) else {
-            continue;
-        };
-        match field {
-            "p" => pid = value.parse().unwrap_or(0),
-            "f" => (number, device) = (value, ""),
-            "d" => device = value,
-            "n" => {
-                if let Some(other) = value.strip_prefix("->") {
-                    ends.push((pid, other));
-                    if pid == own && number == fd.to_string() {
-                        own_device = Some(device);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    let own_device = own_device?;
-    let mut ids: Vec<u32> = { ends.into_iter() }
-        .filter_map(|(pid, other)| (other == own_device).then_some(pid))
-        .collect();
-    ids.dedup();
-    Some(ids)
-}
-
 #[cfg(test)]
 mod tests {
     use nook_test_support::run_until_stopped;
@@ -245,51 +143,5 @@ mod tests {
         assert_eq!(ticks_in(stat.as_bytes()), Some(8_675_309));
         assert_eq!(ticks_in(stat.replace(" S ", " Z ").as_bytes()), None);
         assert_eq!(ticks_in(b"7 (a) S 1"), None);
-    }
-
-    /// It would be another one after the user has changed the time zone.
-    #[cfg(not(target_os = "linux"))]
-    #[tokio::test]
-    async fn the_start_of_a_process_is_in_utc() {
-        let own = std::process::id().to_string();
-        let listed = output_of("/bin/ps", &["-o", COLUMNS, "-p", &own]).await;
-        let started = process(&listed.unwrap()).unwrap().started.unwrap();
-
-        let mut date = std::process::Command::new("/bin/ps");
-        date.args(["-o", "lstart=", "-p", &own]);
-        date.env("LC_ALL", "C").env("TZ", "UTC0");
-        let expected = crate::spawn::output(&mut date).unwrap().stdout;
-        let expected = String::from_utf8(expected).unwrap();
-        let expected: Vec<_> = expected.split_whitespace().collect();
-        assert_eq!(started, expected.join(" "));
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    #[test]
-    fn a_line_of_ps_has_the_start_and_the_command_with_its_spaces() {
-        let line = "  42 Ss   Fri Dec  5 09:01:02 2026     serve  --port 1 ";
-        let expected = LeftProcess {
-            pid: 42,
-            command: "serve  --port 1".to_owned(),
-            started: Some("Fri Dec 5 09:01:02 2026".to_owned()),
-        };
-        assert_eq!(process(line), Some(expected));
-        assert_eq!(process(&line.replace("Ss", "Z ")), None);
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    #[test]
-    fn the_holders_of_a_pipe_are_told_from_those_of_other_pipes() {
-        // Process 7 is Nook with the read ends of two pipes. 8 has the write end of the
-        // first one twice, 9 that of the second one, and 10 a file.
-        let files = "p7\nf3\nd0xa\nn->0xb\nf4\nd0xc\nn->0xd\n\
-                     p8\nf10\nd0xb\nn->0xa\nf11\nd0xb\nn->0xa\n\
-                     p9\nf10\nd0xd\nn->0xc\n\
-                     p10\nf3\nd1,2\nn/a/file\n";
-
-        assert_eq!(ids_of_holders(files, 7, 3), Some(vec![8]));
-        assert_eq!(ids_of_holders(files, 7, 4), Some(vec![9]));
-        assert_eq!(ids_of_holders(files, 7, 5), None);
-        assert_eq!(ids_of_holders(files, 6, 3), None);
     }
 }

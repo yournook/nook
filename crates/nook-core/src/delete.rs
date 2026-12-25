@@ -4,6 +4,9 @@
 //! links to anywhere. So each directory is opened from the one that has it, without following a
 //! link, and gets the permission to be emptied first.
 
+#[cfg(not(target_os = "linux"))]
+mod macos;
+
 use std::ffi::CStr;
 use std::io;
 use std::os::fd::{AsFd, OwnedFd};
@@ -12,6 +15,9 @@ use std::path::Path;
 use rustix::fs::{AtFlags, CWD, Dir, Mode, OFlags, openat, unlinkat};
 use rustix::io::Errno;
 use rustix::path::Arg;
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) use self::macos::make_writable;
 
 /// How a directory is opened, so that a link in its place is an error.
 pub(crate) const NO_LINK: OFlags = OFlags::DIRECTORY
@@ -77,16 +83,9 @@ pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Err
 
     // Linux cannot change the mode of a path without following a link. This opens the
     // directory also without a permission for it, but only its name in `/proc` can be used then.
-    let dir = openat(parent, name, NO_LINK | OFlags::PATH, Mode::empty())?;
+    let dir = openat(parent, name, NO_LINK.union(OFlags::PATH), Mode::empty())?;
     let name = format!("/proc/self/fd/{}", dir.as_raw_fd());
     rustix::fs::chmod(name, Mode::RWXU)
-}
-
-/// Lets the user list and change the directory `name` in `parent`. It never does that to what a
-/// link leads to.
-#[cfg(not(target_os = "linux"))]
-pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
-    rustix::fs::chmodat(parent, name, Mode::RWXU, AtFlags::SYMLINK_NOFOLLOW)
 }
 
 #[cfg(test)]

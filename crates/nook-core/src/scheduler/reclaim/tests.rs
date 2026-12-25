@@ -7,6 +7,7 @@ use tokio::time::timeout;
 use super::super::fixture::App;
 use super::*;
 use crate::event::{StateChanged, Verdict};
+use crate::logging::logged;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -288,7 +289,7 @@ async fn the_setup_of_a_new_task_runs_if_that_of_the_worktree_fails_and_the_log_
 #[tokio::test]
 async fn a_task_ends_if_a_setup_that_failed_changed_a_tracked_file_until_that_is_put_back() {
     const CHANGED: &str = "setup exited with code 1; files that Git tracks changed while it ran, \
-                           so put them back by hand before you retry the task: src/file";
+                           so put them back by hand before you retry or drop the task: src/file";
     let changes = "echo y > src/file; exit 1";
     let of_both = format!(
         "neither setup succeeded: with the one that prepared the worktree, setup exited with code \
@@ -401,6 +402,74 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
     app.reclaim_at(task.state_since + AFTER_PASSED).await;
     assert!(!moved.exists());
     assert!(!Trash::is_left(&temporary));
+}
+
+/// The daemon makes a worktree and then records that, so it can be killed in between.
+#[tokio::test]
+async fn output_goes_also_if_the_daemon_was_killed_before_it_recorded_the_worktree() {
+    let app = App::that_builds();
+    let task = app.run("case-fail").await;
+    let output = task.worktree.join("out");
+    let forget = "DROP TRIGGER events_are_not_deleted;
+                  DELETE FROM events WHERE kind = 'worktree_created';";
+    app.open_store().conn().execute_batch(forget).unwrap();
+    app.reclaim_all().await;
+    assert!(output.exists(), "nothing says that it is of the task");
+
+    app.retry(task.id).await;
+    app.reclaim_all().await;
+    assert!(!output.exists());
+
+    // The same with the worktree that a dropped task gets again, whose setup then fails.
+    let dropped = app.scheduler.drop_task(app.project.clone(), task.id, None);
+    dropped.await.unwrap();
+    let worktree = task.worktree.to_str().unwrap();
+    app.repo.git(&["worktree", "add", worktree, &task.branch]);
+    fs::write(app.beside("no-setup"), "").unwrap();
+    let ended = app.retry(task.id).await;
+    assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
+    fs::create_dir(&output).unwrap();
+    fs::write(output.join("built"), "x").unwrap();
+    app.reclaim_all().await;
+    assert!(!output.exists());
+}
+
+/// The agent can write the file that says which repository the worktree is of.
+#[tokio::test]
+async fn nothing_goes_from_a_worktree_that_became_one_of_another_repository() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let moved = app.nook.task_tmp(&app.project, task.id);
+    let moved = moved.join(".nook-reclaimed/0");
+    fs::create_dir_all(&moved).unwrap();
+    let pointer = task.worktree.join(".git");
+    fs::remove_file(&pointer).unwrap();
+    let init = ["init", "--quiet", task.worktree.to_str().unwrap()];
+    app.repo.git(&init);
+    fs::write(pointer.join("info/exclude"), "out/\n").unwrap();
+
+    app.reclaim_all().await;
+
+    assert!(task.worktree.join("out").exists());
+    assert!(!moved.exists(), "this was out of the worktree before");
+}
+
+#[tokio::test]
+async fn the_log_says_what_was_removed_and_nothing_if_there_was_nothing() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let idle = app.scheduler.idle_tasks().remove(0);
+    assert_eq!(idle.id, task.id);
+    let log = || logged(|| app.scheduler.reclaim_or_log(&idle)).1;
+    let removed = "removed unused output";
+
+    let first = log();
+    assert!(
+        first.contains(removed) && first.contains("\"out\""),
+        "{first}"
+    );
+    let second = log();
+    assert!(!second.contains(removed), "{second}");
 }
 
 /// The task ended because the directory was there.

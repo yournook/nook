@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Read as _};
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 
@@ -39,6 +40,17 @@ pub(crate) struct Differing {
     /// Those that it does not have, without ignored ones. A directory that is a
     /// repository of its own ends with `/`.
     pub(crate) new: Vec<String>,
+}
+
+/// How the files of a submodule differ from a commit. The paths are relative to the submodule.
+#[derive(Debug)]
+pub(crate) struct InSubmodule {
+    /// Those that the commit has, and that differ or are gone.
+    pub(crate) modified: Vec<PathBuf>,
+    /// Those that it does not have, without ignored ones.
+    untracked: Vec<PathBuf>,
+    /// What the commit has, for [`gitlinks`].
+    pub(crate) entries: String,
 }
 
 /// Runs git in one worktree. The index is deleted on drop.
@@ -491,6 +503,27 @@ impl TaskGit {
             changes.push(format!("?? {}/", path.display()));
             return Ok(());
         }
+        let found = self.look_into_submodule(path, commit)?;
+        for (kind, paths) in [(" M", found.modified), ("??", found.untracked)] {
+            for changed in paths {
+                changes.push(format!("{kind} {}", path.join(changed).display()));
+            }
+        }
+        for (nested, commit) in gitlinks(&found.entries) {
+            self.compare_submodule(&path.join(nested), commit, changes)?;
+        }
+        Ok(())
+    }
+
+    /// How the files of the submodule at `path`, which is filled in, differ from its `commit`.
+    /// Of the repository in there, only the objects are used, and never its settings, because
+    /// they can name programs that Git would run.
+    pub(crate) fn look_into_submodule(
+        &self,
+        path: &Path,
+        commit: &str,
+    ) -> Result<InSubmodule, Error> {
+        let dir = self.worktree.join(path);
         let args = [
             "rev-parse",
             "--path-format=absolute",
@@ -509,23 +542,29 @@ impl TaskGit {
             git(&["read-tree", commit]).run()?;
             // Reads the files. Exits with status 1 if one of them differs.
             git(&["update-index", "-q", "--refresh"]).find()?;
-            let modified = git(&["diff-files", "--name-only", "-z"]).entries()?;
+            // The nested ones are for the caller. Git would run in them with their settings.
+            let modified = [
+                "diff-files",
+                "--name-only",
+                "-z",
+                "--ignore-submodules=dirty",
+            ];
             let new = ["ls-files", "--others", "--exclude-standard", "-z"];
-            let untracked = git(&new).entries()?;
-            let entries = git(&["ls-files", "--stage", "-z"]).text()?;
-            Ok::<_, Error>((modified, untracked, entries))
+            Ok(InSubmodule {
+                modified: paths(&git(&modified).bytes()?),
+                untracked: paths(&git(&new).bytes()?),
+                entries: git(&["ls-files", "--stage", "-z"]).text()?,
+            })
         })();
         remove(&index)?;
-        let (modified, untracked, entries) = found?;
-        for (kind, paths) in [(" M", modified), ("??", untracked)] {
-            for changed in paths {
-                changes.push(format!("{kind} {}", path.join(changed).display()));
-            }
-        }
-        for (nested, commit) in gitlinks(&entries) {
-            self.compare_submodule(&path.join(nested), commit, changes)?;
-        }
-        Ok(())
+        found
+    }
+
+    /// Git with `args` in the worktree and with the index of the worktree itself, which has what
+    /// somebody has staged. Git does not write to it, because a person can work there.
+    pub(crate) fn git_with_its_index(&self, args: &[&str]) -> Git {
+        self.git_in(&self.worktree, &self.git_dir.join("index"), args)
+            .env("GIT_OPTIONAL_LOCKS", "0")
     }
 
     /// Git with `args` on the files in `worktree`, which is that of the task or a
@@ -585,6 +624,13 @@ fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
     // Git failed, or a path has a line break in it, so that nothing tells where the first
     // one ends.
     Ok((dir_of(dir, own)?, dir_of(dir, common)?))
+}
+
+/// The paths that git prints with a zero byte after each.
+fn paths(listed: &[u8]) -> Vec<PathBuf> {
+    let paths = listed.split(|&byte| byte == 0);
+    let paths = paths.filter(|path| !path.is_empty());
+    paths.map(|path| OsStr::from_bytes(path).into()).collect()
 }
 
 /// The paths and commits of other repositories in the output of `git ls-files

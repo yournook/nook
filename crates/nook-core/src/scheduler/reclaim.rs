@@ -22,9 +22,9 @@ use crate::prepared;
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
-use crate::task::history::Readiness;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir;
+use crate::task_git::TaskGit;
 use crate::worktree::reclaim::{Output, Trash};
 
 /// How long a person who retries a task that passed still finds its output.
@@ -185,7 +185,7 @@ impl Scheduler {
     /// on with the task meanwhile. Returns the directories that are gone.
     fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
-        let (_, loaded) = load_project(nook, project)?;
+        let (registered, loaded) = load_project(nook, project)?;
         let store = self.open_store(project)?;
         // Only a holder of the lock starts another run of a task that has ended.
         let lock = ProjectLock::acquire(&nook.project_lock(project))?;
@@ -203,13 +203,23 @@ impl Scheduler {
         }
         // Until the worktree is made, somebody else can have a directory with its path. Then the
         // task ends before it has one. A person can also have removed it.
-        let has_worktree = history.base_commit.is_some()
-            && history.readiness != Readiness::Removed
-            && task.worktree.is_dir();
+        let has_worktree = history.has_recorded_worktree() && task.worktree.is_dir();
+        // An agent can have changed which repository the worktree says it is of.
+        let index = nook.task_index(project, id);
+        let git =
+            has_worktree.then(|| TaskGit::reopen(id, &registered.git_dir, &task.worktree, index));
         let mut trash = Trash::new(&task_dir::create(nook, project, id)?)?;
+        let git = match git.transpose() {
+            Ok(git) => git,
+            Err(error) => {
+                trash.delete()?;
+                return Err(error);
+            }
+        };
         let mut removed = Vec::new();
-        for dir in loaded.config.reclaim.iter().filter(|_| has_worktree) {
-            let Some(output) = Output::find(&task.worktree, dir, &kept)? else {
+        let dirs = loaded.config.reclaim.iter();
+        for (git, dir) in dirs.filter_map(|dir| Some((git.as_ref()?, dir))) {
+            let Some(output) = Output::find(git, dir, &kept)? else {
                 continue;
             };
             if settings.setup.is_some() {
@@ -220,7 +230,9 @@ impl Scheduler {
                 removed.push(dir.clone());
             }
         }
-        // The task can go on while the output is deleted.
+        // The task can go on while the output is deleted. The index of the next run has the same
+        // path as that of `git`, so that one goes first.
+        drop(git);
         drop(lock);
         trash.delete()?;
         Ok(removed)

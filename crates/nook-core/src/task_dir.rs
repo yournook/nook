@@ -222,6 +222,19 @@ mod tests {
         assert!(dir.is_symlink());
     }
 
+    /// Only what Nook can look for and does not find is gone.
+    #[test]
+    fn a_directory_that_cannot_be_looked_up_does_not_count_as_removed() {
+        let fixture = Fixture::new();
+        let dir = fixture.create();
+        assert!(fixture.remove());
+        let of_the_project = dir.parent().unwrap();
+        fs::remove_dir(of_the_project).unwrap();
+        fs::write(of_the_project, "x").unwrap();
+
+        assert!(!fixture.remove());
+    }
+
     fn set_mode(path: &Path, mode: u32) {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
     }

@@ -245,11 +245,62 @@ impl Teardown<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
     use nook_test_support::{TempHome, TestRepo};
     use tokio::task::spawn_blocking;
 
     use super::*;
+    use crate::logging::logged;
     use crate::store::fixture::{Fixture, created};
+
+    /// Such as the shell of a person.
+    #[tokio::test]
+    async fn what_goes_on_in_the_worktree_that_goes_is_named_in_the_log() {
+        spawn_blocking(empty_with_and_without_a_process)
+            .await
+            .unwrap();
+    }
+
+    fn empty_with_and_without_a_process() {
+        let Fixture { nook, project, .. } = &Fixture::new();
+        let home = TempHome::new();
+        let mut store = EventStore::open(nook, project).unwrap();
+        let mut created = created("nook/1");
+        created.worktree = home.path().join("worktree");
+        fs::create_dir(&created.worktree).unwrap();
+        let task = store.create_task(|_| created).unwrap();
+        let teardown = Teardown {
+            nook,
+            supervisor: &Supervisor::new(),
+            project,
+            config: None,
+            environment: Environment::default(),
+            logs: nook.task_logs(project, task.id),
+        };
+        let log = || logged(|| teardown.empty(&store, &task)).1;
+        let says = "these work in the worktree that goes";
+        assert!(!log().contains(says));
+
+        let mut cat = std::process::Command::new("cat");
+        cat.current_dir(&task.worktree);
+        cat.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut cat = crate::spawn::spawn_blocking(&mut cat).unwrap();
+        // The system may not say where a process works that is just starting.
+        let mut input = cat.stdin.take().unwrap();
+        input.write_all(b"x\n").unwrap();
+        let mut output = BufReader::new(cat.stdout.take().unwrap());
+        output.read_line(&mut String::new()).unwrap();
+        let named = log();
+        let goes_on = cat.try_wait().unwrap().is_none();
+        drop(input);
+        cat.wait().unwrap();
+
+        let ids = format!("ids=[{}]", cat.id());
+        assert!(named.contains(says) && named.contains(&ids), "{named}");
+        assert!(goes_on);
+    }
 
     /// The names of the processes of the task are in the store.
     #[tokio::test]

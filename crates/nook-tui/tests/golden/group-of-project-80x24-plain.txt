@@ -1,0 +1,177 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
+                     │ API client from t… every check passed, but lint: pa… 50m
+  1  shop ▾          │rash when the conf… the task changed nothing           1h
+     ?8  ▸5  ·1  ✓3  │counts never confi… every check passed, but high ris…  2h
+        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
+▌   11 a│ name     app                                                 │     1h
+▌      ?│ folder   /code/app                                           │
+        │                                                              │     0s
+   ●12 a│ group    find one or name a new one                          │    21m
+       ?│          ✓ shop                                              │     8m
+        │            no group                                          │     1m
+  2  web│ A project is in one group at most. Its board shows the tasks │
+     ✓1 │ of its projects together.                                    │     1m
+        │                                                              │
+  3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │     5h
+     no ╰──────────────────────────────────────────────────────────────╯     1d
+                     │
+                     │
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:22-29 dim
+2:31-32 dim
+2:34-36 dim
+2:38-40 dim
+2:42-46 dim
+2:48-52 dim
+2:54-60 dim
+2:62-64 dim
+2:66-70 dim
+2:72-74 dim
+2:76-78 dim
+3:21-21 bold
+3:23-25 dim
+3:27-32 dim
+3:34-37 dim
+3:39-40 dim
+3:42-46 dim
+3:48-52 dim
+3:54-60 dim
+3:62-64 dim
+3:66-70 dim
+3:72-74 dim
+3:76-78 dim
+4:2-2 dim
+4:10-10 dim
+4:21-21 bold
+4:22-25 dim
+4:27-30 dim
+4:32-34 dim
+4:36-40 dim
+4:42-44 dim
+4:46-49 dim
+4:51-57 dim
+4:59-65 dim
+4:77-78 dim
+5:4-4 reversed
+5:5-6 bold | reversed
+5:7-7 reversed
+5:13-14 dim
+5:21-21 bold
+5:22-27 dim
+5:29-33 dim
+5:35-40 dim
+5:42-46 dim
+5:48-52 dim
+5:54-60 dim
+5:62-64 dim
+5:66-69 dim
+5:71-74 dim
+5:77-78 dim
+6:8-9 bold
+6:11-17 bold
+6:19-21 bold
+6:23-66 bold
+6:68-68 bold
+6:70-71 bold
+6:76-78 dim
+7:0-0 bold
+7:4-5 dim
+7:7-8 bold
+7:71-71 bold
+7:77-78 dim
+8:0-0 bold
+8:7-7 bold | reversed
+8:8-8 bold
+8:10-15 dim
+8:71-71 bold
+9:8-8 bold
+9:71-71 bold
+9:77-78 dim
+10:3-3 bold
+10:4-5 dim
+10:8-8 bold
+10:19-22 dim
+10:24-26 dim
+10:28-29 dim
+10:31-34 dim
+10:36-36 dim
+10:38-40 dim
+10:42-44 dim
+10:71-71 bold
+10:76-78 dim
+11:6-6 reversed
+11:7-7 bold | reversed
+11:8-8 bold
+11:19-19 bold
+11:21-24 bold
+11:71-71 bold
+11:77-78 dim
+12:8-8 bold
+12:71-71 bold
+12:77-78 dim
+13:2-2 dim
+13:8-8 bold
+13:71-71 bold
+14:8-8 bold
+14:71-71 bold
+14:77-78 dim
+15:8-8 bold
+15:71-71 bold
+16:2-2 dim
+16:8-8 bold
+16:10-10 reversed
+16:11-15 bold | reversed
+16:16-16 reversed
+16:17-20 bold | reversed
+16:21-21 reversed
+16:24-26 bold
+16:37-37 dim
+16:39-39 dim
+16:42-47 dim
+16:52-54 dim
+16:57-60 dim
+16:71-71 bold
+16:77-78 dim
+17:5-6 dim
+17:8-71 bold
+17:77-78 dim
+18:21-21 bold
+19:21-21 bold
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:52-52 bold
+23:63-65 bold

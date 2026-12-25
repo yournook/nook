@@ -55,7 +55,7 @@ pub(crate) fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
     vec![
         ("stopped-board", after("")),
         ("stopped-list", after("w")),
-        ("stopped-by-nook", after("2")),
+        ("stopped-by-nook", after("w2\n")),
         ("stop-project", stops),
         ("start-project", after("wjs")),
     ]
@@ -78,7 +78,7 @@ fn row_with(app: &mut App, needle: &str) -> String {
 #[test]
 fn a_long_reason_leaves_room_for_the_keys_and_a_lost_connection_matters_more() {
     let mut app = stopped(Scheme::Plain, (80, 24));
-    press_keys(&mut app, "2");
+    press_keys(&mut app, "w2\n");
     let row = row_with(&mut app, "Nook stopped the project: while task 3 ran");
     assert!(row.ends_with("w and then s starts it again."), "{row}");
     press_keys(&mut app, "w");

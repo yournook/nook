@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ ? ▸ · ✓     Need you, at work, waiting, ready.                          │
           │ The projects           │ ●           Needs you, and you have not looked.                         │─── 1d ─╮
-          │ The line on a card     │ +2          Tasks that need you elsewhere.                              │eature… │
-          │ Gates                  │ !           No connection. The numbers are old.                         │        │
-          │ Approve, reject, drop  │ ■           Stopped. Nothing starts in it.                              │·PR ────╯
-          │ Talking to the agent   │                                                                         │
-          │ GitHub                 │ w           Goes to the list, or back.                                  │
-          │ Issues                 │ 1-9         Goes to the project of that number.                         │
-          │ Agents                 │ b           Hides the list, or shows it.                                │
-          │ Keys                   │ n +         In the list: adds a repository.                             │
-          │                        │ e           In the list: changes the name.                              │
+          │ Groups of projects     │ +2          Tasks that need you elsewhere.                              │eature… │
+          │ The line on a card     │ !           No connection. The numbers are old.                         │        │
+          │ Gates                  │ ■           Stopped. Nothing starts in it.                              │·PR ────╯
+          │ Approve, reject, drop  │                                                                         │
+          │ Talking to the agent   │ w           Goes to the list, or back.                                  │
+          │ GitHub                 │ 1-9         In the list: goes to that number.                           │
+          │ Issues                 │ b           Hides the list, or shows it.                                │
+          │ Agents                 │ n +         In the list: adds a repository.                             │
+          │ Keys                   │ e           In the list: its name, its group.                           │
           │                        │ s           In the list: stops or starts it.                            │
           │                        │ D           In the list: removes the project. Nothing is deleted.       │
           │                        │                                                                         │

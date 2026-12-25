@@ -106,6 +106,7 @@ pub(crate) fn draw(
         Purpose::Act(_, task) => format!("Task {task} starts after"),
         _ => "The new task starts after".to_owned(),
     };
+    let title = app.titled(&title, None);
     ui.form(screen, frame, (&title, Hue::Blue), None);
     let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {

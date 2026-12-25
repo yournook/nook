@@ -8,8 +8,9 @@ use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
 use crate::machine::Machine;
 use crate::parts::{Button, columns, scrolled};
+use crate::project_group::{Entry, EntryRow};
 use crate::projects::LIST_WIDTH;
-use crate::space::Space;
+use crate::space::{Counts, Space};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
@@ -26,6 +27,12 @@ const PROJECT_ROWS: u16 = 2;
 const NUMBER_AT: u16 = 2;
 const NAME_AT: u16 = 4;
 
+/// Where the name begins while there are groups, and where the number and the name of a
+/// project under its group do.
+const NAME_AT_WITH_GROUPS: u16 = 5;
+const MEMBER_AT: u16 = 4;
+const MEMBER_NAME_AT: u16 = 7;
+
 /// What the last row says while the list has the keys, in the order of the
 /// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
@@ -33,15 +40,26 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
     if app.spaces.is_empty() {
         return vec![add, Button::new(KeyCode::Char(' '), "space", "keys")];
     }
-    let stops = match app.spaces.shown().live.stop() {
-        Some(_) => "start",
-        None => "stop",
+    let edit = Button::new(KeyCode::Char('e'), "e", "edit");
+    let next = if let Some(group) = app.spaces.shown_group() {
+        let folds = if app.spaces.is_open(group) {
+            "fold"
+        } else {
+            "unfold"
+        };
+        Button::new(KeyCode::Char('z'), "z", folds)
+    } else {
+        let stops = match app.spaces.shown().live.stop() {
+            Some(_) => "start",
+            None => "stop",
+        };
+        Button::new(KeyCode::Char('s'), "s", stops)
     };
     let mut all = vec![
         Button::new(KeyCode::Enter, "enter", "go to the board"),
         add,
-        Button::new(KeyCode::Char('e'), "e", "edit"),
-        Button::new(KeyCode::Char('s'), "s", stops),
+        edit,
+        next,
         Button::new(KeyCode::Char('D'), "D", "remove"),
         Button::new(KeyCode::Esc, "esc", "back"),
     ];
@@ -107,23 +125,49 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     ui.put(above.row(1), "Projects", theme.bold(Hue::Mauve));
 
     let room = usize::from(list.height);
-    let total = app.spaces.len();
-    let (first, visible) = window(total, room, app.spaces.position(), app.projects.scroll);
+    let rows = app.spaces.rows();
+    let total = rows.len();
+    let shown = app.spaces.shown_entry();
+    let shown_at = rows.iter().position(|row| row.entry == shown);
+    let scroll = app.projects.scroll;
+    let (first, visible) = window(total, room, shown_at.unwrap_or(0), scroll);
     app.projects.scroll = first;
     let mut ui = ui.within(list);
     let mut y = list.y;
-    for (at, space) in app.spaces.iter().enumerate().skip(first).take(visible) {
+    // The projects of the group that is shown are lit with it.
+    let is_lit = |row: &EntryRow| {
+        row.entry == shown || row.is_member && app.spaces.shown_group_has(&row.entry)
+    };
+    for (at, entry) in rows.iter().enumerate().skip(first).take(visible) {
         let row = Rect {
             y,
             height: PROJECT_ROWS,
             ..list
         };
-        let shows = Does::Project(space.project.clone());
-        ui.hits.push((row.intersection(list), shows));
-        let is_shown = at == app.spaces.position();
+        let does = Does::Show(entry.entry.clone());
+        ui.hits.push((row.intersection(list), does));
+        let is_shown = is_lit(entry);
         ui.row_ground(row, is_shown);
-        let marks = (is_shown, has_keys);
-        project(&mut ui, row, (at + 1, space), marks, &app.machine);
+        let goes_on = is_shown && at + 1 < first + visible && is_lit(&rows[at + 1]);
+        if goes_on {
+            let gap = Rect {
+                y: y + PROJECT_ROWS,
+                height: 1,
+                ..list
+            };
+            ui.row_ground(gap, true);
+        }
+        if is_shown {
+            let bar = if has_keys {
+                theme.bold(Hue::Yellow)
+            } else {
+                theme.fg(Hue::Dim)
+            };
+            for y in y..y + PROJECT_ROWS + u16::from(goes_on) {
+                ui.canvas.put(list.x, y, "▌", bar);
+            }
+        }
+        draw_entry(app, &mut ui, row, entry, is_shown);
         y += PROJECT_ROWS + 1;
     }
     if visible < total {
@@ -133,68 +177,105 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     }
 }
 
-/// The two rows of a project. `is_shown` and `has_keys` say how its row is marked.
-fn project(
-    ui: &mut Ui<'_>,
-    row: Rect,
-    (number, space): (usize, &Space),
-    (is_shown, has_keys): (bool, bool),
-    machine: &Machine,
-) {
+/// The two rows of a project or a group in `row`.
+fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown: bool) {
     let theme = ui.theme();
-    let canvas = &mut ui.canvas;
+    let spaces = app.spaces.spaces_of(&entry.entry);
+    let Some(space) = spaces.first() else {
+        return;
+    };
+    let group = match &entry.entry {
+        Entry::Group(id) => app.spaces.group(id),
+        Entry::Project(_) => None,
+    };
+    let is_open = group.is_some_and(|group| app.spaces.is_open(group));
+    let has_groups = !app.spaces.groups().is_empty();
+    let (number_at, name_at) = match (has_groups, entry.is_member) {
+        (false, _) => (NUMBER_AT, NAME_AT),
+        (true, false) => (NUMBER_AT, NAME_AT_WITH_GROUPS),
+        (true, true) => (MEMBER_AT, MEMBER_NAME_AT),
+    };
     let (x, y) = (row.x, row.y);
-    if is_shown {
-        let bar = if has_keys {
-            theme.bold(Hue::Yellow)
-        } else {
-            theme.fg(Hue::Dim)
-        };
-        canvas.put(x, y, "▌", bar);
-        canvas.put(x, y + 1, "▌", bar);
+    // The projects under an open group have their own marks.
+    if !is_open && spaces.iter().any(|space| space.is_marked) {
+        let mark = theme.bold(Hue::Yellow);
+        ui.canvas.put(x + number_at - 1, y, "●", mark);
     }
-    if space.is_marked {
-        canvas.put(x + 1, y, "●", theme.bold(Hue::Yellow));
-    }
-    if number < 10 {
-        canvas.put(x + NUMBER_AT, y, &number.to_string(), theme.fg(Hue::Dim));
+    if let Some(number) = entry.number {
+        let dim = theme.fg(Hue::Dim);
+        ui.canvas.put(x + number_at, y, &number.to_string(), dim);
     }
     // A project that lost its connection keeps its last counts, and says so with
     // a mark after its name. A stopped one has a mark there too.
-    let is_stale =
-        !matches!(space.link, Link::Connecting | Link::Live) && !space.counts().is_zero();
+    let is_stale = |space: &&Space| {
+        !matches!(space.link, Link::Connecting | Link::Live) && !space.counts().is_zero()
+    };
+    let is_stopped = |space: &&Space| space.live.stop().is_some();
     let marks = [
-        (is_stale, "!", Hue::Red),
-        (space.live.stop().is_some(), "■", Hue::Yellow),
+        (!is_open && spaces.iter().any(is_stale), "!", Hue::Red),
+        (!is_open && spaces.iter().any(is_stopped), "■", Hue::Yellow),
     ];
     let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
-    let room = usize::from(row.width).saturating_sub(usize::from(NAME_AT));
-    let room = room.saturating_sub(2 * marks.clone().count());
+    let marks_width = 2 * (marks.clone().count() + usize::from(group.is_some()));
+    let room = usize::from(row.width.saturating_sub(name_at)).saturating_sub(marks_width);
     let style = if is_shown {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let mut at = x + NAME_AT;
-    at += canvas.put(at, y, &fit(&space.label, room), style);
-    for (_, mark, hue) in marks {
-        at += 1 + canvas.put(at + 1, y, mark, theme.bold(hue));
+    let name = group.map_or_else(|| space.label.clone(), |group| group.name.to_string());
+    let mut at = x + name_at;
+    at += ui.canvas.put(at, y, &fit(&name, room), style);
+    if let Some(group) = group {
+        let area = Rect {
+            x: at,
+            y,
+            width: 3.min(row.right().saturating_sub(at)),
+            height: 1,
+        };
+        let style = if ui.look.is_over(area) {
+            theme.bold(Hue::Yellow)
+        } else {
+            theme.fg(Hue::Dim)
+        };
+        let mark = if is_open { "▾" } else { "▸" };
+        at += 1 + ui.canvas.put(at + 1, y, mark, style);
+        ui.hits.push((area, Does::Fold(group.id.clone())));
     }
-    let counts = Rect {
-        x: x + NAME_AT,
+    for (_, mark, hue) in marks {
+        at += 1 + ui.canvas.put(at + 1, y, mark, theme.bold(hue));
+    }
+    // A number of a member is wide, so that its counts would touch the rule.
+    let free = u16::from(entry.is_member);
+    let area = Rect {
+        x: x + name_at,
         y: y + 1,
-        width: row.width.saturating_sub(NAME_AT),
+        width: row.width.saturating_sub(name_at + free),
         height: 1,
     };
-    say_counts(canvas, theme, counts, space, machine);
+    let counts = app.spaces.counts_of(&entry.entry);
+    // The counts of a group are those of the projects that are followed.
+    let links = spaces.iter().map(|space| &space.link);
+    let mut wrong = links.filter(|link| !matches!(link, Link::Live) && counts.is_zero());
+    let link = match group {
+        Some(_) => wrong.next().unwrap_or(&Link::Live),
+        None => &space.link,
+    };
+    say_counts(&mut ui.canvas, theme, area, (counts, link), &app.machine);
 }
 
-/// How many tasks of a project are in each group, or why it cannot say.
-fn say_counts(canvas: &mut Canvas<'_>, theme: Theme, area: Rect, space: &Space, machine: &Machine) {
-    let counts = space.counts();
+/// How many tasks of a project or a group are in each group of the board, or why it cannot
+/// say.
+fn say_counts(
+    canvas: &mut Canvas<'_>,
+    theme: Theme,
+    area: Rect,
+    (counts, link): (Counts, &Link),
+    machine: &Machine,
+) {
     let dim = theme.fg(Hue::Dim);
     let has_counts = !counts.is_zero();
-    let text = match &space.link {
+    let text = match link {
         Link::Connecting => Some(("connecting…", dim)),
         Link::Lost(_) | Link::OtherVersion if !has_counts => {
             Some(("connection lost", theme.fg(Hue::Red)))

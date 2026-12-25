@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
   │ The projects           │ a approve   Accepts every reason. Its branch is │m
-  │ The line on a card     │             then pushed, never merged.          │h
-  │ Gates                  │ r reject    Says what is wrong. The task stays. │h
-  │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.      │m
-  │ Talking to the agent   │ t resume    The agent goes on and remembers.    │h
- W│ GitHub                 │ T retry     It starts over, on the same files.  │
-  │ Issues                 │ c recheck   Only the gates run again.           │s
-  │ Agents                 │ C change    Its priority and earlier tasks.     │m
-  │ Keys                   │ s stop      Stops the agent or the gates.       │m
-  │                        │ D drop      Ends it. Keeps its branch and logs. │m
+  │ Groups of projects     │             then pushed, never merged.          │h
+  │ The line on a card     │ r reject    Says what is wrong. The task stays. │h
+  │ Gates                  │ f fix       The agent fixes what is wrong.      │m
+  │ Approve, reject, drop  │ t resume    The agent goes on and remembers.    │h
+ W│ Talking to the agent   │ T retry     It starts over, on the same files.  │
+  │ GitHub                 │ c recheck   Only the gates run again.           │s
+  │ Issues                 │ C change    Its priority and earlier tasks.     │m
+  │ Agents                 │ s stop      Stops the agent or the gates.       │m
+  │ Keys                   │ D drop      Ends it. Keeps its branch and logs. │m
  Q│                        │                                                 │
   │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
@@ -67,15 +67,15 @@
 5:77-77 bold
 5:78-78 dim
 6:2-2 bold
-6:4-11 bold
-6:13-19 bold
-6:21-24 bold
 6:27-27 dim
 6:29-29 bold
 6:31-33 bold
 6:77-77 bold
 6:78-78 dim
 7:2-2 bold
+7:4-11 bold
+7:13-19 bold
+7:21-24 bold
 7:27-27 dim
 7:29-29 bold
 7:31-36 bold

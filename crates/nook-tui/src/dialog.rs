@@ -4,8 +4,8 @@ use std::time::SystemTime;
 
 use nook_core::event::{Signal, Subject};
 use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
+use nook_core::task::Task;
 use nook_core::task::TaskState;
-use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -14,12 +14,13 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{Standing, age, steps, title, waits_on_pull_request};
+use crate::card::{PROJECT_NAME, Standing, age, steps, title, waits_on_pull_request};
 use crate::details::{Details, Item, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::motion::{Mark, Motion};
 use crate::number::{Numbered, link, link_in_title, link_lines};
 use crate::parts::{Button, columns, scrolled};
+use crate::project_group::Card;
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
 use crate::text::{fit, fit_end, wrap_between_words};
@@ -37,8 +38,8 @@ const LIST_HEIGHT: u16 = 9;
 const ROWS_FOR_ACTIONS: u16 = 22;
 
 /// Where the task is among those that need the user, or its mark.
-fn place_of(task: TaskId, mark: Mark, waiting: &[TaskId], motion: Motion) -> String {
-    match waiting.iter().position(|&id| id == task) {
+fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
+    match waiting.iter().position(|&other| other == card) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
         None => motion.symbol(mark).to_owned(),
     }
@@ -48,7 +49,8 @@ fn place_of(task: TaskId, mark: Mark, waiting: &[TaskId], motion: Motion) -> Str
 /// frame, with an empty one above it for a message. Draws nothing if there is no
 /// room or no details are open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
-    let board = app.spaces.shown().board();
+    let board = app.board();
+    let project = app.names(app.spaces.shown());
     let has_page = app.page().is_some();
     let space = app.spaces.shown();
     let details = app.details.as_mut()?;
@@ -56,10 +58,15 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let frame = frame_in(screen, app.layout, &space.link)?;
     let Standing { mark, hue, .. } = Standing::of(overview);
     let waiting = board.column(Group::NeedsYou);
-    let others_wait = waiting.iter().any(|&id| id != overview.id);
+    let card = Card {
+        space: space.number,
+        task: overview.id,
+    };
+    let others_wait = waiting.iter().any(|&other| other != card);
     let head = Head {
         overview,
-        place: place_of(overview.id, mark, waiting, ui.look.motion),
+        project,
+        place: place_of(card, mark, waiting, ui.look.motion),
         run: None,
         hue,
         status: Status::of(overview, details, &space.looked, app.clock),
@@ -246,6 +253,8 @@ fn keys_of(
 /// What the window of a task says above its parts.
 pub(crate) struct Head<'a> {
     pub(crate) overview: &'a Task,
+    /// The label of its project, on the board of a group.
+    pub(crate) project: Option<String>,
     /// What is before the title.
     pub(crate) place: String,
     /// Which run it is, if that is said.
@@ -289,7 +298,9 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     let run = head
         .run
         .map_or(String::new(), |run| format!("run {run} · "));
-    let right = format!(" task {} · {run}{age} ", overview.id);
+    let project =
+        { head.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
+    let right = format!(" task {} · {project}{run}{age} ", overview.id);
     // The title keeps ten columns, and the line of the frame is seen around the rest.
     if row.width >= columns(&right) + 15 {
         row.take_right(1);
@@ -737,6 +748,7 @@ mod tests {
         let mut buffer = Buffer::empty(row);
         let head = Head {
             overview: &task(1, TaskState::Passed, "", 1),
+            project: None,
             place: String::new(),
             run: None,
             hue: Hue::Green,

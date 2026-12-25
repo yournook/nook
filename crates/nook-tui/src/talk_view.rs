@@ -51,6 +51,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     let (status, status_hue, next) = status(app, overview, app.clock);
     let head = Head {
         overview,
+        project: app.names(space),
         place: ui.look.motion.symbol(mark).to_owned(),
         run,
         hue: match talk.phase {

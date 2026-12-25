@@ -13,6 +13,7 @@ use crate::field::{Field, Typed};
 use crate::form::Purpose;
 use crate::help::Topic;
 use crate::project_form::Change;
+use crate::project_group::{Card, Digits};
 use crate::select::Place;
 use crate::ui::Does;
 
@@ -102,6 +103,7 @@ impl App {
 
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
+        let digits = self.take_digits();
         let has_field =
             self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         let types = has_field && self.number.is_none() && self.new_project.is_none();
@@ -152,7 +154,9 @@ impl App {
             Top::Form => self.form_key(key),
             Top::ProjectForm => self.project_form_key(key),
             Top::NewProject => self.new_project_key(key),
-            Top::Projects => self.projects_key(key),
+            Top::Projects | Top::Board
+                if modified && control && self.go_to_a_neighbor(key.code) => {}
+            Top::Projects => self.projects_key(key, digits),
             Top::Field => self.field_key(key),
             Top::Talk if modified && control => self.talk_control(key.code),
             Top::Details | Top::Closed | Top::Board if modified && control => {
@@ -162,11 +166,12 @@ impl App {
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key),
             Top::Closed => self.closed_key(key),
-            Top::Menu | Top::Board => self.board_key(key),
+            Top::Menu | Top::Board => self.board_key(key, digits),
         }
     }
 
-    fn board_key(&mut self, key: KeyEvent) {
+    /// `typed` are the digits that came just before.
+    fn board_key(&mut self, key: KeyEvent, typed: Option<Digits>) {
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         match key.code {
             KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
@@ -195,7 +200,7 @@ impl App {
             KeyCode::Char('S') => self.read_issues_now(),
             KeyCode::Char('w') => self.give_the_list_the_keys(),
             KeyCode::Char('b') => self.switch_the_list(),
-            KeyCode::Char(digit @ '1'..='9') => self.go_to_project(digit),
+            KeyCode::Char(digit @ '0'..='9') => self.number_on_the_board(typed, digit),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
             KeyCode::Char('N') => self.find_again(false),
             code => self.common_key(code),
@@ -213,7 +218,7 @@ impl App {
             '/' => self.bottom = Bottom::Find(Field::line()),
             ':' => {
                 self.bottom = Bottom::Command(Field::line());
-                self.command_for = self.current();
+                self.command_for = self.current_card();
             }
             'n' => self.open_form(Purpose::New, "", ""),
             'i' => self.talk_to_current(),
@@ -290,14 +295,17 @@ impl App {
 
     /// Opens the details of the next task that needs the user.
     fn next_details(&mut self, forward: bool) {
-        let board = self.spaces.shown().board();
-        let has_some = !board.column(Group::NeedsYou).is_empty();
+        let has_some = !self.board().column(Group::NeedsYou).is_empty();
         if has_some {
             // The next one is on the board, not among the closed ones.
             self.closed = None;
             // From the task on the screen, also if it is not on the board anymore.
             if let Some(details) = &self.details {
-                self.spaces.shown_mut().select(details.task);
+                let space = self.spaces.shown().number;
+                self.spaces.select(Card {
+                    space,
+                    task: details.task,
+                });
             }
         }
         self.next_that_needs_you(forward);
@@ -362,7 +370,7 @@ impl App {
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
         let is_for_task = action.is_some() || name == "talk" || name == "issue";
-        if is_for_task && self.command_for != self.current() {
+        if is_for_task && self.command_for != self.current_card() {
             self.bottom = Bottom::Wrong(format!(
                 "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
             ));
@@ -440,7 +448,9 @@ impl App {
 
     /// Does what a click on `place` does.
     fn click(&mut self, place: Option<(Rect, Does)>) {
+        let on = place.as_ref().and_then(|(area, _)| self.card_under(*area));
         let does = place.map_or(Does::Nothing, |(_, does)| does);
+        self.digits = None;
         if self.top() == Top::Projects
             && matches!(
                 does,
@@ -457,16 +467,22 @@ impl App {
         match does {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
-            Does::Number(number) => self.show_number(number),
+            Does::Number(number) => {
+                if let Some(card) = on {
+                    self.turn_to(card.space);
+                }
+                self.show_number(number);
+            }
             Does::OpenProjects => self.give_the_list_the_keys(),
-            Does::Project(project) => {
-                self.show(&project);
+            Does::Show(entry) => {
+                self.show_entry(&entry);
                 self.give_the_board_the_keys();
             }
+            Does::Fold(group) => self.switch_fold(&group),
             Does::AddProject => self.open_project_form(Change::Add),
-            Does::Task(id) if self.chosen() == Some(id) => self.open_details(),
-            Does::Task(id) if self.closed.is_some() => self.select_closed(id),
-            Does::Task(id) => self.spaces.shown_mut().select(id),
+            Does::Task(card) if self.chosen_card() == Some(card) => self.open_details(),
+            Does::Task(card) if self.closed.is_some() => self.select_closed(card),
+            Does::Task(card) => self.choose(card),
             Does::Item(at) => {
                 if let Some(details) = &mut self.details {
                     details.pane = Pane::List;
@@ -481,10 +497,12 @@ impl App {
             Does::Topic(topic) => self.help = Some(topic),
             Does::Entry(at) => self.choose_entry(at),
             Does::Leave => self.leave_dialog(),
+            Does::GroupRow(has_keys) => self.choose_group_row(has_keys),
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),
             does @ (Does::Row(_)
+            | Does::InProject(_)
             | Does::Agent(_)
             | Does::Method(_)
             | Does::Priority(_)
@@ -501,6 +519,17 @@ impl App {
         }
     }
 
+    /// The card that the number in `area` is on, if it is on one.
+    fn card_under(&self, area: Rect) -> Option<Card> {
+        let from_above = self.hits.places.iter().rev();
+        let mut there = from_above.filter(|(it, _)| it.contains(area.as_position()));
+        let below = there.find(|(_, does)| !matches!(does, Does::Number(_)));
+        match below {
+            Some((_, Does::Task(card))) => Some(*card),
+            _ => None,
+        }
+    }
+
     /// Closes what is open over the board, or only what is on top of that.
     fn close_window(&mut self) {
         match self.top() {
@@ -509,7 +538,7 @@ impl App {
             Top::Number => self.number = None,
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
-            Top::Form => self.form = None,
+            Top::Form => self.close_form(),
             Top::ProjectForm => self.project_form = None,
             Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
             _ if self.talk.is_some() => self.leave_talk(),
@@ -573,13 +602,12 @@ impl App {
     /// The wheel over a column moves in it if the selected task is there, and else
     /// selects its first task.
     fn wheel_over_column(&mut self, group: Group, steps: isize) {
-        let space = self.spaces.shown();
-        let board = space.board();
-        let selected = space.selected.and_then(|id| board.position(id));
+        let board = self.board();
+        let selected = { self.spaces.selected() }.and_then(|card| board.position(card));
         if selected.is_some_and(|(selected, _)| selected == group) {
             self.step(steps);
         } else if let Some(&first) = board.column(group).first() {
-            self.spaces.shown_mut().select(first);
+            self.choose(first);
         }
     }
 }
@@ -1150,7 +1178,7 @@ mod tests {
 
     /// The middle of the card of task `number`, as the last drawing put it.
     fn middle_of(app: &App, number: u64) -> (u16, u16) {
-        let card = app.hits.place(&Does::Task(id(number)));
+        let card = app.hits.place(&Does::Task(card_of(app, number)));
         let area = card.unwrap_or_else(|| panic!("task {number} is not on the screen"));
         (area.x + area.width / 2, area.y + area.height / 2)
     }

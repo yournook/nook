@@ -6,6 +6,7 @@ mod conversation;
 mod decision;
 mod earlier;
 pub(crate) mod fix;
+pub(crate) mod group;
 pub(crate) mod issue;
 mod note_issue;
 mod operation;
@@ -63,6 +64,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("during", Samples::of_events(crate::during::event::samples::all())),
         ("earlier", earlier::all()),
         ("fix", fix::all()),
+        ("group", group::all()),
         ("issue", issue::all()),
         ("judgment", Samples::of_events(crate::judgment::event::samples::all())),
         ("left", Samples::of_events(crate::left::event::samples::all())),

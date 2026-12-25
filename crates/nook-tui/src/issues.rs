@@ -16,6 +16,7 @@ use crate::asker::{Ask, Then, Want};
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
+use crate::project_group::Card;
 use crate::text::fold;
 
 /// What every page that Nook opens begins with.
@@ -57,7 +58,7 @@ pub(crate) struct Picker {
     /// The first one that is shown.
     pub(crate) first: usize,
     /// What the user wrote without an issue.
-    written: Field,
+    pub(crate) written: Field,
     /// What the user made of the texts of issues, by their numbers.
     drafts: BTreeMap<u64, Field>,
 }
@@ -186,7 +187,7 @@ impl App {
         }
     }
 
-    fn ask_for_issues(&mut self, form: &mut Form) {
+    pub(crate) fn ask_for_issues(&mut self, form: &mut Form) {
         if matches!(form.picker.listing, Some(Listing::Reading)) {
             return;
         }
@@ -242,7 +243,8 @@ impl App {
         self.details = None;
         // The task is on the board, not in the list of the closed ones.
         self.closed = None;
-        self.spaces.shown_mut().select(task);
+        let space = self.spaces.shown().number;
+        self.spaces.select(Card { space, task });
         self.open_details();
         true
     }

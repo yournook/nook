@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ agent       A command with a name in nook.toml, │m
   │ The projects           │             such as claude.                     │m
-  │ The line on a card     │ first one   Is used unless you choose another.  │h
-  │ Gates                  │ run 2       The task went back to an agent or   │h
-  │ Approve, reject, drop  │             to the gates.                       │m
-  │ Talking to the agent   │ note        The agent has to tell you           │h
- W│ GitHub                 │             something. The task goes on once    │
-  │ Issues                 │             you approve it.                     │s
-  │ Agents                 │                                                 │m
-  │ Keys                   │ {task}      Stands for what you write, in the   │m
-  │                        │             prompt there.                       │m
+  │ Groups of projects     │ first one   Is used unless you choose another.  │h
+  │ The line on a card     │ run 2       The task went back to an agent or   │h
+  │ Gates                  │             to the gates.                       │m
+  │ Approve, reject, drop  │ note        The agent has to tell you           │h
+ W│ Talking to the agent   │             something. The task goes on once    │
+  │ GitHub                 │             you approve it.                     │s
+  │ Issues                 │                                                 │m
+  │ Agents                 │ {task}      Stands for what you write, in the   │m
+  │ Keys                   │             prompt there.                       │m
  Q│                        │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
  R│                        │ to talk     An agent needs interactive_args.    │
@@ -82,11 +82,11 @@
 9:77-77 bold
 9:78-78 dim
 10:2-2 bold
-10:4-9 bold
 10:27-27 dim
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
+11:4-9 bold
 11:27-27 dim
 11:29-34 bold
 11:77-77 bold

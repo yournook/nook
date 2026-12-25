@@ -375,6 +375,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         push_failed: overview.push_failed.clone(),
+        issue_write_failed: None,
         issue: overview.issue.clone(),
         issue_change: overview.issue_change.clone(),
         update_conflict: overview.update_conflict.clone(),

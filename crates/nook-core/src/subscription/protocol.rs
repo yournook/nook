@@ -110,6 +110,7 @@ pub(crate) mod samples {
             stopped_at_limit: Some(LimitStop {
                 limit: sample_limit(),
                 at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+                is_last_end: true,
             }),
             activity: None,
         }

@@ -48,8 +48,20 @@ pub(crate) struct Standing {
 
 impl Standing {
     pub(crate) fn of(overview: &Task) -> Self {
-        use Group::{NeedsYou, Queued, Ready, Working};
         use Hue::{Blue, Cyan, Dim, Green, Mauve, Red, Yellow};
+        // The issue of the task says it by the same rule.
+        let needs_person = overview.needs_person();
+        let group = match overview.state {
+            _ if needs_person => Some(Group::NeedsYou),
+            TaskState::Waiting | TaskState::Queued => Some(Group::Queued),
+            TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
+                Some(Group::Working)
+            }
+            TaskState::NeedsReview | TaskState::Failed | TaskState::Error | TaskState::Passed => {
+                Some(Group::Ready)
+            }
+            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
+        };
         let before = overview.previous_state;
         let reviewed = before == Some(TaskState::NeedsReview);
         // What the user approved can have failed its gates.
@@ -60,31 +72,19 @@ impl Standing {
         };
         let approved = if reviewed { "✓" } else { "-" };
         // `▸` is what Nook runs now.
-        let (group, mark, hue, steps) = match overview.state {
+        let (mark, hue, steps) = match overview.state {
             // It would wait forever.
-            TaskState::Waiting
-                if !overview.stuck_behind().is_empty()
-                    || overview.waits_for_not_planned()
-                    || overview.open_conflict().is_some() =>
-            {
-                (Some(NeedsYou), "?", Yellow, ["·", "·", "?"])
-            }
-            TaskState::Waiting | TaskState::Queued => (Some(Queued), "·", Dim, ["·", "·", "·"]),
-            TaskState::Running if overview.waits_for_user() => {
-                (Some(NeedsYou), "?", Yellow, ["?", "·", "·"])
-            }
-            TaskState::Running if overview.interactive => {
-                (Some(Working), "▸", Mauve, ["▸", "·", "·"])
-            }
-            TaskState::Preparing | TaskState::Running => {
-                (Some(Working), "▸", Blue, ["▸", "·", "·"])
-            }
+            TaskState::Waiting if needs_person => ("?", Yellow, ["·", "·", "?"]),
+            TaskState::Waiting | TaskState::Queued => ("·", Dim, ["·", "·", "·"]),
+            TaskState::Running if needs_person => ("?", Yellow, ["?", "·", "·"]),
+            TaskState::Running if overview.interactive => ("▸", Mauve, ["▸", "·", "·"]),
+            TaskState::Preparing | TaskState::Running => ("▸", Blue, ["▸", "·", "·"]),
             // Nook runs nothing for it now.
             TaskState::Verifying if overview.waiting_check.is_some() => {
-                (Some(Working), "·", Cyan, ["✓", "·", "·"])
+                ("·", Cyan, ["✓", "·", "·"])
             }
-            TaskState::Verifying => (Some(Working), "▸", Cyan, ["✓", "▸", "·"]),
-            TaskState::NeedsReview => (Some(NeedsYou), "?", Yellow, ["✓", gates, "?"]),
+            TaskState::Verifying => ("▸", Cyan, ["✓", "▸", "·"]),
+            TaskState::NeedsReview => ("?", Yellow, ["✓", gates, "?"]),
             TaskState::Failed => {
                 // If its conversation was gone, it is as far as it was before the resume.
                 let resumed = overview.before_resume.as_ref();
@@ -95,17 +95,13 @@ impl Standing {
                     TaskState::Dropped => ["·", "·", "·"],
                     _ => ["✓", "✗", "?"],
                 };
-                (Some(NeedsYou), "✗", Red, steps)
+                ("✗", Red, steps)
             }
-            TaskState::Error => (Some(NeedsYou), "!", Red, in_error(before)),
-            TaskState::Passed
-                if overview.pull_request_problems().is_empty() && !overview.needs_update() =>
-            {
-                (Some(Ready), "✓", Green, ["✓", gates, approved])
-            }
-            TaskState::Passed => (Some(NeedsYou), "?", Yellow, ["✓", gates, approved]),
-            TaskState::Merged => (None, "✓", Mauve, ["✓", gates, approved]),
-            TaskState::Cleaned | TaskState::Dropped => (None, "-", Dim, ["·", "·", "·"]),
+            TaskState::Error => ("!", Red, in_error(before)),
+            TaskState::Passed if needs_person => ("?", Yellow, ["✓", gates, approved]),
+            TaskState::Passed => ("✓", Green, ["✓", gates, approved]),
+            TaskState::Merged => ("✓", Mauve, ["✓", gates, approved]),
+            TaskState::Cleaned | TaskState::Dropped => ("-", Dim, ["·", "·", "·"]),
         };
         let mark_of = |symbol| match symbol {
             "▸" => Mark::Runs,

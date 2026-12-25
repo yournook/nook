@@ -7,6 +7,7 @@ use tokio::time::timeout;
 use super::super::fixture::App;
 use super::*;
 use crate::event::{StateChanged, Verdict};
+use crate::task_log;
 use crate::transition::Trigger;
 
 /// The setup makes `deps/`, without which the gate fails, and the gate makes `out/`. The agent
@@ -29,15 +30,32 @@ paths = ["guarded"]
 reason = "a person looks at it"
 
 [worktree]
-setup = "test ! -e \"$NOOK_WORKTREE/../no-setup\" && mkdir -p deps && echo x > deps/made && echo x >> \"$NOOK_WORKTREE/../setups\""
+setup = '''
+echo of the worktree
+if test -e "$NOOK_WORKTREE/../no-setup"; then
+    BLOCKED
+fi
+mkdir -p deps && echo x > deps/made && echo x >> "$NOOK_WORKTREE/../setups"
+'''
 reclaim = ["out", "deps", "src"]
 "#;
+
+/// What the setup does while there is a file `no-setup`: it leaves something that Git does not
+/// ignore, and fails.
+const FAILS: &str = "echo x > half; exit 1";
+
+/// [`NOOK_TOML`] with `lines` in place of its setup.
+fn with_setup(lines: &str) -> String {
+    let (before, rest) = NOOK_TOML.split_once("setup = ").unwrap();
+    let (_, after) = rest.split_once("\n'''\n").unwrap();
+    format!("{before}{lines}\n{after}")
+}
 
 const DEADLINE: Duration = Duration::from_secs(60);
 
 impl App {
     fn that_builds() -> Self {
-        Self::that_builds_with(NOOK_TOML)
+        Self::that_builds_with(&NOOK_TOML.replace("BLOCKED", FAILS))
     }
 
     fn that_builds_with(nook_toml: &str) -> Self {
@@ -74,14 +92,43 @@ impl App {
         self.scheduler.blocking(reclaim).await;
     }
 
+    async fn retry(&self, id: TaskId) -> Task {
+        let retry = self.scheduler.retry(self.project.clone(), id, None, None);
+        retry.await.unwrap();
+        self.end(id).await
+    }
+
+    async fn recheck(&self, id: TaskId) -> Task {
+        let project = self.project.clone();
+        let recheck = self.scheduler.recheck(project, id, Vec::new());
+        recheck.await.unwrap();
+        self.end(id).await
+    }
+
+    /// Removes the output of every task, however long ago it ended.
+    async fn reclaim_all(&self) {
+        self.reclaim_at(SystemTime::now() + AFTER_OTHERS).await;
+    }
+
+    /// Commits `nook_toml` to the default branch, for the tasks from now on.
+    fn configure(&self, nook_toml: &str) {
+        self.repo.write_nook_toml(nook_toml);
+        self.repo.commit("change the settings");
+    }
+
+    /// A file next to the worktrees, which a setup looks for or writes.
+    fn beside(&self, name: &str) -> PathBuf {
+        self.nook.worktrees(&self.project).join(name)
+    }
+
     fn commit_of(&self, task: &Task) -> String {
         self.repo.git(&["rev-parse", &task.branch])
     }
 
     /// How often the setup of any task has run.
     fn setups(&self) -> usize {
-        let file = self.nook.worktrees(&self.project).join("setups");
-        fs::read_to_string(file).unwrap().lines().count()
+        let setups = fs::read_to_string(self.beside("setups"));
+        setups.unwrap().lines().count()
     }
 }
 
@@ -135,22 +182,14 @@ async fn a_retry_and_a_recheck_make_the_output_again_and_run_the_setup_only_if_i
     assert!(gone(&failed) && gone(&waits));
     assert_eq!(app.setups(), 2);
 
-    let retry = app
-        .scheduler
-        .retry(app.project.clone(), failed.id, None, None);
-    retry.await.unwrap();
-    let again = app.end(failed.id).await;
+    let again = app.retry(failed.id).await;
     assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
     assert!(there(&failed));
     assert_eq!(app.setups(), 3);
 
     for setups in [4, 4] {
         // The second one finds everything, so it does not need the setup.
-        let recheck = app
-            .scheduler
-            .recheck(app.project.clone(), waits.id, Vec::new());
-        recheck.await.unwrap();
-        let again = app.end(waits.id).await;
+        let again = app.recheck(waits.id).await;
         // Without the setup, the gate would fail.
         assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
         assert!(there(&waits));
@@ -163,85 +202,152 @@ async fn a_worktree_that_was_ready_stays_ready_if_its_setup_fails_when_it_runs_a
     let app = App::that_builds();
     let task = app.run("case-fail").await;
     app.reclaim_at(task.state_since + AFTER_OTHERS).await;
-    let blocked = app.nook.worktrees(&app.project).join("no-setup");
-    fs::write(&blocked, "").unwrap();
-    let retry = async || {
-        let retry = app
-            .scheduler
-            .retry(app.project.clone(), task.id, None, None);
-        retry.await.unwrap();
-        app.end(task.id).await
-    };
+    fs::write(app.beside("no-setup"), "").unwrap();
 
-    let failed = retry().await;
+    let failed = app.retry(task.id).await;
     assert_eq!(failed.state, TaskState::Error, "{}", failed.reason);
     assert!(app.open_store().history(task.id).unwrap().is_ready());
-    fs::remove_file(blocked).unwrap();
-    let again = retry().await;
+    fs::remove_file(app.beside("no-setup")).unwrap();
+    let again = app.retry(task.id).await;
 
     assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
     assert!(task.worktree.join("deps/made").exists());
     assert_eq!(app.setups(), 2);
 }
 
-/// The setup of the first run fails for good, so only a corrected one helps.
+/// The branch of an old task can lack what a later setup needs.
 #[tokio::test]
-async fn the_setup_that_runs_again_is_the_one_that_a_new_task_would_get_now() {
+async fn the_setup_of_the_worktree_runs_again_also_if_the_project_has_another_one_or_none() {
     let app = App::that_builds();
     let failed = app.run("case-fail").await;
     let waits = app.run("case-review").await;
-    app.reclaim_at(waits.state_since + AFTER_OTHERS).await;
-    fs::write(app.nook.worktrees(&app.project).join("no-setup"), "").unwrap();
-    let with_setup = |setup: &str| {
-        let lines = NOOK_TOML.lines().map(|line| {
-            let is_setup = line.starts_with("setup = ");
-            if is_setup { setup } else { line }
-        });
-        lines.collect::<Vec<_>>().join("\n")
-    };
-    let retry = async || {
-        let retry = app
-            .scheduler
-            .retry(app.project.clone(), failed.id, None, None);
-        retry.await.unwrap();
-        app.end(failed.id).await
-    };
+    for (now, setups) in [("setup = \"exit 9\"", 4), ("", 6)] {
+        app.configure(&with_setup(now));
+        app.reclaim_all().await;
 
-    let hangs = format!(
-        "setup = \"{}\"\nsetup_timeout = \"1s\"",
+        let again = app.retry(failed.id).await;
+        assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
+        let again = app.recheck(waits.id).await;
+        assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
+        assert_eq!(app.setups(), setups);
+    }
+}
+
+#[tokio::test]
+async fn the_setup_of_a_new_task_runs_if_that_of_the_worktree_fails_and_the_log_has_both() {
+    let app = App::that_builds();
+    let failed = app.run("case-fail").await;
+    let waits = app.run("case-review").await;
+    app.reclaim_all().await;
+    fs::write(app.beside("no-setup"), "").unwrap();
+
+    app.configure(&with_setup(&format!(
+        "setup = \"echo of now; exec {}\"\nsetup_timeout = \"1s\"",
         run_until_stopped()
+    )));
+    let again = app.retry(failed.id).await;
+    assert_eq!(again.state, TaskState::Error);
+    assert_eq!(
+        again.reason,
+        "neither setup succeeded: with the one that prepared the worktree, setup exited with \
+         code 1; with the one that a new task gets now, setup timed out after 1s"
     );
-    app.repo.write_nook_toml(&with_setup(&hangs));
-    app.repo.commit("a setup that hangs");
-    let again = retry().await;
-    assert_eq!(again.reason, "setup timed out after 1s");
+    let logs = app.nook.task_logs(&app.project, failed.id);
+    let log = |stream: &str| {
+        let file = task_log::run_dir(&logs, again.runs).join(format!("setup.{stream}"));
+        fs::read_to_string(file).unwrap()
+    };
+    let line = "\n[nook: setup exited with code 1; what follows is the setup that a new task \
+                gets now]\n";
+    assert_eq!(log("stdout"), format!("of the worktree\n{line}of now\n"));
+    assert_eq!(log("stderr"), line);
 
     // What the worktree got when it was prepared stays, so the file to copy is not looked for.
-    let corrected = "setup = \"mkdir -p deps && echo now > deps/made\"\ncopy = [\"missing\"]";
-    app.repo.write_nook_toml(&with_setup(corrected));
-    app.repo.commit("correct the setup");
+    let corrected = "mkdir -p deps && echo now > deps/made && echo x > other-half";
+    app.configure(&with_setup(&format!(
+        "setup = \"{corrected}\"\ncopy = [\"missing\"]"
+    )));
     // An agent can write these, and nobody has committed them to the default branch.
     let of_the_agent = with_setup("setup = \"exit 9\"");
     app.repo.write_nook_toml(&of_the_agent);
     fs::write(failed.worktree.join("nook.toml"), &of_the_agent).unwrap();
-    let again = retry().await;
+    let again = app.retry(failed.id).await;
     assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
-    let recheck = app
-        .scheduler
-        .recheck(app.project.clone(), waits.id, Vec::new());
-    recheck.await.unwrap();
-    let again = app.end(waits.id).await;
+    // What either setup left is no change of the task, or else the gate would not run.
+    let again = app.recheck(waits.id).await;
     assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
 
     for task in [failed, waits] {
         let made = fs::read_to_string(task.worktree.join("deps/made"));
         assert_eq!(made.unwrap(), "now\n");
+        assert!(task.worktree.join("half").exists());
+    }
+}
+
+/// The setup fails only the first time, so the end of the task shows whether it ran twice.
+#[tokio::test]
+async fn a_setup_that_is_still_the_same_runs_twice_only_if_it_has_more_time_now() {
+    let nook_toml = |timeout: &str| {
+        let fails_once = "rm \"$NOOK_WORKTREE/../no-setup\"; exit 1";
+        let timeout = format!("setup_timeout = \"{timeout}\"\nreclaim = ");
+        let nook_toml = NOOK_TOML.replace("BLOCKED", fails_once);
+        nook_toml.replace("reclaim = ", &timeout)
+    };
+    let app = App::that_builds_with(&nook_toml("5m"));
+    let task = app.run("case-fail").await;
+    app.reclaim_all().await;
+    for (now, state) in [
+        (with_setup("setup_timeout = \"6m\""), TaskState::Error),
+        (nook_toml("4m"), TaskState::Error),
+        (nook_toml("5m"), TaskState::Error),
+        (nook_toml("6m"), TaskState::Failed),
+    ] {
+        app.configure(&now);
+        fs::write(app.beside("no-setup"), "").unwrap();
+
+        let again = app.retry(task.id).await;
+
+        assert_eq!(again.state, state, "{}", again.reason);
+        if state == TaskState::Error {
+            assert_eq!(again.reason, "setup exited with code 1");
+        }
+    }
+}
+
+#[tokio::test]
+async fn whoever_interrupts_one_of_the_setups_interrupts_the_task() {
+    let waits = format!(
+        "echo x > \"$NOOK_WORKTREE/../waits\"; exec {}",
+        run_until_stopped()
+    );
+    for (of_the_worktree, now) in [
+        (&*waits, "echo x > \"$NOOK_WORKTREE/../other\""),
+        ("exit 1", &*waits),
+    ] {
+        let app = App::that_builds_with(&NOOK_TOML.replace("BLOCKED", of_the_worktree));
+        let task = app.run("case-fail").await;
+        app.reclaim_all().await;
+        fs::write(app.beside("no-setup"), "").unwrap();
+        app.configure(&with_setup(&format!("setup = '''\n{now}\n'''")));
+
+        let interrupt = async {
+            while !app.beside("waits").exists() {
+                sleep(Duration::from_millis(10)).await;
+            }
+            app.scheduler.stop(&app.project, task.id).await.unwrap()
+        };
+        let (again, stopped) = tokio::join!(app.retry(task.id), timeout(DEADLINE, interrupt));
+
+        stopped.expect("a setup waits");
+        assert_eq!(again.reason, "setup was interrupted by the user");
+        assert!(!app.beside("other").exists());
     }
 }
 
 #[tokio::test]
 async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
-    let app = App::that_builds_with(&NOOK_TOML.replace(", \"src\"", ""));
+    let nook_toml = NOOK_TOML.replace("BLOCKED", FAILS);
+    let app = App::that_builds_with(&nook_toml.replace(", \"src\"", ""));
     let task = app.run("pass").await;
     for dir in ["out", "deps"] {
         fs::remove_dir_all(task.worktree.join(dir)).unwrap();
@@ -323,6 +429,7 @@ async fn the_daemon_looks_for_unused_output_by_itself() {
     let app = App::that_builds();
     let task = app.run("pass").await;
     let output = task.worktree.join("out");
+    assert!(output.exists(), "{}", task.reason);
     let in_an_hour = || SystemTime::now() + AFTER_PASSED;
 
     let looks = { app.scheduler.clone() }.reclaim_unused(DEADLINE * 60, in_an_hour);

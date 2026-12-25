@@ -140,7 +140,8 @@ impl Teardown<'_> {
             Err(error) => {
                 let error = describe(&error);
                 let why = format!("the teardown got the TMPDIR of the project: {error}");
-                (self.environment.clone(), Some(why))
+                // That of a run has the directory that was just refused.
+                (self.environment.without_temporary(), Some(why))
             }
         };
         let mut shell = Command::new("/bin/sh");

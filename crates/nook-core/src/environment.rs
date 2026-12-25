@@ -257,6 +257,14 @@ impl Environment {
         }
     }
 
+    /// This environment with the `TMPDIR` of the project, whichever task it was for.
+    pub(crate) fn without_temporary(&self) -> Self {
+        Self {
+            temporary: None,
+            ..self.clone()
+        }
+    }
+
     /// The directory for temporary files that Nook made for the task, if it is the one that its
     /// processes use.
     pub(crate) fn temporary(&self) -> Option<&Path> {

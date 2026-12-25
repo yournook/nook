@@ -6,6 +6,7 @@ use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
@@ -99,13 +100,64 @@ pub async fn prepare(
 /// setup may have made was removed. The copies and links stay as they are. The state of the
 /// task does not change, also if this fails.
 ///
+/// The setup is that of `preparation`, with which the worktree was prepared, because the branch
+/// may lack what a later one needs. If it does not succeed, that of `now`, which a new task
+/// would get, runs after it, unless it is the same one with no more time. The log has the output
+/// of both.
+///
 /// # Errors
 ///
-/// Fails as [`prepare`] does.
+/// Fails as [`prepare`] does. If both setups ran, the error names what became of each.
 pub(crate) async fn set_up_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: Preparation<'_>,
+    now: &config::Worktree,
+    cancel: impl Future<Output = ()>,
+) -> Result<(), Error> {
+    let mut cancel = pin!(cancel);
+    let recorded = preparation.config;
+    let first = run_again(supervisor, store, preparation, None, cancel.as_mut()).await;
+    let error = match first {
+        Err(error) if !matches!(error, Error::Interrupted { .. }) => error,
+        ended => return ended,
+    };
+    let is_same = now.setup == recorded.setup && now.setup_timeout <= recorded.setup_timeout;
+    if now.setup.is_none() || is_same {
+        return Err(error);
+    }
+    let first = describe(&error);
+    tracing::info!(task = %preparation.task.id, first, "trying the setup of a new task");
+    let config = config::Worktree {
+        setup: now.setup.clone(),
+        setup_timeout: now.setup_timeout,
+        ..recorded.clone()
+    };
+    // What the first one made is recorded by now, so it is not taken for somebody's work.
+    let placed = store.history(preparation.task.id)?.placed;
+    let preparation = Preparation {
+        config: &config,
+        earlier: placed.as_ref(),
+        ..preparation
+    };
+    let line = format!("{first}; what follows is the setup that a new task gets now");
+    match run_again(supervisor, store, preparation, Some(&line), cancel).await {
+        Err(error) if !matches!(error, Error::Interrupted { .. }) => Err(Error::other(format!(
+            "neither setup succeeded: with the one that prepared the worktree, {first}; with the \
+             one that a new task gets now, {}",
+            describe(&error)
+        ))),
+        ended => ended,
+    }
+}
+
+/// Runs the setup of `preparation` in a worktree that has its copies and links. With a `line`,
+/// the log keeps what the setup before this one wrote.
+async fn run_again(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    preparation: Preparation<'_>,
+    line: Option<&str>,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let Preparation {
@@ -115,7 +167,8 @@ pub(crate) async fn set_up_again(
         .earlier
         .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
     let before = prepared::scan(repo, &task.worktree, config, &kept);
-    set_up(supervisor, store, &preparation, (&kept, before), cancel).await
+    let there = (&kept, before);
+    set_up(supervisor, store, &preparation, there, line, cancel).await
 }
 
 async fn run_steps(
@@ -137,16 +190,18 @@ async fn run_steps(
         store.record_prepared(task.id, before.clone())?;
     }
     placed?;
-    set_up(supervisor, store, preparation, (&kept, before), cancel).await
+    let there = (&kept, before);
+    set_up(supervisor, store, preparation, there, None, cancel).await
 }
 
 /// Runs the setup, if there is one, and records what it made. `kept` and `before` are what is
-/// in place already.
+/// in place already. With a `line`, it goes on in the log of the setup before it.
 async fn set_up(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: &Preparation<'_>,
     (kept, before): (&WorktreePrepared, WorktreePrepared),
+    line: Option<&str>,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let Preparation {
@@ -154,7 +209,7 @@ async fn set_up(
     } = *preparation;
     if let Some(setup) = &config.setup {
         let others = made_by_others(preparation, &before)?;
-        let result = run_setup(supervisor, store, preparation, setup, cancel).await;
+        let result = run_setup(supervisor, store, preparation, (setup, line), cancel).await;
         // Setup may fill in a copied file, and that is not the agent's work.
         let mut after = prepared::scan(repo, &task.worktree, config, kept);
         let worktree = task.worktree.clone();
@@ -269,7 +324,7 @@ async fn run_setup(
     supervisor: &Supervisor,
     store: &mut EventStore,
     preparation: &Preparation<'_>,
-    setup: &str,
+    (setup, line): (&str, Option<&str>),
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
     let task = preparation.task;
@@ -284,7 +339,10 @@ async fn run_setup(
         check: None,
         is_trial: false,
     };
-    let command = surroundings.apply(command, "setup", None)?;
+    let command = match line {
+        None => surroundings.apply(command, "setup", None),
+        Some(line) => surroundings.apply_after(line, command, "setup"),
+    }?;
     let ended = step::run(supervisor, store, task.id, command, timeout, cancel).await?;
     ended.stopped?;
     match ended.end? {

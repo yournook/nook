@@ -115,8 +115,9 @@ impl Owner {
     /// Asks the processes that work in the places of the task to end, and kills those that
     /// still run after `grace`. Returns the others that belong to the task, which go on.
     ///
-    /// `working_dirs` says where the processes with some IDs work. It is asked only once about
-    /// each, because it can take long, and because a process that is ending works nowhere.
+    /// `working_dirs` says where the processes with some IDs work. It is asked about each one when
+    /// it is first seen, and once more before it is killed, because a daemon starts where its
+    /// parent works and goes elsewhere a moment later. Not more often, because it can take long.
     async fn stop(
         &self,
         grace: Duration,
@@ -124,6 +125,9 @@ impl Owner {
     ) -> io::Result<Vec<LeftProcess>> {
         let mut seen = Vec::new();
         for (signal, limit) in [(Signal::TERM, grace), (Signal::KILL, KILL_DEADLINE)] {
+            if signal == Signal::KILL {
+                self.ask_again(&mut seen, &working_dirs).await;
+            }
             // Looked up right before the signal, so that no other process has the ID.
             let (here, _) = self.processes(&mut seen, &working_dirs).await?;
             for LeftProcess { pid, command, .. } in here {
@@ -163,14 +167,9 @@ impl Owner {
         new.retain(|process| !seen.iter().any(|(it, _)| is_same(it, process)));
         if !new.is_empty() {
             let ids = new.iter().map(|process| process.pid).collect();
-            let dirs = working_dirs(ids).await.unwrap_or_else(|error| {
-                tracing::warn!(task = %self.id, %error, "could not find where processes work");
-                HashMap::new()
-            });
+            let here = self.which_are_here(ids, working_dirs).await;
             seen.extend(new.into_iter().map(|process| {
-                let dir = dirs.get(&process.pid);
-                let mut places = self.places.iter();
-                let is_here = dir.is_some_and(|dir| places.any(|place| dir.starts_with(place)));
+                let is_here = here.get(&process.pid).copied().unwrap_or(false);
                 (process, is_here)
             }));
         }
@@ -178,6 +177,39 @@ impl Owner {
         here.retain(|(_, is_here)| *is_here);
         let is_here = |process: &LeftProcess| here.iter().any(|(it, _)| is_same(it, process));
         Ok(others.into_iter().partition(is_here))
+    }
+
+    /// Asks once more where those of `seen` work that worked in the places of the task. The
+    /// earlier answer stays if there is none now, because a process that is ending works nowhere.
+    async fn ask_again(
+        &self,
+        seen: &mut [(LeftProcess, bool)],
+        working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
+    ) {
+        let were_here = seen.iter().filter(|(_, is_here)| *is_here);
+        let ids = were_here.map(|(process, _)| process.pid).collect();
+        let here = self.which_are_here(ids, working_dirs).await;
+        for (process, is_here) in seen {
+            if let Some(now) = here.get(&process.pid) {
+                *is_here = *now;
+            }
+        }
+    }
+
+    /// Whether each process in `ids` works in the places of the task, by its ID, without those
+    /// of which the system does not say where they work.
+    async fn which_are_here(
+        &self,
+        ids: Vec<u32>,
+        working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,
+    ) -> HashMap<u32, bool> {
+        let dirs = working_dirs(ids).await.unwrap_or_else(|error| {
+            tracing::warn!(task = %self.id, %error, "could not find where processes work");
+            HashMap::new()
+        });
+        let is_here = |dir: &Path| self.places.iter().any(|place| dir.starts_with(place));
+        let dirs = dirs.into_iter();
+        dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
     }
 
     fn owns(&self, running: &Running) -> bool {
@@ -426,7 +458,7 @@ mod tests {
     /// Another process can have files on a network drive that does not answer, and then `lsof`
     /// hangs if it is asked about that one too.
     #[tokio::test]
-    async fn only_the_processes_of_the_task_are_asked_about_and_each_of_them_once() {
+    async fn only_the_processes_of_the_task_are_asked_about_at_first_and_before_a_kill() {
         let home = TempHome::new();
         let [worktree, _] = owner_in(&home, Vec::new()).places;
         let runs = run_until_stopped();
@@ -441,8 +473,41 @@ mod tests {
         });
 
         assert_eq!(stopped.await.unwrap(), []);
-        assert_eq!(asked.into_inner(), [[left.0.id()]]);
+        assert_eq!(asked.into_inner(), [[left.0.id()], [left.0.id()]]);
         assert!(left.has_ended());
+    }
+
+    /// A daemon can be seen after its `fork` and before its `chdir`.
+    #[tokio::test]
+    async fn a_process_goes_on_if_it_works_elsewhere_by_the_time_it_would_be_killed() {
+        let home = TempHome::new();
+        let [worktree, _] = owner_in(&home, Vec::new()).places;
+        let script = format!("trap '' TERM; echo; exec {}", run_until_stopped());
+        let mut started = [(); 3].map(|()| Started::new(&script, &worktree));
+        let [moved, silent, stays] = started.each_ref().map(|started| started.0.id());
+        let mut processes = Vec::new();
+        for started in &started {
+            processes.push(named(&started.0).await);
+        }
+        let was_asked = std::cell::Cell::new(false);
+
+        let owner = owner_in(&home, processes);
+        let elsewhere = owner.stop(Duration::ZERO, async |ids| {
+            let mut dirs = working_dirs(ids).await?;
+            assert!(dirs.contains_key(&stays));
+            if was_asked.replace(true) {
+                dirs.insert(moved, PathBuf::from("/"));
+                // The first answer about this one still counts.
+                dirs.remove(&silent);
+            }
+            Ok(dirs)
+        });
+
+        let elsewhere = elsewhere.await.unwrap().into_iter();
+        let elsewhere: Vec<_> = elsewhere.map(|process| process.pid).collect();
+        assert_eq!(elsewhere, [moved]);
+        let ended = started.each_mut().map(Started::has_ended);
+        assert_eq!(ended, [false, true, true]);
     }
 
     #[tokio::test]

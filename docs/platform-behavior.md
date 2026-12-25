@@ -824,6 +824,10 @@ the task. `-b` avoids the calls of the system that can block. On macOS, the work
 still shown with it, also after it was removed. That it does not hang on a drive that does not
 answer was not tried. If `lsof` fails or says nothing about a process, that process goes on.
 
+A daemon starts in the directory of its parent and goes elsewhere a moment later. So #497 asks
+again right before `SIGKILL`, and spares a process that works elsewhere by then. The first answer
+counts only if there is no new one.
+
 #497 also compares `NOOK_TASK_ID`. A later task can get the path of a worktree that is gone, so
 the path alone could name a process of the wrong task.
 

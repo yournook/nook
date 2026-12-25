@@ -237,10 +237,31 @@ impl Trimmer {
 ///
 /// Fails if the directory or a file cannot be created.
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |file| file.set_len(0))
+}
+
+/// Like [`create`], but keeps what the earlier start wrote and adds `line` after it, in both
+/// files.
+///
+/// # Errors
+///
+/// Fails as [`create`] does.
+pub(crate) fn go_on(logs: &Path, name: &str, line: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |mut file| {
+        file.write_all(format!("\n[nook: {line}]\n").as_bytes())
+    })
+}
+
+fn open_both(
+    logs: &Path,
+    name: &str,
+    begin: impl Fn(&File) -> io::Result<()>,
+) -> Result<([File; 2], Trimmer), Error> {
     private::create_dir(logs).map_err(|source| not_opened(logs, source))?;
     let open = |kind: &str| {
         let path = stream(logs, name, kind);
-        open(&path).map_err(|source| not_opened(&path, source))
+        let opened = open(&path).and_then(|file| begin(&file).map(|()| file));
+        opened.map_err(|source| not_opened(&path, source))
     };
     let clone = |file: &File| file.try_clone().map_err(|source| not_opened(logs, source));
     let (stdout, stderr) = (open("stdout")?, open("stderr")?);
@@ -318,13 +339,11 @@ pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Resu
     })
 }
 
-/// Opens an empty file for appending. On Linux, a process that opens
+/// Opens a file for appending. On Linux, a process that opens
 /// `/dev/stdout` gets its own offset in the file. Without append mode, it and
 /// the other processes would overwrite each other's output.
 fn open(path: &Path) -> io::Result<File> {
-    let file = private::file().append(true).open(path)?;
-    file.set_len(0)?;
-    Ok(file)
+    private::file().append(true).open(path)
 }
 
 #[cfg(test)]

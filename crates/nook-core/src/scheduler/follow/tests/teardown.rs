@@ -228,3 +228,34 @@ async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_sai
     let teardowns: Vec<_> = teardowns.map(|log| (&*log.step, log.ended)).collect();
     assert_eq!(teardowns, [("teardown", true), ("run-2/teardown", true)]);
 }
+
+/// The run that drops the task again was started with the directory that is refused now.
+#[tokio::test]
+async fn a_task_that_is_dropped_again_gives_its_teardown_the_tmpdir_of_the_project_too() {
+    let fixture = Fixture::new();
+    fixture.set_teardown("echo ${TMPDIR-none} >> HOME/dropped");
+    let work = Work::Conversation(Some("talk".to_owned()));
+    let requested = fixture.scheduler.request(NewTask::new(project(), work));
+    requested.await.unwrap();
+    fixture.told().await;
+    fixture.say("echo mine > code").await;
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+    let temporary = NookDir::new(fixture.home.nook_dir()).task_tmp(&project(), id(1));
+    let first = format!("{}\n", temporary.display());
+    assert_eq!(fixture.torn_down(), first);
+
+    fs::remove_file(fixture.home.path().join("told")).unwrap();
+    let retried = fixture.scheduler.retry(project(), id(1), None, None).await;
+    retried.unwrap();
+    fixture.told().await;
+    fs::remove_dir_all(&temporary).unwrap();
+    fs::write(&temporary, "").unwrap();
+    let task = fixture.say("").await;
+
+    assert_eq!(task.state, TaskState::Dropped);
+    assert_eq!(fixture.torn_down(), format!("{first}none\n"));
+    let why = "the teardown got the TMPDIR of the project: could not prepare ";
+    assert!(task.reason.contains(why), "{}", task.reason);
+    assert!(!task.worktree.exists());
+}

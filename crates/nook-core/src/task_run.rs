@@ -364,9 +364,9 @@ impl TaskRun<'_> {
     /// Runs the setup of `task` again if Nook has removed output since that it may have made. If
     /// this fails, the next run tries it again.
     ///
-    /// What was copied and linked is still in the worktree, so it is that of `loaded`, the
-    /// settings that the worktree was prepared with. The command and its timeout are those that a
-    /// new task would get now, or else a setup that was corrected would never run here.
+    /// `loaded` has the settings that the worktree was prepared with, and its setup is the one
+    /// that runs. Only if it does not succeed, the one that a new task would get now is tried, or
+    /// else a setup that was corrected would never run here.
     async fn set_up_again(
         &self,
         store: &mut EventStore,
@@ -384,24 +384,18 @@ impl TaskRun<'_> {
             .await
             .expect("finding the main worktree does not panic")?;
         let history = store.history(task.id)?;
-        let now = &self.loaded.config.worktree;
-        let config = config::Worktree {
-            setup: now.setup.clone(),
-            setup_timeout: now.setup_timeout,
-            ..loaded.config.worktree.clone()
-        };
         let preparation = Preparation {
             task,
             project: self.project,
             repo: &repo,
-            config: &config,
+            config: &loaded.config.worktree,
             earlier: history.placed.as_ref(),
             has_run: true,
             environment: &self.environment,
             logs: &self.logs(task),
         };
-        let cancel = self.interruption();
-        worktree::set_up_again(self.supervisor, store, preparation, cancel).await?;
+        let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
+        worktree::set_up_again(self.supervisor, store, preparation, now, cancel).await?;
         std::fs::remove_file(&note)
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }

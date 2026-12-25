@@ -168,6 +168,23 @@ fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
     fs::write(fixture.record("release"), "").expect("the file should be written");
 }
 
+#[test]
+fn the_board_opens_in_the_terminal_of_an_agent() {
+    let fixture = Fixture::new("");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.agent_does("\"$nook\"\ntouch \"$records/left\"", "");
+
+    let command = fixture.command(&["run", "--interactive", "Look around"]);
+    let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
+    terminal.wait_for_text(LONG, "nook app");
+    terminal.send(b"q");
+    terminal.wait_for_text(LONG, "Press q again to leave nook.");
+    terminal.send(b"q");
+    terminal.wait_for_exit(LONG);
+
+    assert!(fixture.record("left").exists(), "the board ended well");
+}
+
 /// Lets an agent push in every way, in a conversation if `interactive`. Only the setup, the
 /// gate, and Nook reach GitHub.
 #[track_caller]

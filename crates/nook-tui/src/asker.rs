@@ -1,29 +1,25 @@
-//! The thread that asks the daemon to do something, and reads what a dialog offers.
+//! The thread that asks the daemon to do something, and for what a dialog offers.
 //!
 //! Each request has a connection and a thread of its own, because stopping a task is
 //! answered only once the task has ended.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 
-use nook_client::unexpected;
-use nook_core::Error;
-use nook_core::config::{Kind, load_project};
-use nook_core::init::{self, Draft, Initialized, Preset};
-use nook_core::paths::NookDir;
-use nook_core::project::{self, DisplayName, Project, ProjectName, Registration, Registry};
+use anyhow::anyhow;
+use nook_client::{Connection, unexpected};
+use nook_core::init::{Draft, Preset};
+use nook_core::project::{DisplayName, ProjectName};
 use nook_core::protocol::{Request, Response};
-use nook_core::repositories;
 use nook_core::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;
-use crate::daemon::connect;
+use crate::daemon::Access;
 use crate::form::Purpose;
-use crate::project_form::{Added, Change, Changed, How};
+use crate::project_form::{Change, Changed};
 
 /// What the UI wants, and what it does with the answer.
 #[derive(Debug)]
@@ -40,12 +36,9 @@ pub(crate) enum Want {
     Daemon(Box<Request>),
     /// The names of the agents of a project.
     Agents(ProjectName),
-    /// The Git repositories that can be added as projects, below `home`. The one in
-    /// the folder `first` is the first of them.
-    Repositories {
-        home: Option<PathBuf>,
-        first: Option<PathBuf>,
-    },
+    /// The Git repositories that can be added as projects. The one in the folder `first`
+    /// is the first of them.
+    Repositories { first: Option<PathBuf> },
     /// The projects, once this is done to them.
     Projects(Work),
     /// A page, opened in the browser.
@@ -95,8 +88,8 @@ impl Ask {
     }
 }
 
-/// What is done to the projects. The daemon decides what can be removed, and
-/// `nook-core` what a name and a repository are.
+/// What is done to the projects. The daemon decides what can be removed, and what a name and
+/// a repository are.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
@@ -181,36 +174,29 @@ impl Got {
 }
 
 impl Want {
-    fn get(self, nook: &NookDir) -> Result<Got, String> {
-        match self {
-            Self::Daemon(request) => send(nook, &request).map(Got::Response).map_err(said),
-            Self::Agents(project) => {
-                let (_, loaded) = load_project(nook, &project).map_err(said)?;
-                let agents = loaded.config.agents.into_iter();
-                Ok(Got::Agents(agents.map(|agent| agent.name).collect()))
-            }
-            Self::Repositories { home, first } => {
-                find_repositories(nook, home.as_deref(), first).map(Got::Repositories)
-            }
-            Self::Projects(work) => {
-                if let Work::Add(folder, File::Show(presets)) = &work
-                    && let Some(offer) = offer(nook, folder, presets.as_deref())?
-                {
-                    return Ok(Got::Offer(offer));
-                }
-                change_projects(nook, work).map(Got::Projects)
-            }
-            Self::Open(url) => open(&url).map(|()| Got::Nothing),
-        }
+    fn get(self, access: &Access) -> Result<Got, String> {
+        let request = match self {
+            Self::Daemon(request) => *request,
+            Self::Agents(project) => Request::ListAgents { project },
+            Self::Repositories { first } => Request::FindRepositories { first },
+            Self::Projects(work) => return change_projects(access, work).map_err(said),
+            Self::Open(url) => return open(&url).map(|()| Got::Nothing),
+        };
+        let response = { access.connect() }.and_then(|mut daemon| send(&mut daemon, &request));
+        Ok(match response.map_err(said)? {
+            Response::Agents { agents } => Got::Agents(agents),
+            Response::Repositories { folders } => Got::Repositories(folders),
+            other => Got::Response(other),
+        })
     }
 }
 
 /// Does what `asks` asks for until the UI is gone.
-pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Message>) {
+pub(crate) fn serve(access: &Access, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for Ask { want, then } in asks {
-        let (nook, updates) = (nook.clone(), updates.clone());
+        let (access, updates) = (access.clone(), updates.clone());
         thread::spawn(move || {
-            let got = want.get(&nook);
+            let got = want.get(&access);
             // The UI may be gone.
             let _ = updates.send(Message::Answer(Answer { then, got }));
         });
@@ -218,136 +204,92 @@ pub(crate) fn serve(nook: &NookDir, asks: &Receiver<Ask>, updates: &Sender<Messa
 }
 
 /// Why something failed, with what caused it.
-fn said(error: impl Into<anyhow::Error>) -> String {
-    format!("{:#}", error.into())
-}
-
-/// The Git repositories to offer: the one in the folder `first` unless it is
-/// registered, and then those beside the registered ones and below `home`.
-fn find_repositories(
-    nook: &NookDir,
-    home: Option<&Path>,
-    first: Option<PathBuf>,
-) -> Result<Vec<PathBuf>, String> {
-    let home = home.ok_or("The home directory is not known.")?;
-    let registry = Registry::load(nook).map_err(said)?;
-    let registered: Vec<PathBuf> = registry.projects().map(|project| project.git_dir).collect();
-    let mut found = repositories::find(home, &registered);
-    if let Some(first) = first
-        && let Err(Error::ProjectNotRegistered { repository }) = registry.resolve(&first)
-    {
-        // The folder may be another worktree of a repository that was found.
-        found.retain(|folder| {
-            !fs::canonicalize(folder.join(".git")).is_ok_and(|git_dir| git_dir == repository)
-        });
-        found.insert(0, first);
-    }
-    Ok(found)
-}
-
-/// The projects as the registry has them, in the order they were added, each with
-/// the name that shows it to a person.
-fn listed(nook: &NookDir) -> Result<Vec<(Project, String)>, String> {
-    let registry = Registry::load(nook).map_err(said)?;
-    let projects = registry.in_order_added();
-    Ok(projects
-        .into_iter()
-        .map(|project| {
-            let label = registry.label(&project);
-            (project, label)
-        })
-        .collect())
+#[expect(clippy::needless_pass_by_value, reason = "it is used with map_err")]
+fn said(error: anyhow::Error) -> String {
+    format!("{error:#}")
 }
 
 /// Does `work`, and reads the projects again, because a label changes when another
-/// project with the same name comes or goes.
-fn change_projects(nook: &NookDir, work: Work) -> Result<Changed, String> {
-    let added = match work {
-        Work::Add(folder, file) => Some(add(nook, &folder, file)?),
-        Work::Rename(project, name) => {
-            project::rename(nook, &project, name).map_err(said)?;
-            None
-        }
-        Work::Remove(project) => {
-            match send(nook, &Request::RemoveProject { project }).map_err(said)? {
-                Response::ProjectRemoved => {}
-                other => return Err(unexpected(other).to_string()),
-            }
-            None
-        }
-        Work::Stop(project, reason) => {
-            let request = Request::StopProject {
-                project,
-                reason: Some(reason),
-                now: false,
+/// project with the same name comes or goes. If the user has to see a `nook.toml` first, it
+/// is the answer and nothing is done.
+fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
+    let mut daemon = access.connect()?;
+    let request = match work {
+        Work::Add(dir, file) => {
+            let nook_toml = match file {
+                File::Show(presets) => {
+                    if let Some(offer) = offer(&mut daemon, &dir, presets.as_deref())? {
+                        return Ok(Got::Offer(offer));
+                    }
+                    None
+                }
+                File::Write(draft) => Some(draft),
+                File::LeaveOut => None,
             };
-            match send(nook, &request).map_err(said)? {
-                Response::ProjectStop { stop: Some(_) } => None,
-                other => return Err(unexpected(other).to_string()),
-            }
+            Request::AddProject { dir, nook_toml }
         }
-        Work::Start(project) => {
-            match send(nook, &Request::StartProject { project }).map_err(said)? {
-                Response::ProjectStop { stop: None } => None,
-                other => return Err(unexpected(other).to_string()),
-            }
-        }
+        Work::Rename(project, name) => Request::RenameProject { project, name },
+        Work::Remove(project) => Request::RemoveProject { project },
+        Work::Stop(project, reason) => Request::StopProject {
+            project,
+            reason: Some(reason),
+            now: false,
+        },
+        Work::Start(project) => Request::StartProject { project },
     };
-    let projects = listed(nook).map_err(|error| {
-        format!("It is done, but the list of projects could not be read: {error}")
+    let added = match (&request, send(&mut daemon, &request)?) {
+        (Request::AddProject { .. }, Response::ProjectAdded(added)) => Some(added),
+        (Request::RenameProject { .. }, Response::Project(_))
+        | (Request::RemoveProject { .. }, Response::ProjectRemoved)
+        | (Request::StopProject { .. }, Response::ProjectStop { stop: Some(_) })
+        | (Request::StartProject { .. }, Response::ProjectStop { stop: None }) => None,
+        (_, other) => return Err(unexpected(other)),
+    };
+    let list = daemon.projects(None).map_err(|error| {
+        anyhow!("It is done, but the list of projects could not be read: {error:#}")
     })?;
-    Ok(Changed { projects, added })
+    let projects = list.projects.into_iter();
+    Ok(Got::Projects(Changed {
+        projects: projects.map(|it| (it.project, it.label)).collect(),
+        added,
+    }))
 }
 
 /// The `nook.toml` for the repository in `folder`, or `None` if it needs none. It is for
 /// `chosen`, or else for the kinds of project that Nook finds.
 fn offer(
-    nook: &NookDir,
+    daemon: &mut Connection,
     folder: &Path,
     chosen: Option<&[&'static Preset]>,
-) -> Result<Option<Offer>, String> {
-    let Some(proposal) = init::propose(nook, folder).map_err(said)? else {
-        return match chosen {
-            // The user was asked, and has not agreed to anything yet.
-            Some(_) => Err("a nook.toml is not needed anymore; add the project again".to_owned()),
-            None => Ok(None),
-        };
+) -> anyhow::Result<Option<Offer>> {
+    let names = |presets: &[&Preset]| presets.iter().map(|it| it.name.to_owned()).collect();
+    let request = Request::ProposeProject {
+        dir: folder.to_owned(),
+        presets: chosen.map(names),
     };
-    let presets = chosen.unwrap_or(&proposal.found);
-    Ok(Some(Offer {
-        folder: folder.to_owned(),
-        path: proposal.path(),
-        presets: presets.to_owned(),
-        draft: proposal.draft(presets, Kind::of_template()),
-    }))
+    let file = match send(daemon, &request)? {
+        Response::ProjectProposed { file } => file,
+        other => return Err(unexpected(other)),
+    };
+    let offer = file.map(|file| {
+        let presets = file.presets.iter().map(|name| Preset::named(name));
+        Ok(Offer {
+            folder: folder.to_owned(),
+            path: file.path,
+            presets: presets.collect::<Result<_, _>>()?,
+            draft: file.draft,
+        })
+    });
+    offer.transpose()
 }
 
-/// Registers the repository in `folder`.
-fn add(nook: &NookDir, folder: &Path, file: File) -> Result<Added, String> {
-    let draft = match file {
-        File::Write(draft) => Some(draft),
-        File::Show(_) | File::LeaveOut => None,
-    };
-    let Initialized {
-        registration,
-        nook_toml,
-        kind_hints,
-    } = init::init(nook, folder, None, |_| Ok(draft)).map_err(said)?;
-    let (project, how) = match registration {
-        Registration::Added(project) => (project, How::New),
-        Registration::Restored(project) => (project, How::Again),
-        Registration::AlreadyRegistered(project) => (project, How::Already),
-    };
-    Ok(Added {
-        project: project.name,
-        how,
-        nook_toml: nook_toml.map_err(said),
-        kind_hints,
-    })
-}
-
-/// Opens `url` with the program that the system has for it.
+/// Opens `url` with the program that this machine has for it.
 fn open(url: &str) -> Result<(), String> {
+    // The address can come from the daemon, which may be on another machine. For another
+    // kind of address, the program would open a file or start another program.
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err(format!("This is not the address of a page: {url}"));
+    }
     let program = if cfg!(target_os = "macos") {
         "open"
     } else {
@@ -365,8 +307,9 @@ fn open(url: &str) -> Result<(), String> {
     }
 }
 
-fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
-    match connect(nook)?.request(request)? {
+/// The answer to `request`, if that is not an error.
+fn send(daemon: &mut Connection, request: &Request) -> anyhow::Result<Response> {
+    match daemon.request(request)? {
         error @ Response::Error { .. } => Err(unexpected(error)),
         response => Ok(response),
     }
@@ -374,218 +317,218 @@ fn send(nook: &NookDir, request: &Request) -> anyhow::Result<Response> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::sync::{Arc, Mutex};
 
-    use nook_core::init::{NookToml, Preset};
+    use nook_core::init::{Draft, NookToml, Preset};
     use nook_core::paths::NookDir;
-    use nook_core::project::{DisplayName, Registry};
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_core::protocol::{
+        AddedProject, ErrorCode, HowAdded, ListedProject, Place, ProjectList, ProposedFile,
+        Request, Response,
+    };
+    use nook_core::stop::{Stop, StoppedBy};
+    use nook_test_support::TempHome;
 
-    use super::{File, Got, Offer, Want, Work, change_projects, find_repositories};
-    use crate::fixtures::name;
-    use crate::project_form::How;
+    use super::{File, Got, Want, Work, open};
+    use crate::daemon::Access;
+    use crate::fixtures::{FakeDaemon, name, now, project};
 
-    fn adding(folder: &Path) -> Work {
-        Work::Add(folder.to_owned(), File::LeaveOut)
+    fn draft() -> Draft {
+        Draft {
+            text: "# A file\n".to_owned(),
+            has_gate: false,
+            copied: Vec::new(),
+        }
     }
 
-    /// What the user gets to see before the repository in `folder` is added.
-    fn show(nook: &NookDir, folder: &Path, presets: Option<Vec<&'static Preset>>) -> Got {
-        let work = Work::Add(folder.to_owned(), File::Show(presets));
-        Want::Projects(work).get(nook).unwrap()
-    }
-
-    fn nook(home: &TempHome) -> NookDir {
-        NookDir::new(home.nook_dir())
-    }
-
-    fn display(name: &str) -> DisplayName {
-        name.parse().unwrap()
-    }
-
-    fn labels(done: &crate::project_form::Changed) -> Vec<&str> {
-        done.projects
-            .iter()
-            .map(|(_, label)| label.as_str())
-            .collect()
-    }
-
-    #[test]
-    fn the_repositories_below_the_home_are_found_without_the_ones_that_are_in_the_list() {
-        let home = TempHome::new();
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        let blog = TestRepo::init(home.path().join("code/blog"));
-        let nook = nook(&home);
-
-        let found = find_repositories(&nook, Some(home.path()), None).unwrap();
-        assert_eq!(found, [blog.path(), shop.path()]);
-
-        change_projects(&nook, adding(blog.path())).unwrap();
-        let found = find_repositories(&nook, Some(home.path()), None).unwrap();
-        assert_eq!(found, [shop.path()], "a project in the list is not offered");
-    }
-
-    #[test]
-    fn the_repository_to_offer_first_is_there_once_until_it_is_registered() {
-        let home = TempHome::new();
-        let blog = TestRepo::init(home.path().join("code/blog"));
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        shop.write("README", "hi").commit("init");
-        let worktree = home.path().join("code/topic");
-        shop.git(&["worktree", "add", "-b", "topic", worktree.to_str().unwrap()]);
-        let nook = nook(&home);
-        let found = |first: &Path| {
-            find_repositories(&nook, Some(home.path()), Some(first.to_owned())).unwrap()
+    /// What a daemon says that has the project `shop` and does everything that it is asked.
+    fn agree(request: &Request) -> Response {
+        let listed = || ListedProject {
+            project: project("shop"),
+            label: "Shop".to_owned(),
         };
+        match request {
+            Request::ListAgents { .. } => Response::Agents {
+                agents: vec!["claude".to_owned()],
+            },
+            Request::FindRepositories { first } => Response::Repositories {
+                folders: first.iter().cloned().collect(),
+            },
+            Request::ProposeProject { presets, .. } => Response::ProjectProposed {
+                file: Some(ProposedFile {
+                    path: "/code/shop/nook.toml".into(),
+                    presets: presets.clone().unwrap_or(vec!["go".to_owned()]),
+                    draft: draft(),
+                }),
+            },
+            Request::AddProject { .. } => Response::ProjectAdded(AddedProject {
+                project: name("shop"),
+                how: HowAdded::New,
+                nook_toml: Ok(NookToml::NotNeeded),
+                kind_hints: Vec::new(),
+            }),
+            Request::RenameProject { .. } => Response::Project(listed()),
+            Request::RemoveProject { .. } => Response::ProjectRemoved,
+            Request::StopProject { reason, .. } => Response::ProjectStop {
+                stop: Some(Stop {
+                    by: StoppedBy::User,
+                    reason: reason.clone(),
+                    at: now(),
+                }),
+            },
+            Request::StartProject { .. } => Response::ProjectStop { stop: None },
+            Request::ListProjects { dir: None } => Response::Projects(ProjectList {
+                projects: vec![listed()],
+                place: Place::Elsewhere,
+                home: None,
+            }),
+            other => panic!("{other:?} is not for the asker"),
+        }
+    }
 
-        assert_eq!(found(shop.path()), [shop.path(), blog.path()]);
-        assert_eq!(found(&worktree), [worktree.as_path(), blog.path()]);
+    /// What comes of `want` with a daemon that says what `answer` gives, and what it was
+    /// asked.
+    fn get(
+        want: Want,
+        answer: impl Fn(&Request) -> Response + Send + 'static,
+    ) -> (Result<Got, String>, Vec<Request>) {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::clone(&asked);
+        let daemon = FakeDaemon::start(move |request| {
+            let response = answer(&request);
+            requests.lock().unwrap().push(request);
+            Some(response)
+        });
+        let got = want.get(&daemon.access);
+        let asked = asked.lock().unwrap().clone();
+        (got, asked)
+    }
 
-        change_projects(&nook, adding(shop.path())).unwrap();
-        assert_eq!(found(shop.path()), [blog.path()]);
-        assert_eq!(found(&worktree), [blog.path()]);
+    fn adding(file: File) -> Want {
+        Want::Projects(Work::Add("/code/shop".into(), file))
     }
 
     #[test]
-    fn repositories_are_not_found_without_a_home_directory() {
-        let home = TempHome::new();
+    fn what_a_dialog_offers_comes_from_the_daemon() {
+        let (agents, _) = get(Want::Agents(name("shop")), agree);
+        assert!(matches!(agents, Ok(Got::Agents(agents)) if agents == ["claude"]));
 
-        let found = find_repositories(&nook(&home), None, None);
-
-        assert_eq!(found, Err("The home directory is not known.".to_owned()));
-    }
-
-    #[test]
-    fn the_file_is_shown_for_the_kinds_that_are_wanted_and_nothing_is_registered() {
-        let home = TempHome::new();
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        shop.write("go.mod", "module shop\n");
-        let nook = nook(&home);
-        let offer = |presets| match show(&nook, shop.path(), presets) {
-            Got::Offer(offer) => offer,
-            other => panic!("{other:?}"),
+        let first = Some("/code/blog".into());
+        let (found, _) = get(Want::Repositories { first }, agree);
+        let Ok(Got::Repositories(found)) = found else {
+            panic!("{found:?}");
         };
-        let names = |offer: &Offer| -> Vec<_> { offer.presets.iter().map(|it| it.name).collect() };
-
-        let found = offer(None);
-        let chosen = offer(Some(vec![Preset::named("rust").unwrap()]));
-
-        assert_eq!(names(&found), ["go"]);
-        assert!(found.draft.text.contains("go test"), "{found:?}");
-        assert!(found.path.ends_with("code/shop/nook.toml"), "{found:?}");
-        assert_eq!(names(&chosen), ["rust"]);
-        assert!(chosen.draft.text.contains("cargo test"), "{chosen:?}");
-        assert!(!shop.path().join("nook.toml").exists());
-        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
+        assert_eq!(found, [std::path::Path::new("/code/blog")]);
     }
 
     #[test]
-    fn a_repository_that_has_a_nook_toml_is_registered_without_a_question() {
-        let home = TempHome::new();
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        shop.write("nook.toml", "");
-        let nook = nook(&home);
+    fn the_list_is_read_again_after_each_change() {
+        let shop = || name("shop");
+        for work in [
+            Work::Add("/code/shop".into(), File::LeaveOut),
+            Work::Add("/code/shop".into(), File::Write(draft())),
+            Work::Rename(shop(), "Shop".parse().unwrap()),
+            Work::Remove(shop()),
+            Work::Stop(shop(), "why".to_owned()),
+            Work::Start(shop()),
+        ] {
+            let adds = matches!(work, Work::Add(..));
+            let writes = matches!(work, Work::Add(_, File::Write(_)));
+            let (got, asked) = get(Want::Projects(work.clone()), agree);
+            let Ok(Got::Projects(changed)) = got else {
+                panic!("{work:?}: {got:?}");
+            };
+            assert_eq!(changed.projects, [(project("shop"), "Shop".to_owned())]);
+            assert_eq!(changed.added.is_some(), adds, "{work:?}");
+            assert_eq!(asked.len(), 2, "{asked:?}");
+            if let Request::AddProject { nook_toml, .. } = &asked[0] {
+                assert_eq!(nook_toml.is_some(), writes, "{work:?}");
+            }
 
-        // The file came after the user was asked about one, so nothing was agreed to.
-        let work = Work::Add(shop.path().to_owned(), File::Show(Some(Vec::new())));
-        let refused = Want::Projects(work).get(&nook).unwrap_err();
-        assert!(refused.contains("not needed anymore"), "{refused}");
-        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
-
-        let Got::Projects(done) = show(&nook, shop.path(), None) else {
-            panic!("the repository was not registered");
-        };
-        assert!(matches!(
-            done.added.unwrap().nook_toml,
-            Ok(NookToml::Kept(_))
-        ));
-        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 1);
+            // A daemon that says anything else has not done it.
+            let (got, _) = get(Want::Projects(work.clone()), |_| Response::Pong);
+            assert!(got.is_err(), "{work:?}");
+        }
+        // The answer to a start is not that to a stop.
+        let work = Work::Stop(shop(), "why".to_owned());
+        let (got, _) = get(Want::Projects(work), |_| Response::ProjectStop {
+            stop: None,
+        });
+        assert!(got.is_err());
     }
 
     #[test]
-    fn a_repository_that_is_added_has_the_file_that_was_shown_and_added_twice_is_not_added_twice() {
-        let home = TempHome::new();
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        let nook = nook(&home);
-        let Got::Offer(offer) = show(&nook, shop.path(), None) else {
-            panic!("no file was shown");
-        };
-        let text = offer.draft.text.clone();
+    fn a_file_is_shown_before_the_project_is_added() {
+        let rust = vec![Preset::named("rust").unwrap()];
+        for (presets, expected) in [(None, "go"), (Some(rust), "rust")] {
+            let (got, asked) = get(adding(File::Show(presets)), agree);
+            let Ok(Got::Offer(offer)) = got else {
+                panic!("{got:?}");
+            };
+            let names: Vec<_> = offer.presets.iter().map(|it| it.name).collect();
+            assert_eq!(names, [expected]);
+            assert_eq!(asked.len(), 1, "nothing is added: {asked:?}");
+        }
 
-        let write = Work::Add(offer.folder, File::Write(offer.draft));
-        let done = change_projects(&nook, write).unwrap();
-
-        let added = done.added.as_ref().unwrap();
-        assert_eq!(added.how, How::New);
-        assert!(
-            matches!(added.nook_toml, Ok(NookToml::Created(_))),
-            "{added:?}"
-        );
-        let written = std::fs::read_to_string(shop.path().join("nook.toml")).unwrap();
-        assert_eq!(written, text);
-        assert_eq!(labels(&done), ["shop"]);
-        assert_eq!(done.projects[0].0.name, added.project);
-
-        let again = change_projects(&nook, adding(shop.path())).unwrap();
-        assert_eq!(again.added.unwrap().how, How::Already);
-        assert_eq!(again.projects.len(), 1);
+        // A repository that needs no file is added at once.
+        let (got, _) = get(adding(File::Show(None)), |request| match request {
+            Request::ProposeProject { .. } => Response::ProjectProposed { file: None },
+            request => agree(request),
+        });
+        assert!(matches!(got, Ok(Got::Projects(it)) if it.added.is_some()));
     }
 
     #[test]
-    fn something_that_is_not_a_repository_is_refused_and_the_list_stays() {
-        let home = TempHome::new();
-        let folder = home.path().join("code/notes");
-        std::fs::create_dir_all(&folder).unwrap();
+    fn what_goes_wrong_is_said() {
+        let refuse = |_: &Request| Response::error(ErrorCode::RequestFailed, "it is busy");
+        for want in [
+            Want::Agents(name("shop")),
+            adding(File::Show(None)),
+            Want::Projects(Work::Remove(name("shop"))),
+        ] {
+            let (got, _) = get(want.clone(), refuse);
+            assert_eq!(got.unwrap_err(), "it is busy");
 
-        let refused = change_projects(&nook(&home), adding(&folder)).unwrap_err();
+            let home = TempHome::new();
+            let access = Access::new(NookDir::new(home.nook_dir()));
+            let error = want.get(&access).unwrap_err();
+            assert_eq!(error, "the daemon does not run");
+        }
+        let (got, _) = get(adding(File::LeaveOut), |request| match request {
+            Request::ListProjects { .. } => Response::error(ErrorCode::RequestFailed, "no list"),
+            request => agree(request),
+        });
+        let error = got.unwrap_err();
+        assert!(error.starts_with("It is done, but"), "{error}");
+        assert!(error.ends_with("no list"), "{error}");
+    }
 
-        assert_ne!(refused, "");
-        let registry = Registry::load(&nook(&home)).unwrap();
-        assert_eq!(registry.projects().count(), 0);
+    /// Each further handshake could stop a daemon that somebody has started since.
+    #[test]
+    fn nothing_that_the_user_asks_for_connects_to_a_daemon_of_another_version_again() {
+        let daemon = FakeDaemon::of_another_version();
+        let shop = || name("shop");
+        for want in [
+            Want::Repositories { first: None },
+            Want::Agents(shop()),
+            adding(File::Show(None)),
+            adding(File::LeaveOut),
+            Want::Projects(Work::Rename(shop(), "Shop".parse().unwrap())),
+            Want::Projects(Work::Remove(shop())),
+            Want::Daemon(Box::new(Request::ListProjects { dir: None })),
+        ] {
+            let error = want.clone().get(&daemon.access.clone()).unwrap_err();
+            let said = "nook was updated and the daemon runs another version; leave and open \
+                        nook again";
+            assert_eq!(error, said, "{want:?}");
+            assert_eq!(daemon.connections(), 1, "{want:?}");
+        }
     }
 
     #[test]
-    fn a_rename_gives_the_list_that_the_registry_has_afterwards_with_the_labels_of_the_others() {
-        let home = TempHome::new();
-        let api = TestRepo::init(home.path().join("a/api"));
-        let other = TestRepo::init(home.path().join("b/api"));
-        let nook = nook(&home);
-        let first = change_projects(&nook, adding(api.path())).unwrap();
-        let second = change_projects(&nook, adding(other.path())).unwrap();
-        assert_eq!(first.projects.len(), 1);
-        assert_eq!(labels(&second).len(), 2);
-        assert_ne!(
-            labels(&second)[0],
-            labels(&second)[1],
-            "the labels tell them apart"
-        );
-        let project = second.projects[0].0.name.clone();
-
-        let done = change_projects(&nook, Work::Rename(project, display("shop"))).unwrap();
-
-        assert_eq!(labels(&done), ["shop", "api"]);
-    }
-
-    #[test]
-    fn a_name_that_is_not_known_is_refused_when_renamed() {
-        let home = TempHome::new();
-
-        let refused = change_projects(&nook(&home), Work::Rename(name("ghost"), display("x")));
-
-        assert!(refused.is_err());
-    }
-
-    #[test]
-    fn a_project_is_not_removed_when_the_daemon_does_not_run() {
-        let home = TempHome::new();
-        let shop = TestRepo::init(home.path().join("code/shop"));
-        let nook = nook(&home);
-        let done = change_projects(&nook, adding(shop.path())).unwrap();
-        let project = done.projects[0].0.name.clone();
-
-        let refused = change_projects(&nook, Work::Remove(project)).unwrap_err();
-
-        assert!(refused.contains("daemon"), "{refused}");
-        assert_eq!(Registry::load(&nook).unwrap().projects().count(), 1);
+    fn only_the_address_of_a_page_is_opened() {
+        for url in ["/etc/passwd", "file:///etc/passwd", "-a", "ssh://host", ""] {
+            let error = open(url).unwrap_err();
+            assert_eq!(error, format!("This is not the address of a page: {url}"));
+        }
     }
 }

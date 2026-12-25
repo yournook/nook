@@ -3,6 +3,7 @@
 // One line for each feature, sorted by name.
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
+pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
 pub(crate) use super::dialogs::*;
 pub(crate) use super::earlier::*;

@@ -2,7 +2,6 @@
 //! what is chosen in it, and the text of that.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::time::SystemTime;
 
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
@@ -371,10 +370,11 @@ impl Details {
         }
     }
 
-    /// Takes in how many operations are in `file` now, and whether there were more.
-    pub(crate) fn take_count(&mut self, file: &Path, count: (usize, bool)) {
+    /// Takes in how many operations the agent of `run` has done now, and whether there were
+    /// more.
+    pub(crate) fn take_count(&mut self, run: u32, count: (usize, bool)) {
         if let Some(results) = &mut self.reading.results {
-            operations::count(&mut results.details, file, count);
+            operations::count(&mut results.details, run, count);
             self.sections = sections(results);
         }
     }
@@ -915,7 +915,7 @@ fn sections(results: &Results) -> Vec<Section> {
         all.push(changes(details, diff));
     }
     all.extend(relations::start(details));
-    let before = details.logs.iter().filter(|log| !is_gate(log));
+    let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {
         all.push(section("logs", Tone::Busy, before));
@@ -1021,18 +1021,13 @@ fn last_messages(details: &TaskDetails) -> Vec<Item> {
     .collect()
 }
 
-pub(crate) fn is_gate(log: &StepLog) -> bool {
-    let step = log.step.rsplit('/').next();
-    !matches!(step, Some("setup" | "agent" | "teardown"))
-}
-
 /// The gates of one run of the task, if any is known.
 fn gates(results: &Results, run: u32) -> Option<Section> {
     let details = &results.details;
     let running = results.running_gate.as_ref();
     let checks = || details.checks.iter().filter(|check| check.run == run);
     let unfinished = details.logs.iter().filter(|log| {
-        log.run == run && is_gate(log) && checks().all(|check| check.step != log.step)
+        log.run == run && log.is_gate() && checks().all(|check| check.step != log.step)
     });
     let not_started = { details.unfinished_checks.iter() }
         .filter(|check| check.run == run)
@@ -1640,7 +1635,7 @@ fn step(log: &StepLog) -> Item {
             ItemId::Step(log.run, log.step.clone()),
             name,
             Show::Read(Source::Log {
-                files: [log.stdout.clone(), log.stderr.clone()],
+                step: log.step.clone(),
             }),
         )
     }
@@ -1678,7 +1673,7 @@ fn patch_of(details: &TaskDetails, path: &str) -> Show {
 fn log_of(details: &TaskDetails, step: &str) -> Show {
     match details.logs.iter().find(|log| log.step == step) {
         Some(log) => Show::Read(Source::Log {
-            files: [log.stdout.clone(), log.stderr.clone()],
+            step: log.step.clone(),
         }),
         None => Show::Text("The log was deleted.".to_owned()),
     }

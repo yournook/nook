@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
+use std::io::{self, BufRead as _, BufReader, Read, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -160,7 +160,7 @@ fn text(line: &Line) -> io::Result<String> {
 /// # Errors
 ///
 /// Fails if the file cannot be read.
-pub fn count(path: &Path) -> io::Result<(usize, bool)> {
+pub(crate) fn count(path: &Path) -> io::Result<(usize, bool)> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();
     let mut is_cut = false;
@@ -181,15 +181,15 @@ pub fn count(path: &Path) -> io::Result<(usize, bool)> {
     Ok((0, is_cut))
 }
 
-/// Reads the operations in the file `path`. A line that is not whole is left out.
+/// Reads the operations in `file`. A line that is not whole is left out.
 ///
 /// # Errors
 ///
-/// Fails if the file cannot be read.
-pub fn read(path: &Path) -> io::Result<LoggedOperations> {
+/// Fails if `file` cannot be read.
+pub fn read(file: impl Read) -> io::Result<LoggedOperations> {
     let mut logged = LoggedOperations::default();
     let mut calls = HashMap::new();
-    for line in BufReader::new(File::open(path)?).split(b'\n') {
+    for line in BufReader::new(file).split(b'\n') {
         match Line::read(&line?) {
             Some(Line::Operation(operation)) => {
                 if let Some(call) = &operation.call {
@@ -211,14 +211,20 @@ pub fn read(path: &Path) -> io::Result<LoggedOperations> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::fs::{self, File};
+    use std::io;
     use std::os::unix::fs::PermissionsExt as _;
+    use std::path::Path;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::TempHome;
 
-    use super::{Line, LoggedOperation, OperationLog, TAIL, count, path, read};
+    use super::{Line, LoggedOperation, LoggedOperations, OperationLog, TAIL, count, path};
     use crate::operation::{Answer, Operation, OperationEnd};
+
+    fn read(path: &Path) -> io::Result<LoggedOperations> {
+        super::read(File::open(path)?)
+    }
 
     fn operation(call: &str) -> LoggedOperation {
         LoggedOperation {

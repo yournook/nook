@@ -37,6 +37,7 @@ use crate::view::draw;
 mod activity;
 pub(crate) mod answers;
 mod asked;
+mod daemon;
 mod design;
 mod dialogs;
 mod earlier;
@@ -360,6 +361,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         runs: 1,
         back_in_run: None,
         settled_in_run: None,
+        gate_runs_since: None,
         checks: Vec::new(),
         unfinished_checks: Vec::new(),
         limits: Vec::new(),
@@ -500,11 +502,11 @@ pub(crate) fn named(source: &Source) -> [String; 2] {
             format!("    commit {}\n\n    {}\n", commit.hash, commit.message),
             String::new(),
         ],
-        Source::Log { files } => files
-            .each_ref()
-            .map(|path| format!("the output in {}\n", path.display())),
-        Source::Operations { file } => [
-            format!("  command   operations in {}\n", file.display()),
+        Source::Log { step } => {
+            ["stdout", "stderr"].map(|stream| format!("the output in /logs/{step}.{stream}\n"))
+        }
+        Source::Operations { run } => [
+            format!("  command   operations in /logs/run-{run}/agent.operations\n"),
             String::new(),
         ],
     }

@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{Gate, Parallel, Preset, Rule};
 
 /// The file, with the name of a part in braces where the kinds of the project decide.
@@ -36,7 +38,7 @@ const ENV: &str = r#"# [env]
 # RUST_BACKTRACE = "1""#;
 
 /// A `nook.toml` that is not written yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
     /// The whole content.
     pub text: String,
@@ -44,7 +46,7 @@ pub struct Draft {
     pub has_gate: bool,
     /// The files that each worktree gets a copy of. They often have secrets, which the agent
     /// can then read.
-    pub copied: Vec<&'static str>,
+    pub copied: Vec<String>,
 }
 
 impl Draft {
@@ -162,7 +164,7 @@ pub fn draft(
     Draft {
         text,
         has_gate,
-        copied,
+        copied: copied.into_iter().map(str::to_owned).collect(),
     }
 }
 

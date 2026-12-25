@@ -282,6 +282,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     press_keys(&mut app, "w");
     let screen = text(&render(&mut app, 118, 34));
     assert!(screen.contains("1 app !"), "{screen}");
+    assert!(!screen.contains("not followed"), "{screen}");
 }
 
 #[test]

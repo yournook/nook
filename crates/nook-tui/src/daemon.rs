@@ -228,10 +228,7 @@ pub(crate) fn follow(
             let Some(end) = read(connection, access.machine.ended(), project, &tell) else {
                 return;
             };
-            told = match &end {
-                Update::Lost(reason) => Some(reason.clone()),
-                _ => None,
-            };
+            told = None;
             let is_lost = matches!(end, Update::Lost(_));
             if !tell(end) {
                 return;
@@ -344,7 +341,7 @@ fn read(
 
 #[cfg(test)]
 mod tests {
-    use std::io::ErrorKind;
+    use std::io::{ErrorKind, Write as _};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -743,6 +740,23 @@ mod tests {
         let told = receiver.try_recv().unwrap();
         let is_it = matches!(&told, Message::Daemon(7, Update::Message(it)) if *it == refusal);
         assert!(is_it, "{told:?}");
+    }
+
+    #[test]
+    fn a_message_that_nobody_can_read_is_not_told_as_the_end_of_the_connection() {
+        let (_home, listener, access) = silent_daemon();
+        let connecting = thread::spawn(move || access.connect().unwrap());
+        let (mut stream, _) = listener.accept().unwrap();
+        let welcome = serde_json::to_string(&welcome()).unwrap();
+        writeln!(stream, "{welcome}\nnonsense").unwrap();
+        let connection = connecting.join().unwrap();
+
+        let end = super::read(connection, "it ended", &name("app"), &|_| true);
+
+        let Some(Update::Lost(why)) = end else {
+            panic!("it goes on, or something else was told: {end:?}");
+        };
+        assert!(why.starts_with("expected ident"), "{why}");
     }
 
     #[test]

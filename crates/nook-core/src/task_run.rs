@@ -37,7 +37,7 @@ use crate::project::ProjectName;
 use crate::recheck;
 use crate::refs;
 use crate::resume;
-use crate::retry::Found;
+use crate::retry::{self, Found};
 use crate::start::{Start, Starts};
 use crate::stop;
 use crate::store::{EventStore, Stores};
@@ -125,7 +125,7 @@ impl TaskRun<'_> {
         let mut loaded = history.settings(&self.loaded);
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        let prompt = self.prompt(task, &history, &events)?;
+        let (prompt, if_gone) = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
@@ -170,6 +170,7 @@ impl TaskRun<'_> {
             agent,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
+            if_gone: if_gone.as_deref(),
             environment: &self.environment_of_agent(task).await?,
             logs: &self.logs(task),
             hooks: self.hooks,
@@ -220,15 +221,24 @@ impl TaskRun<'_> {
     }
 
     /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
-    /// says it on the terminal.
+    /// says it on the terminal. The second is what it is told in a new conversation if the one in
+    /// which it goes on is gone, or `None` if the user decides then.
     fn prompt(
         &self,
         task: &Task,
         history: &History,
         events: &[RecordedEvent],
-    ) -> Result<Option<String>, Error> {
+    ) -> Result<(Option<String>, Option<String>), Error> {
         let logs = self.nook.task_logs(self.project, task.id);
-        let prompt = if history.goes_on_in().is_some() {
+        let goes_on = history.goes_on_in().is_some();
+        if let Some(opening) = retry::opening::opening(task, &logs, events) {
+            return Ok(if goes_on {
+                (Some(opening.goes_on), Some(opening.starts_anew))
+            } else {
+                (Some(opening.starts_anew), None)
+            });
+        }
+        let prompt = if goes_on {
             resume::opening(task, &logs, events)
         } else {
             conversation::opening(task, &logs, events).or_else(|| history.prompt())
@@ -237,7 +247,7 @@ impl TaskRun<'_> {
             let id = task.id;
             return Err(Error::other(format!("task {id} has no recorded prompt")));
         }
-        Ok(prompt)
+        Ok((prompt, None))
     }
 
     /// Runs the checks again on the commit that the last run verified, as the

@@ -268,6 +268,31 @@
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
         "at_ms": 1700000000000
+      },
+      "retries": {
+        "rule": {
+          "max": 2,
+          "wait_ms": 60000,
+          "on": [
+            "check",
+            "agent"
+          ]
+        },
+        "had": 1,
+        "failure": "check",
+        "failing": [
+          "lint"
+        ],
+        "failing_again": "lint",
+        "failed_last": [
+          "test"
+        ],
+        "failed_twice": "test",
+        "changed_settings": true
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
       }
     },
     {
@@ -530,6 +555,31 @@
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
         "at_ms": 1700000000000
+      },
+      "retries": {
+        "rule": {
+          "max": 2,
+          "wait_ms": 60000,
+          "on": [
+            "check",
+            "agent"
+          ]
+        },
+        "had": 1,
+        "failure": "check",
+        "failing": [
+          "lint"
+        ],
+        "failing_again": "lint",
+        "failed_last": [
+          "test"
+        ],
+        "failed_twice": "test",
+        "changed_settings": true
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
       },
       "activity": {
         "last_output_ms": null,

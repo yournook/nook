@@ -108,6 +108,7 @@ impl Fixture {
                     issue_labels: config::IssueLabels::default(),
                     issue_agent: None,
                     reads_issues: false,
+                    retry: config::RetryRule::default(),
                     worktree: config::Worktree {
                         base: None,
                         setup: None,

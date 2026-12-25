@@ -37,6 +37,7 @@ pub(crate) mod samples {
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
     use crate::issue::event::samples::{sample_blockers, sample_change};
+    use crate::next_start::event::samples::sample_start_failed;
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
@@ -45,6 +46,7 @@ pub(crate) mod samples {
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
     use crate::queue::{Priority, PrioritySource};
+    use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
     use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState};
@@ -111,6 +113,8 @@ pub(crate) mod samples {
                 limit: sample_limit(),
                 at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
             }),
+            retries: sample_retries(),
+            start_failed: Some(sample_start_failed()),
             activity: None,
         }
     }

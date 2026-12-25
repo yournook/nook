@@ -273,7 +273,7 @@ impl Daemon {
     }
 
     /// Starts the queued tasks that an earlier daemon left, as far as slots are
-    /// free, pushes the tasks that pass, follows the pull requests on GitHub, finds out
+    /// free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows the pull requests on GitHub, finds out
     /// how much of a plan is used while a client shows it, and serves clients until
     /// `SIGTERM` or `SIGINT`, or until a client of a newer protocol version meets a
     /// daemon with no active task. Then it removes the socket, starts no more queued tasks,
@@ -295,6 +295,9 @@ impl Daemon {
         on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
+        // Dropping it aborts it too. A start that goes on finds the scheduler closed.
+        let mut starting = JoinSet::new();
+        starting.spawn(self.scheduler.clone().start_planned_tasks());
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

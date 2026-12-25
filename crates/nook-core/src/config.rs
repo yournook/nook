@@ -30,6 +30,7 @@ use crate::git::git;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
+pub use crate::retry::rule::{Failure, RetryRule};
 
 pub(crate) mod event;
 mod reader;
@@ -63,9 +64,9 @@ impl fmt::Display for ConfigFile {
 
 /// The settings that apply to a project, merged from both files.
 ///
-/// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], and [`Worktree`] are stored
-/// with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
-/// fields in [`crate::event`] apply to them.
+/// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], [`RetryRule`], and [`Worktree`]
+/// are stored with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules
+/// for fields in [`crate::event`] apply to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
@@ -96,6 +97,8 @@ pub struct Config {
     pub issue_agent: Option<String>,
     /// Whether Nook keeps reading the issues on its own.
     pub reads_issues: bool,
+    /// Which failures of a task Nook retries by itself, and how often.
+    pub retry: RetryRule,
     /// How task worktrees are created and prepared.
     pub worktree: Worktree,
     /// What runs in a worktree before it is removed. It has to fit the values of

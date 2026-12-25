@@ -13,6 +13,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::Error;
+use crate::config::Failure;
 use crate::error::describe_exit_code;
 use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
@@ -60,6 +61,8 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
 pub(crate) struct BeforeRun<'a> {
     /// The change that started the run.
     pub(crate) start: &'a StateChanged,
+    /// What the agent could fix by itself, if the task stopped because of that.
+    pub(crate) failure: Option<Failure>,
     pub(crate) details: TaskDetails,
     /// What the user wrote before the run that no agent got, the oldest first.
     pub(crate) undelivered: Vec<String>,
@@ -81,21 +84,22 @@ pub(crate) fn at_start<'a>(
         Event::StateChanged(change) if is_meant(change) => change,
         _ => return None,
     };
-    let reason = before
+    let stop = before
         .iter()
         .rev()
         .find_map(|recorded| match &recorded.event {
-            Event::StateChanged(change) => Some(change.reason.clone()),
+            Event::StateChanged(change) => Some(change),
             _ => None,
         });
     let stopped = Task {
         state: start.from,
-        reason: reason.unwrap_or_default(),
+        reason: stop.map_or_else(String::new, |stop| stop.reason.clone()),
         ..task.clone()
     };
     let history = History::read(before.to_vec());
     Some(BeforeRun {
         start,
+        failure: stop.and_then(|stop| stop.failure),
         undelivered: history.undelivered.prompts().to_vec(),
         details: status::describe(stopped, logs, history),
     })
@@ -316,7 +320,7 @@ pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
 }
 
 /// How a gate that did not pass ended, and where its output is.
-fn gate(details: &TaskDetails, check: &CheckReport) -> String {
+pub(crate) fn gate(details: &TaskDetails, check: &CheckReport) -> String {
     let mut line = format!("- {} {}", check.result.name, how_it_ended(&check.result));
     if let Some(log) = details.logs.iter().find(|log| log.step == check.step) {
         let (stdout, stderr) = (log.stdout.display(), log.stderr.display());

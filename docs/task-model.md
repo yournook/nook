@@ -40,7 +40,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, and `conversation_gone`.
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |
@@ -200,7 +200,8 @@ A free slot is not always a good reason to start the next task. Three more limit
 | Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
-| Running again, 1 to 5 | Yes | Through the table. Nook does not retry or clean by itself yet |
+| Running again, 1 and 3: automatic retries | Yes | Yes, in [next_start/tests.rs](../crates/nook-core/src/scheduler/next_start/tests.rs) |
+| Running again, 2, 4, and 5 | Yes | Through the table. Nook does not clean by itself yet, and nothing stops the automatic retries of a project |
 | Running again, 6: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/task/history.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).

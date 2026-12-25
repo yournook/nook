@@ -107,10 +107,11 @@ pub(crate) struct History {
 pub(crate) struct Run {
     /// Whether the user talks to the agent on a terminal.
     pub(crate) talks: bool,
-    /// Whether the user resumed the task with it.
+    /// Whether the agent goes on in its last conversation.
     resumes: bool,
-    /// Whether the user started a conversation about the task with it.
-    is_conversation: bool,
+    /// Whether its agent is told everything that the user asked for: in a conversation about the
+    /// task, and in an automatic retry.
+    tells_all: bool,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
     /// Every check that the run is to have. Empty until the first one is about to start.
@@ -318,7 +319,8 @@ impl History {
             | Event::IssueChanged(_)
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
-            | Event::StartConflicted(_) => {}
+            | Event::StartConflicted(_)
+            | Event::StartFailed(_) => {}
         }
     }
 
@@ -432,7 +434,7 @@ impl History {
         self.runs.push(Run {
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
-            is_conversation: change.starts_conversation(),
+            tells_all: change.starts_conversation() || change.auto_retry,
             ..Run::default()
         });
         let run = self.run();
@@ -492,7 +494,7 @@ impl History {
         };
         let asked = last.asked().map(str::to_owned);
         let is_first = asked.as_deref() == self.first_prompt();
-        let has_all = run.resumes || run.is_conversation || (asked.is_some() && !is_first);
+        let has_all = run.resumes || run.tells_all || (asked.is_some() && !is_first);
         self.undelivered
             .tell(|prompt| has_all || asked.as_deref() == Some(prompt));
     }
@@ -539,7 +541,7 @@ impl History {
         agent_in(self.config.as_ref(), name.or(self.agent())?)
     }
 
-    /// Whether the user resumed the task with the last run.
+    /// Whether the agent of the last run goes on in the conversation before.
     fn resumes(&self) -> bool {
         self.runs.last().is_some_and(|run| run.resumes)
     }

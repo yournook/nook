@@ -83,6 +83,16 @@
 # low_label = "priority: low"
 # agent = "claude"
 
+# Nook runs a task again by itself if a gate failed ("check"), the agent failed ("agent"),
+# or the agent ran out of time ("timeout"), at most `max` times for each task. It waits
+# before the first retry, and twice as long before each next one. If the same gate fails
+# twice in a row, it stops and leaves the task to you. Each retry costs another run of the
+# agent, and 0 turns them off. A task keeps the settings that it started with.
+[retry]
+max = 1
+# wait = "1m"
+# on = ["check", "agent", "timeout"]
+
 # Each task runs in a worktree of its own, on a new branch.
 [worktree]
 # The branch that a new task starts from. Without this key, the default branch.

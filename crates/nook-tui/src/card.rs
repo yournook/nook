@@ -4,7 +4,7 @@
 use std::time::SystemTime;
 
 pub(crate) use nook_client::text::age;
-use nook_client::text::{WAITS_FOR_YOU, quiet};
+use nook_client::text::{WAITS_FOR_YOU, next_start, quiet};
 use nook_core::dependency;
 use nook_core::note::NOTE_LEFT;
 use nook_core::pull_request::Readiness;
@@ -35,7 +35,8 @@ pub(crate) struct Standing {
     /// passed needs the user as long as its pull request does or a task that it started
     /// from has other changes now, one that runs as long as
     /// its agent waits for them, and one that waits as long as it is behind a task that was
-    /// dropped or cleaned, or as long as the changes that it needs conflict.
+    /// dropped or cleaned, or as long as the changes that it needs conflict. One that failed
+    /// does not, as long as Nook is to start it again by itself.
     pub(crate) group: Option<Group>,
     /// The three states of a task that works share one, and its card says which of them it
     /// is. Color is never the only difference.
@@ -107,6 +108,14 @@ impl Standing {
             TaskState::Merged => (None, "✓", Mauve, ["✓", gates, approved]),
             TaskState::Cleaned | TaskState::Dropped => (None, "-", Dim, ["·", "·", "·"]),
         };
+        // Nook goes on with it by itself, so nobody has to do anything.
+        let (group, steps) = match overview.next_start() {
+            Some(_) => (
+                Some(Queued),
+                steps.map(|it| if it == "?" { "·" } else { it }),
+            ),
+            None => (group, steps),
+        };
         let mark_of = |symbol| match symbol {
             "▸" => Mark::Runs,
             symbol => Mark::Still(symbol),
@@ -170,7 +179,7 @@ pub(crate) fn reason(overview: &Task, now: SystemTime) -> String {
 /// The [`reason`] in two parts, with the number of the pull request in it only if
 /// `names_pull_request`. A card leaves it out where its steps show it. The second part is
 /// what says the most in little room: how long the task has been quiet, such as
-/// ` · quiet 4m`, or the task that a gate waits for.
+/// ` · quiet 4m`, the task that a gate waits for, or when Nook retries the task.
 fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) -> (String, String) {
     let quiet =
         || quiet(overview.activity, now).map_or_else(String::new, |quiet| format!(" · {quiet}"));
@@ -198,8 +207,16 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
             None => overview.reason.clone(),
         },
         // Why it stopped comes first. The details have the note.
-        TaskState::Failed | TaskState::Error if overview.note.is_some() => {
-            format!("note · {}", overview.reason)
+        TaskState::Failed | TaskState::Error => {
+            let note = overview.note.as_ref().map(|_| "note".to_owned());
+            let not_started = overview.start_failed.as_ref().map(ToString::to_string);
+            let reason = Some(overview.reason.clone());
+            let said: Vec<_> = { [note, not_started, reason].into_iter() }
+                .flatten()
+                .collect();
+            let next = overview.next_start().map(|next| next_start(next, now));
+            let end = next.map_or_else(String::new, |next| format!(" · {next}"));
+            return (said.join(" · "), end);
         }
         TaskState::Waiting => match overview.open_conflict() {
             Some(conflict) => conflict.to_string(),
@@ -213,11 +230,7 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         TaskState::Queued => { overview.turn.as_deref() }
             .and_then(Turn::same_files_hold)
             .map_or_else(|| overview.reason.clone(), |hold| hold.to_string()),
-        TaskState::Failed
-        | TaskState::Error
-        | TaskState::Cleaned
-        | TaskState::Dropped
-        | TaskState::Merged => overview.reason.clone(),
+        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
         TaskState::Passed => passed_reason(overview, now, names_pull_request),
     };
     (text, String::new())
@@ -488,9 +501,10 @@ pub(crate) fn draw(
 #[cfg(test)]
 mod tests {
     use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-    use nook_core::event::{PullRequest, PushFailed};
+    use nook_core::event::{PullRequest, PushFailed, StartFailed};
     use nook_core::issue::Issue;
     use nook_core::issue::known::IssueRef;
+    use nook_core::next_start::StartReason;
     use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
     use nook_core::transition::{Trigger, transitions};
 
@@ -619,6 +633,43 @@ mod tests {
         }
         let without = task(7, TaskState::Failed, "exit code 1", 1);
         assert_eq!(reason(&without, now()), "exit code 1");
+    }
+
+    #[test]
+    fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
+        let planned = failed_with_retries(0, None);
+        assert_eq!(Standing::of(&planned).group, Some(Group::Queued));
+        assert_eq!(Standing::of(&planned).mark, Mark::Still("✗"));
+        assert_eq!(steps(&planned), "✓agent ✗gates ·you ·PR");
+        assert_eq!(reason(&planned, now()), "test: exit code 1 · retry in 40s");
+        assert_eq!(fit_reason(&planned, now(), 14, true), "retry in 40s");
+        let error = Task {
+            state: TaskState::Error,
+            ..planned.clone()
+        };
+        assert_eq!(Standing::of(&error).group, Some(Group::Queued));
+
+        for left in [
+            failed_with_retries(2, None),
+            failed_with_retries(1, Some("test")),
+        ] {
+            assert_eq!(Standing::of(&left).group, Some(Group::NeedsYou));
+            assert_eq!(steps(&left), "✓agent ✗gates ?you ·PR");
+            assert_eq!(reason(&left, now()), "test: exit code 1");
+        }
+
+        let not_started = Task {
+            start_failed: Some(StartFailed {
+                why: StartReason::AutoRetry,
+                detail: "no agent".to_owned(),
+            }),
+            ..planned
+        };
+        assert_eq!(Standing::of(&not_started).group, Some(Group::NeedsYou));
+        assert_eq!(
+            reason(&not_started, now()),
+            "no retry yet: no agent · test: exit code 1"
+        );
     }
 
     #[test]

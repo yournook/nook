@@ -184,6 +184,7 @@ mod tests {
             forbid: nook_shell::Rules::default(),
             risk: Vec::new(),
             auto_pull_request: true,
+            retry: crate::config::RetryRule::default(),
             worktree: worktree(copy),
             env: Vec::new(),
         })

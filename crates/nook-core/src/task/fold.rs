@@ -12,6 +12,8 @@ use crate::event::{
     CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
+use crate::refs;
+use crate::retry::auto::AutoRetries;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -110,6 +112,8 @@ impl Task {
             given_title: created.title,
             note: None,
             stopped_at_limit: None,
+            retries: AutoRetries::default(),
+            start_failed: None,
             activity: None,
         }
     }
@@ -135,6 +139,7 @@ impl Task {
                 self.leave_check();
                 let passed = result.outcome == CheckOutcome::Passed;
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
+                self.retries.note_result(result);
             }
             Event::CommitRecorded(recorded) => {
                 self.update_conflict
@@ -162,6 +167,13 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
+            Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
+            Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
+            Event::RefsChanged(changed) => {
+                if changed.changes.iter().any(|it| refs::stops(it, self)) {
+                    self.retries.note_changed_settings();
+                }
+            }
             Event::Rescheduled(rescheduled) => {
                 self.priority = rescheduled.priority;
                 if rescheduled.sets_priority {
@@ -187,14 +199,12 @@ impl Task {
             | Event::ProcessesLeft(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
-            | Event::RefsChanged(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
             | Event::IssueOpened(_)
-            | Event::ConfigRecorded(_)
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
@@ -210,6 +220,7 @@ impl Task {
         self.previous_state = Some(self.state);
         self.state = TaskState::Error;
         self.reason = reason;
+        self.retries.lose_state();
     }
 
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
@@ -237,6 +248,8 @@ impl Task {
             self.previous_state = Some(change.previous_state());
         }
         self.push_failed = None;
+        self.start_failed = None;
+        self.retries.change_state(change);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {
@@ -492,10 +505,11 @@ mod tests {
                 outcome,
                 ..sample_result()
             };
-            let expected = Task {
+            let mut expected = Task {
                 checks_passed: Some(passed),
                 ..none.clone()
             };
+            expected.retries.note_result(&result);
             assert_eq!(after(&before, Event::CheckResult(result)), expected);
         }
     }

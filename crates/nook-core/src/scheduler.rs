@@ -24,6 +24,8 @@
 //! the event store decides both; the scheduler only wakes the waiting clients
 //! and passes the interruption to the step that runs.
 //!
+//! A task that failed can start again by itself, see `next_start.rs`.
+//!
 //! A task that has passed is pushed and gets its pull request, see `push.rs`. The pull
 //! requests of the tasks are followed on GitHub, see `follow.rs`, and merged or closed there
 //! when the user says so, see `end.rs`.
@@ -41,6 +43,7 @@ mod fix;
 mod follow;
 mod interrupt;
 mod issue;
+mod next_start;
 mod note_issue;
 mod plan_issues;
 mod project;
@@ -125,6 +128,8 @@ struct Inner {
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
+    /// Wakes the one that starts tasks by itself: one may have failed, or a project started.
+    to_start: Notify,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
@@ -243,6 +248,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
+            to_start: Notify::new(),
             restart: Notify::new(),
             issues: Mutex::new(()),
         }))
@@ -427,6 +433,7 @@ impl Scheduler {
         }
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
+        self.0.to_start.notify_one();
         let started = self.until_store_works(
             task.id,
             "could not start the queued tasks of the project",

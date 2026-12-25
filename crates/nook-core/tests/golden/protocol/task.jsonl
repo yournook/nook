@@ -137,7 +137,20 @@
       3
     ]
   },
-  "activity": null
+  "activity": null,
+  "auto_retries": {
+    "had": 1,
+    "left": 1,
+    "same_gate": "test"
+  },
+  "next_start": {
+    "at_ms": 1700000060123,
+    "why": "auto_retry"
+  },
+  "start_failed": {
+    "why": "auto_retry",
+    "detail": "the worktree is gone"
+  }
 }
 {
   "type": "interrupt_requested"
@@ -409,5 +422,32 @@
     "to": "error",
     "reason": "daemon stopped unexpectedly",
     "agent_in_doubt": true
+  }
+}
+{
+  "type": "event",
+  "seq": 35,
+  "task": 7,
+  "recorded_at_ms": 1700000000035,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "error",
+    "reason": "it timed out",
+    "failure": "timeout"
+  }
+}
+{
+  "type": "event",
+  "seq": 36,
+  "task": 7,
+  "recorded_at_ms": 1700000000036,
+  "kind": "state_changed",
+  "data": {
+    "from": "error",
+    "to": "queued",
+    "reason": "retried automatically",
+    "resumes": true,
+    "auto_retry": true
   }
 }

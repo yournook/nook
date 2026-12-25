@@ -42,10 +42,12 @@ impl Scheduler {
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
                 check_state(task.state).map_err(|why| refuse(task, &why))?;
-                let retry = go_on(task, history, config, prompt.clone())?;
+                let talks = history.was_created_to_talk();
+                let retry = go_on(task, history, config, prompt.clone(), talks)?;
+                let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
                 Ok(Again {
                     reason: "the user resumed the task".to_owned(),
-                    runs: Runs::Agent(retry, (Trigger::Resume, Trigger::ResumeAtLimit)),
+                    runs: Runs::Agent(retry, triggers, true),
                 })
             })
         })
@@ -53,14 +55,15 @@ impl Scheduler {
     }
 }
 
-/// The run in which the agent of `task` goes on in its last conversation, with `prompt`.
-fn go_on(
+/// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks`
+/// says whether the user talks to it.
+pub(super) fn go_on(
     task: &Task,
     history: &History,
     config: &Config,
     prompt: Option<String>,
+    talks: bool,
 ) -> Result<Retry, Error> {
-    let talks = history.was_created_to_talk();
     let is_blank = { prompt.as_deref() }.is_some_and(|prompt| prompt.trim().is_empty());
     if is_blank && !talks {
         return Err(Error::other("the prompt is empty"));
@@ -139,7 +142,8 @@ mod tests {
         }
         let history = History::read(recorded(events));
         prompts.map(|prompt| {
-            let run = go_on(&task, &history, &loaded.config, prompt.map(str::to_owned));
+            let prompt = prompt.map(str::to_owned);
+            let run = go_on(&task, &history, &loaded.config, prompt, true);
             let run = run.map_err(|error| error.to_string())?;
             assert!(run.interactive);
             Ok(run.prompt)

@@ -622,9 +622,9 @@ mod tests {
 
     use nook_agent::Kind;
     use nook_test_support::{
-        OTHER_AGENT, TempHome, TestRepo, run_until_stopped, wait_until_exists,
+        OTHER_AGENT, TempHome, TestRepo, is_live_process, run_until_stopped, wait_until_exists,
     };
-    use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+    use rustix::process::{Pid, Signal, kill_process};
     use tokio::sync::{mpsc, oneshot, watch};
     use tokio::time::sleep;
 
@@ -812,7 +812,7 @@ mod tests {
 
         /// Whether the process runs whose ID is in the file `name`.
         fn runs(&self, name: &str) -> bool {
-            test_kill_process(self.pid_in(name)).is_ok()
+            is_live_process(self.pid_in(name).as_raw_nonzero().get().unsigned_abs())
         }
 
         fn pid_in(&self, name: &str) -> Pid {

@@ -3,6 +3,7 @@
 pub(crate) mod event;
 pub(crate) mod fold;
 pub(crate) mod history;
+mod lost_conversation;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -25,6 +26,8 @@ use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
+
+pub use lost_conversation::BeforeResume;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -321,6 +324,11 @@ pub struct Task {
     /// The state before the current one, or `None` for a task that has only
     /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
+    /// What it was when the user resumed it, as long as that run goes on, and after it if the
+    /// conversation to go on in was gone. [`Task::verdict_state`] and [`Task::rejection`] say
+    /// what that means.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_resume: Option<Box<BeforeResume>>,
     /// The check that runs now, if one does. Only a Verifying task has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub running_check: Option<CheckStarted>,
@@ -463,9 +471,9 @@ impl Task {
     /// needs. [`crate::fix`] says what.
     #[must_use]
     pub fn can_be_fixed(&self) -> bool {
-        match self.state {
+        match self.verdict_state() {
             TaskState::NeedsReview | TaskState::Passed if self.update_conflict.is_some() => true,
-            TaskState::Failed => self.previous_state != Some(TaskState::NeedsReview),
+            TaskState::Failed => self.rejection().is_none(),
             TaskState::Passed => {
                 let problems = self.pull_request_problems();
                 let fixes = |problem: &Problem| {
@@ -527,6 +535,7 @@ pub(crate) mod samples {
             running_check: None,
             waiting_check: None,
             previous_state: None,
+            before_resume: None,
             commit: None,
             pull_request: None,
             pull_request_status: None,

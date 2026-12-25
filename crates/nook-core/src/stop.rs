@@ -57,13 +57,16 @@ impl fmt::Display for Stop {
 }
 
 /// Whether an agent or a gate runs because of `event`. An agent that ended leaves its changes
-/// to be committed, so its task still gets to Verifying, where each gate waits.
+/// to be committed, so its task still gets to Verifying, where each gate waits. There the gates
+/// that a restarted daemon is to run again wait too.
 pub(crate) fn lets_start(event: &Event) -> bool {
     match event {
         Event::TaskCreated(created) => created.state.is_active(),
         Event::StateChanged(change) => match change.to {
             TaskState::Preparing | TaskState::Running => true,
-            TaskState::Verifying => change.from != TaskState::Running,
+            TaskState::Verifying => {
+                !matches!(change.from, TaskState::Running | TaskState::Verifying)
+            }
             _ => false,
         },
         Event::CheckStarted(_) => true,

@@ -19,7 +19,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::worktree::{DropOutcome, Ended};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::action::{Action, was_rejected};
+use crate::action::Action;
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::card::needs_you;
@@ -570,19 +570,25 @@ impl App {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action == Action::Update && !overview.may_need_update() {
                 format!("Task {id} has the last changes of the tasks that it needs.")
-            } else if action.is_allowed_in(state) {
+            } else if !action.is_allowed_in(state) {
+                format!("Task {id} is {state}, so it cannot be {done}.")
+            } else if overview.rejection().is_some() {
                 format!("You rejected task {id}, so it cannot be {done}.")
             } else {
-                format!("Task {id} is {state}, so it cannot be {done}.")
+                let before = overview.verdict_state();
+                format!(
+                    "Task {id} was {before} before its conversation was gone, so it cannot be \
+                     {done}."
+                )
             };
             self.bottom = Bottom::Wrong(why);
             return;
         }
-        let first = match &overview.prompt {
-            Some(_) if action == Action::Retry && was_rejected(overview) => {
-                format!("The last attempt was rejected: {}", overview.reason)
+        let first = match (&overview.prompt, overview.rejection()) {
+            (Some(_), Some(reason)) if action == Action::Retry => {
+                format!("The last attempt was rejected: {reason}")
             }
-            Some(_) if action == Action::Retry && overview.stopped_at_limit.is_some() => {
+            (Some(_), _) if action == Action::Retry && overview.stopped_at_limit.is_some() => {
                 AFTER_LIMIT.to_owned()
             }
             _ => String::new(),
@@ -4127,6 +4133,24 @@ mod tests {
                 let added = "The last attempt was rejected: too slow!";
                 assert_eq!(prompt.as_deref(), Some(added));
             }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn dropping_a_rejected_task_does_not_repeat_the_rejection() {
+        let mut overview = task(1, TaskState::Failed, "too slow", 1);
+        overview.previous_state = Some(TaskState::NeedsReview);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        type_keys(&mut app, "D");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("Drop task 1?"), "{shown}");
+        assert!(!shown.contains("The last attempt was rejected"), "{shown}");
+
+        press(&mut app, KeyCode::Enter);
+        match only_request(&mut app).2 {
+            Request::DropTask { note, .. } => assert_eq!(note, None),
             other => panic!("{other:?}"),
         }
     }

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::check::{self, CheckRun};
+use nook_core::check::{self, CheckRun, EarlierChecks};
 use nook_core::config::{self, Config, LoadedConfig, OnFail};
 use nook_core::environment::Environment;
 use nook_core::event::{
@@ -159,8 +159,22 @@ impl Fixture {
         earlier: &[CheckReport],
         goes_on: bool,
     ) -> Task {
+        let earlier = EarlierChecks {
+            counted: earlier,
+            interrupted: &[],
+        };
+        self.run_after_all(checks, earlier, goes_on).await
+    }
+
+    /// Like [`run_after`](Self::run_after), also after interrupted checks.
+    async fn run_after_all(
+        &mut self,
+        checks: &[config::Gate],
+        earlier: EarlierChecks<'_>,
+        goes_on: bool,
+    ) -> Task {
         self.config.config.gates = checks.to_vec();
-        let (logs, goes_on_from) = if earlier.is_empty() {
+        let (logs, goes_on_from) = if earlier.counted.is_empty() {
             (self.logs.clone(), None)
         } else {
             (self.logs.join("run-2"), goes_on.then_some(1))
@@ -697,6 +711,116 @@ async fn a_check_that_finished_after_it_was_stopped_does_not_get_the_files() {
 }
 
 #[tokio::test]
+async fn an_interrupted_check_leaves_its_files_and_the_run_before_its_result() {
+    let mut fixture = Fixture::new();
+    for run in ["", "run-2/"] {
+        let files = fixture.logs.join(format!("{run}check-2.files"));
+        std::fs::create_dir_all(files).unwrap();
+    }
+    let checks = [
+        check("first", "echo first >> log"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+    let counted = [
+        fixture.earlier(1, "echo first >> log", CheckOutcome::Passed),
+        fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut),
+    ];
+    // Run 2 had begun with them when the daemon stopped.
+    let interrupted = counted.clone().map(|check| CheckReport {
+        run: 2,
+        step: format!("run-2/{}", check.step),
+        ..check
+    });
+    let earlier = EarlierChecks {
+        counted: &counted,
+        interrupted: &interrupted,
+    };
+
+    fixture.run_after_all(&checks, earlier, true).await;
+
+    let stopped = fixture.logs.join("run-2/check-2.files");
+    assert_eq!(fixture.log(), format!("stopped: {}\n", stopped.display()));
+    let kept: Vec<_> = { fixture.results().into_iter() }
+        .map(|result| result.taken_from)
+        .collect();
+    assert_eq!(kept, [Some(1), None]);
+}
+
+#[tokio::test]
+async fn only_a_result_that_counts_ends_the_use_of_the_files_from_before_it() {
+    use CheckOutcome::{Failed, Passed, TimedOut};
+    /// The run of a check, and how it ended. Only run 4 left no files.
+    type Ended = (u32, CheckOutcome, Option<i32>);
+    let timed_out = |run| (run, TimedOut, None);
+    let passed = |run| (run, Passed, Some(0));
+    let cases: [(&[Ended], &[Ended], Option<u32>); 9] = [
+        (&[timed_out(1)], &[passed(2)], Some(1)),
+        (&[timed_out(1)], &[(2, Failed, Some(1))], Some(1)),
+        (&[timed_out(1)], &[(2, Failed, None)], Some(1)),
+        (&[timed_out(1)], &[timed_out(4)], Some(1)),
+        (&[timed_out(1)], &[timed_out(2), timed_out(3)], Some(3)),
+        (&[], &[timed_out(1), passed(1)], Some(1)),
+        (&[timed_out(1), passed(2)], &[passed(3)], None),
+        (&[timed_out(1), (2, Failed, None)], &[passed(3)], None),
+        // The interrupted checks of a run ended before the one that counts.
+        (&[passed(2)], &[timed_out(2)], None),
+    ];
+    let checks = [
+        check("first", "true"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+
+    for (counted, interrupted, files_of) in cases {
+        for goes_on in [false, true] {
+            let mut fixture = Fixture::new();
+            let step = |run| match run {
+                1 => "check-2".to_owned(),
+                run => format!("run-{run}/check-2"),
+            };
+            let files = |run| fixture.logs.join(format!("{}.files", step(run)));
+            for run in [1, 2, 3] {
+                std::fs::create_dir_all(files(run)).unwrap();
+            }
+            let reports = |ended: &[Ended]| -> Vec<CheckReport> {
+                let reports = ended.iter().map(|&(run, outcome, exit_code)| {
+                    let mut report = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, outcome);
+                    report.result.exit_code = exit_code;
+                    (report.run, report.step) = (run, step(run));
+                    report
+                });
+                reports.collect()
+            };
+            let shown = files_of.map(|run| files(run).display().to_string());
+            let shown = shown.unwrap_or("unset".to_owned());
+            let (before, stopped) = (reports(counted), reports(interrupted));
+            let earlier = EarlierChecks {
+                counted: &before,
+                interrupted: &stopped,
+            };
+
+            fixture.run_after_all(&checks, earlier, goes_on).await;
+
+            let case = format!("{counted:?}, {interrupted:?}, goes on: {goes_on}");
+            assert_eq!(fixture.log(), format!("stopped: {shown}\n"), "{case}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_result_of_an_interrupted_check_is_never_kept() {
+    let mut fixture = Fixture::new();
+    let checks = [check("first", "echo first >> log"), check("second", "true")];
+    let earlier = EarlierChecks {
+        counted: &[fixture.earlier(2, "true", CheckOutcome::TimedOut)],
+        interrupted: &[fixture.earlier(1, "echo first >> log", CheckOutcome::Passed)],
+    };
+
+    fixture.run_after_all(&checks, earlier, true).await;
+
+    assert_eq!(fixture.log(), "first\n");
+}
+
+#[tokio::test]
 async fn a_check_past_its_timeout_is_stopped_and_the_next_one_runs() {
     let mut fixture = Fixture::new();
     let mut slow = check("slow", &format!("{0} & {0}", run_until_stopped()));
@@ -848,7 +972,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
             logs: &fixture.logs,
             diff: &fixture.diff,
             changes: &fixture.changes,
-            earlier: &[],
+            earlier: EarlierChecks::default(),
             task_logs: &fixture.logs,
             goes_on_from: None,
             line: &Line::default(),

@@ -777,7 +777,8 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         }
         TaskState::Passed => return ("ready", next_for_pull_request(overview)),
         TaskState::Failed if overview.can_be_fixed() => ("failed", "fix and talk go back"),
-        TaskState::Failed => ("rejected by you", again),
+        TaskState::Failed if overview.rejection().is_some() => ("rejected by you", again),
+        TaskState::Failed => ("failed", again),
         TaskState::Error => ("stopped", again),
         TaskState::Cleaned => ("cleaned", ""),
         TaskState::Dropped => ("dropped", "retry goes on from its branch"),

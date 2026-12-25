@@ -17,6 +17,11 @@ def State.active : State → Bool
   | .preparing | .running | .verifying => true
   | _ => false
 
+/-- Whether a person is done with the task, as `TaskState::is_closed` in the code. -/
+def State.closed : State → Bool
+  | .cleaned | .dropped | .merged => true
+  | _ => false
+
 /-- Whether a task that depends on one in this state may start. -/
 def State.meetsDependency : State → Bool
   | .passed | .merged => true
@@ -34,6 +39,15 @@ structure Entry where
   talks : Bool
   /-- Whether the task has ever been Preparing. Only the proofs need it. -/
   started : Bool
+  /-- How often Nook has retried the task by itself. Nothing sets it back. -/
+  autoRetries : Nat := 0
+  /-- How often Nook may do so. It is 0 until a rule says something else. -/
+  retryLimit : Nat := 0
+  /-- Whether the last run is an automatic retry, also while it waits for its start. -/
+  automatic : Bool := false
+  /-- Whether a person is asked whether to retry the task, because the conversation that it was to
+  go on with is gone. -/
+  asks : Bool := false
   deriving DecidableEq, Repr
 
 structure Project where
@@ -41,6 +55,8 @@ structure Project where
   stopped : Bool
   /-- `max_parallel` in `nook.toml`. -/
   limit : Nat
+  /-- Whether the automatic retries are stopped, while everything else goes on. -/
+  retriesStopped : Bool := false
   deriving DecidableEq, Repr
 
 inductive ProjectEvent where
@@ -58,6 +74,15 @@ inductive ProjectEvent where
   | resume
   /-- `max_parallel` changed. -/
   | setLimit (limit : Nat)
+  /-- A rule says how often Nook may retry the task `id` by itself. -/
+  | setRetryLimit (id limit : Nat)
+  /-- The automatic retries of the project are stopped, by a person or by Nook. -/
+  | stopRetries
+  /-- A person allows them again. Nothing else causes this event. -/
+  | allowRetries
+  /-- Cleaning removes what the task `id` has on the disk. If the task is not closed, it also
+  becomes Cleaned, which is an event of its own. -/
+  | remove (id : Nat)
   deriving DecidableEq, Repr
 
 def Project.empty (limit : Nat) : Project := { tasks := [], stopped := false, limit }
@@ -87,27 +112,66 @@ def Project.mayEnter (project : Project) (dependencies : List Nat) (talks : Bool
   (after = .preparing ∨ (before = some .waiting ∧ after = .queued) →
     project.met dependencies = true)
   -- No preparation, agent, or recheck starts while the project is stopped. What an agent that
-  -- has ended did may still be committed, and its gates wait.
-  ∧ (after = .preparing ∨ after = .running ∨ (after = .verifying ∧ before ≠ some .running) →
+  -- has ended did may still be committed, and its gates wait. So do those that a restarted daemon
+  -- is to run again.
+  ∧ (after = .preparing ∨ after = .running
+      ∨ (after = .verifying ∧ before ≠ some .running ∧ before ≠ some .verifying) →
     project.stopped = false)
   -- What starts needs a free slot, unless it is a conversation.
   ∧ (after.active = true → before.any State.active = false →
     talks = true ∨ project.slotsTaken < project.limit)
 
 /-- Whether the run that the task is in after the event is a conversation. A recheck and an
-update have no agent, so they are none, also after a conversation. -/
+update have no agent, so they are none, also after a conversation. If Nook lets a task that has
+ended run again by itself, there may be nobody to talk to. -/
 def Entry.talksAfter (entry : Entry) : Event → Bool
   | .trigger .talk => true
-  | .trigger .retry | .trigger .retryAtLimit => entry.createdToTalk
-  | .trigger .fix | .trigger .fixAtLimit | .trigger .recheck | .trigger .update => false
+  | .trigger .retry | .trigger .retryAtLimit | .trigger .resume | .trigger .resumeAtLimit =>
+    entry.createdToTalk
+  | .trigger .fix | .trigger .fixAtLimit | .trigger .recheck | .trigger .update
+  | .trigger .autoRetry | .trigger .autoRetryAtLimit | .trigger .conditionMetAtLimit => false
+  | .trigger .conditionMet => entry.talks && !entry.task.state.ended
   | _ => entry.talks
+
+/-- Whether Nook retries a task by itself. A task that goes on when the limit of the plan is over
+is none that is retried. -/
+def Event.isAutoRetry : Event → Bool
+  | .trigger .autoRetry | .trigger .autoRetryAtLimit => true
+  | _ => false
+
+/-- Whether the run that the task is in after the event is an automatic retry. The limit of the
+plan only interrupts a run, so the one after it is what that one was. -/
+def Entry.automaticAfter (entry : Entry) (event : Event) : Bool :=
+  event.isAutoRetry
+  || (entry.automatic
+    && (!entry.task.state.ended || event = .trigger .conditionMet
+      || event = .trigger .conditionMetAtLimit))
 
 /-- The entry after `event` made `after` of its task. -/
 def Entry.move (entry : Entry) (event : Event) (after : Task) : Entry :=
   { entry with
     task := after
     talks := entry.talksAfter event
-    started := entry.started || after.state = .preparing }
+    started := entry.started || after.state = .preparing
+    autoRetries := entry.autoRetries + event.isAutoRetry.toNat
+    automatic := entry.automaticAfter event
+    asks := event = .trigger .conversationGone }
+
+/-- What Nook looks at before it retries the task by itself, and once more before such a retry
+starts from the queue. `after` is the state that the task gets. -/
+def Project.mayRetry (project : Project) (entry : Entry) (event : Event) (after : State) : Prop :=
+  (event.isAutoRetry = true →
+    project.stopped = false ∧ project.retriesStopped = false ∧ entry.asks = false
+    ∧ entry.autoRetries < entry.retryLimit)
+  ∧ (entry.automaticAfter event = true → after = .preparing → project.retriesStopped = false)
+
+/-- Whether cleaning may remove what the task has on the disk. The table says it: the task is
+closed, or it may be cleaned and there is nothing to approve. -/
+def Entry.mayBeRemoved (entry : Entry) : Bool :=
+  (entry.task.state.closed
+    || ((next (some entry.task.state) .clean).isSome
+      && (next (some entry.task.state) .approve).isNone))
+  && !entry.asks
 
 def Project.put (project : Project) (id : Nat) (entry : Entry) : Project :=
   { project with tasks := project.tasks.set id entry }
@@ -129,6 +193,7 @@ def Step (before : Project) (event : ProjectEvent) (after : Project) : Prop :=
       ∧ step entry.task event = some task
       ∧ before.mayEnter entry.dependencies (entry.talksAfter event) (some entry.task.state)
           task.state
+      ∧ before.mayRetry entry event task.state
       ∧ after = before.put id (entry.move event task)
   | .gateStarts id => ∃ entry,
       before.tasks[id]? = some entry
@@ -148,6 +213,15 @@ def Step (before : Project) (event : ProjectEvent) (after : Project) : Prop :=
   | .stop => after = { before with stopped := true }
   | .resume => after = { before with stopped := false }
   | .setLimit limit => after = { before with limit }
+  | .setRetryLimit id limit => ∃ entry,
+      before.tasks[id]? = some entry
+      ∧ after = before.put id { entry with retryLimit := limit }
+  | .stopRetries => after = { before with retriesStopped := true }
+  | .allowRetries => after = { before with retriesStopped := false }
+  | .remove id => ∃ entry,
+      before.tasks[id]? = some entry
+      ∧ entry.mayBeRemoved = true
+      ∧ after = before
 
 /-- Whether the events may happen one after the other, and make `after` of the project. -/
 def Steps (before : Project) : List ProjectEvent → Project → Prop

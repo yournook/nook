@@ -157,6 +157,10 @@ pub struct TaskDetails {
     /// there is one. Only the daemon needs it, to plan a fix.
     #[serde(skip)]
     pub update_conflict: Option<Box<UpdateConflict>>,
+    /// The state that says what may be done with the commit, if it is not that of the task, see
+    /// [`Task::verdict_state`]. Only the daemon needs it, to plan a fix.
+    #[serde(skip)]
+    pub other_verdict: Option<TaskState>,
     /// The steps of every run that left something running, in the order in which they
     /// ended.
     pub left_running: Vec<LeftRunning>,
@@ -435,8 +439,8 @@ pub struct LeftRunning {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepLog {
     /// `setup`, `agent`, or `check-<number>` in the first run, and the same after
-    /// `run-<run>/` in a later one. Unique among the steps of the
-    /// task.
+    /// `run-<run>/` in a later one. If a restarted daemon ran the checks of the run again,
+    /// theirs is `pass-<pass>/check-<number>`. Unique among the steps of the task.
     pub step: String,
     /// The run that the step belongs to, counted from 1.
     pub run: u32,
@@ -496,6 +500,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
         update_conflict: task.update_conflict.clone(),
+        other_verdict: Some(task.verdict_state()).filter(|&state| state != task.state),
         issue: task.issue.clone(),
         issue_change: task.issue_change.clone(),
         runs,
@@ -564,7 +569,16 @@ fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>,
         let ended: Vec<_> = ended.map(|check| &check.result).collect();
         // Only the last run can still be going on.
         let current = (number == history.run()).then_some(task);
-        let files = task_log::existing(&task_log::run_dir(logs, number));
+        let dir = task_log::run_dir(logs, number);
+        let checks = run.check_logs(&dir);
+        let mut files = task_log::existing(&dir);
+        if checks != dir {
+            // The logs of the checks that were interrupted stay, but say nothing about these.
+            files.retain(|log| !matches!(log.step, Step::Check(_)));
+            let at = files.iter().position(|log| log.step == Step::Teardown);
+            let at = at.unwrap_or(files.len());
+            files.splice(at..at, task_log::existing(&checks));
+        }
         all_unfinished.extend(unfinished_checks(number, run, &ended, &files, current));
         let state = current.map(|task| task.state);
         let files = files.into_iter();
@@ -606,7 +620,7 @@ fn unfinished_checks(
     let planned = (1..).zip(&run.planned).skip(ended.len());
     planned
         .map(|(position, check)| UnfinishedCheck {
-            step: task_log::step_id(number, &task_log::check_step(position)),
+            step: task_log::step_id(number, &run.check_step(position)),
             run: number,
             name: check.name.clone(),
             state: state_of(position, check.on_fail),
@@ -650,7 +664,11 @@ fn step_log(
         // The task is closed right after it.
         Step::Teardown => (Some("teardown"), state.is_none_or(TaskState::is_closed)),
     };
-    let step = task_log::step_id(number, &step.id());
+    let step = match step {
+        Step::Check(position) => run.check_step(position),
+        Step::Setup | Step::Agent | Step::Teardown => step.id(),
+    };
+    let step = task_log::step_id(number, &step);
     StepLog {
         name: name.map_or_else(|| step.clone(), str::to_owned),
         run: number,
@@ -680,6 +698,7 @@ mod tests {
         PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound, StateChanged,
         TaskCreated, Verdict,
     };
+    use crate::fix::{self, Fault};
     use crate::logging::logged;
     use crate::operation;
     use crate::paths::NookDir;
@@ -782,7 +801,13 @@ mod tests {
         }
 
         fn write_logs(&self, run: u32, number: u32) {
-            let dir = task_log::run_dir(&self.logs, run);
+            // Where the checks that run now write them.
+            let history = self.store.history(self.task.id).unwrap();
+            let dir = if run == history.run() {
+                history.check_logs(&self.logs)
+            } else {
+                task_log::run_dir(&self.logs, run)
+            };
             fs::create_dir_all(&dir).unwrap();
             let step = task_log::check_step(number as usize);
             for stream in ["stdout", "stderr"] {
@@ -850,6 +875,90 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn checks_that_a_restarted_daemon_runs_again_start_clean_and_have_logs_of_their_own() {
+        use CheckOutcome::{Failed, Passed};
+
+        for run in [1, 2] {
+            let mut fixture = Fixture::new();
+            fixture.change(Trigger::PreparationSucceeded);
+            fixture.agent_says(1, "done");
+            fixture.change(Trigger::AgentSucceeded);
+            let in_run = |step: &str| task_log::step_id(run, step);
+            if run == 2 {
+                fixture.change(Trigger::CheckFailed);
+                fixture.change(Trigger::Recheck);
+            }
+            fixture.plan(&[("lint", Fail), ("test", Fail), ("mutants", Review)]);
+            fixture.check(run, 1, "lint", Some(Failed));
+            fixture.check(run, 2, "test", None);
+            fixture.signal("from the interrupted checks");
+            let left = |step: &str| ProcessesLeft {
+                step: step.to_owned(),
+                processes: Vec::new(),
+            };
+            let id = fixture.task.id;
+            fixture
+                .store
+                .record_processes_left(id, left("check-2"))
+                .unwrap();
+
+            fixture.change(Trigger::ChecksRestarted);
+            let agent = ("agent", 1, "agent", true);
+            let details = fixture.details();
+            assert_eq!(details.checks, []);
+            assert_eq!(details.unfinished_checks, []);
+            assert_eq!(details.signals, []);
+            assert_eq!(logs(&details), [agent]);
+            assert_eq!(details.runs, run);
+
+            // The settings can have changed, and the first check passes now.
+            fixture.plan(&[("lint", Fail), ("test", Fail)]);
+            fixture.check(run, 1, "lint", Some(Passed));
+            let (first, second) = (in_run("pass-2/check-1"), in_run("pass-2/check-2"));
+            let details = fixture.details();
+            let steps: Vec<_> = details.checks.iter().map(|check| &check.step).collect();
+            assert_eq!(steps, [&first]);
+            let unfinished: Vec<_> = { details.unfinished_checks.iter() }
+                .map(|check| (&*check.step, &*check.name, check.state))
+                .collect();
+            assert_eq!(unfinished, [(&*second, "test", ToCome)]);
+            assert_eq!(logs(&details), [agent, (&*first, run, "lint", true)]);
+            let log = details.logs.last().unwrap();
+            let run_dir = task_log::run_dir(&fixture.logs, run);
+            assert_eq!(log.stdout, run_dir.join("pass-2/check-1.stdout"));
+
+            fixture.starts(2, "test");
+            fixture
+                .store
+                .record_processes_left(id, left("check-2"))
+                .unwrap();
+            fixture.ends("test", Fail, Failed);
+            fixture.write_logs(run, 2);
+            // Those of the interrupted checks are still there.
+            assert!(run_dir.join("check-2.stdout").exists());
+            fs::write(run_dir.join("teardown.stdout"), "").unwrap();
+            fixture.change(Trigger::CheckFailed);
+            let details = fixture.details();
+            assert_eq!(
+                logs(&details),
+                [
+                    agent,
+                    (&*first, run, "lint", true),
+                    (&*second, run, "test", true),
+                    (&*in_run("teardown"), run, "teardown", false),
+                ]
+            );
+            let left: Vec<_> = details.left_running.iter().map(|left| &left.step).collect();
+            assert_eq!(left, [&in_run("check-2"), &second]);
+            // Only the gate that failed in the last pass is to be fixed.
+            let gate = Fault::GateNotPassed {
+                name: "test".to_owned(),
+            };
+            assert_eq!(fix::plan(&details).unwrap().faults(), [gate]);
+        }
     }
 
     #[test]

@@ -8,6 +8,9 @@
 //! does not count either: a moving base branch does not make a flaky check
 //! reliable.
 //!
+//! If the daemon stops during the checks and the next one runs them again, the results from
+//! before count here too, although they say nothing else about the task.
+//!
 //! A check that did not finish within its limit and one that ran with another limit
 //! are not the same check: giving a slow check more time does not make it flaky. A
 //! result that a run took over from the run before is compared like one that ran, so
@@ -34,7 +37,7 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
         .iter()
         .find(|gate| gate.name == result.name)
         .map(|gate| gate.command.as_str());
-    let same_code = |earlier: &&CheckReport| {
+    let same_code = |earlier: &CheckReport| {
         // A check that ran out of time says nothing about one with another limit.
         let timed_out = [earlier.result.outcome, result.outcome].contains(&CheckOutcome::TimedOut);
         let other_limit = earlier.result.timeout != result.timeout;
@@ -43,23 +46,20 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
             && earlier.result.env_hash == result.env_hash
             && !(timed_out && other_limit)
     };
-    let changed = facts
-        .earlier
-        .iter()
-        .filter(same_code)
-        .rfind(|earlier| earlier.result.outcome != result.outcome)?;
+    let changed = { facts.earlier }
+        .last(|earlier| same_code(earlier) && earlier.result.outcome != result.outcome)?;
+    let (before, now) = (words(changed.result.outcome), words(result.outcome));
+    let both = if changed.run == facts.run {
+        format!("{before} before the daemon stopped and {now} after it")
+    } else {
+        format!("{before} in run {} and {now} in this run", changed.run)
+    };
     Some(Signal {
         kind: SignalKind::ResultChanged,
         subject: Some(Subject::Check {
             name: result.name.clone(),
         }),
-        detail: format!(
-            "the check {:?} {} in run {} and {} in this run, on the same commit",
-            result.name,
-            words(changed.result.outcome),
-            changed.run,
-            words(result.outcome),
-        ),
+        detail: format!("the check {:?} {both}, on the same commit", result.name),
     })
 }
 
@@ -78,6 +78,7 @@ mod tests {
     use super::super::tests::facts;
     use super::super::{EndedCheck, Facts};
     use super::detect;
+    use crate::check::EarlierChecks;
     use crate::config::{ConfigFile, Gate, OnFail};
     use crate::event::{CheckOutcome, CheckResult, DiffSummary, SignalKind, Subject};
     use crate::status::CheckReport;
@@ -120,6 +121,15 @@ mod tests {
 
     /// The same for the result `now`.
     fn found_with(now: CheckResult, earlier: &[CheckReport]) -> Vec<String> {
+        let earlier = EarlierChecks {
+            counted: earlier,
+            interrupted: &[],
+        };
+        found_in_run(5, now, earlier)
+    }
+
+    /// The same in run `run`.
+    fn found_in_run(run: u32, now: CheckResult, earlier: EarlierChecks<'_>) -> Vec<String> {
         let changes = DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
@@ -140,6 +150,7 @@ mod tests {
             }];
             detect(&Facts {
                 config: &config,
+                run,
                 checks: &checks,
                 earlier,
                 ..*facts
@@ -243,6 +254,29 @@ mod tests {
             found(CheckOutcome::Passed, &earlier),
             ["the check \"test\" failed in run 3 and passed in this run, on the same commit"]
         );
+    }
+
+    #[test]
+    fn a_result_from_before_the_daemon_stopped_counts_as_one_of_its_run() {
+        use CheckOutcome::{Failed, Passed, TimedOut};
+        let found = |run, counted: &[CheckReport], interrupted: &[CheckReport]| {
+            let earlier = EarlierChecks {
+                counted,
+                interrupted,
+            };
+            found_in_run(run, result("test", Passed, "c0ffee", "e1"), earlier)
+        };
+        let is = |words: &str| [format!("the check \"test\" {words}, on the same commit")];
+
+        let failed = [same(2, Failed)];
+        let in_this_run = "failed before the daemon stopped and passed after it";
+        assert_eq!(found(2, &[same(1, TimedOut)], &failed), is(in_this_run));
+        let in_run_2 = "failed in run 2 and passed in this run";
+        assert_eq!(found(3, &[same(1, TimedOut)], &failed), is(in_run_2));
+        // Those of the same run that count ended later.
+        let in_run_2 = "timed out in run 2 and passed in this run";
+        assert_eq!(found(3, &[same(2, TimedOut)], &failed), is(in_run_2));
+        assert_eq!(found(2, &[], &[same(2, Passed)]), Vec::<String>::new());
     }
 
     #[test]

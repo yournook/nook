@@ -10,6 +10,7 @@ use nook_shell::Rules;
 
 use crate::Error;
 use crate::bases::Bases;
+use crate::check::EarlierChecks;
 use crate::config::Worktree;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, ConfigRecorded, Decision, DiffSummary, Event,
@@ -33,8 +34,12 @@ pub(crate) struct History {
     pub(crate) runs: Vec<Run>,
     /// Every run of the agent, in order, without its last message. A recheck has none.
     pub(crate) agent_runs: Vec<AgentReport>,
-    /// The checks that ended in every run, in the order they ran.
+    /// The checks that ended in every run, in the order they ran, without the `interrupted`
+    /// ones.
     pub(crate) checks: Vec<CheckReport>,
+    /// The checks that ended in a run before its checks began again, in the order they ran.
+    /// They say nothing about the task, but a later check is compared with them.
+    interrupted: Vec<CheckReport>,
     /// The files that the user expects the task to change.
     pub(crate) scope: Vec<PathPattern>,
     /// What the task has its state from.
@@ -368,14 +373,23 @@ impl History {
     }
 
     /// Lets the checks of the run begin again on the same commit. What the interrupted ones
-    /// found does not count.
+    /// found does not count, but the new ones are compared with them.
     fn restart_checks(&mut self) {
         let number = self.run();
-        self.checks.retain(|check| check.run != number);
+        let ended = self.checks.extract_if(.., |check| check.run == number);
+        self.interrupted.extend(ended);
         self.found.risk = None;
         self.found.signals.clear();
         let run = self.runs.last_mut().expect("there is a run");
         run.restart_checks();
+    }
+
+    /// What the next checks are compared with.
+    pub(crate) fn earlier_checks(&self) -> EarlierChecks<'_> {
+        EarlierChecks {
+            counted: &self.checks,
+            interrupted: &self.interrupted,
+        }
     }
 
     /// Where the logs of the checks that run now or ran last are, in the log directory `logs`

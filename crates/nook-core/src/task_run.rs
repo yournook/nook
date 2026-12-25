@@ -17,7 +17,7 @@ use tokio::task::spawn_blocking;
 use crate::Error;
 use crate::agent::{self, AgentRun};
 use crate::changes::{self, Changes};
-use crate::check::{self, CheckRun};
+use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::conversation;
@@ -36,7 +36,6 @@ use crate::recheck;
 use crate::refs;
 use crate::retry::Found;
 use crate::start::{Start, Starts};
-use crate::status::CheckReport;
 use crate::stop;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
@@ -80,8 +79,8 @@ struct Checked<'a> {
     changes: &'a DiffSummary,
     /// The configuration of the run.
     loaded: &'a LoadedConfig,
-    /// The checks of earlier runs.
-    earlier: &'a [CheckReport],
+    /// The checks that ended before.
+    earlier: EarlierChecks<'a>,
     /// The run before, if the checks that finished there keep their results.
     goes_on_from: Option<u32>,
 }
@@ -204,7 +203,7 @@ impl TaskRun<'_> {
                 commit: &recorded.commit,
                 changes: &changes,
                 loaded: &loaded,
-                earlier: &history.checks,
+                earlier: history.earlier_checks(),
                 goes_on_from: None,
             };
             self.run_checks(store, &task, checked, &before).await?;
@@ -236,7 +235,7 @@ impl TaskRun<'_> {
             commit,
             changes,
             loaded: &loaded,
-            earlier: &history.checks,
+            earlier: history.earlier_checks(),
             goes_on_from: history.goes_on_from,
         };
         self.run_checks(store, task, checked, &before).await

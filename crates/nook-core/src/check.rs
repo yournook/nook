@@ -43,6 +43,7 @@
 //! the commit, the commit that the configuration was read from, and the hash of
 //! the environment.
 
+mod earlier;
 pub(crate) mod event;
 
 use std::path::{Path, PathBuf};
@@ -77,6 +78,8 @@ use crate::task_log;
 use crate::test_files::{self, TestFiles};
 use crate::transition::Trigger;
 
+pub use earlier::EarlierChecks;
+
 /// One run of the checks of a task.
 #[derive(Debug, Clone, Copy)]
 pub struct CheckRun<'a> {
@@ -109,8 +112,8 @@ pub struct CheckRun<'a> {
     pub diff: &'a Path,
     /// What the task changed, in which the signals are looked for.
     pub changes: &'a DiffSummary,
-    /// The checks of earlier runs, oldest first. Empty for the first run.
-    pub earlier: &'a [CheckReport],
+    /// The checks that ended before these ones start.
+    pub earlier: EarlierChecks<'a>,
     /// The log directory of the task, which holds those of all runs.
     pub task_logs: &'a Path,
     /// The run before, if this one goes on with more time for the checks that did not
@@ -134,26 +137,27 @@ enum Plan<'a> {
 impl<'a> CheckRun<'a> {
     /// What this run does with `gate`. An earlier check is the same one if it ran the
     /// same command on the same commit and in the same environment. Only its last
-    /// result counts.
+    /// result counts. That of an interrupted check is never kept, but its files can be the
+    /// last ones.
     fn plan(&self, gate: &config::Gate) -> Plan<'a> {
         let env_hash = self.environment.hash().to_string();
-        let same = |earlier: &&CheckReport| {
+        let same = |earlier: &CheckReport| {
             earlier.command.as_deref() == Some(gate.command.as_str())
                 && earlier.result.commit == self.commit
                 && earlier.result.env_hash == env_hash
         };
-        let Some(last) = self.earlier.iter().rfind(same) else {
-            return Plan::Run { stopped: None };
-        };
-        match last.result.outcome {
-            CheckOutcome::TimedOut => {
-                let dir = task_log::check_dir(self.task_logs, &last.step);
-                Plan::Run {
-                    stopped: dir.is_dir().then_some(dir),
-                }
-            }
-            _ if self.goes_on_from == Some(last.run) => Plan::Keep(last),
-            _ => Plan::Run { stopped: None },
+        let timed_out = |check: &CheckReport| check.result.outcome == CheckOutcome::TimedOut;
+        let counted = self.earlier.counted.iter().rfind(|check| same(check));
+        if let Some(last) = counted
+            && self.goes_on_from == Some(last.run)
+            && !timed_out(last)
+        {
+            return Plan::Keep(last);
+        }
+        let last = self.earlier.last(same).filter(|last| timed_out(last));
+        let dir = last.map(|last| task_log::check_dir(self.task_logs, &last.step));
+        Plan::Run {
+            stopped: dir.filter(|dir| dir.is_dir()),
         }
     }
 }
@@ -247,6 +251,7 @@ pub async fn run(
             changes: run.changes,
             checks: &checks,
             config: run.config,
+            run: run.task.runs,
             risk: &risk,
             earlier: run.earlier,
             rust_files: &tests.rust,

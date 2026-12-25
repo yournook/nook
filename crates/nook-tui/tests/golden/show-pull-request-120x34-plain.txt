@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  m Merge   i Talk to the agent                                                                               ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   X close PR   D drop   tab next   O GitHub     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   X close PR   D drop   t resume   tab next   O GitHub  j k move  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   m merge   i talk   X close PR   D drop   n new   o task
+  space keys   enter open   m merge   i talk   X close PR   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -287,16 +287,15 @@
 30:20-20 bold
 30:30-30 bold
 30:43-43 bold
-30:52-54 bold
-30:63-63 bold
-30:76-76 dim
-30:78-78 dim
-30:80-83 dim
-30:86-91 dim
-30:93-98 dim
-30:100-105 dim
-30:108-108 dim
-30:110-113 dim
+30:52-52 bold
+30:63-65 bold
+30:74-74 bold
+30:84-84 dim
+30:86-86 dim
+30:88-91 dim
+30:94-99 dim
+30:101-106 dim
+30:108-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold
@@ -320,6 +319,8 @@
 33:60-60 dim
 33:62-65 dim
 33:69-69 dim
-33:71-73 dim
-33:77-77 dim
-33:79-82 dim
+33:71-76 dim
+33:80-80 dim
+33:82-84 dim
+33:88-88 dim
+33:90-93 dim

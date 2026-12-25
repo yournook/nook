@@ -5,7 +5,7 @@ use nook_core::event::SignalKind;
 use nook_core::fix::{Fault, FixPlan};
 use nook_core::pull_request::{MergeMethod, reviews_said};
 use nook_core::status::TaskDetails;
-use nook_core::task::{LimitStop, Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -21,12 +21,12 @@ use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
+use crate::resume_view::{self, Drawn};
 use crate::review_view;
 use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
-use crate::usage::{clock, still_holds};
 
 /// How wide a dialog is at most.
 pub(crate) const WIDTH: u16 = 76;
@@ -88,6 +88,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     form.pull_request.plan.set_drawn(task.is_some());
     form.merge.plan.set_drawn(task.is_some());
     form.fix.plan.set_drawn(task.is_some());
+    form.resume.possible.set_drawn(task.is_some());
     form.issue.draft.set_drawn(task.is_some());
     form.shown = task
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
@@ -111,6 +112,10 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     let says = says(app, form, theme, room);
     let field_rows = field_rows(form, frame_width);
     let more_rows = match form.rows() {
+        // Its agent has a row, but cannot be chosen.
+        [Row::Text] if matches!(form.purpose, Purpose::Act(Action::Resume, _)) => {
+            resume_view::ROWS_BELOW
+        }
         // There is no field above it.
         [Row::Method] => 1,
         [Row::Priority, Row::After] => 2,
@@ -198,6 +203,9 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
             height: errors_at.saturating_sub(y),
             ..row(y, 1)
         };
+        if matches!(form.purpose, Purpose::Act(Action::Resume, _)) {
+            resume_view::agent(form, &mut canvas, theme, below);
+        }
         cursor = named_rows(app, form, &mut canvas, look, below, hits).or(cursor);
     }
     let hint = out_of_view(form.scroll, usize::from(shown), says.reasons.len());
@@ -257,7 +265,10 @@ const WHY: &str = "Why, if you want to keep a note";
 /// for them.
 fn field_rows(form: &Form, frame_width: u16) -> u16 {
     match form.purpose {
-        Purpose::New | Purpose::Act(Action::Retry, _) => 7,
+        Purpose::New => 7,
+        Purpose::Act(Action::Resume | Action::Retry, _) if !form.rows().is_empty() => {
+            resume_view::FIELD_ROWS
+        }
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Recheck, _) if form.more_time => 3,
@@ -273,6 +284,8 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             Action::Stop
             | Action::Change
             | Action::Fix
+            | Action::Resume
+            | Action::Retry
             | Action::Update
             | Action::Recheck
             | Action::Merge,
@@ -398,7 +411,16 @@ fn last_row(
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
     } else {
-        let mut all = vec![Button::new(KeyCode::Enter, "enter", verb).filled(hue)];
+        let resumes = matches!(form.purpose, Purpose::Act(Action::Resume, _));
+        let enter = Button::new(KeyCode::Enter, "enter", verb);
+        let mut all = if resumes && form.resume.has_no_way() {
+            Vec::new()
+        } else if resumes && form.waits_for_plan() {
+            // The cancel button stays where it is, so that a click on it starts nothing.
+            vec![enter.dimmed()]
+        } else {
+            vec![enter.filled(hue)]
+        };
         if matches!(form.purpose, Purpose::Act(Action::Fix, _)) && !form.fix.edits {
             all.extend(fix_buttons(app, form));
         }
@@ -406,7 +428,8 @@ fn last_row(
             all.push(Button::new(KeyCode::Char('x'), "x", "do not wait"));
             all.push(Button::new(KeyCode::Char('D'), "D", "drop this too"));
         }
-        all.push(Button::new(KeyCode::Esc, "esc", "cancel"));
+        let leave = if all.is_empty() { "close" } else { "cancel" };
+        all.push(Button::new(KeyCode::Esc, "esc", leave));
         let used = buttons(canvas, look, last, &all, hits);
         let hint = hint(app, form);
         let room = usize::from(last.width.saturating_sub(used + 1));
@@ -423,7 +446,7 @@ fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
     }
     all.push(Button::new(KeyCode::Char('i'), "i", "talk"));
     if app.can_run_as_asked(form) {
-        all.push(Button::new(KeyCode::Char('t'), "t", "run as asked"));
+        all.push(Button::new(KeyCode::Char('f'), "f", "run as asked"));
     }
     if form.is_about_closed() {
         all.push(Button::new(KeyCode::Char('D'), "D", "drop"));
@@ -437,8 +460,9 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
         Purpose::New => (Hue::Blue, "start"),
         Purpose::Act(action, task) => {
             let verb = match action {
-                Action::Retry => "run",
-                Action::Fix | Action::Merge if form.lacks_something() => "try again",
+                Action::Fix | Action::Resume | Action::Merge if form.lacks_something() => {
+                    "try again"
+                }
                 Action::Close => "close it",
                 Action::Fix if form.is_about_closed() => "do it again",
                 Action::PullRequest => match &form.pull_request.plan.said {
@@ -687,6 +711,12 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let name = overview.map_or("", title);
     says.before.push((fit(name, room), theme.bold(Hue::Text)));
     says.before.push((String::new(), text));
+    let drawn = |overview| Drawn {
+        app,
+        overview,
+        theme,
+        room,
+    };
     // Each line fits into the widest dialog.
     let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
     match action {
@@ -715,10 +745,20 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             }
         }
         Action::Retry => {
-            says.title = format!("Run task {task} again");
-            for (said, style) in retry(app, overview, theme) {
-                line(&said, style);
-            }
+            says.title = format!("Retry task {task}?");
+            let drawn = overview.map(drawn);
+            says.before
+                .extend(drawn.into_iter().flat_map(|it| it.retry(form)));
+        }
+        Action::Resume => {
+            says.title = if form.resume.has_no_way() {
+                format!("Task {task} cannot be resumed")
+            } else {
+                format!("Resume task {task}?")
+            };
+            let drawn = overview.map(drawn);
+            says.before
+                .extend(drawn.into_iter().flat_map(|it| it.resume(form)));
         }
         Action::Update => {
             says.title = format!("Bring the new changes into task {task}?");
@@ -774,50 +814,6 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
     }
     says
-}
-
-/// Whether the agent of another run can work, after the last one stopped at a usage limit.
-fn after_limit(app: &App, stop: &LimitStop, theme: Theme) -> (String, Style) {
-    let until = clock(stop.limit.ends_at, app.clock, &app.zone);
-    match until.filter(|_| still_holds(app, stop)) {
-        Some(until) => (
-            format!("The usage limit ends {until}. A run before that stops again."),
-            theme.bold(Hue::Yellow),
-        ),
-        None => (
-            "The usage limit is not reached anymore, so the agent can go on.".to_owned(),
-            theme.fg(Hue::Text),
-        ),
-    }
-}
-
-/// Whether the agent of another run can work if the last one stopped at a limit, where it goes
-/// on, what it gets, and what it gets if the field is empty.
-fn retry(app: &App, overview: Option<&Task>, theme: Theme) -> Vec<(String, Style)> {
-    let stop = overview.and_then(|overview| overview.stopped_at_limit);
-    let mut lines: Vec<_> = { stop.iter() }
-        .map(|stop| after_limit(app, stop, theme))
-        .collect();
-    let is_dropped = overview.is_some_and(|overview| overview.state == TaskState::Dropped);
-    let from = if is_dropped {
-        format!("The agent goes on from the branch {}.", branch(overview))
-    } else {
-        "The agent goes on from what is there.".to_owned()
-    };
-    let has_prompt = overview.is_some_and(|overview| overview.prompt.is_some());
-    let without = if has_prompt {
-        "An empty field gives it the first prompt, or what no agent got yet."
-    } else {
-        "An empty field gives it no prompt."
-    };
-    let gets = "It gets what you asked for before, and then what you write here.";
-    let text = theme.fg(Hue::Text);
-    lines.extend([
-        (from, text),
-        (gets.to_owned(), text),
-        (without.to_owned(), theme.fg(Hue::Dim)),
-    ]);
-    lines
 }
 
 /// The name of the branch, or nothing if the task is not known.

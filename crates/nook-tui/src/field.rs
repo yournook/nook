@@ -134,6 +134,13 @@ impl Field {
         self.at += text.len();
     }
 
+    /// Puts text in at the end, like [`Field::insert`], and leaves the cursor where it is.
+    pub(crate) fn append(&mut self, raw: &str) {
+        let at = std::mem::replace(&mut self.at, self.text.len());
+        self.insert(raw);
+        self.at = at;
+    }
+
     fn new_line(&mut self) {
         if self.kind != Kind::Line {
             self.insert("\n");

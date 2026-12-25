@@ -4,13 +4,13 @@
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ! 1 ━━━━━━━━━━━━━━━ 1m ━┓
 ▌   ?1               │                                    ┃ Task number 1            ┃
-                     │                                    ┃ usage limit              ┃
-                     │╭─ Run task 1 again ─────────────────────────────────────────────────── ✕ ─╮
+                     │╭─ Retry task 1? ────────────────────────────────────────────────────── ✕ ─╮
                      ││ Task number 1                                                            │
                      ││                                                                          │
                      ││ The usage limit ends 11:00. A run before that stops again.               │
-                     ││ The agent goes on from what is there.                                    │
-                     ││ It gets what you asked for before, and then what you write here.         │
+                     ││ What the agent changed so far is kept.                                   │
+                     ││ A new conversation starts, so it remembers nothing.                      │
+                     ││ It gets what you asked before, then what you write.                      │
                      ││ An empty field gives it the first prompt, or what no agent got yet.      │
                      ││  The last run stopped at a usage limit. What it changed is still in      │
                      ││  the worktree. Look at that first, and go on from there.                 │
@@ -23,7 +23,7 @@
                      ││ agent    claude   codex   tests                                          │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter run   esc cancel   ctrl+j new line  tab next                      │
+                     ││  enter retry   esc cancel   ctrl+j new line  tab next                    │
                      │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
                      ││ usage limit                                                                                    │
                      ││                                                                                                │
@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   t retry   c recheck         claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -106,68 +106,62 @@
 5:73-84 on surface
 5:85-85 red on surface
 6:21-21 line
-6:58-58 red on surface
-6:59-59 on surface
-6:60-64 red on surface
-6:65-65 on surface
-6:66-70 red on surface
-6:71-84 on surface
-6:85-85 red on surface
+6:22-23 blue on panel
+6:24-24 on panel
+6:25-29 blue on panel bold
+6:30-30 on panel
+6:31-34 blue on panel bold
+6:35-35 on panel
+6:36-37 blue on panel bold
+6:38-38 on panel
+6:39-92 blue on panel
+6:93-93 on surface
+6:94-94 on surface bold
+6:95-95 on surface
+6:96-97 blue on panel
 7:21-21 line
-7:22-23 blue on panel
-7:24-24 on panel
-7:25-27 blue on panel bold
+7:22-22 blue on panel
+7:23-23 on panel
+7:24-27 on panel bold
 7:28-28 on panel
-7:29-32 blue on panel bold
-7:33-33 on panel
-7:34-34 blue on panel bold
+7:29-34 on panel bold
 7:35-35 on panel
-7:36-40 blue on panel bold
-7:41-41 on panel
-7:42-92 blue on panel
-7:93-93 on surface
-7:94-94 on surface bold
-7:95-95 on surface
-7:96-97 blue on panel
+7:36-36 on panel bold
+7:37-96 on panel
+7:97-97 blue on panel
 8:21-21 line
 8:22-22 blue on panel
-8:23-23 on panel
-8:24-27 on panel bold
-8:28-28 on panel
-8:29-34 on panel bold
-8:35-35 on panel
-8:36-36 on panel bold
-8:37-96 on panel
+8:23-96 on panel
 8:97-97 blue on panel
 9:21-21 line
 9:22-22 blue on panel
-9:23-96 on panel
+9:23-23 on panel
+9:24-26 yellow on panel bold
+9:27-27 on panel
+9:28-32 yellow on panel bold
+9:33-33 on panel
+9:34-38 yellow on panel bold
+9:39-39 on panel
+9:40-43 yellow on panel bold
+9:44-44 on panel
+9:45-50 yellow on panel bold
+9:51-51 on panel
+9:52-52 yellow on panel bold
+9:53-53 on panel
+9:54-56 yellow on panel bold
+9:57-57 on panel
+9:58-63 yellow on panel bold
+9:64-64 on panel
+9:65-68 yellow on panel bold
+9:69-69 on panel
+9:70-74 yellow on panel bold
+9:75-75 on panel
+9:76-81 yellow on panel bold
+9:82-96 on panel
 9:97-97 blue on panel
 10:21-21 line
 10:22-22 blue on panel
-10:23-23 on panel
-10:24-26 yellow on panel bold
-10:27-27 on panel
-10:28-32 yellow on panel bold
-10:33-33 on panel
-10:34-38 yellow on panel bold
-10:39-39 on panel
-10:40-43 yellow on panel bold
-10:44-44 on panel
-10:45-50 yellow on panel bold
-10:51-51 on panel
-10:52-52 yellow on panel bold
-10:53-53 on panel
-10:54-56 yellow on panel bold
-10:57-57 on panel
-10:58-63 yellow on panel bold
-10:64-64 on panel
-10:65-68 yellow on panel bold
-10:69-69 on panel
-10:70-74 yellow on panel bold
-10:75-75 on panel
-10:76-81 yellow on panel bold
-10:82-96 on panel
+10:23-96 on panel
 10:97-97 blue on panel
 11:21-21 line
 11:22-22 blue on panel
@@ -279,23 +273,23 @@
 25:24-24 on blue
 25:25-29 ink on blue bold
 25:30-30 on blue
-25:31-33 ink on blue bold
-25:34-34 on blue
-25:35-35 on panel
-25:36-36 on surface
-25:37-39 yellow on surface bold
-25:40-47 on surface
-25:48-49 on panel
-25:50-55 dim on panel
-25:56-56 on panel
-25:57-59 dim on panel
-25:60-60 on panel
-25:61-64 dim on panel
-25:65-66 on panel
-25:67-69 dim on panel
-25:70-70 on panel
-25:71-74 dim on panel
-25:75-96 on panel
+25:31-35 ink on blue bold
+25:36-36 on blue
+25:37-37 on panel
+25:38-38 on surface
+25:39-41 yellow on surface bold
+25:42-49 on surface
+25:50-51 on panel
+25:52-57 dim on panel
+25:58-58 on panel
+25:59-61 dim on panel
+25:62-62 on panel
+25:63-66 dim on panel
+25:67-68 on panel
+25:69-71 dim on panel
+25:72-72 on panel
+25:73-76 dim on panel
+25:77-96 on panel
 25:97-97 blue on panel
 26:21-21 line
 26:22-97 blue on panel
@@ -356,12 +350,12 @@
 33:35-35 on panel
 33:36-36 on surface
 33:37-37 yellow on surface bold
-33:38-44 on surface
-33:45-45 on panel
-33:46-46 on surface
-33:47-47 yellow on surface bold
-33:48-56 on surface
-33:57-64 on panel
+33:38-45 on surface
+33:46-46 on panel
+33:47-47 on surface
+33:48-48 yellow on surface bold
+33:49-55 on surface
+33:56-64 on panel
 33:65-70 dim on panel
 33:71-72 on panel
 33:73-73 yellow on panel bold

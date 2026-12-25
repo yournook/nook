@@ -114,7 +114,7 @@ You have two ways to go on:
 - **Bring the new changes in,** with `U` or `nook task update <task-id>`. Nook merges the new commit into the branch of the task and runs the gates again. No agent runs, and nothing is rewritten. From then on the task counts as started from the new commit, so the signal is gone and the diff has only the task's own changes. Nook does this only if you ask, except after a merge, as below.
 - **Leave it as it is,** by approving a task that needs review. Then you have looked at this commit, and only a newer one is shown again.
 
-If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `t` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
+If the new changes conflict with those of the task, its branch stays as it was, and the card says which files conflict. [A fix](terminal-ui/fix.md), with `f` or `nook task fix <task-id>`, lets the agent merge them. The task then counts as started from what it merged.
 
 An agent can also merge a newer commit of an earlier task without being asked. The task counts as started from that commit only if the commit has everything that the task started with. If it does not, for example because the task started at a merge of several tasks, the task still has the signal, and an update corrects it.
 

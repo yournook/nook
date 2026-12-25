@@ -6,7 +6,7 @@
 |---|---|
 | `j`, `k`, `down`, `up`, `g`, `G`, `ctrl+d`, `ctrl+u` | Moves in the list |
 | `enter` | Opens the details with the results and the logs. `q` comes back to the list |
-| `t` | Runs a dropped task again |
+| `t`, `T` | [Resumes or retries](resume.md) a dropped task |
 | `/` | Finds a closed task, as on the board |
 | `q`, `v`, `esc` | Goes back to the board |
 

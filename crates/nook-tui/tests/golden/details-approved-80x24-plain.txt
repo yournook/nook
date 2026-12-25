@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   D drop   tab next        ┃
+ ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -149,7 +149,7 @@
 21:27-27 bold
 21:44-44 bold
 21:53-53 bold
-21:62-64 bold
+21:62-62 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim
@@ -164,6 +164,4 @@
 23:54-54 dim
 23:56-59 dim
 23:63-63 dim
-23:65-67 dim
-23:71-71 dim
-23:73-76 dim
+23:65-70 dim

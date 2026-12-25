@@ -13,7 +13,7 @@
   │ Then all gates run.                                                      │m
  Q│                                                                          │
   │                                                                          │m
- R│  enter fix   e edit   i talk   t run as asked   esc cancel               │
+ R│  enter fix   e edit   i talk   f run as asked   esc cancel               │
   ╰──────────────────────────────────────────────────────────────────────────╯h
   ✓ 10  Remove the unused feature flags   every check passed                 1d
 
@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t fix   i talk   c recheck   D drop   n new
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -260,13 +260,13 @@
 23:43-43 on panel
 23:44-44 on surface
 23:45-45 yellow on surface bold
-23:46-54 on surface
-23:55-55 on panel
-23:56-56 on surface
-23:57-57 yellow on surface bold
-23:58-63 on surface
+23:46-53 on surface
+23:54-54 on panel
+23:55-55 on surface
+23:56-56 yellow on surface bold
+23:57-63 on surface
 23:64-64 on panel
 23:65-65 on surface
 23:66-66 yellow on surface bold
-23:67-71 on surface
-23:72-79 on panel
+23:67-75 on surface
+23:76-79 on panel

@@ -466,6 +466,7 @@ impl History {
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             let report = AgentReport {
+                resumed: change.resumes,
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
             };
@@ -556,12 +557,6 @@ impl History {
     /// The conversation in which the agent of the last run goes on, if it does.
     pub(crate) fn goes_on_in(&self) -> Option<&Conversation> {
         self.conversation().filter(|_| self.resumes())
-    }
-
-    /// The settings that the last run had of the agent with which the task would be resumed.
-    pub(crate) fn agent_to_resume(&self) -> Option<&Agent> {
-        let name = self.conversation().map(|last| last.agent.as_str());
-        agent_in(self.config.as_ref(), name.or(self.agent())?)
     }
 
     /// Whether the agent of the last run goes on in the conversation before.
@@ -833,9 +828,10 @@ mod tests {
                     fix,
                 });
                 let resumes = [Trigger::Resume, Trigger::ResumeAtLimit].contains(&trigger);
-                let if_unchanged = history(vec![Event::StateChanged(change)]).if_unchanged;
+                let history = history(vec![Event::StateChanged(change)]);
+                assert_eq!(history.agent_runs[0].resumed, resumes, "{trigger}");
                 assert_eq!(
-                    if_unchanged == Some(Trigger::NothingChanged),
+                    history.if_unchanged == Some(Trigger::NothingChanged),
                     from == TaskState::Passed && !resumes,
                     "{from} on {trigger}"
                 );
@@ -935,39 +931,6 @@ mod tests {
             assert_eq!(last, session, "{then:?}");
             assert_eq!(history.goes_on_in().is_some(), goes_on, "{then:?}");
         }
-    }
-
-    #[test]
-    fn a_task_is_resumed_with_the_agent_of_its_conversation_and_otherwise_with_the_last_one() {
-        let agent = |events| {
-            let history = history(events);
-            history.agent_to_resume().map(|agent| agent.name.clone())
-        };
-        let mut config = sample_config();
-        let other = Agent {
-            name: "other".to_owned(),
-            ..config.agents[0].clone()
-        };
-        config.agents.insert(0, other);
-        let mut created = created("nook/1");
-        created.agent = Some("plain".to_owned());
-        let mut events = vec![Event::TaskCreated(created), Event::ConfigRecorded(config)];
-        assert_eq!(agent(events.clone()).as_deref(), Some("plain"));
-        events.push(said("a"));
-        let mut retry = changed(TaskState::Failed, Trigger::RetryAtLimit);
-        retry.retry = Some(Retry {
-            prompt: None,
-            agent: "other".to_owned(),
-            interactive: false,
-            fix: Vec::new(),
-        });
-        // It was dropped before its agent had started.
-        events.push(Event::StateChanged(retry));
-        assert_eq!(agent(events).as_deref(), Some("plain"));
-        assert_eq!(
-            agent(vec![Event::TaskCreated(self::created("nook/1"))]),
-            None
-        );
     }
 
     #[test]

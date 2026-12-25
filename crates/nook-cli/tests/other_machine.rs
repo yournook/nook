@@ -508,6 +508,53 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
 }
 
 #[test]
+fn a_task_is_resumed_on_another_machine_and_retried_once_its_record_is_gone() {
+    let fixture = Fixture::new();
+    let _stop = fixture.daemon();
+    fixture.run_a_task();
+    let reject = |why| succeed(&fixture.local(&["task", "reject", "1", "--reason", why]));
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let store = EventStore::open(&nook, &"app".parse().unwrap()).expect("the store should open");
+    let task = TaskId::new(1).unwrap();
+    let ran = |runs| {
+        wait_until(LONG, || {
+            let task = store.task(task).expect("the task is there");
+            let is_done = task.runs == runs && task.state == TaskState::NeedsReview;
+            is_done.then_some(()).ok_or((task.state, task.runs))
+        });
+    };
+    let terminal = fixture.terminal();
+
+    reject("too slow");
+    terminal.wait_for_text(LONG, "too slow");
+    fixture.agent.will_call(&[bash("echo x > three.txt")]);
+    terminal.send(b"tKeep the name");
+    terminal.wait_for_text(LONG, "The conversation goes on: the agent remembers it.");
+    terminal.wait_for_text(LONG, "Keep the name");
+    terminal.send(b"\r");
+    ran(2);
+    let remembered = fixture.agent.remembered();
+    assert_eq!(remembered.len(), 2, "{remembered:?}");
+    assert!(remembered[1].contains("Keep the name"), "{remembered:?}");
+
+    reject("too long");
+    terminal.wait_for_text(LONG, "too long");
+    let events = store.events(task).expect("the events are read");
+    let record = events.into_iter().rev().find_map(|it| match it.event {
+        Event::SessionReported(reported) => reported.transcript,
+        _ => None,
+    });
+    fs::remove_file(record.expect("the agent named a file")).expect("there was a record");
+    fixture.agent.will_call(&[bash("echo x > four.txt")]);
+    terminal.send(b"t");
+    terminal.wait_for_text(LONG, "It cannot be resumed: the record of its last");
+    terminal.wait_for_text(LONG, "The last attempt was rejected: too long");
+    terminal.send(b"\r");
+    ran(3);
+    assert_eq!(fixture.agent.remembered().len(), 1);
+}
+
+#[test]
 fn a_conversation_goes_only_through_the_connection() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();

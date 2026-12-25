@@ -803,6 +803,7 @@ mod tests {
             back_in_run: None,
             settled_in_run: None,
             cannot_resume: None,
+            if_resumed: None,
             checks: Vec::new(),
             unfinished_checks: Vec::new(),
             limits: Vec::new(),

@@ -343,13 +343,13 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
         press_keys(&mut app, keys);
         app
     };
-    let fix = || after(details(failed_and_in_conflict()), "t");
+    let fix = || after(details(failed_and_in_conflict()), "f");
     let closed = in_state(github(), PullRequestState::Closed);
     let clicked = after(details(mika_asks_for_changes()), "P");
     vec![
         ("fix-pull-request", fix()),
         ("fix-edit", after(fix(), "e")),
-        ("fix-closed", after(details(closed), "t")),
+        ("fix-closed", after(details(closed), "f")),
         (
             "details-pull-request-other-commits",
             details(other_commits()),

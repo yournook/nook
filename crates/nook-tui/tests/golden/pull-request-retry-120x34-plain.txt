@@ -31,7 +31,7 @@
                      ││                                                                          │                     │
                      ││  enter push and open   esc cancel   tab next                             │─────────────────────╯
   + add a project    │╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   i talk   D drop   n new   o task
+  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -252,4 +252,5 @@
 33:45-45 bold
 33:54-54 bold
 33:63-63 bold
-33:71-71 bold
+33:74-74 bold
+33:82-82 bold

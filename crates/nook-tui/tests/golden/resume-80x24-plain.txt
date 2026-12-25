@@ -1,0 +1,135 @@
+ n╭─ Resume task 17? ──────────────────────────────────────────────────── ✕ ─╮d
+ N│ Export the customer list as CSV                                          │
+  │                                                                          │m
+  │ What the agent changed so far is kept.                                   │m
+  │ The conversation goes on: the agent remembers it.                        │h
+  │ It is told how the task stands, and what you write.                      │h
+ ▌│ An empty field lets it go on from where it stopped.                      │m
+  │ esc, then T, starts a new conversation instead.                          │h
+ W│                                                                          │
+  │                                                                          │s
+  │                                                                          │m
+  │                                                                          │m
+  │                                                                          │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │                                                                          │d
+  │ agent   claude  has the conversation                                     │
+  │                                                                          │
+  │                                                                          │
+  │  enter resume   esc cancel   ctrl+j new line                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
+--- styles
+0:1-3 bold
+0:5-10 bold
+0:12-15 bold
+0:17-19 bold
+0:21-72 bold
+0:74-74 bold
+0:76-77 bold
+0:78-78 dim
+1:1-2 bold
+1:4-9 bold
+1:11-13 bold
+1:15-22 bold
+1:24-27 bold
+1:29-30 bold
+1:32-34 bold
+1:77-77 bold
+2:2-2 bold
+2:77-77 bold
+2:78-78 dim
+3:2-2 bold
+3:77-77 bold
+3:78-78 dim
+4:2-2 bold
+4:77-77 bold
+4:78-78 dim
+5:2-2 bold
+5:77-77 bold
+5:78-78 dim
+6:2-2 bold
+6:4-5 dim
+6:7-11 dim
+6:13-17 dim
+6:19-22 dim
+6:24-25 dim
+6:27-28 dim
+6:30-31 dim
+6:33-36 dim
+6:38-42 dim
+6:44-45 dim
+6:47-54 dim
+6:77-77 bold
+6:78-78 dim
+7:2-2 bold
+7:4-7 dim
+7:9-12 dim
+7:14-15 dim
+7:17-22 dim
+7:24-24 dim
+7:26-28 dim
+7:30-41 dim
+7:43-50 dim
+7:77-77 bold
+7:78-78 dim
+8:1-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:77-77 bold
+10:78-78 dim
+11:2-2 bold
+11:77-77 bold
+11:78-78 dim
+12:2-2 bold
+12:77-77 bold
+12:78-78 dim
+13:1-1 bold | dim
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+14:78-78 dim
+15:1-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+16:78-78 dim
+17:2-2 bold
+17:77-77 bold
+17:78-78 dim
+18:2-2 bold
+18:4-8 dim
+18:20-22 dim
+18:24-26 dim
+18:28-39 dim
+18:77-77 bold
+19:2-2 bold
+19:77-77 bold
+20:2-2 bold
+20:77-77 bold
+21:2-2 bold
+21:4-4 reversed
+21:5-9 bold | reversed
+21:10-10 reversed
+21:11-16 bold | reversed
+21:17-17 reversed
+21:20-22 bold
+21:33-38 dim
+21:40-42 dim
+21:44-47 dim
+21:77-77 bold
+22:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:36-36 bold
+23:45-45 bold
+23:56-56 bold
+23:66-66 bold

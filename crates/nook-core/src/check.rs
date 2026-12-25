@@ -26,7 +26,8 @@
 //! run, and each other check keeps the result that it had in the run before, if it
 //! ran there with the same command on the same commit and environment. A check
 //! whose last result on the same code timed out gets the directory of that run in
-//! `NOOK_STOPPED_CHECK_DIR`, so that it can go on from where it stopped.
+//! `NOOK_STOPPED_CHECK_DIR`, so that it can go on from where it stopped. If the check
+//! finished after that and the daemon stopped later in the same run, it still gets it.
 //!
 //! A check whose gate is exclusive first waits until no other one of any project
 //! runs, see [`crate::exclusive`]. Its timeout counts from its start. If the task is
@@ -129,16 +130,21 @@ enum Plan<'a> {
     /// It takes over this result of the run before, because the check finished there on
     /// the same code.
     Keep(&'a CheckReport),
-    /// It runs the check. `stopped` is the directory of the files of the last run of
-    /// the same check on the same code, if it was stopped at its limit.
+    /// It runs the check. `stopped` is the directory of the files that the same check left
+    /// on the same code when it was stopped at its limit, if it can go on from them.
     Run { stopped: Option<PathBuf> },
 }
 
 impl<'a> CheckRun<'a> {
     /// What this run does with `gate`. An earlier check is the same one if it ran the
-    /// same command on the same commit and in the same environment. Only its last
-    /// result counts. That of an interrupted check is never kept, but its files can be the
-    /// last ones.
+    /// same command on the same commit and in the same environment. Of the results that
+    /// count, only the last one matters: it can be kept, and if the check finished with it,
+    /// nothing from before it is left to go on from.
+    ///
+    /// The result of an interrupted check is never kept. The files are those of the last
+    /// check that timed out and still has them, whatever the interrupted ones after it
+    /// did: they passed or failed, but the check has to run again, and its limit can be
+    /// enough only for the rest.
     fn plan(&self, gate: &config::Gate) -> Plan<'a> {
         let env_hash = self.environment.hash().to_string();
         let same = |earlier: &CheckReport| {
@@ -154,10 +160,16 @@ impl<'a> CheckRun<'a> {
         {
             return Plan::Keep(last);
         }
-        let last = self.earlier.last(same).filter(|last| timed_out(last));
-        let dir = last.map(|last| task_log::check_dir(self.task_logs, &last.step));
+        // The interrupted checks of a run ended before those of it that count.
+        let is_after = |check: &CheckReport| counted.is_none_or(|last| check.run > last.run);
+        let interrupted = self.earlier.interrupted.iter();
+        let after = interrupted.filter(|check| same(check) && is_after(check));
+        let stopped = counted.into_iter().chain(after).rev();
+        let mut dirs = stopped
+            .filter(|check| timed_out(check))
+            .map(|check| task_log::check_dir(self.task_logs, &check.step));
         Plan::Run {
-            stopped: dir.filter(|dir| dir.is_dir()),
+            stopped: dirs.find(|dir| dir.is_dir()),
         }
     }
 }

@@ -747,6 +747,66 @@ async fn an_interrupted_check_leaves_its_files_and_the_run_before_its_result() {
 }
 
 #[tokio::test]
+async fn only_a_result_that_counts_ends_the_use_of_the_files_from_before_it() {
+    use CheckOutcome::{Failed, Passed, TimedOut};
+    /// The run of a check, and how it ended. Only run 4 left no files.
+    type Ended = (u32, CheckOutcome, Option<i32>);
+    let timed_out = |run| (run, TimedOut, None);
+    let passed = |run| (run, Passed, Some(0));
+    let cases: [(&[Ended], &[Ended], Option<u32>); 9] = [
+        (&[timed_out(1)], &[passed(2)], Some(1)),
+        (&[timed_out(1)], &[(2, Failed, Some(1))], Some(1)),
+        (&[timed_out(1)], &[(2, Failed, None)], Some(1)),
+        (&[timed_out(1)], &[timed_out(4)], Some(1)),
+        (&[timed_out(1)], &[timed_out(2), timed_out(3)], Some(3)),
+        (&[], &[timed_out(1), passed(1)], Some(1)),
+        (&[timed_out(1), passed(2)], &[passed(3)], None),
+        (&[timed_out(1), (2, Failed, None)], &[passed(3)], None),
+        // The interrupted checks of a run ended before the one that counts.
+        (&[passed(2)], &[timed_out(2)], None),
+    ];
+    let checks = [
+        check("first", "true"),
+        check("second", SAYS_WHERE_IT_STOPPED),
+    ];
+
+    for (counted, interrupted, files_of) in cases {
+        for goes_on in [false, true] {
+            let mut fixture = Fixture::new();
+            let step = |run| match run {
+                1 => "check-2".to_owned(),
+                run => format!("run-{run}/check-2"),
+            };
+            let files = |run| fixture.logs.join(format!("{}.files", step(run)));
+            for run in [1, 2, 3] {
+                std::fs::create_dir_all(files(run)).unwrap();
+            }
+            let reports = |ended: &[Ended]| -> Vec<CheckReport> {
+                let reports = ended.iter().map(|&(run, outcome, exit_code)| {
+                    let mut report = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, outcome);
+                    report.result.exit_code = exit_code;
+                    (report.run, report.step) = (run, step(run));
+                    report
+                });
+                reports.collect()
+            };
+            let shown = files_of.map(|run| files(run).display().to_string());
+            let shown = shown.unwrap_or("unset".to_owned());
+            let (before, stopped) = (reports(counted), reports(interrupted));
+            let earlier = EarlierChecks {
+                counted: &before,
+                interrupted: &stopped,
+            };
+
+            fixture.run_after_all(&checks, earlier, goes_on).await;
+
+            let case = format!("{counted:?}, {interrupted:?}, goes on: {goes_on}");
+            assert_eq!(fixture.log(), format!("stopped: {shown}\n"), "{case}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_result_of_an_interrupted_check_is_never_kept() {
     let mut fixture = Fixture::new();
     let checks = [check("first", "echo first >> log"), check("second", "true")];

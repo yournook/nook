@@ -117,6 +117,26 @@ async fn a_gate_that_failed_before_the_daemon_stopped_and_passes_after_it_needs_
 }
 
 #[tokio::test]
+async fn a_gate_that_was_killed_just_before_the_daemon_and_passes_after_it_needs_nobody() {
+    let home = TempHome::new();
+    let passes = home.path().join("passes");
+    let test = format!("[ -e '{}' ] || kill -TERM $$", passes.display());
+    let toml = nook_toml(home.path(), &test, "60s");
+    let mut app = App::in_home(home, &toml);
+    let id = app.request().await;
+    kill_during_slow(&app, id).await;
+
+    fs::write(&passes, "").unwrap();
+    fs::write(app.home.path().join("go"), "now").unwrap();
+    let details = check_again(&mut app, id).await;
+
+    let outcomes = [CheckOutcome::Failed, CheckOutcome::Passed];
+    assert_eq!(ended(&app, id), outcomes);
+    assert_eq!(details.task.state, TaskState::Passed, "{details:?}");
+    assert_eq!(details.signals, []);
+}
+
+#[tokio::test]
 async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it() {
     let home = TempHome::new();
     let found = home.path().join("found");

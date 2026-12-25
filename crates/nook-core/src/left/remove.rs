@@ -83,8 +83,8 @@ pub(crate) fn remove_temporary(
             tracing::info!(
                 %project,
                 %whose,
-                "kept the temporary files, because a process that was started for them goes on and \
-                 may need them"
+                "kept the temporary files, because a process that was started for them may go on \
+                 and need them"
             );
             return;
         }
@@ -141,6 +141,22 @@ mod tests {
         task_dir::create(&nook, &project, Whose::Trial).unwrap();
         let log = remove();
         assert!(log.contains("removed the temporary files"), "{log}");
+    }
+
+    /// Nook also keeps them if it failed to find out whether a process goes on.
+    #[test]
+    fn the_log_does_not_claim_that_a_process_goes_on() {
+        let home = TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        let project = "app".parse().unwrap();
+        let directory = task_dir::create(&nook, &project, Whose::Trial).unwrap();
+
+        let remove = || remove_temporary(&nook, &project, Whose::Trial, NeededBy::Process);
+        let ((), log) = logged(remove);
+
+        assert!(directory.exists());
+        let why = "a process that was started for them may go on and need them";
+        assert!(log.contains(why), "{log}");
     }
 
     #[test]

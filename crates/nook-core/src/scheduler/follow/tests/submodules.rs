@@ -166,10 +166,25 @@ async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
         error.contains("no longer a worktree of this repository"),
         "{error}"
     );
+    let way_out = "; delete the directory yourself if you need nothing in it";
+    assert!(error.ends_with(way_out), "{error}");
     assert!(task.worktree.join("code").exists());
     fs::write(&pointer, own).unwrap();
     fixture.scheduler.clean(project(), id(1)).await.unwrap();
     assert!(!task.worktree.exists());
+}
+
+/// It is what the error of the clean says a person can do.
+#[tokio::test]
+async fn a_task_whose_worktree_a_person_deleted_can_be_cleaned() {
+    let fixture = Fixture::new();
+    let task = fixture.run("echo mine > code").await;
+    fs::write(task.worktree.join(".git"), "gitdir: nowhere\n").unwrap();
+    fixture.scheduler.clean(project(), id(1)).await.unwrap_err();
+
+    fs::remove_dir_all(&task.worktree).unwrap();
+
+    fixture.scheduler.clean(project(), id(1)).await.unwrap();
 }
 
 /// Nook puts it there also if the submodule is not filled in. The checks then refuse the worktree,
@@ -211,4 +226,85 @@ async fn a_copy_of_nook_in_an_empty_submodule_does_not_keep_the_worktree() {
         close().await.unwrap();
         assert!(!task.worktree.exists());
     }
+}
+
+/// Everything that Nook does with the worktree of a task, from its first commit to its end. The
+/// agent changes the times of a file in each submodule, so Git needs the filter to compare it.
+#[tokio::test]
+async fn no_program_of_a_submodule_runs_in_the_life_of_a_task() {
+    let fixture = Fixture::new();
+    let home = fixture.home.path();
+    let library = |name: &str| TestRepo::init(home.join(name));
+    let (inner, outer) = (library("inner"), library("outer"));
+    let add = |repo: &TestRepo, library: &TestRepo, path: &str| {
+        let library = library.path().to_str().unwrap();
+        let add = ["submodule", "--quiet", "add", library, path];
+        repo.git(&[&ALLOW_FILES[..], &add].concat());
+        repo.commit("add a submodule");
+    };
+    inner.write("file", "x\n").commit("a library");
+    outer.write("file", "x\n");
+    add(&outer, &inner, "inner");
+    add(&fixture.repo, &outer, "sub");
+    let (filter, ran) = (home.join("filter"), home.join("ran"));
+    let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
+    write_executable(&filter, &script);
+    let plant = format!(
+        "git -c protocol.file.allow=always submodule --quiet update --init --recursive\n\
+         for sub in sub sub/inner; do\n\
+         git -C $sub config filter.agent.clean '{}'\n\
+         info=$(git -C $sub rev-parse --absolute-git-dir)/info\n\
+         mkdir -p $info\n\
+         echo '* filter=agent' > $info/attributes\n\
+         echo x > $sub/file\n\
+         done\n",
+        filter.display()
+    );
+    let silent = |step: &str| assert!(!ran.exists(), "{step}");
+    let scheduler = &fixture.scheduler;
+    // Only what a person has to look at can be checked again.
+    let ended = async || {
+        let task = scheduler.wait(&project(), id(2)).await.unwrap();
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    };
+
+    let first = format!("{plant}echo mine > code");
+    fixture.pass_after(&[], &first).await;
+    // Only a task that did not pass can be retried.
+    let second = format!("{plant}echo more > added; exit 1");
+    fixture.request_after(&[1], &second).await;
+    let second = scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(second.state, TaskState::Error, "{}", second.reason);
+    let worktree = fixture.store().task(id(2)).unwrap().worktree;
+    silent("the commit, the checks, and the details");
+
+    let again = Some("echo again > guarded".to_owned());
+    let retry = scheduler.retry(project(), id(2), again, None);
+    retry.await.unwrap();
+    ended().await;
+    silent("a retry");
+
+    let recheck = scheduler.recheck(project(), id(2), Vec::new());
+    recheck.await.unwrap();
+    ended().await;
+    silent("a recheck");
+
+    fixture.talk().await;
+    let first = fixture.say("echo better > code").await;
+    assert_eq!(first.state, TaskState::Passed, "{}", first.reason);
+    silent("a conversation");
+
+    scheduler.update(project(), id(2)).await.unwrap();
+    ended().await;
+    let code = fs::read_to_string(worktree.join("code")).unwrap();
+    assert_eq!(code, "better\n");
+    silent("an update");
+
+    let dropped = scheduler.drop_task(project(), id(2), None).await;
+    let error = dropped.unwrap_err().to_string();
+    assert!(error.contains("whose commits would be lost"), "{error}");
+    silent("a drop");
+
+    git(&worktree, &["status"]);
+    assert!(ran.exists(), "git alone runs it");
 }

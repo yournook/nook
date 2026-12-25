@@ -206,7 +206,7 @@ fn remove_worktree_and_branch(
     if task.worktree.exists() {
         // An agent can have put another repository in the place of its `.git`.
         let why = "it is no longer a worktree of this repository, so nobody can tell what is not \
-                   committed in it";
+                   committed in it; delete the directory yourself if you need nothing in it";
         let gone = || not_removed(&task.worktree, why);
         let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
         let prepared = history.placed.as_ref();

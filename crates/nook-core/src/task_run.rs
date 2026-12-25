@@ -371,15 +371,9 @@ impl TaskRun<'_> {
         merged: String,
     ) -> Result<(), Error> {
         let git = before.git.clone();
-        spawn_blocking(move || {
-            git.read("HEAD")?;
-            // Otherwise git takes every file for changed, because it does not know their times.
-            git.git(["update-index", "-q", "--refresh"]).succeeds()?;
-            let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-            git.git(merge).args([merged]).run()
-        })
-        .await
-        .expect("moving the branch does not panic")?;
+        spawn_blocking(move || git.move_to(&merged))
+            .await
+            .expect("moving the branch does not panic")?;
         let start = history.base_commit.as_deref().unwrap_or_default();
         self.commit(store, task, start, config, before).await?;
         Ok(())

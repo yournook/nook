@@ -22,7 +22,7 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::git::git;
+use crate::git::{git, merge_tree};
 use crate::task_git::TaskGit;
 
 /// The commits of the base branch that GitHub named while the task had a pull request.
@@ -84,14 +84,12 @@ pub(crate) fn heads(git: &TaskGit) -> Result<Vec<&'static str>, Error> {
 /// merged with a squash or a rebase: a task that started at a commit of an earlier task then
 /// finds the changes in the base branch, but not the commit.
 fn has_changes_of(git: &TaskGit, commit: &str, other: &str) -> Result<bool, Error> {
-    let merge = ["merge-tree", "--write-tree", "--no-messages", commit, other];
     let tree = format!("{commit}^{{tree}}");
     let tree = git.git(["rev-parse", "--verify", &tree]).line()?;
-    // It is `None` if there is a conflict.
-    Ok(git
-        .git(merge)
-        .line()?
-        .is_some_and(|merged| Some(merged) == tree))
+    let merged = merge_tree(|| git.git([""; 0]), &["--no-messages"], [commit, other])?;
+    let made = String::from_utf8_lossy(&merged.stdout);
+    // It does not succeed if there is a conflict.
+    Ok(merged.status.success() && tree.is_some_and(|tree| tree == made.trim()))
 }
 
 /// Whether the repository `repo` has `commit`.

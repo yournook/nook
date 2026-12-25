@@ -1,6 +1,7 @@
 //! Running git as a subprocess.
 
 mod group;
+mod merge;
 mod printed;
 
 use std::ffi::OsStr;
@@ -12,7 +13,11 @@ use crate::Error;
 use crate::environment::Environment;
 
 pub(crate) use group::in_group;
+pub(crate) use merge::merge_tree;
 pub(crate) use printed::Printed;
+
+/// Names the only protocols with which git may fetch, whatever the settings say.
+pub(crate) const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 
 /// Settings for a patch that do not depend on those of the user or the repository.
 pub(crate) const PATCH_SETTINGS: [&str; 4] = [

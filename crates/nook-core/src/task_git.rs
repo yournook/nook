@@ -8,6 +8,9 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
+#[cfg(test)]
+pub(crate) mod fixture;
+mod submodules;
 mod uncommitted;
 
 use std::collections::BTreeSet;
@@ -22,7 +25,9 @@ use rustix::fs::OFlags;
 
 use crate::Error;
 use crate::error::describe;
-use crate::git::{Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, git, listed, untracked_path};
+use crate::git::{
+    Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
+};
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
 
@@ -31,9 +36,6 @@ const MAX_LISTED: usize = 10;
 
 /// Names more directories in which git looks for objects.
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
-
-/// Names the only protocols with which git may fetch, whatever the settings say.
-const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 
 /// Lists what the commit after it has, for [`gitlinks`].
 const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
@@ -273,6 +275,16 @@ impl TaskGit {
         self.git(["read-tree", "--reset", commit]).run()
     }
 
+    /// Moves the branch that is checked out, and the files, to `commit`, which was made on top of
+    /// it. A submodule keeps the commit that is checked out in it.
+    pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
+        self.read("HEAD")?;
+        // Otherwise git takes every file for changed, because it does not know their times.
+        self.git(["update-index", "-q", "--refresh"]).succeeds()?;
+        let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
+        self.git(merge).args([commit]).run()
+    }
+
     /// The commit that is checked out.
     pub(crate) fn head(&self) -> Result<String, Error> {
         let head = self.git(["rev-parse", "HEAD"]).text()?;
@@ -314,27 +326,16 @@ impl TaskGit {
                 excluded.extend(dirs.find_map(|dir| made.get(dir)));
             }
         }
-        // Git would run in a submodule with its settings, which can name programs.
-        let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
-        let submodules: Vec<&Path> = gitlinks(&entries)
-            .map(|(path, _)| known_path(path))
-            .collect::<Result<_, _>>()?;
-        let submodules: Vec<_> = submodules.into_iter().map(excluding_submodule).collect();
+        let submodules = self.hide_submodules()?;
         // First what is tracked, which counts also in a directory that is left out.
-        let tracked = self.git(["add", "--update", "--", ":/"]);
-        tracked.args(&submodules).run()?;
-        // Git does not read what is excluded, which can be a lot.
+        self.git(["add", "--update", "--", ":/"]).run()?;
+        self.show_submodules(&submodules)?;
+        // Git does not read what is excluded, which can be a lot. The submodules are staged, and
+        // nothing hides them anymore.
         let excluded = excluded.into_iter().map(|path| excluding(path));
-        let all = self.git(["add", "--all", "--", ":/"]).args(&submodules);
-        all.args(excluded).run()?;
-        if !submodules.is_empty() {
-            // Those that are left, because a file can be in the place of the directory of one.
-            let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
-            let submodules = gitlinks(&entries).map(|(path, _)| path);
-            // Only looks at which commit is checked out.
-            let update = self.git(["update-index", "--remove", "--"]);
-            update.args(submodules).run()?;
-        }
+        let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
+        let all = self.git(["add", "--all", "--", ":/"]);
+        all.args(excluded).args(submodules).run()?;
         self.leave_out(left_out.placed())
     }
 
@@ -537,10 +538,13 @@ impl TaskGit {
         changes: &mut Vec<String>,
     ) -> Result<(), Error> {
         let dir = self.worktree.join(path);
-        let is_empty = match fs::read_dir(&dir) {
-            Ok(mut entries) => entries.next().is_none(),
-            Err(error) if error.kind() == ErrorKind::NotFound => true,
-            Err(error) => return Err(file_error(&dir, &error)),
+        let is_empty = match self.directory_at(path)? {
+            Some(dir) => fs::read_dir(&dir)
+                .map_err(|error| file_error(&dir, &error))?
+                .next()
+                .is_none(),
+            // What is in its place instead is a change in the repository around it.
+            None => true,
         };
         if is_empty {
             if self.filled_in.iter().any(|filled| filled == path) {

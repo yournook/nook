@@ -168,6 +168,18 @@ impl Engine {
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
             }
+            Request::ReadText {
+                project,
+                task,
+                text,
+            } => return Ok(Reply::Text(s.read_text(project, task, text).await?)),
+            Request::CountOperations { project, task, run } => {
+                let (total, is_cut) = s.count_operations(&project, task, run).await?;
+                Response::OperationsCounted { total, is_cut }
+            }
+            Request::ListCommits { project, task } => Response::Commits {
+                commits: s.commits(&project, task).await?,
+            },
             Request::CleanTask { project, task } => {
                 Response::TaskCleaned(s.clean(project, task).await?)
             }
@@ -288,6 +300,23 @@ impl Engine {
             Request::DeleteLogs { project, task } => Response::LogsDeleted {
                 tasks: s.delete_logs(project, task).await?,
             },
+            Request::ListProjects { dir } => Response::Projects(s.projects(dir).await?),
+            Request::FindProject { key } => Response::Project(s.find_project(key).await?),
+            Request::RenameProject { project, name } => {
+                Response::Project(s.rename_project(project, name).await?)
+            }
+            Request::ListAgents { project } => Response::Agents {
+                agents: s.agents(project).await?,
+            },
+            Request::FindRepositories { first } => Response::Repositories {
+                folders: s.repositories(first).await?,
+            },
+            Request::ProposeProject { dir, presets } => Response::ProjectProposed {
+                file: s.propose_project(dir, presets).await?,
+            },
+            Request::AddProject { dir, nook_toml } => {
+                Response::ProjectAdded(s.add_project(dir, nook_toml).await?)
+            }
             Request::RemoveProject { project } => {
                 s.remove_project(project).await?;
                 Response::ProjectRemoved

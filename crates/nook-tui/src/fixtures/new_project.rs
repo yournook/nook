@@ -31,11 +31,7 @@ pub(crate) fn offer(names: &[&str]) -> Offer {
          {gates}\n# [worktree]\n# setup = \"npm ci\"\n# copy = [\".env\"]\n\n\
          # [[protect]]\n# paths = [\"docs/spec/**\"]\n# reason = \"Specs are approved by humans\"\n"
     );
-    let copied: &[_] = if names.contains(&"javascript") {
-        &[".env"]
-    } else {
-        &[]
-    };
+    let copied = names.contains(&"javascript").then(|| ".env".to_owned());
     Offer {
         path: folder.join("nook.toml"),
         folder,
@@ -45,7 +41,7 @@ pub(crate) fn offer(names: &[&str]) -> Offer {
         draft: Draft {
             has_gate: !gates.is_empty(),
             text,
-            copied: copied.to_vec(),
+            copied: copied.into_iter().collect(),
         },
     }
 }

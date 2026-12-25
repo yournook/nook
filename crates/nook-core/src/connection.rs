@@ -15,12 +15,14 @@ use tokio::io::{
     AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, copy, sink,
     split,
 };
+use tokio::task::spawn_blocking;
 
 use crate::engine::Engine;
 use crate::error::describe;
 use crate::peer::Peer;
 use crate::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
 use crate::subscription::Subscription;
+use crate::task_text::Text;
 use crate::terminal::Attachment;
 use crate::trial::Watched;
 use crate::usage::Watcher;
@@ -123,7 +125,8 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     let mut buf = Vec::new();
     loop {
         let line = read_line(&mut reader, &mut buf).await?;
-        // A daemon that starts again waits for the answer, but not for what takes over.
+        // A daemon that starts again waits for the answer, but not for what takes over, nor
+        // for a text, which a pager can leave unread for hours.
         let answering = engine.begin_answer();
         let reply = match line {
             Line::Eof => return Ok(Closed::ByClient),
@@ -135,6 +138,10 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
         }
         let response = match reply {
             Reply::One(response) => response,
+            Reply::Text(text) => {
+                send_text(&mut writer, text).await?;
+                continue;
+            }
             Reply::Subscription(subscription) => {
                 return follow(&mut reader, &mut writer, subscription).await;
             }
@@ -148,6 +155,19 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
         if response.stops_the_daemon() {
             return Ok(Closed::ToStopDaemon);
         }
+    }
+}
+
+/// Writes the pieces of `text`, and reads each one only when the client has taken the last.
+async fn send_text<W: AsyncWrite + Unpin>(writer: &mut W, mut text: Text) -> io::Result<()> {
+    loop {
+        let reading = spawn_blocking(move || (text.next(), text));
+        let ((piece, is_last), rest) = reading.await.map_err(io::Error::other)?;
+        write_all(writer, &[piece]).await?;
+        if is_last {
+            return Ok(());
+        }
+        text = rest;
     }
 }
 
@@ -273,6 +293,7 @@ async fn write_all<W: AsyncWrite + Unpin>(writer: &mut W, messages: &[Response])
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -284,9 +305,14 @@ mod tests {
     use crate::engine::Engine;
     use crate::paths::NookDir;
     use crate::peer::Peer;
-    use crate::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Response, Snapshot};
+    use crate::project::ProjectName;
+    use crate::protocol::{
+        ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response, Snapshot,
+    };
     use crate::scheduler::Scheduler;
     use crate::store::EventStore;
+    use crate::store::fixture::created;
+    use crate::task_text::TaskText;
 
     async fn read_all(input: Vec<u8>) -> Vec<(Line, Vec<u8>)> {
         let mut reader = BufReader::new(input.as_slice());
@@ -540,6 +566,78 @@ mod tests {
         .expect("the connection should end when the client closes it");
 
         assert_eq!(closed.unwrap(), Closed::ByClient);
+    }
+
+    #[tokio::test]
+    async fn a_text_comes_in_pieces_as_they_are_taken_and_the_connection_goes_on() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let nook = NookDir::new(home.nook_dir());
+        let project: ProjectName = "app".parse().unwrap();
+        home.register_project("app", repo.path());
+        let mut store = EventStore::open(&nook, &project).unwrap();
+        let task = store.create_task(|_| created("nook/1")).unwrap().id;
+        let diff = nook.task_diff(&project, task);
+        fs::create_dir_all(diff.parent().unwrap()).unwrap();
+        fs::write(&diff, vec![b'x'; 3 * 256 * 1024]).unwrap();
+        let environment = std::iter::empty::<(&str, &str)>().collect();
+        let engine = Engine::new(Scheduler::new(nook, Arc::default(), environment));
+        // Smaller than a piece, so the daemon cannot write one that the client has not taken.
+        let (client, server) = duplex(1024);
+        let talking = async {
+            let (read, mut write) = tokio::io::split(client);
+            let mut lines = BufReader::new(read).lines();
+            let mut send = async |request: Request| {
+                let line = serde_json::to_string(&request).unwrap() + "\n";
+                write.write_all(line.as_bytes()).await.unwrap();
+            };
+            let mut next = async || {
+                let line = lines.next_line().await.unwrap().unwrap();
+                serde_json::from_str::<Response>(&line).unwrap()
+            };
+            let read = |text| Request::ReadText {
+                project: project.clone(),
+                task,
+                text,
+            };
+            send(Request::Hello {
+                protocol: PROTOCOL_VERSION,
+            })
+            .await;
+            next().await;
+
+            send(read(TaskText::Diff)).await;
+            let mut lengths = Vec::new();
+            loop {
+                let Response::TaskText(piece) = next().await else {
+                    panic!("it is no piece of a text");
+                };
+                lengths.push(piece.bytes.len());
+                if lengths.len() == 1 {
+                    // A daemon that starts again does not wait for a client that reads slowly.
+                    engine.all_answered().await;
+                }
+                if piece.is_last {
+                    break;
+                }
+            }
+            assert_eq!(lengths, [256 * 1024, 256 * 1024, 256 * 1024, 0]);
+
+            let path = "a.txt".to_owned();
+            send(read(TaskText::File { path })).await;
+            assert_eq!(code(&next().await), &ErrorCode::RequestFailed);
+            send(Request::Ping).await;
+            assert_eq!(next().await, Response::Pong);
+        };
+
+        timeout(Duration::from_secs(30), async {
+            tokio::select! {
+                closed = serve(server, Peer::own(), &engine) => panic!("it ended: {closed:?}"),
+                () = talking => {}
+            }
+        })
+        .await
+        .expect("the daemon should answer");
     }
 
     #[tokio::test]

@@ -4,9 +4,9 @@
 //! `nook status --json` prints them as they are. `docs/status-json.md`
 //! describes that output, so a change here has to update it.
 
-use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
+use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,7 @@ use crate::dependency::{Blocker, Holder};
 use crate::event::{
     AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
     IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
-    RefChange, Risk, Signal, UpdateConflict,
+    RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -175,6 +175,15 @@ pub struct TaskDetails {
     pub made_by_setup: Vec<MadeEntry>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
+    /// When the last gate of `logs` began, if it has not ended. Some file systems do not know
+    /// it. `nook status --json` does not have it.
+    #[serde(
+        rename = "gate_runs_since_ms",
+        default,
+        with = "unix_millis::optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub gate_runs_since: Option<SystemTime>,
 }
 
 impl TaskDetails {
@@ -466,6 +475,15 @@ pub struct StepLog {
     pub stderr: PathBuf,
 }
 
+impl StepLog {
+    /// Whether the step is a gate.
+    #[must_use]
+    pub fn is_gate(&self) -> bool {
+        let step = self.step.rsplit('/').next();
+        !matches!(step, Some("setup" | "agent" | "teardown"))
+    }
+}
+
 /// Reads the details of task `id`, whose log directory is `logs`.
 ///
 /// # Errors
@@ -546,8 +564,17 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pulled,
         made_by_setup: { history.placed.and_then(|placed| placed.made) }
             .map_or_default(|made| made.entries),
+        gate_runs_since: gate_runs_since(&logs),
         logs,
     }
+}
+
+/// When the last gate of `logs` began, if it has not ended. Its log is created right before it
+/// starts.
+fn gate_runs_since(logs: &[StepLog]) -> Option<SystemTime> {
+    let log = logs.iter().rfind(|log| !log.ended && log.is_gate())?;
+    let file = fs::metadata(&log.stdout).ok()?;
+    file.created().ok()
 }
 
 /// The last message of the agent of run `run`, if it has ended and its log is in `logs`.
@@ -892,6 +919,21 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    #[test]
+    fn a_gate_runs_since_its_log_was_created() {
+        let mut fixture = Fixture::new();
+        fixture.change(Trigger::PreparationSucceeded);
+        fixture.agent_says(1, "");
+        assert_eq!(fixture.details().gate_runs_since, None, "the agent runs");
+        fixture.change(Trigger::AgentSucceeded);
+        fixture.check(1, 1, "fmt", Some(CheckOutcome::Passed));
+        assert_eq!(fixture.details().gate_runs_since, None, "it has ended");
+
+        fixture.check(1, 2, "test", None);
+        let file = fs::metadata(fixture.logs.join("check-2.stdout")).unwrap();
+        assert_eq!(fixture.details().gate_runs_since, file.created().ok());
     }
 
     #[test]

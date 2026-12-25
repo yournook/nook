@@ -1,0 +1,192 @@
+{
+  "type": "list_projects",
+  "dir": "/home/me/app"
+}
+{
+  "type": "list_projects"
+}
+{
+  "type": "find_project",
+  "dir": "/home/me/app"
+}
+{
+  "type": "find_project",
+  "name": "App"
+}
+{
+  "type": "rename_project",
+  "project": "app-k3x9",
+  "name": "Shop"
+}
+{
+  "type": "list_agents",
+  "project": "app-k3x9"
+}
+{
+  "type": "find_repositories",
+  "first": "/home/me/app"
+}
+{
+  "type": "propose_project",
+  "dir": "/home/me/app",
+  "presets": [
+    "rust"
+  ]
+}
+{
+  "type": "add_project",
+  "dir": "/home/me/app",
+  "nook_toml": {
+    "text": "# A file\n",
+    "has_gate": true,
+    "copied": [
+      ".env"
+    ]
+  }
+}
+{
+  "type": "add_project",
+  "dir": "/home/me/app"
+}
+{
+  "type": "projects",
+  "projects": [
+    {
+      "name": "app-k3x9",
+      "display_name": "App",
+      "git_dir": "/home/me/app/.git",
+      "label": "App (/home/me/app)"
+    }
+  ],
+  "place": {
+    "project": "app-k3x9"
+  },
+  "home": "/home/me"
+}
+{
+  "type": "projects",
+  "projects": [
+    {
+      "name": "app-k3x9",
+      "display_name": "App",
+      "git_dir": "/home/me/app/.git",
+      "label": "App (/home/me/app)"
+    }
+  ],
+  "place": {
+    "unregistered": "/home/me/app"
+  },
+  "home": "/home/me"
+}
+{
+  "type": "projects",
+  "projects": [
+    {
+      "name": "app-k3x9",
+      "display_name": "App",
+      "git_dir": "/home/me/app/.git",
+      "label": "App (/home/me/app)"
+    }
+  ],
+  "place": "elsewhere",
+  "home": "/home/me"
+}
+{
+  "type": "project_added",
+  "project": "app-k3x9",
+  "how": "new",
+  "nook_toml": {
+    "Ok": {
+      "created": "/home/me/app/nook.toml"
+    }
+  },
+  "kind_hints": [
+    "add a kind"
+  ]
+}
+{
+  "type": "project_added",
+  "project": "app-k3x9",
+  "how": "again",
+  "nook_toml": {
+    "Ok": {
+      "kept": "/home/me/app/nook.toml"
+    }
+  },
+  "kind_hints": [
+    "add a kind"
+  ]
+}
+{
+  "type": "project_added",
+  "project": "app-k3x9",
+  "how": "already",
+  "nook_toml": {
+    "Ok": "not_needed"
+  },
+  "kind_hints": [
+    "add a kind"
+  ]
+}
+{
+  "type": "project_added",
+  "project": "app-k3x9",
+  "how": "new",
+  "nook_toml": {
+    "Ok": "declined"
+  },
+  "kind_hints": [
+    "add a kind"
+  ]
+}
+{
+  "type": "project_added",
+  "project": "app-k3x9",
+  "how": "new",
+  "nook_toml": {
+    "Err": "the disk is full"
+  },
+  "kind_hints": [
+    "add a kind"
+  ]
+}
+{
+  "type": "project",
+  "name": "app-k3x9",
+  "display_name": "App",
+  "git_dir": "/home/me/app/.git",
+  "label": "App (/home/me/app)"
+}
+{
+  "type": "agents",
+  "agents": [
+    "claude",
+    "codex"
+  ]
+}
+{
+  "type": "repositories",
+  "folders": [
+    "/home/me/app"
+  ]
+}
+{
+  "type": "project_proposed",
+  "file": {
+    "path": "/home/me/app/nook.toml",
+    "presets": [
+      "rust"
+    ],
+    "draft": {
+      "text": "# A file\n",
+      "has_gate": true,
+      "copied": [
+        ".env"
+      ]
+    }
+  }
+}
+{
+  "type": "project_proposed",
+  "file": null
+}

@@ -5,7 +5,7 @@ mod common;
 use std::path::Path;
 use std::process::Output;
 
-use common::{fail, repo, succeed};
+use common::{StopDaemon, fail, repo, succeed};
 use nook_core::paths::NookDir;
 use nook_core::project::Registry;
 use nook_test_support::TempHome;
@@ -30,6 +30,7 @@ fn names(home: &TempHome) -> Vec<(String, String)> {
 #[test]
 fn it_changes_the_display_name_and_keeps_the_internal_name() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let repo = repo(&home, "repo");
     home.register_project("app", repo.path());
     repo.write("src/lib.rs", "");
@@ -51,6 +52,7 @@ fn it_changes_the_display_name_and_keeps_the_internal_name() {
 #[test]
 fn a_name_that_another_project_has_is_followed_by_the_folder() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let first = repo(&home, "one");
     let second = repo(&home, "two");
     home.register_project("first", first.path());
@@ -71,6 +73,7 @@ fn a_name_that_another_project_has_is_followed_by_the_folder() {
 #[test]
 fn a_name_that_is_not_valid_changes_nothing() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let repo = repo(&home, "repo");
     home.register_project("app", repo.path());
 
@@ -84,6 +87,7 @@ fn a_name_that_is_not_valid_changes_nothing() {
 #[test]
 fn an_unregistered_repository_is_told_to_run_init() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let repo = repo(&home, "repo");
 
     let stderr = fail(&nook(&home, repo.path(), &["project", "rename", "Shop"]));
@@ -95,6 +99,7 @@ fn an_unregistered_repository_is_told_to_run_init() {
 #[test]
 fn a_name_cannot_change_the_direction_of_the_text_around_it() {
     let home = TempHome::new();
+    let _stop = StopDaemon(&home);
     let repo = repo(&home, "repo");
     home.register_project("app", repo.path());
 

@@ -119,6 +119,7 @@ pub fn status(
         if json {
             let task = TaskDetails {
                 settled_in_run: None,
+                gate_runs_since: None,
                 ..task
             };
             to_json(&here.project, One { task })?
@@ -151,11 +152,10 @@ pub fn status(
             };
             to_json(&here.project, list)?
         } else if closed {
-            closed_list(&here.registry.label(&here.project), &tasks)
+            closed_list(&here.label, &tasks)
         } else {
-            let project = here.registry.label(&here.project);
             let mut text = stop.as_deref().map_or_else(String::new, stop_text);
-            text += &list(&project, &tasks, next.as_ref());
+            text += &list(&here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let _ = write!(text, "\n{}", issues_text(&issues, SystemTime::now()));
             }
@@ -369,6 +369,7 @@ fn details(details: &TaskDetails, now: SystemTime) -> String {
         back_in_run: _,
         settled_in_run: _,
         cannot_resume: _,
+        gate_runs_since: _,
         checks: _,
         unfinished_checks: _,
         limits: _,

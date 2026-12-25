@@ -819,6 +819,7 @@ mod tests {
             pulled: Vec::new(),
             made_by_setup: Vec::new(),
             logs: Vec::new(),
+            gate_runs_since: None,
         }
     }
 

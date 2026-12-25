@@ -1,14 +1,17 @@
 //! Running git as a subprocess.
 
+mod printed;
+
 use std::ffi::OsStr;
 use std::fmt;
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use crate::Error;
 use crate::environment::Environment;
 use crate::spawn;
+
+pub(crate) use printed::Printed;
 
 /// Settings for a patch that do not depend on those of the user or the repository.
 pub(crate) const PATCH_SETTINGS: [&str; 4] = [
@@ -231,28 +234,8 @@ impl Git {
 
     /// Like [`bytes`](Self::bytes), but reads at most `limit` bytes. Git is stopped if it
     /// has more.
-    pub(crate) fn bytes_up_to(mut self, limit: usize) -> Result<Vec<u8>, Error> {
-        self.command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let mut child =
-            spawn::spawn_blocking(&mut self.command).map_err(|error| self.failed(error))?;
-        let mut bytes = Vec::new();
-        let read = match child.stdout.take() {
-            // The pipe is closed afterwards, which ends a git that has more.
-            Some(stdout) => stdout.take(limit as u64).read_to_end(&mut bytes),
-            None => Ok(0),
-        };
-        let output = child
-            .wait_with_output()
-            .map_err(|error| self.failed(error))?;
-        read.map_err(|error| self.failed(error))?;
-        if output.status.success() || bytes.len() == limit {
-            Ok(bytes)
-        } else {
-            Err(self.failure(&output))
-        }
+    pub(crate) fn bytes_up_to(self, limit: usize) -> Result<Vec<u8>, Error> {
+        self.stream(limit as u64, "")?.into_bytes()
     }
 }
 

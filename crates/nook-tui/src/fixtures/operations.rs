@@ -40,11 +40,6 @@ pub(crate) fn logged(number: usize, operation: Operation, answer: Answer) -> Str
     serde_json::to_string(&line).unwrap() + "\n"
 }
 
-/// The file with the operations of `run`.
-pub(crate) fn operations_file(run: u32) -> PathBuf {
-    PathBuf::from(format!("/logs/run-{run}/agent.operations"))
-}
-
 /// A run whose agent told Nook about `total` operations, of which Nook refused these
 /// commands.
 pub(crate) fn heard_run(run: u32, total: usize, refused: &[&str]) -> AgentReport {
@@ -58,7 +53,7 @@ pub(crate) fn heard_run(run: u32, total: usize, refused: &[&str]) -> AgentReport
             refused: u32::try_from(refused.len()).unwrap(),
             last_refused: last_refused.collect(),
             log: Some(OperationsLog {
-                file: operations_file(run),
+                file: format!("/logs/run-{run}/agent.operations").into(),
                 total,
                 is_cut: false,
             }),

@@ -398,3 +398,16 @@
     "conversation_gone": true
   }
 }
+{
+  "type": "event",
+  "seq": 33,
+  "task": 7,
+  "recorded_at_ms": 1700000000033,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "error",
+    "reason": "daemon stopped unexpectedly",
+    "agent_in_doubt": true
+  }
+}

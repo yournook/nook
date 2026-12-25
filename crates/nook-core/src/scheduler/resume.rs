@@ -18,10 +18,11 @@ impl Scheduler {
     /// free, and Queued otherwise.
     ///
     /// The agent gets `prompt`, and what happened to the task since it stopped, with everything
-    /// that the user wrote since and no agent got. The last of that is the default for `prompt`.
-    /// Without either, the agent is told to go on. A later retry gets the prompt too, after what
-    /// the user asked for before. The user talks to the agent if the task was created interactive,
-    /// whatever the last conversation was.
+    /// that the user wrote since and no agent got. The last of that is the default for `prompt`,
+    /// unless the agent cannot get one: then it stays for a later run. Without either, the agent
+    /// is told to go on. A later retry gets the prompt too, after what the user asked for before.
+    /// The user talks to the agent if the task was created interactive, whatever the last
+    /// conversation was.
     ///
     /// If the conversation is gone when the agent starts, the task is Failed, and the user is
     /// asked whether to retry it. Otherwise it is as for [`Scheduler::retry`].
@@ -64,11 +65,12 @@ fn go_on(
     if is_blank && !talks {
         return Err(Error::other("the prompt is empty"));
     }
-    let prompt = prompt.or_else(|| history.undelivered.last().map(str::to_owned));
     let conversation = history.conversation();
     let name = conversation.map(|it| it.agent.as_str());
     let agent = config.agent(name.or(history.agent()))?;
     check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
+    let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
+    let prompt = prompt.or_else(|| left.map(str::to_owned));
     if talks {
         agent.check_interactive(prompt.is_some())?;
     }
@@ -86,7 +88,7 @@ mod tests {
 
     use super::go_on;
     use crate::config::load_project;
-    use crate::event::{Event, SessionReported, StateChanged};
+    use crate::event::{Event, Retry, SessionReported, StateChanged};
     use crate::scheduler::fixture::App;
     use crate::store::fixture::{created, recorded};
     use crate::task::TaskState;
@@ -94,9 +96,11 @@ mod tests {
     use crate::transition::Trigger;
 
     /// Resumes a task that was created interactive with each of `prompts`, with
-    /// `interactive_args` of its agent. Returns the prompt of each run, or why there is none.
+    /// `interactive_args` of its agent. No agent got what the user wrote in `left`. Returns the
+    /// prompt of each run, or why there is none.
     fn resume_to_talk(
         interactive_args: &str,
+        left: Option<&str>,
         prompts: [Option<&str>; 2],
     ) -> [Result<Option<String>, String>; 2] {
         let app = App::new(&format!(
@@ -112,7 +116,7 @@ mod tests {
         let step = |from, trigger| {
             Event::StateChanged(StateChanged::new(from, trigger, "test".to_owned()).unwrap())
         };
-        let history = History::read(recorded([
+        let mut events = vec![
             Event::TaskCreated(first),
             Event::ConfigRecorded((&loaded).into()),
             step(TaskState::Preparing, Trigger::PreparationSucceeded),
@@ -121,7 +125,19 @@ mod tests {
                 transcript: Some(record),
             }),
             step(TaskState::Running, Trigger::AgentFailed),
-        ]));
+        ];
+        if let Some(left) = left {
+            let resume =
+                StateChanged::new(TaskState::Error, Trigger::Resume, "test".to_owned()).unwrap();
+            events.push(Event::StateChanged(resume.with_retry(Retry {
+                prompt: Some(left.to_owned()),
+                agent: "fake".to_owned(),
+                interactive: true,
+                fix: Vec::new(),
+            })));
+            events.push(step(TaskState::Preparing, Trigger::ConversationGone));
+        }
+        let history = History::read(recorded(events));
         prompts.map(|prompt| {
             let run = go_on(&task, &history, &loaded.config, prompt.map(str::to_owned));
             let run = run.map_err(|error| error.to_string())?;
@@ -134,20 +150,26 @@ mod tests {
     fn an_interactive_task_is_resumed_as_its_agent_can_talk() {
         let prompts = [None, Some("a")];
         let with = "interactive_args = [\"{prompt}\"]";
-        let resumed = resume_to_talk(with, prompts);
+        let resumed = resume_to_talk(with, None, prompts);
         assert_eq!(resumed, [Ok(None), Ok(Some("a".to_owned()))]);
+        let resumed = resume_to_talk(with, Some("left"), prompts);
+        let expected = ["left", "a"].map(|prompt| Ok(Some(prompt.to_owned())));
+        assert_eq!(resumed, expected);
 
         // The user says it on the terminal.
-        let [without, blank] = resume_to_talk(with, [None, Some(" ")]);
+        let [without, blank] = resume_to_talk(with, None, [None, Some(" ")]);
         assert!(without.is_ok() && blank.is_ok(), "{blank:?}");
 
-        let [silent, told] = resume_to_talk("interactive_args = []", prompts);
-        assert_eq!(silent, Ok(None));
-        let why = told.unwrap_err();
-        let says = "does not get a prompt when it runs interactively";
-        assert!(why.contains(says), "{why}");
+        // Nobody asked for a prompt, so what is left is no reason to refuse it.
+        for left in [None, Some("left")] {
+            let [silent, told] = resume_to_talk("interactive_args = []", left, prompts);
+            assert_eq!(silent, Ok(None));
+            let why = told.unwrap_err();
+            let says = "does not get a prompt when it runs interactively";
+            assert!(why.contains(says), "{why}");
+        }
 
-        for refused in resume_to_talk("", prompts) {
+        for refused in resume_to_talk("", None, prompts) {
             let why = refused.unwrap_err();
             assert!(why.contains("interactive_args"), "{why}");
         }

@@ -18,3 +18,5 @@ Two commands run the agent of a task again. Both keep its changes, and every gat
 - **The record is gone.** Claude Code keeps its conversations in files, and deletes them after 30 days unless you changed that.
 
 If the record is gone only when the agent starts, the task is Failed, and its reason asks whether to retry it. What you wrote for the resume is kept until an agent gets it, also if you drop the task meanwhile: the next `nook task retry` or `nook task resume` gives it to the agent, and you need not write it again.
+
+What an agent was told counts as delivered once its process has started, unless its conversation was gone, its hook never ran and it failed, or Nook lost sight of it before it did anything. For Codex and OpenCode, which often run no hook although they work, a started process is enough unless the conversation was gone. If Nook cannot be sure, an agent can get the same text twice, because that does less harm than a lost one. A text also stays if the agent was not told it: with `--prompt` and exactly the words of your first prompt, a retry says only that, and an agent whose `interactive_args` have no `{prompt}` gets no text at all.

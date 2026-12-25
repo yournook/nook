@@ -17,6 +17,7 @@ use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartConte
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    is_often_silent: false,
 };
 
 const SETTINGS: WithValue = WithValue {

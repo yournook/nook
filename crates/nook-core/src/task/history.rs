@@ -109,6 +109,8 @@ pub(crate) struct Run {
     pub(crate) talks: bool,
     /// Whether the user resumed the task with it.
     resumes: bool,
+    /// Whether the user started a conversation about the task with it.
+    is_conversation: bool,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
     /// Every check that the run is to have. Empty until the first one is about to start.
@@ -258,6 +260,7 @@ impl History {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.agent_prompt = Some(prompted.prompt);
                 }
+                self.tell();
             }
             Event::AgentExtended(added) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -335,11 +338,15 @@ impl History {
             // The conversation in which it got something does not go on.
             let is_lost =
                 change.conversation_gone || (change.back_from.is_some() && !self.resumes());
-            let failed = change.to == TaskState::Error || change.back_from.is_some();
-            self.undelivered.end(is_lost, failed && self.has_hook());
+            let in_doubt = change.agent_in_doubt && !self.is_often_silent();
+            if !is_lost && !in_doubt && !self.was_deaf(change.to) {
+                self.undelivered.deliver();
+            }
         }
         let run = self.run();
         if change.back_from.is_some() {
+            // Its agent did nothing that a person has to look at.
+            self.unheard.retain(|(unheard, _)| *unheard != run);
             self.back_in_run = Some(self.stopped_in);
             self.conversations.go_back();
         }
@@ -425,6 +432,7 @@ impl History {
         self.runs.push(Run {
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
+            is_conversation: change.starts_conversation(),
             ..Run::default()
         });
         let run = self.run();
@@ -476,17 +484,35 @@ impl History {
         };
     }
 
-    /// Whether the agent of the last run, if it got to start, says a word to Nook when it does.
-    fn has_hook(&self) -> bool {
-        let source = { self.agent_runs.last() }.map(|last| last.operations.source);
-        matches!(
-            source,
-            Some(OperationsSource::Hook | OperationsSource::Unheard)
-        )
+    /// Notes which of the prompts that no agent got yet the agent of this run is told now: those
+    /// that [`Self::prompt`] or the opening of its conversation has.
+    fn tell(&mut self) {
+        let (Some(run), Some(last)) = (self.runs.last(), self.agent_runs.last()) else {
+            return;
+        };
+        let asked = last.asked().map(str::to_owned);
+        let is_first = asked.as_deref() == self.first_prompt();
+        let has_all = run.resumes || run.is_conversation || (asked.is_some() && !is_first);
+        self.undelivered
+            .tell(|prompt| has_all || asked.as_deref() == Some(prompt));
+    }
+
+    /// Whether the agent of the last run, which left Running for `to`, probably never began: it
+    /// was not heard, its kind knows no usual reason for that, and it did not do its work.
+    fn was_deaf(&self, to: TaskState) -> bool {
+        let run = self.run();
+        let last = { self.unheard.last() }.filter(|(unheard, _)| *unheard == run);
+        to != TaskState::Verifying && last.is_some_and(|(_, unheard)| unheard.advice.is_none())
+    }
+
+    /// Whether the agent of the last run can work without a word to Nook, for a usual reason.
+    fn is_often_silent(&self) -> bool {
+        let agent = { self.agent() }.and_then(|name| agent_in(self.config.as_ref(), name));
+        let hook = agent.and_then(|agent| agent.kind?.hook());
+        hook.is_some_and(|hook| hook.is_often_silent)
     }
 
     fn take_session(&mut self, reported: SessionReported) {
-        self.undelivered.hear();
         if let Some(last) = self.agent_runs.last_mut() {
             last.session = Some(reported.session.clone());
             let agent = agent_in(self.config.as_ref(), &last.agent);
@@ -1121,6 +1147,32 @@ mod tests {
         }));
         *expected.last_mut().unwrap() = Unheard;
         assert_eq!(sources(&events), expected);
+    }
+
+    #[test]
+    fn an_agent_that_was_not_heard_needs_no_look_if_nothing_happened_in_its_run() {
+        let unheard = Event::AgentUnheard(AgentUnheard {
+            advice: None,
+            agent: "Claude Code".to_owned(),
+        });
+        let failed = changed(TaskState::Running, Trigger::AgentFailed);
+        let talk = again(TaskState::Error, Trigger::Talk, None);
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            unheard.clone(),
+            Event::StateChanged(failed.clone()),
+            talk.clone(),
+            unheard.clone(),
+        ];
+        let runs = |events: &[Event]| {
+            let unheard = history(events.to_vec()).unheard.into_iter();
+            unheard.map(|(run, _)| run).collect::<Vec<_>>()
+        };
+        assert_eq!(runs(&events), [1, 2]);
+        events.push(Event::StateChanged(StateChanged::back_to(failed.clone())));
+        assert_eq!(runs(&events), [1]);
+        events.extend([talk, unheard, Event::StateChanged(failed)]);
+        assert_eq!(runs(&events), [1, 3]);
     }
 
     #[test]

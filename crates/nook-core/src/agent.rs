@@ -175,11 +175,11 @@ pub async fn run(
         Err(_) => None,
     };
     let needs_a_look = note.is_some() || unheard.is_some();
-    if let Some(note) = note {
-        store.record_note(id, note)?;
-    }
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
+    }
+    if let Some(note) = note {
+        store.record_note(id, note)?;
     }
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
     if trigger == Trigger::AgentSucceeded
@@ -202,8 +202,8 @@ pub async fn run(
 /// ended the task, if everything is as it was before the conversation, and the task goes
 /// back to that, or to Error if `untouched` gives an error. Otherwise `unchanged` gives a
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
-/// agent ended. That an agent was not heard is recorded as in [`run`], unless the task goes
-/// back, and a task that would be Passed again then goes on to Verifying.
+/// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
+/// Passed again because of `unchanged` then goes on to Verifying.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -239,7 +239,10 @@ pub(crate) async fn converse(
     };
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(prompt.is_some());
-    let command = match run.agent.interactive_args() {
+    // The settings can have changed while the task waited, and the prompt must not get lost.
+    let args = { run.agent.check_interactive(prompt.is_some()) }
+        .and_then(|()| run.agent.interactive_args());
+    let command = match args {
         Ok(args) => command(store, &run, args, prompt.as_deref(), Some(&mut host)).await,
         Err(error) => Err(error),
     };
@@ -256,6 +259,10 @@ pub(crate) async fn converse(
     if let Some(reason) = lost {
         return finish(store, id, Trigger::ConversationGone, reason, None);
     }
+    let is_unheard = unheard.is_some();
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
+    }
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let waited = format!("{timeout:?} without input or output");
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
@@ -268,10 +275,6 @@ pub(crate) async fn converse(
             Ok(stop) => store.change_state(id, StateChanged::back_to(stop)),
             Err(error) => finish(store, id, Trigger::AgentFailed, describe(&error), None),
         };
-    }
-    let is_unheard = unheard.is_some();
-    if let Some(unheard) = unheard {
-        store.record_agent_unheard(id, unheard)?;
     }
     if is_over && let Some(instead) = unchanged.await {
         reason = format!("nothing changed in the conversation: {reason}");
@@ -608,9 +611,69 @@ mod tests {
     use crate::store::Stores;
     use crate::store::fixture::{Fixture, created};
     use crate::supervisor::Supervisor;
-    use crate::task::TaskState;
+    use crate::task::{Task, TaskState};
     use crate::terminal::channel;
     use crate::transition::Trigger;
+
+    /// The task after a conversation with an agent of this `kind` that runs no hook, and what no
+    /// agent got then. The task was created with `prompt`, and `unchanged` is as for [`converse`].
+    async fn talks(
+        kind: Option<Kind>,
+        interactive_args: &[&str],
+        prompt: Option<&str>,
+        unchanged: Option<Trigger>,
+    ) -> (Task, Vec<String>) {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let mut store = fixture.open();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let created = TaskCreated {
+            worktree: repo.path().to_owned(),
+            interactive: true,
+            prompt: prompt.map(str::to_owned),
+            ..created("nook/1")
+        };
+        let task = store.create_task(|_| created).unwrap();
+        let script = FakeAgent::new().write_to(home.path());
+        let args = interactive_args.iter().map(|arg| (*arg).to_owned());
+        let agent = Agent {
+            name: "fake".to_owned(),
+            kind,
+            prompt: "{task}".to_owned(),
+            command: script.path().display().to_string(),
+            args: Vec::new(),
+            interactive_args: Some(args.collect()),
+            sandbox: None,
+            timeout: Duration::from_secs(60),
+            file: ConfigFile::Project,
+        };
+        let (host, _terminal) = channel();
+        let run = AgentRun {
+            task: &task,
+            project: &fixture.project,
+            agent: &agent,
+            prompt,
+            conversation: None,
+            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            logs: &fixture.nook.task_logs(&fixture.project, task.id),
+            hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
+            refs: &RefWatch::default(),
+            watch: &host.watch.clone(),
+        };
+        let supervisor = Supervisor::new();
+        let (never, touched, unchanged) = (pending(), ready(None), ready(unchanged));
+        let ended = converse(
+            &supervisor,
+            &mut store,
+            run,
+            host,
+            never,
+            touched,
+            unchanged,
+        );
+        let ended = ended.await.unwrap();
+        let history = store.history(ended.id).unwrap();
+        (ended, history.undelivered.prompts().to_vec())
+    }
 
     #[tokio::test]
     async fn a_conversation_that_changed_nothing_is_verified_if_the_agent_was_not_heard() {
@@ -618,57 +681,23 @@ mod tests {
             (None, TaskState::Passed),
             (Some(Kind::new(&OTHER_AGENT)), TaskState::Verifying),
         ] {
-            let (fixture, home) = (Fixture::new(), TempHome::new());
-            let mut store = fixture.open();
-            let repo = TestRepo::init(home.path().join("repo"));
-            let created = TaskCreated {
-                worktree: repo.path().to_owned(),
-                interactive: true,
-                ..created("nook/1")
-            };
-            let task = store.create_task(|_| created).unwrap();
-            // It runs no hook.
-            let script = FakeAgent::new().write_to(home.path());
-            let agent = Agent {
-                name: "fake".to_owned(),
-                kind,
-                prompt: "{task}".to_owned(),
-                command: script.path().display().to_string(),
-                args: Vec::new(),
-                interactive_args: Some(Vec::new()),
-                sandbox: None,
-                timeout: Duration::from_secs(60),
-                file: ConfigFile::Project,
-            };
-            let (host, _terminal) = channel();
-            let run = AgentRun {
-                task: &task,
-                project: &fixture.project,
-                agent: &agent,
-                prompt: None,
-                conversation: None,
-                environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
-                logs: &fixture.nook.task_logs(&fixture.project, task.id),
-                hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
-                refs: &RefWatch::default(),
-                watch: &host.watch.clone(),
-            };
-            let unchanged = ready(Some(Trigger::NothingChanged));
-
-            let supervisor = Supervisor::new();
-            let (never, touched) = (pending(), ready(None));
-            let task = converse(
-                &supervisor,
-                &mut store,
-                run,
-                host,
-                never,
-                touched,
-                unchanged,
-            );
-
-            assert_eq!(task.await.unwrap().state, state);
+            let (task, _) = talks(kind, &[], None, Some(Trigger::NothingChanged)).await;
+            assert_eq!(task.state, state);
         }
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_would_not_get_its_prompt_does_not_start_and_the_prompt_stays() {
+        let (task, left) = talks(None, &["{prompt}"], Some("a"), None).await;
+        assert_eq!((task.state, left), (TaskState::Verifying, Vec::new()));
+
+        let (task, left) = talks(None, &["chat"], Some("a"), None).await;
+        assert_eq!((task.state, left), (TaskState::Error, vec!["a".to_owned()]));
+        assert!(
+            task.reason.contains("does not get a prompt"),
+            "{}",
+            task.reason
+        );
     }
 
     const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";

@@ -18,6 +18,7 @@ use crate::{Hook, Message, Operation, Said, StartContext};
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    is_often_silent: true,
 };
 
 /// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts

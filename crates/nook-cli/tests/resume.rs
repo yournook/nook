@@ -399,6 +399,25 @@ fn what_no_agent_got_stays_over_a_resume_and_a_drop_until_one_gets_it() {
 }
 
 #[test]
+fn a_retry_with_the_words_of_the_first_prompt_leaves_the_rest_for_the_next_one() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    fixture.agent.will_forget();
+    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+    fixture.wait_for_state(1, "failed");
+
+    let first = ["--prompt", "The word is quince."];
+    for (args, has_the_rest) in [(&first[..], false), (&[], true), (&[], false)] {
+        fixture.nook(&[&["task", "retry", "1"], args].concat(), 0);
+        fixture.wait_for_state(1, "failed");
+        let said = fixture.agent.remembered().remove(0);
+        assert!(said.contains("quince"), "{said}");
+        assert_eq!(said.contains("Keep the old name."), has_the_rest, "{said}");
+    }
+}
+
+#[test]
 fn a_resumed_task_says_what_it_waits_for() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

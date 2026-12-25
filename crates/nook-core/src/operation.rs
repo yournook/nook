@@ -243,14 +243,13 @@ impl Hooks {
 
 impl Run {
     /// Takes in what the agent says about its conversation, and returns what to record if that
-    /// is new. The first time counts as new too, so that the events tell that the agent was
-    /// heard. The file of another conversation does not count for this one.
+    /// is new. The file of another conversation does not count for this one.
     fn take_conversation(
         &mut self,
         session: Option<String>,
         transcript: Option<PathBuf>,
     ) -> Option<SessionReported> {
-        let is_first = !std::mem::replace(&mut self.is_heard, true);
+        self.is_heard = true;
         let is_other = session.is_some() && session != self.session;
         let is_new_file = transcript.is_some() && transcript != self.transcript;
         if is_other {
@@ -259,8 +258,7 @@ impl Run {
         if is_other || is_new_file {
             self.transcript = transcript;
         }
-        let is_new = is_first || is_other || is_new_file;
-        let session = self.session.clone().filter(|_| is_new)?;
+        let session = { self.session.clone() }.filter(|_| is_other || is_new_file)?;
         let transcript = self.transcript.clone();
         Some(SessionReported {
             session,
@@ -548,7 +546,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_that_starts_in_a_known_conversation_reports_it_once_and_then_what_is_new() {
+    fn an_agent_that_starts_in_a_known_conversation_reports_only_what_is_new() {
         let reported = |session: &str, transcript: &str| SessionReported {
             session: session.to_owned(),
             transcript: Some(transcript.into()),
@@ -556,7 +554,7 @@ mod tests {
         let known = reported("a", "/a");
         for (says, expected) in [
             (vec![], None),
-            (vec![known.clone(), known.clone()], Some(known.clone())),
+            (vec![known.clone()], None),
             (vec![reported("a", "/a2")], Some(reported("a", "/a2"))),
             (vec![reported("b", "/b")], Some(reported("b", "/b"))),
         ] {

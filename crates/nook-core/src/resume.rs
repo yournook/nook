@@ -339,7 +339,7 @@ mod tests {
     use super::{Conversation, check, check_state, is_gone, opening, refuse};
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
-    use crate::event::{Event, ProcessGroupStarted, Retry, StateChanged};
+    use crate::event::{AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged};
     use crate::store::fixture::{Fixture, created, recorded};
     use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
@@ -472,6 +472,10 @@ mod tests {
         let mut events = vec![
             Event::TaskCreated(first),
             Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
+            Event::AgentPrompted(AgentPrompted {
+                agent: "plain".to_owned(),
+                prompt: "First".to_owned(),
+            }),
             Event::ProcessGroupStarted(ProcessGroupStarted {
                 pgid: 7,
                 boot_id: "b007".to_owned(),

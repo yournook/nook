@@ -66,6 +66,7 @@ for_every_kind! {
     an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations
     a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so
     an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not
+    a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it
     a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations
     a_message_that_asks_nothing_never_blocks_the_agent
     a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status
@@ -720,6 +721,32 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
     fixture.nook(&["run", "--wait", "--agent", "plain", "do it"], 0);
     let error = fixture.nook(&["task", "log", "2", "--operations"], 1);
     assert!(error.contains("has no `kind` that tells Nook"), "{error}");
+}
+
+fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
+    for runs_hooks in [true, false] {
+        let fixture = Fixture::with_hooks(cli, runs_hooks);
+        let _stop = StopDaemon(&fixture.home);
+        // OpenCode only starts then, and names no conversation.
+        fixture.agent.will_call(&[]);
+        fixture.agent.will_fail("failed", "");
+        fixture.nook(&["run", "--wait", "do it"], 5);
+        let fails_again = |args: &[&str]| {
+            fixture.nook(&[&["task", "retry", "1"], args].concat(), 0);
+            wait_until(LONG, || {
+                let state = fixture.store().task(task_id()).expect("it is read").state;
+                (state == TaskState::Error).then_some(()).ok_or(state)
+            });
+            fixture.last_run()["prompt"].take()
+        };
+        assert_eq!(fails_again(&["--prompt", "add a test"]), "add a test");
+
+        // The hook of Claude Code runs unless it did not get to start. That of the others also
+        // needs something of the user.
+        let is_in_doubt = !runs_hooks && cli == Cli::ClaudeCode;
+        let expected = if is_in_doubt { "add a test" } else { "do it" };
+        assert_eq!(fails_again(&[]), expected, "{runs_hooks}");
+    }
 }
 
 fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cli) {

@@ -62,6 +62,10 @@ pub struct TaskCreated {
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a fact of its own that few changes have"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateChanged {
     /// The state the task was in.
@@ -88,6 +92,10 @@ pub struct StateChanged {
     /// gone. The task is Failed then, and the user is asked whether to retry it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversation_gone: bool,
+    /// Whether Nook lost sight of the agent, for example because the daemon was killed, and
+    /// nothing says that it had begun. What it was told then counts as not delivered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub agent_in_doubt: bool,
     /// The state from which the task once came to `to`, if this change brings it back
     /// there after a conversation in which nothing happened. The reason and the decision
     /// are then those of that time.
@@ -189,6 +197,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: Some(sample_limit()),
@@ -224,6 +233,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -240,6 +250,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: vec![GateLimit {
                         name: "mutants".to_owned(),
@@ -265,6 +276,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -286,6 +298,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -307,6 +320,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -323,6 +337,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -339,6 +354,7 @@ pub(crate) mod samples {
                     interrupted: true,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -355,6 +371,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: Some(TaskState::Verifying),
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -376,6 +393,7 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: true,
                     conversation_gone: false,
+                    agent_in_doubt: false,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,
@@ -392,6 +410,24 @@ pub(crate) mod samples {
                     interrupted: false,
                     resumes: false,
                     conversation_gone: true,
+                    agent_in_doubt: false,
+                    back_from: None,
+                    more_time: Vec::new(),
+                    usage_limit: None,
+                }),
+            ),
+            sample_recorded(
+                33,
+                Event::StateChanged(StateChanged {
+                    from: TaskState::Running,
+                    to: TaskState::Error,
+                    reason: "daemon stopped unexpectedly".to_owned(),
+                    decision: None,
+                    retry: None,
+                    interrupted: false,
+                    resumes: false,
+                    conversation_gone: false,
+                    agent_in_doubt: true,
                     back_from: None,
                     more_time: Vec::new(),
                     usage_limit: None,

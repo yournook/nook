@@ -8,11 +8,12 @@ use std::convert::Infallible;
 use std::fs::File;
 use std::future::pending;
 use std::path::Path;
-use std::process::ExitStatus;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use pty_process::Pts;
 use tokio::process::Command;
+use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
@@ -44,13 +45,33 @@ pub(crate) struct StepCommand<'h> {
     /// The step within its run, which its log files are named after.
     step: String,
     command: Command,
-    trimmer: Trimmer,
+    /// `None` without log files.
+    trimmer: Option<Trimmer>,
     /// Only a step on a terminal has them.
     terminal: Option<(Pts, Screen<'h>)>,
     /// Whether it is the agent, which may not decide about tasks.
     pub(crate) is_agent: bool,
     /// The process group of the same task that goes on beside it, if there is one.
     pub(crate) beside: Option<u32>,
+    /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
+    /// it. Dropped without one if the step does not start.
+    pub(crate) started: Option<oneshot::Sender<u32>>,
+}
+
+impl StepCommand<'static> {
+    /// `command` as `step`, which has no log files, because it prints nothing.
+    pub(crate) fn without_logs(step: &str, mut command: Command) -> Self {
+        command.stdout(Stdio::null()).stderr(Stdio::null());
+        Self {
+            step: step.to_owned(),
+            command,
+            trimmer: None,
+            terminal: None,
+            is_agent: false,
+            beside: None,
+            started: None,
+        }
+    }
 }
 
 /// What the terminal of an interactive step calls itself. The clients show its
@@ -116,10 +137,11 @@ impl Surroundings<'_> {
         Ok(StepCommand {
             step: step.to_owned(),
             command,
-            trimmer,
+            trimmer: Some(trimmer),
             terminal,
             is_agent: false,
             beside: None,
+            started: None,
         })
     }
 }
@@ -178,6 +200,7 @@ pub(crate) async fn run(
         terminal,
         is_agent,
         beside,
+        started: tell,
     } = command;
     let (terminal, mut screen) = terminal.unzip();
     // Read before the process starts, so that a failure leaves no process.
@@ -206,6 +229,10 @@ pub(crate) async fn run(
         return Err(error);
     }
     tracing::info!(task = %id, pgid, "started a step");
+    if let Some(tell) = tell {
+        // The step goes on if nobody wants to know it anymore.
+        let _ = tell.send(pgid);
+    }
     let end = tokio::select! {
         // A step that has exited is judged by its exit code, even if the
         // timeout or a cancel request arrives at the same moment.
@@ -222,7 +249,9 @@ pub(crate) async fn run(
         never = keep_reading(screen.as_mut()) => match never {},
     };
     let recorded = screen.map_or(Ok(()), Screen::finish);
-    trimmer.finish().await;
+    if let Some(trimmer) = trimmer {
+        trimmer.finish().await;
+    }
     // A shutdown takes over the group, which can then still have processes.
     if stopped.is_ok()
         && !supervisor.is_stopping()

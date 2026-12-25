@@ -34,19 +34,22 @@ pub(crate) struct Source<'a> {
 pub(super) struct Diff(PathBuf);
 
 impl Diff {
-    /// Makes it in the new directory `dir`. This blocks. Git can run a filter that the settings
-    /// name, so they have to be compared before.
-    pub(super) fn make(git: &TaskGit, compared: &Comparison, dir: PathBuf) -> Result<Self, Error> {
+    /// Creates the new directory `dir`, in which there is no diff yet.
+    pub(super) fn create(dir: PathBuf) -> Result<Self, Error> {
         // Left by a crash.
         remove_dir(&dir)?;
         private::create_dir(&dir)
             .map_err(|error| Error::failed("could not create the directory of the diff", error))?;
-        let diff = Self(dir);
-        let mut git = git.with_index(diff.0.join("index"))?;
-        let files = git.keep_files(diff.0.join("objects"), &compared.left_out)?;
+        Ok(Self(dir))
+    }
+
+    /// Makes the diff. This blocks. Git can run a filter that the settings name, so they have to be
+    /// compared before.
+    pub(super) fn make(&self, git: &TaskGit, compared: &Comparison) -> Result<(), Error> {
+        let mut git = git.with_index(self.0.join("index"))?;
+        let files = git.keep_files(self.0.join("objects"), &compared.left_out)?;
         let (_, start) = compared.start(&git)?;
-        write_diff(&git, &start, &files, &diff.path())?;
-        Ok(diff)
+        write_diff(&git, &start, &files, &self.path())
     }
 
     /// The file.
@@ -109,7 +112,8 @@ mod tests {
         };
         let was = before();
 
-        let diff = Diff::make(&git, &compared, dir.clone()).unwrap();
+        let diff = Diff::create(dir.clone()).unwrap();
+        diff.make(&git, &compared).unwrap();
 
         assert_eq!(before(), was);
         assert!(!dir.join("left").exists());

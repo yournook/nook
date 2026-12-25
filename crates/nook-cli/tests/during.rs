@@ -5,6 +5,8 @@ mod common;
 
 use std::fs;
 use std::path::PathBuf;
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
@@ -360,6 +362,109 @@ fn the_daemon_after_a_crash_stops_the_agent_and_its_gate() {
     fixture.nook(&["status"], 0);
 
     pids.into_iter().for_each(wait_for_end);
+    wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
+}
+
+/// A project whose gate needs a diff, for which Git runs a filter that hangs. Its process ID is
+/// then in the file `filter`. It hangs only once, because Nook also looks at the files later. The
+/// agent has this `timeout`.
+fn with_filter(timeout: &str) -> Fixture {
+    let fixture = Fixture::new(&[("fmt", "", "during = true")]);
+    let file = fixture.path("filter").display().to_string();
+    let clean = format!(
+        "if mkdir '{file}.once' 2>/dev/null; then echo $$ > '{file}.new'; \
+         mv '{file}.new' '{file}'; exec {}; fi; cat",
+        run_until_stopped()
+    );
+    fixture.repo.git(&["config", "filter.slow.clean", &clean]);
+    let config = fs::read_to_string(fixture.repo.path().join("nook.toml"));
+    let config = config.expect("the project has settings");
+    let agent = "[[agent]]\nname = \"fake\"\n";
+    assert!(config.contains(agent));
+    let config = config.replace(agent, &format!("{agent}timeout = \"{timeout}\"\n"));
+    fixture.repo.write_nook_toml(&config);
+    fixture.repo.write(".gitattributes", "work filter=slow\n");
+    fixture.repo.commit("a filter and a timeout");
+    fixture.agent.will_call(&[bash("echo x > work")]);
+    fixture
+}
+
+/// The directory for the diff of the first task.
+fn diff_dir(fixture: &Fixture) -> PathBuf {
+    fixture.home.nook_dir().join("projects/app/during-1")
+}
+
+/// Waits for `limit` until the only task has ended with an error, and returns its details.
+#[track_caller]
+fn wait_for_error(fixture: &Fixture, limit: Duration) -> Value {
+    wait_until(limit, || {
+        let details = fixture.details();
+        let is_over = details["state"] == "error";
+        is_over.then_some(details.clone()).ok_or(details)
+    })
+}
+
+#[test]
+fn a_stop_of_the_task_also_stops_git_while_it_makes_the_diff() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "do it"], 0);
+    let filter = fixture.pid_in("filter");
+    assert!(is_alive(filter) && diff_dir(&fixture).exists());
+
+    // It answers once the task has stopped. The test must not wait for ever if it does not.
+    let mut stop = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
+    stop.args(["task", "stop", "1"]).stdout(Stdio::null());
+    let mut stop = { stop.current_dir(fixture.repo.path()).spawn() }.expect("nook should run");
+    wait_until(LONG, || {
+        let ended = stop.try_wait().expect("nook can be waited for");
+        ended.filter(ExitStatus::success).ok_or(ended)
+    });
+    wait_for_error(&fixture, LONG);
+    assert!(!is_alive(filter));
+    assert!(!diff_dir(&fixture).exists());
+    assert!(!fixture.path("ran").exists(), "no gate runs");
+}
+
+#[test]
+fn the_timeout_of_the_agent_also_stops_git_while_it_makes_the_diff() {
+    // On a slow machine, the time can be over before the agent is about to end.
+    for seconds in [5, 20, 50] {
+        let timeout = &format!("{seconds}s");
+        let fixture = with_filter(timeout);
+        let _stop = StopDaemon(&fixture.home);
+        fixture.nook(&["run", "do it"], 0);
+
+        let details = wait_for_error(&fixture, LONG + Duration::from_secs(seconds));
+
+        assert!(!diff_dir(&fixture).exists());
+        assert!(!fixture.path("ran").exists(), "no gate runs");
+        if fixture.path("filter").exists() {
+            assert!(!is_alive(fixture.pid_in("filter")));
+            let reason = details["reason"].as_str().expect("there is a reason");
+            assert!(reason.contains(timeout), "{reason}");
+            return;
+        }
+    }
+    panic!("the filter never ran");
+}
+
+#[test]
+fn the_daemon_after_a_crash_stops_git_and_removes_the_diff_that_it_was_making() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "do it"], 0);
+    let filter = fixture.pid_in("filter");
+    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+    kill_process(daemon, Signal::KILL).expect("the signal should be sent");
+    wait_for_end(daemon);
+    assert!(is_alive(filter) && diff_dir(&fixture).exists());
+
+    // It starts another daemon.
+    fixture.nook(&["status"], 0);
+
+    wait_for_end(filter);
+    let diff = diff_dir(&fixture);
     wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
 }
 

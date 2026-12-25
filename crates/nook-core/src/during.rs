@@ -20,10 +20,12 @@
 //!
 //! The run of the agent owns the gates. When the agent is over, however that came, the gate that
 //! runs is stopped before the task goes on. So its group is recorded together with that of the
-//! agent ([`ProcessGroupStarted::beside`]), and the next daemon can stop both after a crash.
+//! agent ([`ProcessGroupStarted::beside`]), and the next daemon can stop both after a crash. The
+//! same holds for Git while it makes the diff, see [`git_step`].
 
 mod diff;
 pub(crate) mod event;
+mod git_step;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -33,7 +35,6 @@ use nook_agent::Kind;
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use tokio::sync::{mpsc, watch};
-use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep_until};
 
 use crate::Error;
@@ -53,10 +54,12 @@ use crate::retry::output::{FailedGate, FailedGates};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
+use crate::task_git::remove_dir;
 use crate::task_log;
 
 use diff::Diff;
 pub(crate) use diff::Source;
+use git_step::Worked;
 
 /// How often an agent is sent back at most in one run. It has nothing to do with `[retry]`.
 pub const MOST: usize = 3;
@@ -187,8 +190,8 @@ struct Beside<'a> {
     sent_back: &'a mut SentBack,
     /// Closed once the agent is over.
     is_over: watch::Receiver<()>,
-    /// Why a gate could not be stopped, if that is so. Its group stays the recorded one, so no
-    /// other gate runs then.
+    /// Why a gate, or Git for the diff, could not be stopped, if that is so. Its group stays the
+    /// recorded one, so no other gate runs then.
     goes_on: Option<Error>,
 }
 
@@ -211,9 +214,11 @@ impl Beside<'_> {
         async move { while is_over.changed().await.is_ok() {} }
     }
 
-    /// Whether no gate may start anymore, because the agent is over or the project is stopped.
+    /// Whether no gate may start anymore, because the agent is over, or the daemon or the project is
+    /// stopped.
     fn is_stopped(&self, store: &EventStore) -> Result<bool, Error> {
-        Ok(self.is_over.has_changed().is_err() || store.stop()?.is_some())
+        let is_over = self.is_over.has_changed().is_err();
+        Ok(is_over || self.supervisor.is_stopping() || store.stop()?.is_some())
     }
 
     async fn answer_all(&mut self, mut asked: mpsc::Receiver<AboutToEnd>) {
@@ -315,34 +320,75 @@ impl Beside<'_> {
     }
 
     /// Fails if a Git setting changed since the agent started, as before a check. Makes `diff` if
-    /// there is none yet.
+    /// there is none yet. This ends at the `deadline` and with the agent, like a gate, and `agent`
+    /// is the recorded group again after it.
     async fn get_ready(
-        &self,
+        &mut self,
         store: &mut EventStore,
         diff: &mut Option<Diff>,
+        deadline: Instant,
+        agent: Option<&ProcessGroupStarted>,
     ) -> Result<(), Error> {
-        let source = &self.during.source;
+        let (source, id) = (&self.during.source, self.run.task.id);
         let (git, settings) = (source.git.clone(), source.settings.clone());
-        let missing = if diff.is_none() {
-            let id = self.run.task.id;
+        let (missing, what) = if diff.is_none() {
             let compared = Comparison::read(store, id, source.base_commit, source.config)?;
-            Some((compared, source.dir.clone()))
+            (Some((compared, source.dir.clone())), "making the diff")
         } else {
-            None
+            (None, "comparing the Git settings")
         };
         let get_ready = move || {
+            let failed = |error| Error::failed("could not make the diff for the gates", error);
+            let missing = missing.map(|(compared, dir)| {
+                let created = Diff::create(dir).map_err(failed);
+                created.map(|diff| (compared, diff))
+            });
+            let missing = missing.transpose()?;
             settings.ensure_unchanged(&git)?;
-            let make = |(compared, dir)| {
-                Diff::make(&git, &compared, dir)
-                    .map_err(|error| Error::failed("could not make the diff for the gates", error))
+            let Some((compared, diff)) = missing else {
+                return Ok(None);
             };
-            missing.map(make).transpose()
+            diff.make(&git, &compared).map_err(failed)?;
+            Ok(Some(diff))
         };
-        let made = spawn_blocking(get_ready).await;
-        if let Some(made) = made.expect("making the diff does not panic")? {
-            *diff = Some(made);
+        let left = deadline.saturating_duration_since(Instant::now());
+        let worked = git_step::run(
+            self.supervisor,
+            store,
+            (id, agent.map(|agent| agent.pgid)),
+            left,
+            self.over(),
+            source.dir.clone(),
+            get_ready,
+        );
+        let worked = worked.await?;
+        if let Worked::GoesOn(error) = worked {
+            // What goes on can still write there, but it finds no file of a later diff.
+            if let Err(error) = remove_dir(&source.dir) {
+                tracing::warn!(%error, "could not delete the diff for the gates before an end");
+            }
+            let what = "could not stop Git, which made the diff for the gates before the agent \
+                        ended";
+            self.goes_on = Some(Error::failed(what, error));
+            return Ok(());
         }
-        Ok(())
+        if let Some(agent) = agent {
+            store.record_process_group(id, agent.clone())?;
+        }
+        match worked {
+            Worked::Done(made) => {
+                if let Some(made) = made? {
+                    *diff = Some(made);
+                }
+                Ok(())
+            }
+            Worked::TimedOut | Worked::GoesOn(_) => {
+                let all = limit::show(self.during.limit);
+                Err(Error::other(format!(
+                    "{what} took longer than the {all} that all gates get together"
+                )))
+            }
+        }
     }
 
     /// Runs `gate` as `step` with the `diff`, but not longer than until `deadline`. After it,
@@ -379,9 +425,9 @@ impl Beside<'_> {
         if Instant::now() >= deadline {
             return Ok(Found::NoResult(no_time));
         }
-        let ready = self.get_ready(store, diff).await;
-        // That can take a while in a large worktree.
-        if self.is_stopped(store)? {
+        let ready = self.get_ready(store, diff, deadline, agent).await;
+        // That can take a while in a large worktree, and fails if it was stopped.
+        if self.goes_on.is_some() || self.is_stopped(store)? {
             return Ok(Found::Stop);
         }
         if let Err(error) = ready {
@@ -566,6 +612,7 @@ impl GatesDuring {
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::fs::File;
     use std::path::PathBuf;
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};
@@ -574,6 +621,7 @@ mod tests {
     use nook_test_support::{
         OTHER_AGENT, TempHome, TestRepo, run_until_stopped, wait_until_exists,
     };
+    use rustix::process::{Pid, Signal, kill_process, test_kill_process};
     use tokio::sync::{mpsc, oneshot, watch};
     use tokio::time::sleep;
 
@@ -739,6 +787,24 @@ mod tests {
             act(&mut beside).await
         }
 
+        /// Lets Git run `clean` as the filter of the new file `work`. The user has it in the
+        /// settings, so it is no change by the agent.
+        fn filter_work(&mut self, clean: &str) {
+            self.repo.git(&["config", "filter.slow.clean", clean]);
+            self.settings = Arc::new(GitSettings::read(&self.git).unwrap());
+            self.repo.write(".gitattributes", "work filter=slow\n");
+            self.repo.write("work", "x\n");
+        }
+
+        /// Whether the process runs whose ID is in the file `name`.
+        fn runs(&self, name: &str) -> bool {
+            test_kill_process(self.pid_in(name)).is_ok()
+        }
+
+        fn pid_in(&self, name: &str) -> Pid {
+            Pid::from_raw(self.text(name).trim().parse().unwrap()).unwrap()
+        }
+
         /// What the agent is answered then. `None` is an error.
         async fn answer(
             &self,
@@ -854,12 +920,16 @@ mod tests {
     #[tokio::test]
     async fn a_gate_that_hangs_does_not_get_more_than_the_limit_of_all() {
         let ending = Ending::new();
-        let gates = [hangs(), gate("late", "touch late; exit 1")];
-        let limit = Duration::from_millis(200);
-        let answer = ending.answer(&gates, limit, 0, false).await;
+        let hangs = format!("touch runs; exec {}", run_until_stopped());
+        let gates = [gate("hangs", &hangs), gate("late", "touch late; exit 1")];
+        let pass = async {
+            ending.wait_for("runs").await;
+            pass_the_limit().await;
+        };
+        let (answer, ()) = tokio::join!(ending.answer(&gates, LIMIT, 0, false), pass);
         assert_eq!(answer, Some(Answer::Allow));
         assert!(!ending.has("late"));
-        let reason = "it did not finish in the 200ms that all gates get together";
+        let reason = "it did not finish in the 5m that all gates get together";
         let both = ["hangs", "late"].map(|gate| without(gate, reason));
         assert_eq!(ending.no_result(), both);
     }
@@ -1136,12 +1206,8 @@ mod tests {
     async fn no_gate_starts_if_the_project_or_the_agent_stops_while_the_diff_is_made() {
         for stops_project in [true, false] {
             let mut ending = Ending::new();
-            // The user has it, so it is no change by the agent.
             let slow = format!("touch making; {}; cat", wait_until_exists("go"));
-            ending.repo.git(&["config", "filter.slow.clean", &slow]);
-            ending.settings = Arc::new(GitSettings::read(&ending.git).unwrap());
-            ending.repo.write(".gitattributes", "work filter=slow\n");
-            ending.repo.write("work", "x\n");
+            ending.filter_work(&slow);
             let stop = async {
                 ending.wait_for("making").await;
                 if stops_project {
@@ -1159,6 +1225,128 @@ mod tests {
             assert!(!logs.exists(), "not even one that is stopped at once");
             assert_eq!(ending.no_result(), []);
         }
+    }
+
+    /// Ends the filter that hangs if the test fails, or the test would wait for it.
+    struct Filter<'a>(&'a Ending);
+
+    impl Drop for Filter<'_> {
+        fn drop(&mut self) {
+            if std::thread::panicking() && self.0.has("hangs") {
+                let _ = kill_process(self.0.pid_in("hangs"), Signal::KILL);
+            }
+        }
+    }
+
+    /// Lets `end` act once Git waits for a filter that hangs, while it makes the diff for two
+    /// gates. The first one is exclusive. Whatever ends it, nothing is left and no gate runs.
+    async fn end_while_a_filter_hangs(end: impl AsyncFnOnce(&Ending, &Supervisor)) -> Ending {
+        let mut ending = Ending::new();
+        let runs = run_until_stopped();
+        ending.filter_work(&format!("echo $$ > new; mv new hangs; exec {runs}"));
+        let agent = ending.record_group(1_000_000, None);
+        let fmt = Gate {
+            exclusive: true,
+            ..gate("fmt", "touch ran; exit 1")
+        };
+        let gates = [fmt, gate("lint", "touch ran; exit 1")];
+        let filter = Filter(&ending);
+        let act = async |beside: &mut Beside<'_>| {
+            let supervisor = beside.supervisor;
+            let end = async {
+                ending.wait_for("hangs").await;
+                assert!(ending.runs("hangs") && ending.diff_dir().exists());
+                let group = ending.groups().pop().unwrap();
+                assert_eq!(group.beside, Some(agent.pgid), "the next daemon knows both");
+                end(&ending, supervisor).await;
+                // Long enough for every machine. A test that passes does not wait for it.
+                sleep(Duration::from_secs(30)).await;
+                panic!("the agent still waits for the filter");
+            };
+            tokio::select! {
+                answer = beside.answer(None) => answer.unwrap(),
+                never = end => never,
+            }
+        };
+        let answer = ending.beside(&gates, LIMIT, 0, false, act).await;
+        assert_eq!(answer, Answer::Allow);
+        assert!(!ending.runs("hangs"));
+        assert!(!ending.diff_dir().exists());
+        assert!(!ending.has("ran"));
+        assert_eq!(ending.groups().pop(), Some(agent));
+        let next = ending.line.join(("other".parse().unwrap(), None));
+        assert_eq!(next.waits_for(), None, "the turn is given back");
+        drop(next);
+        drop(filter);
+        ending
+    }
+
+    #[tokio::test]
+    async fn a_filter_that_hangs_ends_with_the_agent() {
+        let over = async |ending: &Ending, _: &Supervisor| drop(ending.over.take());
+        let ending = end_while_a_filter_hangs(over).await;
+        assert_eq!(ending.no_result(), []);
+    }
+
+    #[tokio::test]
+    async fn a_filter_that_hangs_ends_with_the_daemon() {
+        let stop = async |_: &Ending, supervisor: &Supervisor| {
+            supervisor.shutdown().await.unwrap();
+        };
+        let ending = end_while_a_filter_hangs(stop).await;
+        assert_eq!(ending.no_result(), []);
+    }
+
+    #[tokio::test]
+    async fn a_filter_that_hangs_ends_at_the_limit_of_all_gates() {
+        let pass = async |_: &Ending, _: &Supervisor| pass_the_limit().await;
+        let ending = end_while_a_filter_hangs(pass).await;
+        let reason = "making the diff took longer than the 5m that all gates get together";
+        let both = ["fmt", "lint"].map(|gate| without(gate, reason));
+        assert_eq!(ending.no_result(), both);
+    }
+
+    /// Lets the clock jump, so that nobody has to wait.
+    async fn pass_the_limit() {
+        tokio::time::pause();
+        tokio::time::advance(LIMIT).await;
+        tokio::time::resume();
+    }
+
+    #[tokio::test]
+    async fn git_that_hangs_before_a_later_gate_ends_at_the_limit_of_all_gates() {
+        let ending = Ending::new();
+        // Git waits until something writes to it.
+        let hang = "rm .git/config && mkfifo .git/config; exit 1";
+        let gates = [gate("fmt", hang), gate("lint", "touch ran; exit 1")];
+        let pass = async {
+            // Those of the diff, of the first gate, and of the comparison before the second one.
+            // Long enough for every machine, both times. A test that passes does not wait for it.
+            let (start, long) = (SystemTime::now(), Duration::from_secs(30));
+            while ending.groups().len() < 3 && start.elapsed().unwrap() < long {
+                sleep(Duration::from_millis(5)).await;
+            }
+            pass_the_limit().await;
+            sleep(long).await;
+            // Lets this Git and the next ones go on, or the test would wait for them.
+            let config = ending.repo.path().join(".git/config");
+            let fifo = File::options().write(true).open(&config).unwrap();
+            let plain = config.with_extension("plain");
+            std::fs::write(&plain, "").unwrap();
+            std::fs::rename(plain, config).unwrap();
+            drop(fifo);
+            panic!("the agent still waits for Git");
+        };
+        let answer = tokio::select! {
+            answer = ending.answer(&gates, LIMIT, 0, false) => answer,
+            never = pass => never,
+        };
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("ran"));
+        let reason = "comparing the Git settings took longer than the 5m that all gates get \
+                      together";
+        assert_eq!(ending.no_result(), [without("lint", reason)]);
+        assert!(!ending.diff_dir().exists());
     }
 
     #[tokio::test]
@@ -1205,12 +1393,13 @@ mod tests {
         let gates = [gate("fmt", "true"), gate("lint", "true")];
         ending.answer(&gates, LIMIT, 0, false).await.unwrap();
 
+        // Before each gate there is the group of Git.
         let groups = ending.groups();
-        assert_eq!(groups.len(), 5, "{groups:?}");
-        for at in [0, 2, 4] {
+        assert_eq!(groups.len(), 9, "{groups:?}");
+        for at in [0, 2, 4, 6, 8] {
             assert_eq!(groups[at], agent);
         }
-        for at in [1, 3] {
+        for at in [1, 3, 5, 7] {
             assert_eq!(groups[at].beside, Some(agent.pgid));
         }
     }

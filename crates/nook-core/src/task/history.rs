@@ -485,14 +485,17 @@ impl History {
     }
 
     /// Notes which of the prompts that no agent got yet the agent of this run is told now: those
-    /// that [`Self::prompt`] or the opening of its conversation has.
+    /// that [`Self::prompt`], the opening of its conversation, or the text of a fix has. The last
+    /// has everything that the user asked for.
     fn tell(&mut self) {
         let (Some(run), Some(last)) = (self.runs.last(), self.agent_runs.last()) else {
             return;
         };
         let asked = last.asked().map(str::to_owned);
         let is_first = asked.as_deref() == self.first_prompt();
-        let has_all = run.resumes || run.is_conversation || (asked.is_some() && !is_first);
+        let is_fix = !last.fix.is_empty();
+        let has_all =
+            is_fix || run.resumes || run.is_conversation || (asked.is_some() && !is_first);
         self.undelivered
             .tell(|prompt| has_all || asked.as_deref() == Some(prompt));
     }

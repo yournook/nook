@@ -4138,6 +4138,24 @@ mod tests {
     }
 
     #[test]
+    fn dropping_a_rejected_task_does_not_repeat_the_rejection() {
+        let mut overview = task(1, TaskState::Failed, "too slow", 1);
+        overview.previous_state = Some(TaskState::NeedsReview);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        render(&mut app, 120, 34);
+        type_keys(&mut app, "D");
+        let shown = screen(&mut app, (120, 34));
+        assert!(shown.contains("Drop task 1?"), "{shown}");
+        assert!(!shown.contains("The last attempt was rejected"), "{shown}");
+
+        press(&mut app, KeyCode::Enter);
+        match only_request(&mut app).2 {
+            Request::DropTask { note, .. } => assert_eq!(note, None),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
     fn a_retry_after_a_usage_limit_says_when_it_ends_and_that_the_changes_are_there() {
         let hours = Duration::from_hours;
         let warning = "The usage limit ends 11:00. A run before that stops again.";

@@ -29,3 +29,4 @@ pub(crate) use super::stop::*;
 pub(crate) use super::sync::*;
 pub(crate) use super::talk::*;
 pub(crate) use super::usage::*;
+pub(crate) use super::waits::*;

@@ -24,15 +24,42 @@ pub struct Ended<O> {
     /// Why the teardown did not succeed, such as `the teardown exited with code 1, see its
     /// log`. The worktree is gone all the same. The reason of the task says it too.
     pub teardown_failure: Option<String>,
+    /// Which files of the worktree could not be deleted, and why, such as `Nook could not delete
+    /// /w/file: Operation not permitted`. The worktree is gone for Git all the same. The reason
+    /// of the task says it too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<String>,
+}
+
+/// What did not go well when a worktree was removed, which is gone all the same.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Problems {
+    pub(super) teardown_failure: Option<String>,
+    pub(super) left: Option<String>,
+}
+
+impl Problems {
+    /// Each problem, for the reason of the task.
+    pub(super) fn details(&self) -> impl Iterator<Item = String> {
+        [&self.teardown_failure, &self.left]
+            .into_iter()
+            .flatten()
+            .cloned()
+    }
 }
 
 impl<O> Ended<O> {
-    pub(super) fn new(task: Task, outcome: O, teardown_failure: Option<String>) -> Self {
+    pub(super) fn new(task: Task, outcome: O, problems: Problems) -> Self {
+        let Problems {
+            teardown_failure,
+            left,
+        } = problems;
         Self {
             worktree: task.worktree.clone(),
             task: Box::new(task.into()),
             outcome,
             teardown_failure,
+            left,
         }
     }
 }
@@ -57,6 +84,7 @@ pub(crate) mod samples {
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
             teardown_failure: None,
+            left: None,
         })
     }
 
@@ -70,6 +98,7 @@ pub(crate) mod samples {
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
             teardown_failure: Some("the teardown exited with code 1, see its log".to_owned()),
+            left: Some("Nook could not delete /w/file: Operation not permitted".to_owned()),
         })
     }
 

@@ -22,12 +22,16 @@
 //! │   ├── changes-<task-id>.objects/ # the files from its start
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
+//! │   ├── trial-left.json           # what the last trial of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
 //! │                                    # a later run has the same in run-<n>/
 //! │   └── diffs/<task-id>.diff          # what the task changed
-//! ├── tmp/<project>/<task-id>/      # the TMPDIR of a task, until its worktree goes
+//! ├── tmp/<project>/
+//! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
+//! │   │                                # no process that the task started needs it
+//! │   └── trial/                    # the same while the gates are tried
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -220,8 +224,12 @@ impl NookDir {
     /// sockets in it, whose path can have 103 bytes on macOS.
     #[must_use]
     pub fn task_tmp(&self, project: &ProjectName, id: TaskId) -> PathBuf {
-        let tmp = self.root.join("tmp").join(project.as_str());
-        tmp.join(id.to_string())
+        self.tmp().join(project.as_str()).join(id.to_string())
+    }
+
+    /// The directory that has a directory for the temporary files of each project.
+    pub(crate) fn tmp(&self) -> PathBuf {
+        self.root.join("tmp")
     }
 
     /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
@@ -231,10 +239,16 @@ impl NookDir {
         Self::new(self.root.join("trials").join(project.as_str()))
     }
 
-    /// The directory for the temporary files of the trial of `project`. It has no mark, because
-    /// it goes with everything else in [`Self::trial`].
+    /// The directory for the temporary files of the trial of `project`. It can have to stay after
+    /// the trial, as that of a task does.
     pub(crate) fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
-        self.trial(project).root().join("tmp")
+        self.tmp().join(project.as_str()).join("trial")
+    }
+
+    /// The file that names the processes that a trial of `project` left. The commands of the trial
+    /// never write near it.
+    pub(crate) fn trial_left(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("trial-left.json")
     }
 
     /// The directory holding the task worktrees of `project`.
@@ -301,6 +315,9 @@ mod tests {
         assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
+        assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));
+        let left = nook.trial_left(&project);
+        assert_eq!(left, Path::new("/n/projects/app/trial-left.json"));
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         let branch = BranchName::parse(repo.path(), "feature/login").unwrap();

@@ -11,16 +11,18 @@
 //! A trial is no task, so it leaves nothing behind. Its worktree is on no branch. What it
 //! records is in a data directory of its own, [`NookDir::trial`], which is deleted at the end
 //! together with the worktree. If the daemon crashes meanwhile, the next one finds the process
-//! group there, stops it, and deletes both. `NOOK_TASK_ID` is 0, which no task has.
+//! group there, stops it, and deletes both. `NOOK_TASK_ID` is 0, which no task has. Only its
+//! temporary files stay while a server that it started needs them, see `trial/left.rs`.
 //!
 //! Unlike the checks of a task, all gates run, also after one that did not pass, so that the
 //! user hears of every problem at once. After a setup that fails, only the teardown runs.
 
+pub(crate) mod left;
 pub(crate) mod protocol;
 
 use std::convert::Infallible;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::time::Duration;
 
@@ -33,13 +35,13 @@ pub use protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
 use crate::Error;
 use crate::check;
 use crate::config::{self, Config, Gate};
-use crate::delete::remove_all;
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
 use crate::event::{LeftProcess, OtherTask, TaskCreated, WorktreePrepared};
 use crate::exclusive::{Line, Place};
 use crate::git::git;
 use crate::limit;
+use crate::lock::ProjectLock;
 use crate::note;
 use crate::paths::NookDir;
 use crate::private;
@@ -49,9 +51,11 @@ use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::Task;
+use crate::task_dir::{self, Whose};
 use crate::task_log::{self, check_step};
 use crate::transition::Trigger;
 use crate::worktree;
+use crate::worktree::rest::{self, Keeper};
 
 /// How many lines of the end of each output a failed step shows.
 const SHOWN_LINES: usize = 20;
@@ -202,13 +206,22 @@ impl Trial<'_> {
             Err(error) => Err(error),
         };
         let (nook, project) = (self.nook.clone(), self.plan.project.clone());
-        let discarded = blocking(move || discard(&nook, &project)).await;
-        let ended = ended.inspect_err(|_| {
+        // A daemon that stops does not wait for what the trial left. The next one looks for it.
+        let is_stopping = self.supervisor.is_stopping();
+        let discarded = blocking(move || {
+            if is_stopping {
+                discard(&nook, &project).map(|()| None)
+            } else {
+                end(&nook, &project)
+            }
+        });
+        let discarded = discarded.await;
+        let (is_stopped, recorded) = ended.inspect_err(|_| {
             if let Err(error) = &discarded {
                 tracing::error!(error = describe(error), "could not remove a trial");
             }
         })?;
-        discarded.map(|()| ended)
+        discarded.map(|going_on| (is_stopped, going_on.unwrap_or(recorded)))
     }
 
     /// Runs the setup, then every gate, and at the end the teardown, also after a setup that
@@ -388,11 +401,17 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task), Error> {
     // An earlier trial may have left something that could not be removed then.
     discard(nook, project)?;
     let (name, trial) = (&project.name, nook.trial(&project.name));
+    let lock = nook.project_lock(name);
+    {
+        // Whoever removes the directory of an earlier trial has it, and looks for a new one first.
+        let _lock = ProjectLock::acquire(&lock)?;
+        task_dir::create(nook, name, Whose::Trial)?;
+    }
     let mut store = EventStore::open(&trial, name)?;
     let created = TaskCreated::new(
         Trigger::Run,
         "HEAD".to_owned(),
-        trial.worktrees(name).join("trial"),
+        worktree_of(nook, name),
         "a trial of the gates".to_owned(),
     )?;
     let task = store.create_task(|_| created)?;
@@ -400,10 +419,6 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task), Error> {
     private::create_parent(&diff)
         .and_then(|()| fs::write(&diff, ""))
         .map_err(|source| Error::failed(format!("could not write {}", diff.display()), source))?;
-    let tmp = nook.trial_tmp(name);
-    private::create_dir(&tmp)
-        .map_err(|source| Error::failed(format!("could not create {}", tmp.display()), source))?;
-    let lock = nook.project_lock(name);
     worktree::create_detached(&lock, &project.git_dir, &task.worktree, commit)?;
     let kept = WorktreePrepared::default();
     let repo = worktree::main_worktree(&project.git_dir)?;
@@ -411,29 +426,57 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task), Error> {
     Ok((store, task))
 }
 
-/// Removes what a trial of `project` made, however far it got. Its processes must have been
-/// stopped. Does nothing if there is nothing.
+/// Where the trial of `project` has its worktree.
+fn worktree_of(nook: &NookDir, project: &ProjectName) -> PathBuf {
+    nook.trial(project).worktrees(project).join("trial")
+}
+
+/// Removes what a trial of `project` made, however far it got, except its temporary files, for
+/// which [`left::remove`] is. The process groups of its steps must have been stopped. Does nothing
+/// if there is nothing. What cannot be deleted goes to the temporary files, and the log names it.
 ///
 /// # Errors
 ///
-/// Fails if the worktree or the directory of the trial cannot be removed.
+/// Fails if the names of the processes that the trial left cannot be kept, or if Git fails.
 pub(crate) fn discard(nook: &NookDir, project: &Project) -> Result<(), Error> {
-    let trial = nook.trial(&project.name);
+    let name = &project.name;
+    let trial = nook.trial(name);
     if !trial.root().exists() {
         return Ok(());
     }
-    let worktree = trial.worktrees(&project.name).join("trial");
-    worktree::remove_detached(
-        &nook.project_lock(&project.name),
-        &project.git_dir,
-        &worktree,
-    )?;
-    remove_all(trial.root()).map_err(|source| {
-        Error::failed(
-            format!("could not remove {}", trial.root().display()),
-            source,
-        )
-    })
+    let keeper = Keeper {
+        nook,
+        project: name,
+        whose: Whose::Trial,
+    };
+    // First, because the names cannot be kept on a full disk, and this makes room for them.
+    let worktree = worktree::remove_detached(&project.git_dir, &worktree_of(nook, name), keeper)?;
+    // The records that have them go now.
+    left::keep_names(nook, name)?;
+    let others = rest::delete(trial.root(), Some(keeper));
+    for left in [worktree, others].into_iter().flatten() {
+        tracing::warn!(project = %name, left, "files of a trial are left");
+    }
+    Ok(())
+}
+
+/// Removes the trial of `project`, whose steps have ended, with what they left running. Returns
+/// what goes on, or `None` if that could not be found out, which the log says.
+fn end(nook: &NookDir, project: &Project) -> Result<Option<Vec<LeftProcess>>, Error> {
+    let log = |error: &Error| {
+        let error = describe(error);
+        tracing::warn!(project = %project.name, error, "a trial left something running");
+    };
+    // Before the worktree goes, in which they work.
+    let stopped = left::keep_names(nook, &project.name)
+        .and_then(|()| left::stop(nook, &project.name))
+        .inspect_err(log);
+    discard(nook, project)?;
+    if stopped.is_err() {
+        // Trying it again now would only take as long again.
+        return Ok(None);
+    }
+    Ok(left::remove(nook, &project.name).inspect_err(log).ok())
 }
 
 /// The last lines of both outputs of the step `name`. What cannot be read is left out.
@@ -449,4 +492,49 @@ fn end_of_output(logs: &Path, name: &str) -> String {
         }
     }
     shown
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_test_support::{TempHome, TestRepo};
+
+    use super::*;
+    use crate::event::ProcessesLeft;
+
+    /// Removing the worktree is what makes room on a full disk.
+    #[test]
+    fn a_trial_whose_processes_cannot_be_written_down_loses_its_worktree_but_not_their_names() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write_nook_toml("[[gate]]\nname = \"test\"\ncommand = \"true\"\n");
+        repo.commit("a commit");
+        home.register_project("app", repo.path());
+        let nook = NookDir::new(home.nook_dir());
+        let plan = Plan::read(&nook, repo.path()).unwrap();
+        let (mut store, task) = prepare(&nook, &plan).unwrap();
+        let server = LeftProcess {
+            pid: 4321,
+            command: "server".to_owned(),
+            started: Some("today".to_owned()),
+        };
+        let left = ProcessesLeft {
+            step: "check-1".to_owned(),
+            processes: vec![server.clone()],
+        };
+        store.record_processes_left(task.id, left).unwrap();
+        drop(store);
+        // No file can be written here, as on a full disk.
+        let names = nook.trial_left(&plan.project.name);
+        fs::create_dir_all(&names).unwrap();
+        assert!(task.worktree.exists());
+
+        discard(&nook, &plan.project).unwrap_err();
+        assert!(!task.worktree.exists());
+
+        fs::remove_dir(&names).unwrap();
+        discard(&nook, &plan.project).unwrap();
+        assert!(!nook.trial(&plan.project.name).root().exists());
+        let kept: Vec<LeftProcess> = serde_json::from_slice(&fs::read(&names).unwrap()).unwrap();
+        assert_eq!(kept, [server]);
+    }
 }

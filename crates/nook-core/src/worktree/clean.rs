@@ -3,22 +3,25 @@
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
+use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::protocol::Ended;
+use super::protocol::{Ended, Problems};
 use super::remove_listed;
-use super::teardown::{Teardown, tear_down};
+use super::rest::{Keeper, LEFT};
+use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
-use crate::event::{StateChanged, WorktreePrepared};
+use crate::event::StateChanged;
 use crate::git::{STATUS, git, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::is_below};
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
@@ -116,8 +119,8 @@ pub fn clean(
     let (mut task, mut trigger) = cleanable(store, id)?;
 
     let _lock;
-    let (outcome, teardown_failure) = if task.never_ran() {
-        (Outcome::Cancelled, None)
+    let (outcome, problems) = if task.never_ran() {
+        (Outcome::Cancelled, Problems::default())
     } else {
         // Held until the new state is recorded, so that whoever compares the
         // refs under the lock never sees the branch gone and the task not yet
@@ -127,18 +130,17 @@ pub fn clean(
         // A decision or another clean may have changed the task while this
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
-        let prepared = store.history(id)?.placed;
-        let removed =
-            remove_worktree_and_branch(store, repo, &task, base, prepared.as_ref(), teardown)?;
+        let history = store.history(id)?;
+        let removed = remove_worktree_and_branch(store, repo, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
             teardown.remove_rest(store, &task);
         }
         removed
     };
-    let reason = with_details(outcome.to_string(), teardown_failure.clone());
+    let reason = with_details(outcome.to_string(), problems.details());
     let change = StateChanged::new(task.state, trigger, reason)?;
     let task = store.change_state(id, change)?;
-    Ok(Ended::new(task, outcome, teardown_failure))
+    Ok(Ended::new(task, outcome, problems))
 }
 
 /// `reason` with the `details` after it, if there are any.
@@ -168,15 +170,15 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     Ok((task, trigger))
 }
 
-/// Returns why the teardown did not succeed too. The caller holds the [`ProjectLock`].
+/// Returns what did not go well too. The caller holds the [`ProjectLock`].
 fn remove_worktree_and_branch(
     store: &mut EventStore,
     repo: &Path,
     task: &Task,
     base: &str,
-    prepared: Option<&WorktreePrepared>,
+    history: &History,
     teardown: Option<&Teardown<'_>>,
-) -> Result<(Outcome, Option<String>), Error> {
+) -> Result<(Outcome, Problems), Error> {
     let branch_commit = branch_commit(repo, &task.branch)?;
     if !has_worktree(repo, task)? {
         let outcome = if branch_commit.is_some() {
@@ -184,9 +186,14 @@ fn remove_worktree_and_branch(
         } else {
             Outcome::NothingFound
         };
-        return Ok((outcome, None));
+        let problems = Problems {
+            left: forgotten(repo, task, history)?,
+            ..Problems::default()
+        };
+        return Ok((outcome, problems));
     }
     let untracked_prepared = if task.worktree.exists() {
+        let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
         check_no_changes(&task.worktree, &unchanged)?
@@ -199,14 +206,14 @@ fn remove_worktree_and_branch(
     })?;
     let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
 
-    let teardown_failure = tear_down(store, repo, task, &untracked_prepared, teardown)?;
+    let problems = tear_down(store, repo, task, &untracked_prepared, teardown)?;
     if !merged {
         let base = base.to_owned();
         let outcome = Outcome::BranchKept(KeptBecause::Unmerged { base });
-        return Ok((outcome, teardown_failure));
+        return Ok((outcome, problems));
     }
     delete_branch(repo, &task.branch, &branch_commit)?;
-    Ok((Outcome::BranchDeleted, teardown_failure))
+    Ok((Outcome::BranchDeleted, problems))
 }
 
 /// Deletes the local branch `branch` if it still points to `commit`. Git compares and
@@ -217,17 +224,50 @@ pub(super) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(
     git(repo, ["update-ref", "--no-deref", "-d", &name, commit]).run()
 }
 
+/// Names the directory of `task` for the user if it is there and Git has forgotten the worktree,
+/// as when Nook was killed while Git removed it. Nook does not delete it, because Git forgets a
+/// worktree also while its disk is away, and then nobody knows what is not committed.
+pub(super) fn forgotten(
+    repo: &Path,
+    task: &Task,
+    history: &History,
+) -> Result<Option<String>, Error> {
+    let worktree = &task.worktree;
+    let is_there = history.has_recorded_worktree() && fs::symlink_metadata(worktree).is_ok();
+    if !is_there || is_listed(repo, worktree)? {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "{LEFT}{}: Git no longer knows it as a worktree, so delete it if you need nothing in it",
+        worktree.display()
+    )))
+}
+
 /// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git
 /// refuses if anything else is not committed, and then nothing changes. The caller
-/// holds the [`ProjectLock`].
+/// holds the [`ProjectLock`]. Returns what could not be deleted, see
+/// [`rest::delete`](super::rest::delete).
+///
+/// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
+/// directory. So everything that Git would refuse is looked for right before.
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
     untracked_prepared: &[PathBuf],
-) -> Result<(), Error> {
-    prepared::set_aside(worktree, untracked_prepared, || {
-        remove_listed(repo, &[], worktree)
-    })
+    keeper: Option<Keeper<'_>>,
+) -> Result<Option<String>, Error> {
+    let mut left = None;
+    prepared::set_aside(worktree, untracked_prepared, |stuck| {
+        let options: &[&str] = if stuck.is_empty() {
+            &[]
+        } else {
+            check_removable(worktree, stuck)?;
+            &["--force"]
+        };
+        left = remove_listed(repo, options, worktree, keeper)?;
+        Ok(())
+    })?;
+    Ok(left)
 }
 
 /// Fails if `worktree` has uncommitted changes other than untracked files at or below
@@ -297,14 +337,13 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
 }
 
 /// The canonical form of `path`, which git prints for worktrees. If `path` no
-/// longer exists, its parent is canonicalized instead.
+/// longer exists, that of the nearest directory above it that does is used.
 pub(crate) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize()
-        .or_else(|error| match (path.parent(), path.file_name()) {
-            (Some(parent), Some(name)) => parent.canonicalize().map(|parent| parent.join(name)),
-            _ => Err(error),
+        .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
+            (Some(parent), Some(name)) => canonical(parent).join(name),
+            _ => path.to_path_buf(),
         })
-        .unwrap_or_else(|_| path.to_path_buf())
 }
 
 #[cfg(test)]
@@ -313,7 +352,20 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{branch_commit, delete_branch, is_listed};
+    use super::{branch_commit, canonical, delete_branch, is_listed};
+
+    /// The system says without links where a process works, also after the directories are gone.
+    #[test]
+    fn a_link_above_directories_that_are_gone_is_resolved() {
+        let home = TempHome::new();
+        fs::create_dir(home.path().join("disk")).unwrap();
+        let link = home.path().join("link");
+        std::os::unix::fs::symlink("disk", &link).unwrap();
+        let home = home.path().canonicalize().unwrap();
+        for below in ["", "app", "app/worktrees/nook-1"] {
+            assert_eq!(canonical(&link.join(below)), home.join("disk").join(below));
+        }
+    }
 
     #[test]
     fn a_branch_that_moved_after_it_was_compared_is_not_deleted() {

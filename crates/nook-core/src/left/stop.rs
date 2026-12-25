@@ -22,7 +22,8 @@ use crate::Error;
 use crate::event::{Event, LeftProcess};
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, KILL_DEADLINE};
-use crate::task::{Task, TaskId};
+use crate::task::Task;
+use crate::task_dir::Whose;
 use crate::worktree::canonical;
 
 /// How often is looked whether the processes are gone. Looking takes some milliseconds.
@@ -66,9 +67,10 @@ const LIMITS: Limits = Limits {
     kill: KILL_DEADLINE,
 };
 
-/// The task whose processes are looked for.
-struct Owner {
-    id: TaskId,
+/// The task or the trial whose processes are looked for.
+pub(crate) struct Owner {
+    /// Its `NOOK_TASK_ID`.
+    id: u64,
     worktree: PathBuf,
     /// The directories that are only for the task, without links in their paths.
     places: [PathBuf; 2],
@@ -96,27 +98,9 @@ pub(crate) async fn stop(
         Event::ProcessesLeft(left) => Some(left.processes),
         _ => None,
     });
-    let owner = Owner {
-        id: task.id,
-        worktree: task.worktree.clone(),
-        places: [&task.worktree, temporary].map(canonical),
-        named: named.flatten().collect(),
-    };
-    let failed = |error| Error::failed(format!("could not stop what task {} left", task.id), error);
-    let going_on = owner
-        .stop(LIMITS, running, working_dirs)
-        .await
-        .map_err(failed)?;
-    for LeftProcess { pid, command, .. } in &going_on {
-        tracing::info!(
-            task = %task.id,
-            pid,
-            command,
-            "the task started this, but it works elsewhere, or the system does not say where, so \
-             it goes on"
-        );
-    }
-    Ok(going_on)
+    let named = named.flatten().collect();
+    let owner = Owner::new(task.id.into(), &task.worktree, temporary, named);
+    owner.stop_all().await
 }
 
 /// Logs what still works in the worktree of `task`, which goes. That does not prove that it
@@ -157,6 +141,40 @@ async fn look_again(error: io::Error, told: &[Told], limits: Limits) -> io::Resu
 }
 
 impl Owner {
+    /// The owner of `worktree` and of the directory `temporary`, whose steps have `named` these
+    /// processes when they ended.
+    pub(crate) fn new(
+        whose: Whose,
+        worktree: &Path,
+        temporary: &Path,
+        named: Vec<LeftProcess>,
+    ) -> Self {
+        Self {
+            id: whose.number(),
+            worktree: worktree.to_owned(),
+            places: [worktree, temporary].map(canonical),
+            named,
+        }
+    }
+
+    /// Does what [`stop`] says for this owner.
+    pub(crate) async fn stop_all(&self) -> Result<Vec<LeftProcess>, Error> {
+        let failed =
+            |error| Error::failed(format!("could not stop what task {} left", self.id), error);
+        let going_on = self.stop(LIMITS, running, working_dirs).await;
+        let going_on = going_on.map_err(failed)?;
+        for LeftProcess { pid, command, .. } in &going_on {
+            tracing::info!(
+                task = self.id,
+                pid,
+                command,
+                "the task started this, but it works elsewhere, or the system does not say where, \
+                 so it goes on"
+            );
+        }
+        Ok(going_on)
+    }
+
     /// Asks the processes that work in the places of the task to end, and kills each one that
     /// still runs after the time in `limits`. Returns the others that belong to the task, which
     /// go on.
@@ -242,7 +260,13 @@ impl Owner {
                     continue;
                 }
                 let LeftProcess { pid, command, .. } = process;
-                tracing::info!(task = %self.id, pid, command, ?signal, "stopping what is left");
+                tracing::info!(
+                    task = self.id,
+                    pid,
+                    command,
+                    ?signal,
+                    "stopping what is left"
+                );
                 // It can have ended just now.
                 let _ = Pid::from_raw(pid.cast_signed()).map(|pid| kill_process(pid, signal));
                 let at = Instant::now();
@@ -330,7 +354,7 @@ impl Owner {
                 Ok(found) => dirs.extend(found),
                 Err(error) => {
                     // It can have taken long, so it is not asked again.
-                    tracing::warn!(task = %self.id, %error, "could not find where processes work");
+                    tracing::warn!(task = self.id, %error, "could not find where processes work");
                     break;
                 }
             }
@@ -345,7 +369,8 @@ impl Owner {
         dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
     }
 
-    fn owns(&self, running: &Running) -> bool {
+    /// Whether the process provably belongs to this owner.
+    pub(super) fn owns(&self, running: &Running) -> bool {
         let Running {
             process,
             environment,
@@ -365,7 +390,7 @@ impl Owner {
 
 /// Every process, without those that have exited.
 #[cfg(target_os = "linux")]
-async fn running() -> io::Result<Vec<Running>> {
+pub(super) async fn running() -> io::Result<Vec<Running>> {
     let ids = crate::supervisor::process_ids()?.into_iter();
     let running = ids.filter_map(|id| {
         // First, so that a process that gets the ID now is not taken for the one with this
@@ -383,7 +408,7 @@ async fn running() -> io::Result<Vec<Running>> {
 
 /// The working directory of each process in `ids` that can be read, by its ID.
 #[cfg(target_os = "linux")]
-async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
+pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt as _;
 
@@ -471,7 +496,7 @@ mod tests {
 
     fn owner(named: Vec<LeftProcess>) -> Owner {
         Owner {
-            id: TaskId::new(7).unwrap(),
+            id: 7,
             worktree: "/n/worktrees/app/login".into(),
             places: ["/n/worktrees/app/login", "/n/tmp/app/7"].map(PathBuf::from),
             named,

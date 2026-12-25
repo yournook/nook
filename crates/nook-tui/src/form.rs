@@ -1559,7 +1559,7 @@ fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
     )
 }
 
-/// What is said after a task was dropped, also if its teardown did not succeed.
+/// What is said after a task was dropped, also if its teardown did not succeed or files are left.
 fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
     let id = ended.task.id;
     let text = match &ended.outcome {
@@ -1572,10 +1572,10 @@ fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
         }
         _ => format!("Dropped task {id}. v shows the closed tasks."),
     };
-    match &ended.teardown_failure {
-        Some(failure) => format!("{text} But {}.", one_line(failure)),
-        None => text,
-    }
+    let problems = [&ended.teardown_failure, &ended.left].into_iter().flatten();
+    problems.fold(text, |text, problem| {
+        format!("{text} But {}.", one_line(problem))
+    })
 }
 
 /// What is said after the daemon did something. `goes_on` is whether an approved task
@@ -2000,6 +2000,7 @@ mod tests {
                 worktree: "/w".into(),
                 outcome,
                 teardown_failure: None,
+                left: None,
             };
             let expected = format!("{expected} v shows the closed tasks.");
             assert_eq!(super::said_of_drop(&ended), expected);

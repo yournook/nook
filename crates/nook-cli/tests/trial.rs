@@ -4,12 +4,13 @@
 mod common;
 
 use std::fs;
+use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_test_support::{
     TempHome, Terminal, TerminalOptions, TestRepo, live_processes_in_group, run_until_stopped,
-    stderr_of, stdout_of, wait_until, worktree_paths, write_executable,
+    stderr_of, stdout_of, wait_until, wait_until_written, worktree_paths, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -161,7 +162,8 @@ fn gates_that_pass_run_as_those_of_a_task_without_the_number_of_one() {
     let [id, database, project, tmp] = seen.split_whitespace().collect::<Vec<_>>()[..] else {
         panic!("{seen}");
     };
-    assert!(tmp.ends_with(&format!("/trials/{project}/tmp")), "{seen}");
+    assert!(tmp.ends_with(&format!("/tmp/{project}/trial")), "{seen}");
+    assert!(!fs::exists(tmp).expect("it can be looked up"), "{tmp}");
     assert_eq!(id, "0");
     assert!(project.starts_with("repo-"), "{seen}");
     assert_eq!(database, format!("db-0-{project}"));
@@ -190,6 +192,132 @@ fn read_only_directories_do_not_stop_this_trial_or_the_next_one() {
         assert!(stdout.contains("Everything passed."), "{stdout}");
         fixture.assert_nothing_left(trials);
     }
+}
+
+impl Fixture {
+    /// Whose gate starts a server in `dir` that hides its environment, unless one was started
+    /// before.
+    fn that_serves(dir: &str) -> Self {
+        let fixture = Self::new(
+            "[[gate]]\nname = \"test\"\ncommand = \"GROUP; echo x > $TMPDIR/file; HOME/serve\"\n",
+        );
+        let server = fixture.home.path().join("server");
+        let script = format!(
+            "#!/bin/sh\n\
+             [ -e '{0}' ] && exit\n\
+             perl -e 'use POSIX; setsid(); exec @ARGV' env -i /usr/bin/perl -e \
+             'chdir $ARGV[0]; open(F, q(>), $ARGV[1]); print F $$; close F; \
+             sleep 1 while kill 0, {1}' '{dir}' '{0}' &\n{2}\n",
+            server.display(),
+            std::process::id(),
+            wait_until_written(&format!("'{}'", server.display())),
+        );
+        write_executable(&fixture.home.path().join("serve"), &script);
+        fixture
+    }
+
+    fn server(&self) -> Pid {
+        let id = fs::read_to_string(self.home.path().join("server")).expect("a server started");
+        Pid::from_raw(id.parse().expect("it is a number")).expect("the pid is valid")
+    }
+
+    /// Tries the gates, which pass, and returns what is printed.
+    fn try_gates(&self) -> String {
+        let output = self.output(&["init", "--try"]);
+        let stdout = stdout_of(&output);
+        assert!(output.status.success(), "{stdout}{}", stderr_of(&output));
+        assert!(stdout.contains("Everything passed."), "{stdout}");
+        stdout
+    }
+
+    /// The directory for the temporary files of the trial, if it is there.
+    fn temporary(&self) -> Option<PathBuf> {
+        let projects = fs::read_dir(self.home.nook_dir().join("tmp"));
+        let projects = projects.into_iter().flatten().flatten();
+        let mut dirs = projects.map(|project| project.path().join("trial"));
+        dirs.find(|dir| dir.exists())
+    }
+
+    /// Waits until the next daemon has removed the temporary files of the trials.
+    fn assert_next_daemon_removes_the_files(&self) {
+        let stopped = self.output(&["daemon", "stop"]);
+        assert!(stopped.status.success(), "{}", stderr_of(&stopped));
+        let status = self.output(&["status"]);
+        assert!(status.status.success(), "{}", stderr_of(&status));
+        wait_until(LONG, || self.temporary().map_or(Ok(()), Err));
+    }
+}
+
+fn until_dead(pid: Pid) {
+    wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("still alive"));
+}
+
+/// Such as the server of sccache, which later builds of the user go through too.
+#[test]
+fn the_tmpdir_of_a_server_that_a_trial_started_stays_until_it_has_ended() {
+    let fixture = Fixture::that_serves("/");
+    let _stop = StopDaemon(&fixture.home);
+    // The records of the first trial are gone after it, and the second one leaves nothing new.
+    for trials in 1..=2 {
+        let stdout = fixture.try_gates();
+
+        let server = fixture.server();
+        let says = format!("still runs, because it left its process group: {server} ");
+        assert!(stdout.contains(&says), "{stdout}");
+        assert!(is_alive(server));
+        let temporary = fixture.temporary().expect("it stays");
+        assert!(temporary.join("file").exists());
+        assert!(temporary.join(".nook-task").exists());
+        fixture.assert_nothing_left(trials);
+    }
+
+    kill_process(fixture.server(), Signal::KILL).expect("SIGKILL should be sent");
+    until_dead(fixture.server());
+    fixture.assert_next_daemon_removes_the_files();
+    let projects = fs::read_dir(fixture.home.nook_dir().join("projects"));
+    let mut projects = projects.expect("there is a project").flatten();
+    assert!(!projects.any(|project| project.path().join("trial-left.json").exists()));
+}
+
+/// Such as that of `RuboCop`.
+#[test]
+fn a_server_that_works_in_the_worktree_of_a_trial_ends_with_it() {
+    let fixture = Fixture::that_serves(".");
+    let _stop = StopDaemon(&fixture.home);
+
+    let stdout = fixture.try_gates();
+
+    until_dead(fixture.server());
+    assert!(!stdout.contains("still runs"), "{stdout}");
+    assert_eq!(fixture.temporary(), None);
+    fixture.assert_nothing_left(1);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_that_cannot_be_deleted_does_not_stop_a_trial_and_goes_later() {
+    let fixture = Fixture::new(
+        "[[gate]]\nname = \"test\"\n\
+         command = \"GROUP; echo x > made && chflags uchg made\"\n",
+    );
+    let _stop = StopDaemon(&fixture.home);
+    let mut locked = Vec::new();
+    for trials in 1..=2 {
+        fixture.try_gates();
+
+        fixture.assert_nothing_left(trials);
+        let temporary = fixture.temporary().expect("the file is there");
+        let left = temporary.join(".nook-left-1/made");
+        assert!(left.exists(), "{}", left.display());
+        locked.push(nook_test_support::Locked::new(&temporary, &left));
+        let log = fs::read_to_string(fixture.home.nook_dir().join("daemon.log"));
+        let log = log.expect("the daemon has a log");
+        assert!(log.contains("files of a trial are left"), "{log}");
+        assert!(log.contains("Operation not permitted"), "{log}");
+    }
+
+    drop(locked);
+    fixture.assert_next_daemon_removes_the_files();
 }
 
 #[test]

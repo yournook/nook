@@ -76,6 +76,8 @@ const VERSION: u32 = 59;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";
+const EVENTS_OF_KIND: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
+                              WHERE kind = ?1 ORDER BY seq";
 const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq > ?1 ORDER BY seq LIMIT ?2";
 const EVENTS_UP_TO: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
@@ -889,6 +891,16 @@ impl EventStore {
     /// cannot be read.
     pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
+    }
+
+    /// Every event of the project with this `kind`, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
+    /// cannot be read.
+    pub(crate) fn events_of_kind(&self, kind: &str) -> Result<Vec<RecordedEvent>, Error> {
+        read_events(&self.conn, &self.path, EVENTS_OF_KIND, [kind])
     }
 
     /// The sequence number of the last event, or 0 if there is none.

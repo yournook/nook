@@ -62,7 +62,7 @@ pub mod store;
 pub mod subscription;
 pub mod supervisor;
 pub mod task;
-pub mod task_dir;
+mod task_dir;
 pub mod task_file;
 pub mod task_git;
 pub mod task_log;

@@ -11,6 +11,8 @@
 pub(crate) mod event;
 #[cfg(not(target_os = "linux"))]
 mod macos;
+pub(crate) mod remove;
+pub(crate) mod snapshot;
 pub(crate) mod stop;
 
 use std::io::{self, PipeReader, Read};

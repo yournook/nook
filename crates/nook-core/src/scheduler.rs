@@ -41,6 +41,7 @@ mod fix;
 mod follow;
 mod interrupt;
 mod issue;
+mod leftovers;
 mod note_issue;
 mod plan_issues;
 mod project;
@@ -126,6 +127,8 @@ struct Inner {
     pushed: Notify,
     /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
+    /// Wakes the one that looks for what tasks left behind, after a task was closed.
+    closed: Notify,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
@@ -244,6 +247,7 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
+            closed: Notify::new(),
             restart: Notify::new(),
             issues: Mutex::new(()),
         }))
@@ -341,6 +345,7 @@ impl Scheduler {
     fn after_closing(&self, project: &ProjectName) {
         self.0.ended.send_replace(());
         self.0.to_push.notify_one();
+        self.0.closed.notify_one();
         self.start_queued_of_now(project);
     }
 

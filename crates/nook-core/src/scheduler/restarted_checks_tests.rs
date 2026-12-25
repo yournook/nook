@@ -30,6 +30,13 @@ fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
     )
 }
 
+/// The project in `home`, whose repository has a user, so that both daemons can commit in it.
+fn app_in(home: TempHome, nook_toml: &str) -> App {
+    let app = App::in_home(home, nook_toml);
+    app.repo.set_user();
+    app
+}
+
 /// Waits until `slow` of the task runs, and kills the daemon: nothing records how the task ends.
 async fn kill_during_slow(app: &App, id: TaskId) {
     let mut recorded = app.scheduler.0.stores.subscribe();
@@ -86,7 +93,7 @@ async fn a_gate_that_failed_before_the_daemon_stopped_and_passes_after_it_needs_
     let passes = home.path().join("passes");
     let test = format!("[ -e '{}' ]", passes.display());
     let toml = nook_toml(home.path(), &test, "60s");
-    let mut app = App::in_home(home, &toml);
+    let mut app = app_in(home, &toml);
     let id = app.request().await;
     kill_during_slow(&app, id).await;
 
@@ -122,7 +129,7 @@ async fn a_gate_that_was_killed_just_before_the_daemon_and_passes_after_it_needs
     let passes = home.path().join("passes");
     let test = format!("[ -e '{}' ] || kill -TERM $$", passes.display());
     let toml = nook_toml(home.path(), &test, "60s");
-    let mut app = App::in_home(home, &toml);
+    let mut app = app_in(home, &toml);
     let id = app.request().await;
     kill_during_slow(&app, id).await;
 
@@ -148,7 +155,7 @@ async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it
         found.display()
     );
     let toml = nook_toml(home.path(), &test, "1s");
-    let mut app = App::in_home(home, &toml);
+    let mut app = app_in(home, &toml);
     let id = app.request().await;
     kill_during_slow(&app, id).await;
 

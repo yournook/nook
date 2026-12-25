@@ -28,7 +28,7 @@ aaaa.dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffff
 aaaa.dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe.aaaa
 aaaa.dddddddddddddddddddddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.aaaa
 aaaa................................................................................................................aaaa
-aaaa..iiiiiiiiiiii.aaaaaaaaa.jjjjjjjjjj.kkkkkkkk.cccccccccc.........................................................aaaa
+aaaa..iiiiiiiiiiii.aaaaaaaaa.jjjjjjjjjj.kkkkkkkk.llllllll.cccccccccc................................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -53,5 +53,7 @@ i click: menu Some(0)
   wheel: 
 j click: form Some(Act(Change, TaskId(3)))
   wheel: 
-k click: form Some(Act(Drop, TaskId(3)))
+k click: form Some(Act(Prompt, TaskId(3)))
+  wheel: 
+l click: form Some(Act(Drop, TaskId(3)))
   wheel: 

@@ -1,0 +1,152 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌✗ 1   Sort the search results           test: exit code 1 · retry in 40s  20s
+
+
+╭─ what you can do here ───────────────────────────────────────────────────╮
+│ task 1                              go                                   │
+│  enter     open                      n         new task                  │
+│  f         let the agent fix it      /         find a task               │
+│  i         talk to the agent         :         type a command            │
+│  t         resume the conversation   ?         what it all means         │
+│  T         retry in a new one        v         closed tasks              │
+│  E         tell the next retry more  w         projects                  │
+│  c         run the gates again       h         projects too              │
+│  D         drop                      b         hide or show the list     │
+│  o         what was asked            1-9       go to a project           │
+│ move                                 u         usage of your plan        │
+│  j k       card                      q q       leave nook                │
+│  gg G      first, last card                                              │
+│  ctrl+d/u  3 cards down, up                                              │
+│                                                                          │
+│  press a key, or ↑ ↓ and enter    esc  close                             │
+╰──────────────────────────────────────────────────────────────────────────╯
+  space keys   enter open   f fix   i talk   t resume   T retry   E add
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-6 bold | dim
+1:8-8 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-15 bold
+2:17-22 bold
+2:24-30 bold
+2:42-46 dim
+2:48-51 dim
+2:53-56 dim
+2:58-58 dim
+2:60-60 dim
+2:62-66 dim
+2:68-69 dim
+2:71-73 dim
+2:76-78 dim
+5:0-1 bold
+5:3-6 bold
+5:8-10 bold
+5:12-14 bold
+5:16-17 bold
+5:19-22 bold
+5:24-75 bold
+6:0-0 bold
+6:2-5 bold
+6:7-7 bold
+6:38-39 bold
+6:75-75 bold
+7:0-0 bold
+7:3-7 bold
+7:13-16 bold
+7:39-39 bold
+7:75-75 bold
+8:0-0 bold
+8:3-3 bold
+8:39-39 bold
+8:75-75 bold
+9:0-0 bold
+9:3-3 bold
+9:39-39 bold
+9:75-75 bold
+10:0-0 bold
+10:3-3 bold
+10:39-39 bold
+10:75-75 bold
+11:0-0 bold
+11:3-3 bold
+11:39-39 bold
+11:75-75 bold
+12:0-0 bold
+12:3-3 bold
+12:39-39 bold
+12:75-75 bold
+13:0-0 bold
+13:3-3 bold
+13:39-39 bold
+13:75-75 bold
+14:0-0 bold
+14:3-3 bold
+14:39-39 bold
+14:75-75 bold
+15:0-0 bold
+15:3-3 bold
+15:39-41 bold
+15:49-50 dim
+15:52-53 dim
+15:55-55 dim
+15:57-63 dim
+15:75-75 bold
+16:0-0 bold
+16:2-5 bold
+16:39-39 bold
+16:75-75 bold
+17:0-0 bold
+17:3-3 bold
+17:5-5 bold
+17:13-16 dim
+17:39-39 bold
+17:41-41 bold
+17:75-75 bold
+18:0-0 bold
+18:3-4 bold
+18:6-6 bold
+18:13-18 dim
+18:20-23 dim
+18:25-28 dim
+18:75-75 bold
+19:0-0 bold
+19:3-10 bold
+19:13-13 dim
+19:15-19 dim
+19:21-25 dim
+19:27-28 dim
+19:75-75 bold
+20:0-0 bold
+20:75-75 bold
+21:0-0 bold
+21:3-7 dim
+21:9-9 dim
+21:11-14 dim
+21:16-17 dim
+21:19-19 dim
+21:21-21 dim
+21:23-25 dim
+21:27-31 dim
+21:36-38 dim
+21:41-45 dim
+21:75-75 bold
+22:0-75 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:36-36 bold
+23:45-45 bold
+23:56-56 bold
+23:66-66 bold

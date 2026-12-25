@@ -130,6 +130,7 @@ impl TaskRun<'_> {
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
         if !history.is_ready()
+            && if_gone.is_none()
             && let Some(conversation) = history.goes_on_in()
             && let Some(reason) = resume::is_gone(conversation, agent, history.talks()).await
         {
@@ -294,7 +295,7 @@ impl TaskRun<'_> {
             let id = task.id;
             return Err(Error::other(format!("task {id} has no recorded prompt")));
         }
-        Ok((prompt, None))
+        Ok((prompt, history.prompt_if_gone()))
     }
 
     /// Runs the checks again on the commit that the last run verified, as the

@@ -18,6 +18,7 @@
       "state": "verifying",
       "reason": "the agent exited",
       "prompt": "fix \"it\"\nnow",
+      "has_own_prompt": true,
       "interactive": true,
       "talks": true,
       "scope": [
@@ -303,7 +304,8 @@
           "failed_last": [],
           "failed_twice": [],
           "changed_settings": false
-        }
+        },
+        "began_last": true
       },
       "start_failed": {
         "why": "auto_retry",
@@ -317,6 +319,7 @@
       "state": "verifying",
       "reason": "the agent exited",
       "prompt": null,
+      "has_own_prompt": true,
       "interactive": true,
       "talks": true,
       "scope": [
@@ -605,7 +608,8 @@
           "failed_last": [],
           "failed_twice": [],
           "changed_settings": false
-        }
+        },
+        "began_last": true
       },
       "start_failed": {
         "why": "auto_retry",

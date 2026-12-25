@@ -25,6 +25,9 @@ pub struct AutoRetries {
     /// How it had stopped before its last run. All of it holds again if that run brings the task
     /// back to where it was.
     before: Stop,
+    /// Whether Nook began the last run by itself. That run can still wait to start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    began_last: bool,
 }
 
 /// What the way in which a task stopped says about its next retry.
@@ -90,6 +93,9 @@ impl AutoRetries {
 
     pub(crate) fn change_state(&mut self, change: &StateChanged) {
         self.had += u32::from(change.auto_retry);
+        if change.starts_run() {
+            self.began_last = change.auto_retry;
+        }
         if change.goes_back() {
             self.stop = std::mem::take(&mut self.before);
             if change.conversation_gone {
@@ -119,6 +125,11 @@ impl AutoRetries {
     /// Why the task stopped, if its agent could fix that.
     pub(crate) fn failure(&self) -> Option<Failure> {
         self.stop.failure
+    }
+
+    /// Whether the last run of the task is an automatic retry.
+    pub(crate) fn began_last(&self) -> bool {
+        self.began_last
     }
 
     /// The first gate that failed twice in a row, if the task stopped because of it.
@@ -220,6 +231,7 @@ pub(crate) mod samples {
                 failure: Some(Failure::Agent),
                 ..Stop::default()
             },
+            began_last: true,
         }
     }
 }

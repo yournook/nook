@@ -352,6 +352,18 @@
       }
     }
   ],
+  "asked": [
+    {
+      "text": "fix it",
+      "by": "issue",
+      "run": 1
+    },
+    {
+      "text": "keep the old name",
+      "by": "user",
+      "run": null
+    }
+  ],
   "start": {
     "commit": "ba5e",
     "contains": [

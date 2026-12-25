@@ -9,9 +9,9 @@
  W│ GitHub                 │ T retry     It starts over, on the same files.  │
   │ Issues                 │ c recheck   Only the gates run again.           │s
   │ Agents                 │ C change    Its priority and earlier tasks.     │m
-  │ Keys                   │ s stop      Stops the agent or the gates.       │m
-  │                        │ D drop      Ends it. Keeps its branch and logs. │m
- Q│                        │                                                 │
+  │ Keys                   │ E edit, add What it or its next retry is told.  │m
+  │                        │ s stop      Stops the agent or the gates.       │m
+ Q│                        │ D drop      Ends it. Keeps its branch and logs. │
   │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
@@ -162,10 +162,12 @@
 11:3-26 on panel
 11:27-27 line on panel
 11:28-28 on panel
-11:29-29 red on panel bold
+11:29-29 blue on panel bold
 11:30-30 on panel
-11:31-34 red on panel bold
-11:35-76 on panel
+11:31-35 blue on panel bold
+11:36-36 on panel
+11:37-39 blue on panel bold
+11:40-76 on panel
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
@@ -182,7 +184,11 @@
 13:2-2 blue on panel
 13:3-26 on panel
 13:27-27 line on panel
-13:28-76 on panel
+13:28-28 on panel
+13:29-29 red on panel bold
+13:30-30 on panel
+13:31-34 red on panel bold
+13:35-76 on panel
 13:77-77 blue on panel
 14:2-2 blue on panel
 14:3-26 on panel

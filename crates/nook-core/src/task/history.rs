@@ -18,9 +18,10 @@ use crate::event::{
     SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
+use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::requests::Requests;
+use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
@@ -36,6 +37,8 @@ pub(crate) struct History {
     pub(crate) runs: Vec<Run>,
     /// Every run of the agent, in order, without its last message. A recheck has none.
     pub(crate) agent_runs: Vec<AgentReport>,
+    /// Everything that the task was asked, in order.
+    pub(crate) asked: Vec<AskedPart>,
     /// The checks that ended in every run, in the order they ran, without the `interrupted`
     /// ones.
     pub(crate) checks: Vec<CheckReport>,
@@ -65,8 +68,8 @@ pub(crate) struct History {
     pub(crate) limits: Vec<GateLimit>,
     /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
-    /// Whether the task is Running, so that the agent of the last run has not ended.
-    agent_is_on: bool,
+    /// The state of the task, once it has changed.
+    state: Option<TaskState>,
     /// Where Nook was about to make the task branch, each time that it was, in order.
     pub(crate) starts: Vec<BuiltOn>,
     /// The commit that the task branch started at. `None` if nook has not
@@ -119,6 +122,8 @@ pub(crate) struct Run {
     pub(crate) talks: bool,
     /// Whether the agent goes on in its last conversation.
     resumes: bool,
+    /// Whether it starts a new one if that is gone by then, because the user said so.
+    or_anew: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in an automatic retry.
     tells_all: bool,
@@ -299,13 +304,16 @@ impl History {
                     report.issue = Some(opened.issue);
                 }
             }
-            // The task has not started, so there is only the first run.
-            Event::IssueUpdated(issue) => {
-                if let Some(first) = self.agent_runs.first_mut() {
-                    first.prompt = Some(issue.text());
-                    self.undelivered = Undelivered::default();
-                    self.undelivered.add(&issue.text());
-                }
+            Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
+            Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
+            Event::PromptAdded(added) => {
+                self.undelivered.add(&added.prompt);
+                let has_run = self.state.is_some_and(TaskState::is_pending);
+                self.asked.push(AskedPart {
+                    text: added.prompt,
+                    by: AskedBy::User,
+                    run: has_run.then_some(number),
+                });
             }
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
@@ -348,12 +356,34 @@ impl History {
 
     fn take_created(&mut self, created: TaskCreated) {
         self.scope = created.scope;
-        if let Some(prompt) = &created.prompt {
-            self.undelivered.add(prompt);
-        }
         let run = self.run();
-        let report = |agent| AgentReport::new(run, agent, created.prompt);
+        let report = |agent| AgentReport::new(run, agent, None);
         self.agent_runs.extend(created.agent.map(report));
+        // The user can have added something to the text of the issue.
+        let by = if created.prompt == created.issue.as_ref().map(Issue::text) {
+            AskedBy::Issue
+        } else {
+            AskedBy::User
+        };
+        self.ask_first(created.prompt, by);
+    }
+
+    /// The task is asked `prompt` when it starts, instead of anything before. It has not started,
+    /// so there is only the first run.
+    fn ask_first(&mut self, prompt: Option<String>, by: AskedBy) {
+        self.undelivered = Undelivered::default();
+        self.asked.clear();
+        if let Some(prompt) = &prompt {
+            self.undelivered.add(prompt);
+            self.asked.push(AskedPart {
+                text: prompt.clone(),
+                by,
+                run: Some(1),
+            });
+        }
+        if let Some(first) = self.agent_runs.first_mut() {
+            first.prompt = prompt;
+        }
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
@@ -363,8 +393,8 @@ impl History {
         if (change.from, change.to) == (TaskState::Verifying, TaskState::Verifying) {
             self.restart_checks(change.reason.clone());
         }
-        self.agent_is_on = change.to == TaskState::Running;
-        if self.agent_is_on {
+        self.state = Some(change.to);
+        if change.to == TaskState::Running {
             self.find_source();
             self.conversations.begin(self.resumes());
             self.undelivered.begin();
@@ -491,6 +521,7 @@ impl History {
                 .map(|stop| format!("nook {how} the task by itself after: {}", stop.reason)),
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
+            or_anew: change.or_anew,
             tells_all: change.starts_conversation() || change.auto_retry,
             ..Run::default()
         });
@@ -509,11 +540,25 @@ impl History {
             // A conversation has the last prompt again, and a retry without a text the first.
             if !change.starts_conversation()
                 && let Some(asked) = report.asked()
-                && (change.resumes || self.first_prompt() != Some(asked))
             {
-                self.undelivered.add(asked);
+                if change.resumes || self.first_prompt() != Some(asked) {
+                    self.undelivered.add(asked);
+                }
+                if Requests::of(&self.asked).is_new(asked) {
+                    self.asked.push(AskedPart {
+                        text: asked.to_owned(),
+                        by: AskedBy::User,
+                        run: Some(run),
+                    });
+                }
             }
             self.agent_runs.push(report);
+            // What was added for the next run is for this one, unless its agent is not told.
+            if self.has_all() {
+                for part in &mut self.asked {
+                    part.run.get_or_insert(run);
+                }
+            }
         }
         self.found.run = run;
         self.found.risk = None;
@@ -524,7 +569,7 @@ impl History {
         self.config = Some(config);
         // A conversation starts before its settings are recorded. Those of checks that begin again
         // in the same run say nothing about the agent that ended before.
-        if self.agent_is_on {
+        if self.state == Some(TaskState::Running) {
             self.find_source();
         }
     }
@@ -544,19 +589,23 @@ impl History {
         };
     }
 
-    /// Notes which of the prompts that no agent got yet the agent of this run is told now: those
-    /// that [`Self::prompt`], the opening of its conversation, or the text of a fix has. The last
-    /// has everything that the user asked for.
-    fn tell(&mut self) {
+    /// Whether the agent of this run is told every prompt that no agent got yet: those that
+    /// [`Self::prompt`], the opening of its conversation, or the text of a fix has. The last has
+    /// everything that the user asked for.
+    fn has_all(&self) -> bool {
         let (Some(run), Some(last)) = (self.runs.last(), self.agent_runs.last()) else {
-            return;
+            return false;
         };
-        let asked = last.asked().map(str::to_owned);
-        let is_first = asked.as_deref() == self.first_prompt();
-        let is_fix = !last.fix.is_empty();
-        let has_all = is_fix || run.resumes || run.tells_all || (asked.is_some() && !is_first);
+        let has_more = last.asked().is_some() && last.asked() != self.first_prompt();
+        !last.fix.is_empty() || run.resumes || run.tells_all || has_more
+    }
+
+    /// Notes which of the prompts that no agent got yet the agent of this run is told now.
+    fn tell(&mut self) {
+        let has_all = self.has_all();
+        let asked = self.agent_runs.last().and_then(AgentReport::asked);
         self.undelivered
-            .tell(|prompt| has_all || asked.as_deref() == Some(prompt));
+            .tell(|prompt| has_all || asked == Some(prompt));
     }
 
     /// Whether the agent of the last run, which left Running for `to`, probably never began: it
@@ -669,13 +718,25 @@ impl History {
         self.agent_runs.first()?.prompt.as_deref()
     }
 
+    /// What the agent of the last run is asked if the conversation in which it was to go on is
+    /// gone, or `None` if the user is to be asked. They are there if they talk to it.
+    pub(crate) fn prompt_if_gone(&self) -> Option<String> {
+        { self.runs.last() }.filter(|run| run.or_anew && !run.talks)?;
+        let now = self.agent_runs.last()?.prompt.as_deref();
+        // Without a text of its own, it is as for a retry without one.
+        now.map_or_else(
+            || self.first_prompt().map(str::to_owned),
+            |now| Some(Requests::of(&self.asked).whole(now)),
+        )
+    }
+
     /// What the agent of the last run is asked: what the user confirmed for a fix, or else
     /// what they wrote for the run, after what they had asked for before.
     pub(crate) fn prompt(&self) -> Option<String> {
         let last = self.agent_runs.last()?;
         let prompt = last.prompt.as_deref()?;
         Some(if last.fix.is_empty() {
-            Requests::of(&self.agent_runs).text(prompt)
+            Requests::of(&self.asked).text(prompt)
         } else {
             prompt.to_owned()
         })

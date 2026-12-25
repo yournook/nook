@@ -10,7 +10,7 @@ use nook_test_support::{
 };
 use tokio::task::spawn_blocking;
 
-use super::{NextStart, Planned, Runs, auto_retry, sort_out};
+use super::{GoesOn, NextStart, Planned, Runs, auto_retry, sort_out};
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, load_project};
 use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict};
@@ -24,6 +24,8 @@ use crate::task::history::History;
 use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
+
+mod prompt;
 
 /// Two retries of everything that is retried at all.
 const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";
@@ -474,7 +476,7 @@ fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
     let Runs::Agent(retry, _, goes_on) = retry.runs else {
         panic!("an agent runs");
     };
-    assert_eq!((retry.prompt, goes_on), (None, true));
+    assert_eq!((retry.prompt, goes_on), (None, GoesOn::Yes));
 }
 
 #[tokio::test]

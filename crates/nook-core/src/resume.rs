@@ -121,6 +121,14 @@ pub(crate) fn check(
     }
 }
 
+/// Whether the agent of the task with `history` can neither go on in its last conversation now nor
+/// later. An error that says nothing about the record itself can be over in a moment.
+pub(crate) fn can_never_go_on(history: &History, config: &Config) -> bool {
+    agent_of(history, config).map_or(true, |agent| {
+        look_for(history.conversation(), agent, history.was_created_to_talk()).is_err()
+    })
+}
+
 /// Like [`check`], but an error that says nothing about the record itself, such as too many open
 /// files, is the inner one.
 fn look_for(

@@ -17,7 +17,7 @@
  ┃│ Nook added before the prompt, see the whole text: /pstack:poteto-mode T… │┃
  ┃│                                                                          │┃
  ┃│ Log the address of the receiver too                                      │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 18 ─╯┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 22 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

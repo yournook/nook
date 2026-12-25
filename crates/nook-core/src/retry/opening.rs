@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::config::Failure;
 use crate::conversation::{self, BeforeRun};
 use crate::event::RecordedEvent;
+use crate::prompt::LONGEST_TEXT;
 use crate::requests::Requests;
 use crate::task::Task;
 
@@ -44,14 +45,16 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let undelivered = undelivered.into_iter();
     let since = undelivered.map(|asked| ("What the user asked for since you stopped", asked));
 
-    let requests = Requests::of(&details.agent_runs);
+    let requests = Requests::of(&details.asked);
     let parts = requests.parts().into_iter();
     let mut asked: Vec<_> = parts.map(|(name, text)| (name, text.to_owned())).collect();
     // Nook wrote most of a fix, so it is no request.
     let last = { details.agent_runs.iter().rev() }.find(|run| run.prompt.is_some());
     if let Some(fix) = last.filter(|run| !run.fix.is_empty()) {
-        let prompt = fix.prompt.clone().unwrap_or_default();
-        asked.push(("What the agent was asked to fix last", prompt));
+        let prompt = fix.prompt.as_deref().unwrap_or_default();
+        // It has the same requests in it. What the user added to it is at its end.
+        let room = LONGEST_TEXT.saturating_sub(asked.iter().map(|(_, text)| text.len()).sum());
+        asked.push(("What the agent was asked to fix last", end_of(prompt, room)));
     }
 
     let (id, branch) = (task.id, &task.branch);
@@ -81,6 +84,16 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         goes_on: whole(goes_on + &parts_of([stands]), parts_of(since)),
         starts_anew: whole(starts_anew + &parts_of(asked), String::new()),
     })
+}
+
+/// `text`, or only its end if it has more than `room` bytes.
+fn end_of(text: &str, room: usize) -> String {
+    let Some(cut) = text.len().checked_sub(room).filter(|cut| *cut > 0) else {
+        return text.to_owned();
+    };
+    let start = (cut..text.len()).find(|&at| text.is_char_boundary(at));
+    let end = start.map_or("", |start| &text[start..]);
+    format!("It was too long to repeat. This is its end:\n\n{end}")
 }
 
 fn parts_of(parts: impl IntoIterator<Item = (&'static str, String)>) -> String {
@@ -117,7 +130,7 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::super::output::OUTPUT_LIMIT;
-    use super::{TEXT_LIMIT, opening};
+    use super::{LONGEST_TEXT, TEXT_LIMIT, opening};
     use crate::check::event::samples::sample_result;
     use crate::config::{Failure, OnFail};
     use crate::event::{
@@ -363,6 +376,38 @@ mod tests {
         let [_, starts_anew] = told(events, |_| {});
         let fix = "\n## What the agent was asked to fix last\n\nSolve it\n";
         assert!(starts_anew.contains(fix), "{starts_anew}");
+    }
+
+    #[test]
+    fn a_long_fix_leaves_room_for_what_the_user_asked_for_and_keeps_its_end() {
+        let asked = "y".repeat(LONGEST_TEXT / 2);
+        // The words of the user are at the end, and each "é" has two bytes.
+        let words = "\n\nmy words";
+        for (fix, is_cut) in [
+            (LONGEST_TEXT / 2 - words.len(), false),
+            (LONGEST_TEXT - 7, true),
+        ] {
+            let mut events = begun();
+            if let Event::TaskCreated(created) = &mut events[0] {
+                created.prompt = Some(asked.clone());
+            }
+            events.push(failed(None));
+            let start = step(TaskState::Error, Trigger::Retry);
+            let text = "é".repeat(fix / 2) + words;
+            let start = start.with_retry(retry(Some(&text), vec![Fault::Closed]));
+            events.push(Event::StateChanged(start));
+            events.extend(started());
+            events.push(failed(None));
+
+            let [_, starts_anew] = told(events, |_| {});
+
+            assert!(starts_anew.contains(&asked));
+            assert!(starts_anew.contains("é\n\nmy words\n"));
+            assert_eq!(starts_anew.contains("It was too long to repeat."), is_cut);
+            assert_eq!(starts_anew.contains(&text), !is_cut);
+            let len = starts_anew.len();
+            assert!(len < LONGEST_TEXT + 1024, "{len}");
+        }
     }
 
     #[test]

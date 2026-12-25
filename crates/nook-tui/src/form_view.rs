@@ -21,6 +21,7 @@ use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
+use crate::prompt_form;
 use crate::resume_view::{self, Drawn};
 use crate::review_view;
 use crate::schedule_view;
@@ -269,6 +270,7 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
         Purpose::Act(Action::Resume | Action::Retry, _) if !form.rows().is_empty() => {
             resume_view::FIELD_ROWS
         }
+        Purpose::Act(Action::Prompt, _) => resume_view::FIELD_ROWS,
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
         Purpose::Act(Action::Reject, _) => 3,
         Purpose::Act(Action::Recheck, _) if form.more_time => 3,
@@ -464,6 +466,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
                     "try again"
                 }
                 Action::Close => "close it",
+                Action::Prompt => prompt_form::main_verb(form),
                 Action::Fix if form.is_about_closed() => "do it again",
                 Action::PullRequest => match &form.pull_request.plan.said {
                     Some(Err(_)) => "try again",
@@ -743,6 +746,11 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             for (said, style) in schedule_view::says(app, form, theme) {
                 line(&said, style);
             }
+        }
+        Action::Prompt => {
+            says.title = prompt_form::title(form, task);
+            let lines = overview.map(|it| prompt_form::says(form, it, app.clock, theme, room));
+            says.before.extend(lines.into_iter().flatten());
         }
         Action::Retry => {
             says.title = format!("Retry task {task}?");

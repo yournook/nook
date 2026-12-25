@@ -385,6 +385,7 @@ impl App {
                     | Action::Reject
                     | Action::Resume
                     | Action::Retry
+                    | Action::Prompt
                     | Action::Drop),
                 ),
             ) => {

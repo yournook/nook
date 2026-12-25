@@ -5,12 +5,13 @@
 //! counts.
 
 use super::Scheduler;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::error::describe;
 use crate::event::Retry;
 use crate::fix::{self, Fault, FixPlan};
 use crate::project::ProjectName;
+use crate::prompt::ensure_fits;
 use crate::status;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -39,7 +40,8 @@ impl Scheduler {
     /// Returns the task without waiting for the agent: Preparing if a slot is free, and
     /// Queued otherwise.
     ///
-    /// The agent gets `prompt` and works alone, also if the task was created interactive.
+    /// The agent gets `prompt`, with what the user wrote that no agent got and that is not in it,
+    /// and works alone, also if the task was created interactive.
     /// `agent` defaults to that of the last run. If it changes nothing, the task is again
     /// as it was. Otherwise every gate runs.
     ///
@@ -48,7 +50,7 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if nothing is wrong anymore, if something else is wrong than `confirmed`, if
-    /// `prompt` is blank, and as [`Scheduler::retry`] does.
+    /// `prompt` is blank or too long for an agent, and as [`Scheduler::retry`] does.
     pub async fn fix(
         &self,
         project: ProjectName,
@@ -67,15 +69,17 @@ impl Scheduler {
                 }
                 let agent = config.agent(agent.as_deref().or(history.agent()))?;
                 let what: Vec<String> = confirmed.iter().map(Fault::to_string).collect();
+                let prompt = fix::with_added(&prompt, history.undelivered.prompts());
+                ensure_fits([], &prompt)?;
                 let retry = Retry {
-                    prompt: Some(prompt.clone()),
+                    prompt: Some(prompt),
                     agent: agent.name.clone(),
                     interactive: false,
                     fix: confirmed.clone(),
                 };
                 Ok(Again {
                     reason: format!("the user asked for a fix: {}", what.join("; ")),
-                    runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit), false),
+                    runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit), GoesOn::No),
                 })
             })
         })

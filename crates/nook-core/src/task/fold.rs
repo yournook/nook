@@ -77,6 +77,7 @@ impl Task {
             state: created.state,
             reason: created.reason,
             prompt: created.prompt,
+            has_own_prompt: false,
             interactive: created.interactive,
             talks: created.interactive,
             scope: created.scope,
@@ -193,6 +194,10 @@ impl Task {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
             }
+            Event::PromptChanged(changed) => {
+                self.prompt.clone_from(&changed.prompt);
+                self.has_own_prompt = true;
+            }
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -209,7 +214,8 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
-            | Event::UpdatePrepared(_) => {}
+            | Event::UpdatePrepared(_)
+            | Event::PromptAdded(_) => {}
         }
     }
 

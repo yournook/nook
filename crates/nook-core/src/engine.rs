@@ -165,6 +165,9 @@ impl Engine {
                 task,
                 change,
             } => s.change_task(project, task, change).await?.into(),
+            Request::EditPrompt { project, task, new } => {
+                s.edit_prompt(project, task, new).await?.into()
+            }
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
             }
@@ -216,7 +219,8 @@ impl Engine {
                 project,
                 task,
                 prompt,
-            } => s.resume(project, task, prompt).await?.into(),
+                or_retry,
+            } => s.resume(project, task, prompt, or_retry).await?.into(),
             Request::PlanFix { project, task } => {
                 Response::FixPlan(Box::new(s.plan_fix(project, task).await?))
             }

@@ -3,6 +3,8 @@
 //! What a person wrote is in the color of text, and what Nook says or added is dim and
 //! named in words.
 
+mod parts;
+
 use nook_client::text::one_line;
 use nook_core::issue::Issue;
 use nook_core::note::FORM;
@@ -144,9 +146,12 @@ fn fix_of(run: &AgentReport) -> Option<String> {
 /// What was asked last in the fewest words. The user can resume a task without a word.
 pub(crate) fn name(details: &TaskDetails) -> String {
     let runs = &details.agent_runs;
-    runs.last().and_then(fix_of).unwrap_or_else(|| {
-        let asked = runs.iter().rev().find_map(AgentReport::asked);
-        let prompt = asked.unwrap_or("not recorded");
+    let added = parts::added_last(details);
+    let waits = details.asked.last().is_some_and(|part| part.run.is_none());
+    let fix = runs.last().and_then(fix_of).filter(|_| !waits);
+    fix.unwrap_or_else(|| {
+        let asked = || runs.iter().rev().find_map(AgentReport::asked);
+        let prompt = added.or_else(asked).unwrap_or("not recorded");
         let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
         first.unwrap_or("nothing").to_owned()
     })
@@ -214,11 +219,18 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
         lines.extend((!is_apart).then(blank));
         // The prompt that Nook wrote names everything that is wrong, also what is cut here.
         lines.extend(fix.map(|fix| quiet(if is_last { fit(&fix, ROW) } else { fix })));
-        lines.extend(prompt_lines(run, &runs[at + 1..], issue));
+        let for_run = parts::added_for(&details.asked, run);
+        if for_run.is_empty() || run.prompt.is_some() {
+            lines.extend(prompt_lines(run, &runs[at + 1..], issue));
+        }
+        lines.extend(for_run);
         lines.extend(added.below());
         lines.extend(start_lines(run));
     }
-    lines
+    lines.extend(parts::in_order(&details.asked));
+    let mut all = parts::for_the_next_run(&details.asked);
+    all.extend(lines);
+    all
 }
 
 /// What Nook added to the arguments and the variables of the agent of `run`.
@@ -454,6 +466,10 @@ mod tests {
             "",
             "run 1  claude",
             "Fix a",
+            "",
+            "in the order it was asked",
+            "1  the user, for run 1: Fix a",
+            "2  the user, for run 2: Fix b",
         ];
         assert_eq!(shown(&details), expected);
         // Only an earlier run got more than the prompt.
@@ -506,6 +522,10 @@ mod tests {
             "",
             "run 1  claude",
             "Fix a",
+            "",
+            "in the order it was asked",
+            "1  the user, for run 1: Fix a",
+            "2  the user, for run 2: Also fix b",
         ];
         assert_eq!(shown(&resumed), expected);
         assert_eq!(whole(&resumed), Some(whole_text.as_str()));

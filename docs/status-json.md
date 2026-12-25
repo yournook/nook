@@ -169,6 +169,13 @@ If the command fails, for example because the task does not exist, it prints not
         }
       }
     ],
+    "asked": [
+      {
+        "text": "Fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -353,6 +360,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
 | `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. For an automatic retry, what Nook told the agent about the failure. Null before the agent starts, and for an interactive agent without a prompt. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
+| [`asked`](status-json/asked.md) | array | Each part of what a person asked for, in the order in which it was added, with who wrote it and for which run. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |

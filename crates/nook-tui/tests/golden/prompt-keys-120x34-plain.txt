@@ -1,0 +1,195 @@
+ nook app  ? help                                                              nothing needs you  0/4 running  1 queued
+                     │
+  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │┏━ ✗ 1 ━━━━ 20s ━┓
+▌   ·1               │┃ Sort the sear… ┃
+                     │┃ retry in 40s   ┃
+                     │┗━━━━━━━━━━━━━━━━┛
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ task 1                              move                                go                                     │
+│  enter     open                      h l       column                    n         new task                    │
+│  f         let the agent fix it      j k       card                      /         find a task                 │
+│  i         talk to the agent         gg G      first, last card          :         type a command              │
+│  t         resume the conversation   ctrl+d/u  3 cards down, up          ?         what it all means           │
+│  T         retry in a new one                                            v         closed tasks                │
+│  E         tell the next retry more                                      w         projects                    │
+│  c         run the gates again                                           b         hide or show the list       │─────╮
+│  D         drop                                                          1-9       go to a project             │     │
+│  o         what was asked                                                u         usage of your plan          │     │
+│                                                                          q q       leave nook                  │     │
+│                                                                                                                │     │
+│  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  space keys   enter open   f fix   i talk   t resume   T retry   E add   c recheck   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:79-85 dim
+0:87-91 dim
+0:93-95 dim
+0:98-100 dim
+0:102-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:22-23 bold
+4:25-25 bold
+4:27-27 dim
+4:29-32 bold
+4:34-36 dim
+4:38-39 bold
+5:0-0 dim
+5:4-5 dim
+5:21-21 dim
+5:22-22 bold
+5:24-27 bold
+5:29-31 bold
+5:33-37 bold
+5:39-39 bold
+6:21-21 dim
+6:22-22 bold
+6:24-28 dim
+6:30-31 dim
+6:33-35 dim
+6:39-39 bold
+7:21-21 dim
+7:22-39 bold
+8:21-21 dim
+9:21-21 dim
+10:21-21 dim
+11:21-21 dim
+12:21-21 dim
+13:21-21 dim
+14:21-21 dim
+15:21-21 dim
+16:21-21 dim
+17:21-21 dim
+18:0-1 bold
+18:3-6 bold
+18:8-10 bold
+18:12-14 bold
+18:16-17 bold
+18:19-22 bold
+18:24-113 bold
+19:0-0 bold
+19:2-5 bold
+19:7-7 bold
+19:38-41 bold
+19:74-75 bold
+19:113-113 bold
+20:0-0 bold
+20:3-7 bold
+20:13-16 bold
+20:39-39 bold
+20:41-41 bold
+20:49-54 dim
+20:75-75 bold
+20:113-113 bold
+21:0-0 bold
+21:3-3 bold
+21:39-39 bold
+21:41-41 bold
+21:49-52 dim
+21:75-75 bold
+21:113-113 bold
+22:0-0 bold
+22:3-3 bold
+22:39-40 bold
+22:42-42 bold
+22:49-54 dim
+22:56-59 dim
+22:61-64 dim
+22:75-75 bold
+22:113-113 bold
+23:0-0 bold
+23:3-3 bold
+23:39-46 bold
+23:49-49 dim
+23:51-55 dim
+23:57-61 dim
+23:63-64 dim
+23:75-75 bold
+23:113-113 bold
+24:0-0 bold
+24:3-3 bold
+24:75-75 bold
+24:113-113 bold
+25:0-0 bold
+25:3-3 bold
+25:75-75 bold
+25:113-113 bold
+26:0-0 bold
+26:3-3 bold
+26:75-75 bold
+26:113-113 bold
+27:0-0 bold
+27:3-3 bold
+27:75-77 bold
+27:85-86 dim
+27:88-89 dim
+27:91-91 dim
+27:93-99 dim
+27:113-113 bold
+28:0-0 bold
+28:3-3 bold
+28:75-75 bold
+28:113-113 bold
+29:0-0 bold
+29:75-75 bold
+29:77-77 bold
+29:113-113 bold
+30:0-0 bold
+30:113-113 bold
+31:0-0 bold
+31:3-7 dim
+31:9-9 dim
+31:11-14 dim
+31:16-17 dim
+31:19-19 dim
+31:21-21 dim
+31:23-25 dim
+31:27-31 dim
+31:36-38 dim
+31:41-45 dim
+31:113-113 bold
+32:0-113 bold
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:36-36 bold
+33:45-45 bold
+33:56-56 bold
+33:66-66 bold
+33:74-74 bold
+33:86-86 bold
+33:95-95 bold
+33:103-103 bold

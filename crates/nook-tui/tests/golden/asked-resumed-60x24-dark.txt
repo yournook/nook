@@ -17,7 +17,7 @@
  ┃│ It was resumed without a text from you.              │┃
  ┃│                                                      │┃
  ┃│ The whole text that the agent got:                   │┃
- ┃╰────────────────────────────────────────── 1-5 of 36 ─╯┃
+ ┃╰────────────────────────────────────────── 1-5 of 40 ─╯┃
  ┃                                                        ┃
  ┃  space keys   q close   p pull request   i talk        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

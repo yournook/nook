@@ -9,7 +9,44 @@
 
 use std::fmt::Write as _;
 
-use crate::status::AgentReport;
+use serde::{Deserialize, Serialize};
+
+/// One part of what a task was asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedPart {
+    /// The text.
+    pub text: String,
+    /// Who wrote it.
+    pub by: AskedBy,
+    /// The run that it was written for, counted from 1. `None` if that run is still to come,
+    /// because the text was added for the next automatic retry.
+    pub run: Option<u32>,
+}
+
+/// Who wrote a part of what a task was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AskedBy {
+    /// The user.
+    User,
+    /// Whoever wrote the issue on GitHub that the task was made from.
+    Issue,
+}
+
+impl AskedPart {
+    /// Who wrote it and for which run, for a person: `the user, for run 2`.
+    #[must_use]
+    pub fn origin(&self) -> String {
+        let by = match self.by {
+            AskedBy::User => "the user",
+            AskedBy::Issue => "the issue",
+        };
+        match self.run {
+            Some(run) => format!("{by}, for run {run}"),
+            None => format!("{by}, for the next run"),
+        }
+    }
+}
 
 /// What the agent of a retry is told before the parts.
 const INTRO: &str = "The user runs this task again and adds to what they asked for. The oldest \
@@ -33,27 +70,31 @@ impl Requests {
         }
     }
 
-    /// The requests in `runs`, which are all runs of the agent of a task.
+    /// The requests in `parts`, which are everything that a task was asked, in order.
     #[must_use]
-    pub fn of(runs: &[AgentReport]) -> Self {
-        let mut by_a_person = runs.iter().filter(|run| run.fix.is_empty());
-        let first = by_a_person.next().and_then(|run| run.prompt.clone());
-        let mut requests = Self::new(first);
-        for run in by_a_person {
-            requests.add(run.prompt.as_deref());
+    pub fn of(parts: &[AskedPart]) -> Self {
+        // A task that began without a prompt has only later ones.
+        let (first, later) = match parts {
+            [first, later @ ..] if first.run == Some(1) => (Some(first.text.clone()), later),
+            _ => (None, parts),
+        };
+        Self {
+            first,
+            later: later.iter().map(|part| part.text.clone()).collect(),
         }
-        requests
     }
 
     /// Adds the prompt of a later run. A retry without a text of its own has the first
     /// request again, and a conversation the last one, so neither adds anything.
     pub fn add(&mut self, prompt: Option<&str>) {
-        if let Some(prompt) = prompt
-            && self.first.as_deref() != Some(prompt)
-            && self.later.last().is_none_or(|last| last != prompt)
-        {
+        if let Some(prompt) = prompt.filter(|prompt| self.is_new(prompt)) {
             self.later.push(prompt.to_owned());
         }
+    }
+
+    /// Whether the `prompt` of a later run is neither the first request nor the last one.
+    pub(crate) fn is_new(&self, prompt: &str) -> bool {
+        self.first.as_deref() != Some(prompt) && self.later.last().is_none_or(|last| last != prompt)
     }
 
     /// What the user asked for when they created the task.
@@ -74,10 +115,15 @@ impl Requests {
     /// after all earlier ones, or alone if it is the first request.
     #[must_use]
     pub fn text(&self, now: &str) -> String {
-        let mut parts = self.parts();
         if self.first() == Some(now) {
             return now.to_owned();
         }
+        self.whole(now)
+    }
+
+    /// Like [`Self::text`], but after all earlier ones also if `now` is the first request again.
+    pub(crate) fn whole(&self, now: &str) -> String {
+        let mut parts = self.parts();
         parts.pop_if(|(_, last)| *last == now);
         if parts.is_empty() {
             return now.to_owned();
@@ -127,6 +173,11 @@ mod tests {
         // A retry without a text after one that had one.
         let again = requests(Some("a\n"), &[Some("b"), Some("a\n")]);
         assert_eq!(again.text("a\n"), "a\n");
+        // An agent that did not have the others has to be told them.
+        let whole = again.whole("a\n");
+        assert!(whole.contains("\n## What the user asked for after that\n\nb\n"));
+        assert!(whole.ends_with("\n## What the user asks for now\n\na"));
+        assert_eq!(requests(Some("a\n"), &[]).whole("a\n"), "a\n");
     }
 
     #[test]

@@ -317,6 +317,9 @@ fn a_command_that_changes_something_works_on_another_machine() {
     nook(&["project", "stop", "app", "--reason", "a pause"]);
     nook(&["run", "--file", "tasks.toml", "--yes"]);
     nook(&["task", "change", "3", "--priority", "low"]);
+    let changed = nook(&["task", "prompt", "3", "b\nand 名前"]);
+    assert!(changed.starts_with("changed what task 3 is asked, "));
+    assert!(nook(&["status", "3"]).contains("\nprompt\n  b\n  and 名前\n"));
     nook(&["task", "drop", "3"]);
     nook(&["task", "clean", "2"]);
     nook(&["task", "delete-logs", "--all"]);

@@ -1,0 +1,219 @@
+//! What a person writes for a task that no agent works on yet.
+//!
+//! As long as a task has not started, they can change what it is asked. Once it waits for a retry
+//! that Nook starts by itself, they can add to what that retry is told. Neither starts anything,
+//! and neither changes when the task starts. What a task that has started was first asked is never
+//! changed. For a task that has stopped for good, there is a resume or a retry with a text.
+//!
+//! The store decides which of the two it is, in the same step in which it records the text. So a
+//! task that starts meanwhile either gets the new text, or the person is told that they are too
+//! late.
+
+pub(crate) mod event;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Error;
+use crate::event::{Event, PromptAdded, PromptChanged};
+use crate::requests::Requests;
+use crate::status::TaskReport;
+use crate::store::EventStore;
+use crate::task::history::History;
+use crate::task::{Task, TaskId, TaskState};
+
+/// How long everything that the user asked for can be, in bytes. The agent gets it as one argument
+/// of its program, and Linux allows 128 KiB for one. The rest is for what Nook and the settings of
+/// the agent put around it.
+pub const LONGEST_TEXT: usize = 120 * 1024;
+
+/// What a person can do about the text of a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptEdit {
+    /// Change what it is asked, because it has not started.
+    Change,
+    /// Add to what its next automatic retry is told.
+    Add,
+}
+
+/// A text that a person wrote for a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewPrompt {
+    /// What they wrote.
+    pub text: String,
+    /// What they saw when they wrote it. If the task is not like that anymore, nothing changes.
+    /// Without it, the state of the task decides what happens to the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expects: Option<Expected>,
+}
+
+/// What a person saw before they wrote a text for a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Expected {
+    /// The task had not started and was asked this, or nothing if it is a conversation.
+    Unstarted(Option<String>),
+    /// It waited for an automatic retry.
+    AutoRetry,
+}
+
+impl TaskReport {
+    /// What the text did that the task has just taken, if this is the answer to that. A task that
+    /// is still to start has had an automatic retry only if it waits for the start of one.
+    #[must_use]
+    pub fn took_text(&self) -> PromptEdit {
+        let retries = self.starts.auto_retries.as_ref();
+        if self.state.is_pending() && retries.is_none_or(|retries| retries.had == 0) {
+            PromptEdit::Change
+        } else {
+            PromptEdit::Add
+        }
+    }
+}
+
+impl Task {
+    /// What a person can do about the text of the task now, or `None` if a text needs a new run
+    /// or comes too late.
+    #[must_use]
+    pub fn prompt_edit(&self) -> Option<PromptEdit> {
+        if self.never_ran() {
+            // Without either, no agent works on it: Nook tries the gates.
+            let has_agent = self.prompt.is_some() || self.interactive;
+            has_agent.then_some(PromptEdit::Change)
+        } else if self.state.is_pending() {
+            self.retries.began_last().then_some(PromptEdit::Add)
+        } else {
+            self.planned_start().map(|_| PromptEdit::Add)
+        }
+    }
+
+    /// What is recorded if a person writes `new` for the task as it is now, or `None` if that is
+    /// what it is asked already.
+    fn take_prompt(&self, new: &NewPrompt) -> Result<Option<Event>, Error> {
+        let id = self.id;
+        let edit = self.prompt_edit();
+        let is_as_seen = match &new.expects {
+            None => true,
+            Some(Expected::Unstarted(_)) => edit == Some(PromptEdit::Change),
+            Some(Expected::AutoRetry) => edit == Some(PromptEdit::Add),
+        };
+        let edit = { edit.filter(|_| is_as_seen) }.ok_or_else(|| self.refuse_prompt())?;
+        if let Some(Expected::Unstarted(seen)) = &new.expects
+            && *seen != self.prompt
+        {
+            return Err(Error::other(format!(
+                "what task {id} is asked was changed meanwhile, so nothing was changed now; look \
+                 at it again"
+            )));
+        }
+        let text = Some(&new.text).filter(|text| !text.trim().is_empty());
+        match (edit, text) {
+            // The user says it on the terminal.
+            (PromptEdit::Change, None) if self.interactive => {}
+            (_, None) => return Err(Error::other("the prompt is empty")),
+            (PromptEdit::Change, Some(_)) => {}
+            (PromptEdit::Add, Some(text)) => {
+                let prompt = text.clone();
+                return Ok(Some(Event::PromptAdded(PromptAdded { prompt })));
+            }
+        }
+        let prompt = text.cloned();
+        let is_new = prompt != self.prompt;
+        Ok(is_new.then_some(Event::PromptChanged(PromptChanged { prompt })))
+    }
+
+    /// Why a text for the task comes too late, or needs a run of its own.
+    fn refuse_prompt(&self) -> Error {
+        let (id, state) = (self.id, self.state);
+        // The task takes a text, but not as the person saw it.
+        let now = self.prompt_edit().map(|edit| match edit {
+            PromptEdit::Change => "has not started",
+            PromptEdit::Add => "waits for an automatic retry now",
+        });
+        Error::other(if let Some(now) = now {
+            format!("task {id} is {state} and {now}, so nothing was changed; look at it again")
+        } else if state.is_active() {
+            format!("task {id} has started already and is {state}, so nothing was changed")
+        } else if self.never_ran() {
+            format!("task {id} runs only the gates, so no agent gets a text")
+        } else if state.is_pending() {
+            format!(
+                "task {id} has run before and is {state} for a run that you asked for, so nothing \
+                 was changed"
+            )
+        } else if matches!(state, TaskState::Cleaned | TaskState::Merged) {
+            format!("task {id} is {state}, so nothing was changed")
+        } else {
+            format!(
+                "task {id} is {state}, and Nook does not retry it by itself; \
+                 `nook task resume --or-retry {id} PROMPT` starts its agent with your text"
+            )
+        })
+    }
+}
+
+impl EventStore {
+    /// Changes what the task `id` is asked, or adds to what its next automatic retry is told, as
+    /// [`Task::prompt_edit`] says. Returns the task as it is then. Its place in the queue and the
+    /// time of the retry stay.
+    ///
+    /// # Errors
+    ///
+    /// Fails, and changes nothing, if the task has started or waits for no automatic retry, if it
+    /// is not as the person saw it, if the text leaves the agent with nothing, if it is too long
+    /// for an agent, and as [`EventStore::events`] does.
+    pub(crate) fn edit_prompt(&mut self, id: TaskId, new: &NewPrompt) -> Result<Task, Error> {
+        let history = self.history(id)?;
+        self.record_checked(id, |task| {
+            let event = task.take_prompt(new)?;
+            match &event {
+                Some(Event::PromptAdded(_)) => {
+                    ensure_fits(
+                        history.asked.iter().map(|part| part.text.as_str()),
+                        &new.text,
+                    )?;
+                }
+                Some(_) => ensure_fits([], &new.text)?,
+                None => {}
+            }
+            Ok(event)
+        })
+    }
+}
+
+impl History {
+    /// Refuses the text `new` for another run if an agent in a new conversation could not get it
+    /// after everything that was asked before. One that only repeats the first or the last text
+    /// adds nothing.
+    pub(crate) fn ensure_fits(&self, new: &str) -> Result<(), Error> {
+        if Requests::of(&self.asked).is_new(new) {
+            ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)?;
+        }
+        Ok(())
+    }
+}
+
+/// Refuses `new` if an agent cannot get it after the `earlier` texts.
+pub(crate) fn ensure_fits<'a>(
+    earlier: impl IntoIterator<Item = &'a str>,
+    new: &str,
+) -> Result<(), Error> {
+    let earlier: usize = earlier.into_iter().map(str::len).sum();
+    if earlier + new.len() <= LONGEST_TEXT {
+        return Ok(());
+    }
+    let kib = |bytes: usize| bytes.div_ceil(1024);
+    let before = if earlier == 0 {
+        String::new()
+    } else {
+        format!(", and what you asked for before has {} KiB", kib(earlier))
+    };
+    Err(Error::other(format!(
+        "the text is too long: it has {} KiB{before}, and an agent can get {} KiB; put it in a \
+         file of the repository and name that",
+        kib(new.len()),
+        kib(LONGEST_TEXT)
+    )))
+}
+
+#[cfg(test)]
+mod tests;

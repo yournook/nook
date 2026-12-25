@@ -31,7 +31,7 @@
                      ││ Describe the login                                                                             │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   C change   D drop   n new   o task
+  space keys   enter open   C change   E edit   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -254,4 +254,5 @@
 33:28-28 bold
 33:39-39 bold
 33:48-48 bold
-33:56-56 bold
+33:57-57 bold
+33:65-65 bold

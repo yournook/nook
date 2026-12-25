@@ -126,6 +126,7 @@ use crate::operation::{Answer, Message};
 use crate::peer::Peer;
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
+use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
@@ -265,6 +266,17 @@ pub enum Request {
         #[serde(flatten)]
         change: Reschedule,
     },
+    /// Changes what a task is asked that has not started, or adds to what the next automatic
+    /// retry of a task is told. It answers [`Response::Task`] with the task as it is then, whose
+    /// state and place in the queue are as before. It is refused, and changes nothing, if the
+    /// task has started, if no automatic retry of it is planned, if it is not as `expects` says,
+    /// and if the text is empty or too long.
+    EditPrompt {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(flatten)]
+        new: NewPrompt,
+    },
     /// Removes the worktree of a finished task, and its branch if that is
     /// merged, or cancels a waiting or queued task. It answers
     /// [`Response::TaskCleaned`].
@@ -340,6 +352,10 @@ pub enum Request {
         /// What the user adds. If missing, the agent is told to go on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
+        /// Whether to retry the task as [`Request::RetryTask`] does if it cannot be resumed. The
+        /// reason of the task, and its last run in the details, say which of them it was.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        or_retry: bool,
     },
     /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
     /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if

@@ -156,7 +156,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         ];
         if let Some(overview) = closed.selected.and_then(|id| space.live.task(id)) {
             all.push(Button::new(KeyCode::Enter, "enter", "open"));
-            all.extend(Action::offered(overview).into_iter().map(Action::button));
+            let actions = Action::offered(overview).into_iter();
+            all.extend(actions.map(|action| action.button(overview)));
         }
         if app.search.is_some() {
             all.push(Button::new(KeyCode::Char('n'), "n", "next match"));

@@ -23,13 +23,23 @@ pub(super) struct Again {
     pub(super) runs: Runs,
 }
 
+/// Whether an agent goes on in the conversation that it had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum GoesOn {
+    /// It starts a new one.
+    No,
+    /// It does. What happens if that is gone by then is not for this run to say.
+    Yes,
+    /// It does, or it starts a new one if that is gone by then.
+    OrAnew,
+}
+
 /// What runs again, and what happens if something [holds the task back](crate::hold).
 pub(super) enum Runs {
     /// The agent, in the worktree of the task. It starts with the first trigger, and
     /// waits in Queued with the second if it is held back, and from there in Waiting
-    /// if a task that it needs is not done. The last is whether it goes on in the conversation
-    /// that it had.
-    Agent(Retry, (Trigger, Trigger), bool),
+    /// if a task that it needs is not done.
+    Agent(Retry, (Trigger, Trigger), GoesOn),
     /// The agent of a conversation, which nothing holds back, because the user is waiting.
     Conversation(Retry),
     /// The checks, on the commit that was checked, with these limits of the gates that
@@ -102,7 +112,8 @@ impl Scheduler {
                             change(waits, format!("{reason}, which waits {why}"))
                         }
                     };
-                    Ok(change?.with_retry(retry).resuming(goes_on))
+                    let (resumes, or_anew) = (goes_on != GoesOn::No, goes_on == GoesOn::OrAnew);
+                    Ok(change?.with_retry(retry).resuming(resumes, or_anew))
                 })?
             }
             Runs::Conversation(retry) => {

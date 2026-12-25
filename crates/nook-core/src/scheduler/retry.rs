@@ -3,9 +3,9 @@
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
 use super::Scheduler;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
-use crate::config::Agent;
+use crate::config::{Agent, Config};
 use crate::event::Retry;
 use crate::project::ProjectName;
 use crate::retry;
@@ -52,17 +52,28 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
-                retry::ensure_retryable(task)?;
-                let agent = config.agent(agent.as_deref().or(history.agent()))?;
-                let retry = start_over(task, history, agent, prompt.as_deref())?;
-                Ok(Again {
-                    reason: "the user asked for a retry".to_owned(),
-                    runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), false),
-                })
+                retry_by_the_user(task, history, config, prompt.as_deref(), agent.as_deref())
             })
         })
         .await
     }
+}
+
+/// The run that the user asks for if they retry `task` with `prompt` and `agent`.
+pub(super) fn retry_by_the_user(
+    task: &Task,
+    history: &History,
+    config: &Config,
+    prompt: Option<&str>,
+    agent: Option<&str>,
+) -> Result<Again, Error> {
+    retry::ensure_retryable(task)?;
+    let agent = config.agent(agent.or(history.agent()))?;
+    let retry = start_over(task, history, agent, prompt)?;
+    Ok(Again {
+        reason: "the user asked for a retry".to_owned(),
+        runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), GoesOn::No),
+    })
 }
 
 /// The run in which `agent` works on `task` in a new conversation, with `prompt`.
@@ -78,6 +89,7 @@ fn start_over(
         return Err(Error::other("the prompt is empty"));
     }
     let first = history.first_prompt();
+    prompt.map_or(Ok(()), |new| history.ensure_fits(new))?;
     // With the first prompt alone, the agent would not get the others.
     let mut left = history.undelivered.prompts().iter().rev();
     let left = left.find(|left| Some(left.as_str()) != first);

@@ -286,6 +286,8 @@ The dialog of a resume opens before Nook knows whether it is possible. Its rows 
 
 ![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](images/terminal-ui/resume-gone.png)
 
+Change what a task is asked, or add to its next automatic retry: like a retry, in `blue`, with only the field. The title and the main button say which of the two it is. Above the field, it says in `text` what happens with the text, and in `dim` what holds only sometimes: that an empty field is fine for a conversation, or that the text goes with another run that you start first. If the task has gone on meanwhile, that is said there instead, and what was written stays in the field.
+
 Check it again: `blue`. Stop it, cancel it, or remove its worktree: `red`. These three have no field. They say in `text` what happens and in `dim` what is refused.
 
 The usage of the agents, at most 56 cells wide, in `blue`. Each kind that is used has a section with its name in bold, and an empty row is between them. It only shows something, so its last row has `r refresh` and `esc close`. Each limit has its name in `text`, a bar of 14 cells with `▓` in `text` and `░` in `line`, its share, and the time of its reset in `dim`. From 80% on, the bar is `yellow`, and the share is bold `yellow` with `!` in front. A limit whose reset has passed has no bar and no share. `usage unavailable` is bold `red`, with the reason below:

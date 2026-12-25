@@ -15,7 +15,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::timeout;
 
 use super::resume::go_on;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, GoesOn, Runs};
 use super::{FOLLOW_INTERVAL, Scheduler};
 use crate::Error;
 use crate::config::{Config, PROMPT};
@@ -167,7 +167,7 @@ fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) 
 /// new one of the same agent. The user is not there, so it never talks to them.
 fn auto_retry(task: &Task, history: &History, config: &Config) -> Result<Again, Error> {
     let resumed = go_on(task, history, config, None, false);
-    let goes_on = resumed.is_ok();
+    let goes_on = resumed.as_ref().map_or(GoesOn::No, |_| GoesOn::Yes);
     let retry = match resumed {
         Ok(retry) => retry,
         Err(_) => Retry {

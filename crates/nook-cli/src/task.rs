@@ -3,6 +3,7 @@
 pub mod change;
 pub mod fix;
 pub mod log;
+pub mod prompt;
 pub mod pull_request;
 pub mod resume;
 
@@ -219,6 +220,7 @@ pub enum TaskCommand {
     },
     Fix(fix::FixArgs),
     Change(change::ChangeArgs),
+    Prompt(prompt::PromptArgs),
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
@@ -330,6 +332,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Resume(args) => return resume::resume(&mut here, args),
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
+        TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),

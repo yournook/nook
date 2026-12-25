@@ -927,7 +927,8 @@ fn buttons_of(app: &App, board: &Board) -> Vec<Button> {
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
         let actions = Action::offered(overview);
-        all.extend(talk::buttons_with(talk::button(overview), &actions));
+        let talk = talk::button(overview);
+        all.extend(talk::buttons_with(talk, overview, &actions));
     }
     if !searches {
         all.push(Button::new(KeyCode::Char('n'), "n", "new"));

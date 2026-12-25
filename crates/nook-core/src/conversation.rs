@@ -19,7 +19,7 @@ use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
 use crate::pull_request::{Comment, Conflict, Mergeability, Problem, PullRequestStatus};
-use crate::status::{self, AgentReport, CheckReport, TaskDetails};
+use crate::status::{self, CheckReport, TaskDetails};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
@@ -80,6 +80,8 @@ pub(crate) fn at_start<'a>(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
     let (before, rest) = events.split_at(start);
+    // The user can still add to an automatic retry while it waits for a slot.
+    let added = { rest.iter() }.filter(|it| matches!(it.event, Event::PromptAdded(_)));
     let start = match &rest[0].event {
         Event::StateChanged(change) if is_meant(change) => change,
         _ => return None,
@@ -98,7 +100,7 @@ pub(crate) fn at_start<'a>(
     };
     // The end of a run that changed nothing names no failure. The one from before it still holds.
     let as_it_was = before.iter().fold(None, Task::after);
-    let history = History::read(before.to_vec());
+    let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,
         failure: as_it_was.and_then(|task| task.retries.failure()),
@@ -146,8 +148,7 @@ fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
     if let Some(first) = first {
         part("What the user asked for", first);
     }
-    let mut runs = details.agent_runs.iter().rev();
-    let last = runs.find_map(AgentReport::asked);
+    let last = details.asked.last().map(|part| part.text.as_str());
     let undelivered = undelivered.iter().map(String::as_str);
     for asked in undelivered.filter(|asked| Some(*asked) != first && Some(*asked) != last) {
         part("What the user asked for that no agent got yet", asked);

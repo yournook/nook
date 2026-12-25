@@ -140,6 +140,18 @@ impl FixPlan {
     }
 }
 
+/// The text of a fix that the user confirmed, with those of the `undelivered` texts that are not in
+/// it, because they were written after the fix was planned.
+pub(crate) fn with_added(prompt: &str, undelivered: &[String]) -> String {
+    let mut text = prompt.to_owned();
+    // The words alone can also be in a log.
+    let has = |added: &str| prompt.contains(&format!("\n\n{}\n", added.trim_end()));
+    for added in undelivered.iter().filter(|added| !has(added)) {
+        text = text.trim_end().to_owned() + "\n" + &asked_now(added);
+    }
+    text
+}
+
 /// What is wrong with the task of `details` that its agent can fix. It is empty for a
 /// task that the user rejected, because only they can say what is wrong.
 fn faults(details: &TaskDetails) -> Vec<Fault> {
@@ -250,7 +262,7 @@ pub(crate) fn plan(details: &TaskDetails) -> Result<FixPlan, Error> {
     let mut part = |heading: &str, body: &str| {
         let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
     };
-    for (heading, asked) in Requests::of(&details.agent_runs).parts() {
+    for (heading, asked) in Requests::of(&details.asked).parts() {
         part(heading, asked);
     }
     let evidence = Evidence::of(details, &found);
@@ -608,7 +620,18 @@ fn without_time(line: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::FixPlan;
+    use super::{FixPlan, with_added};
+
+    #[test]
+    fn what_was_added_after_the_plan_is_told_and_what_is_in_it_is_not_told_twice() {
+        let planned = "Fix it.\n\n## What the user asked for\n\n  Keep it\n\n## Log\n\na test\n";
+        let waits = |text: &str| with_added(planned, &[text.to_owned()]);
+        assert_eq!(waits("  Keep it\n"), planned);
+        // The word is only in the log.
+        let told = format!("{planned}\n## What the user asks for now\n\ntest");
+        assert_eq!(waits("test\n"), told);
+        assert_eq!(with_added(planned, &[]), planned);
+    }
 
     #[test]
     fn what_the_user_adds_comes_last_and_has_a_heading() {

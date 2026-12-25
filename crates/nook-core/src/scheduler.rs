@@ -53,6 +53,7 @@ mod note_issue;
 mod plan_issues;
 mod project;
 mod projects;
+mod prompt;
 mod pull_request;
 mod push;
 mod queue;

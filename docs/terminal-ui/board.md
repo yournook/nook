@@ -146,7 +146,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
-| `a`, `r`, `s`, `C`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
+| `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |

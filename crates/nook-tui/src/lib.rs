@@ -50,6 +50,7 @@ mod project_form;
 mod project_form_view;
 mod projects;
 mod projects_view;
+mod prompt_form;
 mod reader;
 mod relations;
 mod resume;

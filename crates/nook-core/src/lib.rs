@@ -43,6 +43,7 @@ mod peer;
 mod prepared;
 mod private;
 pub mod project;
+pub mod prompt;
 pub mod protocol;
 pub mod pull_request;
 pub mod queue;

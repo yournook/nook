@@ -166,6 +166,7 @@ Each time that a slot is free, Nook starts:
 - **An urgent task stops nothing.** It starts when a slot is free and nothing else [holds it back](#what-else-holds-a-task-back).
 - **A low task can wait for a long time.** Nook shows for how long, and does not raise its priority.
 - **`nook task change` changes a Waiting or Queued task:** its priority, what it waits for, and its agent. It keeps its age. If nothing holds it back anymore, it is Queued in the same transaction, and starts if there is a slot.
+- **`nook task prompt` changes the text of a task that has not started,** or [adds to its next automatic retry](terminal-ui/prompt.md). The task keeps its place, and the text from before stays in the events.
 - **Only the priority that you or the labels of the issue gave is recorded,** and which of the two it was. What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
 
 The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).

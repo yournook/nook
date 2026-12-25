@@ -251,11 +251,13 @@ impl Round<'_> {
                 needs_agreement: false,
             }
         };
-        let is_ours = task.by_label && task.never_ran();
         let only_text = IssueChange {
             has_new_text: true,
             ..IssueChange::default()
         };
+        // What a person wrote for the task stays, and they are told that the issue changed.
+        let keeps_text = task.has_own_prompt && change == only_text;
+        let is_ours = task.by_label && task.never_ran() && !keeps_text;
         if is_ours && change == only_text {
             if agreement.is_some_and(Agreement::is_enough)
                 && let Some(current) = current
@@ -288,8 +290,9 @@ impl Round<'_> {
     }
 
     /// Drops `task` because of `reason`, which tells the `change` of its issue, unless it is in
-    /// another state by now, which the next round looks at. It has nothing in git yet.
-    fn drop_unstarted(
+    /// another state by now or a person has written what it is asked, which the next round looks
+    /// at. It has nothing in git yet.
+    pub(super) fn drop_unstarted(
         &mut self,
         task: &Task,
         change: IssueChange,
@@ -297,8 +300,10 @@ impl Round<'_> {
     ) -> Result<(), Error> {
         let state = StateChanged::new(task.state, Trigger::Drop, reason)?;
         let dropped = vec![Event::IssueChanged(change), Event::StateChanged(state)];
-        self.store
-            .record_if(task.id, dropped, |now| now.state_event == task.state_event)?;
+        self.store.record_if(task.id, dropped, |now| {
+            let seen = (task.state_event, task.has_own_prompt);
+            (now.state_event, now.has_own_prompt) == seen
+        })?;
         self.scheduler.0.ended.send_replace(());
         Ok(())
     }

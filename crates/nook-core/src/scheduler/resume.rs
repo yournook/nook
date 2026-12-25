@@ -2,12 +2,14 @@
 //! in the same worktree, as a new run of the task. It waits in Queued like a retry.
 
 use super::Scheduler;
-use super::run_again::{Again, Runs};
+use super::retry::retry_by_the_user;
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
-use crate::resume::{IfResumed, agent_of, check, check_state, refuse};
+use crate::resume::{IfResumed, agent_of, can_never_go_on, check, check_state, refuse};
+use crate::retry::ensure_retryable;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -25,34 +27,60 @@ impl Scheduler {
     /// conversation was.
     ///
     /// If the conversation is gone when the agent starts, the task is Failed, and the user is
-    /// asked whether to retry it. Otherwise it is as for [`Scheduler::retry`].
+    /// asked whether to retry it, unless they said so with `or_retry`: then the agent starts in a
+    /// new conversation. Otherwise it is as for [`Scheduler::retry`].
     ///
     /// A refusal changes nothing.
     ///
     /// # Errors
     ///
     /// Fails if the task has not stopped or is closed, if its agent cannot go on in its last
-    /// conversation, and as [`Scheduler::retry`] does.
+    /// conversation, and as [`Scheduler::retry`] does. With `or_retry`, a task whose agent cannot
+    /// go on is retried instead, if it is one that can be retried. That the conversation cannot be
+    /// read now is no reason to give it up, so that is refused.
     pub async fn resume(
         &self,
         project: ProjectName,
         id: TaskId,
         prompt: Option<String>,
+        or_retry: bool,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
-                check_state(task.state).map_err(|why| refuse(task, &why))?;
-                let talks = history.was_created_to_talk();
-                let retry = go_on(task, history, config, prompt.clone(), talks)?;
-                let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
-                Ok(Again {
-                    reason: "the user resumed the task".to_owned(),
-                    runs: Runs::Agent(retry, triggers, true),
-                })
+                let or_retry = or_retry && ensure_retryable(task).is_ok();
+                let goes_on = if or_retry {
+                    GoesOn::OrAnew
+                } else {
+                    GoesOn::Yes
+                };
+                let resumed = by_the_user(task, history, config, prompt.clone(), goes_on);
+                match resumed {
+                    Err(_) if or_retry && can_never_go_on(history, config) => {
+                        retry_by_the_user(task, history, config, prompt.as_deref(), None)
+                    }
+                    resumed => resumed,
+                }
             })
         })
         .await
     }
+}
+
+/// The run that the user asks for if they resume `task` with `prompt`.
+fn by_the_user(
+    task: &Task,
+    history: &History,
+    config: &Config,
+    prompt: Option<String>,
+    goes_on: GoesOn,
+) -> Result<Again, Error> {
+    check_state(task.state).map_err(|why| refuse(task, &why))?;
+    let talks = history.was_created_to_talk();
+    let retry = go_on(task, history, config, prompt, talks)?;
+    Ok(Again {
+        reason: "the user resumed the task".to_owned(),
+        runs: Runs::Agent(retry, (Trigger::Resume, Trigger::ResumeAtLimit), goes_on),
+    })
 }
 
 /// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks`
@@ -71,6 +99,8 @@ pub(super) fn go_on(
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
     check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
+    // A later run can need a new conversation, whose agent gets all of it.
+    { prompt.as_deref() }.map_or(Ok(()), |new| history.ensure_fits(new))?;
     let without = IfResumed::of(history, agent, talks);
     let prompt = prompt.or(without.prompt);
     if talks {
@@ -87,8 +117,9 @@ pub(super) fn go_on(
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::symlink;
 
-    use super::go_on;
+    use super::{can_never_go_on, go_on};
     use crate::config::load_project;
     use crate::event::{Event, Retry, SessionReported, StateChanged};
     use crate::resume::{IfResumed, if_resumed};
@@ -167,6 +198,42 @@ mod tests {
             assert!(run.interactive);
             Ok(run.prompt)
         })
+    }
+
+    #[test]
+    fn only_a_conversation_that_is_gone_is_given_up_for_a_new_one() {
+        let app = App::new(
+            "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"true\"\n\
+             args = [\"{prompt}\"]\n",
+        );
+        let record = app.home.path().join("record.jsonl");
+        let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+        let mut first = created("nook/1");
+        first.agent = Some("fake".to_owned());
+        let step = |from, trigger| {
+            Event::StateChanged(StateChanged::new(from, trigger, "test".to_owned()).unwrap())
+        };
+        let history = History::read(recorded(vec![
+            Event::TaskCreated(first),
+            Event::ConfigRecorded((&loaded).into()),
+            step(TaskState::Preparing, Trigger::PreparationSucceeded),
+            Event::SessionReported(SessionReported {
+                session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
+                transcript: Some(record.clone()),
+            }),
+            step(TaskState::Running, Trigger::AgentFailed),
+        ]));
+        let mut config = loaded.config;
+
+        assert!(can_never_go_on(&history, &config));
+        // A link to itself is an error for everyone, also for root.
+        symlink(&record, &record).unwrap();
+        assert!(!can_never_go_on(&history, &config));
+        fs::remove_file(&record).unwrap();
+        fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        assert!(!can_never_go_on(&history, &config));
+        config.agents.clear();
+        assert!(can_never_go_on(&history, &config));
     }
 
     #[test]

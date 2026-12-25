@@ -42,6 +42,7 @@ pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
 pub use crate::operation::event::*;
 pub use crate::prepared::event::*;
+pub use crate::prompt::event::*;
 pub use crate::pull_request::event::*;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 pub use crate::queue::event::*;
@@ -98,6 +99,8 @@ pub enum Event {
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
     StartFailed(StartFailed),
+    PromptChanged(PromptChanged),
+    PromptAdded(PromptAdded),
 }
 
 /// An event as stored.

@@ -10,6 +10,7 @@ use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
+use nook_core::prompt::Expected;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::queue::Turn;
@@ -26,6 +27,7 @@ use crate::card::needs_you;
 use crate::field::Field;
 use crate::issues::{Picker, Way};
 use crate::preview::Preview;
+use crate::prompt_form;
 use crate::reader::Reading;
 use crate::resume::{ForResume, text_for_retry};
 use crate::review::{Review, why_none};
@@ -117,6 +119,8 @@ pub(crate) struct Form {
     run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
+    /// How the user saw the task whose text the dialog changes or adds to.
+    pub(crate) expects: Option<Expected>,
     pub(crate) issue: ForIssue,
     pub(crate) schedule: Schedule,
     /// Where the text of a new task comes from.
@@ -249,6 +253,7 @@ impl Form {
             run: None,
             fix: ForFix::default(),
             resume: ForResume::default(),
+            expects: None,
             issue: ForIssue::default(),
             schedule: Schedule::default(),
             way: Way::Write,
@@ -286,9 +291,10 @@ impl Form {
             Purpose::Act(Action::Change, _) => &[Row::Priority, Row::After],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
-            Purpose::Act(Action::Approve | Action::Reject | Action::Close | Action::Drop, _) => {
-                &[Row::Text]
-            }
+            Purpose::Act(
+                Action::Approve | Action::Reject | Action::Prompt | Action::Close | Action::Drop,
+                _,
+            ) => &[Row::Text],
             Purpose::Act(Action::Resume, _) if self.resume.has_field() => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
@@ -574,6 +580,8 @@ impl App {
             };
             let why = if let Some(error) = what_is_missing {
                 sentence(&error.to_string())
+            } else if action == Action::Prompt {
+                prompt_form::why_not(overview)
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action == Action::Update && !overview.may_need_update() {
@@ -594,8 +602,10 @@ impl App {
         }
         let first = match action {
             Action::Retry => text_for_retry(overview),
+            Action::Prompt => prompt_form::first(overview),
             _ => String::new(),
         };
+        let expects = prompt_form::seen(overview);
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
         self.open_form(Purpose::Act(action, id), &first, text);
@@ -604,6 +614,9 @@ impl App {
         }
         if let Some(form) = self.form.as_mut().filter(|_| action == Action::Close) {
             form.closes = number;
+        }
+        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Prompt) {
+            form.expects = expects;
         }
     }
 
@@ -1017,8 +1030,11 @@ impl App {
                     project,
                     task,
                     prompt: (!is_empty).then(|| text.to_owned()),
+                    // The dialog says which of the two it is before.
+                    or_retry: false,
                 }
             }
+            Action::Prompt => return prompt_form::request(form, project, task),
             Action::Retry => {
                 form.resume.ensure_seen()?;
                 Request::RetryTask {
@@ -1214,6 +1230,11 @@ impl App {
             // wrong by now.
             self.ask_for_plan(&mut open);
             open.run = self.last_run(&open);
+            // The user has read that the task is not as before.
+            let overview = open.task().and_then(|id| self.spaces.shown().live.task(id));
+            if let Some(now) = overview.and_then(prompt_form::seen) {
+                open.expects = Some(now);
+            }
             self.form = Some(open);
             return;
         }
@@ -1257,7 +1278,7 @@ impl App {
                 self.close_talk();
             }
             // The user sees where the task is now.
-            Purpose::Act(Action::Change, _) => return,
+            Purpose::Act(Action::Change | Action::Prompt, _) => return,
             // What it means for the task comes from GitHub, so the user stays here.
             Purpose::Act(Action::Merge | Action::Close, _) => {
                 if task.state.is_closed() {
@@ -1630,10 +1651,8 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let id = task.id;
     let is_pushed = matches!(response, Response::TaskDecided { is_pushed, .. } if *is_pushed);
     let waits = task.state.is_pending();
-    let for_what = match task.state {
-        TaskState::Waiting => "other tasks",
-        _ => "a slot",
-    };
+    let is_waiting = task.state == TaskState::Waiting;
+    let for_what = if is_waiting { "other tasks" } else { "a slot" };
     let text = match purpose {
         Purpose::Issue(_) => {
             let error = nook_client::unexpected(response.clone());
@@ -1677,6 +1696,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Task {id} waits for {for_what} and then runs again.")
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
+        Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
             format!("Merged and closed task {id}. v shows the closed tasks.")

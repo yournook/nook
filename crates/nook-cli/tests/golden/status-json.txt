@@ -473,6 +473,13 @@ $ nook status 1 --json
         }
       }
     ],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -555,6 +562,7 @@ $ nook status 2 --json
         }
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -644,6 +652,13 @@ $ nook status 3 --json
           "last_refused": [],
           "log": null
         }
+      }
+    ],
+    "asked": [
+      {
+        "text": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+        "by": "user",
+        "run": 1
       }
     ],
     "start": null,
@@ -745,6 +760,7 @@ $ nook status 4 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -885,6 +901,13 @@ $ nook status 5 --json
         }
       }
     ],
+    "asked": [
+      {
+        "text": "explain the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1007,6 +1030,7 @@ $ nook status 6 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1210,6 +1234,7 @@ $ nook status 7 --json
         }
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -1301,6 +1326,7 @@ $ nook status 8 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1411,6 +1437,7 @@ $ nook status 9 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1609,6 +1636,7 @@ $ nook status 10 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1812,6 +1840,7 @@ $ nook status 11 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2015,6 +2044,7 @@ $ nook status 12 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2177,6 +2207,7 @@ $ nook status 13 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2337,6 +2368,7 @@ $ nook status 14 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2495,6 +2527,7 @@ $ nook status 15 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2658,6 +2691,7 @@ $ nook status 16 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2811,6 +2845,7 @@ $ nook status 17 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2956,6 +2991,7 @@ $ nook status 18 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3130,6 +3166,7 @@ $ nook status 19 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3304,6 +3341,7 @@ $ nook status 20 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3485,6 +3523,7 @@ $ nook status 21 --json
         }
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3683,6 +3722,7 @@ $ nook status 22 --json
         }
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,

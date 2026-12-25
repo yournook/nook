@@ -1,0 +1,107 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌· 1   Sort the search results           waiting for one of 3 slots        40s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-38 on panel
+0:39-45 dim on panel
+0:46-46 on panel
+0:47-51 dim on panel
+0:52-52 on panel
+0:53-55 dim on panel
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 dim on surface
+2:2-2 dim on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-15 on surface bold
+2:16-16 on surface
+2:17-22 on surface bold
+2:23-23 on surface
+2:24-30 on surface bold
+2:31-41 on surface
+2:42-48 dim on surface
+2:49-49 on surface
+2:50-52 dim on surface
+2:53-53 on surface
+2:54-56 dim on surface
+2:57-57 on surface
+2:58-59 dim on surface
+2:60-60 on surface
+2:61-61 dim on surface
+2:62-62 on surface
+2:63-67 dim on surface
+2:68-75 on surface
+2:76-78 dim on surface
+2:79-79 on surface
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-36 on surface
+23:37-37 on panel
+23:38-38 on surface
+23:39-39 yellow on surface bold
+23:40-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-54 on surface
+23:55-55 on panel
+23:56-56 on surface
+23:57-57 yellow on surface bold
+23:58-62 on surface
+23:63-63 on panel
+23:64-64 on surface
+23:65-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

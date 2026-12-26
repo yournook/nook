@@ -309,7 +309,7 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     for (heading, asked) in Requests::of(&details.asked).parts() {
         text += &part(heading, asked);
     }
-    let there = text.len() + asked_now("").len() + adds;
+    let there = adds + asked_now("").len() + text.len();
     let evidence = Evidence::of(details, &found, room::of_files(there));
     let uses_comments = found
         .iter()

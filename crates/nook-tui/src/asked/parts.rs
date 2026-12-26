@@ -147,6 +147,20 @@ mod tests {
     }
 
     #[test]
+    fn a_text_that_an_earlier_run_had_too_can_be_what_was_asked_last() {
+        let (a, b) = (Some("Fix a"), Some("Fix b"));
+        let mut asked = vec![
+            ("Fix a", AskedBy::User, Some(1)),
+            ("Fix b", AskedBy::User, Some(2)),
+        ];
+        // A retry without a text of its own has the first one again, which adds no part.
+        assert_eq!(name(&details(&asked, &[a, b, a])), "Fix a");
+        assert_eq!(name(&details(&asked, &[a, b])), "Fix b");
+        asked.push(("Fix a", AskedBy::User, None));
+        assert_eq!(name(&details(&asked, &[a, b])), "Fix a");
+    }
+
+    #[test]
     fn a_prompt_of_a_run_is_shown_once_and_one_part_needs_no_order() {
         let one = details(&[("Fix a", AskedBy::User, Some(1))], &[Some("Fix a")]);
         assert_eq!(shown(&one), "Fix a\n");

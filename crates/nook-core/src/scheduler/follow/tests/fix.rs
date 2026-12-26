@@ -312,7 +312,8 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
         if has_some {
             assert!(told.contains("was too long and was cut"), "{shown:?}");
             assert!(told.contains("Nook cut this comment here."), "{shown:?}");
-            assert!(all <= kib(96), "{shown:?}");
+            let whole = planned.prompt_with(&"y".repeat(adds)).len();
+            assert!(whole <= kib(96), "{whole}: {shown:?}");
             // The logs have more of it, but the comments a good part too.
             let length = |heading: &str| {
                 let mut parts = told.split("\n## ");

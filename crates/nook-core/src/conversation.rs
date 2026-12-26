@@ -65,10 +65,11 @@ pub(crate) struct BeforeRun<'a> {
     /// The change that started the run.
     pub(crate) start: &'a StateChanged,
     /// The state of the task and its reason, for the agent. A resume whose conversation could not
-    /// go on does not count, so it can differ from those in `details`.
+    /// go on does not count.
     pub(crate) stands: String,
     /// What the agent could fix by itself, if the task stopped because of that.
     pub(crate) failure: Option<Failure>,
+    /// Its state and reason are those of the task now, in the run.
     pub(crate) details: TaskDetails,
     /// What the user wrote before the run that no agent got, the oldest first.
     pub(crate) undelivered: Vec<String>,
@@ -109,18 +110,13 @@ pub(crate) fn at_start<'a>(
         None => (start.from, &reason),
     };
     let stands = format!("{}: {why}", state.as_str().replace('_', " "));
-    let stopped = Task {
-        state: start.from,
-        reason,
-        ..task.clone()
-    };
     let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,
         stands,
         failure: as_it_was.and_then(|task| task.retries.failure()),
         undelivered: history.undelivered.prompts().to_vec(),
-        details: status::describe(stopped, logs, history),
+        details: status::describe(task.clone(), logs, history),
     })
 }
 

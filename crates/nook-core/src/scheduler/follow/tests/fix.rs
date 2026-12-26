@@ -140,7 +140,7 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
     let jobs = { checks.iter() }.map(|(job, name)| FakeJob::cut_off(*job, 1, name));
     let jobs: Vec<FakeJob> = jobs.collect();
     for (job, _) in &checks {
-        github.set_job_log(*job, "it began\n");
+        github.set_job_log(*job, &"it goes on\n".repeat(1000));
     }
     let shown = { checks.iter() }.map(|(job, name)| (*job, *name, Some("FAILURE")));
     github.set_checks_of_jobs(1, &shown.collect::<Vec<_>>());
@@ -165,6 +165,9 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         // Linux allows 128 KiB, and the settings of the agent add to it too.
         let whole = with_form(&whole);
         assert!(whole.len() < 125 * 1024, "{adds}: {}", whole.len());
+        // The logs get only what the names of the other faults leave.
+        let is_within = plan.prompt.len() + adds <= 96 * 1024;
+        assert_eq!(is_within, adds <= 92 * 1024, "{adds}: {}", plan.prompt.len());
         // The user sees everything.
         assert_eq!(plan.faults.len(), 42);
         assert_eq!(plan.faults[0].details.len(), 60);

@@ -1,5 +1,6 @@
 //! Core library for nook.
 
+pub mod account;
 pub mod activity;
 pub mod agent;
 mod bases;

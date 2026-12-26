@@ -56,6 +56,8 @@ pub(crate) enum Place {
     Changes,
     /// The screen of the agent.
     Agent,
+    /// The screen of an agent that signs in to a new account.
+    SignIn,
 }
 
 /// A press of the button: where and when it was, and how much it selects.
@@ -480,10 +482,16 @@ impl App {
     /// What text can be selected at `position`, with its area. Where the agent asked for
     /// the mouse, it selects on its own.
     fn selectable(&mut self, position: Position) -> Option<(Place, Rect, Still)> {
-        if !self.clipboard.copies || self.is_covered() {
+        let sign_in = self.sign_in.as_ref();
+        if !self.clipboard.copies || (self.is_covered() && sign_in.is_none()) {
             return None;
         }
         let (area, place) = self.hits.text_at(position)?;
+        if let Some(sign_in) = sign_in {
+            // Nothing behind it can be selected.
+            let still = Still::of_agent(sign_in.parser.screen());
+            return (place == Place::SignIn).then_some((place, area, still));
+        }
         let still = match (place, &mut self.talk, &mut self.details) {
             (Place::Agent, Some(talk), _) if !talk.agent_has_the_mouse() => {
                 Still::of_agent(talk.parser.screen())
@@ -606,7 +614,8 @@ impl App {
             return;
         };
         let area = self.hits.text(selection.place);
-        if area != Some(selection.area) || self.is_covered() {
+        let is_covered = selection.place != Place::SignIn && self.is_covered();
+        if area != Some(selection.area) || is_covered {
             self.selection = None;
         }
     }
@@ -746,6 +755,30 @@ mod tests {
             let backwards = drag(&mut app, to, from);
             assert_eq!(backwards.as_deref(), Some("rst\nsecond line\ntho"));
         }
+    }
+
+    #[test]
+    fn the_address_of_a_sign_in_is_copied_whole_and_nothing_behind_it_can_be() {
+        let address = format!("https://example.com/login?code={}end", "x".repeat(150));
+        let mut app = talking("behind it");
+        app.usage = Some(usage([5, 49]));
+        app.begin_sign_in(codex(), "work".parse().unwrap());
+        app.shows_usage = true;
+        sign_in_says(&mut app, SIZE, &address);
+        app.to_sign_in.clear();
+
+        let (from, to) = (place(&mut app, "https"), end_of(&mut app, "xend"));
+        assert!(to.1 > from.1, "it takes two rows");
+        hold(&mut app, from, to);
+        // Drawing it again keeps what is marked, although a dialog covers everything else.
+        draw(&mut app);
+        mouse(&mut app, MouseEventKind::Up(LEFT), to);
+        assert_eq!(copied(&mut app), Some(address));
+        assert!(app.to_sign_in.is_empty() && app.to_session.is_empty());
+
+        // The first row is not covered, and has nothing of the sign-in.
+        assert_eq!(drag(&mut app, (1, 0), (9, 0)), None);
+        assert!(!draw(&mut app).contains("behind it"));
     }
 
     #[test]

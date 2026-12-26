@@ -13,11 +13,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, ensure};
+use anyhow::{Context, bail, ensure};
 use nook_client::text::one_line;
-use nook_client::{self as client, Attempt, Connection, SessionWriter, unexpected};
-use nook_core::project::ProjectName;
-use nook_core::protocol::Response;
+use nook_client::{self as client, Attempt, Connection, SessionWriter, Subscription, unexpected};
+use nook_core::account::{AccountName, AccountReport};
+use nook_core::config::Kind;
+use nook_core::protocol::{ErrorCode, Response};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 use rustix::termios::{OptionalActions, Termios, tcgetattr, tcgetwinsize, tcsetattr};
@@ -37,9 +38,28 @@ const PREFIX: u8 = 0x07;
 pub fn ensure_terminal() -> anyhow::Result<()> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
-        "an interactive agent needs a terminal for both input and output"
+        "talking to an agent needs a terminal for both input and output"
     );
     Ok(())
+}
+
+/// Lets the user sign in to the new account `name` of the agents of `kind`, and returns it.
+pub fn sign_in(
+    connection: Connection,
+    kind: Kind,
+    name: AccountName,
+) -> anyhow::Result<AccountReport> {
+    println!(
+        "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
+        kind.title()
+    );
+    match show(connection.sign_in(kind, name, window_size())?)? {
+        Left::Ended(last) => match *last {
+            Response::AccountAdded(account) => Ok(account),
+            other => Err(unexpected(other)),
+        },
+        Left::Detached => bail!("the sign-in was cancelled"),
+    }
 }
 
 /// Shows the session of the task `id` until it ends or the user leaves, and says
@@ -52,10 +72,11 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          ctrl+g ctrl+g sends ctrl+g\n\
          `{again}` comes back to it"
     );
-    match show(here.connection, project.clone(), id)? {
+    let session = here.connection.attach(project.clone(), id, window_size())?;
+    match show(session)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
-        Left::Ended => match client::attempt(&here.daemon)? {
+        Left::Ended(_) => match client::attempt(&here.daemon)? {
             Attempt::Ready(mut connection) => {
                 let task = connection.task_details(project, id)?.task;
                 println!(
@@ -72,17 +93,19 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
 
 /// How [`show`] ended.
 enum Left {
-    Ended,
+    /// With the last message, which is about how it ended.
+    Ended(Box<Response>),
     Detached,
 }
 
-fn show(connection: Connection, project: ProjectName, id: TaskId) -> anyhow::Result<Left> {
-    let (mut session, writer) = connection.attach(project, id, window_size())?;
+/// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
+/// login, its last screen stays on the terminal, because only the agent has said why.
+fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
         // The agent was never started, for example because setup failed.
-        Response::SessionEnded => return Ok(Left::Ended),
+        last @ Response::SessionEnded => return Ok(Left::Ended(Box::new(last))),
         other => return Err(unexpected(other)),
     };
     let mut display = Display::open(size)?;
@@ -97,10 +120,23 @@ fn show(connection: Connection, project: ProjectName, id: TaskId) -> anyhow::Res
                 display.parser.screen_mut().set_size(rows, cols);
             }
             Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
-            Ok(Response::SessionEnded) => return Ok(Left::Ended),
-            Ok(other) => return Err(unexpected(other)),
+            Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
+                return Ok(Left::Ended(Box::new(last)));
+            }
+            Ok(other) => {
+                // If something else ended the sign-in, the screen can have a code that is still
+                // valid.
+                let code = match &other {
+                    Response::Error { code, .. } => Some(code),
+                    _ => None,
+                };
+                if code == Some(&ErrorCode::SignInFailed) {
+                    display.leaves = text_of(display.parser.screen());
+                }
+                return Err(unexpected(other));
+            }
             Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
-            Err(error) => return Err(error).context("lost the daemon"),
+            Err(error) => return Err(anyhow::Error::from(error).context("lost the daemon")),
         }
         if !session.has_more() || drawn.elapsed() >= REDRAW {
             display.draw().context("could not draw the session")?;
@@ -215,6 +251,8 @@ struct Display {
     /// What the user's terminal shows, and the size that it had then.
     shown: Option<(Screen, TerminalSize)>,
     settings: Termios,
+    /// What is written to the user's own screen at the end, for a terminal in raw mode.
+    leaves: String,
 }
 
 impl Display {
@@ -228,6 +266,7 @@ impl Display {
             parser: blank(size.rows, size.cols),
             shown: None,
             settings,
+            leaves: String::new(),
         };
         tcsetattr(io::stdin(), OptionalActions::Now, &raw)
             .context("could not change the settings of the terminal")?;
@@ -281,10 +320,17 @@ impl Drop for Display {
             out += &blank(rows, cols).screen().input_mode_diff(shown);
         }
         out += "\x1b[m\x1b[?25h\x1b[?1049l";
+        out += &self.leaves;
         // Nothing can be done about a terminal that is gone.
         let _ = write(&out);
         let _ = tcsetattr(io::stdin(), OptionalActions::Flush, &self.settings);
     }
+}
+
+/// What `screen` shows, without the empty rows below it, for a terminal in raw mode.
+fn text_of(screen: &Screen) -> String {
+    let contents = screen.contents();
+    contents.lines().flat_map(|row| [row, "\r\n"]).collect()
 }
 
 fn write(text: &str) -> io::Result<()> {
@@ -295,7 +341,19 @@ fn write(text: &str) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keys, Typed};
+    use nook_core::terminal::TerminalSize;
+
+    use super::{Keys, Typed, blank, text_of};
+
+    #[test]
+    fn the_text_of_a_screen_has_its_rows_without_colors_and_empty_ones_below() {
+        let size = TerminalSize::DEFAULT;
+        let mut parser = blank(size.rows, size.cols);
+        assert_eq!(text_of(parser.screen()), "");
+        parser.process(b"\x1b[31mnot valid\x1b[m\r\n\r\ncode > ");
+        let text = text_of(parser.screen());
+        assert_eq!(text.replace(" \r", "\r"), "not valid\r\n\r\ncode >\r\n");
+    }
 
     fn typed(for_agent: &[u8], leaves: bool) -> Typed {
         Typed {

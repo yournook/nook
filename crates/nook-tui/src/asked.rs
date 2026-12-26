@@ -174,11 +174,13 @@ fn top_row(runs: &[AgentReport], has_issue: bool) -> Option<String> {
     }
 }
 
-/// The issue that the task is from, and what every run was asked, the last one first.
-pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
+/// The issue that the task is from, and what every run was asked, the last one first. The
+/// account of each run is there if the caller `names_accounts`, or if one is not the default.
+pub(crate) fn lines(details: &TaskDetails, names_accounts: bool) -> Vec<Line> {
     let runs = &details.agent_runs;
     let issue = details.issue.as_ref();
-    let several = runs.len() > 1;
+    let names_accounts = names_accounts || runs.iter().any(|run| run.account.is_some());
+    let several = runs.len() > 1 || names_accounts;
     let top = top_row(runs, issue.is_some());
     let mut lines: Vec<Line> = top.map(quiet).into_iter().collect();
     // The heading of a run and what Nook added before the prompt need no empty row above
@@ -198,9 +200,16 @@ pub(crate) fn lines(details: &TaskDetails) -> Vec<Line> {
             lines.push(blank());
         }
         if several {
-            let last = if is_last { ", the last one" } else { "" };
+            let is_only = runs.len() == 1;
+            let last = if is_last && !is_only {
+                ", the last one"
+            } else {
+                ""
+            };
             let resumed = if run.resumed { "  resumed" } else { "" };
-            let heading = format!("run {}{last}  {}{resumed}", run.run, run.agent);
+            let account = run.account_name().filter(|_| names_accounts);
+            let account = account.map_or_default(|name| format!("  account {name}"));
+            let heading = format!("run {}{last}  {}{account}{resumed}", run.run, run.agent);
             lines.push((LineKind::File, heading));
         } else if issue.is_some() {
             lines.push((LineKind::File, "the prompt".to_owned()));
@@ -264,7 +273,7 @@ fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>)
 #[cfg(test)]
 mod tests {
     use nook_core::config::Sandbox;
-    use nook_core::event::AgentExtended;
+    use nook_core::event::{AccountUsed, AgentExtended};
     use nook_core::issue::Issue;
     use nook_core::note::FORM;
     use nook_core::status::{AgentReport, TaskDetails};
@@ -273,6 +282,7 @@ mod tests {
 
     use super::{Added, lines, name, whole};
     use crate::app::App;
+    use crate::doc::LineKind;
     use crate::fixtures::*;
     use crate::theme::Scheme;
 
@@ -286,7 +296,8 @@ mod tests {
 
     /// The lines of the text, without their kinds.
     fn shown(details: &TaskDetails) -> Vec<String> {
-        lines(details).into_iter().map(|(_, line)| line).collect()
+        let lines = lines(details, false).into_iter();
+        lines.map(|(_, line)| line).collect()
     }
 
     #[test]
@@ -317,6 +328,75 @@ mod tests {
         // It is there more than once.
         assert_eq!(added("fix", "/autofix fix"), unclear("/autofix fix"));
         assert_eq!(added("aa", "aaa"), unclear("aaa"));
+    }
+
+    #[test]
+    fn the_account_of_each_run_is_there_if_there_is_more_than_one() {
+        let work = AccountUsed {
+            id: "00c0ffee".to_owned().try_into().unwrap(),
+            name: "work".parse().unwrap(),
+        };
+        let mut first = agent_run(1, "claude", "Fix a", "Fix a");
+        first.has_account = true;
+        let second = AgentReport {
+            account: Some(work),
+            run: 2,
+            resumed: true,
+            ..first.clone()
+        };
+        let waits = agent_run(3, "claude", "Fix a", "Fix a");
+        let headings = |runs: &[&AgentReport], names_accounts| {
+            let runs = runs.iter().map(|run| (*run).clone()).collect();
+            let lines = lines(&details(runs), names_accounts).into_iter();
+            let headings = lines.filter(|(kind, _)| *kind == LineKind::File);
+            headings.map(|(_, line)| line).collect::<Vec<_>>()
+        };
+
+        assert_eq!(headings(&[&first], false), [""; 0]);
+        assert_eq!(
+            headings(&[&first], true),
+            ["run 1  claude  account default"]
+        );
+        // It is there also after the account was removed.
+        assert_eq!(
+            headings(&[&first, &second], false),
+            [
+                "run 2, the last one  claude  account work  resumed",
+                "run 1  claude  account default",
+            ]
+        );
+        // It is known only once the agent starts, and some agents have none.
+        assert_eq!(
+            headings(&[&first, &waits], true)[0],
+            "run 3, the last one  claude"
+        );
+        assert_eq!(
+            headings(&[&first, &waits], false),
+            ["run 3, the last one  claude", "run 1  claude"]
+        );
+    }
+
+    #[test]
+    fn the_details_name_the_accounts_as_soon_as_there_are_several() {
+        let overview = task(1, TaskState::Passed, "all checks passed", 60);
+        let mut run = agent_run(1, "claude", "Fix a", "Fix a");
+        run.has_account = true;
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        render(&mut app, 120, 34);
+        let nothing = |_: &_| [String::new(), String::new()];
+        open(&mut app, asked_in(results(&overview), vec![run]), &nothing);
+        let account = "account default";
+        assert!(!screen(&mut app).contains(account));
+        for (accounts, is_named) in [
+            (with_work(work()), true),
+            (with_work(work()), true),
+            (no_added_account(), false),
+        ] {
+            app.accounts = accounts;
+            app.settle_details();
+            let shown = screen(&mut app);
+            assert_eq!(shown.contains(account), is_named, "{shown}");
+        }
     }
 
     #[test]

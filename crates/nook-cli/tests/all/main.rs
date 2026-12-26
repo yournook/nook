@@ -6,6 +6,8 @@
 
 #![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
 
+#[path = "../account.rs"]
+mod account;
 #[path = "../act.rs"]
 mod act;
 #[path = "../after.rs"]

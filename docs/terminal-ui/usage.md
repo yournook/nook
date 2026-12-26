@@ -14,6 +14,8 @@ From 80% on, or if the agent says so, a limit has `!` in front and stands out. B
 
 If a later try fails, for example because the computer is busy, the last numbers stay until they are 30 minutes old. They look the same on the board. After that they could be far from the truth, and they go.
 
+If you have [several accounts](accounts.md) of an agent, these are the numbers of the one that new agents use, with its name: `claude work  5% 3h41m   49% 1d8h`.
+
 ## If you use both
 
 Claude Code is first, and Codex is beside it:
@@ -48,22 +50,28 @@ The task whose agent stopped is an Error with the reason `usage limit`. Nothing 
 2. Choose the task and press `t`. The dialog says whether the limit has ended.
 3. Press `enter`. The agent goes on in the same conversation. If that is not possible, the dialog says why and [starts a new one](resume.md#when-the-task-cannot-be-resumed). Its field then has a text that tells the agent to go on from the changes in the worktree, which you can change.
 
+A limit is that of one account. If you have [another account](accounts.md), press `u` and choose it, and new agents can work at once. The task that stopped waits for its own account: `t` says so, and `T` starts a new conversation with the chosen one.
+
 With commands, `nook task resume <task-id>` lets Claude Code or Codex go on [in the same conversation](../resume.md), and `nook task retry <task-id> --prompt "..."` starts a new one. Nook does not start the task again by itself.
 
 Nook says `usage limit` only if the agent itself recorded that it stopped there. That needs [a `kind`](agents.md#the-kind-of-an-agent) for the agent, and for Codex that [you trust the hooks of Nook](agents.md#codex) or have [`--json` in `args`](agents.md#resume-codex). Without that, and if Nook is not sure, the reason is what it is for any failure, such as `the agent exited with code 1`. A limit of only one model is the reason of the task too, but the last row does not say it, because agents with another model can work. In a conversation, the agent tells you about the limit itself.
 
 ## All limits
 
-`u`, or a click on the usage or the hyphen, opens a dialog with every limit that each agent reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If the last try failed, the dialog says when and why.
+`u`, or a click on the usage or the hyphen, opens a dialog with the accounts of each agent. The row of an account has its limits in short. Below the one that new agents use is every limit that the agent reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If the last try failed, the dialog says when and why. If the window is too low for all of it, the limits of the agent whose row has the keys are there first.
 
 | Key | What it does |
 |---|---|
 | `r` | Asks again |
 | `u`, `q`, `esc`, a click on `✕` or outside | Closes the dialog |
 
+[Several accounts](accounts.md) has the other keys, which add, choose, rename, and remove an account.
+
 ## How Nook asks
 
 Nook asks the agent itself when the first terminal UI opens, every 5 minutes while one is open, and when you press `r`. It waits up to 2 minutes for the answer. After a failure it asks again sooner: 1 minute later, then 2, then 4, and then every 5 minutes until an answer comes. Claude Code and Codex are asked at the same time, and neither waits for the other.
+
+Every question starts the agent for a moment. So [an account](accounts.md) that new agents do not use is asked only when you press `r`, and when you open the dialog and its numbers are more than 5 minutes old. An account is asked in a project in which nothing else decides about the login, if there is one.
 
 It runs in the data directory of Nook, outside your repositories, and takes no slot. Nook does not read your login. It uses the command and the `[env]` of the first agent of [each kind](agents.md#the-kind-of-an-agent), whatever the agent is called.
 

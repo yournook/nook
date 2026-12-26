@@ -6,23 +6,23 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
                      │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │          ╭─ Usage ────────────────────────────────────────── ✕ ─╮ │ every check passed         │
-                     │          │ claude                               updated 12m ago │ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │          │   5 hours          ▓░░░░░░░░░░░░░     5%  11:41      │
-                     │          │   week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00  │
-                     │          │   week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00  │
-                     │          │   credits          off                               │
-                     │          │                                                      │
-                     │          │ last try failed 0s ago                               │
-                     │          │ Claude Code did not answer within 120s.              │
-                     │          │                                                      │
-                     │          │  r refresh   esc close                               │
-                     │          ╰──────────────────────────────────────────────────────╯
-                     │                                         ↓ 2 more
-                     │
+                     │    ╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
+                     │    │ Claude Code                                     updated 12m ago │ 10 ──────────────── 1d ─╮
+                     │    │ › ● default  5h    5% 3h41m     week ! 85% 1d8h                 │move the unused feature… │
+                     │    │       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │ery check passed         │
+                     │    │       week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00         │gent ✓gates -you ·PR ────╯
+                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │
+                     │    │       credits          off                                      │
+                     │    │                                                                 │
+                     │    │     last try failed 0s ago                                      │
+                     │    │     Claude Code did not answer within 120s.                     │
+                     │    │     + add an account                                            │
+                     │    │                                                                 │
+                     │    │ New tasks use default.                                          │
+                     │    │                                                                 │
+                     │    │                                                                 │
+                     │    │  r ask again   esc close                                        │
+                     │    ╰─────────────────────────────────────────────────────────────────╯
                      │
                      │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
                      ││ ● protected file changed docs/spec/auth.md:20                                                  │
@@ -138,110 +138,107 @@
 7:110-112 dim
 7:114-118 dim
 8:21-21 dim
+8:26-27 bold
+8:29-33 bold
+8:35-37 bold
+8:39-46 bold
+8:48-87 bold
+8:89-89 bold
+8:91-92 bold
 9:21-21 dim
-9:41-42 dim
-9:44-44 bold
-9:46-47 dim
-9:49-52 dim
-9:54-56 dim
-9:58-59 dim
-9:61-62 dim
-9:64-64 bold
-9:66-67 dim
-9:69-80 dim
-9:82-84 dim
-9:86-87 dim
-9:89-90 dim
+9:26-26 bold
+9:28-33 bold
+9:35-38 bold
+9:76-82 dim
+9:84-86 dim
+9:88-90 dim
 9:92-92 bold
 9:94-95 dim
 9:97-112 dim
 9:114-115 dim
 9:117-118 dim
 10:21-21 dim
-10:41-41 dim
-10:59-59 dim
-10:61-61 dim
-10:63-72 bold
-10:74-76 bold
-10:78-80 bold
-10:82-85 bold
-10:87-87 dim
-10:89-89 dim
+10:26-26 bold
+10:28-28 bold
+10:41-42 dim
+10:47-48 dim
+10:50-54 dim
+10:60-63 bold
+10:65-65 bold
+10:67-69 bold
+10:71-74 bold
+10:92-92 bold
 10:118-118 dim
 11:21-21 dim
-11:32-33 bold
-11:35-39 bold
-11:41-82 bold
-11:84-84 bold
-11:86-87 bold
-11:89-89 dim
-11:91-95 dim
+11:26-26 bold
+11:52-64 dim
+11:74-78 dim
+11:92-92 bold
+11:93-95 dim
 11:97-101 dim
 11:103-108 dim
 11:118-118 dim
 12:21-21 dim
-12:32-32 bold
-12:34-39 bold
-12:71-77 dim
-12:79-81 dim
-12:83-85 dim
-12:87-87 bold
-12:89-89 dim
+12:26-26 bold
+12:63-64 dim
+12:67-67 bold
+12:69-71 bold
+12:74-76 dim
+12:78-82 dim
+12:92-92 bold
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
 13:21-21 dim
-13:32-32 bold
-13:54-66 dim
-13:76-80 dim
-13:87-87 bold
+13:26-26 bold
+13:51-64 dim
+13:74-76 dim
+13:78-82 dim
+13:92-92 bold
 14:21-21 dim
-14:32-32 bold
-14:65-66 dim
-14:69-69 bold
-14:71-73 bold
-14:76-78 dim
-14:80-84 dim
-14:87-87 bold
+14:26-26 bold
+14:51-53 dim
+14:92-92 bold
 15:21-21 dim
-15:32-32 bold
-15:53-66 dim
-15:76-78 dim
-15:80-84 dim
-15:87-87 bold
+15:26-26 bold
+15:92-92 bold
 16:21-21 dim
-16:32-32 bold
-16:53-55 dim
-16:87-87 bold
+16:26-26 bold
+16:32-35 bold
+16:37-39 bold
+16:41-46 bold
+16:48-49 bold
+16:51-53 bold
+16:92-92 bold
 17:21-21 dim
-17:32-32 bold
-17:87-87 bold
+17:26-26 bold
+17:92-92 bold
 18:21-21 dim
-18:32-32 bold
-18:34-37 bold
-18:39-41 bold
-18:43-48 bold
-18:50-51 bold
-18:53-55 bold
-18:87-87 bold
+18:26-26 bold
+18:32-32 dim
+18:34-36 dim
+18:38-39 dim
+18:41-47 dim
+18:92-92 bold
 19:21-21 dim
-19:32-32 bold
-19:87-87 bold
+19:26-26 bold
+19:92-92 bold
 20:21-21 dim
-20:32-32 bold
-20:87-87 bold
+20:26-26 bold
+20:92-92 bold
 21:21-21 dim
-21:32-32 bold
-21:35-35 bold
-21:47-49 bold
-21:87-87 bold
+21:26-26 bold
+21:92-92 bold
 22:21-21 dim
-22:32-87 bold
+22:26-26 bold
+22:92-92 bold
 23:21-21 dim
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:26-26 bold
+23:29-29 bold
+23:43-45 bold
+23:92-92 bold
 24:21-21 dim
+24:26-92 bold
 25:21-21 dim
 26:21-21 dim
 26:25-28 bold

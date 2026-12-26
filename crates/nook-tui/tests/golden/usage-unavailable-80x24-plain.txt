@@ -3,19 +3,19 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
-  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
-  ! 15  Move╭─ Usage ────────────────────────────────────────── ✕ ─╮         1h
- Working 4  │ claude                                updated 0s ago │
-  ⠋ 22  Show│ usage unavailable                                    │         0s
-  ⠋ 21  Rewo│ Claude Code reports no limits. That takes a login    │        21m
-  ⠋ 20  Sort│ with a plan, not an API key, and a recent version of │         8m
-  ⠋ 19  Repl│ Claude Code.                                         │         1m
- Queued 1   │                                                      │
-  · 23  Upda│  r refresh   esc close                               │         1m
- Ready 2    ╰──────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+  ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮s…  2h
+  ✗ 17│ Claude Code                                      updated 0s ago │   25m
+  ! 15│ › ● default  usage unavailable                                  │    1h
+ Worki│     usage unavailable                                           │
+  ⠋ 22│     Claude Code reports no limits. That takes a login with a    │    0s
+  ⠋ 21│     plan, not an API key, and a recent version of Claude Code.  │   21m
+  ⠋ 20│     + add an account                                            │    8m
+  ⠋ 19│                                                                 │    1m
+ Queue│ New tasks use default.                                          │
+  · 23│                                                                 │    1m
+ Ready│                                                                 │
+  ✓ 11│  r ask again   esc close                                        │    5h
+  ✓ 10╰─────────────────────────────────────────────────────────────────╯    1d
 
 
 
@@ -75,86 +75,80 @@
 4:77-78 dim
 5:2-2 bold
 5:4-5 dim
-5:7-7 dim
-5:9-11 dim | underlined
-5:13-18 bold
-5:20-27 bold
-5:29-33 bold
-5:35-40 bold
+5:6-7 bold
+5:9-13 bold
+5:15-17 bold
+5:19-26 bold
+5:28-67 bold
+5:69-69 bold
+5:71-72 bold
 5:77-78 dim
 6:2-2 bold
 6:4-5 dim
-6:7-7 dim
-6:9-11 dim | underlined
-6:13-18 bold
-6:20-22 bold
-6:24-31 bold
-6:33-36 bold
-6:38-40 bold
+6:6-6 bold
+6:8-13 bold
+6:15-18 bold
+6:57-63 dim
+6:65-66 dim
+6:68-70 dim
+6:72-72 bold
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
-7:8-13 bold
-7:15-19 bold
-7:21-62 bold
-7:64-64 bold
-7:66-67 bold
+7:6-6 bold
+7:8-8 bold
+7:21-25 dim
+7:27-37 dim
+7:72-72 bold
 7:77-78 dim
-8:1-7 bold
-8:9-9 dim
-8:12-12 bold
-8:14-19 bold
-8:52-58 dim
-8:60-61 dim
-8:63-65 dim
-8:67-67 bold
+8:1-6 bold
+8:12-16 bold
+8:18-28 bold
+8:72-72 bold
 9:2-2 bold
 9:4-5 dim
-9:12-12 bold
-9:14-18 bold
-9:20-30 bold
-9:67-67 bold
+9:6-6 bold
+9:72-72 bold
 9:77-78 dim
 10:2-2 bold
 10:4-5 dim
-10:12-12 bold
-10:67-67 bold
+10:6-6 bold
+10:72-72 bold
 10:76-78 dim
 11:2-2 bold
 11:4-5 dim
-11:12-12 bold
-11:67-67 bold
+11:6-6 bold
+11:12-12 dim
+11:14-16 dim
+11:18-19 dim
+11:21-27 dim
+11:72-72 bold
 11:77-78 dim
 12:2-2 bold
 12:4-5 dim
-12:12-12 bold
-12:67-67 bold
+12:6-6 bold
+12:72-72 bold
 12:77-78 dim
-13:1-6 bold | dim
-13:8-8 dim
-13:12-12 bold
-13:67-67 bold
+13:1-5 bold | dim
+13:6-6 bold
+13:72-72 bold
 14:2-2 bold | dim
 14:4-5 dim
-14:12-12 bold
-14:15-15 bold
-14:27-29 bold
-14:67-67 bold
+14:6-6 bold
+14:72-72 bold
 14:77-78 dim
-15:1-5 bold
-15:7-7 dim
-15:12-67 bold
+15:1-6 bold
+15:72-72 bold
 16:2-2 bold
 16:4-5 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
+16:6-6 bold
+16:9-9 bold
+16:23-25 bold
+16:72-72 bold
 16:77-78 dim
 17:2-2 bold
 17:4-5 dim
-17:42-46 dim
-17:48-52 dim
-17:54-59 dim
+17:6-72 bold
 17:77-78 dim
 23:2-6 bold
 23:15-19 bold

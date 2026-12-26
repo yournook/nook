@@ -6,6 +6,36 @@ use Cwd qw(getcwd);
 use JSON::PP;
 
 my ($dir, @args) = @ARGV;
+
+# The home that keeps its login. Without the variable, it uses the one that it finds by itself.
+my $home = $ENV{CLAUDE_CONFIG_DIR} // 'default';
+sub note {
+    my ($name, $line) = @_;
+    open my $file, '>>', "$dir/$name" or die "$dir/$name: $!";
+    print $file "$line\n";
+    close $file or die "$dir/$name: $!";
+}
+if (($args[0] // '') eq 'auth') {
+    die "it would change the login of the user\n" if $home eq 'default';
+    my $login = "$home/.credentials.json";
+    if ($args[1] eq 'logout') {
+        note('signed-out', $home);
+        exit 1 if -e "$dir/cannot-sign-out";
+        unlink $login;
+        exit 0;
+    }
+    $| = 1;
+    print "Visit https://example.com/login?code=secret-code\nPaste code here > ";
+    my $code = <STDIN> // '';
+    print "secret-answer\n";
+    # It can have stored something before it fails.
+    open my $file, '>', $login or die "$login: $!";
+    print $file 'secret-login';
+    close $file or die "$login: $!";
+    exit($code =~ /^yes/ ? 0 : 1);
+}
+note(grep({ $_ eq '/usage' } @args) ? 'asked-homes' : 'homes', $home);
+
 # The board asks it for the usage while it also runs for a task. It knows none, and must not
 # make the calls of the task a second time.
 exit 1 if grep { $_ eq '/usage' } @args;
@@ -61,6 +91,13 @@ if (!defined $resumed && defined $options{'--session-id'} && -e $transcript) {
     print STDERR "Error: Session ID $session is already in use.\n";
     exit 1;
 }
+# A conversation belongs to the account in which it began.
+my $account = "$dir/account-$session";
+if (defined $resumed && -e $account && slurp($account) ne "$home\n") {
+    print STDERR "Failed to resume session: This session was started with another account\n";
+    exit 1;
+}
+note("account-$session", $home) unless -e $account;
 if (-e "$dir/refuses") {
     unlink "$dir/refuses" or die "$dir/refuses: $!";
     print STDERR "Not logged in\n";

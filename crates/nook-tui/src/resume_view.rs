@@ -3,6 +3,7 @@
 //! The dialog of a resume opens before the daemon has said what is possible. It takes the same
 //! rows before and after that, so that nothing moves while the user types.
 
+use nook_core::account::Override;
 use nook_core::status::IfResumed;
 use nook_core::task::{LimitStop, Task, TaskState};
 use ratatui::layout::Rect;
@@ -16,7 +17,7 @@ use crate::form_view::VALUE_AT;
 use crate::resume::Possible;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
-use crate::usage::{clock, still_holds};
+use crate::usage::{account_of, clock, still_holds};
 
 /// How many rows the reason has at most why a task can only be retried.
 const REASON_ROWS: usize = 3;
@@ -79,7 +80,45 @@ impl Drawn<'_> {
     /// Whether the agent of another run can work, after the last one stopped at a usage limit.
     fn after_limit(self, stop: &LimitStop) -> Line {
         let until = clock(stop.limit.ends_at, self.app.clock, &self.app.zone);
+        let accounts = &self.app.accounts;
+        let own = account_of(stop);
+        let chosen = accounts.find(accounts.chosen(own.kind));
+        let decider = self.app.decider(own.kind);
+        let decider = decider.filter(|_| accounts.has_several(own.kind));
         match until.filter(|_| still_holds(self.app, stop)) {
+            Some(until) if let Some(Override { variable, .. }) = decider => {
+                let says = if own.id.is_none() {
+                    format!(
+                        "The usage limit ends {until}. A run before that stops again, also in a \
+                         new conversation, because {variable} decides about the login."
+                    )
+                } else {
+                    let name = accounts.find(own).map_or("its account", |it| &it.name);
+                    format!(
+                        "The usage limit of {name} ends {until}. A new conversation uses the \
+                         login that {variable} names."
+                    )
+                };
+                (says, self.theme.bold(Hue::Yellow))
+            }
+            // A limit is only that of the account in which the conversation began.
+            Some(until) if chosen.is_some_and(|chosen| chosen.key != own) => {
+                let name = accounts.find(own).map_or("its account", |it| &it.name);
+                let chosen = chosen.map_or("", |it| &it.name);
+                let says = format!(
+                    "The usage limit of {name} ends {until}, and a resume before that stops \
+                     again. A new conversation uses {chosen}."
+                );
+                (says, self.theme.bold(Hue::Yellow))
+            }
+            Some(until) if accounts.has_several(own.kind) => {
+                let name = chosen.map_or("", |it| &it.name);
+                let says = format!(
+                    "The usage limit of {name} ends {until}. A run before that stops again, \
+                     unless it is a new conversation and you choose another account with u."
+                );
+                (says, self.theme.bold(Hue::Yellow))
+            }
             Some(until) => (
                 format!("The usage limit ends {until}. A run before that stops again."),
                 self.theme.bold(Hue::Yellow),

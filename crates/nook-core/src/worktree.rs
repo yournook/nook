@@ -35,7 +35,8 @@
 //!
 //! All of these run `worktree.teardown` in the worktree right before they remove it, after
 //! every check that could still refuse. If it fails or takes too long, the worktree is
-//! removed all the same, and the reason of the task says so.
+//! removed all the same, and the reason of the task says so. Only if somebody made a commit in a
+//! submodule meanwhile that would be lost, the worktree and the task stay, and the error says so.
 //!
 //! [`create`], [`clean()`], dropping, and restoring change the repository's
 //! metadata, so each holds the [`ProjectLock`] of the project while it works, also during
@@ -61,6 +62,7 @@ mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
 pub(crate) mod rest;
+mod submodules;
 mod teardown;
 mod tracked;
 

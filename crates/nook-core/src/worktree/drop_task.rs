@@ -334,7 +334,7 @@ fn save_and_remove(
     let recorded = commit(&git, task, &merged, &left_out, &history.expected())?;
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
-    let untracked = check_no_changes(&git, &not_committed)?.ours;
+    let untracked = check_no_changes(&git, &not_committed)?;
     let problems = tear_down(store, place.repo, task, Some(&git), &untracked, teardown)?;
     let saved = recorded.created.then_some(recorded.commit);
     Ok((DropOutcome::WorktreeRemoved { saved }, problems))

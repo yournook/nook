@@ -108,6 +108,7 @@ impl Fixture {
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let preparation = Preparation {
+            nook: &self.nook,
             task: &self.task,
             project: &self.project,
             repo: self.repo.path(),

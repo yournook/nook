@@ -183,6 +183,7 @@ fn large_buttons(
         Action::Change => "Change".to_owned(),
         Action::Prompt => "Edit".to_owned(),
         Action::Fix => "Fix".to_owned(),
+        Action::RerunCi => "Run CI again".to_owned(),
         Action::Resume => "Resume".to_owned(),
         Action::Retry => "Retry".to_owned(),
         Action::Update => "Update".to_owned(),

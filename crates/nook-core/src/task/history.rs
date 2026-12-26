@@ -14,8 +14,8 @@ use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
 use crate::event::{
-    AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ConfigRecorded, Decision,
-    DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
+    AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
+    Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
     RefsChanged, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
     WorktreePrepared,
 };
@@ -23,6 +23,7 @@ use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
+use crate::pull_request::CiRerun;
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -112,6 +113,8 @@ pub(crate) struct History {
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
+    /// Each time that somebody had the checks of the pull request run again, oldest first.
+    pub(crate) ci_reruns: Vec<CiRerun>,
     conversations: Conversations,
     /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
     pub(crate) undelivered: Undelivered,
@@ -247,6 +250,13 @@ impl History {
         };
         for recorded in events {
             history.as_of = recorded.seq;
+            if let Event::ChecksRunAgain(asked) = &recorded.event {
+                history.ci_reruns.push(CiRerun {
+                    asked: asked.clone(),
+                    asked_at: recorded.recorded_at,
+                    refused: None,
+                });
+            }
             history.apply(recorded.event);
         }
         history
@@ -350,7 +360,10 @@ impl History {
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
             Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
-            Event::CheckWaiting(_)
+            Event::ChecksNotRunAgain(refused) => self.refuse_rerun(refused),
+            // `read` takes the first one in, with its time.
+            Event::ChecksRunAgain(_)
+            | Event::CheckWaiting(_)
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
             | Event::IssueChanged(_)
@@ -358,6 +371,13 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// Takes in what GitHub refused of the last time that checks were to run again.
+    fn refuse_rerun(&mut self, refused: ChecksNotRunAgain) {
+        if let Some(last) = self.ci_reruns.last_mut() {
+            last.refused = Some(refused);
         }
     }
 

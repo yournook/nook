@@ -229,7 +229,9 @@ impl App {
             'I' => self.offer_issue_from_chosen_note(),
             _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
             _ => {
-                if let Some(action) = Action::of_key(char) {
+                let live = &self.spaces.shown().live;
+                let overview = self.current().and_then(|id| live.task(id));
+                if let Some(action) = Action::of_key(char, overview) {
                     self.act(action, "");
                 }
             }

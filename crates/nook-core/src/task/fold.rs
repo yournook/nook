@@ -9,8 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, RecordedEvent, Rescheduled, StateChanged, TaskCreated,
-    Verdict,
+    CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Rescheduled, StateChanged,
+    TaskCreated, Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
@@ -162,12 +162,7 @@ impl Task {
                     self.note = Some(note.first_line());
                 }
             }
-            Event::PullRequestRecorded(pull_request) => {
-                self.pull_request = Some(pull_request.clone());
-                self.pull_request_status = None;
-                self.pull_request_unreachable = None;
-                self.push_failed = None;
-            }
+            Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => {
                 self.pull_request_status = Some((**status).clone());
                 self.pull_request_unreachable = None;
@@ -175,6 +170,8 @@ impl Task {
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
+            Event::ChecksRunAgain(asked) => self.ask_checks_again(asked),
+            Event::ChecksNotRunAgain(refused) => self.refuse_checks_again(refused),
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
@@ -223,6 +220,13 @@ impl Task {
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }
+    }
+
+    fn record_pull_request(&mut self, pull_request: &PullRequest) {
+        self.pull_request = Some(pull_request.clone());
+        self.pull_request_status = None;
+        self.pull_request_unreachable = None;
+        self.push_failed = None;
     }
 
     fn reschedule(&mut self, rescheduled: &Rescheduled) {

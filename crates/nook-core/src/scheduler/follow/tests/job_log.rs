@@ -9,6 +9,7 @@ impl Fixture {
         let requests = self.github.requests().into_iter();
         requests
             .filter_map(|request| Some(request.split_once("/actions/jobs/")?.1.to_owned()))
+            .filter(|request| request.contains("/logs"))
             .collect()
     }
 

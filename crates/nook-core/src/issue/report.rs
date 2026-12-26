@@ -150,7 +150,9 @@ fn needs_care(need: &Need<'_>) -> &'static str {
             Problem::Conflict(_) => "the pull request has a conflict",
             Problem::ChangesRequested(_) => "a review of the pull request asks for changes",
             Problem::ChecksFailed(_) => "a check of the pull request failed",
-            Problem::ChecksCancelled(_) => "a check of the pull request was cancelled",
+            Problem::ChecksCutOff(..) => {
+                "a check of the pull request was cut off, without a result"
+            }
         },
     }
 }
@@ -853,11 +855,11 @@ mod tests {
             state,
             ..open.clone()
         };
-        let mut cancelled = open.clone();
-        cancelled.mergeability = Mergeability::Clean;
-        cancelled.reviews.clear();
-        cancelled.checks.truncate(1);
-        cancelled.checks[0].outcome = PullRequestCheckOutcome::Cancelled;
+        let mut cut_off = open.clone();
+        cut_off.mergeability = Mergeability::Clean;
+        cut_off.reviews.clear();
+        cut_off.checks.truncate(1);
+        cut_off.checks[0].outcome = PullRequestCheckOutcome::CutOff;
         let link = "\n\nPull request: https://github.com/yournook/app/pull/40";
         for (status, needs) in [
             (
@@ -866,7 +868,10 @@ mod tests {
                  - a review of the pull request asks for changes\n\
                  - a check of the pull request failed",
             ),
-            (cancelled, "a check of the pull request was cancelled"),
+            (
+                cut_off,
+                "a check of the pull request was cut off, without a result",
+            ),
             (
                 of_state(PullRequestState::Closed),
                 "the pull request was closed without a merge",

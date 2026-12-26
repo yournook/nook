@@ -28,7 +28,7 @@ use crate::conversation::{comments, conflict_with, how_it_ended};
 use crate::event::{CheckOutcome, Verdict};
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::{
-    Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestStatus,
+    Comment, Conflict, JobEnd, Mergeability, Problem, PullRequestCheck, PullRequestStatus, cut_off,
 };
 use crate::requests::{Requests, asked_now};
 use crate::retry::opening::TEXT_LIMIT;
@@ -93,6 +93,13 @@ pub enum Fault {
         /// The name of the check.
         name: String,
     },
+    /// A check of the pull request ended without a result.
+    CheckCutOff {
+        /// The name of the check.
+        name: String,
+        /// How often that happened on this commit.
+        times: usize,
+    },
     /// The pull request was closed without a merge.
     Closed,
 }
@@ -107,6 +114,7 @@ impl fmt::Display for Fault {
             Self::Conflict { base } => write!(f, "conflict with {base}"),
             Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
             Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
+            Self::CheckCutOff { name, times } => write!(f, "CI {}: {name}", cut_off(*times)),
             Self::Closed => f.write_str("the pull request was closed without a merge"),
         }
     }
@@ -216,8 +224,13 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     for problem in details.pull_request_problems() {
         match problem {
             // There is nothing left to push to, and the user decides about the rest.
-            // GitHub has to run them again, which is not the agent's to do.
-            Problem::Merged | Problem::ChecksCancelled(_) => {}
+            Problem::Merged => {}
+            Problem::ChecksCutOff(names, times) => {
+                found.extend(names.into_iter().map(|name| Fault::CheckCutOff {
+                    name: name.to_owned(),
+                    times,
+                }));
+            }
             Problem::Closed => found.push(Fault::Closed),
             Problem::Conflict(base) => found.push(Fault::Conflict {
                 base: base.to_owned(),
@@ -399,7 +412,7 @@ impl<'a> Evidence<'a> {
         let logs = faults.iter().map(|fault| match fault {
             // Standard output and standard error.
             Fault::GateNotPassed { .. } => 2,
-            Fault::CheckFailed { .. } => 1,
+            Fault::CheckFailed { .. } | Fault::CheckCutOff { .. } => 1,
             Fault::EarlierConflict { .. }
             | Fault::Conflict { .. }
             | Fault::ChangesRequested { .. }
@@ -429,6 +442,14 @@ impl<'a> Evidence<'a> {
                     .find(|check| check.name == *name)
                     .map_or_default(|check| check_log(check, self.limit));
                 let heading = format!("Fix the check that failed on GitHub: {name}");
+                return Ok(About { heading, ..about });
+            }
+            Fault::CheckCutOff { name, times } => {
+                let mut checks = self.status.into_iter().flat_map(|status| &status.checks);
+                let about = checks
+                    .find(|check| check.name == *name && check.times_cut_off() == *times)
+                    .map_or_default(|check| cut_off_log(check, *times, self.limit));
+                let heading = format!("Find out why a check on GitHub was cut off: {name}");
                 return Ok(About { heading, ..about });
             }
             Fault::EarlierConflict { tasks } => {
@@ -605,6 +626,9 @@ fn check_log(check: &PullRequestCheck, limit: usize) -> About {
     if let Some(url) = &check.url {
         let _ = write!(about.body, " Its page is {url}.");
     }
+    if let Some(told) = check.job_end.as_ref().and_then(JobEnd::told) {
+        let _ = write!(about.body, " It was {told}.");
+    }
     let Some(path) = &check.log else {
         let says = " Nook has no log of it, so find out yourself what fails.";
         about.body.push_str(says);
@@ -618,6 +642,26 @@ fn check_log(check: &PullRequestCheck, limit: usize) -> About {
         Err(error) => about.body.push_str(&not_read("log", path, &error)),
     }
     about
+}
+
+/// The same for one that was cut off this many `times`.
+fn cut_off_log(check: &PullRequestCheck, times: usize, limit: usize) -> About {
+    let about = check_log(check, limit);
+    let why = if times > 1 {
+        format!(
+            "This check was cut off {times} times on the same commit. The code may be why, such \
+             as a test that stops other processes or uses up the memory of the machine."
+        )
+    } else {
+        "This check was cut off. Nobody knows why, and it may have nothing to do with the code."
+            .to_owned()
+    };
+    let body = format!(
+        "{why} It has no result, and no step of it failed. Change nothing if you find no reason \
+         in the code.\n\n{}",
+        about.body
+    );
+    About { body, ..about }
 }
 
 fn not_read(name: &str, path: &Path, error: &io::Error) -> String {

@@ -196,3 +196,41 @@ fn a_test_replaces_a_file_that_gh_may_be_reading() {
         github.merge(1, Merge::Squash);
     });
 }
+
+/// A test that fails can leave a `gh` or a push that waits, and nobody would end it anymore.
+#[test]
+fn nothing_waits_for_github_once_the_test_is_over() {
+    let Fixture { home, github, .. } = Fixture::new();
+    github.hang(true);
+    github.hang_jobs(true);
+    github.hold_pushes(true);
+    assert!(!github.a_job_hangs(), "nobody has asked yet");
+    fs::write(github.held("late"), "").unwrap();
+    let waits_for = ["hangs", "hangs-jobs", "holds-pushes", "held-late"];
+    let there = || waits_for.map(|name| home.path().join("github").join(name).exists());
+    assert_eq!(there(), [true; 4]);
+
+    drop(github);
+    assert_eq!(there(), [false; 4]);
+}
+
+/// Tests name the job of a check by this number.
+#[test]
+fn a_job_has_the_number_of_its_pull_request_and_of_its_check() {
+    let fixture = Fixture::new();
+    let branch = ["update-ref", "refs/heads/other", &fixture.head];
+    git(&fixture.github.repository(), &branch);
+    assert_eq!(fixture.github.open("work"), 1);
+    assert_eq!(fixture.github.open("other"), 2);
+    fixture
+        .github
+        .set_checks(2, &[("lint", None), ("test", None)]);
+
+    let checks = fixture.file(&format!("pulls/2.checks-{}", fixture.head));
+    let checks: Value = serde_json::from_slice(&fs::read(checks).unwrap()).unwrap();
+    let text = checks.to_string();
+    assert!(
+        text.contains("/job/200\"") && text.contains("/job/201\""),
+        "{text}"
+    );
+}

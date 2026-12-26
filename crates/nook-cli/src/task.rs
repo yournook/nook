@@ -5,6 +5,7 @@ pub mod fix;
 pub mod log;
 pub mod prompt;
 pub mod pull_request;
+pub mod rerun_ci;
 pub mod resume;
 
 use std::path::Path;
@@ -222,6 +223,7 @@ pub enum TaskCommand {
     Change(change::ChangeArgs),
     Prompt(prompt::PromptArgs),
     Pr(pull_request::PrArgs),
+    RerunCi(rerun_ci::RerunCiArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
     /// Give up a task that is waiting or queued, or has ended.
@@ -334,6 +336,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
+        TaskCommand::RerunCi(args) => return rerun_ci::rerun_ci(&mut here, &args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),
         TaskCommand::Drop { task_id: id, note } => {

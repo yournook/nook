@@ -1,0 +1,130 @@
+{
+  "type": "rerun_ci",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "checks_run_again",
+  "checks": [
+    "test"
+  ],
+  "elsewhere": [
+    "coverage"
+  ],
+  "unknown": [
+    "Test Results"
+  ],
+  "refused": "This workflow run is too old (HTTP 403)"
+}
+{
+  "type": "event",
+  "seq": 63,
+  "task": 7,
+  "recorded_at_ms": 1700000000063,
+  "kind": "pull_request_observed",
+  "data": {
+    "state": "open",
+    "commit": "c0ffee",
+    "base": "main",
+    "base_commit": "ba5e2",
+    "mergeability": {
+      "state": "conflict",
+      "base_commit": "ba5e2",
+      "files": [
+        "src/lib.rs"
+      ]
+    },
+    "checks": [
+      {
+        "name": "build",
+        "outcome": "passed",
+        "url": "https://github.com/yournook/app/actions/runs/1/job/2",
+        "job": null,
+        "log": null
+      },
+      {
+        "name": "test",
+        "outcome": "cut_off",
+        "url": "https://github.com/yournook/app/actions/runs/1/job/2",
+        "job": 2,
+        "log": "/n/projects/app/logs/7/pull-request/2.log",
+        "job_end": {
+          "run": 1,
+          "how": "cut_off",
+          "step": "Test",
+          "seconds": 90,
+          "cut_off_before": [
+            60,
+            null
+          ]
+        }
+      }
+    ],
+    "reviews": [
+      {
+        "id": "PRR_1",
+        "author": "mika",
+        "verdict": "changes_requested",
+        "is_answered": false
+      },
+      {
+        "id": "PRR_2",
+        "author": "noor",
+        "verdict": "approved",
+        "is_answered": true
+      }
+    ],
+    "comments": [
+      {
+        "author": "mika",
+        "path": "src/lib.rs",
+        "line": 12,
+        "body": "Why 3?",
+        "by_member": true
+      },
+      {
+        "author": "noor",
+        "path": null,
+        "line": null,
+        "body": "Nice.",
+        "by_member": false
+      }
+    ],
+    "has_more": false,
+    "is_draft": true,
+    "rules": "needs_approval",
+    "checks_registered": true
+  }
+}
+{
+  "type": "event",
+  "seq": 64,
+  "task": 7,
+  "recorded_at_ms": 1700000000064,
+  "kind": "checks_run_again",
+  "data": {
+    "commit": "c0ffee",
+    "by": "user",
+    "checks": [
+      {
+        "name": "test",
+        "job": 2,
+        "run": 1,
+        "was_cut_off": true
+      }
+    ]
+  }
+}
+{
+  "type": "event",
+  "seq": 65,
+  "task": 7,
+  "recorded_at_ms": 1700000000065,
+  "kind": "checks_not_run_again",
+  "data": {
+    "runs": [
+      1
+    ],
+    "why": "This workflow run is too old (HTTP 403)"
+  }
+}

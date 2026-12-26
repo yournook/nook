@@ -18,8 +18,9 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
+    CiRerun, Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, cut_off,
+    reviews_said,
 };
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
@@ -34,6 +35,7 @@ use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
+use crate::rerun_ci;
 use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
@@ -839,7 +841,7 @@ fn next_for_pull_request(overview: &Task) -> String {
     match problems.first() {
         Some(Problem::ChangesRequested(_)) => "fix gives the review to the agent".to_owned(),
         Some(Problem::ChecksFailed(_)) => "fix gives the log to the agent".to_owned(),
-        Some(Problem::ChecksCancelled(_)) => "O opens GitHub, to run it again".to_owned(),
+        Some(Problem::ChecksCutOff(..)) => rerun_ci::next(overview).to_owned(),
         Some(Problem::Conflict(base)) => format!("fix lets the agent merge {base}"),
         // Another pull request can take the place of one that is closed. After a
         // merge, the task may have more to push.
@@ -1112,7 +1114,7 @@ fn short(problem: &Problem<'_>) -> &'static str {
         Problem::Conflict(_) => "conflict",
         Problem::ChangesRequested(_) => "changes requested",
         Problem::ChecksFailed(_) => "check failed",
-        Problem::ChecksCancelled(_) => "check cancelled",
+        Problem::ChecksCutOff(..) => "check cut off",
     }
 }
 
@@ -1130,6 +1132,7 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         problems,
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
+        reruns: &details.ci_reruns,
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -1156,6 +1159,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) readiness: Readiness<'a>,
     /// What the user has to know about commits that Nook did not push.
     pub(crate) other_commits: Option<&'static str>,
+    /// Each time that the user had its checks run again, if that was read.
+    pub(crate) reruns: &'a [CiRerun],
     /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
@@ -1178,7 +1183,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        lines.extend(review_lines(status, known.other_commits));
+        lines.extend(review_lines(status, known.other_commits, known.reruns));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -1224,6 +1229,7 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
 fn review_lines(
     status: &PullRequestStatus,
     other_commits: Option<&str>,
+    reruns: &[CiRerun],
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
     // The names are in a column of their own.
@@ -1238,16 +1244,13 @@ fn review_lines(
         .checks
         .iter()
         .any(|check| check.outcome.counts_as_failed());
-    let has_cancelled = status
-        .checks
-        .iter()
-        .any(|check| check.outcome == PullRequestCheckOutcome::Cancelled);
+    let was_cut_off = |check: &PullRequestCheck| check.times_cut_off() > 0;
     let other = other_commits.map(|said| (Plain, row("other commits", said)));
     let mut lines: Vec<_> = other.into_iter().collect();
     lines.push((
         if has_failed {
             Failure
-        } else if has_cancelled {
+        } else if status.checks.iter().any(was_cut_off) {
             Waits
         } else {
             Plain
@@ -1257,13 +1260,15 @@ fn review_lines(
     for check in status
         .checks
         .iter()
-        .filter(|check| check.outcome.counts_as_failed())
+        .filter(|check| check.outcome.counts_as_failed() || was_cut_off(check))
     {
         if let Some(log) = &check.log {
             let name = one_line(&check.name);
             lines.push((Quiet, format!("  log of {name}  {}", log.display())));
         }
     }
+    let about = rerun_ci::about(status, reruns).into_iter();
+    lines.extend(about.map(|line| (Plain, line)));
     let (review, is_waiting) = review_text(status);
     lines.push((
         if is_waiting { Waits } else { Plain },
@@ -1294,7 +1299,10 @@ fn check_text(check: &PullRequestCheck) -> String {
         PullRequestCheckOutcome::Failed => format!("✗ {name}"),
         PullRequestCheckOutcome::Running => format!("▸ {name}"),
         PullRequestCheckOutcome::RunningAgain => format!("▸ {name} runs again"),
-        PullRequestCheckOutcome::Cancelled => format!("○ {name} cancelled"),
+        PullRequestCheckOutcome::CutOff => {
+            format!("○ {name} {}", cut_off(check.times_cut_off()))
+        }
+        PullRequestCheckOutcome::AskedAgain => format!("▸ {name} is to run again"),
     }
 }
 
@@ -2989,7 +2997,7 @@ mod tests {
 
     #[test]
     fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
-        use PullRequestCheckOutcome::{Cancelled, Failed, Running};
+        use PullRequestCheckOutcome::{CutOff, Failed, Running};
         use ReviewVerdict::ChangesRequested;
         let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
         let merged_but_open = in_state(github(), PullRequestState::Merged);
@@ -3013,9 +3021,20 @@ mod tests {
                 "fix gives the log to the agent",
             ),
             (
-                with_status(1, with_check(github(), "test", Cancelled), 60),
-                "? undecided  PR #40 CI cancelled: test",
+                // It is of another app.
+                with_status(1, with_check(github(), "test", CutOff), 60),
+                "? undecided  PR #40 CI cut off, no result: test",
                 "O opens GitHub, to run it again",
+            ),
+            (
+                with_status(1, cut_off_on_github(1), 60),
+                "? undecided  PR #40 CI cut off, no result: Try mutants (9)",
+                "c runs the checks again",
+            ),
+            (
+                with_status(1, cut_off_on_github(2), 60),
+                "? undecided  PR #40 CI cut off 2 times, maybe by the code: Try mutants (9)",
+                "fix gives the log to the agent",
             ),
             (
                 with_status(1, conflicting(github(), None), 60),
@@ -3230,14 +3249,14 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_check_is_told_from_a_failed_one() {
-        let status = with_check(github(), "macos", PullRequestCheckOutcome::Cancelled);
+    fn a_check_that_was_cut_off_is_told_from_a_failed_one() {
+        let status = with_check(github(), "macos", PullRequestCheckOutcome::CutOff);
         let mut app = of_pull_request(with_status(1, status, 60));
         let shown = screen(&mut app);
 
         for text in [
-            "check cancelled, nook/1 into main",
-            "checks on GitHub  ○ macos cancelled",
+            "check cut off, nook/1 into main",
+            "checks on GitHub  ○ macos cut off, no result",
         ] {
             assert!(shown.contains(text), "{text:?} is not on\n{shown}");
         }

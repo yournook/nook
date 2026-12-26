@@ -499,6 +499,7 @@ $ nook status 1 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -585,6 +586,7 @@ $ nook status 2 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -686,6 +688,7 @@ $ nook status 3 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -822,6 +825,7 @@ $ nook status 4 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -962,6 +966,7 @@ $ nook status 5 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1137,6 +1142,7 @@ $ nook status 6 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1272,6 +1278,7 @@ $ nook status 7 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1386,6 +1393,7 @@ $ nook status 8 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1580,6 +1588,7 @@ $ nook status 9 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1787,6 +1796,7 @@ $ nook status 10 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1994,6 +2004,7 @@ $ nook status 11 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2152,6 +2163,7 @@ $ nook status 12 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2324,6 +2336,7 @@ $ nook status 13 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2471,10 +2484,19 @@ $ nook status 14 --json
         },
         {
           "name": "test",
-          "outcome": "failed",
+          "outcome": "cut_off",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
+          "job_end": {
+            "run": 1,
+            "how": "cut_off",
+            "step": "Run the tests",
+            "seconds": 754,
+            "cut_off_before": [
+              731
+            ]
+          }
         }
       ],
       "reviews": [
@@ -2503,6 +2525,7 @@ $ nook status 14 --json
       "last_answer_ms": 1700000000000,
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2633,10 +2656,19 @@ $ nook status 15 --json
         },
         {
           "name": "test",
-          "outcome": "failed",
+          "outcome": "cut_off",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
+          "job_end": {
+            "run": 1,
+            "how": "cut_off",
+            "step": "Run the tests",
+            "seconds": 754,
+            "cut_off_before": [
+              731
+            ]
+          }
         }
       ],
       "reviews": [
@@ -2662,6 +2694,7 @@ $ nook status 15 --json
       "checks_registered": true
     },
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2802,6 +2835,7 @@ $ nook status 16 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2959,6 +2993,7 @@ $ nook status 17 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3121,6 +3156,7 @@ $ nook status 18 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3299,6 +3335,7 @@ $ nook status 19 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3484,6 +3521,7 @@ $ nook status 20 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3649,6 +3687,7 @@ $ nook status 21 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -3805,6 +3844,7 @@ $ nook status 22 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],

@@ -409,6 +409,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request: _,
         pull_request_status: _,
         pull_request_unreachable: _,
+        ci_reruns: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -423,6 +424,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     text += &agent_sections(agent_runs, asked);
     text += &check_sections(details);
+    text += &ci_sections(details, now);
     text += &left_section(left_running);
     text += &made_section(made_by_setup);
     if let Some(risk) = risk {
@@ -470,14 +472,20 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));
     }
-    if !logs.is_empty() {
-        let rows: Vec<_> = logs
-            .iter()
-            .map(|log| [step_name(&log.name, log.run), log_files(log)])
-            .collect();
-        text += &section("logs", &rows);
-    }
+    text += &logs_section(logs);
     text
+}
+
+/// The log files of each step, or nothing if there is none.
+fn logs_section(logs: &[StepLog]) -> String {
+    if logs.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = logs
+        .iter()
+        .map(|log| [step_name(&log.name, log.run), log_files(log)])
+        .collect();
+    section("logs", &rows)
 }
 
 /// The facts at the top of the details, in one table.
@@ -587,6 +595,30 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
 /// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
+}
+
+/// How the checks on GitHub ended that did not simply fail, and each time that they were run
+/// again, or nothing if there is none.
+fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
+    let status = details.pull_request_status.as_ref();
+    let checks = status.into_iter().flat_map(|status| &status.checks);
+    let ended: Vec<_> = checks
+        .filter_map(|check| Some([one_line(&check.name), one_line(&check.about_end()?)]))
+        .collect();
+    let again: Vec<_> = { details.ci_reruns.iter() }
+        .map(|rerun| {
+            let ago = format!("{} ago", age(rerun.asked_at, now));
+            [ago, one_line(&rerun.describe(status))]
+        })
+        .collect();
+    let mut text = String::new();
+    if !ended.is_empty() {
+        text += &section("checks on GitHub", &ended);
+    }
+    if !again.is_empty() {
+        text += &section("run again on GitHub", &again);
+    }
+    text
 }
 
 /// What the setup made and Git does not ignore, or nothing if there is none.

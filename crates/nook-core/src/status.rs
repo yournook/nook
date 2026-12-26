@@ -28,7 +28,9 @@ use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, CiRerun, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+};
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
@@ -175,6 +177,9 @@ pub struct TaskDetails {
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
+    /// Each time that somebody had the checks of the pull request run again, oldest first.
+    #[serde(default)]
+    pub ci_reruns: Vec<CiRerun>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
@@ -612,6 +617,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
+        ci_reruns: history.ci_reruns,
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),

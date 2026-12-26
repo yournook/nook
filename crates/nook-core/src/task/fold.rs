@@ -108,6 +108,8 @@ impl Task {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            closing: None,
+            dropped_by: None,
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -164,12 +166,14 @@ impl Task {
             }
             Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => {
+                self.note_closing(status);
                 self.pull_request_status = Some((**status).clone());
                 self.pull_request_unreachable = None;
             }
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
+            Event::NotDropped(left) => self.note_not_dropped(left),
             Event::ChecksRunAgain(asked) => self.ask_checks_again(asked),
             Event::ChecksNotRunAgain(refused) => self.refuse_checks_again(refused),
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
@@ -227,6 +231,7 @@ impl Task {
         self.pull_request_status = None;
         self.pull_request_unreachable = None;
         self.push_failed = None;
+        self.closing = None;
     }
 
     fn reschedule(&mut self, rescheduled: &Rescheduled) {
@@ -252,6 +257,8 @@ impl Task {
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
         self.leave_check();
         self.keep_before_resume(change);
+        self.end_closing(change);
+        self.dropped_by.clone_from(&change.rule);
         self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);

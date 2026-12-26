@@ -141,7 +141,7 @@ impl Scheduler {
 
     /// Whether `error` is nothing to record for the task: its store does not work, or its project
     /// or this daemon is gone.
-    fn is_not_about_task(&self, error: &Error) -> bool {
+    pub(super) fn is_not_about_task(&self, error: &Error) -> bool {
         let is_known = matches!(
             error,
             Error::EventStore { .. } | Error::ProjectNotFound { .. }

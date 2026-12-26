@@ -18,9 +18,9 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    CiRerun, Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
+    CiRerun, Comment, Mergeability, NotDropped, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, cut_off,
-    reviews_said,
+    is_issue_read, reviews_said,
 };
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
@@ -40,6 +40,7 @@ use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
+mod closing;
 pub(crate) mod operations;
 mod relations;
 
@@ -114,6 +115,8 @@ enum ItemId {
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
+    /// What a rule did about a closed pull request, by its place among them.
+    Rule(usize),
     /// Where the branch of the task started.
     Start,
 }
@@ -925,6 +928,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         };
         section(title, Tone::Waits, vec![item])
     }));
+    all.extend(closing::rules(details));
     let fixed = fixed(results);
     if !fixed.is_empty() {
         let run = details.agent_runs.last();
@@ -1133,6 +1137,9 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
         reruns: &details.ci_reruns,
+        waits_for_a_rule: details.waits_for_a_rule,
+        // They have a section of their own here.
+        left: &[],
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -1161,6 +1168,10 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) other_commits: Option<&'static str>,
     /// Each time that the user had its checks run again, if that was read.
     pub(crate) reruns: &'a [CiRerun],
+    /// Whether a rule can still drop the task because it was closed.
+    pub(crate) waits_for_a_rule: bool,
+    /// What the rules left to the user, unless that is shown elsewhere.
+    pub(crate) left: &'a [NotDropped],
     /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
@@ -1183,6 +1194,16 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
+        if known.waits_for_a_rule {
+            let issue = known.issue.filter(|issue| is_issue_read(issue, known.open));
+            let how = closing::how_to_drop(issue.is_some()).into_iter();
+            lines.extend(how.map(|line| (Plain, line)));
+            lines.push(blank());
+            for left in known.left {
+                lines.push((LineKind::Waits, one_line(&left.to_string())));
+                lines.push(blank());
+            }
+        }
         lines.extend(review_lines(status, known.other_commits, known.reruns));
         for comment in &status.comments {
             lines.push(blank());

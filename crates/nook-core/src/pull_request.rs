@@ -17,6 +17,7 @@
 //! twice.
 
 mod answer;
+pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
 mod job;
@@ -49,6 +50,9 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
+pub use closing::{
+    AppliedRule, CloseRule, Closing, NotDropped, RuleReport, WONTFIX, is_issue_read,
+};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request};
 pub(crate) use job::{Job, take_job_ends};
@@ -831,6 +835,8 @@ mod tests {
             pull_request_status: None,
             pull_request_unreachable: None,
             ci_reruns: Vec::new(),
+            closing_rules: Vec::new(),
+            waits_for_a_rule: false,
             push_failed: None,
             issue_write_failed: None,
             update_conflict: None,

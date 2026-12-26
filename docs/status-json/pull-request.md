@@ -61,6 +61,17 @@ An item of `ci_reruns`:
 | `asked_at_ms` | number | When, in milliseconds since 1970 in UTC. |
 | `refused` | object or null | What GitHub refused: the `runs`, and `why` in its words. Null if it refused nothing. |
 
+An item of `closing_rules`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `pull_request` | number | The pull request that was closed. |
+| `rule` | string | `label` if it has the label `nook: wontfix`, or `issue_not_planned` if the issue of the task was closed as not planned. There can be more rules later. |
+| `issue` | number | The issue. Only there for `issue_not_planned`. |
+| `by` | string or null | The login of who set the label or closed the issue. Null if GitHub does not say it. |
+| `at_ms` | number | When Nook did what the rule says, in milliseconds since 1970 in UTC. |
+| `not_dropped` | string or null | Why Nook left the task to a person, for people. Null if it dropped the task. |
+
 `pull_request_unreachable`:
 
 | Field | Type | Meaning |

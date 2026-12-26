@@ -9,7 +9,7 @@ use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown};
+use crate::worktree::{self, DropOutcome, DroppedBy, Ended, Outcome, Teardown};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -87,15 +87,17 @@ impl Scheduler {
         id: TaskId,
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
-        self.blocking(move |this| this.drop_now(&project, id, note))
+        let note = note.filter(|note| !note.trim().is_empty());
+        self.blocking(move |this| this.drop_now(&project, id, DroppedBy::User(note)))
             .await
     }
 
-    fn drop_now(
+    /// Does what [`Self::drop_task`] says, for the user or for a rule.
+    pub(super) fn drop_now(
         &self,
         project: &ProjectName,
         id: TaskId,
-        note: Option<String>,
+        by: DroppedBy,
     ) -> Result<Ended<DropOutcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
@@ -107,13 +109,12 @@ impl Scheduler {
             loaded: &loaded,
             teardown: self.teardown(project, id, &loaded),
         };
-        let note = note.filter(|note| !note.trim().is_empty());
         let dropped = {
             let _pause = QueuePause::new(self, project);
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
-            worktree::drop_task(&mut store, &place, id, note)
+            worktree::drop_task(&mut store, &place, id, by)
         };
         self.after_closing(project, dropped.is_ok());
         dropped

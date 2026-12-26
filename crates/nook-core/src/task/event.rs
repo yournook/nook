@@ -11,6 +11,7 @@ use crate::event::{Decision, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
+use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
 use crate::task::{TaskId, TaskState, TaskTitle};
 
@@ -130,6 +131,9 @@ pub struct StateChanged {
     /// that is finished says how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
+    /// The rule about its closed pull request that dropped the task, if one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<Box<AppliedRule>>,
 }
 
 /// Why nothing came of what an agent was told.
@@ -244,6 +248,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -284,6 +289,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -308,6 +314,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -335,6 +342,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -361,6 +369,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -387,6 +396,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -408,6 +418,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -429,6 +440,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -450,6 +462,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -476,6 +489,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -497,6 +511,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(
@@ -518,6 +533,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                 }),
             ),
             sample_recorded(

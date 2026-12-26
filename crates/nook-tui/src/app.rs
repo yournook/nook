@@ -987,6 +987,7 @@ mod tests {
                 unused: None,
                 failure: None,
                 auto_retry: false,
+                rule: None,
             }),
         })))
     }

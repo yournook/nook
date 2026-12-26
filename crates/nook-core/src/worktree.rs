@@ -69,7 +69,7 @@ pub(crate) use clean::{
 };
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{
-    HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,
+    DroppedBy, HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,
     why_drop_by_itself,
 };
 pub(crate) use gone::is_gone;

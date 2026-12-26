@@ -29,7 +29,7 @@ use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{
-    self, CiRerun, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+    self, CiRerun, Problem, PullRequestStatus, PullRequestUnreachable, Readiness, RuleReport,
 };
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
@@ -180,6 +180,13 @@ pub struct TaskDetails {
     /// Each time that somebody had the checks of the pull request run again, oldest first.
     #[serde(default)]
     pub ci_reruns: Vec<CiRerun>,
+    /// What the rules did about a closed pull request, oldest first.
+    #[serde(default)]
+    pub closing_rules: Vec<RuleReport>,
+    /// Whether a rule can still decide what becomes of the task, because its pull request was
+    /// closed.
+    #[serde(default)]
+    pub waits_for_a_rule: bool,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
@@ -618,6 +625,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         ci_reruns: history.ci_reruns,
+        closing_rules: history.closing_rules,
+        waits_for_a_rule: task.waits_for_a_rule(),
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),

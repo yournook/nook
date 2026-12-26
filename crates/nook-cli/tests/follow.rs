@@ -209,6 +209,50 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
 }
 
 #[test]
+fn a_label_on_a_closed_pull_request_drops_the_task_and_nook_says_who_set_it() {
+    let fixture = Fixture::new();
+    let (_stop, terminal) = fixture.open();
+    fixture.github.close(1);
+    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.send(b"P");
+    terminal.wait_for_text(LONG, "the pull request gets the label \"nook: wontfix\"");
+    let status = |args: &[&str]| {
+        let output = fixture.command(&[&["status", "1"], args].concat()).output();
+        stdout_of(&output.expect("nook should run"))
+    };
+    let json = || -> Value { serde_json::from_str(&status(&["--json"])).expect("it is JSON") };
+    assert_eq!(json()["task"]["waits_for_a_rule"], true);
+    assert_eq!(json()["task"]["closing_rules"], json!([]));
+
+    let labels = &[("nook: wontfix", Some("mika"))];
+    fixture.github.set_pull_request_labels(1, labels);
+    wait_until(LONG, || {
+        let task = fixture.task();
+        (task.state == TaskState::Dropped)
+            .then_some(())
+            .ok_or(task.reason)
+    });
+
+    let why = "PR #1 was closed, and it has the label \"nook: wontfix\" from mika";
+    let text = status(&[]);
+    assert!(
+        text.contains("\nrules about the closed pull request\n  "),
+        "{text}"
+    );
+    let line = format!(" ago  dropped by a rule: {why}\n");
+    assert!(text.contains(&line), "{text}");
+    let task = &json()["task"];
+    assert_eq!(task["reason"], format!("dropped by a rule: {why}"));
+    assert_eq!(task["waits_for_a_rule"], false);
+    let mut rule = task["closing_rules"][0].clone();
+    assert!(rule["at_ms"].take().is_u64(), "{task}");
+    let expected = json!({
+        "pull_request": 1, "rule": "label", "by": "mika", "at_ms": null, "not_dropped": null,
+    });
+    assert_eq!(rule, expected);
+}
+
+#[test]
 fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();

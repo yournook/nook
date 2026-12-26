@@ -1,0 +1,31 @@
+{
+  "type": "event",
+  "seq": 5,
+  "task": 7,
+  "recorded_at_ms": 1700000000005,
+  "kind": "not_dropped",
+  "data": {
+    "pull_request": 40,
+    "rule": "issue_not_planned",
+    "issue": 52,
+    "by": null,
+    "why": "GitHub does not say who closed it"
+  }
+}
+{
+  "type": "event",
+  "seq": 6,
+  "task": 7,
+  "recorded_at_ms": 1700000000006,
+  "kind": "state_changed",
+  "data": {
+    "from": "passed",
+    "to": "dropped",
+    "reason": "dropped by a rule",
+    "rule": {
+      "pull_request": 40,
+      "rule": "label",
+      "by": "mika"
+    }
+  }
+}

@@ -59,7 +59,7 @@ What happens on GitHub decides about the task:
 | On GitHub | A task that has not started | A task that has started |
 | --- | --- | --- |
 | The label is added | is created | |
-| The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change |
+| The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change. If its pull request is closed too, an issue that was closed as not planned [can drop it](closed-pull-requests.md) |
 | The title or the text changes | starts with the new text, or [is dropped](#an-issue-of-somebody-else) if somebody else wrote the issue. If you [changed its text yourself](prompt.md), it keeps yours, and Nook shows the change | goes on with the old one, and Nook shows the change |
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 | A [label for the priority](#labels-for-the-priority) is added or removed | gets the new priority | keeps its priority |
@@ -194,7 +194,7 @@ The issue says that a task waits for a person whenever the board has it under Ne
 
 - **If one of the two files says `false`, that counts.** So a repository cannot turn it on if `~/.nook/nook.toml` turns it off. `write_labels` does nothing without `write`.
 - It is for every task with an issue, also one that you started yourself. A task that was merged, cleaned, or dropped before you turned it on gets no comment. Every other one does, also an old one that is Passed or Failed.
-- **The comment has only the state, the reasons in words of Nook, and the link.** What the agent wrote, the names of files and checks, the logs, the diff, and errors are never in it. Look at the task for them.
+- **The comment has only the state, the reasons in words of Nook, and the link.** What the agent wrote, the names of files and checks, the logs, the diff, and errors are never in it. Look at the task for them. If [a rule about the closed pull request](closed-pull-requests.md) dropped the task, the comment says which one.
 - Nook looks once a minute, so a state that ends sooner may not be written.
 - Nook changes only the comment that it wrote for this task. If somebody deletes it, Nook writes another one when the state changes the next time. If the issue was deleted or moved to another repository, Nook writes nothing more for the task.
 - If the repository gets another name or owner on GitHub, Nook goes on with the same comment.

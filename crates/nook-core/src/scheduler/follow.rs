@@ -1,22 +1,24 @@
 //! Following the pull requests of the tasks on GitHub until they are merged.
 //!
-//! GitHub is asked for every open pull request of a project in one request, once per
-//! [`INTERVAL`] and after each push. Its request limit is therefore far away, however many
-//! tasks there are. While GitHub does not answer, it is asked less and less often, and the
-//! last answer stays. The same request asks for the [`issues`] of a project that wants
-//! them, which become tasks by their [`label`], and whose labels also give the tasks their
-//! [`priority`]. A project without them and without an open pull request asks for nothing.
+//! GitHub is asked for every open pull request of a project, and for every closed one that
+//! nobody has decided about, in one request, once per [`INTERVAL`] and after each push. Its
+//! request limit is therefore far away, however many tasks there are. While GitHub does not
+//! answer, it is asked less and less often, and the last answer stays. The same request asks for
+//! the [`issues`] of a project that wants them, which become tasks by their [`label`], and whose
+//! labels also give the tasks their [`priority`]. A project without them and without such a pull
+//! request asks for nothing.
 //!
 //! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
 //! the user is derived from the last answer, see
-//! [`problems`](crate::pull_request::problems). Only a merge changes the state of a task,
-//! which is then closed.
+//! [`problems`](crate::pull_request::problems). Only a merge and [a rule](closing) about a
+//! closed pull request change the state of a task, which is then closed.
 //!
 //! Nothing here is remembered over a restart but what is in the event store, and every
 //! step can be done again.
 
 mod answers;
 mod blockers;
+mod closing;
 mod issues;
 mod label;
 mod priority;
@@ -42,6 +44,7 @@ use crate::event::{Event, PullRequest};
 use crate::github::GitHub;
 use crate::private;
 use crate::project::{ProjectName, Registry};
+use crate::pull_request::closing::{self as rules, Asked};
 use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -264,7 +267,8 @@ impl Round<'_> {
             }
             let known = task.pull_request_status.as_ref();
             match known.map(|known| (known.state, &known.commit)) {
-                None | Some((PullRequestState::Open, _)) => {
+                Some((PullRequestState::Closed, _)) if !task.waits_for_a_rule() => {}
+                None | Some((PullRequestState::Open | PullRequestState::Closed, _)) => {
                     if let Some(repository) = pull_request::repository_with(&pull_request) {
                         let tasks = open.entry(repository).or_default();
                         tasks.push((task, pull_request));
@@ -274,7 +278,6 @@ impl Round<'_> {
                 Some((PullRequestState::Merged, merged)) => {
                     self.close(task.id, &pull_request, merged, None);
                 }
-                Some((PullRequestState::Closed, _)) => {}
             }
         }
         let _alone = self.scheduler.follow_issues_alone();
@@ -312,6 +315,11 @@ impl Round<'_> {
                 if parts.is_empty() {
                     break;
                 }
+                let closed = tasks.iter().filter_map(|(task, _)| Asked::of(task));
+                let closed: Vec<Asked> = closed.collect();
+                if !closed.is_empty() {
+                    parts.push(rules::ask(&closed));
+                }
                 let question = self.scheduler.new_question();
                 let mut answers = github.ask(&parts).map_err(detail_of);
                 if asks_for_issues && let Some(reading) = &mut reading {
@@ -320,12 +328,18 @@ impl Round<'_> {
                         Err(detail) => reading.fail(detail.clone()),
                     }
                 }
+                let verdicts = match &mut answers {
+                    Ok(answers) if !closed.is_empty() => rules::read(answers, &closed),
+                    // Why GitHub said nothing is told with the status.
+                    _ => Ok(Vec::new()),
+                };
                 if !numbers.is_empty() {
                     let statuses = answers.and_then(|mut answers| {
                         pull_request::read_statuses(&mut answers, &numbers).map_err(detail_of)
                     });
                     has_failed |= statuses.is_err();
                     self.take_statuses(&github, tasks, question, statuses, pace)?;
+                    self.follow_rules(tasks, verdicts)?;
                 }
             }
         }

@@ -29,6 +29,7 @@ use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::project::sample_stop;
 use crate::protocol::samples::queue::sample_turn;
 use crate::protocol::{Request, Response};
+use crate::pull_request::closing::samples::sample_reports;
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
@@ -177,6 +178,8 @@ fn sample_details() -> TaskDetails {
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
         ci_reruns: vec![sample_rerun()],
+        closing_rules: sample_reports(),
+        waits_for_a_rule: true,
         push_failed: Some(sample_push_failed()),
         issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,

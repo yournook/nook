@@ -23,7 +23,7 @@ use super::Issue;
 use crate::Error;
 use crate::event::SignalKind;
 use crate::github::{Failure, GitHub, Part, nullable, parse_url, query_value, unreadable};
-use crate::pull_request::{Problem, repository_with};
+use crate::pull_request::{CloseRule, Problem, repository_with};
 use crate::task::{Need, Task, TaskId, TaskState};
 
 /// A label that Nook sets on the issue of a task.
@@ -65,6 +65,16 @@ impl Change {
             (!needs.is_empty()).then_some(Label::NeedsReview)
         };
         let mut text = format!("**Nook, task {}:** {}", task.id, says(task.state));
+        if let Some(dropped) = &task.dropped_by {
+            text += match dropped.rule {
+                CloseRule::Label => {
+                    ", because the pull request was closed and has the label `nook: wontfix`"
+                }
+                CloseRule::IssueNotPlanned { .. } => {
+                    ", because the pull request and this issue were closed, the issue as not planned"
+                }
+            };
+        }
         if task.next_start().is_some() {
             text += ", and Nook starts it again by itself";
         }
@@ -595,11 +605,13 @@ mod tests {
     use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
     use crate::issue::Issue;
     use crate::issue::known::IssueRef;
+    use crate::pull_request::closing::samples::sample_label;
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status,
     };
     use crate::pull_request::{
-        Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+        AppliedRule, CloseRule, Mergeability, PullRequestCheckOutcome, PullRequestState,
+        PullRequestStatus,
     };
     use crate::queue::Turn;
     use crate::retry::auto::samples::will_be_retried;
@@ -642,6 +654,32 @@ mod tests {
             // Signals of an earlier run say nothing about these.
             let signals = [SignalKind::NoteLeft];
             assert_eq!(said(&task(state), &signals), (text.to_owned(), label));
+        }
+    }
+
+    #[test]
+    fn a_task_that_a_rule_dropped_names_the_rule_but_nobody() {
+        let label = sample_label();
+        let issue = AppliedRule {
+            rule: CloseRule::IssueNotPlanned { issue: 52 },
+            ..label.clone()
+        };
+        for (rule, why) in [
+            (
+                label,
+                "the pull request was closed and has the label `nook: wontfix`",
+            ),
+            (
+                issue,
+                "the pull request and this issue were closed, the issue as not planned",
+            ),
+        ] {
+            let dropped = Task {
+                dropped_by: Some(Box::new(rule)),
+                ..task(TaskState::Dropped)
+            };
+            let expected = format!("given up, because {why}");
+            assert_eq!(said(&dropped, &[]), (expected, None));
         }
     }
 

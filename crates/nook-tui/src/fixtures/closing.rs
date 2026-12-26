@@ -1,0 +1,133 @@
+//! Tasks whose pull request was closed without a merge, and what the rules did about them.
+
+use std::time::Duration;
+
+use nook_core::issue::Issue;
+use nook_core::pull_request::{
+    AppliedRule, CloseRule, Closing, NotDropped, PullRequestState, RuleReport,
+};
+use nook_core::task::{Task, TaskState};
+
+use super::*;
+use crate::app::App;
+use crate::theme::Scheme;
+
+/// That a rule about the closed pull request 40 applies.
+fn applies(rule: CloseRule, by: &str) -> AppliedRule {
+    AppliedRule {
+        pull_request: 40,
+        rule,
+        by: Some(by.to_owned()),
+    }
+}
+
+fn report(rule: AppliedRule, not_dropped: Option<&str>) -> RuleReport {
+    RuleReport {
+        rule,
+        at: now() - Duration::from_mins(5),
+        not_dropped: not_dropped.map(str::to_owned),
+    }
+}
+
+/// Task 12 from the issue 47 if `has_issue`, whose pull request was closed. Nobody has decided.
+fn closed_task(has_issue: bool) -> Task {
+    Task {
+        prompt: Some("Delete accounts never confirmed".to_owned()),
+        issue: has_issue.then(|| issue(47)),
+        closing: Some(Box::new(Closing::default())),
+        ..with_status(12, in_state(github(), PullRequestState::Closed), 60)
+    }
+}
+
+/// The details of `overview`, about which the rules did what `reports` say.
+fn details(
+    scheme: Scheme,
+    size: (u16, u16),
+    overview: &Task,
+    reports: Vec<RuleReport>,
+    keys: &str,
+) -> App {
+    let mut known = results(overview);
+    known.details.closing_rules = reports;
+    let mut app = app(scheme, vec![overview.clone()]);
+    render(&mut app, size.0, size.1);
+    if overview.state.is_closed() {
+        // Only the list of the closed tasks has it.
+        press_keys(&mut app, "v");
+    }
+    open(&mut app, known, &named);
+    press_keys(&mut app, keys);
+    app
+}
+
+pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let not_planned = || applies(CloseRule::IssueNotPlanned { issue: 47 }, "mika");
+    let why = "mika wrote the issue and has no rights in the repository";
+    let label = applies(CloseRule::Label, "noor");
+    let dropped = Task {
+        state: TaskState::Dropped,
+        reason: format!("dropped by a rule: {label}"),
+        closing: None,
+        dropped_by: Some(Box::new(label.clone())),
+        previous_state: Some(TaskState::Passed),
+        ..closed_task(true)
+    };
+    let of = |overview: &Task, reports, keys| details(scheme, size, overview, reports, keys);
+    let left = || vec![report(not_planned(), Some(why))];
+    let left_before = Task {
+        closing: Some(Box::new(Closing {
+            left: vec![NotDropped {
+                rule: not_planned(),
+                why: why.to_owned(),
+            }],
+        })),
+        ..closed_task(true)
+    };
+    vec![
+        // The details begin with the pull request, and what the rules did is above it.
+        ("closing-details", of(&closed_task(true), vec![], "")),
+        ("closing-no-issue", of(&closed_task(false), vec![], "")),
+        ("closing-left", of(&closed_task(true), left(), "k")),
+        ("closing-number", of(&closed_task(true), vec![], "P")),
+        ("closing-number-left", of(&left_before, left(), "P")),
+        (
+            "closing-dropped",
+            of(
+                &dropped,
+                [left(), vec![report(label, None)]].concat(),
+                "gjj",
+            ),
+        ),
+    ]
+}
+
+#[test]
+fn the_details_say_how_a_rule_drops_the_task_and_what_the_rules_did() {
+    crate::golden::golden_screens(&crate::golden::TWO, closing_screens);
+}
+
+#[test]
+fn nobody_is_told_how_to_let_a_rule_drop_a_task_that_it_cannot_drop() {
+    let by_label = "Nook drops the task by itself";
+    let by_issue = "closes its issue as not planned";
+    let shown = |overview: &Task| {
+        let app = &mut details(Scheme::Plain, (120, 34), overview, vec![], "P");
+        let text = text(&render(app, 120, 34));
+        [by_label, by_issue].map(|hint| text.contains(hint))
+    };
+    assert_eq!(shown(&closed_task(true)), [true, true]);
+    let decided = Task {
+        closing: None,
+        ..closed_task(true)
+    };
+    assert_eq!(shown(&decided), [false, false]);
+    // No rule reads an issue of another repository.
+    let elsewhere = Task {
+        issue: Some(Issue {
+            url: "https://github.com/yournook/other/issues/47".to_owned(),
+            ..issue(47)
+        }),
+        ..closed_task(true)
+    };
+    assert_eq!(shown(&elsewhere), [true, false]);
+}

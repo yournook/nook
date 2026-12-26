@@ -27,7 +27,9 @@ use crate::event::{
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, AppliedRule, Closing, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
 
@@ -373,6 +375,13 @@ pub struct Task {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
+    /// That its pull request was closed without a merge, until somebody decides what becomes of
+    /// the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<Box<Closing>>,
+    /// The rule about its closed pull request that dropped the task, while it is dropped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped_by: Option<Box<AppliedRule>>,
     /// The issue that the task was made from, as the agent gets it.
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
@@ -575,6 +584,8 @@ pub(crate) mod samples {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            closing: None,
+            dropped_by: None,
             interactive: false,
             talks: false,
             scope: Vec::new(),

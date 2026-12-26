@@ -40,6 +40,7 @@ mod activity;
 pub(crate) mod answers;
 mod asked;
 mod behind;
+mod closing;
 mod daemon;
 mod design;
 mod dialogs;
@@ -156,6 +157,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_status: None,
         pull_request_unreachable: None,
         push_failed: None,
+        closing: None,
+        dropped_by: None,
         issue: None,
         by_label: false,
         issue_change: IssueChange::default(),
@@ -400,6 +403,8 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
         ci_reruns: Vec::new(),
+        closing_rules: Vec::new(),
+        waits_for_a_rule: overview.waits_for_a_rule(),
         push_failed: overview.push_failed.clone(),
         issue_write_failed: None,
         issue: overview.issue.clone(),

@@ -36,6 +36,7 @@ mod at_once;
 mod away;
 mod branch;
 mod built_on;
+mod closing;
 mod earlier;
 mod end;
 mod fix;
@@ -742,10 +743,6 @@ async fn a_pull_request_that_was_closed_needs_the_user_and_can_be_opened_anew() 
     fixture.round().await;
 
     assert_eq!(fixture.problems(), ["was closed without a merge"]);
-    let requests = fixture.github.requests().len();
-    fixture.round().await;
-    assert_eq!(fixture.github.requests().len(), requests);
-
     assert!(fixture.task().commit_to_push().is_ok());
     fixture.push(id(1)).await;
     assert_eq!(fixture.task().pull_request.unwrap().number, 2);

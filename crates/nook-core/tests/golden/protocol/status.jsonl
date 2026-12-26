@@ -695,6 +695,24 @@
       "refused": null
     }
   ],
+  "closing_rules": [
+    {
+      "pull_request": 40,
+      "rule": "issue_not_planned",
+      "issue": 52,
+      "by": null,
+      "at_ms": 1700000000000,
+      "not_dropped": "GitHub does not say who closed it"
+    },
+    {
+      "pull_request": 40,
+      "rule": "label",
+      "by": "mika",
+      "at_ms": 1700000060000,
+      "not_dropped": null
+    }
+  ],
+  "waits_for_a_rule": true,
   "push_failed": {
     "commit": "c0ffee",
     "detail": "the repository has no remote",

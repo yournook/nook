@@ -427,6 +427,7 @@ impl StateChanged {
             unused: None,
             failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
             auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
+            rule: None,
         })
     }
 
@@ -438,6 +439,7 @@ impl StateChanged {
         Self {
             failure: stop.failure,
             auto_retry: false,
+            rule: None,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
             to: stop.to,

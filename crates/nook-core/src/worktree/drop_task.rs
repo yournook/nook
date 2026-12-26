@@ -22,7 +22,7 @@ use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::LeftOut};
-use crate::pull_request::PullRequestStatus;
+use crate::pull_request::{AppliedRule, PullRequestStatus};
 use crate::retry::Found;
 use crate::start::unrecorded;
 use crate::store::EventStore;
@@ -64,6 +64,15 @@ impl DropOutcome {
     }
 }
 
+/// Who drops a task, and why.
+#[derive(Debug, Clone)]
+pub(crate) enum DroppedBy {
+    /// The user, who may have said why.
+    User(Option<String>),
+    /// A rule about its closed pull request.
+    Rule(AppliedRule),
+}
+
 fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
@@ -84,8 +93,7 @@ pub(crate) struct Place<'a> {
 }
 
 /// Drops the task `id`: commits what is left in its worktree to its branch, runs the
-/// teardown, removes the worktree, and records `note`, or else that the user dropped it. The
-/// branch and the logs stay.
+/// teardown, removes the worktree, and records what `by` says. The branch and the logs stay.
 ///
 /// Ignored files are not committed and go with the worktree. The copies and links
 /// that nook put there are not committed either. If one of them holds something
@@ -96,15 +104,16 @@ pub(crate) struct Place<'a> {
 ///
 /// # Errors
 ///
-/// Fails if the state of the task does not allow it, if a file that nook copied into the
-/// worktree was edited, as [`History::find_worktree`] does, if nobody can tell whether the
-/// worktree is still there, if the changes cannot be committed, if the daemon stops during the
-/// teardown, and if git cannot remove the worktree.
+/// Fails if the state of the task does not allow it, if a person has decided meanwhile what
+/// becomes of a task that a rule drops, if a file that nook copied into the worktree was
+/// edited, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
+/// there, if the changes cannot be committed, if the daemon stops during the teardown, and if
+/// git cannot remove the worktree.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
     id: TaskId,
-    note: Option<String>,
+    by: DroppedBy,
 ) -> Result<Ended<DropOutcome>, Error> {
     // Held until the new state is recorded, as in `clean`, because the branch may
     // move.
@@ -117,14 +126,26 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
+    if let DroppedBy::Rule(rule) = &by
+        && !task.waits_for_a_rule_on(rule.pull_request)
+    {
+        return Err(Error::other(format!(
+            "somebody has decided about task {id} already"
+        )));
+    }
     let (outcome, problems) = if task.never_ran() {
         (DropOutcome::Cancelled, Problems::default())
     } else {
         close_worktree(store, place, &task)?
     };
+    let (note, rule) = match by {
+        DroppedBy::User(note) => (note, None),
+        DroppedBy::Rule(rule) => (Some(format!("dropped by a rule: {rule}")), Some(rule)),
+    };
     let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
     let details = outcome.saved().into_iter().chain(problems.details());
-    let change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
+    let mut change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
+    change.rule = rule.map(Box::new);
     let task = store.change_state(id, change)?;
     Ok(Ended::new(task, outcome, problems))
 }

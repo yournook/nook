@@ -410,6 +410,8 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         ci_reruns: _,
+        closing_rules: _,
+        waits_for_a_rule: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -597,8 +599,8 @@ fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
 }
 
-/// How the checks on GitHub ended that did not simply fail, and each time that they were run
-/// again, or nothing if there is none.
+/// What the rules did about a closed pull request, how the checks on GitHub ended that did not
+/// simply fail, and each time that they were run again, or nothing if there is none.
 fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
     let status = details.pull_request_status.as_ref();
     let checks = status.into_iter().flat_map(|status| &status.checks);
@@ -611,7 +613,16 @@ fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
             [ago, one_line(&rerun.describe(status))]
         })
         .collect();
+    let rules: Vec<_> = { details.closing_rules.iter() }
+        .map(|report| {
+            let ago = format!("{} ago", age(report.at, now));
+            [ago, one_line(&report.to_string())]
+        })
+        .collect();
     let mut text = String::new();
+    if !rules.is_empty() {
+        text += &section("rules about the closed pull request", &rules);
+    }
     if !ended.is_empty() {
         text += &section("checks on GitHub", &ended);
     }

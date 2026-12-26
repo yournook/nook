@@ -216,6 +216,8 @@ impl App {
                     readiness: overview.pull_request_readiness(),
                     other_commits: overview.about_other_commits(),
                     reruns: &[],
+                    waits_for_a_rule: overview.waits_for_a_rule(),
+                    left: { overview.closing.as_ref() }.map_or(&[], |closing| &closing.left),
                     issue: overview.issue.as_ref(),
                     branch: &overview.branch,
                     commits: 0,

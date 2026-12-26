@@ -264,6 +264,12 @@ impl Failure {
         self.path.len() <= 2
     }
 
+    /// Whether it is one whole field of the part, and neither the part nor something inside of
+    /// the field. The other fields are not affected then.
+    pub(crate) fn is_about_one_entry(&self) -> bool {
+        self.path.len() == 2
+    }
+
     /// Whether it is a whole entry that GitHub does not have, or hides from the login.
     pub(crate) fn is_a_missing_entry(&self) -> bool {
         self.is_about_a_whole_entry() && self.kind.as_deref() == Some("NOT_FOUND")

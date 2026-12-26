@@ -463,6 +463,7 @@ mod tests {
             unused: None,
             failure: None,
             auto_retry: false,
+            rule: None,
         };
         // Moving a closed task back may find its branch taken.
         let _ = store.change_state(id, change);
@@ -487,6 +488,7 @@ mod tests {
             unused: None,
             failure: None,
             auto_retry: false,
+            rule: None,
         };
         // As for any other move.
         let _ = store.change_state(id, change);
@@ -524,6 +526,7 @@ mod tests {
             unused: None,
             failure: None,
             auto_retry: false,
+            rule: None,
         };
         // As for any other move.
         let _ = store.change_state(id, change);

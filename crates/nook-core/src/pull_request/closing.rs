@@ -1,0 +1,416 @@
+//! What becomes of a task by a rule when its pull request was closed without a merge.
+//!
+//! The rules read only a label and how the issue of the task was closed, and never the words of
+//! anybody. A rule that applies drops the task as a person can. Everything that it cannot tell is
+//! for a person, as is a drop that was refused.
+//!
+//! [`Closing`] says that nobody has decided yet. It begins with the answer of GitHub that names
+//! the pull request as closed, and ends when it is open again, when another one takes its place,
+//! when the task is closed, and when a person lets the agent do the task again. A conversation or
+//! a recheck decides nothing.
+//!
+//! That a rule dropped a task is in the same event as the new state. So a daemon that is killed
+//! has either done both or none of it, and then the next one finds the label again.
+
+mod answer;
+
+use std::fmt::{self, Display, Formatter};
+use std::time::SystemTime;
+
+use serde::{Deserialize, Serialize};
+
+pub use self::answer::is_issue_read;
+pub(crate) use self::answer::{Asked, Verdict, Verdicts, ask, read};
+use super::{PullRequestState, PullRequestStatus};
+use crate::event::{Event, RecordedEvent, StateChanged, unix_millis};
+use crate::task::Task;
+
+/// The label on a closed pull request that drops its task.
+pub const WONTFIX: &str = "nook: wontfix";
+
+/// Why a rule applies to a closed pull request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppliedRule {
+    /// The number of the pull request.
+    pub pull_request: u64,
+    /// The rule.
+    #[serde(flatten)]
+    pub rule: CloseRule,
+    /// The login of who set the label or closed the issue, if GitHub says it.
+    pub by: Option<String>,
+}
+
+/// A rule about a pull request that was closed without a merge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum CloseRule {
+    /// The pull request has the label [`WONTFIX`].
+    Label,
+    /// The issue of the task was closed as not planned.
+    IssueNotPlanned {
+        /// Its number.
+        issue: u64,
+    },
+}
+
+impl Display for AppliedRule {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "PR #{} was closed, and ", self.pull_request)?;
+        match self.rule {
+            CloseRule::Label => write!(f, "it has the label \"{WONTFIX}\"")?,
+            CloseRule::IssueNotPlanned { issue } => {
+                write!(f, "issue #{issue} was closed as not planned")?;
+            }
+        }
+        match (&self.by, self.rule) {
+            (Some(by), CloseRule::Label) => write!(f, " from {by}"),
+            (Some(by), CloseRule::IssueNotPlanned { .. }) => write!(f, " by {by}"),
+            (None, _) => Ok(()),
+        }
+    }
+}
+
+/// The data of [`Event::NotDropped`](crate::event::Event::NotDropped). A rule would drop the
+/// task, but Nook left that to a person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotDropped {
+    /// The rule.
+    #[serde(flatten)]
+    pub rule: AppliedRule,
+    /// Why Nook did not drop the task.
+    pub why: String,
+}
+
+impl Display for NotDropped {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write_not_dropped(f, &self.rule, &self.why)
+    }
+}
+
+fn write_not_dropped(f: &mut Formatter<'_>, rule: &AppliedRule, why: &str) -> fmt::Result {
+    write!(f, "not dropped: {rule}, but {why}")
+}
+
+/// That the pull request of a task was closed without a merge, and nobody has decided yet what
+/// becomes of the task.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Closing {
+    /// What Nook left to a person, oldest first. None of these is tried again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<NotDropped>,
+}
+
+impl Closing {
+    /// Whether Nook left to a person already what `rule` says.
+    pub(crate) fn has_left(&self, rule: &AppliedRule) -> bool {
+        self.left.iter().any(|left| left.rule == *rule)
+    }
+}
+
+/// What a rule did about a closed pull request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleReport {
+    /// The rule.
+    #[serde(flatten)]
+    pub rule: AppliedRule,
+    /// When, in milliseconds since the epoch.
+    #[serde(rename = "at_ms", with = "unix_millis")]
+    pub at: SystemTime,
+    /// Why Nook did not drop the task, or `None` if it did.
+    pub not_dropped: Option<String>,
+}
+
+impl RuleReport {
+    /// What `recorded` says about a rule, if it does.
+    pub(crate) fn of(recorded: &RecordedEvent) -> Option<Self> {
+        let (rule, not_dropped) = match &recorded.event {
+            Event::StateChanged(change) => (change.rule.as_deref()?, None),
+            Event::NotDropped(left) => (&left.rule, Some(left.why.clone())),
+            _ => return None,
+        };
+        Some(Self {
+            rule: rule.clone(),
+            at: recorded.recorded_at,
+            not_dropped,
+        })
+    }
+}
+
+impl Display for RuleReport {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match &self.not_dropped {
+            None => write!(f, "dropped by a rule: {}", self.rule),
+            Some(why) => write_not_dropped(f, &self.rule, why),
+        }
+    }
+}
+
+impl Task {
+    /// Whether its pull request was closed, nobody has decided yet what becomes of the task, and
+    /// nothing runs in it. As long as that is so, Nook looks for a rule that decides.
+    #[must_use]
+    pub fn waits_for_a_rule(&self) -> bool {
+        self.closing.is_some() && self.state.is_finished()
+    }
+
+    /// Whether that is so because of the pull request `number`.
+    pub(crate) fn waits_for_a_rule_on(&self, number: u64) -> bool {
+        let is_it = { self.pull_request.as_ref() }.is_some_and(|known| known.number == number);
+        is_it && self.waits_for_a_rule()
+    }
+
+    /// Takes in the `status` that GitHub said, before it takes the place of the last one.
+    pub(crate) fn note_closing(&mut self, status: &PullRequestStatus) {
+        let was_closed = { self.pull_request_status.as_ref() }
+            .is_some_and(|known| known.state == PullRequestState::Closed);
+        if status.state != PullRequestState::Closed {
+            self.closing = None;
+        } else if !was_closed {
+            self.closing = Some(Box::default());
+        }
+    }
+
+    /// Ends the wait for a rule if `change` decides what becomes of the task.
+    pub(crate) fn end_closing(&mut self, change: &StateChanged) {
+        let does_it_again =
+            change.retry.is_some() && !change.starts_conversation() && !change.auto_retry;
+        if change.to.is_closed() || does_it_again {
+            self.closing = None;
+        }
+    }
+
+    /// Takes in what Nook left to a person.
+    pub(crate) fn note_not_dropped(&mut self, left: &NotDropped) {
+        if let Some(closing) = &mut self.closing {
+            closing.left.push(left.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use super::{AppliedRule, CloseRule, NotDropped, RuleReport};
+    use crate::event::{Event, StateChanged};
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+    use crate::task::TaskState;
+    use crate::transition::Trigger;
+
+    pub(crate) fn sample_label() -> AppliedRule {
+        AppliedRule {
+            pull_request: 40,
+            rule: CloseRule::Label,
+            by: Some("mika".to_owned()),
+        }
+    }
+
+    pub(crate) fn sample_not_dropped() -> NotDropped {
+        NotDropped {
+            rule: AppliedRule {
+                rule: CloseRule::IssueNotPlanned { issue: 52 },
+                by: None,
+                ..sample_label()
+            },
+            why: "GitHub does not say who closed it".to_owned(),
+        }
+    }
+
+    pub(crate) fn sample_reports() -> Vec<RuleReport> {
+        let NotDropped { rule, why } = sample_not_dropped();
+        let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds);
+        vec![
+            RuleReport {
+                rule,
+                at: at(0),
+                not_dropped: Some(why),
+            },
+            RuleReport {
+                rule: sample_label(),
+                at: at(60),
+                not_dropped: None,
+            },
+        ]
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        let why = "dropped by a rule".to_owned();
+        let mut dropped = StateChanged::new(TaskState::Passed, Trigger::Drop, why).unwrap();
+        dropped.rule = Some(Box::new(sample_label()));
+        vec![
+            sample_recorded(5, Event::NotDropped(sample_not_dropped())),
+            sample_recorded(6, Event::StateChanged(dropped)),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use super::samples::{sample_label, sample_not_dropped};
+    use super::{Closing, PullRequestState, PullRequestStatus};
+    use crate::event::{Event, PullRequest, RecordedEvent, Retry, StateChanged};
+    use crate::pull_request::event::samples::{sample_pull_request, sample_status};
+    use crate::task::samples::task;
+    use crate::task::{Task, TaskState};
+    use crate::transition::Trigger;
+
+    fn after(task: &Task, event: Event) -> Task {
+        let recorded = RecordedEvent {
+            seq: 9,
+            task: task.id,
+            recorded_at: UNIX_EPOCH,
+            event,
+        };
+        Task::after(Some(task.clone()), &recorded).unwrap()
+    }
+
+    fn told(task: &Task, state: PullRequestState) -> Task {
+        let status = PullRequestStatus {
+            state,
+            ..sample_status()
+        };
+        after(task, Event::PullRequestObserved(Box::new(status)))
+    }
+
+    /// A task in `state` whose pull request was closed.
+    fn closed(state: TaskState) -> Task {
+        let open = Event::PullRequestRecorded(sample_pull_request());
+        told(&after(&task(state), open), PullRequestState::Closed)
+    }
+
+    fn retry(interactive: bool) -> Retry {
+        Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive,
+            fix: Vec::new(),
+        }
+    }
+
+    fn changed(task: &Task, trigger: Trigger, retry: Option<Retry>) -> Task {
+        let mut change = StateChanged::new(task.state, trigger, "why".to_owned()).unwrap();
+        change.retry = retry;
+        after(task, Event::StateChanged(change))
+    }
+
+    #[test]
+    fn a_task_waits_for_a_rule_from_the_close_until_the_pull_request_is_open_again() {
+        let recorded = Event::PullRequestRecorded(sample_pull_request());
+        let open = told(
+            &after(&task(TaskState::Passed), recorded),
+            PullRequestState::Open,
+        );
+        assert!(!open.waits_for_a_rule());
+
+        let closed = told(&open, PullRequestState::Closed);
+        assert!(closed.waits_for_a_rule());
+        assert!(closed.waits_for_a_rule_on(40));
+        assert!(!closed.waits_for_a_rule_on(41));
+
+        for state in [PullRequestState::Open, PullRequestState::Merged] {
+            assert!(!told(&closed, state).waits_for_a_rule(), "{state:?}");
+        }
+    }
+
+    #[test]
+    fn another_pull_request_ends_the_wait_and_a_later_close_begins_a_new_one() {
+        let left = after(
+            &closed(TaskState::Passed),
+            Event::NotDropped(sample_not_dropped()),
+        );
+        let another = PullRequest {
+            number: 41,
+            ..sample_pull_request()
+        };
+        let another = after(&left, Event::PullRequestRecorded(another));
+        assert_eq!(another.closing, None);
+
+        let closed = told(&another, PullRequestState::Closed);
+        assert_eq!(closed.closing.as_deref(), Some(&Closing::default()));
+    }
+
+    #[test]
+    fn what_was_left_to_a_person_stays_when_github_says_something_new() {
+        let left = after(
+            &closed(TaskState::Passed),
+            Event::NotDropped(sample_not_dropped()),
+        );
+        let told = told(&left, PullRequestState::Closed);
+        let expected = Closing {
+            left: vec![sample_not_dropped()],
+        };
+        assert_eq!(told.closing.as_deref(), Some(&expected));
+    }
+
+    #[test]
+    fn only_a_person_who_has_it_done_again_or_closes_it_ends_the_wait() {
+        let passed = closed(TaskState::Passed);
+        for trigger in [Trigger::Fix, Trigger::FixAtLimit] {
+            let again = changed(&passed, trigger, Some(retry(false)));
+            assert_eq!(again.closing, None, "{trigger:?}");
+            // The label can still be there when that run ends.
+            let told = told(&again, PullRequestState::Closed);
+            assert_eq!(told.closing, None, "{trigger:?}");
+        }
+        assert_eq!(changed(&passed, Trigger::Drop, None).closing, None);
+
+        let failed = closed(TaskState::Failed);
+        let by_nook = changed(&failed, Trigger::AutoRetry, Some(retry(false)));
+        assert!(by_nook.closing.is_some());
+        // Nothing decides about a task in which something runs.
+        assert!(!by_nook.waits_for_a_rule());
+    }
+
+    #[test]
+    fn a_task_names_the_rule_only_while_it_is_dropped_by_it() {
+        let mut change =
+            StateChanged::new(TaskState::Passed, Trigger::Drop, "why".to_owned()).unwrap();
+        change.rule = Some(Box::new(sample_label()));
+        let dropped = after(&closed(TaskState::Passed), Event::StateChanged(change));
+        assert_eq!(dropped.dropped_by.as_deref(), Some(&sample_label()));
+        let again = changed(&dropped, Trigger::Retry, Some(retry(false)));
+        assert_eq!(again.dropped_by, None);
+    }
+
+    #[test]
+    fn a_conversation_and_a_recheck_decide_nothing() {
+        let passed = closed(TaskState::Passed);
+        let talks = changed(&passed, Trigger::Talk, Some(retry(true)));
+        assert!(talks.closing.is_some());
+        assert!(!talks.waits_for_a_rule());
+
+        let checked = changed(&closed(TaskState::Failed), Trigger::Recheck, None);
+        assert!(checked.closing.is_some());
+    }
+
+    #[test]
+    fn a_task_whose_pull_request_is_open_has_nothing_to_leave() {
+        let open = after(
+            &task(TaskState::Passed),
+            Event::PullRequestRecorded(sample_pull_request()),
+        );
+        let after = after(&open, Event::NotDropped(sample_not_dropped()));
+        assert_eq!(after.closing, None);
+    }
+
+    #[test]
+    fn a_rule_names_what_was_done_and_by_whom() {
+        assert_eq!(
+            sample_label().to_string(),
+            "PR #40 was closed, and it has the label \"nook: wontfix\" from mika"
+        );
+        let mut issue = sample_not_dropped().rule;
+        assert_eq!(
+            issue.to_string(),
+            "PR #40 was closed, and issue #52 was closed as not planned"
+        );
+        issue.by = Some("noor".to_owned());
+        assert_eq!(
+            issue.to_string(),
+            "PR #40 was closed, and issue #52 was closed as not planned by noor"
+        );
+    }
+}

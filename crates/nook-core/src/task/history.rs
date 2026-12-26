@@ -23,7 +23,7 @@ use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::pull_request::CiRerun;
+use crate::pull_request::{CiRerun, RuleReport};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -116,6 +116,8 @@ pub(crate) struct History {
     pub(crate) replaces_closed: bool,
     /// Each time that somebody had the checks of the pull request run again, oldest first.
     pub(crate) ci_reruns: Vec<CiRerun>,
+    /// What the rules did about a closed pull request, oldest first.
+    pub(crate) closing_rules: Vec<RuleReport>,
     conversations: Conversations,
     /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
     pub(crate) undelivered: Undelivered,
@@ -258,6 +260,7 @@ impl History {
                     refused: None,
                 });
             }
+            history.closing_rules.extend(RuleReport::of(&recorded));
             history.apply(recorded.event);
         }
         history
@@ -362,8 +365,9 @@ impl History {
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
             Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
             Event::ChecksNotRunAgain(refused) => self.refuse_rerun(refused),
-            // `read` takes the first one in, with its time.
+            // `read` takes the first two in, with their times.
             Event::ChecksRunAgain(_)
+            | Event::NotDropped(_)
             | Event::CheckWaiting(_)
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)

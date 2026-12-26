@@ -8,7 +8,7 @@
 //! branch moves until the index is there too. Whoever opens the worktree brings the index up to
 //! date first, or fails. Nothing else has to know that the branch moved.
 
-use std::fs::OpenOptions;
+use std::fs::{File, OpenOptions};
 use std::io::Write as _;
 use std::path::PathBuf;
 
@@ -17,7 +17,8 @@ use super::{TaskGit, file_error, read_if_exists, remove};
 use crate::Error;
 use crate::error::describe;
 
-/// The note, in the Git directory of the worktree. It has the commit that the index is from.
+/// The note, in the Git directory of the worktree. It has the commit that the index is from, and the
+/// one that the branch moves to.
 const NOTE: &str = "nook-index-is-from";
 
 impl TaskGit {
@@ -33,7 +34,7 @@ impl TaskGit {
         self.read_to_replace(&Expected::default())?;
         // Otherwise git takes every file for changed, because it does not know their times.
         self.git(["update-index", "-q", "--refresh"]).succeeds()?;
-        self.note_old_index()?;
+        self.note_old_index(commit)?;
         let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
         self.git(merge).args([commit]).run()?;
         self.publish_index().map_err(|error| is_old(&error))?;
@@ -52,9 +53,10 @@ impl TaskGit {
         let Some(content) = read_if_exists(&note)? else {
             return Ok(());
         };
-        // The branch did not move yet if the note is not whole.
-        if let Some(old) = noted(&content)
-            && self.head()? != old
+        // The branch did not move yet if the note is not whole. It did not either if Git refused to
+        // move it, also if somebody has made a commit since.
+        if let Some((old, new)) = noted(&content)
+            && self.head_contains(new)?
         {
             self.bring_index_from(old).map_err(|error| is_old(&error))?;
         }
@@ -65,14 +67,24 @@ impl TaskGit {
         self.git_dir.join(NOTE)
     }
 
-    /// Writes the note. If this fails, the branch must not move.
-    fn note_old_index(&self) -> Result<(), Error> {
+    fn head_contains(&self, commit: &str) -> Result<bool, Error> {
+        self.git(["merge-base", "--is-ancestor", commit, "HEAD"])
+            .succeeds()
+    }
+
+    /// Writes the note before the branch moves to `new`. If this fails, the branch must not move.
+    fn note_old_index(&self, new: &str) -> Result<(), Error> {
         let (note, head) = (self.note(), self.head()?);
         // Made anew, so that a link in its place is not followed.
         remove(&note)?;
         let file = OpenOptions::new().write(true).create_new(true).open(&note);
-        file.and_then(|mut file| file.write_all(format!("{head}\n").as_bytes()))
-            .map_err(|error| file_error(&note, &error))
+        let written = file.and_then(|mut file| {
+            file.write_all(format!("{head} {new}\n").as_bytes())?;
+            // Otherwise the branch could have moved after a power failure, and no note says so.
+            file.sync_all()?;
+            File::open(&self.git_dir)?.sync_all()
+        });
+        written.map_err(|error| file_error(&note, &error))
     }
 
     /// Changes each file in the index of the worktree itself that is as in the commit `old` to what
@@ -93,12 +105,13 @@ impl TaskGit {
     }
 }
 
-/// The commit that the `content` of a note names, if it is whole.
-fn noted(content: &[u8]) -> Option<&str> {
-    let commit = str::from_utf8(content).ok()?.strip_suffix('\n')?;
+/// The two commits that the `content` of a note names, if it is whole.
+fn noted(content: &[u8]) -> Option<(&str, &str)> {
+    let commits = str::from_utf8(content).ok()?.strip_suffix('\n')?;
     // An agent can write one too, and Git must not take it for an option.
-    let is_other = commit.contains(|letter: char| !letter.is_ascii_hexdigit());
-    (!commit.is_empty() && !is_other).then_some(commit)
+    let is_commit = |it: &str| !it.is_empty() && it.chars().all(|it| it.is_ascii_hexdigit());
+    let (old, new) = commits.split_once(' ')?;
+    (is_commit(old) && is_commit(new)).then_some((old, new))
 }
 
 fn is_old(why: &Error) -> Error {
@@ -198,7 +211,8 @@ mod tests {
         assert!(!fixture.home.path().join("index.own").exists());
 
         // The daemon can also end between the index and the note.
-        fs::write(fixture.in_git_dir(NOTE), format!("{}\n", fixture.old)).unwrap();
+        let note = format!("{} {}\n", fixture.old, fixture.newer);
+        fs::write(fixture.in_git_dir(NOTE), note).unwrap();
         fixture.open().unwrap();
         assert_eq!(fixture.status(), "M  mine");
         assert!(!fixture.in_git_dir(NOTE).exists());
@@ -254,12 +268,44 @@ mod tests {
         assert!(!fixture.in_git_dir(NOTE).exists());
     }
 
+    /// Its index is not old, although `HEAD` is another commit than before.
+    #[test]
+    fn a_commit_after_git_refused_to_move_the_branch_is_not_the_move() {
+        let fixture = Fixture::new();
+        fixture.repo.set_user().write("new", "mine\n");
+        fixture.open().unwrap().move_to(&fixture.newer).unwrap_err();
+        fixture.repo.git(&["add", "new"]);
+        fixture
+            .repo
+            .git(&["commit", "--quiet", "--message", "mine"]);
+        // Two changes that the move would have refused, or taken back.
+        fixture.repo.write("new", "more\n").git(&["add", "new"]);
+        fixture.repo.git(&["rm", "--quiet", "--cached", "mine"]);
+        let staged = fixture.status();
+
+        fixture.open().unwrap();
+
+        assert_eq!(fixture.status(), staged);
+        assert!(!fixture.in_git_dir(NOTE).exists());
+    }
+
     #[test]
     fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
         let fixture = Fixture::new();
         fixture.move_without_index();
         let stale = fixture.status();
-        for content in ["", "\n", &fixture.old, "--help\n", "HEAD^\n", "\u{e9}\n"] {
+        let Fixture { old, newer, .. } = &fixture;
+        for content in [
+            "",
+            "\n",
+            &format!("{old}\n"),
+            &format!("{old} \n"),
+            &format!(" {newer}\n"),
+            &format!("{old} {newer}"),
+            &format!("--help {newer}\n"),
+            &format!("{old} HEAD\n"),
+            &format!("{old} {newer} \u{e9}\n"),
+        ] {
             fs::write(fixture.in_git_dir(NOTE), content).unwrap();
             fixture.open().unwrap();
             assert_eq!(fixture.status(), stale, "{content:?}");

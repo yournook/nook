@@ -107,6 +107,11 @@ pub struct Closing {
 }
 
 impl Closing {
+    /// Whether a drop was refused, whatever the rule.
+    pub(crate) fn was_refused(&self) -> bool {
+        self.left.iter().any(|left| left.refused)
+    }
+
     /// Whether the drop for `rule` was refused.
     fn has_refused(&self, rule: CloseRule) -> bool {
         { self.left.iter() }.any(|left| left.refused && left.rule.rule == rule)
@@ -243,6 +248,10 @@ impl Task {
     pub(crate) fn note_not_dropped(&mut self, left: &NotDropped) {
         if let Some(closing) = &mut self.closing {
             closing.left.push(left.clone());
+            if left.refused {
+                // Nook does not try that start again.
+                self.start_failed = None;
+            }
         }
     }
 }

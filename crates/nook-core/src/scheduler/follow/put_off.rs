@@ -15,7 +15,7 @@ use crate::error::describe;
 use crate::event::NotDropped;
 use crate::project::ProjectName;
 use crate::protocol::RulePutOff;
-use crate::pull_request::AppliedRule;
+use crate::pull_request::{AppliedRule, CloseRule};
 use crate::scheduler::Scheduler;
 use crate::task::TaskId;
 
@@ -28,8 +28,8 @@ pub(crate) struct PutOffs(HashMap<(ProjectName, TaskId), PutOff>);
 pub(in crate::scheduler) struct PutOff {
     /// What GitHub could not read.
     pub(super) unread: Option<String>,
-    /// Whether a rule asked for a drop that has not been done, also if none was tried yet.
-    is_asked: bool,
+    /// What asked for a drop that has not been done, also if none was tried yet.
+    asked: Option<AppliedRule>,
     /// The drop that did not work.
     drop: Option<DropPutOff>,
     /// The refusal that could not be recorded.
@@ -104,8 +104,17 @@ impl PutOff {
     /// Notes that `rule` asks for a drop now. What is known about a drop for another one, or for
     /// the same one because of somebody else, says nothing about that.
     pub(super) fn is_asked_by(&mut self, rule: &AppliedRule) {
-        self.is_asked = true;
+        self.asked = Some(rule.clone());
         self.drop.take_if(|drop| drop.rule != *rule);
+    }
+
+    /// Notes that no rule asks for a drop now, but that GitHub could not read how the issue was
+    /// closed. That may still ask for the drop that it asked for before.
+    pub(super) fn may_be_asked_by_issue(&mut self) {
+        let asked = self.asked.as_ref().map(|asked| asked.rule);
+        if !matches!(asked, Some(CloseRule::IssueNotPlanned { .. })) {
+            self.forget_drop();
+        }
     }
 
     /// How often in a row the drop was put off, if it is to be tried in this round.
@@ -168,7 +177,7 @@ impl PutOff {
     /// Forgets the drop, because it was done or because no rule asks for it now.
     pub(super) fn forget_drop(&mut self) {
         self.drop = None;
-        self.is_asked = false;
+        self.asked = None;
     }
 }
 
@@ -205,11 +214,22 @@ impl Scheduler {
         refused.collect()
     }
 
-    /// Whether a rule asked for the drop of the task `id`, which is still to be done.
-    pub(in crate::scheduler) fn is_to_be_dropped(&self, project: &ProjectName, id: TaskId) -> bool {
-        let put_offs = self.0.put_offs.borrow();
-        let put_off = put_offs.0.get(&(project.clone(), id));
-        put_off.is_some_and(|put_off| put_off.is_asked)
+    /// Whether a rule about its closed pull request comes before what Nook would start by itself in
+    /// the task `id`: one asked for a drop that is still to be done or that was refused, or this
+    /// daemon has not heard yet whether one does.
+    pub(in crate::scheduler) fn is_to_be_dropped(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+    ) -> Result<bool, Error> {
+        {
+            let put_offs = self.0.put_offs.borrow();
+            if let Some(put_off) = put_offs.0.get(&(project.clone(), id)) {
+                return Ok(put_off.asked.is_some() || put_off.refused.is_some());
+            }
+        }
+        // The first answer about it makes an entry. Nobody asks about any other task.
+        Ok(self.open_store(project)?.task(id)?.waits_for_a_rule())
     }
 
     /// Why no rule has decided about the task `id` yet, if something is in the way that Nook
@@ -231,8 +251,8 @@ impl Scheduler {
 #[cfg(test)]
 mod tests {
     use super::PutOff;
-    use crate::pull_request::AppliedRule;
-    use crate::pull_request::closing::samples::sample_label;
+    use crate::pull_request::closing::samples::{sample_label, sample_not_dropped};
+    use crate::pull_request::{AppliedRule, CloseRule};
 
     /// The rounds of 30 in which a drop that never works is tried.
     #[test]
@@ -266,6 +286,19 @@ mod tests {
         put_off.fail(sample_label(), "the disk is full");
         assert_eq!(put_off.turn(), Some(31));
         assert!(says(&put_off, "tries again: the disk is full"));
+    }
+
+    #[test]
+    fn a_drop_for_the_issue_stays_put_off_while_the_issue_cannot_be_read() {
+        let by_issue = sample_not_dropped().rule;
+        assert!(matches!(by_issue.rule, CloseRule::IssueNotPlanned { .. }));
+        for (rule, stays) in [(by_issue, true), (sample_label(), false)] {
+            let mut put_off = PutOff::default();
+            put_off.fail(rule.clone(), "the disk is full");
+            put_off.may_be_asked_by_issue();
+            assert_eq!(put_off.why().is_some(), stays, "{rule}");
+            assert_eq!(put_off.asked.is_some(), stays, "{rule}");
+        }
     }
 
     #[test]

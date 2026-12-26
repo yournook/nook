@@ -148,6 +148,7 @@ impl Round<'_> {
             put_off.unread = unread;
             match &next {
                 Some(Verdict::Drop(rule)) => put_off.is_asked_by(rule),
+                None if put_off.unread.is_some() => put_off.may_be_asked_by_issue(),
                 _ => put_off.forget_drop(),
             }
             put_off.turn()

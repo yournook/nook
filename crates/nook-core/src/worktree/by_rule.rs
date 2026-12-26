@@ -15,11 +15,11 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::clean::{NOT_ITS_WORKTREE, branch_commit, is_locked, not_removed};
+use super::clean::{NOT_ITS_WORKTREE, branch_commit, is_listed, is_locked, not_removed};
 use super::drop_task::{
     DropOutcome, Place, There, give_up, short, untouched_copies, what_is_there,
 };
-use super::inventory::{Inventory, check_staged_in_gone};
+use super::inventory::{Inventory, check_gone};
 use super::protocol::Ended;
 use super::teardown::{IS_LOCKED, check_not_kept};
 use crate::Error;
@@ -84,7 +84,17 @@ fn with_new_commit(repo: &Path, task: &Task, before: Option<&str>, error: Error)
 fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> Result<(), Error> {
     let history = unrecorded::complete(store, place.repo, task)?;
     let base_commit = match what_is_there(place.repo, task, &history)? {
-        There::Nothing => return Ok(()),
+        There::Nothing => {
+            // Git can still have what was staged or committed there, and that is not known to be of
+            // the task.
+            if is_listed(place.repo, &task.worktree)? {
+                let why = "its files are gone, and it was not on the branch of the task, so nobody \
+                           can tell whether Git has something of it that is nowhere else; drop the \
+                           task yourself if you need nothing of it";
+                return Err(Error::refused(not_removed(&task.worktree, why).to_string()));
+            }
+            return Ok(());
+        }
         // Nobody can tell what is not committed in it, and the task would be closed all the same.
         There::Forgotten(left) => return Err(Error::refused(left)),
         There::OnlyInGit => {
@@ -92,7 +102,7 @@ fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> R
                 let why = not_removed(&task.worktree, IS_LOCKED);
                 return Err(Error::refused(why.to_string()));
             }
-            return check_staged_in_gone(place.repo, &task.worktree);
+            return check_gone(place.repo, &task.worktree, &task.branch);
         }
         There::Worktree => history.base_commit.as_deref(),
     };
@@ -192,6 +202,7 @@ fn try_commit(
     check_kept(git, place, task, history, &submodules)?;
     let inventory = Inventory {
         git,
+        branch: &task.branch,
         tree: &tree,
         placed: history.placed.as_ref(),
         left_out: &left_out,

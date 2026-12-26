@@ -8,8 +8,9 @@
 //! has to know it. It is tried again after a while, at most [`FOLLOW_INTERVAL`]: no error says for
 //! sure that it stays, and a `nook.toml` that is being edited must not end the retries of a task.
 //!
-//! A task that [a rule](crate::pull_request::closing) is about to drop does not start either. If the
-//! rule asks for that no more, the next look finds the task still due.
+//! A task that [a rule](crate::pull_request::closing) is about to drop does not start either, nor
+//! one of which this daemon has not heard yet whether a rule drops it. If no rule asks for that, the
+//! next look finds the task still due.
 //!
 //! The due tasks of a project start one after the other, so nothing here waits for a single one of
 //! them. The last run of one can hang, for example on a disk that does not answer.
@@ -138,9 +139,18 @@ impl Scheduler {
         planned: NextStart,
         now: SystemTime,
     ) {
-        if self.is_to_be_dropped(project, id) {
-            tracing::debug!(task = %id, "a rule drops the task, so it does not start by itself");
-            return;
+        match self.is_to_be_dropped(project, id) {
+            Ok(false) => {}
+            Ok(true) => {
+                tracing::debug!(task = %id, "a rule may drop the task, so it does not start");
+                return;
+            }
+            Err(error) => {
+                // The next look asks again. Without the store, nothing could be recorded either.
+                let error = describe(&error);
+                tracing::warn!(task = %id, error, "could not tell whether a rule drops the task");
+                return;
+            }
         }
         let started = self.run_again_if_over(project, id, |task, history, _, config| {
             if task.planned_start() != Some(planned) {

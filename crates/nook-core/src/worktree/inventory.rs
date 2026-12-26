@@ -6,6 +6,7 @@
 //! | What is there | It may go if |
 //! |---|---|
 //! | Something staged | `HEAD` or the commit of the drop has it as it is staged, whether Git ignores it or not |
+//! | A commit that was checked out | something that stays leads to it, see [`commits`] |
 //! | A file that Git does not ignore | the commit has it, or Nook or the setup made it and it is as recorded |
 //! | A copy of Nook | it is as recorded, also if Git ignores it, see [`untouched_copies`](super::drop_task::untouched_copies) |
 //! | A repository | it is a submodule, or the setup made it, and nothing in it would be lost, see [`submodules`] |
@@ -22,6 +23,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::clean::{can_be_read, check_nothing_remains, not_removed};
+use super::commits;
 use super::entry::git_dir_of;
 use super::rest::Keeper;
 use super::submodules::{self, entries_in};
@@ -29,7 +31,7 @@ use crate::Error;
 use crate::event::WorktreePrepared;
 use crate::git::{git, listed};
 use crate::prepared::made::LeftOut;
-use crate::task_git::{TaskGit, file_error, read_if_exists};
+use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 
 /// What a repository has directly in it, also one without files of its own.
 const PARTS: [&str; 3] = ["HEAD", "objects", "refs"];
@@ -38,6 +40,8 @@ const PARTS: [&str; 3] = ["HEAD", "objects", "refs"];
 #[derive(Debug)]
 pub(super) struct Inventory<'a> {
     pub(super) git: &'a TaskGit,
+    /// The branch of the task.
+    pub(super) branch: &'a str,
     /// The tree that the commit of the drop would have.
     pub(super) tree: &'a str,
     pub(super) placed: Option<&'a WorktreePrepared>,
@@ -56,6 +60,8 @@ impl Inventory<'_> {
     /// nobody can tell now.
     pub(super) fn check(&self, submodules: Vec<PathBuf>) -> Result<(), Error> {
         self.check_staged()?;
+        let dirs = [self.git.git_dir(), self.git.common_dir()];
+        check_commits(self.git.worktree(), dirs, self.branch)?;
         // First, because Git takes the files of a repository that it cannot read now for those of
         // the worktree, and the search would not know the submodules in it.
         let made = self.check_made_repositories()?;
@@ -76,8 +82,8 @@ impl Inventory<'_> {
         if lost.is_empty() {
             return Ok(());
         }
-        let why = "what is only staged would be lost, because the files are not as they are \
-                   staged, or Git ignores them; commit it, or unstage it if you do not need it";
+        let why = "what is only staged would be lost, because the commit of a drop would not have \
+                   it as it is staged; commit it, or unstage it if you do not need it";
         Err(self.refused(why, lost))
     }
 
@@ -115,7 +121,11 @@ impl Inventory<'_> {
             }
         }
         for repository in &made {
-            let changes = self.git.uncommitted_in_repository(repository)?;
+            let Some(changes) = self.git.uncommitted_in_repository(repository)? else {
+                let why = "the setup made this repository, and nothing is committed in it, so \
+                           nobody can tell what is only there; delete it if you need nothing in it";
+                return Err(self.refused(why, [repository]));
+            };
             if changes.is_empty() {
                 continue;
             }
@@ -183,12 +193,29 @@ fn refused(worktree: &Path, why: &str, paths: impl IntoIterator<Item = impl AsRe
     Error::refused(not_removed(worktree, &why).to_string())
 }
 
-/// Fails if something is staged in the `worktree`, whose directory is gone. Git still has its
-/// index, and nothing else has what is only in there.
-pub(super) fn check_staged_in_gone(repo: &Path, worktree: &Path) -> Result<(), Error> {
+/// Fails if only `git_dir`, that of the `worktree`, names a commit.
+fn check_commits(
+    worktree: &Path,
+    [git_dir, common_dir]: [&Path; 2],
+    branch: &str,
+) -> Result<(), Error> {
+    let lost = commits::only_in(git_dir, common_dir, branch)?;
+    if lost.is_empty() {
+        return Ok(());
+    }
+    let why = "these commits were checked out in it and are on no branch; keep one with git \
+               branch <name> <commit>, or drop the task yourself if you need none of them";
+    Err(refused(worktree, why, lost))
+}
+
+/// Fails if something is staged in the `worktree`, whose directory is gone, or if a commit is only
+/// known there. Git still has its index and its reflog, and nothing else has what is only in there.
+pub(super) fn check_gone(repo: &Path, worktree: &Path, branch: &str) -> Result<(), Error> {
     let Some(git_dir) = git_dir_of(repo, worktree)? else {
         return Ok(());
     };
+    let common_dir = dir_of(repo, "--git-common-dir")?;
+    check_commits(worktree, [&git_dir, &common_dir], branch)?;
     if read_if_exists(&git_dir.join("index"))?.is_none() {
         return Ok(());
     }

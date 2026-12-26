@@ -593,7 +593,7 @@ pub(super) fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
 
 /// Fails if a file in `dir` or below it cannot be read. Git leaves out such a ref or reflog, says
 /// at most a warning, and ends as if there was none.
-fn ensure_readable(dir: &Path) -> Result<(), Error> {
+pub(super) fn ensure_readable(dir: &Path) -> Result<(), Error> {
     for (path, is_dir) in entries_in(dir)? {
         if is_dir {
             ensure_readable(&path)?;

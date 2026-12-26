@@ -181,14 +181,31 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
         return Ok(commit);
     }
     // Git says the same of a ref that it cannot read. This tells them apart.
-    let mut look = git(repo, ["show-ref", "--exists", &name]);
-    let output = look.output()?;
-    Err(match output.status.code() {
-        Some(2) => not_found(),
-        Some(0) => Error::other(format!(
+    Err(if exists(repo, &name)? {
+        Error::other(format!(
             "the branch {branch:?} is there, but Git cannot read its commit"
-        )),
-        _ => look.failure(&output),
+        ))
+    } else {
+        not_found()
+    })
+}
+
+/// Whether there is a ref `name`, also one that names no commit. Fails if it cannot be read.
+fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
+    let look = |name: &str| {
+        let mut look = git(repo, ["show-ref", "--exists", name]);
+        let output = look.output()?;
+        match output.status.code() {
+            Some(0) => Ok(true),
+            Some(2) => Ok(false),
+            _ => Err(look.failure(&output)),
+        }
+    };
+    look(name).or_else(|error| {
+        // Git fails also for `main/x` if there is `main`, and then there can be none.
+        let mut above = Path::new(name).ancestors().skip(1).filter_map(Path::to_str);
+        let is_impossible = above.any(|name| look(name).is_ok_and(|exists| exists));
+        if is_impossible { Ok(false) } else { Err(error) }
     })
 }
 
@@ -246,6 +263,12 @@ mod tests {
             (is_missing, error.to_string())
         };
         assert!(is_missing().0);
+        // Nobody can have a branch of such a name, and that is as certain.
+        for name in ["main/x", "a..b", "no such", "main^"] {
+            let error = resolve_branch(repo.path(), name).unwrap_err();
+            let is_missing = matches!(error, Error::BranchNotFound { .. });
+            assert!(is_missing, "{name}: {error}");
+        }
         repo.git(&["branch", "a/b"]);
         let found = resolve_branch(repo.path(), "a/b").unwrap();
         assert_eq!(found, commit);

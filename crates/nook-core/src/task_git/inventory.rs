@@ -8,6 +8,13 @@ use std::path::{Path, PathBuf};
 
 use super::{Compared, LIST_TREE, TaskGit};
 use crate::Error;
+use crate::git::{PROTOCOLS, git};
+
+/// The object of an empty file, in a repository with SHA-1 and in one with SHA-256.
+const NO_CONTENT: [&str; 2] = [
+    "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813",
+];
 
 /// The mode, the object, and the path in a line of `git ls-files --stage` or of `git ls-tree`. In
 /// both, two fields have a place of their own, and the one between or after them does not count.
@@ -30,33 +37,43 @@ impl TaskGit {
         let staged = staged.bytes()?;
         let staged = staged.split(|&byte| byte == 0);
         let staged = staged.filter_map(|line| entry(line, 0));
-        let lost = staged.filter(|entry| !committed.contains(entry));
+        let paths: HashSet<_> = committed.iter().map(|[_, _, path]| *path).collect();
+        // As after `git add -N`, which stages only the path of a file.
+        let has_nothing = |[_, object, path]: &[&[u8]; 3]| {
+            NO_CONTENT.map(str::as_bytes).contains(object) && paths.contains(path)
+        };
+        let lost = staged.filter(|entry| !committed.contains(entry) && !has_nothing(entry));
         Ok(lost
             .map(|[_, _, path]| OsStr::from_bytes(path).into())
             .collect())
     }
 
     /// What is not committed in the `repository` at that path in the worktree, and in the
-    /// submodules in it, as [`uncommitted`](Self::uncommitted) says it of a submodule.
+    /// submodules in it, as [`uncommitted`](Self::uncommitted) says it of a submodule. `None` if it
+    /// is certain that no commit was made on the branch that is checked out there.
     ///
     /// # Errors
     ///
-    /// Fails also if no commit is checked out there, or if it cannot be read.
+    /// Fails also if it cannot be read.
     pub(crate) fn uncommitted_in_repository(
         &self,
         repository: &Path,
-    ) -> Result<Vec<String>, Error> {
+    ) -> Result<Option<Vec<String>>, Error> {
         let failed = |why: &dyn Display| {
             let repository = repository.display();
             Error::other(format!("the repository {repository} cannot be read: {why}"))
         };
         let commit = self.checked_out_in(repository);
-        let commit = commit.map_err(|error| failed(&error))?;
-        let commit = commit.ok_or_else(|| failed(&"no commit is checked out in it"))?;
+        let Some(commit) = commit.map_err(|error| failed(&error))? else {
+            // Unlike what was asked before, this fails if the branch is there and cannot be read.
+            let branch = ["--git-dir=.git", "symbolic-ref", "HEAD"];
+            let branch = git(&self.worktree.join(repository), branch).env(PROTOCOLS, "");
+            return branch.run().map(|()| None).map_err(|error| failed(&error));
+        };
         let mut changes = Vec::new();
         let compared = self.compare_submodule(repository, &commit, Compared::All, &mut changes);
         compared.map_err(|error| failed(&error))?;
-        Ok(changes)
+        Ok(Some(changes))
     }
 
     /// Whether all `files` are in what is committed around them: in `tree` if `repository` is
@@ -83,6 +100,7 @@ impl TaskGit {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::symlink;
 
     use super::super::fixture::{Fixture, SUBMODULES};
     use super::*;
@@ -105,14 +123,30 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_without_a_commit_cannot_be_compared() {
+    fn a_repository_has_no_commit_only_if_that_is_certain() {
         let fixture = Fixture::new();
         let look = |path: &str| fixture.git().uncommitted_in_repository(Path::new(path));
-        assert_eq!(look("sub").unwrap(), Vec::<String>::new());
-        fixture.repo.git(&["init", "--quiet", "new"]);
-        let error = look("new").unwrap_err().to_string();
-        let says = "the repository new cannot be read: no commit is checked out in it";
-        assert!(error.contains(says), "{error}");
+        assert_eq!(look("sub").unwrap(), Some(Vec::new()));
+        fixture
+            .repo
+            .git(&["init", "--quiet", "--initial-branch=main", "new"]);
+        assert_eq!(look("new").unwrap(), None);
+
+        let fails = || {
+            let error = look("new").unwrap_err().to_string();
+            let begin = "the repository new cannot be read: ";
+            assert!(error.contains(begin), "{error}");
+        };
+        // A link to itself cannot be read, also by root.
+        let git_dir = fixture.repo.path().join("new/.git");
+        let branch = git_dir.join("refs/heads/main");
+        symlink("main", &branch).unwrap();
+        fails();
+        fs::remove_file(&branch).unwrap();
+        fs::write(&branch, "").unwrap();
+        fails();
+        fs::remove_file(&branch).unwrap();
+        assert_eq!(look("new").unwrap(), None);
     }
 
     #[test]

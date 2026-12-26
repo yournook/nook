@@ -184,6 +184,41 @@ async fn what_is_staged_in_a_worktree_whose_files_are_gone_is_left_to_a_person()
     }
 }
 
+/// Git knows of the worktree, but nothing says that what it has is of the task.
+#[tokio::test]
+async fn a_worktree_that_is_gone_and_was_not_on_the_branch_is_left_to_a_person() {
+    for command in ["checkout -q --detach", "checkout -qb other"] {
+        let mut fixture = Fixture::closed().await;
+        fixture.git_in(".", &command.split(' ').collect::<Vec<_>>());
+        fixture.write("new", "mine\n");
+        fixture.git_in(".", &["add", "new"]);
+        let git_dir = format!("--git-dir={}", fixture.git_dir().display());
+        fs::remove_dir_all(&fixture.task().worktree).unwrap();
+        let why = "its files are gone, and it was not on the branch of the task";
+        fixture.assert_refused(why).await;
+        let staged = fixture.repo.git(&[&git_dir, "show", ":new"]);
+        assert_eq!(staged, "mine");
+        let scheduler = &fixture.scheduler;
+        scheduler.drop_task(project(), id(1), None).await.unwrap();
+    }
+
+    // Git has nothing of it anymore.
+    let mut fixture = Fixture::closed().await;
+    fs::remove_dir_all(&fixture.task().worktree).unwrap();
+    fixture.repo.git(&["worktree", "prune"]);
+    fixture.assert_goes().await;
+}
+
+/// `git add -N` stages only the path.
+#[tokio::test]
+async fn a_new_file_of_which_only_the_path_is_staged_goes_with_the_commit() {
+    let mut fixture = Fixture::closed().await;
+    fixture.write("new", "mine\n");
+    fixture.git_in(".", &["add", "-N", "new"]);
+    fixture.assert_goes().await;
+    assert_eq!(fixture.on_the_branch("new"), "mine");
+}
+
 /// Git says nothing about a file that it ignores.
 #[tokio::test]
 async fn a_copy_that_git_ignores_goes_only_as_nook_left_it() {
@@ -274,6 +309,51 @@ async fn a_repository_that_the_setup_cloned_goes_only_if_nothing_in_it_would_be_
         let rules = fixture.rules().await;
         assert!(rules[0].contains(&names), "{names}: {rules:?}");
     }
+}
+
+/// Without a commit, there is nothing to compare its files with, and that does not change by itself.
+#[tokio::test]
+async fn a_repository_without_a_commit_that_the_setup_made_is_left_to_a_person() {
+    let mut fixture = Fixture::closed_with_worktree("setup = \"git init -q data\"").await;
+    let why = "the setup made this repository, and nothing is committed in it";
+    fixture.assert_stays(why, "data").await;
+}
+
+/// Only the reflog of the worktree has it, which goes with the worktree.
+#[tokio::test]
+async fn a_commit_that_is_on_no_branch_is_left_to_a_person() {
+    for is_gone in [false, true] {
+        let mut fixture = Fixture::closed().await;
+        fixture.git_in(".", &["checkout", "-q", "--detach"]);
+        fixture.git_in(".", &["commit", "-q", "--allow-empty", "-m", "mine"]);
+        let commit = fixture.git_in(".", &["rev-parse", "HEAD"]);
+        fixture.git_in(".", &["checkout", "-q", "nook/1"]);
+        let why = "these commits were checked out in it and are on no branch";
+        if is_gone {
+            fs::remove_dir_all(&fixture.task().worktree).unwrap();
+            fixture.assert_refused(why).await;
+            let rules = fixture.rules().await;
+            assert!(rules[0].ends_with(&format!(":\n{commit}")), "{rules:?}");
+        } else {
+            fixture.assert_stays(why, &commit).await;
+        }
+    }
+
+    // One that a branch has is not lost, and the branch stays.
+    let mut fixture = Fixture::closed().await;
+    fixture.git_in(".", &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let commit = fixture.git_in(".", &["rev-parse", "HEAD"]);
+    fixture.git_in(".", &["reset", "-q", "--hard", "HEAD~"]);
+    fixture.assert_goes().await;
+    let once = fixture.repo.git(&["rev-list", "-g", "nook/1"]);
+    assert!(once.contains(&commit), "{once}");
+}
+
+#[tokio::test]
+async fn a_reflog_of_the_worktree_that_cannot_be_read_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    let file = fixture.git_dir().join("logs/HEAD");
+    fixture.assert_waits_for(&file, "logs/HEAD").await;
 }
 
 #[tokio::test]

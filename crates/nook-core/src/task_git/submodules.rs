@@ -74,7 +74,7 @@ impl TaskGit {
             let as_hidden = format!("{FILE} {} ", submodule.commit);
             let is_left_out = match staged {
                 Some(fields) if fields.starts_with(&as_hidden) => {
-                    self.is_in_sparse_checkout(&submodule.path)?
+                    self.is_in_sparse_checkout(&self.index, &submodule.path)?
                 }
                 Some(_) => continue,
                 None => false,
@@ -92,11 +92,12 @@ impl TaskGit {
         self.set_entries(left)
     }
 
-    /// Whether `git add` would stage a change of the file at `path` in the index, because it is not
+    /// Whether `git add` would stage a change of the file at `path` in `index`, because it is not
     /// outside a sparse checkout. `git rm` goes by the same rule, and changes nothing here.
-    fn is_in_sparse_checkout(&self, path: &Path) -> Result<bool, Error> {
+    pub(super) fn is_in_sparse_checkout(&self, index: &Path, path: &Path) -> Result<bool, Error> {
         let remove = ["--literal-pathspecs", "rm", "--dry-run", "--cached"];
-        let remove = self.git(remove).args(["--force", "--quiet", "--"]);
+        let remove = self.git_in(&self.worktree, index, remove);
+        let remove = remove.args(["--force", "--quiet", "--"]);
         // It ends with 1 if everything that it should remove is outside.
         remove.args([path]).succeeds()
     }

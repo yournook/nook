@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 pub(crate) mod fixture;
+pub(crate) mod sparse;
 mod submodules;
 mod uncommitted;
 
@@ -270,19 +271,34 @@ impl TaskGit {
     }
 
     /// Fills the index with `commit`. Entries that stay the same keep what is
-    /// known about their files.
+    /// known about their files. A file that a sparse checkout leaves out does not count as deleted
+    /// then.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.git(["read-tree", "--reset", commit]).run()
+        self.git(["read-tree", "--reset", commit]).run()?;
+        self.mark_left_out(&self.index).map(drop)
     }
 
-    /// Moves the branch that is checked out, and the files, to `commit`, which was made on top of
-    /// it. A submodule keeps the commit that is checked out in it.
+    /// Moves the branch that is checked out, the files, and the index of the worktree itself to
+    /// `commit`, which was made on top of the branch. A submodule keeps the commit that is checked
+    /// out in it.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        self.read("HEAD")?;
+        let is_there = self.head()? == commit;
+        // A daemon that was stopped after the merge left the index as it was before.
+        let before = ["rev-parse", "--verify", "--quiet", "ORIG_HEAD"];
+        let before = if is_there {
+            self.git(before).line()?
+        } else {
+            None
+        };
+        let known: Vec<_> = ["HEAD"].into_iter().chain(before.as_deref()).collect();
+        self.read_to_replace(&known)?;
         // Otherwise git takes every file for changed, because it does not know their times.
         self.git(["update-index", "-q", "--refresh"]).succeeds()?;
         let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        self.git(merge).args([commit]).run()
+        if !is_there {
+            self.git(merge).args([commit]).run()?;
+        }
+        self.publish_index()
     }
 
     /// The commit that is checked out.
@@ -514,6 +530,7 @@ impl TaskGit {
         if changes.is_empty() {
             return Ok(());
         }
+        let why = self.why_not_committed(&changes);
         let hidden = changes.len().saturating_sub(MAX_LISTED);
         changes.truncate(MAX_LISTED);
         if hidden > 0 {
@@ -521,7 +538,7 @@ impl TaskGit {
         }
         Err(Error::other(format!(
             "the worktree does not match the commit {commit}, so a result would not belong to it \
-             (ignore the files that a check writes):\n{}",
+             (ignore the files that a check writes):\n{}{why}",
             listed(&changes)
         )))
     }

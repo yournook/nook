@@ -187,7 +187,7 @@ pub(crate) fn commit(
     left_out: &LeftOut,
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
-    git.read("HEAD")?;
+    git.read_to_replace(&["HEAD"])?;
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
 

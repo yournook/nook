@@ -320,9 +320,10 @@ pub(super) fn check_no_changes(
         return Ok(Unchanged { ours, submodules });
     }
     Err(Error::other(format!(
-        "the worktree {} has uncommitted changes and was not removed:\n{}",
+        "the worktree {} has uncommitted changes and was not removed:\n{}{}",
         worktree.display(),
-        listed(&changes)
+        listed(&changes),
+        git.why_not_committed(&changes)
     )))
 }
 

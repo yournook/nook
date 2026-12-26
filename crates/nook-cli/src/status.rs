@@ -987,8 +987,8 @@ mod tests {
     use nook_client::clock::{Now, TimeZone};
 
     use super::{
-        activity, after_limit, agent_sections, issues_text, operations, pull_request_line, retries,
-        rows, short_reason,
+        activity, after_limit, agent_sections, issues_text, not_started, operations,
+        pull_request_line, retries, rows, short_reason,
     };
 
     #[test]
@@ -1078,6 +1078,11 @@ mod tests {
             retries(&failed, now).as_deref(),
             Some("1 of 2, no more because \"lint\" failed twice in a row")
         );
+        assert_eq!(
+            not_started(&failed).as_deref(),
+            Some("no retry yet: no\nagent")
+        );
+        assert_eq!(not_started(&planned), None);
         assert_eq!(retries(&task(StartReport::default()), now), None);
         assert_eq!(after_limit(&planned, now), None);
     }

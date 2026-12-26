@@ -74,7 +74,7 @@ impl TaskGit {
             let as_hidden = format!("{FILE} {} ", submodule.commit);
             let is_left_out = match staged {
                 Some(fields) if fields.starts_with(&as_hidden) => {
-                    self.is_in_sparse_checkout(&submodule.path)?
+                    self.is_in_sparse_checkout(&self.index, &submodule.path)?
                 }
                 Some(_) => continue,
                 None => false,
@@ -92,11 +92,12 @@ impl TaskGit {
         self.set_entries(left)
     }
 
-    /// Whether `git add` would stage a change of the file at `path` in the index, because it is not
+    /// Whether `git add` would stage a change of the file at `path` in `index`, because it is not
     /// outside a sparse checkout. `git rm` goes by the same rule, and changes nothing here.
-    fn is_in_sparse_checkout(&self, path: &Path) -> Result<bool, Error> {
+    pub(super) fn is_in_sparse_checkout(&self, index: &Path, path: &Path) -> Result<bool, Error> {
         let remove = ["--literal-pathspecs", "rm", "--dry-run", "--cached"];
-        let remove = self.git(remove).args(["--force", "--quiet", "--"]);
+        let remove = self.git_in(&self.worktree, index, remove);
+        let remove = remove.args(["--force", "--quiet", "--"]);
         // It ends with 1 if everything that it should remove is outside.
         remove.args([path]).succeeds()
     }
@@ -140,6 +141,7 @@ mod tests {
     use crate::commits;
     use crate::error::describe;
     use crate::prepared::made::LeftOut;
+    use crate::task_git::sparse::staged::Expected;
 
     /// Adds `path` as one more submodule of the repository, with the program in its settings.
     fn add(fixture: &Fixture, path: &str) {
@@ -496,7 +498,8 @@ mod tests {
 
             let mut gate = git.with_index(home.join("during")).unwrap();
             let left_out = LeftOut::default();
-            let files = gate.keep_files(home.join("during-objects"), &left_out);
+            let objects = home.join("during-objects");
+            let files = gate.keep_files(objects, &left_out, Some(&Expected::default()));
             let diff = gate.diff(&base, &files.unwrap()).unwrap();
             assert_ne!(diff, b"");
             silent("the diff before the agent ends");

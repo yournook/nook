@@ -321,6 +321,23 @@ fn a_setting_that_the_agent_changed_is_found() {
     assert!(ended.reason.starts_with(says), "{}", ended.reason);
 }
 
+/// Fewer files are in the worktree with other patterns, and the checks do not see the rest.
+#[test]
+fn patterns_of_a_sparse_checkout_that_the_agent_changed_are_found() {
+    let mut fixture = Fixture::new(false);
+    let sparse = ["sparse-checkout", "set", "--no-cone", "/*"];
+    git(&fixture.worktree, &sparse);
+    fixture.start_agent();
+    let sparse = ["sparse-checkout", "set", "--no-cone", "/*", "!/code"];
+    git(&fixture.worktree, &sparse);
+    fixture.settle();
+    let run = fixture.store.history(fixture.id).unwrap().runs.pop();
+    let changes = run.unwrap().ref_changes.into_iter();
+    let changes: Vec<_> = changes.flat_map(|changed| changed.changes).collect();
+    let names: Vec<_> = changes.iter().map(|change| &*change.name).collect();
+    assert_eq!(names, ["info/sparse-checkout"]);
+}
+
 #[test]
 fn only_a_pull_that_the_remote_confirmed_in_this_run_needs_nobody() {
     for confirmed in [true, false] {

@@ -54,14 +54,14 @@ pub(super) fn join(command: &mut Command) {
     }
 }
 
-/// Like [`spawn::output`], but through files if this thread has a group.
-pub(super) fn output(command: &mut Command) -> io::Result<Output> {
+/// Like [`spawn::output_with`], but through files if this thread has a group.
+pub(super) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
     let Some(Group { printed, .. }) = GROUP.with_borrow(Clone::clone) else {
-        return spawn::output(command);
+        return spawn::output_with(command, input);
     };
     let [stdout, stderr] = ["git.stdout", "git.stderr"].map(|name| printed.join(name));
     command
-        .stdin(Stdio::null())
+        .stdin(input)
         .stdout(File::create(&stdout)?)
         .stderr(File::create(&stderr)?);
     let status = spawn::spawn_blocking(command)?.wait()?;

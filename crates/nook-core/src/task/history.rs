@@ -30,6 +30,7 @@ use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
+use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -371,6 +372,15 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// What the index of the worktree can have without a commit because of Nook.
+    pub(crate) fn expected(&self) -> Expected {
+        let offered = self.offered.iter().map(|built_on| &built_on.start);
+        let merges = offered.chain(self.bases.named());
+        Expected {
+            merges: merges.cloned().collect(),
         }
     }
 

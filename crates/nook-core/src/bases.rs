@@ -36,6 +36,11 @@ impl Bases {
             .extend(named.filter(|commit| !self.0.contains(commit)));
     }
 
+    /// Every one that GitHub named.
+    pub(crate) fn named(&self) -> &[String] {
+        &self.0
+    }
+
     /// Those that the repository `repo` has.
     pub(crate) fn on_github(&self, repo: &Path) -> Result<Vec<String>, Error> {
         let mut found = Vec::new();

@@ -199,8 +199,9 @@ mod tests {
         drop(writer);
         assert!(!is_held(&[own], &mark).await.unwrap());
 
-        // The files of another user cannot be read, so nobody knows.
-        if !rustix::process::getuid().is_root() {
+        // The files of another user cannot be read, so nobody knows. In a container, the first
+        // process can be one of this user.
+        if std::fs::read_dir("/proc/1/fd").is_err() {
             is_held(&[1, own], &mark).await.unwrap_err();
         }
     }
